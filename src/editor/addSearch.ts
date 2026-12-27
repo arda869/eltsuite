@@ -11,7 +11,10 @@ import { ADD_CARDS, ADD_GOTO, addName, groupOf, liveKinds, realKinds, startKinds
 
 export type AddHit =
   | { type: 'card'; card: AddCard; kind?: AddKind; key: string; score: number; also?: string; group: AddGroupId }
-  | { type: 'goto'; goto: AddGoTo; score: number; group: AddGroupId };
+  | { type: 'goto'; goto: AddGoTo; score: number; group: AddGroupId }
+  | { type: 'own'; own: OwnGame; key: string; score: number; group: AddGroupId };
+/** One of the teacher's own minigames, as the search needs it. */
+export type OwnGame = { id: string; title: string };
 
 export type AddFound = { hits: AddHit[]; didYouMean?: string; notHere: AddCard[]; words: string[]; /** Not every word was found: these are the nearest. */ nearest?: true };
 
@@ -130,7 +133,7 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
     // Pinned words come first, in their order, after a card of that very name.
     const pins = PINS[phrase] ?? [];
     for (const h of hits) {
-      const id = h.type === 'goto' ? 'goto:' + h.goto.id : h.kind ? 'kind:' + h.key : 'card:' + h.card.id;
+      const id = h.type === 'goto' ? 'goto:' + h.goto.id : h.type === 'own' ? h.key : h.kind ? 'kind:' + h.key : 'card:' + h.card.id;
       const at = pins.indexOf(id);
       if (at >= 0) { h.score += 1000 - at * 100; if (typed.split(' ').length === ws.length) named.set(h, Math.max(named.get(h) ?? 0, 3.5)); }
     }
@@ -163,6 +166,22 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
     }
   }
   return { hits: found.hits, notHere: found.hits.length ? [] : found.notHere, didYouMean, words, ...(nearest ? { nearest } : {}) };
+}
+
+/** The matches with the teacher's own minigames among them, found by their names. Things whose own name has the words come
+ * first, so what Enter adds stays the same; then their games; then what only mentions the words. A guess gives way to them. */
+export function withOwnGames(found: AddFound, own: OwnGame[], q: string): AddFound {
+  const ws = queryWords(q), typed = tokens(q.replace(/^\s*\/+/, '')).filter((t) => !SMALL.has(t));
+  if (!ws.length) return found;
+  const mine = own.filter((g) => { const n = norm(g.title); return ws.every((t, i) => wordAt(n, t) >= 0 || wordAt(n, typed[i]) >= 0); })
+    .map((g): AddHit & { type: 'own' } => ({ type: 'own', own: g, key: 'own:' + g.id, score: nameRank(plain(q), g.title), group: 'minigames' }))
+    .sort((a, b) => b.score - a.score).slice(0, NEAREST_MOST);
+  if (!mine.length) return found;
+  if (found.nearest || found.didYouMean) return { hits: mine, notHere: [], words: ws };
+  const named = (h: AddHit) => { const n = norm(h.type === 'card' ? `${h.card.name} ${h.kind?.name ?? ''} ${addName(h.key)}` : h.type === 'goto' ? h.goto.name : h.own.title); return ws.every((t) => wordAt(n, t) >= 0); };
+  let at = 0;
+  while (at < found.hits.length && named(found.hits[at])) at++;
+  return { ...found, hits: [...found.hits.slice(0, at), ...mine, ...found.hits.slice(at)], notHere: [] };
 }
 
 /** The group a hit belongs to, for the rail counts. */

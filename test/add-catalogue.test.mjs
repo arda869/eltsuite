@@ -228,3 +228,19 @@ test('Cue cards once, Timer on its own, and no case conference', () => {
   assert.ok(!JSON.stringify(ADD_CARDS).match(/caseConference|case conference/i));
   for (const key of ['activity-languageMaze', 'activity-logicGrid', 'activity-formFill']) assert.equal(cardOfKey(key)?.group, 'communicative', key);
 });
+
+test('the teacher’s own minigames are found by their names, among what can be added', () => {
+  const own = [{ id: 'a', title: 'Travel words' }, { id: 'b', title: 'Short stories' }, { id: 'c', title: 'Gap year' }, { id: 'd', title: 'Élan' }];
+  const find = (q) => cat.withOwnGames(searchAdds(q, { has: () => true }), own, q), ids = (q) => find(q).hits.flatMap((h) => (h.type === 'own' ? [h.own.id] : []));
+  assert.deepEqual(ids('travel words'), ['a']);
+  assert.equal(find('travel words').hits[0].own?.id, 'a');
+  assert.deepEqual(ids('stories'), ['b']);
+  assert.deepEqual(ids('elan'), ['d']);
+  assert.deepEqual(ids('avel'), []);
+  // What Enter adds for an element's own name stays the same.
+  assert.equal(find('gap').hits[0].key, searchAdds('gap', { has: () => true }).hits[0].key);
+  assert.ok(ids('gap').includes('c'));
+  // Without games, nothing changes.
+  const bare = searchAdds('gap', { has: () => true });
+  assert.equal(cat.withOwnGames(bare, [], 'gap'), bare);
+});
