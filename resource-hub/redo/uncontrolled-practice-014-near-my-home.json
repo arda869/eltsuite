@@ -1,0 +1,2914 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Near my home",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your new home",
+    "instructions": "You live in Green Street now. Look at the places near your home. Which two do you like best?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-park-1",
+                "src": "",
+                "alt": "A park with a path and a bench.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a park"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-gym-1",
+                "src": "",
+                "alt": "A person runs on a machine in a gym.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a gym"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-bus-stop-1",
+                "src": "",
+                "alt": "A bus at a bus stop.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a bus stop"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-supermarket-1",
+                "src": "",
+                "alt": "A supermarket trolley full of food.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a supermarket"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-cafes-1",
+                "src": "",
+                "alt": "Three small cafés side by side.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "three cafés"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-trees-1",
+                "src": "",
+                "alt": "A street with a lot of trees.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a lot of trees"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-market-1",
+                "src": "",
+                "alt": "Market stalls with fruit and vegetables.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a market"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-zoo-1",
+                "src": "",
+                "alt": "A lion with its mouth open, behind a fence.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a zoo"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "A",
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners have different homes with different places near them. They ask what there is, find three things that are the same and choose the better home for a visitor. Then they talk about where they really live."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To choose the better home for a visitor who has no car."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner: A for one partner and B for the other."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There is and there are: There’s a park near my home. There are three cafés."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Is there a park near your home? Yes, there is. / No, there isn’t."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Are there any cafés? Yes, there are. / No, there aren’t."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Tell the class about the area near your home. Write There’s a café and There aren’t any shops on the board."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Practise Is there a…? and Are there any…? with the short answers."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 1: learners look at their pictures and choose two places they like. Check the words. Make sure partners can’t see each other’s pictures."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: they take turns to ask and answer, and circle Yes or No. Set eight minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check Is there a…? for one thing and Are there any…? for more than one. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: they ask What else is there? Learner B’s home has three more places, and Learner A’s has two."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: partners find the three things that are the same."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 5: they read Leo’s message and choose. Both homes have something he needs and something noisy, so there is no right answer."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 6: learners change partners and talk about where they really live."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask a few pairs where Leo can stay, and why. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners write a short message to Leo: There’s a park near my home, but there isn’t a cinema."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your new home",
+    "instructions": "You live in River Road now. Look at the places near your home. Which two do you like best?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-cinema-1",
+                "src": "",
+                "alt": "People sit in front of a big screen in a cinema.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a cinema"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-station-1",
+                "src": "",
+                "alt": "A train at a station.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a train station"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-bus-stop-2",
+                "src": "",
+                "alt": "A bus at a bus stop.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a bus stop"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-supermarket-2",
+                "src": "",
+                "alt": "A supermarket trolley full of food.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a supermarket"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-restaurants-1",
+                "src": "",
+                "alt": "Four small restaurants side by side.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "four restaurants"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-trees-2",
+                "src": "",
+                "alt": "A street with a lot of trees.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a lot of trees"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-pharmacy-1",
+                "src": "",
+                "alt": "A pharmacy with a large cross over the door.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "a pharmacy"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u014-airport-1",
+                "src": "",
+                "alt": "A plane flies very low over some houses.",
+                "placement": {
+                 "widthMm": 38,
+                 "heightMm": 29,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 239
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "an airport"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "B"
+   },
+   {
+    "title": "Ask your partner",
+    "instructions": "What is there near your partner’s home? Ask and answer. Don’t show your pictures.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Is there a school?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Yes, there is. It’s very big."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Are there any shops?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "No, there aren’t."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Near your partner’s home"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Answer"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a supermarket?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-1",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a bus stop?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-2",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a park?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-3",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 1,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a gym?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-4",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 1,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a cinema?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-5",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any trees?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-6",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "7"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any cafés?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-7",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 1,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "8"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any restaurants?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-a-8",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "A",
+    "print": {
+     "gap": "long"
+    }
+   },
+   {
+    "title": "Ask your partner",
+    "instructions": "What is there near your partner’s home? Ask and answer. Don’t show your pictures.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Is there a school?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Yes, there is. It’s very big."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Are there any shops?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "No, there aren’t."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Near your partner’s home"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Answer"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a supermarket?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-1",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a bus stop?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-2",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a park?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-3",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a gym?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-4",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Is there a cinema?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-5",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 1,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any trees?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-6",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "7"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any cafés?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-7",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 0,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "8"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             380
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Are there any restaurants?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             256
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u014-b-8",
+                "options": [
+                 "Yes",
+                 "No"
+                ],
+                "correct": 1,
+                "display": "dropdown"
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "B",
+    "print": {
+     "gap": "long"
+    }
+   },
+   {
+    "title": "What else?",
+    "instructions": "Ask your partner about three more places. Write them.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "What else is there near your home?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There’s also a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-a-else-1",
+          "answers": [
+           "pharmacy",
+           "train station"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": ", a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-a-else-2",
+          "answers": [
+           "train station",
+           "pharmacy"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": " and an "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-a-else-3",
+          "answers": [
+           "airport"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step3",
+    "version": "A"
+   },
+   {
+    "title": "What else?",
+    "instructions": "Ask your partner about two more places. Write them.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "What else is there near your home?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There’s also a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-b-else-1",
+          "answers": [
+           "market",
+           "zoo"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": " and a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-b-else-2",
+          "answers": [
+           "zoo",
+           "market"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step3",
+    "version": "B"
+   },
+   {
+    "title": "The same",
+    "instructions": "What is there near both homes? Write three things.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There’s a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-both-1",
+          "answers": [
+           "supermarket",
+           "bus stop"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": ", there’s a "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-both-2",
+          "answers": [
+           "bus stop",
+           "supermarket"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": " and there are a lot of "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u014-both-3",
+          "answers": [
+           "trees"
+          ]
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "medium"
+    }
+   },
+   {
+    "title": "A visitor",
+    "instructions": "Read Leo’s message. Which home is better for him? Decide together.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Leo",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Hi. I’m coming for three days. Can I stay with one of you? I haven’t got a car. I like running and good food. And please, no noise at night. I don’t sleep well."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "There’s a park near my home. He can run there."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "But there’s a zoo too. Is it noisy at night?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Leo can stay in "
+        },
+        {
+         "type": "choice",
+         "attrs": {
+          "id": "u014-leo",
+          "options": [
+           "Green Street",
+           "River Road"
+          ],
+          "correct": -1,
+          "display": "dropdown"
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your real home",
+    "instructions": "What is there near your real home? Tell a new partner. Can Leo stay with you?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "014",
+  "title": "Near my home",
+  "summary": "Learners ask what there is near each other’s homes, find three things that are the same and choose a home for a visitor.",
+  "focus": "There is and there are: Is there a…? Are there any…?",
+  "level": "A1",
+  "minutes": 20,
+  "interaction": "Pairs",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 1,
+  "description": "Each learner has pictures of eight places near a new home. They ask what there is near their partner’s, find what is the same and decide which home is better for a visitor with no car. Then they talk about where they really live.",
+  "leadIn": "Ask learners how long it takes them to walk to a shop from home. Who is the nearest?"
+ }
+}

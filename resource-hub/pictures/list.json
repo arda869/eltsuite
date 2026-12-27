@@ -1207,6 +1207,416 @@
    "ids": [
     "u054-guest-ms-park-1"
    ]
+  },
+  {
+   "file": "012/lamp.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "An old lamp with a striped shade.",
+   "draw": "One table lamp with a striped shade.",
+   "ids": [
+    "u012-lamp-1"
+   ]
+  },
+  {
+   "file": "012/guitar.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A guitar.",
+   "draw": "One acoustic guitar, upright.",
+   "ids": [
+    "u012-guitar-1"
+   ]
+  },
+  {
+   "file": "012/fish-picture.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A painting of a surprised fish in a big frame.",
+   "draw": "A small painting in a big old-fashioned frame. The painting is of one round fish that looks surprised. Funny.",
+   "ids": [
+    "u012-fish-picture-1"
+   ]
+  },
+  {
+   "file": "012/boots.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A pair of boots.",
+   "draw": "A pair of strong walking boots with laces.",
+   "ids": [
+    "u012-boots-1"
+   ]
+  },
+  {
+   "file": "012/chairs.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "Three different chairs.",
+   "draw": "Three chairs side by side, each a different shape.",
+   "ids": [
+    "u012-chairs-1"
+   ]
+  },
+  {
+   "file": "012/sunglasses.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A pair of very big sunglasses.",
+   "draw": "One pair of very big, round sunglasses with black glass.",
+   "ids": [
+    "u012-sunglasses-1"
+   ]
+  },
+  {
+   "file": "012/bike.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A bike.",
+   "draw": "One simple town bike, side view.",
+   "ids": [
+    "u012-bike-1"
+   ]
+  },
+  {
+   "file": "012/radio.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "An old radio.",
+   "draw": "One old portable radio with a handle and two round knobs. No numbers or words.",
+   "ids": [
+    "u012-radio-1"
+   ]
+  },
+  {
+   "file": "012/suitcase-cat.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "An open suitcase with a cat asleep in it.",
+   "draw": "One old open suitcase. A cat sleeps in it, curled up and very comfortable. Funny.",
+   "ids": [
+    "u012-suitcase-cat-1"
+   ]
+  },
+  {
+   "file": "012/cups.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "Four cups.",
+   "draw": "Four cups together, each with a different pattern.",
+   "ids": [
+    "u012-cups-1"
+   ]
+  },
+  {
+   "file": "012/gloves.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A pair of gloves.",
+   "draw": "One pair of warm knitted gloves, side by side.",
+   "ids": [
+    "u012-gloves-1"
+   ]
+  },
+  {
+   "file": "012/plates.png",
+   "worksheet": "012",
+   "widthMm": 36,
+   "heightMm": 24,
+   "shows": "A tall pile of plates.",
+   "draw": "A tall pile of plates that leans to one side.",
+   "ids": [
+    "u012-plates-1"
+   ]
+  },
+  {
+   "file": "014/park.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A park with a path and a bench.",
+   "draw": "A park: a path, a bench, a pond with a duck.",
+   "ids": [
+    "u014-park-1"
+   ]
+  },
+  {
+   "file": "014/gym.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A person runs on a machine in a gym.",
+   "draw": "A person running on a running machine in a gym, with weights beside it.",
+   "ids": [
+    "u014-gym-1"
+   ]
+  },
+  {
+   "file": "014/bus-stop.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A bus at a bus stop.",
+   "draw": "A bus stop with a shelter and a sign with a picture of a bus. A bus is arriving. No words or numbers.",
+   "ids": [
+    "u014-bus-stop-1",
+    "u014-bus-stop-2"
+   ]
+  },
+  {
+   "file": "014/supermarket.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A supermarket trolley full of food.",
+   "draw": "A supermarket trolley full of food in front of supermarket shelves.",
+   "ids": [
+    "u014-supermarket-1",
+    "u014-supermarket-2"
+   ]
+  },
+  {
+   "file": "014/cafes.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "Three small cafés side by side.",
+   "draw": "Three small cafés side by side, each with a table outside and a cup on its sign. No words.",
+   "ids": [
+    "u014-cafes-1"
+   ]
+  },
+  {
+   "file": "014/trees.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A street with a lot of trees.",
+   "draw": "A street with a row of large trees.",
+   "ids": [
+    "u014-trees-1",
+    "u014-trees-2"
+   ]
+  },
+  {
+   "file": "014/market.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "Market stalls with fruit and vegetables.",
+   "draw": "Two market stalls with striped roofs, full of fruit and vegetables.",
+   "ids": [
+    "u014-market-1"
+   ]
+  },
+  {
+   "file": "014/zoo.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A lion with its mouth open, behind a fence.",
+   "draw": "A zoo at night: a lion behind a fence opens its mouth very wide. A moon in the sky. Funny, not frightening.",
+   "ids": [
+    "u014-zoo-1"
+   ]
+  },
+  {
+   "file": "014/cinema.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "People sit in front of a big screen in a cinema.",
+   "draw": "A cinema seen from the back: rows of heads and a big bright screen with a plain picture of a face.",
+   "ids": [
+    "u014-cinema-1"
+   ]
+  },
+  {
+   "file": "014/station.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A train at a station.",
+   "draw": "A train standing at a platform with a station clock.",
+   "ids": [
+    "u014-station-1"
+   ]
+  },
+  {
+   "file": "014/restaurants.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "Four small restaurants side by side.",
+   "draw": "Four small restaurants side by side, each with a different food on its sign: a fish, a pizza, a bowl of noodles, a chicken. No words.",
+   "ids": [
+    "u014-restaurants-1"
+   ]
+  },
+  {
+   "file": "014/pharmacy.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A pharmacy with a large cross over the door.",
+   "draw": "The front of a pharmacy with a large cross on its sign and bottles in the window. No words.",
+   "ids": [
+    "u014-pharmacy-1"
+   ]
+  },
+  {
+   "file": "014/airport.png",
+   "worksheet": "014",
+   "widthMm": 38,
+   "heightMm": 29,
+   "shows": "A plane flies very low over some houses.",
+   "draw": "A large plane flies very low over the roofs of some houses at night. Funny, not frightening.",
+   "ids": [
+    "u014-airport-1"
+   ]
+  },
+  {
+   "file": "018/alarm-clock.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "An alarm clock rings.",
+   "draw": "An old alarm clock with two bells, ringing.",
+   "ids": [
+    "u018-alarm-clock-1"
+   ]
+  },
+  {
+   "file": "018/long-road.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "A long road goes over the hills.",
+   "draw": "A long road that winds over several hills into the distance, with one very small car.",
+   "ids": [
+    "u018-long-road-1"
+   ]
+  },
+  {
+   "file": "018/asleep.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "A person is fast asleep in bed.",
+   "draw": "A person fast asleep in bed, mouth open, one arm hanging out.",
+   "ids": [
+    "u018-asleep-1"
+   ]
+  },
+  {
+   "file": "018/late-dinner.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "A plate of food next to a window with the moon in it.",
+   "draw": "A plate of hot food on a table by a dark window. The moon is in the window.",
+   "ids": [
+    "u018-late-dinner-1"
+   ]
+  },
+  {
+   "file": "018/old-phone.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "An old phone with a cracked screen.",
+   "draw": "A small, old mobile phone with buttons and a cracked screen, held together with tape. No numbers or words.",
+   "ids": [
+    "u018-old-phone-1"
+   ]
+  },
+  {
+   "file": "018/strange-bag.png",
+   "worksheet": "018",
+   "widthMm": 44,
+   "heightMm": 29,
+   "shows": "A bag with a rubber duck and a wooden spoon in it.",
+   "draw": "An open shoulder bag. A rubber duck and a large wooden spoon stick out of the top. Funny.",
+   "ids": [
+    "u018-strange-bag-1"
+   ]
+  },
+  {
+   "file": "037/bea-dog.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A small dog sleeps under an office desk.",
+   "draw": "A small scruffy dog asleep under an office desk, next to a person’s feet.",
+   "ids": [
+    "u037-bea-dog-1"
+   ]
+  },
+  {
+   "file": "037/omar-cafe.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A laptop and a coffee on a café table.",
+   "draw": "An open laptop and a large cup of coffee on a small round café table.",
+   "ids": [
+    "u037-omar-cafe-1"
+   ]
+  },
+  {
+   "file": "037/lin-late.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A person with a guitar case arrives under a clock that shows eleven.",
+   "draw": "A sleepy person with a guitar case on their back walks in under a large wall clock. The clock hands show exactly eleven o’clock; the clock has marks, no numbers.",
+   "ids": [
+    "u037-lin-late-1"
+   ]
+  },
+  {
+   "file": "037/tony-whale.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A whale sings out of a loudspeaker on a desk.",
+   "draw": "A small loudspeaker on an office desk. A happy whale with two music notes comes out of it. Funny.",
+   "ids": [
+    "u037-tony-whale-1"
+   ]
+  },
+  {
+   "file": "037/zara-sofa.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A person sleeps on a sofa.",
+   "draw": "A person in office clothes asleep on a small sofa, shoes on the floor.",
+   "ids": [
+    "u037-zara-sofa-1"
+   ]
+  },
+  {
+   "file": "037/felix-school.png",
+   "worksheet": "037",
+   "widthMm": 30,
+   "heightMm": 20,
+   "shows": "A parent runs with two children and their school bags.",
+   "draw": "A parent in office clothes runs, holding the hands of two small children with school bags.",
+   "ids": [
+    "u037-felix-school-1"
+   ]
   }
  ]
 }

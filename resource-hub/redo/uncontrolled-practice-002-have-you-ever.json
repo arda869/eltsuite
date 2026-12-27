@@ -7,7 +7,7 @@
   "tasks": [
    {
     "title": "Before you play",
-    "instructions": "Look at the game. Which three things have you done? Write the numbers.",
+    "instructions": "Look at the game. Which three things have you done? Write the numbers of the boxes.",
     "content": {
      "type": "doc",
      "content": [
@@ -16,7 +16,40 @@
        "content": [
         {
          "type": "text",
-         "text": "I have done numbers ____ , ____ and ____ ."
+         "text": "I have done these three things: "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "hye_mine1",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "hye_mine2",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": " and "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "hye_mine3",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
         }
        ]
       }

@@ -1,0 +1,1079 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Splitting £600",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your part",
+    "instructions": "You and two friends ran a food stall at a festival and made £600. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u043-role-a",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u043-role-ac",
+          "kicker": "You are",
+          "title": "Sam",
+          "text": "",
+          "points": [
+           "The stall was your idea, and you found the place at the festival.",
+           "You paid £150 for all the food. The others think you’ve had this money back, but you haven’t.",
+           "You worked late on Saturday. On Sunday you were at a family lunch."
+          ],
+          "close": "You think it’s fair to get your £150 back first, and then to share the rest equally.",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "A",
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Three friends ran a food stall and made £600. Each learner is one of them, with a fact the others don’t know. They put the six jobs in order of value, and use the order to share the money."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To agree how to share £600 so that all three friends sign."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner in a group of three: A is Sam, B is Noor and C is Kit. In a group of four, two learners share a sheet."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Conceding: I see your point, but… Even though you paid for the food, …"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Conditions: That’s fair, provided that… I’m prepared to take less if…"
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask the class: three people do a job together, but not the same amount of work. Should they get the same money? Take a few views."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Write I see your point, but…, Even though… and That’s fair, provided that… on the board, and practise them with learners’ own endings."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Put learners in groups of three, A, B and C. Task 1: they read their own cards. All the As, all the Bs and all the Cs can prepare together."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: each friend tells the others what they did. They choose when to tell their secret."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: groups put the jobs in order. Everyone has to answer the last speaker’s point before they make their own. Set ten minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: they share the money. Their list should help them, but it doesn’t decide everything. Give a two-minute warning."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that learners answer each other’s points and don’t only repeat their own. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 5: put two groups together to compare. Then write each group’s shares on the board."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask who got the best deal, and which argument changed somebody’s mind. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Answers"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There is no right answer. If Sam gets the £150 back, Noor gets £40 for the gas and Kit gets £60 for the cooker, £350 is left to share. The shares have to add up to £600."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Out of their roles, learners say what they really think is fair, and if they would work with these friends again."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your part",
+    "instructions": "You and two friends ran a food stall at a festival and made £600. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u043-role-b",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u043-role-bc",
+          "kicker": "You are",
+          "title": "Noor",
+          "text": "",
+          "points": [
+           "You did all the cooking in your own kitchen, from six in the morning, on both days.",
+           "People came back because of your food.",
+           "Your gas bill will be about £40 higher. The others don’t know this."
+          ],
+          "close": "You think it’s fair for the cook to get half.",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "B"
+   },
+   {
+    "title": "Your part",
+    "instructions": "You and two friends ran a food stall at a festival and made £600. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u043-role-c",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u043-role-cc",
+          "kicker": "You are",
+          "title": "Kit",
+          "text": "",
+          "points": [
+           "You lent your van and your tent.",
+           "You sold the food on both days, and you hardly sat down.",
+           "On Sunday you broke your uncle’s cooker. A new one costs £60. The others don’t know this."
+          ],
+          "close": "You think it’s fair to pay for the cooker first, and then to share the rest equally.",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "C"
+   },
+   {
+    "title": "Your side",
+    "instructions": "Tell the others what you did and what you think is fair. Ask each other questions.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "I see your point, but I was there on both days."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Even so, nobody else had to pay for anything."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "What counts most?",
+    "instructions": "Put the six jobs in order together. Number 1 should earn the most money.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Even though the idea only took a minute, there was no stall without it."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "I see your point, but the cooking was much harder."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "u043rank",
+        "kind": "ranking",
+        "instruction": "",
+        "settings": {
+         "mode": "class",
+         "gridSize": 4,
+         "boardStyle": "snake",
+         "seconds": 60,
+         "scoring": true,
+         "showNames": true,
+         "showCalls": false,
+         "nameOnce": false,
+         "layout": "list",
+         "noCorrectAnswer": true
+        }
+       },
+       "content": [
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Having the idea",
+          "activityItemId": "u043rankc1"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Having the idea"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Finding a place at the festival",
+          "activityItemId": "u043rankc2"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Finding a place at the festival"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Paying for the food",
+          "activityItemId": "u043rankc3"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Paying for the food"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Cooking for two days",
+          "activityItemId": "u043rankc4"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Cooking for two days"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Lending the van and the tent",
+          "activityItemId": "u043rankc5"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Lending the van and the tent"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Selling the food for two days",
+          "activityItemId": "u043rankc6"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Selling the food for two days"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Share the money",
+    "instructions": "Use your list to share the £600. You all have to sign, or the money goes to charity.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "I’m prepared to take less, provided that Noor gets more."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "That’s fair. So we’re agreed."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 7,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Friend"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Gets"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Signed"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Sam",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-gets-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-signed-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Noor",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-gets-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-signed-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Kit",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-gets-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             220
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u043-signed-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "medium"
+    }
+   },
+   {
+    "title": "The best deal",
+    "instructions": "Compare your list and your shares with another group. Who got the best deal, and how?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "043",
+  "title": "Splitting £600",
+  "summary": "Learners are three friends who put six jobs in order of value and agree how to share £600 from a weekend food stall.",
+  "focus": "Persuading and conceding: I see your point, but…, even though, provided that",
+  "level": "B2",
+  "minutes": 30,
+  "interaction": "Small groups",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "One had the idea and paid for the food, one cooked for two days, one lent the van and did the selling. Each friend knows something the others don’t. The group ranks the six jobs, uses the list to share the money and stops when all three can sign.",
+  "leadIn": "Ask learners if they have ever shared a bill or a prize with friends. Was it easy to agree?"
+ }
+}

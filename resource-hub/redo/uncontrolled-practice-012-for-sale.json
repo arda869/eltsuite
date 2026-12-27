@@ -1,0 +1,2242 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "For sale",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your stall",
+    "instructions": "You have a stall at the street market. Write a price for each thing, from £1 to £20.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-lamp-1",
+                "src": "",
+                "alt": "An old lamp with a striped shade.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a lamp: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-1",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-guitar-1",
+                "src": "",
+                "alt": "A guitar.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a guitar: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-2",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-fish-picture-1",
+                "src": "",
+                "alt": "A painting of a surprised fish in a big frame.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a picture of a fish: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-3",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-boots-1",
+                "src": "",
+                "alt": "A pair of boots.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  boots: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-4",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-chairs-1",
+                "src": "",
+                "alt": "Three different chairs.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  chairs: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-5",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-sunglasses-1",
+                "src": "",
+                "alt": "A pair of very big sunglasses.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  sunglasses: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-own-6",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "A",
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners each have a market stall. They choose their prices, find out their partner’s prices and buy three things. Then they count their money and see who has more."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To buy three things with £30, and to sell your own things at a good price."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner: A for one partner and B for the other."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "How much is the lamp? It’s £15."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "How much are the boots? They’re £20."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "That’s expensive. Is £8 OK?"
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Hold up a pen and then two books. Practise How much is the pen? and How much are the books? with the answers It’s… and They’re…"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 1: learners write six prices. They don’t show anyone. A very high price is difficult to sell, but don’t tell them yet."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Show one question and answer with a strong learner, using something in the room."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: partners take turns to ask. They write all six prices. Check is with one thing and are with two or more."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: show how to ask for a lower price. Each learner has £30 and has to buy three things, so most have to ask for less. Set eight minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that learners say the prices clearly. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: learners take away what they paid and add what their partner paid them. The one with more money is the better seller."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask a few learners what they bought for you, and how much it was. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Answers"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "The prices are the learners’ own. To check the money: the two partners’ totals together are always £60."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners change partners and sell their things again. They can change their prices first."
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "short"
+    }
+   },
+   {
+    "title": "Your stall",
+    "instructions": "You have a stall at the street market. Write a price for each thing, from £1 to £20.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-bike-1",
+                "src": "",
+                "alt": "A bike.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a bike: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-1",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-radio-1",
+                "src": "",
+                "alt": "An old radio.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a radio: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-2",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-suitcase-cat-1",
+                "src": "",
+                "alt": "An open suitcase with a cat asleep in it.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a suitcase: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-3",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-cups-1",
+                "src": "",
+                "alt": "Four cups.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  cups: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-4",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-gloves-1",
+                "src": "",
+                "alt": "A pair of gloves.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  gloves: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-5",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u012-plates-1",
+                "src": "",
+                "alt": "A tall pile of plates.",
+                "placement": {
+                 "widthMm": 36,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 227
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  plates: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-own-6",
+                "answers": []
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "B",
+    "print": {
+     "gap": "short"
+    }
+   },
+   {
+    "title": "Your partner’s stall",
+    "instructions": "Ask the prices and write them down. Don’t show your stall.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "How much is the hat?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "It’s £9."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "How much are the books?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "They’re £6."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 7,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a bike: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a radio: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a suitcase: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  cups: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-4",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  gloves: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-5",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  plates: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-a-ask-6",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "A",
+    "print": {
+     "gap": "medium"
+    }
+   },
+   {
+    "title": "Your partner’s stall",
+    "instructions": "Ask the prices and write them down. Don’t show your stall.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "How much is the hat?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "It’s £9."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "How much are the books?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "They’re £6."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 7,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a lamp: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a guitar: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  a picture of a fish: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  boots: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-4",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  chairs: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-5",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  sunglasses: £ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-b-ask-6",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "B",
+    "print": {
+     "gap": "medium"
+    }
+   },
+   {
+    "title": "Go shopping",
+    "instructions": "You have £30. Buy three things from your partner. You can ask for a lower price.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "That’s expensive. Is £8 OK?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Sorry, no. £10."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             250
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "What?"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             190
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "How much?"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "For me",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             250
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-buy-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             190
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-paid-1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "For a friend",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             250
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-buy-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             190
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-paid-2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             44
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             196
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "For our teacher",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             250
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-buy-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             190
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "£ "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u012-paid-3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "medium"
+    }
+   },
+   {
+    "title": "Count your money",
+    "instructions": "How much money have you got now? Who has more?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "£30 – the money you paid + the money your partner paid you = £ "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u012-now",
+          "answers": []
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "medium"
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "012",
+  "title": "For sale",
+  "summary": "Learners choose prices for six things on a market stall, ask each other’s prices and buy three things with £30.",
+  "focus": "How much is…? How much are…? Prices",
+  "level": "A1",
+  "minutes": 20,
+  "interaction": "Pairs",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "Each learner has a stall with six pictured things and chooses the prices. They ask and answer with How much is and How much are, buy three things from each other and try for a lower price. At the end they count their money.",
+  "leadIn": "Ask learners if they like markets, and what they buy there. Say what you last bought at one."
+ }
+}

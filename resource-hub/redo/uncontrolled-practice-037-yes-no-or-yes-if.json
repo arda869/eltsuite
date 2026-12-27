@@ -1,0 +1,1216 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Yes, no, or yes, if…",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your job",
+    "instructions": "You and your partners are the three managers of a small company. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u037-role-a",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u037-role-ac",
+          "kicker": "You are the",
+          "title": "Office manager",
+          "text": "You look after the building. You want it to be quiet and tidy.",
+          "points": [
+           "The building closes at half past six every evening.",
+           "There’s a small room with a sofa. Nobody uses it before two o’clock.",
+           "Felix is afraid of dogs."
+          ],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "A",
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners are the three managers of a small company. Each one has two messages from staff and facts that the others don’t know. Together they decide yes, no or yes with a condition."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To agree on six requests, with a condition or a reason for each."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner in a group of three: A, B and C. In a group of four, two learners share a sheet."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Permission: She should be allowed to bring her dog. He isn’t allowed to work outside the office yet."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Obligation: Somebody has to answer the phone."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Conditions: Yes, as long as he stays by her desk."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask learners what they are and aren’t allowed to do at work or at school. Write We’re allowed to… and We have to… on the board."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask Can I eat lunch at my desk? Answer Yes, as long as… and let learners finish the sentence."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Put learners in groups of three, A, B and C. Task 1: they read their own cards. All the As, all the Bs and all the Cs can prepare together."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: each manager tells the others about two people. They say it in their own words and don’t show the messages."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Show one decision with a group. Use a request that isn’t on the sheet: somebody wants to wear shorts in summer."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: groups decide about all six. Tell them to use the facts on their cards. Every request has a fact on somebody’s card that changes it. Set fifteen minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that all three managers speak before the group decides. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: groups write to two of the six people, with a condition or a reason."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 5: put two groups together. They find the decision that is the most different."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask which company learners would like to work for, and why. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Answers"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "There is no right answer. These are the facts that matter. Bea: Felix is afraid of dogs. Omar: new people have to work in the office for three months, and he has one month left. Lin: customers phone after five, but the building closes at half past six. Tony: customers can hear the music. Zara: the room with the sofa is free until two. Felix: the best customer can only meet at nine on Tuesdays."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners act out one of the conversations: a manager gives the decision, and the person asks why."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your job",
+    "instructions": "You and your partners are the three managers of a small company. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u037-role-b",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u037-role-bc",
+          "kicker": "You are the",
+          "title": "Staff manager",
+          "text": "You look after the twelve people who work here. You want them to be happy. Two people left last month.",
+          "points": [
+           "New people aren’t allowed to work outside the office for the first three months.",
+           "Omar started two months ago.",
+           "Everybody likes Bea. You don’t want her to leave."
+          ],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "B"
+   },
+   {
+    "title": "Your job",
+    "instructions": "You and your partners are the three managers of a small company. Read your card. Don’t show it.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u037-role-c",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u037-role-cc",
+          "kicker": "You are the",
+          "title": "Customer manager",
+          "text": "You look after the customers. You want somebody to answer the phone all day.",
+          "points": [
+           "A lot of customers phone after five, and nobody is here.",
+           "Customers can hear music when they phone.",
+           "Your best customer can only meet at nine on Tuesdays."
+          ],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step1",
+    "version": "C"
+   },
+   {
+    "title": "Two messages",
+    "instructions": "Two people wrote to you. Tell the other managers what they want, and why.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Omar",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can I work from the café next door on Mondays and Tuesdays? The office is noisy and I work twice as fast there. The coffee is better too."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Felix",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Please, no meetings before ten. I take my two children to school first, and I always arrive late and tired."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "A"
+   },
+   {
+    "title": "Two messages",
+    "instructions": "Two people wrote to you. Tell the other managers what they want, and why.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Bea",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can I bring my dog on Fridays? He’s called Biscuit. My neighbour can’t look after him on Fridays now. He sleeps all day."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Tony",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can I play music at my desk? I hate headphones. It’s only whale songs, and they’re very quiet whales."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "B"
+   },
+   {
+    "title": "Two messages",
+    "instructions": "Two people wrote to you. Tell the other managers what they want, and why.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Lin",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can I start at eleven and finish at seven? I play in a band, and I never get home before two in the morning."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "message",
+        "tone": "sky",
+        "label": "Zara",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full",
+        "more": {}
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can I sleep for twenty minutes after lunch? My baby wakes up at four every morning. I fall asleep at my desk anyway."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "C"
+   },
+   {
+    "title": "Decide together",
+    "instructions": "Decide about all six people. All three of you have to agree, and you have to say no to somebody.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Bea should be allowed to bring him, as long as he stays by her desk."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "She can’t do that. We have to think about the others."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 4,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-bea-dog-1",
+                "src": "",
+                "alt": "A small dog sleeps under an office desk.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "1",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Bea",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-1",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-omar-cafe-1",
+                "src": "",
+                "alt": "A laptop and a coffee on a café table.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "2",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Omar",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-2",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-lin-late-1",
+                "src": "",
+                "alt": "A person with a guitar case arrives under a clock that shows eleven.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "3",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Lin",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-3",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-tony-whale-1",
+                "src": "",
+                "alt": "A whale sings out of a loudspeaker on a desk.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "4",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Tony",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-4",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-zara-sofa-1",
+                "src": "",
+                "alt": "A person sleeps on a sofa.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "5",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Zara",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-5",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             227
+            ],
+            "align": "center"
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u037-felix-school-1",
+                "src": "",
+                "alt": "A parent runs with two children and their school bags.",
+                "placement": {
+                 "widthMm": 30,
+                 "heightMm": 20,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 189
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "6",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "text",
+               "text": "  "
+              },
+              {
+               "type": "text",
+               "text": "Felix",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "choice",
+               "attrs": {
+                "id": "u037-say-6",
+                "options": [
+                 "Yes",
+                 "No",
+                 "Yes, if…"
+                ],
+                "correct": -1,
+                "display": "dropdown"
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "print": {
+     "gap": "long"
+    }
+   },
+   {
+    "title": "Your answers",
+    "instructions": "Choose two of the six people. Write a short answer to each one. Give your condition or your reason.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Yes, you can start at ten, as long as you finish at six."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "writing",
+       "attrs": {
+        "id": "u037-answers",
+        "minWords": null,
+        "maxWords": null,
+        "model": ""
+       }
+      }
+     ]
+    }
+   },
+   {
+    "title": "Another company",
+    "instructions": "Compare your decisions with another group. Which company would you like to work for?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "037",
+  "title": "Yes, no, or yes, if…",
+  "summary": "Learners are three managers who share what they know and decide on six requests from staff: yes, no, or yes with a condition.",
+  "focus": "Permission and conditions: be allowed to, can, have to, as long as",
+  "level": "B1",
+  "minutes": 30,
+  "interaction": "Small groups",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "A dog in the office, a sleep after lunch, no meetings before ten. Each manager in a group of three has two messages and facts the others don’t know. They agree on every request, write two of the answers with a condition or a reason, then compare with another group.",
+  "leadIn": "Ask learners: what one rule would you change at your work or school?"
+ }
+}
