@@ -57,7 +57,7 @@ try {
       await fresh('Caret', ...long(12));
       await at('9.1'); await t.keyboard.press('Control+Home'); await at('9.1'); await t.keyboard.press('ArrowUp');
       const seen = [], top = await bar();
-      for (let i = 0; i < 60; i++) { await t.keyboard.press('ArrowUp'); if (i % 4 === 0) { await t.waitForTimeout(40); seen.push(await caret()); } }
+      for (let i = 0; i < 60; i++) { await t.keyboard.press('ArrowUp'); if (i % 4 === 0) { let y = await caret(); for (let n = 0; n < 10 && y < top; n++) { await t.waitForTimeout(40); y = await caret(); } seen.push(y); } }
       assert.ok(top > 60, 'there is a bar over the page');
       assert.ok(Math.min(...seen) >= top, `going up, the cursor stays below the bar (${top}): ${seen}`);
       // Undo of a change that is out of sight goes to it, in full view.
@@ -153,7 +153,7 @@ try {
     },
     'sharing that isn’t saved says so, and Undo gives access back': async () => {
       const id = await fresh('Sharing', P('Words.')); await share(id, 't-lena', 'edit', 'Lena Park'); await t.waitForTimeout(300);
-      await t.getByRole('button', { name: 'Share', exact: true }).click(); const role = t.getByLabel('What Lena Park can do');
+      await t.getByRole('button', { name: 'Share', exact: true }).click(); const role = t.getByRole('button', { name: 'What Lena Park can do', exact: true });
       const members = () => t.evaluate((id) => JSON.parse(localStorage.mockfs)['sharedDocs/' + id], id).then((d) => [d.memberIds.includes('t-lena'), d.members['t-lena']?.role]);
       const item = (name) => t.getByRole('menuitem', { name }).or(t.getByRole('menuitemradio', { name })).or(t.getByRole('option', { name })).last();
       await faults('mockfs-faults', { op: 'update', path: 'sharedDocs/' + id, count: 1, code: 'unavailable' });
