@@ -52,7 +52,7 @@ export function ShortcutRunner() {
     const list = (group: 'Go to' | 'New', here: NewHere[] = [], only = false) => {
       const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group);
       openLetters(group === 'New' ? 'New…' : 'Go to…', [
-        ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, letter: h.letter, onClick: h.run })),
+        ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, drawn: h.icon === 'classes' ? <AppLogo k="classes" size={24} /> : undefined, letter: h.letter, onClick: h.run })),
         ...rows.map((c) => ({ label: c.label, icon: ICON[c.id], drawn: c.to && LOGO[c.to] ? <AppLogo k={LOGO[c.to]} size={24} /> : undefined, letter: letter[c.id], onClick: () => void run(c) })),
       ]);
     };

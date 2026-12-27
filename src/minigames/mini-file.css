@@ -9,6 +9,8 @@ body:has(.dock-bar) .dp.k-minigame { height: calc(100dvh - var(--proxy-h, 0px) -
 .mini-file .center-col { display: flex; flex-direction: column; }
 /* The text tools, over the game and its settings (MiniTools.tsx). */
 html:root .lesson-tools-row.mini-tools-row { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; margin: 4px 12px 0; padding: 0 8px; position: relative; }
+/* In the dark, tinted with the app's colour as the other files' formatting bars are. */
+html:root[data-theme='dark'] .lesson-tools-row.mini-tools-row { --tools-pill: color-mix(in srgb, var(--app-c, #5856a8) 14%, var(--page)); --tools-pill-line: color-mix(in srgb, var(--app-c, #5856a8) 30%, var(--page)); --tools-pill-hover: color-mix(in srgb, var(--app-c, #5856a8) 22%, var(--page)); --tools-pill-on: var(--tools-pill-line); }
 @media (max-width: 640px) { html:root .lesson-tools-row.mini-tools-row { margin-inline: 8px; } }
 .mini-room { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; margin: 16px; container-type: size; }
 .mini-stage { width: min(100cqw, 160cqh); height: min(100cqh, 62.5cqw); overflow: hidden; border-radius: 16px; background: #1c1b4a; box-shadow: 0 1px 2px rgba(40, 34, 28, .16), 0 16px 40px -24px rgba(40, 34, 28, .5); }

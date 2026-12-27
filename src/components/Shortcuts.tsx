@@ -48,6 +48,8 @@ export function ShortcutsHost() {
     const page = id === 'make' && open.includes(p) ? withLetters(newHere()?.items() ?? [], p === 'lesson') : [];
     return [...page.map((h): [string, string] => [h.letter, h.label]), ...ours];
   };
+  // A place with many shortcuts opens a taller window. It keeps that size while it is open, with every place showing too.
+  const long = here.reduce((n, p) => n + rowsOf(p, combo.search).length, 0) > 18;
   const section = (p: PlaceId) => {
     const rows = rowsOf(p, combo.search);
     if (p === 'everywhere') rows.push(...own.map((c) => ({ id: c.id, keys: [combo[c.id]!], what: c.group === 'Go to' ? `Go to ${c.label}` : c.group === 'New' ? `New: ${c.label}` : c.label })));
@@ -68,7 +70,7 @@ export function ShortcutsHost() {
     );
   };
   return (
-    <Window steady title="Keyboard shortcuts" size="xl" className={'sc-panel' + (all ? ' is-all' : '')} initial="window" onClose={close}
+    <Window steady title="Keyboard shortcuts" size="xl" className={'sc-panel' + (all ? ' is-all' : '') + (long ? ' is-long' : '')} initial="window" onClose={close}
       headActions={!learner && <a className="btn link small-btn" href="/settings#set-keyboard-shortcuts" onClick={() => setOpen(null)}>Change shortcuts</a>}
       actions={rest.length > 0 && <button type="button" className="btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show only this place' : 'Show every shortcut'}</button>}>
       <div className="sc-cols" tabIndex={0} aria-label="Shortcuts by place">

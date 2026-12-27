@@ -187,7 +187,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
       <MarksOf cfg={cfg} cards={all}>
       {kind === 'flip' ? (
         <div className="fl-q k-flip" key={turn}>
-          <h2 className="fl-q-k">Look at the word, then turn the card over</h2>
+          <h2 className="fl-q-k">{turned ? 'How well did you know it?' : 'Look at the word, then turn the card over'}</h2>
           <div className="fl-flip">
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
           </div>
