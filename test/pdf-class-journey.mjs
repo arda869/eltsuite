@@ -30,7 +30,7 @@ async function onPhone(q, name, { writes = false } = {}) {
     if (id === 'pw' && await q.getByText(/given your PDF back/).count()) { assert.ok(s.inside && await at(id).getAttribute('data-grown') === null, 'the teacher’s marks stay on the writing'); assert.ok(await q.evaluate(() => { const b = document.querySelector('.pdf-box[data-qid="pw"]').getBoundingClientRect(); return [...document.querySelectorAll('.gv-ink path')].filter((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left - 2 && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }).length >= 2; }), 'the tick and the line are inside the box'); }
     else assert.ok(s.px >= 15.9 && s.inside, `${id}: 16 px and in view: ${JSON.stringify(s)}`); await shot(q, `${name}-${id}`);
     if (writes) { await until(() => at(id).evaluate((b) => b.contains(document.activeElement)), `${id}: ready to write`); await q.evaluate(() => document.activeElement.blur()); }
-    else { const v = await look(); await tap(195, v.top + v.high - 30); }
+    else { await q.waitForTimeout(600); /* the page does not go back in the half second after it moved in */ const v = await look(); await tap(195, v.top + v.high - 30); }
     await whole(`${id}: the page goes back`);
   }
   // Two fingers, then a double tap, above the title where no box is.
