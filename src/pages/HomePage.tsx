@@ -1,7 +1,7 @@
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
-import { FileLink, useOpenFile } from '../lib/openFile';
+import { FileLink } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -31,6 +31,9 @@ import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
+import { makingFile, useMakeFile } from '../lib/useMaking';
+import { readNamesAhead } from '../lib/fileNames';
+import { fetchFilePage } from '../lib/fetchAhead';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
@@ -102,7 +105,6 @@ export function HomePage() {
   const demo = useDemoClass(setDemoError);
   // Some organisations make the classes for their teachers.
   const myOrg = useMyOrg(), canMake = myOrg?.policy?.createClasses !== false || isTrainerIn(myOrg, uid);
-  const open = useOpenFile();
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
   const { sessions: planned, loaded: plannedIn } = useTeacherSessionsState(uid, ids);
@@ -132,10 +134,10 @@ export function HomePage() {
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
-  const make = async (k: DocKind, mode?: LessonMode) => {
+  const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
+  const make = (k: DocKind, mode?: LessonMode) => {
     if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
-    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', mode ? { mode } : undefined);
-    open(`/doc/${id}`);
+    void makeFile(makingFile(k, mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', { ...(mode ? { mode } : {}), toOpen: true }));
   };
 
   // Files and recordings that wait, one for each piece of work: a group's is one. A file is handed in when its task is, and
@@ -247,7 +249,7 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
+          <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>

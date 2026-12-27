@@ -1,3 +1,4 @@
+import { fetchingAhead } from '../lib/fetchAhead';
 import { Component, type ReactNode } from 'react';
 import { Wordmark } from './Mark';
 
@@ -22,6 +23,7 @@ export function reloadOnce() {
 }
 export function watchChunkErrors() {
   window.addEventListener('vite:preloadError', (e) => {
+    if (fetchingAhead()) return; // nobody has asked for it yet: opening it says what is wrong
     // Without a reload the error goes on to AppError, which says what happened.
     if (reloadOnce()) e.preventDefault();
   });

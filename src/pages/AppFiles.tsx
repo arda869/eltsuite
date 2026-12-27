@@ -26,7 +26,7 @@ import { copyBeside } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { copying as copyJob, download, setJob } from '../lib/fileJobs';
-import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { KIND_LABEL, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
@@ -161,7 +161,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const offline = useOfflineGame();
-  const busy = starter.busy || (offline.making ? MAKING_GAME : '');
+  const busy = offline.making ? MAKING_GAME : '';
   const open = useOpenFile();
   const pdfs = usePdfMaking(starter);
   const scripts = useClassScripts(archive, !!q.trim());
@@ -232,13 +232,6 @@ export function AppFiles({ app }: { app: AppKey }) {
     starred: 'M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z',
   };
 
-  const make = async (k: DocKind) => {
-    if (!uid) return;
-    try {
-      const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k);
-      open(`/doc/${id}`);
-    }catch{void tell('We couldn’t make the file just now. Check your connection and try again.');}
-  };
   const news: { label: string; run: (el: HTMLElement) => void; menu?: boolean }[] =
     app === 'lessons'
       ? [{ label: 'New lesson', menu: true, run: starter.blankLesson }]
@@ -247,7 +240,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           { label: 'New document', run: starter.blankDoc },
         ]
       : app === 'reading'
-        ? [{ label: 'New Reading Journal', run: () => void make('pd') }]
+        ? [{ label: 'New Reading Journal', run: () => starter.blank('pd') }]
           : app === 'pdf'
           ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : app === 'minigames'
@@ -400,7 +393,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {starts || app === 'media' ? (
-          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(tool?.things ? { things: tool.things } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
+          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} onNear={() => starter.near(APP[app].kinds[0])} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(tool?.things ? { things: tool.things } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
             <span className="af-grow" />
@@ -501,7 +494,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         )}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
+      {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
       {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}

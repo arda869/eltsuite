@@ -37,6 +37,9 @@ import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
+import { WaitingHost } from './components/Waiting';
+import { Opening } from './components/Opening';
+import { looksOf } from './lib/sharedDocs';
 import { isLearnerEmail } from './lib/learners';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
@@ -331,6 +334,13 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
+// A page's code is on its way. A file's page says so as the file itself will: one screen until it is there.
+function PageComing() {
+  const [, place, id, part] = useLocation().pathname.split('/');
+  if (place === 'doc') return <Opening {...looksOf.get(id)} />;
+  return place === 'class' && part === 'lesson' ? <Opening kind="lesson" /> : <Loader full label="" />;
+}
+
 startTheme();
 startViewport();
 stopPinchZoom();
@@ -360,7 +370,7 @@ createRoot(document.getElementById('root')!).render(
         <PausedGate>
         <RouteErrorBoundary>
         <RouteTitle />
-        <Suspense fallback={<Loader full label="" />}>
+        <Suspense fallback={<PageComing />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
@@ -473,6 +483,7 @@ createRoot(document.getElementById('root')!).render(
         </PausedGate>
         <AskHost />
         <ToastHost />
+        <WaitingHost />
         </ProxyGate>
       </BrowserRouter>
     </AuthProvider>

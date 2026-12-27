@@ -1,3 +1,5 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
+import { fetchFilePage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -15,7 +17,7 @@ import { FileBin } from './FileBin';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -50,7 +52,7 @@ import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, deleteField, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, parentOf, removeFolderMarks, itemRef, moveFolderMarks, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
-import { nameFailed } from '../lib/fileNames';
+import { nameFailed, readNamesAhead } from '../lib/fileNames';
 import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
@@ -849,11 +851,11 @@ export function MediaArchive() {
       setPdfBusy('');
     }
   };
-  const makeDoc = async (k: DocKind, mode?: LessonMode) => {
+  const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid, path: inClasses(folder) ? '' : folder }); fetchFilePage(); } };
+  const makeDoc = (k: DocKind, mode?: LessonMode) => {
     if (!uid) return;
-    const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', inClasses(folder) ? '' : folder, mode ? { mode } : undefined);
-    if (folder && !inClasses(folder)) await setDocPath(id, folder).catch(() => {});
-    open(`/doc/${id}`);
+    const to = inClasses(folder) ? '' : folder;
+    void makeFile({ ...makingFile(k, mode), ...(to ? { where: `“${leafOf(to)}”` } : {}) }, () => newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', to, { ...(mode ? { mode } : {}), toOpen: true }));
   };
   const newMenu: MenuItem[] = [
     { label: 'New folder', drawn: <FolderIcon size={22} />, onClick: () => void newFolder() },
@@ -942,12 +944,12 @@ export function MediaArchive() {
   // ---------------------------------------------------------------- Home and the shared tools row
   // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
   const addNew = inClasses(folder) ? null : phone ? (
-    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
+    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
       <UiIcon name="plus" size={24} />
     </button>
   ) : (
     <span className="ma-add">
-      <button type="button" className="btn primary" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
+      <button type="button" className="btn primary" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
         + New
       </button>
     </span>

@@ -4,7 +4,7 @@ import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
 import { markStep } from '../start/steps';
-import { writeNamedFile } from './fileNames';
+import { forgetNames, writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
@@ -103,6 +103,7 @@ export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Parti
 // Removing a file removes it everywhere: from the library and from every class that uses it, so it
 // takes no space any more. Lessons that showed it say the file was removed.
 export async function archiveRemove(uid: string, id: string, _item?: ArchiveItem) {
+  forgetNames();
   await updateDoc(doc(col(uid), id), { deletedAt: Date.now() });
 }
 export async function archiveRestore(uid: string, item: ArchiveItem) {

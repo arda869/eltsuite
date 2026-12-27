@@ -1,19 +1,22 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { openMenuAt } from '../components/ContextMenu';
 import { kindChoices } from '../components/LessonModeSwitch';
 import { ask, tell } from '../lib/ask';
+import { readNamesAhead } from '../lib/fileNames';
+import { fetchFilePage } from '../lib/fetchAhead';
+import { makingFile, useMakeFile } from '../lib/useMaking';
 import { useAuth } from '../lib/auth';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
 import { newMini, type MiniKind } from '../minigames/model';
-import { TOOL, type ToolKind } from '../tools/model';
-import { newSharedDoc } from '../lib/sharedDocs';
+import type { ToolKind } from '../tools/model';
+import { newSharedDoc, type DocKind } from '../lib/sharedDocs';
 import { MAX_PDF, openPdf } from '../pdf/pdfData';
 import type { MakeCard } from './MakeRow';
 import { TemplatePage } from './Preview';
 import { APP_COLOUR } from './catalogue';
-import { makeFromTemplate } from './make';
+import { KIND, makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
 const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF', minigames: 'minigame', flashcards: 'set of cards', maps: 'map', charts: 'chart', talks: 'conversation', writing: 'writing task', pronunciation: 'practice' };
@@ -24,38 +27,29 @@ export const makeLabel = (t: StartTemplate) => `Make this ${THING[t.app]}`;
 /** A lesson asks its type first, as New lesson does. */
 export const asksFirst = (t: StartTemplate) => t.app === 'lessons';
 
-// Making a file from a start page: blank, from a template, or a PDF from the teacher's device. One at a
-// time; `busy` says what is happening.
+// Making a file from a start page: blank, from a template, or a PDF from the teacher's device. One at a time. What is
+// made has the waiting screen (src/lib/useMaking.ts).
 export function useMake() {
   const { user } = useAuth();
-  const open = useOpenFile();
-  const [busy, setBusy] = useState('');
-  const making = useRef(false);
-  const run = async (doing: string, failed: string, make: (owner: { uid: string; name: string }) => Promise<string>) => {
-    if (!user || making.current) return false;
-    making.current = true;
-    setBusy(doing);
-    try {
-      open(`/doc/${await make({ uid: user.uid, name: user.displayName || 'Teacher' })}`);
-      return true;
-    } catch (e) {
-      void tell(e instanceof Error && e.cause === 'say' ? e.message : failed);
-      return false;
-    } finally {
-      making.current = false;
-      setBusy('');
-    }
+  const open = useOpenFile(), makeFile = useMakeFile();
+  // The names in My Files and the file page's code are fetched as the pointer or the keyboard comes near a way to make something.
+  const near = useCallback((kind?: DocKind) => { if (user) { readNamesAhead({ owner: user.uid }); fetchFilePage(kind); } }, [user]);
+  useEffect(() => { const t = window.setTimeout(near, 400); return () => window.clearTimeout(t); }, [near]);
+  /** A PDF made from what is on the device: `doing` says what is happening. */
+  const run = async (doing: string, failed: string, make: (owner: { uid: string; name: string }) => Promise<string>) =>
+    !!user && makeFile({ ...makingFile('pdf'), line: doing, failed }, () => make({ uid: user.uid, name: user.displayName || 'Teacher' }));
+  const blank = (kind: DocKind, rest?: Parameters<typeof newSharedDoc>[4]) => {
+    if (user) void makeFile(makingFile(kind, rest?.mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, kind, '', '', { ...rest, toOpen: true }));
   };
-  const failed = (thing: string) => `We couldn’t make the ${thing} just now. Check your connection and try again.`;
   const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => { if (!lessonNeedsRoom()) openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k))); };
 
-  const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => void run('Making your lesson…', failed('lesson'), (me) => newSharedDoc(me, 'lesson', '', '', { mode })));
-  const blankDoc = () => void run('Making your document…', failed('document'), (me) => newSharedDoc(me, 'doc'));
-  const blankMini = (game: MiniKind) => void run('Making your minigame…', failed('minigame'), (me) => newSharedDoc(me, 'minigame', '', '', { mini: newMini(game) }));
-  const blankTool = (kind: ToolKind) => void run(`Making your ${TOOL[kind].thing}…`, failed(TOOL[kind].thing), (me) => newSharedDoc(me, kind));
-  const blankCards = () => void run('Making your cards…', failed('set of cards'), (me) => newSharedDoc(me, 'flash'));
+  const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => blank('lesson', { mode }));
+  const blankDoc = () => blank('doc');
+  const blankMini = (game: MiniKind) => blank('minigame', { mini: newMini(game) });
+  const blankTool = (kind: ToolKind) => blank(kind);
+  const blankCards = () => blank('flash');
   const fromTemplate = (t: StartTemplate, el: HTMLElement) => {
-    const go = (mode?: LessonMode) => void run(`Making your ${THING[t.app]}…`, failed(THING[t.app]), (me) => makeFromTemplate(t, me, mode));
+    const go = (mode?: LessonMode) => { if (user) void makeFile(makingFile(KIND[t.app], mode), () => makeFromTemplate(t, { uid: user.uid, name: user.displayName || 'Teacher' }, mode)); };
     if (asksFirst(t)) chooseType(el, go);
     else go();
   };
@@ -72,5 +66,5 @@ export function useMake() {
     });
   };
   const card = (t: StartTemplate, colour = false): MakeCard => ({ id: t.app + t.id, name: t.name, about: t.about, art: <TemplatePage t={t} />, menu: asksFirst(t), ...(colour ? { colour: APP_COLOUR[t.app] } : {}), onPick: (el) => fromTemplate(t, el) });
-  return { busy, run, blankLesson, blankDoc, blankMini, blankTool, blankCards, fromTemplate, uploadPdf, card };
+  return { near, run, blank, blankLesson, blankDoc, blankMini, blankTool, blankCards, fromTemplate, uploadPdf, card };
 }

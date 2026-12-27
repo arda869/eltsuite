@@ -1,3 +1,5 @@
+import { makeThing } from '../lib/useMaking';
+import { fetchLessonPage } from '../lib/fetchAhead';
 import { DateTimeField } from './DateTimeField';
 import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
@@ -28,6 +30,8 @@ export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null
 
 const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
 
+const FAILED = 'We couldn’t add this just now. Check your connection and try again. Your details are still here.';
+
 export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }: { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void }) {
   const { what } = adding;
   const [name, setName] = useState('');
@@ -44,18 +48,26 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
     if (busy || !ready) return;
     setBusy(true);
     setError('');
-    const title = name.trim(), when = at ? new Date(at).getTime() : null, into = topicId || null;
+    // It opens when it is made. Left before that, this window has nothing more to do.
+    if (!topic && !cards) {
+      const thing = self ? 'self-practice' : 'lesson';
+      const made = await makeThing({ kind: 'lesson', sub: what, line: `Making your ${thing}…`, thing, where: c.name, opens: fetchLessonPage, failed: () => setError(FAILED) }, async () => `/class/${c.id}/lesson/${await make()}`, (to) => onAdded(to.split('/').pop()!, topicId || null, true));
+      return made ? onClose() : setBusy(false);
+    }
     try {
-      if (what === 'topic') return onAdded(await addTopic(c.id, title, nextOrder(topics)), null, false);
-      const order = nextOrder(items.filter((i) => (i.topicId ?? null) === into));
-      const id = what === 'self'
-        ? await addItem(c.id, into, title, order, cards ? 'flashcards' : NEW_SELF_PRACTICE, when, cards && deck ? { deck, deckUse } : {})
-        : await addItem(c.id, into, title, order, 'lesson', null, { mode: what, ...(when ? { schedule: { at: when } } : {}) });
-      onAdded(id, into, !(self && cards));
+      if (what === 'topic') return onAdded(await addTopic(c.id, name.trim(), nextOrder(topics)), null, false);
+      onAdded(await make(), topicId || null, false);
     } catch {
-      setError('We couldn’t add this just now. Check your connection and try again. Your details are still here.');
+      setError(FAILED);
       setBusy(false);
     }
+  }
+  function make() {
+    const title = name.trim(), when = at ? new Date(at).getTime() : null, into = topicId || null;
+    const order = nextOrder(items.filter((i) => (i.topicId ?? null) === into));
+    return what === 'self'
+        ? addItem(c.id, into, title, order, cards ? 'flashcards' : NEW_SELF_PRACTICE, when, cards && deck ? { deck, deckUse } : {})
+        : addItem(c.id, into, title, order, 'lesson', null, { mode: what as LessonMode, ...(when ? { schedule: { at: when } } : {}) });
   }
   return (
     <Window

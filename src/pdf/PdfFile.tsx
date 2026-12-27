@@ -40,6 +40,7 @@ import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { ProtectedPdf, stillPictures } from './protected';
 import { PagesBusy } from './versions';
+import { useWaiting } from '../components/Opening';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import { usePagePrint, type MenuItem } from '../components/ContextMenu';
@@ -115,6 +116,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const { profile } = useAuth();
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
   const [ready, setReady] = useState(false);
+  useWaiting(!ready, undefined, 8000);
   const [missing, setMissing] = useState(false);
   const [defOpen, setDefOpen] = useState(false);
   const [showKey, setShowKey] = useState(true);
@@ -648,6 +650,7 @@ function useToolName(editor: Editor | null) {
 // While the PDF opens: the toolbar and the first pages as quiet shapes, so the page doesn't jump when
 // they arrive.
 function PdfSkeleton() {
+  useWaiting(true);
   return (
     <div className="pdff pdff-skel" role="status" aria-label="Opening the PDF…">
       <div className="pdff-bar pds-quick"><span className="sk w1" /><span className="sk w2" /><span className="pdff-grow" /><span className="sk w3" /></div>

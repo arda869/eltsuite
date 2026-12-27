@@ -1,3 +1,4 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
 import { rowsWillMove } from '../lib/rowMotion';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { Avatar } from '../components/avatars';
@@ -305,11 +306,11 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const dir = useDirectory();
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
-  const open = useOpenFile(f.name);
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
-  const add = (k: DocKind, mode?: LessonMode) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode }).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'));
+  const makeFile = useMakeFile(f.name);
+  const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode, toOpen: true }));
   const people = Object.entries(f.members ?? {});
   const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' The people in it can’t open them any more, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder just now. Check your connection and try again.')); };
   return (
