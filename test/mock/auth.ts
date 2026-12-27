@@ -27,6 +27,9 @@ function setCur(auth: ReturnType<typeof getAuth>, u: User | null) {
   }
 }
 export async function createUserWithEmailAndPassword(auth: ReturnType<typeof getAuth>, email: string, password: string) {
+  // As slow as the database is made to be (firestore.ts): an account is a trip of its own.
+  const lag = Number(sessionStorage.getItem('mockfs-lag')) || 0;
+  if (lag) { (globalThis as { __trips?: { at: number }[] }).__trips?.push({ at: performance.now() }); await new Promise((r) => setTimeout(r, lag)); }
   const all = users();
   const uid = 'u' + Math.random().toString(36).slice(2, 10);
   all[uid] = { uid, email, displayName: '', password };

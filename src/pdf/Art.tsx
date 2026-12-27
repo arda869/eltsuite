@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
-import { drawCode } from '../lib/lessonCode';
+import { drawCode } from '../lib/drawCode';
 import { pdfStore, setPdfTool } from './PdfNodes';
 import type { PageSize } from './pdfData';
 import { shortLink } from './shortLink';

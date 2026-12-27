@@ -7,7 +7,7 @@ import { UiIcon } from '../components/UiIcon';
 import { Chevron } from '../components/Chevron';
 import { WinCloseIcon } from '../components/Window';
 import { NSelect } from '../components/Select';
-import { PAGE_FONTS } from './pages';
+import { PAGE_FONTS } from './pageFonts';
 import { findInDoc, FindError, hasFilter, replaceRange, replacementFor, type DocMatch, type FormatFilter } from './findText';
 import { placeNow, pressed } from '../lib/shortcuts';
 import './document-windows.css';

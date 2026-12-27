@@ -1,4 +1,5 @@
 import { keyHint } from '../lib/keys';
+import { atOnce } from '../lib/atOnce';
 import { ActivityRefNode } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
@@ -241,8 +242,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     if (!ed || ed.isDestroyed || !pictures) return;
     if (!cls) { void tell('Save the lesson in a class before adding a picture. Your words are still here.'); return; }
     try {
-      const srcs: string[] = [];
-      for (const f of files) srcs.push(await pictures.upload(cls, f));
+      const srcs = await atOnce(files, (f) => pictures.upload(cls, f), 3);
       if (ed.isDestroyed) return;
       ed.chain().focus().insertContent(srcs.map((src) => ({ type: 'picture', attrs: { src, alt: '', size: 's' } }))).run();
       showUndo(srcs.length > 1 ? 'Pictures pasted into the instruction' : 'Picture pasted into the instruction', () => {

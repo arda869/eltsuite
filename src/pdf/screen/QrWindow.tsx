@@ -1,7 +1,7 @@
 import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useState } from 'react';
 import { AddWindow } from '../../components/AddWindow';
-import { ArchivePicker } from '../../editor/Picture';
+import { ArchivePicker } from '../../editor/PictureDialog';
 import { mediaIn, type ArchiveItem } from '../../lib/archive';
 import { useTeacherClasses } from '../../lib/coteach';
 import { learnOrigin } from '../../lib/site';

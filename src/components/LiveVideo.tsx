@@ -7,7 +7,7 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isLive, liveRef, setLive, type LiveState } from '../lib/live';
-import { callStartError, NoRoomError, takeRoom, useOpenCall } from '../lib/calls';
+import { callStartError, NoRoomError, takeRooms, useOpenCall } from '../lib/calls';
 import { isNow, isSeries, occurrences, useClassSessions } from '../lib/sessions';
 import { joinClassVideo, VideoButton } from './VideoCall';
 import { quietNow } from '../lib/status';
@@ -51,8 +51,8 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
     if (!set) return;
     setBusy(true);
     try {
-      const out: Record<string, { url: string; name: string }> = {};
-      for (const g of set.groups.filter((x) => x.members.length)) out[g.id] = { url: (await takeRoom(`breakout:${c.id}:${g.id}`)).url, name: g.name };
+      const groups = set.groups.filter((x) => x.members.length), got = await takeRooms(groups.map((g) => `breakout:${c.id}:${g.id}`));
+      const out = Object.fromEntries(groups.map((g, i) => [g.id, { url: got[i].url, name: g.name }]));
       await setLive(c.id, { videoRooms: out });
       setMenu(false);
     } catch (e) {

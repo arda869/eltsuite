@@ -1,4 +1,5 @@
 import { useTaskHasWay } from '../lib/followWay';
+import { later } from '../components/later';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
@@ -12,12 +13,12 @@ import { useGroupSets } from '../lib/groups';
 import { NoteEditor } from '../components/NoteEditor';
 import type { CollabAttrs } from '../collab/CollabTask';
 import type { CollabMode } from '../collab/suggest';
-import { CollabTask } from '../collab/CollabTask';
 import { useAuth } from '../lib/auth';
 import { deleteWithUndo } from './deleteWithUndo';
 import { elementAct, registerElement } from './elementKinds';
 import { PCheck, PField, PFold, PHint, PSelect } from './ElementPanel';
 import { withRest } from './AtRest';
+const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
 // "Collaborate": a document the class writes together, live. The block holds the settings;
 // the writing lives in the shared document, kept with the class (and listed in the archive).

@@ -1,4 +1,5 @@
 import { FixSpot } from './FixSpot';
+import { later } from './later';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
 import { readEquation } from '../collab/math/equationCss';
@@ -92,7 +93,7 @@ import { MediaPlayer } from '../media/Player';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { SayActivity } from '../pronunciation/SayActivity';
 import type { SayAnswer } from '../pronunciation/model';
-import { CollabTask, type CollabAttrs } from '../collab/CollabTask';
+import type { CollabAttrs } from '../collab/CollabTask';
 import { LinkCardView } from '../editor/LinkCard';
 import { IpaText } from '../editor/Ipa';
 import { ReflectBlock } from './ReflectBlock';
@@ -113,6 +114,7 @@ import { PickStage, type PickLook } from './PickStage';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
+const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
 const LETTERS = 'abcdefghijklmnop';
 

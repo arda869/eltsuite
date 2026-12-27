@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
+import { atOnce } from './atOnce';
 import { db } from './firebase';
 import { activityContentRef, fileLessonOf, keyRef, notesRef, splitKey, taskRef, tasksCol, type Task } from './tasks';
 import { bodyRef } from './privateBodyRef';
@@ -165,11 +166,11 @@ const sameList = (a?: string[] | null, b?: string[] | null) => (a ?? null) === n
 // Stores who may open each task, and moves content into or out of private/body as needed.
 export async function applyAccess(classId: string, itemId: string, tasks: Task[], sets: GroupSet[], roster: string[]) {
   const access = resolveAccess(tasks, sets, roster);
-  for (const t of tasks) {
-    if (!(t.id in access)) continue;
+  await atOnce(tasks, async (t) => {
+    if (!(t.id in access)) return;
     const allowed = access[t.id];
     const restricted = allowed !== null;
-    if (!!t.restricted === restricted && sameList(t.allowed, allowed)) continue;
+    if (!!t.restricted === restricted && sameList(t.allowed, allowed)) return;
     const b = writeBatch(db);
     if (restricted && !t.restricted) {
       b.set(bodyRef(classId, itemId, t.id), { content: t.content ?? { type: 'doc', content: [] } });
@@ -179,7 +180,7 @@ export async function applyAccess(classId: string, itemId: string, tasks: Task[]
       b.update(taskRef(classId, itemId, t.id), { restricted: false, allowed: null, content: (body.data()?.content as JSONContent) ?? t.content ?? null });
     } else b.update(taskRef(classId, itemId, t.id), { allowed });
     await b.commit();
-  }
+  });
 }
 
 // Keeps the content of restricted tasks filled in from private/body, so the rest of the app

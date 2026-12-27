@@ -1,4 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { atOnce } from '../lib/atOnce';
 import { db } from '../lib/firebase';
 import { b64, unb64 } from '../collab/provider';
 import { extOf } from '../lib/fileStore';
@@ -14,10 +15,10 @@ const partRef = (classId: string, id: string, n: number) => doc(db, 'classes', c
 
 export async function keepFile(classId: string, uid: string, pid: string, f: File): Promise<KeptFile> {
   const bytes = new Uint8Array(await f.arrayBuffer()), id = newKey(), parts = Math.max(1, Math.ceil(bytes.length / PART));
-  for (let n = 0; n < parts; n++) {
+  await atOnce(Array.from({ length: parts }), async (_, n) => {
     const part = bytes.subarray(n * PART, (n + 1) * PART);
     await setDoc(partRef(classId, id, n), { by: uid, page: pid, part: n, size: part.length, data: b64(part), at: Date.now() });
-  }
+  }, 4);
   return { file: id, name: f.name.slice(0, 200), type: (f.type || 'application/octet-stream').slice(0, 120), bytes: bytes.length, parts };
 }
 export async function downloadFile(classId: string, f: KeptFile) {

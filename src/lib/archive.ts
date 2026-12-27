@@ -1,4 +1,5 @@
 import { inWords } from '../../functions/emoji/teaching.js';
+import { atOnce } from './atOnce';
 import { CantDownload } from './uploadPlan';
 import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
@@ -459,20 +460,20 @@ export const placesOf = (item: ArchiveItem) => {
 // Where an item is used: each lesson and task that has it.
 export async function findUses(item: ArchiveItem): Promise<{ cls: string; lesson: string; task: string; classId: string; itemId: string }[]> {
   const { collection: col2, getDocs } = await import('firebase/firestore');
-  const out: { cls: string; lesson: string; task: string; classId: string; itemId: string }[] = [];
-  for (const { classId, mediaId } of placesOf(item)) {
-    if (classId.startsWith('user:')) continue;
-    const cls = await getDoc(doc(db, 'classes', classId)).catch(() => null);
-    const items = await getDocs(col2(db, 'classes', classId, 'items')).catch(() => null);
-    for (const it of items?.docs ?? []) {
+  type Use = { cls: string; lesson: string; task: string; classId: string; itemId: string };
+  return (await atOnce(placesOf(item), async ({ classId, mediaId }) => {
+    if (classId.startsWith('user:')) return [];
+    const [cls, items] = await Promise.all([getDoc(doc(db, 'classes', classId)).catch(() => null), getDocs(col2(db, 'classes', classId, 'items')).catch(() => null)]);
+    return (await atOnce(items?.docs ?? [], async (it) => {
+      const out: Use[] = [];
       const tasks = await getDocs(col2(db, 'classes', classId, 'items', it.id, 'tasks')).catch(() => null);
       for (const t of tasks?.docs ?? []) {
         const json = JSON.stringify(t.data().content ?? '');
         if (json.includes(`"${mediaId}"`) || json.includes(`media:${mediaId}`)) out.push({ cls: String(cls?.data()?.name ?? 'A class'), lesson: String(it.data().title ?? 'Lesson'), task: String(t.data().title ?? 'Task'), classId, itemId: it.id });
       }
-    }
-  }
-  return out;
+      return out;
+    })).flat();
+  }, 3)).flat();
 }
 
 // Every lesson that plays it: those of its classes, and the teacher's own lessons in My Files, which play it from there.
