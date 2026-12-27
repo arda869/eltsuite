@@ -30,10 +30,11 @@ export const EmailSchools = ({ className, children, ...rest }: { className?: str
 
 // One setting decides every main button on the public pages: Open sign-up in Super Admin →
 // Invitation codes (lib/signup.ts). While it is off the button asks for an invitation (an email to us,
-// EmailLink.tsx); once it is on it says "Sign up free".
+// EmailLink.tsx); once it is on it says "Sign up free" and
+// opens the form to make an account (/signin?new).
 export function MainButton({ className = '' }: { className?: string }) {
   const cls = ('pub-button pub-main-button ' + className).trim();
-  return useSignUpOpen() ? <Link className={cls} to="/signin">Sign up free</Link> : <AskForInvitation className={cls} />;
+  return useSignUpOpen() ? <Link className={cls} to="/signin?new">Sign up free</Link> : <AskForInvitation className={cls} />;
 }
 
 // title: what the browser tab says, when it isn't the name of a public page.

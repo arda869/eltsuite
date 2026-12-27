@@ -14,7 +14,7 @@ import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
 import { cleanCode, codeProblem, codeState, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
 import { AskForInvitation, PublicLayout } from '../public/PublicSite';
-import { useSignUpOpen } from '../lib/signup';
+import { useSignUp } from '../lib/signup';
 import './welcome.css';
 import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
 import { Loader } from '../components/Loader';
@@ -69,11 +69,20 @@ function codeWanted() {
   }
 }
 
+// /signin?new (“Sign up free”) opens the form to make an account, while anyone can sign up.
+function newWanted() {
+  try {
+    return new URLSearchParams(window.location.search).has('new');
+  } catch {
+    return false;
+  }
+}
+
 // intro: what shows beside the form, for example an organisation's invitation; start: the form filled in.
 export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mode?: Mode; name?: string; email?: string } } = {}) {
   const { notInvited, notInvitedWhy } = useAuth();
   // Open sign-up (Super Admin → Invitation codes): anyone can make a teacher account without a code.
-  const open = useSignUpOpen();
+  const signUp = useSignUp(), open = signUp?.open === true;
   const linked = start ? '' : codeInLink();
   const [mode, setMode] = useState<Mode>(start?.mode ?? (linked || (!start && codeWanted()) ? 'code' : 'signin'));
   const [name, setName] = useState(start?.name ?? '');
@@ -88,6 +97,14 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   // The code in the link, while it is looked up, and why it can’t be used.
   const [opening, setOpening] = useState(!!linked);
   const [over, setOver] = useState<{ title: string; body: string } | null>(null);
+
+  // “Sign up free” leads straight to a new account. With sign-up closed the page is the usual one.
+  const [toNew, setToNew] = useState(!start && !linked && !codeWanted() && newWanted());
+  useEffect(() => {
+    if (!toNew || !signUp) return;
+    setToNew(false);
+    if (signUp.open) setMode('create');
+  }, [toNew, signUp]);
 
   const go = (m: Mode) => {
     setMode(m);
@@ -316,6 +333,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         </span>
       </form>
   );
+  if (toNew) return <Loader full label="One moment…" />;
   if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
   if (opening) return <Loader full label="Opening the invitation" />;
   return <main className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</main>;

@@ -282,7 +282,8 @@ function NotFound() {
   return user ? <LostInside /> : <PublicError />;
 }
 
-function PublicSignIn(){const {user,ready}=useAuth();if(!ready)return <Boot/>;return user?<Navigate to="/" replace/>:<SignIn/>;}
+// A new address (“Sign in” from the form for a new account) starts the form again.
+function PublicSignIn(){const {user,ready}=useAuth(),{search}=useLocation();if(!ready)return <Boot/>;return user?<Navigate to="/" replace/>:<SignIn key={search}/>;}
 
 // A page opened while signed out is remembered, so signing in opens it. Not after signing out here:
 // whoever signs in next on this computer starts at Home.

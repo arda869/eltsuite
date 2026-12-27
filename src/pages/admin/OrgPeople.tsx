@@ -16,6 +16,7 @@ import {
   addOrgAdmin,
   answerOf,
   cancelInvite,
+  inviteAsAdmin,
   inviteLink,
   inviteTeachers,
   limitMessage,
@@ -464,6 +465,14 @@ function TagsPanel({ d }: { d: OrgData }) {
 // ------------------------------------------------------------------ invitations
 const statusOf = (i: OrgInvite) => (i.status === 'accepted' ? 'Joined' : i.status === 'declined' ? 'Said no' : !i.mailed ? 'Email on the way' : i.existing ? 'Asked to join' : 'Finishing their account');
 
+// Asks, then takes invitations back. False when the answer was no.
+async function askTakeBack(d: OrgData, list: OrgInvite[]) {
+  if (!(await ask(list.length === 1 ? `Take back the invitation to ${list[0].name || list[0].email}? Their link stops working.` : `Take back ${plural(list.length, 'invitation')}? Their links stop working.`, { ok: 'Take back', danger: true }))) return false;
+  await Promise.all(list.map((i) => cancelInvite(i.id)));
+  d.note(`Took back ${plural(list.length, 'invitation')}`, list.map((i) => i.name || i.email).join(', '));
+  return true;
+}
+
 export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchParams; go: Go }) {
   const { org, invites } = d;
   const [toast, say] = useNote();
@@ -494,10 +503,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
     sel.clear();
   };
   const takeBack = async (list: OrgInvite[]) => {
-    if (!(await ask(list.length === 1 ? `Take back the invitation to ${list[0].name || list[0].email}? Their link stops working.` : `Take back ${plural(list.length, 'invitation')}? Their links stop working.`, { ok: 'Take back', danger: true }))) return;
-    await Promise.all(list.map((i) => cancelInvite(i.id)));
-    d.note(`Took back ${plural(list.length, 'invitation')}`, list.map((i) => i.name || i.email).join(', '));
-    sel.clear();
+    if (await askTakeBack(d, list)) sel.clear();
   };
   return (
     <div className="hq-page">
@@ -599,7 +605,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
         <p>And that the admins can see: {ADMIN_SEE}</p>
       </details>
       </>}
-      {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(`${plural(n, 'invitation')} on the way. Emails usually go within five minutes.`)} />}
+      {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(n ? `${plural(n, 'invitation')} on the way. Emails usually go within five minutes.` : 'They’ve been invited already. Their invitations are waiting for an answer.')} />}
       {toast}
     </div>
   );
@@ -751,21 +757,38 @@ export function OrgAdmins({ d }: { d: OrgData }) {
   const { org, owner, pics } = d;
   const { user } = useAuth();
   const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [toast, say] = useNote();
+  const invited = d.invites.filter((i) => i.status === 'pending');
+  const waiting = invited.filter((i) => i.admin && !org.adminEmails.includes(i.email.toLowerCase()));
+  const typed = email.trim().toLowerCase();
+  // Said as soon as the address is there, before anything is sent.
+  const already = org.adminEmails.includes(typed) ? `${typed} is an admin already.` : waiting.some((i) => i.email.toLowerCase() === typed) ? `${typed} has been invited already. The invitation is waiting for an answer.` : '';
   const teacherOf = (e: string) => Object.entries(org.teachers).find(([, t]) => t.email.toLowerCase() === e.toLowerCase());
   const add = async () => {
-    const e = email.trim().toLowerCase();
-    if (!/\S+@\S+\.\S+/.test(e) || !user) return;
-    const t = teacherOf(e);
-    if (t) {
-      await addOrgAdmin(org, e);
-      d.note('Made an admin', t[1].name || e);
-      say(`${t[1].name || e} is an admin now.`);
-    } else {
-      await inviteTeachers(org, [{ name: '', email: e, admin: true }], { uid: user.uid, name: d.me.name });
-      say(`${e} is invited to join ${org.name} as a teacher and admin.`);
+    const e = typed;
+    if (!/\S+@\S+\.\S+/.test(e) || !user || busy || already) return;
+    const t = teacherOf(e), asTeacher = invited.find((i) => i.email.toLowerCase() === e);
+    setBusy(true);
+    setError('');
+    try {
+      if (t) {
+        await addOrgAdmin(org, e);
+        d.note('Made an admin', t[1].name || e);
+        say(`${t[1].name || e} is an admin now.`);
+      } else if (asTeacher) {
+        await inviteAsAdmin(asTeacher.id);
+        say(`${asTeacher.name || e} was invited as a teacher. The same invitation makes them an admin too now.`);
+      } else {
+        const n = await inviteTeachers(org, [{ name: '', email: e, admin: true }], { uid: user.uid, name: d.me.name });
+        say(n ? `${e} is invited to join ${org.name} as a teacher and admin.` : `${e} has been invited already. The invitation is waiting for an answer.`);
+      }
+      setEmail('');
+    } catch {
+      setError('We couldn’t add them just now. Check your connection and try again.');
     }
-    setEmail('');
+    setBusy(false);
   };
   return (
     <div className="hq-page">
@@ -787,12 +810,22 @@ export function OrgAdmins({ d }: { d: OrgData }) {
               </li>
             );
           })}
+          {waiting.map((i) => (
+            <li key={i.id}>
+              <Who name={i.name || i.email} sub={[i.name ? i.email : '', `Invited ${ago(i.at)}, not joined yet`].filter(Boolean).join(' · ')} />
+              <span className="hq-chip">Invited</span>
+              <span style={{ flex: 1 }} />
+              <button type="button" className="btn link small" aria-label={`Take back the invitation to ${i.name || i.email}`} onClick={() => void askTakeBack(d, [i])}>
+                Take back
+              </button>
+            </li>
+          ))}
         </ul>
-        {!org.adminEmails.length && <Empty title="No admins yet" text={owner ? 'Add the person who runs this organisation.' : ''} />}
+        {!org.adminEmails.length && !waiting.length && <Empty title="No admins yet" text={owner ? 'Add the person who runs this organisation.' : ''} />}
         {owner ? (
           <div className="hq-addrow">
-            <input className="hq-in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email of a teacher here, or someone to invite" aria-label="Email of the new admin" onKeyDown={(e) => e.key === 'Enter' && void add()} />
-            <button type="button" className="btn primary" disabled={!/\S+@\S+\.\S+/.test(email)} onClick={() => void add()}>
+            <input className="hq-in" type="email" value={email} onChange={(e) => (setEmail(e.target.value), setError(''))} placeholder="Email of a teacher here, or someone to invite" aria-label="Email of the new admin" onKeyDown={(e) => e.key === 'Enter' && void add()} />
+            <button type="button" className="btn primary" disabled={!/\S+@\S+\.\S+/.test(email) || busy || !!already} onClick={() => void add()}>
               Add admin
             </button>
           </div>
@@ -802,6 +835,7 @@ export function OrgAdmins({ d }: { d: OrgData }) {
             <AskEltSuite org={org.name} subject="change our admins" about={`Tell us who to add or take off as an admin of ${org.name}. We’ve started the email for you.`} say={[`Please change the admins of ${org.name}.`, '', 'Add (name and email): ', 'Take off (name and email): ']} />
           </div>
         )}
+        {(already || error) && <p className={already ? 'hint' : 'error'} role={already ? 'status' : 'alert'}>{already || error}</p>}
       </Panel>
       {toast}
     </div>

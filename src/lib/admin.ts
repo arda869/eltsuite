@@ -529,9 +529,12 @@ export const ADMIN_SEE = 'Your name, email, job title and the profile you write,
 
 export async function inviteTeachers(o: Org, rows: { name: string; email: string; title?: string; admin?: boolean }[], by: { uid: string; name: string }) {
   let n = 0;
+  // One invitation for each person: somebody whose invitation is still waiting isn't sent another.
+  const waiting = new Set((await getDocs(query(collection(db, 'orgInvites'), where('org', '==', o.id)))).docs.filter((d) => d.data().status === 'pending').map((d) => lower(String(d.data().email ?? ''))));
   for (const r of rows) {
     const email = r.email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) continue;
+    if (!/^\S+@\S+\.\S+$/.test(email) || waiting.has(email)) continue;
+    waiting.add(email);
     await addDoc(collection(db, 'orgInvites'), { org: o.id, orgName: o.name, logo: o.brand?.wide || o.brand?.logo || '', email, name: r.name.trim(), title: (r.title ?? '').trim(), ...(r.admin ? { admin: true } : {}), by: by.uid, byName: by.name, at: Date.now(), status: 'pending' });
     n++;
   }
@@ -550,6 +553,8 @@ export function useOrgInvites(o: Org | null) {
   return list;
 }
 export const cancelInvite = async (id: string) => (await import('firebase/firestore')).deleteDoc(doc(db, 'orgInvites', id));
+// Somebody invited as a teacher becomes an admin too when they say yes (super admins only, firestore.rules).
+export const inviteAsAdmin = (id: string) => updateDoc(doc(db, 'orgInvites', id), { admin: true });
 export const resendInvite = (id: string) => updateDoc(doc(db, 'orgInvites', id), { mailed: deleteField() });
 export const inviteLink = (id: string) => `${window.location.origin}/invite/${id}`;
 export function useInvite(id?: string) {

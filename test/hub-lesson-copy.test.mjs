@@ -38,10 +38,15 @@ test('a task with no notes is still copied', async () => {
 });
 
 const look = (visible, revision) => ({ id: 'otg', title: 'Off the grid', promise: 'Talk.', cover: '/a.webp', headerImage: '', accent: '#336699', paperAccent: '#336699', visible, state: 'draft', revision, publishedRevision: null, publishedAt: null, updatedAt: 0, authorUid: 'arda' });
-const draftOf = (id, number) => ({ ...app.blankResourceDraft('arda', 'otg', 'activity'), id, number, revision: 1, title: 'Trip talk', summary: 'Pairs talk about a trip.', focus: 'Speaking', openToVisitors: true, sourceFile: 'l1',
+const draftOf = (id, number) => ({ ...app.blankResourceDraft('arda', 'otg', 'activity'), id, number, revision: 1, title: 'Trip talk', summary: 'Pairs talk about a trip.', focus: 'Speaking', minutes: 35, openToVisitors: true, sourceFile: 'l1',
   sections: [{ id: 's1', title: 'Talk', audience: 'learner', kind: 'task', instructions: 'Talk.', content: { type: 'doc', content: [text('Tell your partner.')] } }] });
 const shelf = async () => (await fs.getDocs(fs.collection({}, 'resourceHubPublic'))).docs.map((d) => d.id).sort();
 
+test('a new draft has no time until someone gives it one, and can’t be published without it', () => {
+  const { minutes, ...rest } = draftOf('n1', '009'), time = 'Set a time from 1 to 240 minutes.';
+  assert.ok(app.validateResource({ ...rest, minutes: app.blankResourceDraft('arda', 'otg', 'activity').minutes }).includes(time));
+  assert.ok(!app.validateResource({ ...rest, minutes }).includes(time));
+});
 test('a hidden collection’s activities leave the public site, and come back when it is shown', async () => {
   faults();
   for (const [id, number] of [['a1', '001'], ['a2', '002']]) await put(`resourceHubDrafts/${id}`, draftOf(id, number));

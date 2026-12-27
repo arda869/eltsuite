@@ -52,10 +52,15 @@ export function limitGbOf(a: Account | undefined, orgs: Org[], uid: string) {
   if (o) return orgGbOf(o, uid);
   return a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1;
 }
+// An account someone paused, and one whose teacher asked for it to go or a super admin deleted (it stays listed until it is gone).
+export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested || !!a?.deleted;
+export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[]): Attention[] {
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = []): Attention[] {
   const out: Attention[] = [];
+  // People who asked for an invitation on the public site, and have had no answer yet.
+  if (asking.length) out.push({ k: 'asking', n: asking.length, title: asking.length === 1 ? 'person asked for an invitation' : 'people asked for an invitation', text: names(asking.map((r) => r.name || r.email)), go: { tab: 'codes' }, act: 'See invitations' });
   const nm = (t: Teacher) => t.name || t.email;
   const full = teachers.filter((t) => accounts[t.uid]?.over);
   if (full.length) out.push({ k: 'full', n: full.length, title: full.length === 1 ? 'account is full' : 'accounts are full', text: `${names(full.map(nm))} can’t add files until they have more space.`, go: { tab: 'teachers', f: 'full' }, act: 'See teachers' });

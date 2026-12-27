@@ -1,6 +1,6 @@
 import { saveXlsx, type Report } from '../../lib/reportFiles';
 import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
-import { givenGb, limitGbOf, orgGbOf, teachesIn, usedOf } from './attention';
+import { givenGb, isPaused, limitGbOf, orgGbOf, teachesIn, usedOf } from './attention';
 import { GB, dateStr, millis } from './ui';
 
 // Spreadsheets for the people who run a school: one workbook, a sheet for each list.
@@ -51,7 +51,7 @@ export async function saveSuperWorkbook(teachers: Teacher[], accounts: Record<st
       .map((x) => {
         const a = accounts[x.uid];
         const mine = classes.filter((c) => c.status === 'active' && teachesIn(c, x.uid));
-        return [x.name, x.email, dateStr(x.createdAt), orgName(a?.org), a?.org ? 'School' : PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.label ?? 'Free', mine.length, mine.reduce((n, c) => n + (c.learnerCount ?? 0), 0), gb(usedOf(a, x)), limitGbOf(a, orgs, x.uid), a?.over ? 'Yes' : '', a?.suspended ? 'Yes' : ''];
+        return [x.name, x.email, dateStr(x.createdAt), orgName(a?.org), a?.org ? 'School' : PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.label ?? 'Free', mine.length, mine.reduce((n, c) => n + (c.learnerCount ?? 0), 0), gb(usedOf(a, x)), limitGbOf(a, orgs, x.uid), a?.over ? 'Yes' : '', isPaused(a) ? 'Yes' : ''];
       }),
   };
   const o: Report = {

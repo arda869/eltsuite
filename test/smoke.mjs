@@ -4829,6 +4829,11 @@ const J = {
     await p.getByRole('button',{name:'Link a lesson',exact:true}).click();
     await p.getByText('Talk about plans').click();await p.getByRole('button',{name:'Link lesson',exact:true}).click();
     await p.getByText(/2 tasks for learners · 1 task with notes/).waitFor();
+    // The time is the teacher's to give: it starts empty and is asked for before publishing.
+    if(await p.getByLabel('Time in minutes').inputValue()!=='')throw Error('A new draft starts with a time nobody chose');
+    await p.getByText('Set a time from 1 to 240 minutes.').waitFor();
+    await p.getByLabel('Time in minutes').fill('35');
+    await p.getByText('Set a time from 1 to 240 minutes.').waitFor({state:'detached'});
     await p.getByLabel('Short summary').fill('Learners talk about plans.');
     await p.getByLabel('Language focus').fill('going to');
     await p.getByLabel('Activity description').fill('A short speaking lesson.');
@@ -8964,6 +8969,17 @@ const J = {
     if (!tab.isClosed()) await Promise.race([tab.waitForEvent('close', { timeout: 20000 }), tab.waitForFunction(() => !sessionStorage.getItem('ll.proxy') && !document.querySelector('.proxy-bar') && !/view…/.test(document.body.innerText), null, { timeout: 20000 })]);
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Sign in as Zed' }).waitFor({ timeout: 30000 });
+    // When it can't be done it says why, and what to do: no account to sign in to, and a tab the browser blocked.
+    await s.p.evaluate(() => { const a = JSON.parse(localStorage.mockauth); delete a.zed; localStorage.mockauth = JSON.stringify(a); });
+    await s.p.getByRole('button', { name: 'Sign in as Zed' }).click();
+    const told = s.p.getByRole('alertdialog');
+    await told.getByText(/We couldn’t find a sign-in for Zed Moss\./).waitFor();
+    await told.getByText(/Reload the page to see who is here now\./).waitFor();
+    await told.getByRole('button', { name: 'Got it' }).click();
+    await s.p.evaluate(() => { window.open = () => null; });
+    await s.p.getByRole('button', { name: 'Sign in as Zed' }).click();
+    await told.getByText(/Your browser blocked the new tab\./).waitFor();
+    await told.getByRole('button', { name: 'Got it' }).click();
     return s;
   },
   'Admin account deletion confirmation': async (b) => {
@@ -8977,6 +8993,21 @@ const J = {
     await dialog.getByText('Type DELETE to confirm').waitFor();
     await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
     if(await s.p.evaluate(()=>!!localStorage.getItem('mockDeleteRequest')))throw Error('Cancel submitted deletion');
+    // Once it is asked for, the list and the panel say so until the account is gone.
+    await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.mockfs);fs['users/going']={role:'teacher',displayName:'Gwen Oak',email:'gwen@example.org',createdAt:{__ts:Date.now()}};localStorage.mockfs=JSON.stringify(fs);});
+    await s.p.goto(`${BASE}/admin?tab=teachers&t=going`);
+    await s.p.locator('.hq-foot-more button').click();
+    await s.p.getByRole('menuitem',{name:'Delete the account…',exact:true}).click();
+    await dialog.getByRole('textbox').fill('DELETE');
+    await dialog.getByRole('button',{name:'Delete the account',exact:true}).click();
+    await dialog.getByRole('button',{name:'Done',exact:true}).click();
+    await s.p.locator('.hq-drawer').getByText('Being deleted',{exact:true}).waitFor();
+    await s.p.locator('.hq-drawer').getByText(/It leaves the list when it’s gone\./).waitFor();
+    if(await s.p.locator('.hq-drawer').getByRole('button',{name:/Turn the account back on|Sign in as/}).count())throw Error('An account being deleted can still be turned back on');
+    await s.p.keyboard.press('Escape');
+    const row=s.p.locator('.hq-table tbody tr',{hasText:'Gwen Oak'});
+    await row.getByText('Being deleted',{exact:true}).waitFor();
+    if(await row.getByText('Paused',{exact:true}).count())throw Error('An account being deleted is called paused');
     return s;
   },
   'Admin: jump to a page by name': async (b) => {
@@ -9429,7 +9460,16 @@ const J = {
     const s = await session(b, { owner: true });
     await s.p.goto(`${BASE}/admin`);
     await see(s.p, '.hq-nav-i:has-text("Organisations")', 'Super Admin');
+    // People asking for an invitation are worth a look, and the menu counts them, not the codes.
+    const invitations = s.p.locator('.hq-nav-i', { hasText: 'Invitations' });
+    if (await invitations.locator('.hq-nav-n').count()) throw Error('Invitations has a number with nobody asking');
+    await s.p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'inviteCodes/OPEN-2345'), { code: 'OPEN-2345', uses: 0, maxUses: 5, by: 'x', byName: 'x', at: Date.now(), expires: 0 }); for (const [id, name, invited] of [['q1', 'Priya Nair'], ['q2', 'Olu Bello'], ['q3', 'Eva Lind', 'OPEN-2345']]) await f.setDoc(f.doc({}, 'invitationRequests/' + id), { name, email: id + '@ask.example', at: Date.now(), ...(invited ? { invited } : {}) }); });
+    const ask = s.p.locator('.hq-ledger li', { hasText: '2 people asked for an invitation' });
+    await ask.waitFor();
+    if ((await invitations.locator('.hq-nav-n').innerText()) !== '2') throw Error('Invitations should count the two people asking');
     await axe(s.p, 'Super Admin', A11Y_FOUND);
+    await ask.getByRole('button', { name: 'See invitations' }).click();
+    await s.p.getByRole('button', { name: 'Send invitation' }).first().waitFor();
     await s.p.click('.hq-nav-i:has-text("Teachers")');
     await see(s.p, '.hq-table', 'every teacher');
     await s.p.click('.hq-table tbody tr >> nth=0');
@@ -9441,6 +9481,26 @@ const J = {
     await s.p.fill('.hq-sheet input', 'Test School');
     await s.p.click('.hq-sheet button:has-text("Make the organisation")');
     await see(s.p, 'h1:has-text("Admins")', 'the new organisation, at its admins');
+    // Somebody invited shows as waiting, can't be invited twice, and can be taken back.
+    const box = s.p.getByLabel('Email of the new admin'), asked = (email) => s.p.evaluate((email) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('orgInvites/') && v.email === email).map(([, v]) => v), email);
+    await see(s.p, 'text=No admins yet', 'nobody runs it yet');
+    await box.fill('head@sunrise.example'); await box.press('Enter');
+    const head = s.p.locator('.hq-people li', { hasText: 'head@sunrise.example' });
+    await head.getByText('Invited', { exact: true }).waitFor();
+    if (await s.p.getByText('No admins yet').count()) throw Error('The page says nobody runs it while an invitation waits');
+    await box.fill('Head@sunrise.example'); await box.press('Enter');
+    await s.p.getByText('head@sunrise.example has been invited already. The invitation is waiting for an answer.').waitFor();
+    if (!await s.p.getByRole('button', { name: 'Add admin' }).isDisabled() || (await asked('head@sunrise.example')).length !== 1) throw Error('The same person was invited twice');
+    await axe(s.p, 'Organisation: admins', A11Y_FOUND);
+    await head.getByRole('button', { name: 'Take back the invitation to head@sunrise.example' }).click();
+    await s.p.getByRole('dialog').getByRole('button', { name: 'Take back', exact: true }).click();
+    await see(s.p, 'text=No admins yet', 'nobody waiting any more');
+    // Invited as a teacher first: the same invitation makes them an admin.
+    await s.p.evaluate(async () => { const { inviteTeachers } = await import('/src/lib/admin.ts'); const [k, o] = Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => k.startsWith('orgs/') && v.name === 'Test School'); const org = { id: k.split('/')[1], ...o }, by = { uid: 'teacher1', name: 'Arda' }, row = { name: 'Mina Chan', email: 'mina@sunrise.example' }; await inviteTeachers(org, [row], by); if (await inviteTeachers(org, [row, row], by)) throw Error('A second invitation was made'); });
+    await box.fill('mina@sunrise.example'); await box.press('Enter');
+    await s.p.locator('.hq-people li', { hasText: 'Mina Chan' }).getByText('Invited', { exact: true }).waitFor();
+    const mina = await asked('mina@sunrise.example');
+    if (mina.length !== 1 || !mina[0].admin) throw Error('A teacher invited already should have one invitation, now as an admin: ' + JSON.stringify(mina));
     for (const t of ['Activity', 'Teachers', 'Invitations', 'Classes', 'Library', 'Rules', 'Branding', 'Plan and limits', 'Overview']) {
       await s.p.click(`.hq-nav-i:has-text("${t}")`);
       await see(s.p, `h1:has-text("${t}")`, `the ${t} page`);
@@ -10293,8 +10353,14 @@ const J = {
     await p.waitForFunction(() => document.querySelector('.pub-header .pub-header-main')?.innerText === 'Sign up free', null, { timeout: 10000 }).catch(() => {});
     if ((await main.innerText()) !== 'Sign up free') throw Error('The main button should say Sign up free once sign-up is open');
     await main.click();
+    // Straight to the form for a new account; “Sign in” beside it still opens the sign-in form.
     await p.waitForURL(/\/signin/);
-    await p.getByRole('button', { name: 'Make an account', exact: true }).click();
+    await p.getByRole('heading', { name: 'Make your teacher account' }).waitFor();
+    if (await p.getByText('Welcome back').count()) throw Error('Sign up free welcomes a new teacher back');
+    await p.locator('.pub-header').getByRole('link', { name: 'Sign in', exact: true }).click();
+    await p.getByText('Welcome back.').waitFor();
+    await p.goto(`${BASE}/`);
+    await p.locator('.hp-actions').getByRole('link', { name: 'Sign up free', exact: true }).click();
     await p.getByRole('heading', { name: 'Make your teacher account' }).waitFor();
     if (await p.locator('text=Teachers join by invitation for now').count()) throw Error('The form still says teachers join by invitation');
     await p.getByLabel('Your name').fill('Open Teacher');
@@ -10313,6 +10379,10 @@ const J = {
     await q.addInitScript(() => sessionStorage.setItem('mockuid', ''));
     await q.goto(`${BASE}/pricing`);
     await q.locator('.pub-header .pub-header-main', { hasText: 'Ask for an invitation' }).waitFor();
+    // An old link to the form for a new account is the usual sign-in page while sign-up is closed.
+    await q.goto(`${BASE}/signin?new`);
+    await q.getByText('Welcome back.').waitFor();
+    if (await q.getByRole('heading', { name: 'Make your teacher account' }).count()) throw Error('The form for a new account opens while sign-up is by invitation');
     await q.close();
     return s;
   },

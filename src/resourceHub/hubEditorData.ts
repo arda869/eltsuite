@@ -48,7 +48,8 @@ const hasAuthoredNode = (node: JSONContent): boolean => !!(node.attrs?.id && !['
 
 export function blankResourceDraft(uid: string, collectionId: HubCollectionId = 'upr', resourceType: HubResourceType = 'activity'): HubResourceDraft {
   const id = newId();
-  return { id, resourceType, collectionId, number: '', title: '', summary: '', focus: '', level: 'A2', minutes: 35, interaction: 'Pairs', prep: 'Print', mode: 'Face-to-face and online', energy: 2,
+  // The time starts empty (0), so publishing asks for it rather than showing teachers a guess.
+  return { id, resourceType, collectionId, number: '', title: '', summary: '', focus: '', level: 'A2', minutes: 0, interaction: 'Pairs', prep: 'Print', mode: 'Face-to-face and online', energy: 2,
     state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, authorUid: uid, updatedAt: Date.now(), sections: [
       { id: newId(), title: 'Teacher notes', audience: 'teacher', kind: 'notes', instructions: '', content: blankDoc() },
       { id: newId(), title: 'Learner task', audience: 'learner', kind: 'task', instructions: '', content: blankDoc() },

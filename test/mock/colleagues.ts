@@ -33,7 +33,8 @@ export async function seedColleagues() {
     policy: { profiles: true },
     drives: {},
   });
-  await setDoc(doc({}, 'accounts', me), { org: 'o1' }, { merge: true });
+  // Everyone in the school has it on their account too, as joining writes both.
+  for (const uid of [me, ...ORG.map((t) => t.id)]) await setDoc(doc({}, 'accounts', uid), { org: 'o1' }, { merge: true });
   for (const t of [...ORG, ...OUTSIDE]) {
     await setDoc(doc({}, 'users', t.id), { role: 'teacher', displayName: t.name, email: t.email });
     await setDoc(doc({}, 'faces', t.id), { avatar: t.face, by: t.id });
@@ -71,8 +72,8 @@ export async function seedColleagues() {
   await sdoc('sd-plan', null, 'doc', 'Term plan: adult general English', { 't-lena': { role: 'edit', name: 'Lena Park' }, 't-kofi': { role: 'view', name: 'Kofi Mensah' } }, 4 * D);
   await sdoc('sd-daniel', OUTSIDE[0], 'flash', 'Phrasal verbs for travel', { [me]: { role: 'view', name: 'Arda' } }, 20 * D);
 
-  // A class taught together: Tomás co-teaches the demo class, and Arda co-teaches Lena's.
-  if (demo.classId) await updateDoc(doc({}, 'classes', demo.classId), { coTeachers: { 't-tomas': { role: 'co', email: 'tomas@harbour.example', name: 'Tomás Rivera' } }, teacherIds: ['t-tomas'] });
+  // A class taught together, both of them the school’s: Tomás co-teaches the demo class, and Arda co-teaches Lena's.
+  if (demo.classId) await updateDoc(doc({}, 'classes', demo.classId), { org: 'o1', coTeachers: { 't-tomas': { role: 'co', email: 'tomas@harbour.example', name: 'Tomás Rivera' } }, teacherIds: ['t-tomas'] });
   await setDoc(doc({}, 'classes', 'c-b2evening'), { teacherId: 't-lena', teacherName: 'Lena Park', name: 'B2 Evening', level: 'B2', themeColor: 'teal', classCode: 'B2E-118', status: 'active', learnerCount: 0, org: 'o1', coTeachers: { [me]: { role: 'co', email: 'teacher@example.com', name: 'Arda' } }, teacherIds: [me], createdAt: Timestamp.fromMillis(now - 60 * D) });
   await setDoc(doc({}, 'classCodes', 'B2E-118'), { classId: 'c-b2evening', teacherId: 't-lena', roster: [] });
   localStorage.setItem('mockcolleagues', '1');
