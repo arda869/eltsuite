@@ -1,5 +1,6 @@
 // A scanned PDF is read by itself (OCR, in the browser), which gives it selectable words, and the download
 // keeps the highlights and can be searched. Needs the dev server on 5197, as the other browser tests.
+import { tool } from './pdf-edit-journey.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -87,7 +88,7 @@ await p.getByRole('searchbox', { name: 'Search the PDF' }).press('Escape');
 console.log('PASS PDF search across OCR and selectable text pages, with next and previous matches');
 await p.getByRole('radio', { name: /Highlight/ }).first().click().catch(async () => p.getByRole('button', { name: /Highlight/ }).first().click()); const pgbox = await p.locator('.pdf-pagewrap').first().boundingBox(); await p.mouse.move(pgbox.x + pgbox.width*0.09, pgbox.y + pgbox.height*0.205); await p.mouse.down(); await p.mouse.move(pgbox.x + pgbox.width*0.72, pgbox.y + pgbox.height*0.225, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(800);
 await p.screenshot({ path: out });
-const dl = p.waitForEvent('download'); await p.getByRole('button', { name: /Download PDF/ }).click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
+const dl = p.waitForEvent('download'); await tool(p, 'Download PDF').click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
 const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
 const saved = await getDocument({ data: new Uint8Array(fs.readFileSync(path)) }).promise;
 const text = (await (await saved.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
@@ -112,7 +113,7 @@ await p.locator('.pdf-box').first().waitFor().catch(async (e) => { await p.scree
 await p.keyboard.type('Harbour notes for the class');
 await p.locator('.pdf-box', { hasText: 'Harbour notes for the class' }).waitFor();
 await p.keyboard.press('Escape');
-const dl2 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click(); const f2 = await dl2; const path2 = out.replace('.png', '-unread.pdf'); await f2.saveAs(path2);
+const dl2 = p.waitForEvent('download', { timeout: 180000 }); await tool(p, 'Download PDF').click(); const f2 = await dl2; const path2 = out.replace('.png', '-unread.pdf'); await f2.saveAs(path2);
 const savedUnread = await getDocument({ data: new Uint8Array(fs.readFileSync(path2)) }).promise;
 const unreadText = (await (await savedUnread.getPage(1)).getTextContent()).items.map((i) => i.str).join(' ');
 assert.match(unreadText, /Lisbon/, 'a scanned page not read yet is read as the PDF is downloaded');
@@ -129,7 +130,7 @@ const longId = await p.evaluate(async (b64) => {
 await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(new PopStateEvent('popstate')); }, longId);
 await p.locator('.pdff-ocr').getByRole('button', { name: 'Stop' }).click({ timeout: 60000 });
 await p.locator('.pdff-ocr').getByRole('button', { name: 'Carry on' }).waitFor();
-const dl3 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click();
+const dl3 = p.waitForEvent('download', { timeout: 180000 }); await tool(p, 'Download PDF').click();
 await p.getByText(/Reading scanned page \d of [2-6], so you can search the PDF/).waitFor({ timeout: 60000 });
 await p.screenshot({ path: out.replace('.png', '-reading.png') });
 await p.getByRole('button', { name: 'Download now', exact: true }).click();
@@ -139,7 +140,7 @@ assert.equal(savedLong.numPages, 6, 'the download has every page');
 const lastText = (await (await savedLong.getPage(6)).getTextContent()).items.map((i) => i.str).join(' ');
 assert.doesNotMatch(lastText, /Lisbon/, 'Download now does not wait for the last pages to be read');
 await p.getByText(/Reading scanned page/).waitFor({ state: 'detached', timeout: 30000 });
-assert.equal(await p.getByRole('button', { name: /Download PDF/ }).isDisabled(), false, 'Download is ready again');
+assert.equal(await tool(p, 'Download PDF').isDisabled(), false, 'Download is ready again');
 console.log('PASS Download now saves a long scan without waiting for every page to be read');
 // A click straight after choosing Text box counts, even before the page is drawn again with the tool.
 await p.evaluate(async () => {

@@ -1,5 +1,6 @@
 // PDF shapes and stamps, then page tools (add a blank page, turn, delete) keeping the notes with
 // their page, and a download. Needs the dev server on 5197, as the other browser tests.
+import { tool } from './pdf-edit-journey.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -53,6 +54,6 @@ await more(0, 'Turn right'); await p.waitForTimeout(3000); console.log('page 1 a
 await more(1, 'Delete page'); await p.waitForFunction(() => document.querySelectorAll('.pdf-pagewrap').length === 1, null, { timeout: 20000 }); assert.equal(await p.locator('.pdf-shape').count(), 5, 'shapes stay with their page'); console.log('pages after delete:', await p.locator('.pdf-pagewrap').count());
 await p.waitForTimeout(2500);
 await p.screenshot({ path: out });
-const dl = p.waitForEvent('download'); await p.getByRole('button', { name: /Download PDF/ }).click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
+const dl = p.waitForEvent('download'); await tool(p, 'Download PDF').click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
 assert.ok(fs.statSync(path).size > 1000); console.log('PASS PDF shapes and page tools');
 await b.close();
