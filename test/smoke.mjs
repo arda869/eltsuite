@@ -2521,6 +2521,8 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
+    // The AI choices join the list once the page knows AI is on: wait for them, or the arrow keys go past.
+    await addTask.getByRole('tab',{name:'Import a task'}).waitFor();
     // The arrow keys only move along the list. Pressing Import a task opens its window at once.
     await addTask.getByRole('tab',{name:'Start blank'}).press('ArrowDown');
     for(let i=0;i<6&&!await addTask.getByRole('tab',{name:'Import a task'}).getAttribute('aria-selected').then(v=>v==='true');i++)await s.p.keyboard.press('ArrowDown');
