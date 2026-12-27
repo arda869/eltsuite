@@ -1,6 +1,6 @@
 /* What a minigame's link opens (MinigamePage.tsx): a nickname in front of the game's world, then the game. */
 html:has(.mini-guest) { scrollbar-gutter: auto; }
-.mini-guest { --app-deep: #4b4997; position: relative; box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #1c1b4a; font-family: var(--sans); color: var(--ink); overflow: hidden; }
+.mini-guest { --app-deep: #4b4997; position: relative; box-sizing: border-box; min-height: 100dvh; display: grid; place-items: center; padding: 16px; background: #17334a; font-family: var(--sans); color: var(--ink); overflow: hidden; }
 /* No game to show: a normal page. */
 .mini-guest.no-game { background: var(--page); }
 .mini-guest.no-game .mini-door { box-shadow: 0 0 0 1px var(--hair), 0 12px 32px var(--shadow); }

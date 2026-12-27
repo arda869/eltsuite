@@ -115,6 +115,8 @@ const journeys = {
   },
   'Stress drums: one person taps at a time': async () => {
     const ctx = await browser.newContext({ viewport: { width: 700, height: 560 } }), url = (me) => `${DRUMS}&share=drums&people=Mia,Ken&me=${me}`;
+    // The watch is held from the first beat, so nothing counts in.
+    await ctx.addInitScript(() => { window.__miniIntro = false; });
     const mia = await open(url('Mia'), { ctx }), ken = await open(url('Ken'), { ctx }); await play(mia); await ken.locator('.mini.is-on').waitFor();
     // Both watches are held, and moved on by hand: a slow machine is not somebody who stopped tapping.
     const start = await mia.evaluate(() => Date.now()), at = async (s) => { for (const p of [mia, ken]) await p.evaluate((t) => new Promise((done) => { window.miniClock = t; requestAnimationFrame(() => requestAnimationFrame(done)); }), start + s * 1000); };
@@ -170,7 +172,7 @@ const journeys = {
     for (const [query, name] of [[SAFARI, 'ship'], [DRUMS, SMALL], [POTATO, 'Pass the potato']]) for (const size of [[390, 844], [1200, 800]]) {
       const where = `${query.slice(5, 11)} at ${size.join(' by ')}`, seen = {};
       for (const look of ['young', 'adult', 'simple']) {
-        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }); await ctx.addInitScript(() => { window.miniClock = 1.8e12; });
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: 'reduce' }); await ctx.addInitScript(() => { window.miniClock = 1.8e12; window.__miniIntro = false; });
         const p = await open(query.replace('look=young', 'look=' + look), { ctx });
         if (await p.locator('.mini').getAttribute('data-look') !== look) throw Error(`${where}: it doesn’t look ${look}.`);
         if ((/-(adult|simple)/.exec(await p.locator('.mini-back img').getAttribute('src'))?.[1] ?? 'young') !== look) throw Error(`${where}: another look’s picture is behind the start.`);

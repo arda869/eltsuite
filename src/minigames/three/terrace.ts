@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { glowing, lamp, spot } from './adult';
-import { FRUIT, fruits, fruitShape, type FruitDress } from './fruit';
+import { dipOf, FRUIT, fruits, fruitShape, type FruitDress } from './fruit';
 import { faced, fill, haze, hills, leafShape, leaves, painted, planks, speckle, wicker } from './surfaces';
 import { group, mesh, type Kit, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -70,9 +70,10 @@ function evening(stage: Stage): FruitDress {
   const crate = (x: number, y: number, z: number, turn: number, i: number, s = 1) => {
     const g = new T.Group(), box = new T.Group(); for (let r = 0; r < 3; r++) for (const d of [-1, 1]) box.add(mesh(kit.box(2, 0.24, 0.06, 0.01), slat, 0, 0.16 + r * 0.3, d * 0.56), mesh(kit.box(0.06, 0.24, 1.1, 0.01), slat, d * 0.98, 0.16 + r * 0.3, 0)); for (const a of [-1, 1]) for (const d of [-1, 1]) box.add(mesh(kit.box(0.1, 0.94, 0.1, 0.01), old, a * 0.92, 0.47, d * 0.49)); box.add(mesh(kit.box(1.9, 0.08, 1.06, 0.01), slat, 0, 0.05, 0)); g.add(kit.bake(box));
     for (let n = 0; n < 11; n++) { const f = one(i, n % 4 === 0); f.scale.setScalar(0.27); f.position.set(-0.7 + (n % 4) * 0.46 + (n > 7 ? 0.24 : 0), n > 7 ? 1.12 : 0.82, [-0.26, 0.26, 0][Math.floor(n / 4)] + kit.rr(-0.04, 0.04)); f.rotation.set(kit.rr(-0.5, 0.5), kit.rr(0, 6), kit.rr(-0.5, 0.5)); g.add(f); }
-    g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g);
+    g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(s); scene.add(g); return g;
   };
-  crate(-4.6, top, mid - 0.15, 0.12, 0, 1.1); crate(4.6, top, mid - 0.15, -0.14, 1, 1.1); scene.add(kit.bake(table));
+  // The fruit is thrown up out of these two.
+  const from: [T.Object3D, T.Object3D] = [crate(-4.3, top, mid - 0.15, 0.12, 0, 1.1), crate(4.3, top, mid - 0.15, -0.14, 1, 1.1)]; scene.add(kit.bake(table));
   for (const [x, z, i, r] of [[-2.9, 0.6, 2, 0.4], [-2.4, 0.35, 2, -0.9], [2.75, 0.55, 3, 0.3], [2.3, 0.75, 3, 1.1], [3.15, 0.8, 3, -0.4]]) { const f = one(i, false); f.scale.setScalar(0.28); f.position.set(x, top + 0.26, mid + z); f.rotation.z = r; scene.add(f); }
   // Under it and in front, for a tall phone: more crates, and lanterns on the stone. None stands where a word goes by.
   crate(-1.9, -8.2, mid, 0.2, 3, 1.25); crate(1.8, -8.2, mid, -0.16, 2, 1.25); crate(-0.2, -8.2, 3.4, 0.12, 1, 1.15);
@@ -85,15 +86,16 @@ function evening(stage: Stage): FruitDress {
 
   // The basket, on a folded cloth.
   const team = new T.Group(), basket = wicker(kit, { top: 1.12, foot: 0.82, high: 0.98, deep: 0.82 }), handle = mesh(kit.keep(new T.TorusGeometry(1.05, 0.06, 10, 40, Math.PI)), kit.mat('#8a5a2c', { rough: 0.8 }), 0, 0.9, -0.12, [1, 0.9, 1]);
-  const linen = kit.mat('#e9e0cd', { rough: 1, coat: 0 }), kept = [0, 1, 2, 3, 1, 0, 3, 2].map((i, n) => { const f = one(i, n % 3 === 0); f.scale.setScalar(0.3); f.position.set([-0.55, 0.05, 0.6, -0.25, 0.35, 0, -0.65, 0.55][n], [0.88, 0.88, 0.88, 0.92, 0.92, 1.2, 1.08, 1.1][n], [0.05, 0.3, 0.05, -0.35, -0.35, 0, -0.2, -0.2][n]); f.rotation.set(0.2, n, [0.4, -0.3, 0.1, -0.2][n % 4]); f.visible = n < 2; team.add(f); return f; });
+  const linen = kit.mat('#e9e0cd', { rough: 1, coat: 0 }), slot = (i: number, n: number) => { const f = one(i, n % 3 === 0); f.scale.setScalar(0.3); f.position.set([-0.55, 0.05, 0.6, -0.25, 0.35, 0, -0.65, 0.55][n], [0.88, 0.88, 0.88, 0.92, 0.92, 1.2, 1.08, 1.1][n], [0.05, 0.3, 0.05, -0.35, -0.35, 0, -0.2, -0.2][n]); f.rotation.set(0.2, n, [0.4, -0.3, 0.1, -0.2][n % 4]); team.add(f); }; let full = 2; slot(0, 0); slot(1, 1);
   scene.add(mesh(kit.box(3.1, 0.035, 1.7, 0.01), linen, 0, top + 0.02, mid + 0.2), mesh(kit.box(2.7, 0.03, 1.4, 0.01), kit.mat('#7d2f36', { rough: 1, coat: 0 }), 0.05, top + 0.045, mid + 0.2)); handle.rotation.x = -0.12; team.add(basket, handle); team.position.set(0, top + 0.07, mid + 0.15); scene.add(team);
 
   return {
     fruit: (i) => one(i), sign: (i) => ({ wood: '#fffaf0', edge: ['#8e1219', '#c2650f', '#7f7a2c', '#45265c'][i], ink: '#231a18' }), into: [0, 0.35, -7.6], party: ['#e2ab4f', '#f3e7d0', '#54783a', '#6d8c42'],
-    keep: () => { const free = kept.find((o) => !o.visible); if (free) free.visible = true; },
+    crates: from, down: { y: top + 0.03, z: mid + 1 },
+    keep: (i) => { if (full < 8) slot(i, full++); },
     tick: (_dt, t, cheer, sad) => {
       if (api.calm) return;
-      const give = cheer ? Math.sin(cheer * 16) * 0.05 * cheer : 0; team.scale.set(1 - give, 1 + give, 1); team.rotation.z = sad ? Math.sin(sad * 22) * 0.03 : 0;
+      const give = cheer ? Math.sin(cheer * 16) * 0.05 * cheer : 0; team.position.y = top + 0.07 - dipOf(cheer) * 0.6; team.scale.set(1 - give, 1 + give, 1); team.rotation.z = sad ? Math.sin(sad * 22) * 0.03 : 0;
       flames.forEach((f, i) => { f.scale.y = 0.1 + Math.sin(t * 9 + i * 2) * 0.01; });
     },
   };
