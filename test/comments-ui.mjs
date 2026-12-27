@@ -116,6 +116,16 @@ try {
   await axe(d, 'on a phone'); await d.keyboard.press('Escape'); await d.setViewportSize({ width: 1440, height: 900 });
   say('on a phone it opens at the foot of the screen');
 
+  /** Deleted from its conversation: it goes at once, with no question, and Undo brings it back as it was. */
+  const away = async (p, words, what, kept) => {
+    const was = await kept(); if (!(await pop(p).count())) await p.locator('.cx-dot').first().click();
+    await pop(p).locator('.cx-one', { hasText: words }).hover(); await pop(p).locator('.cx-one', { hasText: words }).getByRole('button', { name: 'More options' }).click(); await p.locator('.ctx-item').getByText('Delete', { exact: true }).click();
+    const said = p.locator('.undo-toast', { hasText: `Deleted the ${what}.` }); await said.waitFor(); assert.equal(await p.locator('.ask-scrim').count(), 0); assert.equal(await p.locator('.cx-one', { hasText: words }).count(), 0);
+    await until(async () => JSON.stringify(await kept()) !== JSON.stringify(was), 'it is taken out'); assert.ok(!JSON.stringify(await kept()).includes(words), 'nothing it said is left there');
+    return async () => { await said.getByRole('button', { name: 'Undo' }).click(); await said.waitFor({ state: 'detached' }); assert.deepEqual(await kept(), was, 'back as it was'); };
+  };
+  const keptIn = (path) => () => d.evaluate((path) => Object.fromEntries(Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(path)).sort()), path);
+
   // 2. A lesson file: on the words of a task, and it finds them after an edit.
   const lesson = await d.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Demo Teacher' }, 'lesson', 'Markets'));
   await d.goto(`${base}/doc/${lesson}`); const task = d.locator('.ProseMirror[aria-label=Task]').first(); await task.waitFor({ timeout: 90000 }); await d.waitForTimeout(1200);
@@ -127,6 +137,7 @@ try {
   const lit = () => d.locator('.cx-lit').first().evaluate((e) => Math.round(e.getBoundingClientRect().left)), at = await lit(); await d.keyboard.press('Escape');
   await pick('Friday'); await d.keyboard.type('Fri'); await until(async () => (await lit()) < at - 10, 'its light follows its words');
   await d.getByRole('button', { name: /^Comments/ }).first().click(); await d.locator('.cx-row-go').first().click(); await pop(d).waitFor(); await d.waitForTimeout(500); assert.equal(await place(d, '.cx-lit'), true, 'a row leads to the words');
+  await (await away(d, 'Say it once.', 'comment', keptIn(`sharedDocs/${lesson}/comments/`)))(); await d.locator('.cx-dot').waitFor();
   say('a lesson file: comments on the words of a task');
 
   // 3. A live lesson: what the class sees, and what only teachers see.
@@ -139,6 +150,8 @@ try {
   assert.equal(await m.locator('.cx-dot').count(), 0, 'a comment only teachers see is not on the learner’s page');
   if (!(await pop(d).count())) await d.locator('.cx-dot').click(); await d.locator('.cx-pop .cx-who-sees').click(); await m.locator('.cx-dot').waitFor(); assert.equal(await facesClear(m, '.frame-body [data-bk]'), true, 'faces in a live lesson'); await m.locator('.cx-dot').click(); await write(m).fill('Because everyone is hungry.'); await m.keyboard.press('Enter');
   await until(async () => /everyone is hungry/.test(await pop(d).innerText()), 'the learner’s answer arrives'); assert.equal(await pop(m).getByRole('button', { name: /^Delete|^Mark as done/ }).count(), 0);
+  const back = await away(d, 'Why the whole town?', 'comment', keptIn(`classes/${demo.classId}/annotations/`)); await until(async () => (await m.locator('.cx-dot, .cx-pop').count()) === 0, 'it goes from the learner’s page too');
+  await back(); await d.locator('.cx-dot').waitFor(); await m.locator('.cx-dot').waitFor(); if (!(await pop(m).count())) await m.locator('.cx-dot').click(); assert.match(await pop(m).innerText(), /Why the whole town\?[\s\S]*everyone is hungry/);
   say('a live lesson: the class answers what it can see');
 
   // 4. A training video: a comment at a moment, and an answer to it.
@@ -151,6 +164,7 @@ try {
   await m.goto(`${base}/learn/${demo.itemId}?task=watch`); await m.locator('.tn .cx-row').waitFor(); assert.match(await m.locator('.tn .cx-row').innerText(), /Saved before this release[\s\S]*At 0:07/, 'an older comment is still there, with its moment');
   await m.locator('.tn .cx-row-go').click(); await write(m).fill('I agree.'); await m.keyboard.press('Enter'); await until(async () => /I agree\./.test(await pop(m).innerText()), 'an answer stays with its moment');
   assert.equal(await m.locator('.tn .cx-row').count(), 1);
+  await (await away(m, 'I agree.', 'reply', keptIn(`classes/${demo.classId}/ttnotes/`)))(); assert.match(await pop(m).innerText(), /Saved before this release[\s\S]*I agree\./);
   say('a training video: comments at its moments');
   assert.deepEqual(errors, []);
   console.log('Comments passed.');

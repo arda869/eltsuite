@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { addTab, duplicateTab, moveTab, placeTab, renameTab, type DocTab } from './tabs';
+import { keyHint } from '../lib/keys';
 import { rowsWillMove } from '../lib/rowMotion';
 import { showUndo } from '../components/UndoToast';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
@@ -58,8 +59,8 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
     return [
       { label: 'Rename', icon: 'rename', onClick: () => setRenaming(t.id) },
       { label: 'Duplicate', icon: 'duplicate', onClick: () => onTab(duplicateTab(doc, t.id)) },
-      { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => move(t, () => moveTab(doc, t.id, -1)) },
-      { label: 'Move down', icon: 'moveDown', disabled: i >= tabs.length - 1, onClick: () => move(t, () => moveTab(doc, t.id, 1)) },
+      { label: 'Move up', icon: 'moveUp', hint: keyHint('Alt+Up'), disabled: i <= 0, onClick: () => move(t, () => moveTab(doc, t.id, -1)) },
+      { label: 'Move down', icon: 'moveDown', hint: keyHint('Alt+Down'), disabled: i >= tabs.length - 1, onClick: () => move(t, () => moveTab(doc, t.id, 1)) },
       'sep',
       { label: 'Delete', icon: 'trash', danger: true, disabled: tabs.length < 2, onClick: () => onDelete(t) },
     ];
@@ -82,6 +83,7 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
       <ul className="dn-tabs" onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}>
         {tabs.map((t) => (
           <li key={t.id} className={'dn-tab' + (t.id === current ? ' on' : '') + (dragged === t.id ? ' dragging' : '') + (dragged && over?.id === t.id && !stays(over) ? (over.after ? ' drop-after' : ' drop-before') : '')} data-menu-row
+            onKeyDown={(e) => { const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!movable || !by || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || renaming === t.id) return; e.preventDefault(); move(t, () => moveTab(doc, t.id, by), true); }}
             onDragOver={(e) => { if (!dragged) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; if (over?.id !== t.id || over.after !== after) setOver({ id: t.id, after }); }}
             onDrop={(e) => { if (!dragged) return; e.preventDefault(); const it = tabs.find((x) => x.id === dragged); if (it && over) move(it, () => placeTab(doc, it.id, before(over))); end(); }}>
             {renaming === t.id ? (
@@ -97,7 +99,6 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
             ) : (
               <button type="button" ref={(el) => { if (el) button.current.set(t.id, el); else button.current.delete(t.id); }} className="dn-tab-btn" aria-current={t.id === current ? 'page' : undefined} aria-keyshortcuts={movable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
                 onClick={() => onTab(t.id)} onDoubleClick={() => canEdit && setRenaming(t.id)}
-                onKeyDown={(e) => { const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!movable || !by || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); move(t, () => moveTab(doc, t.id, by), true); }}
                 draggable={movable} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-doc-tab', t.id); setDragged(t.id); }} onDragEnd={end}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
                 <span>{t.title}</span>

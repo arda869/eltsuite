@@ -121,7 +121,7 @@ const cases = {
     const id = await start({ lena: 'comment' }), key = 'f' + id, kept = async () => Object.values((await rt.ref(`collab/${key}/c`).get()).val() ?? {});
     await lena.p.keyboard.press('Control+Alt+m'); await lena.p.getByRole('textbox', { name: 'Write a comment' }).fill('Could we leave later?'); await lena.p.keyboard.press('Enter');
     await until('the comment', async () => (await kept()).length === 1); const was = await kept();
-    await lena.p.getByRole('tab', { name: /^Comments/ }).click(); if (!(await lena.p.locator('.cx-talk').count())) await lena.p.getByText('Could we leave later?').first().click();
+    if (!(await lena.p.locator('.cx-talk').count())) await lena.p.locator('.cx-dot').first().click();
     await lena.p.locator('.cx-talk').getByRole('button', { name: 'More options' }).first().click(); await lena.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await until('it to go', async () => (await kept()).length === 0, 40000); assert.equal((await db.collection('deletedComments').get()).size, 1);
     await lena.p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await until('it to be back', async () => (await kept()).length === 1, 40000);
