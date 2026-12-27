@@ -49,3 +49,162 @@ export async function everyPlace(p, only) {
   }
   if (wrong.length) throw Error(`Show me went wrong:\n${wrong.join('\n')}`);
 }
+
+// ------------------------------------------------------------------ journeys of test/smoke.mjs
+const must = (ok, what) => { if (!ok) throw Error(what); };
+const btn = (p) => p.locator('.sw-btn');
+const win = (p) => p.getByRole('dialog', { name: 'Schwa', exact: true });
+const line = (p) => p.getByRole('group', { name: 'A tip from Schwa' });
+const kept = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['users/teacher1'].schwa ?? {});
+/** A visit that began a while ago, with nothing said yet. */
+const settled = (p) => p.evaluate(() => { sessionStorage.setItem('ll.schwa.since', '1'); sessionStorage.removeItem('ll.startGuide'); const fs = JSON.parse(localStorage.getItem('mockfs')); fs['users/teacher1'] = { ...fs['users/teacher1'], schwa: {} }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+const open = async (p, url) => { await p.goto(url); await btn(p).waitFor({ timeout: 60_000 }); };
+const ask = async (p, q) => { await win(p).getByRole('textbox').fill(q); await p.keyboard.press('Enter'); await wait(p, async () => (await win(p).innerText()).includes(q), 4000); };
+
+async function asks({ p }, BASE, { axe }) {
+  await open(p, `${BASE}/my-files`);
+  await btn(p).focus(); await p.keyboard.press('Enter');
+  await win(p).waitFor();
+  must(await win(p).getByRole('textbox').evaluate((e) => e === document.activeElement), 'The box to ask in did not have the focus');
+  await axe(p, 'Schwa’s window');
+  const size = async () => { const b = await win(p).boundingBox(); return `${Math.round(b.width)}x${Math.round(b.height)}`; };
+  const was = await size();
+  await ask(p, 'where do i find deleted files');
+  await win(p).getByText('Open My Files, then Recycle bin.').waitFor();
+  must((await size()) === was, 'The window changed size');
+  await axe(p, 'Schwa’s answer');
+  await ask(p, 'who won the football');
+  await win(p).getByText('I only know ELT Suite').waitFor();
+  must(!(await p.evaluate(() => localStorage.getItem('mockSchwa'))), 'A question that isn’t about ELT Suite was sent');
+  await ask(p, 'can I send the register to moodle');
+  await wait(p, async () => /attendance/i.test(await win(p).innerText()), 6000) ?? must(false, 'The server’s choice of answer was not shown');
+  await p.keyboard.press('Escape');
+  await win(p).waitFor({ state: 'detached' });
+  must(await btn(p).evaluate((e) => e === document.activeElement), 'Escape did not give the focus back');
+  // Inside the screen on a narrow one, too.
+  await p.setViewportSize({ width: 900, height: 620 });
+  await btn(p).click(); await win(p).waitFor();
+  const b = await win(p).boundingBox();
+  must(b.x >= 0 && b.y >= 0 && b.x + b.width <= 900 && b.y + b.height <= 620, 'The window went off the screen');
+  await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 1300, height: 900 });
+  // Show me: to the page, then the button; nothing is pressed for the teacher; Escape ends it.
+  await open(p, `${BASE}/`);
+  await btn(p).click(); await ask(p, 'where do i find deleted files');
+  await win(p).getByRole('button', { name: 'Show me' }).click();
+  const at = await still(p);
+  must(at && new URL(p.url()).pathname === '/my-files', 'Show me did not go to My Files');
+  must(/Press Recycle bin/.test(await say(p)), 'The line did not say what to press');
+  must(await p.evaluate(({ x, y }) => /Recycle bin/.test(document.elementFromPoint(x, y).closest('a, button')?.innerText ?? ''), at), 'Schwa did not point at the Recycle bin, or covered it');
+  await p.keyboard.press('Escape');
+  await wait(p, async () => (await state(p)) === 'doze', 4000) ?? must(false, 'Escape did not end Show me');
+  // Something that isn’t there is said, and nothing is pointed at.
+  await start(p, ['@files', 'button:A button that is not here'], 'Nothing');
+  await wait(p, async () => /can’t find that here/.test(await say(p)), 20_000) ?? must(false, 'A missing button was not explained');
+  must(!(await ring(p)), 'Schwa pointed at nothing');
+  await p.keyboard.press('Escape');
+}
+
+/** Waits for a tip and says which it was. */
+const tip = async (p, id, what) => {
+  const got = await wait(p, async () => p.evaluate(async () => { const n = (await import('/src/schwa/store.ts')).schwa().now; return n.mode === 'tip' ? n.id : ''; }), 14_000);
+  if (got !== id) throw Error(`${what}: ${got || 'no tip came'}`);
+};
+const signal = async (p, list, id) => { for (const h of list) await p.evaluate(async (h) => (await import('/src/schwa/store.ts')).notice(...h), h); await tip(p, id, `The tip “${id}”`); };
+async function speaks({ p }, BASE, { axe }) {
+  await settled(p); await open(p, `${BASE}/my-files`); await p.waitForTimeout(800);
+  await p.evaluate(() => document.activeElement?.blur());
+  await signal(p, Array(3).fill([['moved', { n: 1, to: 'f' }]]), 'several');
+  must(await p.evaluate(() => document.activeElement === document.body), 'A tip took the focus');
+  await axe(p, 'A tip from Schwa');
+  const over = await p.evaluate(() => { const l = document.querySelector('.sw-line').getBoundingClientRect(); return [...document.querySelectorAll('header button, header a, header input')].filter((e) => !e.closest('.sw-spot')).some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }) || l.left < 0; });
+  must(!over, 'The tip covered something in the bar');
+  await wait(p, async () => /You can move several at once/.test(await p.locator('[role=status]').allInnerTexts().then((t) => t.join(' '))), 3000) ?? must(false, 'The tip was not read out');
+  await line(p).getByRole('button', { name: 'Show me' }).click();
+  must(await still(p), 'Show me on a tip pointed at nothing');
+  must(/1 of 3/.test(await say(p)), 'The tip’s steps were not counted');
+  await p.keyboard.press('Escape');
+  // Nothing more for half an hour; then Not now, which is for good.
+  await p.evaluate(async () => { (await import('/src/schwa/store.ts')).notice(['printed', { pages: 9, dense: false, plain: true }]); });
+  await p.waitForTimeout(6500);
+  must((await state(p)) === 'doze', 'A second tip came straight after the first');
+  await settled(p); await open(p, `${BASE}/my-files`); await p.waitForTimeout(800);
+  await signal(p, [[['printed', { pages: 9, dense: false, plain: true }]]], 'dense');
+  await line(p).getByRole('button', { name: 'Not now' }).click();
+  must((await state(p)) === 'doze', 'Not now did not put the tip away');
+  await wait(p, async () => (await kept(p)).tips?.dense?.no, 3000) ?? must(false, 'Not now was not remembered');
+  // Off in Settings: no tips, then no Schwa.
+  await p.goto(`${BASE}/settings#set-schwa`);
+  await p.getByRole('switch', { name: 'Speaks first' }).click();
+  await wait(p, async () => (await kept(p)).first === false, 3000) ?? must(false, 'Speaks first was not saved');
+  await p.getByRole('switch', { name: 'Schwa in the bar' }).click();
+  await btn(p).waitFor({ state: 'detached', timeout: 5000 });
+  await open2(p, `${BASE}/my-files`);
+  must(!(await btn(p).count()), 'Schwa came back after it was put away');
+  await p.goto(`${BASE}/settings#set-schwa`);
+  await p.getByRole('switch', { name: 'Schwa in the bar' }).click(); await btn(p).waitFor();
+}
+const open2 = async (p, url) => { await p.goto(url); await p.getByRole('button', { name: /Messages/ }).first().waitFor({ timeout: 60_000 }); await p.waitForTimeout(800); };
+
+async function silent({ p, ctx, demo }, BASE) {
+  await settled(p);
+  const lesson = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`;
+  await open(p, lesson); await p.waitForTimeout(800);
+  // Typing: the tip waits, and comes when the typing stops.
+  await p.evaluate(async () => { (await import('/src/schwa/store.ts')).notice(['printed', { pages: 9, dense: false, plain: true }], { path: location.pathname }); });
+  for (let n = 0; n < 9; n++) { await p.keyboard.press('Shift'); await p.waitForTimeout(700); must((await state(p)) === 'doze', 'A tip came while keys were being pressed'); }
+  await tip(p, 'dense', 'After the typing stopped');
+  await p.keyboard.press('Escape');
+  // Teaching live there is no Schwa at all.
+  await p.goto(`${lesson}?teach=1`); await p.waitForTimeout(500);
+  if (!(await p.locator('.mode-btn.live, .live-bar, .tl-bar').count())) { await p.getByRole('button', { name: /^Teach live/ }).first().click(); }
+  await p.locator('.live, .tl, .mode-btn.live').first().waitFor({ timeout: 30_000 });
+  await wait(p, async () => !(await btn(p).count()), 8000) ?? must(false, 'Schwa was in the bar while teaching live');
+  // Learners never see it, and it is not on a phone.
+  const l = await ctx.newPage();
+  await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1', null, { timeout: 60_000 });
+  await l.goto(`${BASE}/`); await l.waitForTimeout(2500);
+  must(!(await btn(l).count()), 'A learner saw Schwa'); await l.close();
+}
+
+/** The moments as they really happen, on the real screens. */
+async function moments({ p, demo }, BASE) {
+  const lesson = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`;
+  const fresh = async (url) => { await settled(p); await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ll.schwa.')) localStorage.removeItem(k); }); await open(p, url); await p.waitForTimeout(1200); };
+  // Two searches that find nothing, then closed.
+  await fresh(`${BASE}/my-files`);
+  await p.keyboard.press('Control+k');
+  for (const w of ['zzqqxx', 'qqzzyyxx']) { await p.keyboard.type(w); await p.waitForTimeout(2600); for (let i = 0; i < 10; i++) await p.keyboard.press('Backspace'); await p.waitForTimeout(300); }
+  await p.keyboard.press('Escape');
+  await tip(p, 'ask', 'Two searches with nothing found');
+  // Apply text formatting, grey, pressed twice.
+  await fresh(lesson);
+  await p.locator('.task-frame .ProseMirror, .ProseMirror').first().click();
+  for (let i = 0; i < 2; i++) { await p.getByRole('menuitem', { name: 'Format', exact: true }).click(); const b = await p.getByRole('menuitem', { name: /^Apply text formatting/ }).boundingBox(); await p.mouse.click(b.x + 40, b.y + b.height / 2); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
+  await tip(p, 'copy-look', 'Applying a look before one was copied');
+  // The title, pressed in As a learner.
+  await fresh(lesson);
+  await p.locator('.as-learner-btn').click(); await p.waitForTimeout(800);
+  for (let i = 0; i < 3; i++) { await p.locator('.task-instr, .frame-head, .task-title').first().click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(250); }
+  await tip(p, 'as-learner', 'Pressing the title as a learner');
+  // One task, moved down and up from its menu four times.
+  await fresh(lesson);
+  for (const way of ['Move down', 'Move down', 'Move up', 'Move up']) { await p.locator('.task-row.on, .task-row').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: new RegExp('^' + way) }).click(); await p.waitForTimeout(500); }
+  await tip(p, 'drag-task', 'Moving a task a step at a time');
+  // Learners added one at a time to a new class.
+  await fresh(`${BASE}/classes`);
+  await p.getByRole('button', { name: 'Make a class', exact: true }).first().click();
+  await p.locator('.wn-back input[type=text], .wn-back input:not([type])').first().fill('New one');
+  await p.locator('.wn-back .btn.primary, .wn-back button.is-primary, .wn-back [type=submit]').last().click();
+  await wait(p, async () => /\/class\//.test(p.url()), 15_000);
+  await p.getByRole('button', { name: /^Learners/ }).or(p.getByRole('tab', { name: /^Learners/ })).first().click();
+  for (const n of ['Ada', 'Ben', 'Cal']) { await p.getByRole('button', { name: 'Add learners', exact: true }).first().click(); await p.locator('.wn-back textarea').fill(n); await p.locator('.wn-back').getByRole('button', { name: /^Add/ }).last().click(); await p.locator('.wn-back textarea').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {}); for (let i = 0; i < 2 && (await p.locator('.wn-back').count()); i++) await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+  await tip(p, 'all-learners', 'Adding learners one at a time');
+}
+export const schwaJourneys = (axe) => ({
+  'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
+  'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
+  'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
+  'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
+  'Schwa: every written “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p); },
+});

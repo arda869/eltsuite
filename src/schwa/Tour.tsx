@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving } from './engine.js';
 import { find, pickedCount, PLACES, readStep, type Step } from './places';
+import { useGiveWay } from './giveWay';
 import { rest, schwa, setSchwa, useSchwa, type About } from './store';
 
 // Show me: Schwa walks to the real button and points at it, one step at a time. The teacher presses; Schwa never
@@ -114,9 +115,11 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
     return () => { window.clearInterval(timer); s.end(); document.removeEventListener('click', press, true); document.removeEventListener('input', type, true); document.removeEventListener('drop', drop, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', mouse, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const lineBox = useRef<HTMLDivElement>(null);
+  useGiveWay(lineBox, `${i}/${legs.length}${lost}`);
   const leg = legs[i], stop = <button type="button" className="sw-no" onClick={() => end.current(false)}>{lost ? 'Close' : 'Stop'}</button>;
   const line = (
-    <div className={'sw-line is-steps' + (spot ? '' : ' is-loose')} role="group" aria-label={`Schwa is showing: ${title}`}>
+    <div className={'sw-line is-steps' + (spot ? '' : ' is-loose')} ref={lineBox} role="group" aria-label={`Schwa is showing: ${title}`}>
       <span className="sw-says" role="status">{lost ? <span className="sw-lost">{lost}</span> : leg ? <>{legs.length > 1 && <span className="sw-n">{i + 1} of {legs.length}</span>} {leg.say}</> : 'Here it is.'}</span>
       {lost && <button type="button" className="btn small-btn" onClick={() => setSchwa({ now: { mode: 'open' } })}>Ask again</button>}
       {stop}

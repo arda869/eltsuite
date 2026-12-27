@@ -3,6 +3,7 @@ import { auth, db } from '../lib/firebase';
 import { callElsewhere, openCallNow } from '../lib/calls';
 import { count, type Counts, type Heard } from './count';
 import { first, maySay, NOTHING, notNow, over, PAUSE, seen, shown, STALE, used, type Kept } from './limits';
+import { LEAST } from './giveWay';
 import { find, PLACES, readStep, seenOn } from './places';
 import { schwa, setSchwa, type About } from './store';
 import { TIPS, type TipId } from './tips';
@@ -84,7 +85,10 @@ export function room(spot: HTMLElement): number {
   const bar = spot.closest('header'), at = spot.getBoundingClientRect();
   if (!bar) return 0;
   let left = bar.getBoundingClientRect().left + 8;
-  bar.querySelectorAll('button, a, input, .suite-title, .suite-note, .document-menubar').forEach((e) => { const r = e.getBoundingClientRect(); if (!spot.contains(e) && r.width && r.right <= at.left + 2) left = Math.max(left, r.right); });
+  // Search gives way while the line is there (giveWay.ts), but not to nothing.
+  const search = bar.querySelector('.bar-search')?.getBoundingClientRect();
+  if (search) left = Math.max(left, search.left + LEAST);
+  bar.querySelectorAll('button, a, input, .suite-title, .suite-note, .document-menubar').forEach((e) => { const r = e.getBoundingClientRect(); if (!spot.contains(e) && !e.closest('.bar-search') && r.width && r.right <= at.left + 2) left = Math.max(left, r.right); });
   return at.left - left - 12;
 }
 const moved = (w: Waiting) => {

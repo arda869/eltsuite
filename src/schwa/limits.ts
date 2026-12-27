@@ -22,6 +22,7 @@ export const over = (k: Kept, id: TipId) => { const t = k.tips[id]; return !!t &
 export function maySay(id: TipId, k: Kept, now: number, since: number): boolean {
   if (over(k, id) || k.quiet > now || now - since < SETTLE) return false;
   const said = Object.entries(k.tips).flatMap(([i, t]) => (t?.seen ? [{ id: i as TipId, at: t.seen }] : []));
+  if (said.some((s) => s.id === id && sameDay(s.at, now))) return false;
   if (said.filter((s) => sameDay(s.at, now)).length >= MOST_A_DAY) return false;
   if (said.some((s) => Math.abs(now - s.at) < APART)) return false;
   return TIPS[id].kind !== 'new' || !said.some((s) => TIPS[s.id]?.kind === 'new' && now - s.at < NEW_APART);

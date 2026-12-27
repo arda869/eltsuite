@@ -64,6 +64,7 @@ const SETTINGS: [string, string, string][] = [
   ['Picture quality and storage', '/settings#set-pictures-and-storage', 'Pictures, space, storage, quality'],
   ['Sound effects', '/settings#set-sounds', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sounds', 'Accents, phonemic chart recordings, British, American'],
+  ['Schwa', '/settings#set-schwa', 'Tips, help, assistant, speaks first, hide, turn off, bar'],
   ['Notifications', '/settings#set-messages', 'Turn on, turn off, push notifications, messages, this device'],
   ['Read receipts', '/settings#set-messages', 'Messages, seen, read, ticks'],
   ['Enter to send', '/settings#set-messages', 'Message settings, new line'],

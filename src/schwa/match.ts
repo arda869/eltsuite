@@ -17,7 +17,7 @@ const SAME: Record<string, string> = {
 };
 const stem = (w: string) => (w.length > 4 ? w.replace(/ies$/, 'y').replace(/(ing|ed|es|s)$/, '').replace(/e$/, '') : w.length > 3 ? w.replace(/s$/, '') : w);
 const word = (w: string) => { const s = SAME[w] ?? SAME[w.replace(/s$/, '')]; return stem(s ?? w); };
-export const wordsOf = (t: string) => t.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[’'‘]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STOP.has(w)).map(word);
+export const wordsOf = (t: string) => t.toLowerCase().replace(/\bby (mistake|accident)\b/g, ' ').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[’'‘]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !STOP.has(w)).map(word);
 
 type Row = { a: Answer; own: Set<string>; keys: Set<string>; text: Set<string> };
 const ROWS: Row[] = ANSWERS.map((a) => ({ a, own: new Set(wordsOf(a.q)), keys: new Set(wordsOf(a.keys)), text: new Set(wordsOf(a.a)) }));
@@ -41,11 +41,13 @@ export function match(question: string): Found {
   const rows = ROWS.map((r) => {
     const hit = ws.reduce((n, w) => n + rare(w) * (r.own.has(w) ? 1.25 : r.keys.has(w) ? 1 : r.text.has(w) && OURS.has(w) ? 0.45 : 0), 0);
     const mine = [...r.own].reduce((n, w) => n + rare(w), 0) || 1, met = ws.reduce((n, w) => n + (r.own.has(w) ? rare(w) : 0), 0);
-    return { a: r.a, share: hit / (whole || 1), score: hit / (whole || 1) + 0.35 * (met / mine) };
+    // Sure only when the answer is about everything of ours in the question, not just some of it.
+    const all = ws.every((w) => !OURS.has(w) || COMMON.has(w) || r.own.has(w) || r.keys.has(w) || r.text.has(w));
+    return { a: r.a, all, share: hit / (whole || 1), score: hit / (whole || 1) + 0.35 * (met / mine) };
   }).sort((x, y) => y.score - x.score);
   const [first, second] = rows;
-  if (first.share >= 0.62 && first.score - second.score >= 0.08) return { kind: 'answer', answer: first.a };
-  if (first.share >= 0.85 && first.score > second.score) return { kind: 'answer', answer: first.a };
+  if (first.all && first.share >= 0.62 && first.score - second.score >= 0.08) return { kind: 'answer', answer: first.a };
+  if (first.all && first.share >= 0.85 && first.score > second.score) return { kind: 'answer', answer: first.a };
   const near = rows.filter((r) => r.share >= 0.3).slice(0, 3).map((r) => r.a);
   return near.length ? { kind: 'near', near } : { kind: 'off' };
 }

@@ -10,6 +10,7 @@ import { Schwa, type Moving, type SchwaState } from './engine.js';
 import { askServer } from './ask';
 import { STAYS } from './limits';
 import { match } from './match';
+import { useGiveWay } from './giveWay';
 import { rest, setSchwa, useSchwa, type About } from './store';
 import { TIPS, type TipId } from './tips';
 import { Tour } from './Tour';
@@ -46,6 +47,7 @@ const showTip = (id: TipId, about: About) => { wantsIt(id); setSchwa({ now: id =
 // Speaking first: one line in the bar. It goes after twenty seconds, or when the teacher carries on. It never takes the focus.
 function Line({ id, about }: { id: TipId; about: About }) {
   const box = useRef<HTMLDivElement>(null);
+  useGiveWay(box, id);
   useEffect(() => {
     let t = window.setTimeout(rest, STAYS);
     const mine = (e: Event) => !!box.current?.closest('.sw-spot')?.contains(e.target as Node);
@@ -95,6 +97,12 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
     window.addEventListener('top-menu', other); document.addEventListener('mousedown', press); document.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('top-menu', other); document.removeEventListener('mousedown', press); document.removeEventListener('keydown', key, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Put away when the window goes, however it is closed: the bar's picture leaves with it.
+  const gone = useRef(false);
+  gone.current = away;
+  useEffect(() => () => { if (gone.current) void updateDoc(doc(db, 'users', uid), { 'schwa.bar': false }).catch(() => {}); }, [uid]);
+  // The button that was pressed may be gone with its question: the keyboard goes on from the box to ask in.
+  useEffect(() => { if (!document.activeElement || document.activeElement === document.body) (field.current ?? box.current?.querySelector<HTMLElement>('.sw-only'))?.focus({ preventScroll: true }); }, [said, away]);
   const put = async (text: string) => {
     const question = text.trim();
     if (!question) return;
@@ -125,7 +133,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         <div className="sw-top"><Figure size={60} state="sleep" wide={52} /><h2>Schwa is away</h2></div>
         <p className="sw-p">To bring Schwa back, open Settings, then Notifications and tips.</p>
         <span className="sw-gap" />
-        <button type="button" className="btn primary sw-only" onClick={() => { close(false); void updateDoc(doc(db, 'users', uid), { 'schwa.bar': false }).catch(() => {}); }}>Close</button>
+        <button type="button" className="btn primary sw-only" onClick={() => close(false)}>Close</button>
       </> : !said ? <>
         <div className="sw-top"><Figure size={60} state={state} wide={52} /><h2>What do you need?</h2></div>
         {form}

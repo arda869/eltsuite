@@ -24,7 +24,7 @@ const A = [
 
   // Classes
   ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give it a name and a level.', ['@classes', 'button:Make a class']],
-  ['learners-add', 'How do I add learners?', 'students pupils names register list new learner put in class enrol', 'Open the class, then Learners, and press Add learners. Write one name on each line. Each learner gets a PIN.', ['@class', 'button:Learners*', 'button:Add learners']],
+  ['learners-add', 'How do I add learners?', 'students pupils names list new learner put in class enrol', 'Open the class, then Learners, and press Add learners. Write one name on each line. Each learner gets a PIN.', ['@class', 'button:Learners*', 'button:Add learners']],
   ['learners-join', 'How do learners join my class?', 'students sign in code log in get in enter access class code', 'Each learner needs the class code and their own PIN. The class code is at the top of the class.', ['@class', 'button:Class code*']],
   ['learner-pin', 'A learner forgot their PIN. Where is it?', 'student password lost forgotten sign in number see pin', 'Open the class, then Learners. The button beside each name shows that learner’s PIN.', ['@class', 'button:Learners*', 'button:Show *PIN']],
   ['pin-cards', 'How do I print PIN cards?', 'cards sign in slips passwords hand out students codes', 'Open the class, then Learners, and press Print PIN cards. There is a card for each learner.', ['@class', 'button:Learners*', 'button:Print PIN cards']],
