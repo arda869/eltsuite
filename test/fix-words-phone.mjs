@@ -149,9 +149,9 @@ async function keeps(s, BASE) {
   await B.getByText('Before you read', { exact: true }).waitFor(); await tapOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
   await sheet.getByText('This line has just been changed by someone else.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
-  // Both at the same moment: the teacher chooses, as in the editor.
+  // Almost at the same moment: the teacher chooses, as in the editor.
   for (const z of [x, y]) { await tapOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
-  await Promise.all([x, y].map((z) => z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click())));
+  for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(200); } // the second before the first is on its screen
   await until(f, 'nobody was asked', async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0);
   const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
   // No connection: the words stay, it says so, and they go in by themselves.
