@@ -46,6 +46,10 @@ checks['the end card keeps its buttons whole, with room under them'] = async () 
     const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 10 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
   });
 };
+checks['Keep looks like a button on the card it stands on'] = async () => {
+  const marks = { 0: { r: 1, t: 6, u: 'me', z: [1, 200, 200, 0] }, 1: { r: 1, t: 12, u: 'me', z: [2, 400, 400, 0] } };
+  for (const size of ['phone', 'laptop']) for (const look of LOOKS) await open({ game: 'double', look, size, marks }, async (p) => { await p.waitForSelector('[data-help=keep]'); const back = await style(p, '[data-help=keep]', 'backgroundColor'), on = await apart(p, back, await style(p, '.mini-quiz-card', 'backgroundColor')), ink = await apart(p, await style(p, '[data-help=keep]', 'color'), back), line = look === 'adult'; assert.ok(ink >= 4.5 && (line || on >= 3), `${look}, ${size}: the button is ${on.toFixed(1)} to 1 on the card, its words ${ink.toFixed(1)} to 1`); });
+};
 
 for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
   try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }
