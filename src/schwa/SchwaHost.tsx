@@ -28,19 +28,18 @@ export function useSchwaPrefs(uid?: string | null): SchwaPrefs | null {
 }
 
 // One for the whole app: decides whether Schwa is in the bar, hears what no single screen can tell it (a grey row
-// pressed, keys in a document set to Viewing), and draws it when it is awake. For teachers, on a computer or tablet.
+// pressed, keys in a document set to Viewing), and draws it when it is awake. For teachers. On a phone it only answers.
 export function SchwaHost() {
   const { user, profile } = useAuth();
-  const phone = usePhone();
-  if (!user || profile?.role !== 'teacher' || phone) return null;
+  if (!user || profile?.role !== 'teacher') return null;
   return <ForTeacher uid={user.uid} />;
 }
 function ForTeacher({ uid }: { uid: string }) {
   const prefs = useSchwaPrefs(uid), { ready, of } = useAppSwitches(), { sharing } = useEngine(), { now, spot, on } = useSchwa();
-  const { pathname } = useLocation();
+  const { pathname } = useLocation(), phone = usePhone();
   const mine = useStatus(useMemo(() => [uid], [uid]))[uid], busy = !!mine?.call || !!mine?.cls || mine?.set === 'busy' || mine?.set === 'teaching';
   // Never on the screen the class sees.
-  const here = ready && !!prefs?.bar && of('schwa').on && !sharing, first = here && !!prefs?.first;
+  const here = ready && !!prefs?.bar && of('schwa').on && !sharing, first = here && !!prefs?.first && !phone; // its tips point at a computer's controls
   useEffect(() => { setSchwa(here ? { on: true, first } : { on: false, first: false, now: { mode: 'doze' } }); }, [here, first]);
   useEffect(() => () => setSchwa({ on: false, first: false, now: { mode: 'doze' } }), []);
   useEffect(() => { if (first && prefs) void import('./watch').then((m) => m.tellWatch({ kept: prefs.kept, busy })).catch(() => {}); }, [first, prefs, busy]);

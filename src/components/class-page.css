@@ -4,6 +4,7 @@
 .cw-page > * { flex-shrink: 0; }
 .class-missing { width: 100%; max-width: 1080px; margin-inline: auto; box-sizing: border-box; }
 .cw-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--hair); }
+.cw-top[hidden] { display: none; }
 .cw-top .cw-tabs { gap: 24px; margin: 0 0 -1px; border-bottom: 0; min-width: 0; }
 .cw-top .cw-tabs > button { min-height: 48px; font-size: 15px; }
 .cw-acts { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 0; }
@@ -246,7 +247,6 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
 }
 
 @media (max-width: 640px) {
-  .class-page .topbar :is(.sp-launch, .sp-pill) { display: none; }
   .class-page .cw-bar-more { flex: none; margin-left: auto; }
   .class-page .topbar .bar-left :is(.suite-mark, .suite-names) { flex: 1 1 0; min-width: 0; }
   .cw-top .cw-tabs { gap: 20px; }

@@ -1,4 +1,5 @@
 import { tr } from '../lib/terms';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
@@ -31,6 +32,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
   }, [open]);
   const menu = useRef<HTMLDivElement>(null);
   useLeaving(menu, open);
+  useBackCloses(open, () => setOpen(false));
   const cur = LABEL[mode];
   // Homework, exams and practice are not taught live: there the button is only the menu, named after what you are doing.
   const main = !!primary && (!noTeach || live);

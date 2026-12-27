@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBackCloses } from '../lib/touch';
 import { classMistakes, type MistakeRow } from '../../functions/ai/class-mistakes.js';
 import { Avatar } from '../components/avatars';
 import { createPortal } from 'react-dom';
@@ -37,6 +38,7 @@ export function ClassMistakes({ rows, many, what = 'The most common mistakes', o
 /** A few of their sentences on the whole screen, without names, for the class to put right together. */
 function MistakeBoard({ sentences, many, onClose }: { sentences: { quote: string; fix: string; line: string }[]; many: string; onClose: () => void }) {
   const [answers, setAnswers] = useState(false), at = useRef<HTMLDivElement>(null);
+  useBackCloses(true, onClose);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null, key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     at.current?.focus(); document.addEventListener('keydown', key, true);

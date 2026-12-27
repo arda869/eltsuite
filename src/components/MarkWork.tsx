@@ -91,5 +91,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
       {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
-  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose} />;
+  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose}
+    // What is written stays with this learner's work, and only Next sends it.
+    pages={list.length > 1 ? { can: (to) => !!list[at + to], go: (to) => setAt(at + to) } : undefined} />;
 }

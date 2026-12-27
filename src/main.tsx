@@ -21,6 +21,7 @@ import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
 import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
+import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -53,6 +54,7 @@ import './windows.css';
 import './frame.css';
 import './components/page-frame.css';
 import './identity.css';
+import './lib/row-swipe.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';

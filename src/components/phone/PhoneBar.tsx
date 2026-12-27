@@ -9,14 +9,18 @@ import './phone.css';
 // away while the keyboard is open. A page that fills the screen leaves var(--phone-bar) free.
 export type PhonePlace = { k: string; label: string; icon: string; to?: string; onClick?: () => void; open?: boolean; count?: number };
 let shown = 0;
-export function PhoneBar({ places, on, label = 'Main', style }: { places: PhonePlace[]; /** The place this is. */ on?: string | null; label?: string; style?: CSSProperties }) {
-  const phone = usePhone();
+/** This page has a bar along the bottom of a phone: --phone-bar is its height. */
+export function usePhoneBar(on: boolean) {
   useLayoutEffect(() => {
-    if (!phone) return;
+    if (!on) return;
     const root = document.documentElement;
     shown++; root.setAttribute('data-phone-bar', '');
     return () => { if (!--shown) root.removeAttribute('data-phone-bar'); };
-  }, [phone]);
+  }, [on]);
+}
+export function PhoneBar({ places, on, label = 'Main', style }: { places: PhonePlace[]; /** The place this is. */ on?: string | null; label?: string; style?: CSSProperties }) {
+  const phone = usePhone();
+  usePhoneBar(phone);
   if (!phone) return null;
   return createPortal(
     <nav className="pho-bar" aria-label={label} style={style}>

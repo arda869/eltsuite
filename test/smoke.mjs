@@ -82,6 +82,9 @@ import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
+import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
+import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
+import { phoneFilesJourneys } from './phone-files.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
 import { endingJourneys } from './endings.mjs';
@@ -1623,7 +1626,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -3080,7 +3083,8 @@ const J = {
     await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
     const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await f.waitForTimeout(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
-    await f.goto(`${BASE}/timetable`); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
+    // A phone starts on the schedule: the hours are one press away.
+    await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
     same(await hold(r.x + 40, r.y + 16), ['Start teaching', 'Edit', 'Take out', 'Cancel'], 'A long press on a session');
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
@@ -6455,11 +6459,12 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     const row = p.locator(`#item-${itemId}`);
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon on the lesson, on a phone');
-    // The bar has room for the class's name and its ⋯, which holds Invite learners and Search.
+    // The bar has room for the class's name its ⋯, which holds Invite learners, and Search.
     const places = await p.evaluate(() => ['.cw-bar-more button'].map((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width); const r = e?.getBoundingClientRect(); return r ? { q, left: r.left, right: r.right, on: e.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2)) } : { q }; }));
     if (places[0].left === undefined || places[0].left < 0 || places[0].right > 390 || !places[0].on) throw new Error('On a phone the class’s ⋯ is not in the bar: ' + JSON.stringify(places));
     await p.getByRole('button', { name: 'Class actions', exact: true }).click();
-    for (const name of ['Invite learners', 'Search', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    for (const name of ['Invite learners', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    if (!(await p.locator('.suite-topbar .bar-search button').first().isVisible())) throw new Error('On a phone Search is not in the class’s bar');
     await p.keyboard.press('Escape');
     await row.getByRole('button', { name: /^More for / }).click();
     await p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
@@ -6881,15 +6886,16 @@ const J = {
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
       for (const name of ['Follow me', 'End the lesson']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
-    // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
+    // On a phone they are along the bottom, and nothing, the place name included, hangs off the screen.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(150);
     const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
     if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
-    for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
-    await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
-    const phoneTools = p.locator('.ct-pop');
+    await p.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).click();
+    const phoneTools = p.getByRole('dialog', { name: 'Tools', exact: true });
+    await phoneTools.getByRole('switch', { name: /^Follow me/ }).waitFor();
     for (const name of ['Timer', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    await phoneTools.evaluate((m) => Promise.all(m.getAnimations().map((x) => x.finished)));
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -6960,15 +6966,15 @@ const J = {
     await tools.getByRole('button', { name: /^Edit the lesson/ }).click();
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
-    // A phone keeps one bar too, with icons.
+    // A phone keeps one bar at the top too, and the tools are along the bottom.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await p.locator('.mode-btn').click();
     await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
-    const phoneOff = await p.evaluate(() => { const a = document.querySelector('.suite-topbar .avatar')?.getBoundingClientRect(); return a ? Math.round(a.right - innerWidth) : 99; });
-    if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
+    const phoneOff = await bar.getByRole('button', { name: 'End the lesson', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().right - innerWidth));
+    if (phoneOff > 0) throw Error(`End is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
   'Teach live: full screen keeps Follow me and the class’s tools over the task, and they go back to their places after (SOW-002, 1.20)': async (b) => {
