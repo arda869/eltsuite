@@ -2519,7 +2519,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     </button>
   ) : undefined;
   const saveProblem = status === 'error' || status === 'waiting';
-  const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
+  const saveState = <SaveState className={status === 'saved' ? '' : status === 'waiting' ? 'offline' : status /* .waiting is the cover while a file opens */} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
   const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void whenSaved(() => { nb.toggle(); })} />;
   return (
