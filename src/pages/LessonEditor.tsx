@@ -272,6 +272,9 @@ function RecordingsItem({ classId, onOpen, role = 'menuitem' }: { classId: strin
 // in My Files (`file`) the file page keeps its own top bar and this editor's controls go into it. A lesson
 // file has no learners of its own: no live class, groups, exams or answers. It is taught with a code or a
 // QR code instead, and can be added to any class.
+/** How much larger the task is in full screen. Its foot stays near its usual size (styles.css, [data-big]). */
+const FULL_SCREEN_SCALE = 1.5;
+
 export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuSlot, besideSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null } = {}) {
   const routeParams = useParams();
   const isFile = !!file;
@@ -2200,6 +2203,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
+  // Full screen is read from the back of the room: the whole task card is larger, whatever the teacher's own text size.
+  const bigTask = present && !preview && !phone;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - 15000));
   // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
   const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
@@ -2828,7 +2833,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
               onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />
           </main>}
-          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} data-big={bigTask || undefined} style={{ ['--ts' as string]: bigTask ? FULL_SCREEN_SCALE : TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader after label="Opening the task" />

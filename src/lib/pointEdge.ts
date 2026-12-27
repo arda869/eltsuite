@@ -1,12 +1,13 @@
 // Where a mark is drawn round the thing somebody points at (Pointing.tsx). A thing with an edge of its own (a card,
 // a square, a button, a table cell) is marked on that edge, with its corners and its tilt. A thing without one (an
 // option, a word) is marked round what it shows, with room to breathe.
+import { zoomOf } from './zoom';
 
 export type Edge = {
   /** The element whose edge is marked; none: the thing's words and controls. */
   el: Element | null;
   line: number; // the width of its own line
-  corners: string[]; // px or %, from the top left
+  corners: string[]; // px (as on the screen, with any zoom) or %, from the top left
   turn: number; // degrees
   pad: [across: number, down: number];
 };
@@ -59,7 +60,7 @@ export function edgeOf(thing: Element, word: boolean): Edge {
       if (own >= 0) { el = inner; line = own; most = r.width * r.height; }
     }
   }
-  if (el) return { el, line, corners: cornersOf(el), turn: turnOf(el), pad: [0, 0] };
+  if (el) { const z = zoomOf(el); return { el, line: line * z, corners: cornersOf(el).map((r) => (z === 1 || r.includes('%') ? r : `calc(${r} * ${z})`)), turn: turnOf(el), pad: [0, 0] }; }
   if (thing.matches(CELL)) return { el: thing, line: 1, corners: ['3px'], turn: turnOf(thing), pad: [0, 0] };
   return { el: null, line: 0, corners: ['8px'], turn: 0, pad: [8, 4] };
 }
