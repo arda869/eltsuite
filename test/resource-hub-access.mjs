@@ -54,6 +54,8 @@ try {
   await no('Page pictures hold nothing more', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, extra: true }));
   await no('Page pictures hold at most two pages', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, pages: ['a', 'b', 'c'] }));
   await yes('Page pictures say which look and page they are of', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, look: '1-a', print: '2-b' }));
+  await yes('Page pictures say where a card starts', setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, start: 0.23 }));
+  for (const start of ['0.2', -0.1, 1.2]) await no(`A card cannot start at ${start}`, setDoc(doc(owner, 'resourceHubPreviews', 'upr-001'), { ...pages, start }));
   // The first of them, for visitors: anyone opens one, only the super admin saves it.
   const first = { page: 'data:image/jpeg;base64,AAAA', publishedAt: 1, madeAt: 1, look: '1-a', print: '2-b' };
   await yes('Owner saves a first page for visitors', setDoc(doc(owner, 'resourceHubPublicPreviews', 'upr-001'), first));
@@ -84,6 +86,6 @@ try {
   await no('Owner cannot forge aggregate activity usage', setDoc(doc(owner, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Teacher cannot forge aggregate activity usage', setDoc(doc(teacher, 'resourceHubMetrics', 'edition'), { views: 1000 }));
   await no('Owner cannot read individual usage records', getDoc(doc(owner, 'resourceHubMetrics', 'edition', 'actors', 'teacher')));
-  assert.equal(checks, 50);
+  assert.equal(checks, 54);
   console.log(`${checks} Resource Hub access checks passed`);
 } finally { await env.cleanup(); }

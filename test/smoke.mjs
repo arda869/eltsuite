@@ -64,6 +64,7 @@ import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
+import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
@@ -1601,6 +1602,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries(firstHomeJourneys).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -4134,11 +4136,16 @@ const J = {
     await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
-    await see(s.p, '.gs-line', 'new teacher can see Get started');
+    await see(s.p, '.hm-look', 'new teacher can try the demo class');
     console.log('Signup: profile confirmed and teacher home opened');
     const uid = await s.p.evaluate(() => sessionStorage.getItem('mockuid'));
     const profile = await s.p.evaluate(id => JSON.parse(localStorage.getItem('mockfs'))['users/' + id], uid);
     if (profile.role !== 'teacher' || profile.displayName !== 'New Teacher') throw Error('New teacher profile was not confirmed');
+    // The rest of the steps follow the first class.
+    if (await s.p.locator('.gs-line').count()) throw Error('Get started repeats the first step on the first Home');
+    await s.p.evaluate(id => { const f = JSON.parse(localStorage.getItem('mockfs')); f['classes/first-class'] = { teacherId: id, name: 'My first class', level: 'B1', status: 'active', themeColor: 'flame', learnerCount: 0, joinCode: 'FIRST1' }; localStorage.setItem('mockfs', JSON.stringify(f)); }, uid);
+    await s.p.goto(BASE + '/');
+    await see(s.p, '.gs-line', 'new teacher can see Get started');
     await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');

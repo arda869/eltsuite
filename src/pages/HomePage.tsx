@@ -12,7 +12,7 @@ import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { useAppOn } from '../lib/admin';
+import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
@@ -36,6 +36,8 @@ import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
 import { LessonPagesPic } from './LessonPagesPic';
+import { LookRound, ReadyToTeach } from './FirstHome';
+import { useDemoClass } from '../lib/useDemoClass';
 import './home.css';
 
 // The first screen of ELT Suite, a teacher's desk: the next lesson with its own printed pages, the files they
@@ -96,6 +98,10 @@ export function HomePage() {
   const hand = useHandIns(uid);
   const navigate = useNavigate();
   const [newClass, setNewClass] = useState(false);
+  const [demoError, setDemoError] = useState('');
+  const demo = useDemoClass(setDemoError);
+  // Some organisations make the classes for their teachers.
+  const myOrg = useMyOrg(), canMake = myOrg?.policy?.createClasses !== false || isTrainerIn(myOrg, uid);
   const open = useOpenFile();
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
@@ -115,6 +121,9 @@ export function HomePage() {
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // No lesson has a time: the newest one that hasn't been taught is on the desk.
   const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
+  // Nothing here is a teacher's own yet: not one class, and nothing in the calendar. Never before their classes are in,
+  // and gone with the first one (a demo class being made keeps it until its own page opens).
+  const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
   // The calendar too: the desk never shows one lesson and then another.
   const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
@@ -182,7 +191,19 @@ export function HomePage() {
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
 
+  // Beside “Make your first class” is the demo class, unless they have files to carry on with: then it is a button here.
+  const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length;
+  const start = (): { text: ReactNode; pic: ReactNode } => ({
+    text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`, null)
+      : said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <>
+        <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>
+        {first && recent.length > 0 && <button type="button" className="btn" disabled={!!demo.step} onClick={() => void demo.make()}>{demo.step ? demo.step + '…' : 'Try a demo class'}</button>}
+        {demoError && !look && <p className="error" role="alert">{demoError}</p>}
+      </>),
+    pic: <CoverArt cover={null} classId="" className="hm-art" />,
+  });
   const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } | null => {
+    if (first) return start();
     if (liveNow) {
       const item = (items[liveNow.id] ?? []).find((i) => i.id === live[liveNow.id]?.itemId);
       return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item && item.title !== liveNow.name ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
@@ -199,7 +220,7 @@ export function HomePage() {
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
     if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make it in a class, give it a time, and it waits for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
-    return { text: said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>), pic: <CoverArt cover={null} classId="" className="hm-art" /> };
+    return start();
   };
   const onDesk: ReturnType<typeof desk> = classesError && classes === null
     ? { text: <div className="hm-said" role="alert"><h2 id="hm-next">We couldn’t load your classes</h2><p>{classesError}</p><div className="hm-acts"><button type="button" className="btn primary" onClick={retryClasses}>Try again</button></div></div> }
@@ -228,11 +249,11 @@ export function HomePage() {
           <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
-        <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '')}>
+        <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
           {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
             {onDesk ? <>{onDesk.text}{onDesk.pic}</> : <p className="hm-said" role="status">One moment…</p>}
           </section>}
-          <section className="hm-sheet" aria-labelledby="hm-files">
+          {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
               <ul>{recent.map((d) => (
@@ -253,8 +274,10 @@ export function HomePage() {
                 </li>
               ))}</ul>
             ) : <p className="hm-none">Documents, lessons, flashcards and recordings you make or open show here.</p>}
-          </section>
+          </section>}
         </div>
+
+        {first && appOn('resourcehub') && <ReadyToTeach />}
 
         {needs.length > 0 && (
           <section aria-labelledby="hm-needs">
@@ -288,12 +311,13 @@ export function HomePage() {
           </section>
         )}
 
-        <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
+        {/* The first Home already says the first step: the rest of them follow the first class. */}
+        {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
           class: (classes?.length ?? 0) > 0,
           learners: active.some((c) => (c.learnerCount ?? 0) > 0),
           lesson: Object.values(items).some((list) => list.some((i) => i.type === 'lesson')),
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
-        }} />
+        }} />}
       </PageFrame>
       {newClass && uid && <NewClassDialog teacherId={uid} onClose={() => setNewClass(false)} onCreated={(id) => navigate(`/class/${id}`)} />}
     </div>

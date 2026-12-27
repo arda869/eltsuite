@@ -7,11 +7,11 @@
 export const PICTURES = { teachers: 'resourceHubPreviews', visitors: 'resourceHubPublicPreviews' };
 const LARGEST = 1_000_000; // what one document can hold
 
-/** Which pictures of an edition are not right any more. `now` is what they should say. */
+/** Which pictures of an edition are not right any more: also one from before cards knew where to start on the page (`start`). `now` is what they should say. */
 export function outOfDate(edition, now, saved, visitor) {
   const right = data => !!data && data.look === now.look && data.print === now.print;
   return {
-    teachers: !(right(saved) && saved.edition === edition.edition && Array.isArray(saved.pages) && saved.pages.length > 0),
+    teachers: !(right(saved) && saved.edition === edition.edition && Array.isArray(saved.pages) && saved.pages.length > 0 && typeof saved.start === 'number'),
     visitors: !(right(visitor) && visitor.publishedAt === edition.publishedAt && typeof visitor.page === 'string'),
   };
 }
