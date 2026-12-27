@@ -47,12 +47,25 @@ export function tabOfComment(doc: Y.Doc, id: string, spot?: Spot): string | null
   for (const { tab, fragment } of tabFragments(doc)) if (texts(fragment).some((t) => t.toDelta().some((d: { attributes?: object }) => Object.entries(d.attributes ?? {}).some(([k, v]) => idIn(v, k) === id)))) return tab.id;
   return spot && tabFragments(doc).some((t) => t.tab.id === spot.tab) ? spot.tab : null;
 }
-/** Takes a comment’s mark off its words, whichever tab they are in. The words stay. */
-export function unmarkComment(doc: Y.Doc, id: string) {
+/** Takes a comment’s mark off its words, whichever tab they are in. The words stay. What comes back marks them again,
+ *  wherever they are by then. */
+export function unmarkComment(doc: Y.Doc, id: string): () => void {
+  const was: { from: Y.RelativePosition; to: Y.RelativePosition; key: string; mark: object }[] = [];
   doc.transact(() => tabFragments(doc).forEach(({ fragment }) => texts(fragment).forEach((t) => {
     let at = 0;
-    for (const d of t.toDelta() as { insert: string | object; attributes?: object }[]) { const n = typeof d.insert === 'string' ? d.insert.length : 1; for (const [k, v] of Object.entries(d.attributes ?? {})) if (idIn(v, k) === id) t.format(at, n, { [k]: null }); at += n; }
+    for (const d of t.toDelta() as { insert: string | object; attributes?: object }[]) {
+      const n = typeof d.insert === 'string' ? d.insert.length : 1;
+      for (const [k, v] of Object.entries(d.attributes ?? {})) if (idIn(v, k) === id) {
+        was.push({ from: Y.createRelativePositionFromTypeIndex(t, at), to: Y.createRelativePositionFromTypeIndex(t, at + n, -1), key: k, mark: v });
+        t.format(at, n, { [k]: null });
+      }
+      at += n;
+    }
   })));
+  return () => doc.transact(() => was.forEach(({ from, to, key, mark }) => {
+    const a = Y.createAbsolutePositionFromRelativePosition(from, doc), b = Y.createAbsolutePositionFromRelativePosition(to, doc);
+    if (a && b && a.type === b.type && b.index > a.index) (a.type as Y.XmlText).format(a.index, b.index - a.index, { [key]: mark });
+  }));
 }
 
 /** A document’s text for a copy of it, without the marks of comments the copy doesn’t have. */

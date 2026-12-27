@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 import { joinLines, keepUnsent, namedIn, paperOf, scrollerOf, unsentIn, type Place } from '../comments/model';
 import { UiIcon } from './UiIcon';
 import { tell } from '../lib/ask';
-import { addAnnotation, removeAnnotation, replyTo, updateAnnotation, type AnnColor, type Annotation, type Code } from '../lib/annotations';
+import { addAnnotation, removeMark, replyTo, updateAnnotation, type AnnColor, type Annotation, type Code } from '../lib/annotations';
 
 // Highlights, underlines and comments drawn over the task text. They are stored as a block
 // key plus character offsets, so they land on the same words at any text size or width. The comments open on their
@@ -232,7 +232,7 @@ export function AnnotationLayer({
     ground: () => { const sheet = (root!.closest('.frame-inner, .lesson-paper, .dc-op, .wn') ?? root!).getBoundingClientRect(), box = root!.getBoundingClientRect(), ends = [...root!.querySelectorAll('[data-bk]')].map((e) => e.getBoundingClientRect().right), text = { left: box.left, top: box.top, bottom: box.bottom, right: ends.length ? Math.min(box.right, Math.max(...ends)) : box.right }; return { sheet, text, limit: document.documentElement.clientWidth }; },
     typing: {}, setTyping: () => {}, back: () => {},
     reply: (id, t) => replyTo(classId, id, { by: me.uid, name: me.name, text: t, at: Date.now(), ...(me.teacher ? { teacher: true } : {}) }).then(() => { if (shown) said(t); return true; }, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; }),
-    remove: canAnnotate ? (id) => { setOpen(null); void removeAnnotation(classId, id); } : undefined,
+    remove: canAnnotate ? (id) => { setOpen(null); removeMark(classId, talks.find((a) => a.id === id)!); } : undefined,
     extra: canAnnotate ? (id) => { if (id === 'draft') return whoSees((forceVisibility ?? vis) === 'class', () => setVis((v) => (v === 'class' ? 'private' : 'class'))); const a = talks.find((x) => x.id === id), shared = a?.visibility !== 'private'; return whoSees(shared, () => void updateAnnotation(classId, id, { visibility: shared ? 'private' : 'class' })); } : undefined,
   };
   return (
@@ -270,7 +270,7 @@ export function AnnotationLayer({
                   {shared ? 'Class sees it' : 'Only me'}
                 </button>
               )}
-              <button type="button" className="ann-btn del" aria-label="Remove" title="Remove" onClick={() => (removeAnnotation(classId, b.id), setHover(null))}>
+              <button type="button" className="ann-btn del" aria-label="Remove" title="Remove" onClick={() => (removeMark(classId, b.a), setHover(null))}>
                 ×
               </button>
             </span>

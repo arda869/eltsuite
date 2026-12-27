@@ -18,7 +18,7 @@ if (!base) {
   await buildApp(out); server = await serve(out, port); base = `http://127.0.0.1:${port}`;
   stop = await startEmulators();
 }
-const { access, cursorAfter, db, held, newDoc, person, plain, seed, setRole, text, until, wait, writeStart } = await import('./collab-roles/people.mjs');
+const { access, cursorAfter, db, held, newDoc, person, plain, rt, seed, setRole, text, until, wait, writeStart } = await import('./collab-roles/people.mjs');
 const type = (p, words) => p.keyboard.type(words, { delay: 60 });
 const typedAs = async (key, words) => { const all = (await held(key)).lines.join('\n'); return all.match(new RegExp(`\\{\\+Lena: [^+]*${words}`)) ? 'a suggestion' : all.includes(words) ? 'plain text' : 'nowhere'; };
 const files = async () => (await db.collection('sharedDocs').where('owner', '==', 'lena').get()).size;
@@ -116,6 +116,16 @@ const cases = {
       assert.equal(await lena.p.evaluate(() => !!document.activeElement?.closest('.ProseMirror')), false);
       await until('the copy to go', async () => !(await lena.kept()).length);
     }
+  },
+  'a comment deleted goes for everybody, and Undo brings the same one back': async (arda, lena, start) => {
+    const id = await start({ lena: 'comment' }), key = 'f' + id, kept = async () => Object.values((await rt.ref(`collab/${key}/c`).get()).val() ?? {});
+    await lena.p.keyboard.press('Control+Alt+m'); await lena.p.getByRole('textbox', { name: 'Write a comment' }).fill('Could we leave later?'); await lena.p.keyboard.press('Enter');
+    await until('the comment', async () => (await kept()).length === 1); const was = await kept();
+    await lena.p.getByRole('tab', { name: /^Comments/ }).click(); if (!(await lena.p.locator('.cx-talk').count())) await lena.p.getByText('Could we leave later?').first().click();
+    await lena.p.locator('.cx-talk').getByRole('button', { name: 'More options' }).first().click(); await lena.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    await until('it to go', async () => (await kept()).length === 0, 40000); assert.equal((await db.collection('deletedComments').get()).size, 1);
+    await lena.p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await until('it to be back', async () => (await kept()).length === 1, 40000);
+    assert.deepEqual(await kept(), was); assert.equal((await db.collection('deletedComments').get()).size, 0);
   },
   'taken out of the class: a learner is told, has their words, and it opens again when they are back': async () => {
     const id = await newDoc({}, { classes: { c1: { role: 'edit', name: 'B1 Evening' } } }), key = 'f' + id, member = db.doc('classes/c1/members/mia');

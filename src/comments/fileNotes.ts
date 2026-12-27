@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { addDoc, collection, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { ask, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
 import type { DocRole, SharedDoc } from '../lib/sharedDocs';
+import { deleteComment, useDeleted } from './deleting';
 import { commentLink, namedIn, paperOf, type Note, type Place, type Who } from './model';
 
 // The comments of a file that is not a Collab document (sharedDocs/{id}/comments): a PDF, a lesson, flashcards, a
@@ -18,9 +19,9 @@ export type FileComment = {
 export const roomFor = (t: string) => t.slice(0, 2000);
 
 export function useFileComments(fileId: string) {
-  const [list, setList] = useState<FileComment[]>([]);
+  const [list, setList] = useState<FileComment[]>([]), gone = useDeleted();
   useEffect(() => onSnapshot(query(collection(db, 'sharedDocs', fileId, 'comments'), orderBy('at', 'asc')), (s) => setList(s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<FileComment, 'id'>) }))), () => setList([])), [fileId]);
-  return list;
+  return useMemo(() => (list.some((c) => gone.has(c.id)) ? list.filter((c) => !gone.has(c.id)) : list), [list, gone]);
 }
 
 export type FileTalk = { d: Pick<SharedDoc, 'id' | 'owner'>; list: FileComment[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; known?: Who[]; onNamed?: (people: Who[], text: string, comment: string) => void };
@@ -40,13 +41,7 @@ export function fileTalk({ d, list, me, canWrite, canResolve, known = [], onName
     canReply: canWrite, link: (id) => commentLink(id), reply: (id, t) => post(t, { parent: id }),
     react: canWrite ? (_, key, e) => void ok(updateDoc(at(key), { [`re.${me.uid}`]: e ?? deleteField() })) : undefined,
     edit: (id, key, t) => ok(updateDoc(at(key), { text: roomFor(t), edited: Date.now() }).then(() => named(t, id, list.find((c) => c.id === key)?.text))),
-    remove: async (id, key) => {
-      const replies = key === id ? list.filter((c) => c.parent === id) : [], n = replies.length;
-      if (key === id && !(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete comment', danger: true }))) return;
-      void ok(deleteDoc(at(key)));
-      // The replies nobody would see any more: the ones this person may delete.
-      replies.filter((r) => owner || r.by === me.uid).forEach((r) => void deleteDoc(at(r.id)).catch(() => {}));
-    },
+    remove: (id, key) => deleteComment({ kind: 'file', id: d.id }, { id: key }, key === id ? 'comment' : 'reply'),
     done: canResolve ? (id) => void ok(updateDoc(at(id), { done: true })) : undefined, reopen: canResolve ? (id) => void ok(updateDoc(at(id), { done: false })) : undefined,
   };
   return { notes, people, post, acts };
