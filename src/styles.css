@@ -6060,8 +6060,10 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .tt-loop-btn b { font: 500 17px var(--serif); flex: 1; }
 .tt-loop-chev { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 999px; background: color-mix(in srgb, var(--tt) 14%, var(--paper)); color: var(--tt); font: 700 18px var(--sans); }
 @media (max-width: 760px) { .tt-grid, .tt-grid.two { grid-template-columns: 1fr; } .tt-crit-row { grid-template-columns: 1fr; } .ck { grid-template-columns: 1fr; } }
-.tt-in.tt-closed { background: var(--surface); color: var(--muted); cursor: default; }
-.tt-in.tt-closed::placeholder { color: var(--muted); opacity: 1; }
+.tt .tt-in.tt-closed { opacity: 1; background: var(--surface); color: var(--muted); cursor: default; }
+.tt .tt-in.tt-closed::placeholder { color: var(--muted); opacity: 1; }
+.tt-rating > .seg { align-self: flex-start; }
+.tt-wrap > .ver-old, .tt-wrap > .hint { margin-top: 12px; }
 /* Comments at moments in a video */
 .tn { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
 .gl-tt { display: flex; gap: 4px; } .gl-tt i { padding: 3px 7px; border-radius: 99px; color: #fff; font: 700 12px var(--sans); font-style: normal; }

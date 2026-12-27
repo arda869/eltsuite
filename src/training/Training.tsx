@@ -311,7 +311,7 @@ function CustomForm({ def, v, set, ro }: { def: TTFormDef; v: Data; set: (k: str
     <div className="tt-grid">
       {def.fields.map((f) =>
         f.kind === 'rating' ? (
-          <div key={f.id} className="tt-f wide tt-rate">
+          <div key={f.id} className="tt-f wide tt-rating">
             <span>{f.label}</span>
             {f.hint && <span className="hint">{f.hint}</span>}
             <span className="seg small-seg" role="radiogroup" aria-label={f.label}>
