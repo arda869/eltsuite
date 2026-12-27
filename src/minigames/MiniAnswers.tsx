@@ -20,7 +20,7 @@ export function MiniDots({ game, play }: { game: MiniGame; play: MiniPlay | null
 
 /** Each word with how it went. `who`: somebody's name from their account, where several people play one game. */
 export function MiniAnswers({ game, play, who, space }: { game: MiniGame; play: MiniPlay | null; /** Where its pictures are kept (media.ts). */ space?: string; who?: (uid: string) => string }) {
-  const rows = rowsOf(game, play), said = miniProgress(game, play), { talk } = kindOf(game.game);
+  const rows = rowsOf(game, play), said = miniProgress(game, play), { talk, noun } = kindOf(game.game), asks = noun[0] === 'question';
   return (
     <ClosetFor game={game} space={space}><div className="mini-answers">
       {said && <p className="mini-sum">{said}{play!.go > 1 ? ` · Game ${play!.go}` : ''}</p>}
@@ -34,10 +34,13 @@ export function MiniAnswers({ game, play, who, space }: { game: MiniGame; play: 
           r.late ? 'ran out of time' : '',
           by ? `by ${by}` : '',
         ].filter(Boolean).join(' · ');
+        // A quiz: the question first, then what was chosen, and the right answer where that was wrong. One not reached has no answer yet.
+        const quiz = asks && !!r.clue.trim(), answered = r.state === 'right' || r.state === 'wrong';
         return (
-          <li key={i} className={'is-' + lookOf(r)}>
+          <li key={i} className={'is-' + lookOf(r) + (quiz ? ' is-quiz' : '')}>
             <i className="mini-mark" role="img" aria-label={talk && r.state === 'right' ? 'Played' : STATE[r.state]}>{r.state === 'right' ? <Tick /> : r.state === 'wrong' ? <Cross /> : null}</i>
-            <span className="mini-word">{r.word ? <Worn text={r.word} over /> : 'Choosing a square'}</span>
+            {quiz && <span className="mini-asked"><Worn text={r.clue} over /></span>}
+            {quiz ? answered && <span className="mini-word">{r.state === 'wrong' && <small>Right answer: </small>}<Worn text={r.word} over /></span> : <span className="mini-word">{r.word ? <Worn text={r.word} over /> : 'Choosing a square'}</span>}
             {more && <span className="mini-more">{more}</span>}
             {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && r.saidBy[k] !== COMPUTER && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}><Worn text={w} over />{name ? <em> {name}</em> : null}</s>; })}</span>}
           </li>

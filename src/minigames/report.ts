@@ -14,6 +14,16 @@ export function miniProgress(game: MiniGame, play: MiniPlay | null): string {
   return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${wordsOf(game).length} right · ${n} ${n === 1 ? 'point' : 'points'}`;
 }
 
+/** A game's score in a few words, for a table of results: “40 points”, or “1 of 10” for a game that isn't played for points.
+ * '' when it has none. It is never a mark. */
+export function gameScore(game: MiniGame, response: unknown): string {
+  const play = playFrom(response), kind = kindOf(game.game);
+  if (!play || !hasPlayed(response) || kind.talk) return '';
+  if (kind.progress) return `${rightCount(play)} of ${kind.card ? wordsOf(game, play).length : Object.values(play.a).filter((m) => (m.r || m.x) && !m.c).length}`;
+  const n = !play.d && play.bs !== undefined ? play.bs : scoreOf(play, game);
+  return `${n} ${n === 1 ? 'point' : 'points'}`;
+}
+
 // How a game went for a class, for the teacher's Reports: how far each learner got, and the words that were hard for most.
 
 export type GameLine = { id: string; name: string; says: string; missed: string[] };
