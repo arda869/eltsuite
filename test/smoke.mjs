@@ -8654,6 +8654,7 @@ const J = {
     await see(s.p, '.ttb-srow:has-text("Speaking club")', 'the session in the schedule');
     // Changing a repeating one asks first: this one, or every time?
     await s.p.evaluate(async () => { const { addSession } = await import('/src/lib/sessions.ts'); await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'meeting', title: 'Every week', start: new Date().setHours(23, 0, 0, 0), mins: 30, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null }); });
+    await s.p.waitForTimeout(600); // Just after adding, a click is taken for the second of a double click.
     await s.p.locator('.ttb-srow', { hasText: 'Every week' }).nth(1).click();
     await s.p.locator('.ttb-card').getByRole('button', { name: 'Edit', exact: true }).click();
     const ask = s.p.locator('.ttb-scope'); await ask.getByRole('radio', { name: /Only this one/ }).waitFor(); await ask.getByRole('button', { name: 'Change', exact: true }).click();
@@ -8956,7 +8957,9 @@ const J = {
     await L.locator('.ks .ks-leave').click();
     // The lesson and the class list it. Learners have nothing until it is shared.
     await L.goto(`${BASE}/`);
-    await L.getByText('Present perfect: experiences').first().waitFor(); await L.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
+    await L.getByText('Present perfect: experiences').first().waitFor();
+    // The lesson is still on, so nothing asks for a picture over it.
+    if (await L.getByRole('dialog', { name: 'Choose a profile picture' }).count()) throw Error('The picture window should wait until the lesson is over.');
     if (await L.getByText('Lesson recordings').count()) throw Error('A learner should not see a recording that isn’t shared.');
     await T.goto(`${BASE}/class/${demo.classId}?tab=reports`);
     const panel = T.locator('.lrec-panel');
@@ -11208,6 +11211,7 @@ const J = {
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
     await s.p.evaluate(() => { localStorage.setItem('ll.theme', 'dark'); document.documentElement.dataset.theme = 'dark'; });
+    await recovery.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})))); // It slides up first.
     const fitsPhone = await recovery.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight; }); // A sheet from the bottom, as every window is on a phone.
     if (!fitsPhone) throw Error('Cache recovery dialog does not fit a phone');
     await axe(s.p, 'Firestore cache recovery on a dark phone', A11Y_FOUND);
