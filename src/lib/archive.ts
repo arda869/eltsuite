@@ -3,6 +3,7 @@ import { CantDownload } from './uploadPlan';
 import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
+import { serverNow } from './serverTime';
 import { markStep } from '../start/steps';
 import { forgetNames, writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch, type WriteBatch } from 'firebase/firestore';
@@ -143,7 +144,7 @@ export type StemSource = {classId:string;stems:SongStemIds};
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
 export type PausePoint = { id: string; t: number; name: string; ask?: string; wait?: number; answer?: boolean };
-export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
+export type Manifest = { /** It is in a lesson and still on its way up (lib/soundOnWay.ts): since when. Nothing here plays yet. */ coming?: number; /** It couldn't go up. */ late?: boolean; /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
 
 // The pieces a sound is kept in, by id. A new version’s pieces are numbered from `first`, so they never go over
 // the ones learners are still playing. A sound that was never replaced has no `first`: its pieces start at 0.
@@ -200,10 +201,13 @@ export function playFromHere(classId: string, id: string, blob: Blob, m: Pick<Ma
   onTheWay.set(classId + '/' + id, { m: { ...m, kind: 'audio', type: blob.type, size: 0, parts: 1, public: true } });
   blobCache.set(`${classId}/${id}/0`, Promise.resolve(URL.createObjectURL(blob)));
 }
+/** Says that a sound is on its way, for everyone who has the lesson open, until the sound itself is saved in its place. */
+export const sayComing = (classId: string, id: string, title: string, late = false) =>
+  setDoc(mediaRef(classId, id), { kind: 'audio', title, size: 0, public: true, coming: serverNow(), ...(late ? { late: true } : {}) } satisfies Manifest);
 function hereOr(key: string, stored: Manifest | null): Manifest | null {
   const here = onTheWay.get(key);
   if (!here) return stored;
-  if (!stored) return here.landed ? null : here.m;
+  if (!stored || stored.coming) return here.landed ? stored : here.m;
   here.landed = true;
   return stored.v ? stored : { ...stored, parts: here.m.parts, script: stored.script ?? here.m.script };
 }
@@ -239,7 +243,7 @@ export async function setManifestScript(classId: string, id: string, script: Scr
 
 export async function loadManifest(classId: string, id: string): Promise<Manifest | null> {
   const s = await getDoc(mediaRef(classId, id));
-  return s.exists() ? (s.data() as Manifest) : null;
+  return s.exists() && !s.data().coming ? (s.data() as Manifest) : null; // one still on its way isn't there yet
 }
 
 // Call only in a teacher workflow. Learners can read the manifest for playback but

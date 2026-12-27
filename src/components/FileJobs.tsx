@@ -29,7 +29,7 @@ export function FileJobs() {
   const jobs = useJobs(), [small, setSmall] = useState(false), [near, setNear] = useState(false);
   const busy = jobs.some(running), bad = jobs.some((j) => j.state === 'failed');
   // A file still on its way up would be lost with the window: the browser asks first.
-  useCloseGuard(jobs.some((j) => j.way === 'up' && running(j)));
+  useCloseGuard(jobs.some((j) => j.way === 'up' && (running(j) || !!j.unkept)));
   useEffect(() => { if (bad) setSmall(false); }, [bad]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;

@@ -137,7 +137,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const head = place.into === 'recording' ? place.head() : null;
   // It is in the lesson or My Files at once, and goes up in the panel at the bottom right. What was made stays kept
   // in this browser until it is up.
-  const doneWith = (it?: Sent) => { if (it) void it.whenIn.then(keep.handOver()); else void keep.done(); closeMaker(kind); };
+  const doneWith = (it?: Sent) => { if (it) { it.from(keep.now()); void it.whenIn.then(keep.handOver()); } else void keep.done(); closeMaker(kind); };
   const build = async () => (song ? buildSong(await s.made()) : out?.built ?? buildListening(rowsOf(l.work.lines, l.cast, l.takes), l.work.way));
   const send = (): Sent => {
     if (stored?.key === savedIs) return stored.it;
