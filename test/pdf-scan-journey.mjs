@@ -243,13 +243,26 @@ export async function keysKeepPages(s, base) {
   }
   await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Pasted words'); document.querySelector('.pdf-doc').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.equal(await pages(), 2, 'pasting leaves the pages where they are');
+  // Cut, from the keyboard and from the Edit menu, with everything chosen; and the same after a reload.
+  for (let round = 0; round < 2; round++) {
+    await press(0.5, 0.6); await p.keyboard.press('Control+a'); await p.keyboard.press('Control+x');
+    await p.evaluate(() => { const e = document.querySelector('.pdf-doc').editor; e.commands.focus(); e.commands.selectAll(); document.execCommand('cut'); });
+    await p.getByRole('menuitem', { name: 'Edit', exact: true }).click(); const cut = p.getByRole('menuitem', { name: /^Cut/ }); if (await cut.isEnabled()) await cut.click(); else await p.keyboard.press('Escape');
+    assert.equal(await pages(), 2, 'cutting leaves the pages where they are');
+    await p.waitForTimeout(1500); await openDoc(p, base, id); await p.locator('.pdf-doc[contenteditable="true"]').waitFor();
+    assert.equal(await pages(), 2, 'they are there after a reload');
+  }
+  // Undo as far as it goes never takes them out either.
+  for (let i = 0; i < 4; i++) await p.keyboard.press('Control+z');
+  assert.equal(await pages(), 2, 'Undo leaves the pages where they are');
   // Writing in a box still works, with Enter and Backspace.
   await press(0.5, 0.6); await p.keyboard.press('t'); await press(0.4, 0.4); await p.locator('.pdf-box').first().waitFor();
   await p.keyboard.type('Onee'); await p.keyboard.press('Backspace'); await p.keyboard.press('Enter'); await p.keyboard.type('Two');
   await p.locator('.pdf-box', { hasText: /One\s*Two/ }).waitFor();
   // A file that lost its pages before finds them again when it is opened.
   await p.evaluate(() => { const e = document.querySelector('.pdf-doc').editor; e.unregisterPlugin('keepPages'); e.view.dispatch(e.state.tr.setNodeMarkup(0, undefined, { ...e.state.doc.firstChild.attrs, src: '', pages: [] }).setMeta('collab-ok', true)); });
-  assert.equal(await pages(), 0);
+  // While it is open, at once; and when it is opened again.
+  await p.waitForFunction(() => document.querySelector('.pdf-doc').editor.state.doc.firstChild.attrs.pages.length === 2, null, { timeout: 15000 });
   await p.waitForTimeout(1500); await openDoc(p, base, id);
   await p.locator('.pdf-pagewrap').nth(1).waitFor();
   assert.equal(await pages(), 2);
