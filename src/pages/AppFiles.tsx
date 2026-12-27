@@ -1,3 +1,4 @@
+import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
 import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
 import { gameOfFile } from '../offline/gameSource';
@@ -37,7 +38,7 @@ import { backToNew } from '../media/returnFocus';
 import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
 import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
 import { removeProject, saveProject, type SavedProject } from '../video/library';
-import { useLibrary, type LibDoc } from './ArchiveLibrary';
+import { useLibrary, type LibDoc } from '../lib/library';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
 import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
 import { KindTile } from '../components/LessonModeSwitch';
@@ -263,8 +264,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const cards: MakeCard[] = app === 'media' ? [
     { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
-    { id: 'speech', name: 'Make speech', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
-    { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
+    { id: 'speech', name: 'Make a listening', about: 'AI writes a script and reads it aloud', art: <SpeechArt />, onPick: () => openMaker('listening', { into: 'files', classId: `user:${uid}` }) },
+    { id: 'song', name: 'Make a song', about: 'AI writes lyrics and sings them', art: <SongArt />, onPick: () => openMaker('song', { into: 'files', classId: `user:${uid}` }) },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
   ] : !starts ? [] : tool ? [
     { id: 'new', name: tool.blank[0], about: tool.blank[1], art: <BlankPage />, onPick: () => blankOf(tool.kind) },
@@ -498,7 +499,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
       {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}
-      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
+      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}

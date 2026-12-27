@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { Fragment, type ReactNode } from 'react';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { PhonView } from '../editor/Phonemes';
 import { RichInline } from './richText';
 

@@ -34,7 +34,7 @@ import type { Sound } from './sound';
 /** Something in the picture that can be pressed. The player lays a real button over it, so tapping, the keyboard, a
  * screen reader and other people's pointers all work the same way. x, y, w, h: its middle and size, as fractions of
  * the frame. `drag`: it can also be dragged. `key`: a key that presses it, such as "1". */
-export type Hit = { id: string; label: string; x: number; y: number; w: number; h: number; drag?: boolean; key?: string; /** Who has chosen it, in a game where people choose together. */ votes?: string[] };
+export type Hit = { id: string; label: string; x: number; y: number; w: number; h: number; drag?: boolean; key?: string; /** Who has chosen it, in a game where people choose together. */ votes?: string[]; /** What stands there in a drawn world, so it can answer a touch (impact.ts). */ body?: unknown };
 
 export type WorldApi = {
   game: MiniGame;
@@ -76,6 +76,8 @@ export type WorldApi = {
   tally: (n: number) => void;
   /** A key is about to press this hit, chosen by a letter: the others in the copy see it as they see a click. Before the press. */
   keyed: (id: string) => void;
+  /** Only while a picture of the scene is made, before Play (cover.ts): asked between the long parts of the start. */
+  rest?: () => Promise<boolean>;
   /** Read out by a screen reader. */
   say: (words: string) => void;
 };

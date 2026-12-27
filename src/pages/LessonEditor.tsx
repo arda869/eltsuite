@@ -17,7 +17,6 @@ import { TaskInsert, type InsertKind } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
 import { LessonToolDialog } from '../ai/LessonTools';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
-import { MaterialImport } from '../materials/MaterialImport';
 import { useAiPilot } from '../ai/pilot';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
@@ -205,6 +204,8 @@ import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../li
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, newVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
@@ -237,6 +238,8 @@ import { examScope, useRuns } from '../lib/exam';
 import { type InkMode } from '../components/PresentInk';
 import { openShortcuts } from '../components/Shortcuts';
 import { shortName } from '../lib/shortNames';
+import { later } from '../components/later';
+const MaterialImport = later(() => import('../materials/MaterialImport').then((m) => m.MaterialImport));
 
 const svg = (d: React.ReactNode) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -272,6 +275,9 @@ function RecordingsItem({ classId, onOpen, role = 'menuitem' }: { classId: strin
 // in My Files (`file`) the file page keeps its own top bar and this editor's controls go into it. A lesson
 // file has no learners of its own: no live class, groups, exams or answers. It is taught with a code or a
 // QR code instead, and can be added to any class.
+/** How much larger the task is in full screen. Its foot stays near its usual size (styles.css, [data-big]). */
+const FULL_SCREEN_SCALE = 1.5;
+
 export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuSlot, besideSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null } = {}) {
   const routeParams = useParams();
   const isFile = !!file;
@@ -707,6 +713,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const ti = taskList.findIndex((x) => x.id === selected);
   const prevTask = ti > 0 ? taskList[ti - 1] : undefined;
   const nextTask = ti >= 0 && ti < taskList.length - 1 ? taskList[ti + 1] : undefined;
+  // Who made the lesson's pictures, after its last task: as learners see it, and here while it is written.
+  const lessonCredits = task && !nextTask ? <PictureCredits contents={creditedIn(taskList.map((t) => (t.id === task.id && draft ? { ...t, instrDoc: draft.instrDoc, content: draft.content } : t)))} /> : null;
   const toggleSync = () => setLive(classId, live?.sync ? { sync: false, syncRoom: null, roomTask: null } : { sync: true, taskId: selected, ...(live?.syncRoom ? { roomTask: { [live.syncRoom]: selected } } : {}) });
   // The lesson board: one board with pages for the whole lesson. While teaching, learners follow the page.
   const boardPage = (teachingHere && live?.board?.page) || boardPageLocal || firstPage(item);
@@ -1073,10 +1081,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => {
     if (session?.endedAt && !ending) navigate(`/lesson-file/${encodeURIComponent(session.fileId)}/history?lesson=${encodeURIComponent(classId)}`, { replace: true });
   }, [!!session?.endedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recapHere = !isFile && !session && item?.type === 'lesson' && !!c && hasReports(lessonMode);
   async function endTeaching() {
     setPresent(false);
     if (teachingHere) notice(['lesson-ended'], { cls: classId, item: itemId });
-    if (teachingHere) await toggleTeaching();
+    if (!teachingHere) return;
+    await toggleTeaching();
+    // What was done is fresh now: the recap is one press away.
+    if (recapHere) showDone('The lesson is over.', 'Open the lesson recap', () => setRecapOpen(true));
   }
   const notSavedYet = () => setCopyMsg('We couldn’t save your last change just now, so this can’t start yet. Check your connection and try again. Your work is still here.');
   // Printing, the notebook and the like start from what is saved. A wait that shows says so, and one that can't end says why.
@@ -1594,8 +1606,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, []);
 
   const insertBefore = useRef<string|null>(null);
-  async function placeInserted(ids:string[]) {
-    const anchor=insertBefore.current;insertBefore.current=null;
+  async function placeInserted(ids:string[],anchor:string|null) {
     if(!anchor||!ids.length)return;
     const saved=await getDocs(query(tasksCol(classId,itemId),orderBy('order')));
     const rows=saved.docs, moving=rows.filter(r=>ids.includes(r.id)||ids.includes(r.get('family'))), rest=rows.filter(r=>!moving.includes(r));
@@ -1604,8 +1615,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
   // A way to start chosen under an empty task 1: what it makes takes that task's place.
   const replaceBlank = useRef<string|null>(null);
-  const dropBlank=async(ids:string[])=>{
-    const blank=replaceBlank.current;replaceBlank.current=null;
+  const dropBlank=async(ids:string[],blank:string|null)=>{
     if(!blank||ids.includes(blank))return;
     const snap=await getDoc(taskRef(classId,itemId,blank)).catch(()=>null);
     if(snap?.exists()&&isBlankTask(snap.data() as Task))await deleteTask(classId,itemId,blank).catch(()=>{});
@@ -1626,7 +1636,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if(id!==task?.id&&tasks.some(t=>t.id===id))return void select(id);
     if(task)await takeAiChange(task.id,kind==='edit');
   };
-  const finishInserted=async(ids:string[],select=true)=>{try{await placeInserted(ids);await dropBlank(ids);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  /** Where what is being added goes, for whoever asked last: before a task, in place of an empty one, or at the end. */
+  const takePlace=()=>{const at={before:insertBefore.current,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;return at;};
+  const finishInserted=async(ids:string[],select=true,at=takePlace())=>{try{await placeInserted(ids,at.before);await dropBlank(ids,at.blank);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  // Tasks being copied in while the teacher goes on: the place they were asked for is kept until they are here. Whoever is
+  // writing by then, or in another task or lesson, isn't taken away from it: the panel has Open.
+  const isOpen=useRef('');isOpen.current=`${classId}:${itemId}:${task?.id??''}`;
+  const copyingIn=()=>{
+    const at=takePlace(),open=isOpen.current;
+    return async(ids:string[])=>{
+      const stayed=isOpen.current===open&&!typingIn(document.activeElement);
+      await finishInserted(ids,stayed,stayed?at:{before:at.before,blank:null});
+    };
+  };
   // The Add window's Go to rows (SOW-016): Teacher's notes, A new task, Make a task with AI.
   useEffect(()=>{
     const go=(e:Event)=>{
@@ -2180,6 +2202,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
                     places={linkPlaces}
                   /></LessonTaskSurface>
+                  {lessonCredits}
                 </div>
               </div>
   ) : null;
@@ -2196,6 +2219,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
+  // Full screen is read from the back of the room: the whole task card is larger, whatever the teacher's own text size.
+  const bigTask = present && !preview && !phone;
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - 15000));
   // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
   const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
@@ -2250,7 +2275,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { navigate('/people'); }); }}>Messages</button>
       </>}
       <span className="menu-label">Print and download</span>
-      {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
+      {recapHere && (
         <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>
           Lesson recap…
           <span className="hint" style={{ display: 'block' }}>
@@ -2458,7 +2483,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     worksheet={() => void whenSaved(() => { setWorksheet(true); })}
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
-    recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
+    recap={recapHere ? () => setRecapOpen(true) : undefined}
     duplicateTask={() => { if (task) void duplicate([task]); }}
     copyAsText={copyAsText}
     copyTask={!isFile && !session ? () => { if (task) setCopyTask(task); } : undefined}
@@ -2824,7 +2849,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
               onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />
           </main>}
-          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} data-big={bigTask || undefined} style={{ ['--ts' as string]: bigTask ? FULL_SCREEN_SCALE : TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader after label="Opening the task" />
@@ -2947,6 +2972,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, itemId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   /></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
+                  {lessonCredits}
                 </div>
                 <div className="frame-foot">
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : 'Click a question to show its answer to the class'}</span>
@@ -3069,7 +3095,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
-      {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {showToast(m);if(id)void finishInserted(ids??[id]);}} />}
+      {importing && <ImportTasksDialog classId={classId} itemId={itemId} title={item?.title ?? 'this lesson'} onClose={() => {setImporting(false);insertBefore.current=null;}} onStart={copyingIn} />}
       {copyMsg && (
         <div className="toasts">
           <div className="toast">

@@ -1,3 +1,5 @@
+import { PictureCredits } from '../components/PictureCredits';
+import { WritingCredits } from './WritingCredits';
 import { useWaiting } from '../components/Opening';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { SaveState } from '../components/SaveState';
@@ -1483,6 +1485,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 </Paper>
               );
             })()}
+            {viewing ? <PictureCredits className="cd-credits" lines={false} contents={[viewDoc]} /> : editor && <WritingCredits editor={editor} />}
             {page && teacher && <AnswerKey editor={editor} />}
           </EditorClassContext.Provider>
         </div>

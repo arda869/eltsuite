@@ -4,11 +4,11 @@ import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
-import { startSession } from './TimetablePage';
+import { startSession } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -34,15 +34,18 @@ import { isLive } from '../lib/live';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
-import { fetchFilePage } from '../lib/fetchAhead';
+import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
 import { LessonPagesPic } from './LessonPagesPic';
-import { LookRound, ReadyToTeach } from './FirstHome';
+import { LookRound } from './FirstHome';
 import { useDemoClass } from '../lib/useDemoClass';
+import { OverPage } from '../components/AppError';
 import './home.css';
+
+const ReadyToTeach = lazy(() => import('./ReadyToTeach').then((m) => ({ default: m.ReadyToTeach })));
 
 // The first screen of ELT Suite, a teacher's desk: the next lesson with its own printed pages, the files they
 // were working on, what waits for them (only when something does), and their classes. Making something new is
@@ -82,6 +85,7 @@ export function HomePage() {
   const uid = user?.uid ?? '';
   // The teacher's time zone, so colleagues see meeting times on their clock too.
   useEffect(() => void (uid && saveMyZone(uid)), [uid]);
+  useEffect(() => fetchNextPage(fetchClassPage), []);
   const name = (profile?.displayName || user?.displayName || '').split(' ')[0];
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   // An app that is off for this teacher leaves its cards and links out too (components/AppGate).
@@ -281,7 +285,7 @@ export function HomePage() {
           </section>}
         </div>
 
-        {first && appOn('resourcehub') && <ReadyToTeach />}
+        {first && appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>}
 
         {needs.length > 0 && (
           <section aria-labelledby="hm-needs">

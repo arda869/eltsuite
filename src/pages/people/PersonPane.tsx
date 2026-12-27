@@ -9,7 +9,8 @@ import { MoreButton } from '../../components/MoreButton';
 import { chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
 import { managesGroup } from '../../lib/groupMembers';
 import { whoLine, type Directory } from '../../lib/directory';
-import { AddToGroup, leaveTheGroup, renameTheGroup } from '../MessagesPage';
+import { leaveTheGroup, renameTheGroup } from '../../lib/groupActions';
+import { later } from '../../components/later';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
@@ -19,6 +20,8 @@ import type { Status } from '../../lib/status';
 import { answersOf, since, type Mate, type Thing } from './book';
 import { Face, GroupFace, ThingRow } from './parts';
 import { groupLine } from './PeopleHome';
+
+const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGroup));
 
 // The person beside the chat: who they are and what is between you. Every part has a real source; a
 // part with nothing in it is left out, or says how to fill it.

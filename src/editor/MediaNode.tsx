@@ -11,6 +11,7 @@ import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { MediaPlayer, SCRIPT_MODES, type ScriptMode } from '../media/Player';
 import { MediaDialog, type MediaTab } from '../media/MediaDialog';
+import { useMaker } from '../media/make/maker';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { showToast } from '../components/Window';
@@ -46,7 +47,7 @@ const mediaSpace = (a: MediaAttrs, classId: string, uid?: string) => classId || 
 const editMedia = (a: MediaAttrs, space: string) => window.open(a.kind === 'video' ? `/media/video/file-${encodeURIComponent(a.archiveId || a.media)}?class=${encodeURIComponent(space)}&media=${encodeURIComponent(a.media)}` : recordingEditorUrl(space, a.media, a.archiveId), '_blank');
 
 function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeViewProps) {
-  const { classId } = useEditorClass();
+  const { classId, lessonId } = useEditorClass();
   const { user, profile } = useAuth();
   const a = node.attrs as MediaAttrs;
   const inline = node.type.name === 'inlineMedia';
@@ -59,6 +60,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     window.addEventListener(MEDIA_ACT, on);
     return () => window.removeEventListener(MEDIA_ACT, on);
   }, [getPos]);
+  const make = useMaker({ classId: space, lessonId, into: 'lesson', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
   const label = a.kind === 'video' ? 'Video' : 'Recording';
   if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 
@@ -103,6 +105,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
         <MediaDialog
           classId={space}
           tab={dialog}
+          onMake={make}
           onClose={() => setDialog(null)}
           onPick={(p) => {
             updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space });

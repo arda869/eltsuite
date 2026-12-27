@@ -66,6 +66,36 @@
       ]
     },
     {
+      "collectionGroup": "media",
+      "fieldPath": "project",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "media",
+      "fieldPath": "stems",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mediaScripts",
+      "fieldPath": "project",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "aiCaptures",
       "fieldPath": "expireAt",
       "ttl": true,
@@ -74,6 +104,24 @@
     {
       "collectionGroup": "aiCaptureImages",
       "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "stockSearches",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "stockUse",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "stockTeacherUse",
+      "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []
     }

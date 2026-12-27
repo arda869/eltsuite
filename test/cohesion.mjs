@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {choose,main,maker,plays} from './makers.mjs';
 
 // The same user action used by the live app: return from the activity tray.
 export async function reviewAi(p,title) {
@@ -17,11 +18,11 @@ export async function returnDuringAi(p,title) {
 }
 export async function backgroundSongAudit(s,base,out,axe) {
   const p=s.p;await p.goto(base+'/test/speech/fixture.html?as=teacher');
-  await p.locator('.sx-menus').getByRole('menuitem',{name:'Add',exact:true}).click();await p.getByRole('menuitem',{name:'Song…',exact:true}).click();const d=p.getByRole('dialog',{name:'Make a song for your class'});
-  await d.getByRole('radio',{name:'Young learners',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-  await d.getByText('Help me write the lyrics',{exact:true}).click();assert.equal(await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled(),false);
-  await d.getByLabel('Lyric ideas').fill('Parts of the body song');assert.equal(await d.getByLabel('Song title',{exact:true}).inputValue(),'');
-  await p.evaluate(()=>sessionStorage.setItem('mockSongDelayMs','3000'));await d.getByRole('button',{name:'Draft lyrics',exact:true}).click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});
+  await p.locator('.sx-menus').getByRole('menuitem',{name:'Add',exact:true}).click();await p.getByRole('menuitem',{name:'Make a song…',exact:true}).click();const d=maker(p,'Make a song');
+  await d.waitFor();await choose(p,d,'Age group','Young learners');await choose(p,d,'Music style','Pop');
+  assert.equal(await main(d,'Write the lyrics').isEnabled(),false,'There is nothing to write about yet');
+  await d.getByRole('textbox',{name:'What is it about?',exact:true}).fill('Parts of the body song');
+  await p.evaluate(()=>sessionStorage.setItem('mockSongDelayMs','3000'));await main(d,'Write the lyrics').click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});
   const dock=p.getByRole('region',{name:'AI activity',exact:true});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>getComputedStyle(el).colorScheme),await p.locator('.sx').first().evaluate(el=>getComputedStyle(el).colorScheme),'AI activity must match the recording editor around it');
   assert.equal(await p.locator('dialog[open], .wn-back:not(.wn-hidden)').count(),0,'Generation must release the modal');
@@ -36,13 +37,13 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await p.getByLabel('Name',{exact:true}).fill('My ongoing edit');
   await p.emulateMedia({reducedMotion:'reduce'});assert.equal(await dock.locator('.ai-mark-orbit').first().evaluate(el=>getComputedStyle(el).animationName),'none');await p.emulateMedia({reducedMotion:'no-preference'});
   await axe(p,'Non-blocking lyric progress',out);await mkdir('outputs/cohesion',{recursive:true});await p.screenshot({path:'outputs/cohesion/ai-working-corner.jpg'});
-  await reviewAi(p,'Classroom song');await d.getByRole('button',{name:'Use these lyrics'}).click();assert.equal(await d.getByRole('button',{name:'Make song',exact:true}).isEnabled(),false,'Teacher review is still required');
-  await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.dataset.theme='dark');
-  await d.getByRole('button',{name:'Make song',exact:true}).click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
+  await reviewAi(p,'Your song');await d.getByRole('textbox',{name:'Lyrics',exact:true}).waitFor();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')).name),'recordingLyrics','The words are read before anything is sung');
+  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.dataset.theme='dark');
+  await main(d,'Make the song').click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),true);await axe(p,'Non-blocking music progress on phone',out);
-  await reviewAi(p,'Classroom song');await d.locator('audio').waitFor();await d.locator('audio').evaluate(el=>el.play());await p.waitForFunction(()=>document.querySelector('.song-dialog audio')?.currentTime>.1);await d.locator('audio').evaluate(el=>el.pause());
-  await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).waitFor();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Classroom song');
-  await d.getByRole('button',{name:'Add song to timeline'}).click();await p.getByRole('button',{name:'Mute Vocals'}).waitFor();assert.equal(await p.getByLabel('Name',{exact:true}).inputValue(),'My ongoing edit','Reviewing an AI result must preserve edits made during generation');
+  await reviewAi(p,'Your song');await d.locator('.mp-play').waitFor();await plays(p,d);
+  await d.getByRole('button',{name:'Sing-along',exact:true}).waitFor();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Your song');
+  await main(d,'Add to the recording').click();await p.getByRole('button',{name:'Mute Vocals'}).waitFor();assert.equal(await p.getByLabel('Name',{exact:true}).inputValue(),'My ongoing edit','Reviewing an AI result must preserve edits made during generation');
   await p.setViewportSize({width:1300,height:900});await axe(p,'Background song returned to timeline',out);
 }
 export async function suiteCohesionAudit(s,base,out,axe) {

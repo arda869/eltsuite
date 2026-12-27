@@ -25,7 +25,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const round = (b: Box): Box => ({ left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) });
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** What a press there never closes: the conversation itself, and what opens from it. */
-const OURS = '.cx-layer, .cx-list, .em-pop, [role=menu], .menu-sheet, .undo-toast-wrap, .tip, .ask-back, [role=alertdialog]';
+const OURS = '.cx-layer, .cx-list, .em-pop, [role=menu], .menu-sheet, .undo-toast-wrap, .tip, .ask-back, [role=alertdialog], .mk-codes';
 
 // Under the bars that stay at the top of the window.
 const BARS = '.topbar, .dp-bar, .cd-bar, .cd-pagebar, .pds-bar, .live-bar, .lx-bar';

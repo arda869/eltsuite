@@ -2,7 +2,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { Block, Run } from '../lib/worksheet';
 import { answerOf, asksFrom, bareThing, besideOf, boardOf, BY, GAP, promptAt, sentenceFor, setOf, shownSet, trayAt, WHY, whyOf } from './classicRules';
 import { gatesOf, linesIn, questionOf } from './dashRules';
-import { aboutAt, askedOf, creditsOf, wardrobeOf, type Dress, type Wardrobe } from './dress';
+import { aboutAt, askedOf, wardrobeOf, type Dress, type Wardrobe } from './dress';
 import { kindOf } from './kinds';
 import { MINI_SETTINGS, miniName, newMini, playable, wholeItems, type MiniGame } from './model';
 import { optionsOf, rightOf } from './prizeRules';
@@ -17,8 +17,6 @@ const worn = (t: string, d: Dress | undefined, marks: Marks, mm = 20, under = fa
 /** Answers to choose from: a plain list as before, or each one with its marks and its picture. */
 const between = (list: string[], dress: (t: string) => Dress | undefined, marks: Marks, by: string): Run[] => list.flatMap((t, i): Run[] => [...(i ? [{ t: by }] : []), ...worn(t, dress(t), marks, 14)]);
 const has = (d?: Dress) => !!(d?.pic || d?.nodes);
-/** Who made the pictures, when they came from a library that asks for that. */
-const credits = (g: MiniGame): Block[] => { const all = creditsOf(g); return all.length ? [{ kind: 'note', text: `Pictures: ${all.join('; ')}` }] : []; };
 const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + count - 1}` } : {});
 
 /** A minigame as still words and pictures, for a slide (src/slides/live.ts). Nothing of it prints: a worksheet says Game 1, and
@@ -28,7 +26,7 @@ const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + 
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0, marks: Marks = (nodes) => nodes.map((n) => ({ t: n.text ?? '' }))): MiniPaper {
   const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), ...had, items: wholeItems(had?.items), settings: { ...MINI_SETTINGS, ...had?.settings } };
   const look = wardrobeOf(mini), name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before, look, marks) : mini.game === 'odd' ? sets(mini, before, look, marks) : mini.game === 'missing' ? tray(mini, before, look, marks) : mini.game === 'track' || kindOf(mini.game).card ? choices(mini, before, look, marks) : null;
-  return made ? { ...made, blocks: [...made.blocks, ...credits(mini)] } : { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
+  return made ?? { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
 }
 
 /** Its order on paper: always the same one for the same game. */

@@ -8,6 +8,7 @@ import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
+import { fetchPageAt } from './lib/fetchAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
@@ -55,6 +56,8 @@ import './identity.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
+import { MakeHost } from './media/make/MakeHost';
+import { StartMaker } from './media/make/StartMaker';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
@@ -334,6 +337,13 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
+// The page that was opened, or signed in to, gets its code while the teacher's profile is read.
+function PageAhead() {
+  const { user, ready } = useAuth(), { pathname } = useLocation(), teacher = !!user && !isLearnerEmail(user.email);
+  useEffect(() => { if (teacher && !ready) fetchPageAt(pathname); }, [teacher, ready, pathname]);
+  return null;
+}
+
 // A page's code is on its way. A file's page says so as the file itself will: one screen until it is there.
 function PageComing() {
   const [, place, id, part] = useLocation().pathname.split('/');
@@ -358,6 +368,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <SpellingAssistant />
         <SiteGate />
+        <PageAhead />
         <UpdateBanner />
         <StatusBeat />
         <TooltipLayer />
@@ -365,6 +376,7 @@ createRoot(document.getElementById('root')!).render(
         <PopupGuard />
         <ConnectionBanner />
         <AiActivityDock />
+        <MakeHost />
         <FilePictureViewer />
         <ProxyGate>
         <PausedGate>
@@ -447,7 +459,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/games" element={<Gone to="/minigames" says="Games aren’t part of ELT Suite any more. You can make a minigame here." />} />
           <Route path="/design" element={<Gone to="/my-files" says="Design isn’t part of ELT Suite any more. Your files are here." />} />
           <Route path="/media" element={<TeacherOnly><AppGate app="media"><AppFiles app="media" /></AppGate></TeacherOnly>} />
-          <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><StartMaker><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></StartMaker></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
           <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />

@@ -173,18 +173,14 @@ export async function filesTold(s, base, sound) {
   await p.keyboard.press('Escape'); await name.click(); await name.fill('Third lesson'); await p.keyboard.press('Enter');
   await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k].title === 'Third lesson', doc('Second lesson'));
 
-  // An uploaded sound opens its editor. Left either way, My Files is as it was, with nothing over it.
+  // An uploaded sound opens its editor, and is in My Files by the time it is left. My Files is as it was, with nothing over it.
   await p.goto(base + '/my-files?show=files'); await item('Handout').waitFor();
   const look = () => p.evaluate(() => { const r = document.documentElement, b = [...document.querySelectorAll('.ma-add .btn')].at(-1); return [...['--app-c', '--app-deep', '--tools-mix'].map((k) => r.style.getPropertyValue(k)), 'appBar' in r.dataset, getComputedStyle(b).backgroundColor].join(' '); });
   const was = await look();
-  for (const leave of ['Discard recording', 'Save and leave']) {
-    await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles({ name: 'Station.wav', mimeType: 'audio/wav', buffer: sound });
-    const ed = p.getByRole('dialog', { name: 'Recording editor' }); await ed.locator('.sx-tl').waitFor({ timeout: 30000 }); await ed.locator('.sx-name').fill('Station platform');
-    await ed.locator('.ed-mark .suite-icon').click(); await p.getByRole('button', { name: leave, exact: true }).click();
-    if (leave === 'Save and leave') await p.waitForTimeout(500);
-    await ed.waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(400);
-    assert.equal(await p.getByRole('dialog').count(), 0, leave + ' leaves a window open'); assert.equal(await look(), was, leave + ' leaves My Files without its colours');
-  }
+  await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles({ name: 'Station.wav', mimeType: 'audio/wav', buffer: sound });
+  const ed = p.getByRole('dialog', { name: 'Recording editor' }); await ed.locator('.sx-tl').waitFor({ timeout: 30000 }); await ed.locator('.sx-name').fill('Station platform');
+  await ed.locator('.ed-mark .suite-icon').click(); await ed.waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(400);
+  assert.equal(await p.getByRole('dialog').count(), 0, 'leaving asks nothing and leaves no window open'); assert.equal(await look(), was, 'leaving leaves My Files without its colours');
   await item('Station platform').waitFor(); if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/left.png' });
 }
 

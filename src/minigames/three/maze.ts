@@ -14,16 +14,16 @@ const BRIGHT = ['#ff6f91', '#36c5ff', '#ffab2e', '#8ee04e'], DUSK = ['#d8627c', 
 const turn = (o: T.Object3D, to: number, dt: number) => { const d = Math.atan2(Math.sin(to - o.rotation.y), Math.cos(to - o.rotation.y)); return o.rotation.y + d * Math.min(1, dt * 14); };
 const LATE = 1.6; // seconds before another screen says what the steering one should have said
 
-/** The garden, its hedges and the dark round it. The doors go into what comes back before it is drawn. */
+/** The garden, its hedges and the sky round it. The doors go into what comes back before it is drawn. */
 function garden(stage: Stage) {
   const { scene, kit } = stage;
-  scene.add(kit.sky('#120b3c', '#3b2a86', '#1a1147', { dir: [-0.4, 0.5, -0.7], color: '#c7b8ff', power: 0.55 }));
-  scene.fog = new T.Fog('#241a63', 90, 130);
-  stage.light('#cfc6ff', 1.9, [-5, 13, 5], '#9d94ff', '#4a2f7a', 1.45, 11);
+  scene.add(kit.sky('#2f97d0', '#c8ecf6', '#79c4e6', { dir: [-0.4, 0.5, -0.7], color: '#fff3cf', power: 0.5 }));
+  scene.fog = new T.Fog('#8fd0ea', 90, 130);
+  stage.light('#fff3dc', 2.1, [-5, 13, 5], '#dff2ff', '#7fae7a', 1.25, 11);
   const still = new T.Group();
-  still.add(mesh(kit.box(12.4, 1.1, 11.6, 0.4), kit.mat('#4a3a8f'), 0, -0.62, 0), mesh(kit.box(11.5, 0.3, 7.5, 0.12), kit.mat('#7d6bd6', { rough: 0.8 }), 0, -0.16, 0));
-  const tile = kit.box(0.94, 0.1, 0.94, 0.08), light = kit.mat('#a596f5', { rough: 0.75 }), dark = kit.mat('#8f80e6', { rough: 0.75 }), hedge = kit.box(1, 0.46, 1, 0.2);
-  const green = kit.mat('#1fae8b', { rough: 0.85, coat: 0, sheen: '#9dffdf' }), top = kit.mat('#2cc79d', { rough: 0.9, coat: 0, sheen: '#c4ffe9' });
+  still.add(mesh(kit.box(12.4, 1.1, 11.6, 0.4), kit.mat('#b4814f'), 0, -0.62, 0), mesh(kit.box(11.5, 0.3, 7.5, 0.12), kit.mat('#d9bd86', { rough: 0.8 }), 0, -0.16, 0));
+  const tile = kit.box(0.94, 0.1, 0.94, 0.08), light = kit.mat('#f8edd0', { rough: 0.75 }), dark = kit.mat('#ecdab0', { rough: 0.75 }), hedge = kit.box(1, 0.46, 1, 0.2);
+  const green = kit.mat('#4fa646', { rough: 0.85, coat: 0, sheen: '#d2f7b0' }), top = kit.mat('#6cc257', { rough: 0.9, coat: 0, sheen: '#e4ffc8' });
   // The hedges are low enough that the fox above one is never hidden.
   MAZE.forEach((row, y) => [...row].forEach((c, x) => {
     const [X, Z] = P({ x, y });
@@ -31,19 +31,19 @@ function garden(stage: Stage) {
     still.add(mesh(hedge, green, X, 0.23, Z), mesh(kit.ball, top, X + kit.rr(-0.1, 0.1), 0.4, Z + kit.rr(0, 0.1), [0.44, 0.18, 0.4]));
     if (kit.r() > 0.5) still.add(mesh(kit.ball, kit.mat('#ffd9f0', { glow: ['#ff72c0', '#ffd24a', '#6fe3ff'][x % 3], glowBy: 1.8 }), X + kit.rr(-0.25, 0.25), 0.56, Z + kit.rr(0, 0.3), 0.075));
   }));
-  // Clouds and crystals in the dark round it.
-  const cloudy = kit.mat('#5a49b8', { rough: 1, coat: 0, glow: '#3a2a8e', glowBy: 0.4 }), puffs = [0, 1, 2].map(() => kit.cloud(cloudy, kit.rr(2, 4), 7));
+  // Clouds and crystals in the sky round it.
+  const cloudy = kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#cfeaf7', glowBy: 0.25 }), puffs = [0, 1, 2].map(() => kit.cloud(cloudy, kit.rr(2, 4), 7));
   for (let i = 0; i < 34; i++) { const c = puffs[i % 3].clone(), a = (i / 34) * 6.28; c.position.set(Math.cos(a) * kit.rr(9, 13), -3.4 + kit.rr(-0.6, 0.8), Math.sin(a) * kit.rr(8, 14)); scene.add(c); }
-  for (const [x, z, c, s] of [[-7.4, 1.6, '#7af0ff', 1.2], [7.4, -1, '#ff8ae0', 1.3], [-7.5, -3, '#b48bff', 1.4], [7.4, 3, '#7af0ff', 1.1], [-3, -8, '#ff8ae0', 1.6], [4, 8, '#b48bff', 1.4]] as const) for (let i = 0; i < 5; i++) {
+  for (const [x, z, c, s] of [[-7.4, 1.6, '#7af0ff', 1.2], [7.4, -1, '#ff8ae0', 1.3], [-7.5, -3, '#ffc14d', 1.4], [7.4, 3, '#7af0ff', 1.1], [-3, -8, '#ff8ae0', 1.6], [4, 8, '#ffc14d', 1.4]] as const) for (let i = 0; i < 5; i++) {
     const o = mesh(kit.cone(0.2 * s, kit.rr(0.8, 1.5) * s, 6), kit.mat(c, { rough: 0.1, flat: true, glow: c, glowBy: 0.75 }), x + kit.rr(-0.4, 0.4) * s, -0.3, z + kit.rr(-0.3, 0.3) * s); o.rotation.set(kit.rr(-0.4, 0.4), kit.rr(0, 3), kit.rr(-0.45, 0.45)); still.add(o);
   }
   const dust = kit.keep(new T.BufferGeometry()), pts: number[] = []; for (let i = 0; i < 700; i++) pts.push(kit.rr(-45, 45), kit.rr(-30, -6), kit.rr(-48, 40)); dust.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
-  scene.add(new T.Points(dust, kit.keep(new T.PointsMaterial({ color: '#e9e2ff', size: 0.14, fog: false }))));
+  scene.add(new T.Points(dust, kit.keep(new T.PointsMaterial({ color: '#ffffff', size: 0.14, fog: false }))));
   return still;
 }
 
 export function mazeWorld(stage: Stage): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', EDGES = grown ? DUSK : BRIGHT, INK = grown ? '#241f1c' : '#2b1f5c';
+  const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', EDGES = grown ? DUSK : BRIGHT, INK = grown ? '#241f1c' : '#3f2a22';
   stage.cam.fov = 11;
   stage.frame([[-5.8, 0.75, -5.55], [5.8, 0.75, -5.55], [-5.8, 0.35, 5.55], [5.8, 0.35, 5.55]], [0, 1.55, 1], { left: 0.015, right: 0.985, top: 0.03, bottom: 0.96 });
 
@@ -55,7 +55,7 @@ export function mazeWorld(stage: Stage): World {
     const [X, Z] = P(d), up = d.y < 0, c = EDGES[i], step = mesh(tile, kit.mat('#fff2c8', { glow: c, glowBy: 0.9 }), X, -0.01, Z); step.castShadow = false; still.add(step);
     for (const k of [-1, 1]) still.add(mesh(kit.cyl(0.1, 0.13, 0.75, 16), kit.toy(c), X + k * 0.58, 0.3, Z), mesh(kit.ball, kit.mat('#ffffff', { glow: c, glowBy: 2 }), X + k * 0.58, 0.76, Z, 0.13));
     const b = kit.sign({ w: 4.7, h: 1.42, wood: '#fffaf0', edge: c, ink: INK }); b.position.set(X < 0 ? -3.35 : 3.35, up ? 0.75 : 0.35, Z + (up ? -0.86 : 0.86)); b.rotation.x = -1; scene.add(b); boards.push(b);
-    const bar = kit.bake(group(...[-0.3, 0, 0.3].map((q) => mesh(kit.box(0.1, 0.8, 0.1, 0.04), kit.mat('#3a2f63'), q, 0.38, 0)), mesh(kit.box(1, 0.1, 0.12, 0.04), kit.mat('#3a2f63'), 0, 0.55, 0))); bar.position.set(X, 0, Z - (up ? -0.45 : 0.45)); bar.visible = false; scene.add(bar); bars.push(bar);
+    const bar = kit.bake(group(...[-0.3, 0, 0.3].map((q) => mesh(kit.box(0.1, 0.8, 0.1, 0.04), kit.mat('#5b3d28'), q, 0.38, 0)), mesh(kit.box(1, 0.1, 0.12, 0.04), kit.mat('#5b3d28'), 0, 0.55, 0))); bar.position.set(X, 0, Z - (up ? -0.45 : 0.45)); bar.visible = false; scene.add(bar); bars.push(bar);
   });
   scene.add(kit.bake(still));
   if (kit.fine) DOORS.forEach((d, i) => { const g = new T.PointLight(EDGES[i], 1.6, 4, 1.8), [X, Z] = P(d); g.position.set(X, 1.3, Z); scene.add(g); });
@@ -72,11 +72,11 @@ export function mazeWorld(stage: Stage): World {
   const hits = () => api.hits(over ? [] : signs.flatMap((w, i) => {
     if (!w || shut.includes(i)) return [];
     const X = boards[i].position.x, Z = P(DOORS[i])[1], up = Z < 0, a = stage.place(new T.Vector3(X - 2.35, 0.4, Z + (up ? -1.6 : -0.85))), b = stage.place(new T.Vector3(X + 2.35, 0.4, Z + (up ? 0.85 : 1.6)));
-    return [{ id: 'd' + (i + 1), label: w, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y, key: String(i + 1) }];
+    return [{ id: 'd' + (i + 1), label: w, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y, key: String(i + 1), body: boards[i] }];
   }));
   const dress = (w: string[]) => {
     shut = signs.flatMap((s, i) => (!s || w.includes(s) ? [i] : []));
-    boards.forEach((b, i) => { b.visible = !!signs[i]; bars[i].visible = shut.includes(i); if (signs[i] && w.includes(signs[i])) b.say(signs[i], '#b9b0c9'); });
+    boards.forEach((b, i) => { b.visible = !!signs[i]; bars[i].visible = shut.includes(i); if (signs[i] && w.includes(signs[i])) b.say(signs[i], '#a89a88'); });
   };
   const send = (r: Run | null) => { if (!r || over || owed) return; api.sound('tap'); api.steer(r); };
   /** What came of the running: said by the screen that steered, or a moment later by any other. */
@@ -97,7 +97,7 @@ export function mazeWorld(stage: Stage): World {
       if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); api.say(`Not ${mark.w?.[mark.w.length - 1] ?? ''}.`); dress(mark.w ?? []); dizzy = 0; }
       if ((mark.h ?? 0) > (before.h ?? 0)) { api.sound('caught'); api.say('Caught. Back to the start.'); dizzy = 0; }
       if (mark.r && !before.r) { over = joy = true; api.sound('word'); fox.arms('up'); const [X, Z] = P(DOORS[Math.max(0, signs.indexOf(answer))]); confetti.at(X, 0.8, Z, 1.1); }
-      if (mark.x && !before.x) { over = true; api.sound('lost'); signs.forEach((w, i) => { if (w && w !== answer) boards[i].say(w, '#cfc7da'); }); }
+      if (mark.x && !before.x) { over = true; api.sound('lost'); signs.forEach((w, i) => { if (w && w !== answer) boards[i].say(w, '#c9bda9'); }); }
       hits();
     },
     steer: (m: MiniSteer | null) => {

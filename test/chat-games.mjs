@@ -20,13 +20,13 @@ export async function chatGames(s, base, axe, out) {
     await setDoc(doc({}, 'sharedDocs', 'mg-one', 'media', 'pic1'), { data: c.toDataURL(), type: 'image/png', size: 100 });
     await setDoc(doc({}, 'sharedDocs', 'mg-one', 'media', 'snd1'), { data: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', type: 'audio/wav', size: 60 });
   });
-  const main = p.locator('.pp-main'), card = (name) => main.locator('.bub .gc', { hasText: name }).last();
+  const main = p.locator('.pp-main'), card = (name) => main.locator('.bub .gamecard', { hasText: name }).last();
 
   // ---- from the + of the chat with a learner
   await p.goto(`${base}/people?c=${demo.miaChat}`); await main.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Minigame…', exact: true }).click();
   const win = p.getByRole('dialog', { name: 'Add a minigame' }); await win.getByRole('group', { name: 'Examples' }).waitFor(); if (axe) await axe(p, 'Choosing a minigame', out); await shot('1-choosing');
   await win.getByRole('button', { name: /At the airport/ }).click(); await win.getByRole('button', { name: 'Add to the message', exact: true }).click(); await win.waitFor({ state: 'detached' });
-  await main.locator('.chat-box .gc', { hasText: 'At the airport' }).waitFor(); await shot('2-writing');
+  await main.locator('.chat-box .gamecard', { hasText: 'At the airport' }).waitFor(); await shot('2-writing');
   await main.getByRole('button', { name: 'Send', exact: true }).click(); await card('At the airport').waitFor();
   await main.getByText('Nobody has played yet. Best scores appear here.').waitFor(); await shot('3-sent');
   const sent = Object.entries(await fs()).find(([k, m]) => k.startsWith(`chats/${demo.miaChat}/msgs/`) && k.split('/').length === 4 && JSON.stringify(m.content ?? '').includes('miniGame'));
@@ -47,11 +47,11 @@ export async function chatGames(s, base, axe, out) {
   await room.locator('.mini-choices button').getByText('a', { exact: true }).first().click(); await room.getByRole('button', { name: 'Close', exact: true }).last().click(); await room.waitFor({ state: 'detached' });
   await card('At the airport').getByText('Carry on').click(); await room.locator('.mini-choices button').getByText('b', { exact: true }).first().click(); await room.locator('.mini-stars').waitFor({ timeout: 30000 });
   await room.getByText('Arda can see your best score.').waitFor(); await shot('6-finished'); await room.getByRole('button', { name: 'Close', exact: true }).last().click();
-  await card('At the airport').locator('.gc-score').getByText('1 go', { exact: true }).waitFor(); await main.getByText('Played · 1').waitFor(); await shot('7-learner-after');
+  await card('At the airport').locator('.gamecard-score').getByText('1 go', { exact: true }).waitFor(); await main.getByText('Played · 1').waitFor(); await shot('7-learner-after');
   const plays = Object.entries(await fs()).filter(([k]) => /\/games\/.*\/plays\//.test(k)); assert.equal(plays.length, 1); assert.equal(plays[0][1].by, demo.mia); assert.equal(plays[0][1].r, 1);
 
   // ---- the teacher sees it; the same game shared from its page goes to a colleague as a card
-  await as('teacher'); await p.goto(`${base}/people?c=${demo.miaChat}`); await main.locator('.gc-plays li', { hasText: 'Mia' }).waitFor(); await shot('8-teacher-results');
+  await as('teacher'); await p.goto(`${base}/people?c=${demo.miaChat}`); await main.locator('.gamecard-plays li', { hasText: 'Mia' }).waitFor(); await shot('8-teacher-results');
   await p.goto(`${base}/doc/mg-one`); await p.getByRole('button', { name: 'Share', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share with colleagues…', exact: true }).click(); const share = p.getByRole('dialog', { name: /^Share “/ });
   await share.getByRole('combobox').first().click(); await share.getByRole('combobox').first().fill('Lena'); await p.getByRole('option', { name: /Lena/ }).first().click(); await share.getByRole('button', { name: 'Send', exact: true }).click();
   await p.waitForFunction((id) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, m]) => k.startsWith(`chats/${id}/msgs/`) && JSON.stringify(m.content ?? '').includes('miniGame') && m.file?.id === 'mg-one'), demo.lenaChat);

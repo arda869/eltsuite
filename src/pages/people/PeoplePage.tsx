@@ -26,7 +26,9 @@ import { unshare, useFolders, useMyDocs } from '../../lib/sharedDocs';
 import { setShareAccess, useColleagues, useMyLinks, useMyShares, useSharedWithMe } from '../../lib/sharing';
 import { statusOf, useStatus } from '../../lib/status';
 import { useMedia } from '../../lib/useMedia';
-import { ChatView, MsgSettings, NewChat, PrivateMessages } from '../MessagesPage';
+import { MsgSettings, PrivateMessages } from './MsgSettings';
+import '../../components/message-windows.css';
+import './chat.css';
 import { answersOf, between, firstOf, isAround, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
 import { InvitePane } from './Invite';
 import { around as aroundWords, rowTime, useMessagesFound, useNewCounts } from './lists';
@@ -35,6 +37,10 @@ import { PeopleHome } from './PeopleHome';
 import { PeopleList, type Row, type Section } from './PeopleList';
 import { ColleaguePane, GroupPane, LearnerPane } from './PersonPane';
 import './people.css';
+import { later } from '../../components/later';
+import { fetchChats, fetchNextPage } from '../../lib/fetchAhead';
+const ChatView = later(() => import('../MessagesPage').then((m) => m.ChatView), true);
+const NewChat = later(() => import('../MessagesPage').then((m) => m.NewChat));
 
 // People: everyone you work and learn with, and your chats with them. The list is on the left, the
 // chat in the middle and the person on the right; with nobody chosen, a home. Learners see the same
@@ -67,6 +73,7 @@ export default function PeoplePage() {
 const NONE: Mate[] = [];
 const NO_CHATS: Chat[] = [];
 function People() {
+  useEffect(() => fetchNextPage(fetchChats, 500), []); // the list shows first, then a chat is there when it is chosen
   const { user, profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   const uid = teacher ? user?.uid : undefined;

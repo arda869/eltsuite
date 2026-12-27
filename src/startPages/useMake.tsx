@@ -9,7 +9,8 @@ import { useAuth } from '../lib/auth';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
-import { newMini, type MiniKind } from '../minigames/model';
+import type { MiniKind } from '../minigames/model';
+import { withSamples } from '../minigames/samples';
 import type { ToolKind } from '../tools/model';
 import { newSharedDoc, type DocKind } from '../lib/sharedDocs';
 import { MAX_PDF, openPdf } from '../pdf/pdfData';
@@ -45,7 +46,13 @@ export function useMake() {
 
   const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => blank('lesson', { mode }));
   const blankDoc = () => blank('doc');
-  const blankMini = (game: MiniKind) => blank('minigame', { mini: newMini(game) });
+  // It opens with words to play with, which say that they are samples.
+  const blankMini = (game: MiniKind) => {
+    if (user) void makeFile(makingFile('minigame'), async () => {
+      const { sampleSet } = await import('./wordSets'), t = sampleSet(game);
+      return newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'minigame', t.name, '', { mini: withSamples(game, t.name, t.items, t.settings), toOpen: true });
+    });
+  };
   const blankTool = (kind: ToolKind) => blank(kind);
   const blankCards = () => blank('flash');
   const fromTemplate = (t: StartTemplate, el: HTMLElement) => {

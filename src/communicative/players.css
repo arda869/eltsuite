@@ -71,6 +71,9 @@
 /* A frame whose activity fits it keeps less room under the activity. */
 .ca-fit-frame.frame-body { padding-bottom: 16px; }
 .ca-fit-frame .ca-live-host { margin-bottom: 0; }
+/* Full screen while teaching draws the task larger, so the space around an activity goes to the activity. */
+.task-frame[data-big] .frame-inner:has(> .frame-foot) > .ca-fit-frame.frame-body { padding-bottom: 16px; }
+[data-big] .ca-fit-frame .ca-live-host { margin-top: 8px; }
 .prc-card .prc-text small { display: block; margin-top: 8px; font: 500 14px/1.4 var(--sans); color: var(--muted); }
 /* A side with little height (a laptop at 1280x720): everything keeps its place and takes less room,
    so the card still has its words whole. Only where the activity fits its frame: there the side has a height. */
@@ -82,6 +85,9 @@
   .mact { min-height: 0; gap: 12px; }
   .mact .bp-die, .mact .ca-coin { zoom: .72; }
 }
+
+/* Shorter still: the words of the square, not its picture. */
+@container as-side (max-height: 360px) { .prc-icon { display: none; } }
 
 /* ---- Every activity: its main part and, for learners, the side beside it ---- */
 .ca .ca-fit-main.ca-with-side { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 16px; align-items: stretch; }

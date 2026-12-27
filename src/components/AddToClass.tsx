@@ -8,12 +8,13 @@ import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { usePhone } from '../lib/useMedia';
-import { DeckSetup } from '../flash/DeckPlayer';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
 import { TopicChoice } from './TopicChoice';
 import { Window } from './Window';
+import { later } from './later';
+const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSetup), true);
 
 export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | null };
 

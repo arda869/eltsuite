@@ -10,6 +10,7 @@ import { MiniOptions, MiniWords, miniNeeds } from './MiniFields';
 import { MiniLink } from './MiniLink';
 import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
+import { namedBySamples, samplesLeft, sureOfSamples, theirs } from './samples';
 import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
 import { MAKING_GAME, OfflineGame, useOfflineGame } from '../offline/OfflineGame';
@@ -45,7 +46,10 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
       if (mine === run.current) setStatus('problem');
     }
   }, [d.id]);
+  const unname = async () => { for (let n = 1; onRename && n < 100; n++) { try { return await onRename('Untitled minigame' + (n > 1 ? ` (${n})` : '')); } catch (e) { if (!/already called/.test((e as Error).message)) return; } } };
   const change = (g: MiniGame) => {
+    // The name came with the sample words. When the last of them has gone, so has it, unless the teacher gave it one.
+    if (samplesLeft(game) && !samplesLeft(g) && g.items !== game.items && namedBySamples(game, title)) void unname();
     waiting.current = g;
     setLocal(g);
     setStatus('pending');
@@ -79,6 +83,12 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   const mine = canEdit && d.owner === uid;
   useEffect(() => { if (linkAsked && mine) { setTab('link'); if (!panels.right) panels.toggleRight(); } }, [linkAsked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const sure = async (ok: string) => {
+    if (!samplesLeft(game)) return true;
+    if (!(await sureOfSamples(game, ok))) { toWords(); return false; }
+    change(theirs(game));
+    return true;
+  };
   // The game as it stands here, with changes that aren’t saved yet.
   const offline = useOfflineGame(), source = () => ({ title, space, mini: game });
   useEffect(() => { if (offlineAsked) void offline.download(source()); }, [offlineAsked]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,7 +115,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
     <ToolRowContext.Provider value={row}><div className="mini-file side-pane-shell">
       <Suspense fallback={<div className="lesson-tools-row mini-tools-row" />}><MiniTools row={setRow} /></Suspense>
       <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
-        pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <><MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /><section className="mini-offline" aria-label="Offline game"><h3>Offline game</h3><OfflineGame game={source} /></section></> : (
+        pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <><MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} sure={() => sure('Turn on the link')} before={save} /><section className="mini-offline" aria-label="Offline game"><h3>Offline game</h3><OfflineGame game={source} /></section></> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
             <div className="field"><span>Title</span><FileName className="mini-title" label="Title of the game" value={title} onType={onTitle} onSave={onRename} /></div>
           )} />

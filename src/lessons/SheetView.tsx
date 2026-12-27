@@ -26,8 +26,9 @@ const P = PAGE.h + PAGE.gap;
 // The roomy one-column page (Cozy), for pieces made without a layout.
 const COZY: SheetLayout = { dense: false, cols: 1, side: 13, band: 30, pad: 7, foot: 14, gap: 0, unitGap: 5, sectionGap: 3 };
 // worksheets: the sheets of their own (boards, cards, Learner A and B), which follow the lesson.
-export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string };
+export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string; /** Who made the pictures: the last lines of the lesson. */ credits?: string[] };
 const CODE_ID = 'lesson-code'; // the lesson's QR code, after its last task
+const CREDITS_ID = 'picture-credits-', isEnd = (id: string) => id === CODE_ID || id.startsWith(CREDITS_ID);
 export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
 
 // The activities' worksheets, after the lesson's pages: whole pages, laid out by the print's own function. A
@@ -66,7 +67,7 @@ export type Zoom = 'width' | 'page';
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
 export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace, onPrint }: { onPrint?: () => void; onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
-  const blocks = useMemo(() => (parts.code ? [...tasks, { id: CODE_ID, html: parts.code } as SheetBlock] : tasks), [parts.code, tasks]);
+  const blocks = useMemo(() => [...tasks, ...(parts.code ? [{ id: CODE_ID, html: parts.code }] : []), ...(parts.credits ?? []).map((html, i) => ({ id: CREDITS_ID + i, html }))] as SheetBlock[], [parts.code, parts.credits, tasks]);
   const css = useShadowCss(parts.css);
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
   const young = parts.css.includes('.ex-cont {');
@@ -530,7 +531,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
               data-drop={drag && drop === i ? 'before' : drag && drop === tasks.length && i === tasks.length - 1 ? 'after' : undefined}
               data-dragging={drag === b.id ? '' : undefined}
             >
-              {b.id !== CODE_ID && (onMove || b.onDelete) && (
+              {!isEnd(b.id) && (onMove || b.onDelete) && (
                 <span className="sh-tools">
                   {onMove && (
                     <button

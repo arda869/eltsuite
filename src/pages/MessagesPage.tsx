@@ -1,6 +1,6 @@
+import { PictureCredits } from '../components/PictureCredits';
 import { madeNow } from '../lib/motion';
-import { rowsWillMove } from '../lib/rowMotion';
-import { useLeaving } from '../lib/leaving';
+import { leaveTheGroup, renameTheGroup } from '../lib/groupActions';
 import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
 import { PeoplePicker, showToast, Window, type PersonOption } from '../components/Window';
@@ -16,12 +16,12 @@ import { ChatGame } from '../minigames/inChat';
 import type { MiniGame } from '../minigames/model';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
-import { ask, askText, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
@@ -29,9 +29,9 @@ import { useAuth } from '../lib/auth';
 import { messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
-import { leavingMeans, managesGroup, mixesClasses } from '../lib/groupMembers';
+import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
@@ -43,12 +43,10 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
-import { TopBar } from '../components/TopBar';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
-import { AppSetupDialog } from '../components/AppSetup';
 import { setClip, writeClip, type Clip } from '../lib/clip';
 import { Icon } from '../editor/Icons';
 import { Emoji } from '../emoji/Emoji';
@@ -58,7 +56,6 @@ import { Glyph } from '../components/CommandIcons';
 import type { Editor } from '@tiptap/react';
 import { oldIcon, reactionKey } from '../emoji/icons';
 import { isEmoji, onlyEmoji } from '../emoji/parse';
-import { useDismiss } from '../lib/useDismiss';
 import type { ClassDoc } from '../lib/classes';
 
 // The chat itself: what the People app (pages/people), the small chat windows (ChatDock) and Record
@@ -690,6 +687,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               {m.content && !isEmptyContent(m.content) && !(fileOf(m) && !m.file && /^I shared .* with you/.test(m.text)) && (
                 <div className={'bub-doc doc' + (m.blocks ? ' has-blocks' : '')} onCopy={(e) => setClip(e, clip(), window.getSelection()?.toString() || m.text)}>
                   <ChatGame.Provider value={playable}><TaskRenderer content={m.content} responses={viewing ? (viewing.responses as Responses) : responses} onChange={(id, r) => !viewing && setResponses((x) => ({ ...x, [id]: r }))} results={viewing ? m.key ?? {} : checked} revealed={showKey && !viewing ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} /></ChatGame.Provider>
+                  <PictureCredits contents={[m.content]} />
                 </div>
               )}
               {viewing && (
@@ -804,18 +802,6 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   );
 }
 
-// Looking after a group: in its pane on the right in People, or from its menu where there is no pane.
-export async function renameTheGroup(c: Chat) {
-  const was = chatTitle(c, '');
-  const name = await askText('Rename the group', was, { ok: 'Rename' });
-  if (name?.trim() && name.trim() !== was) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group just now. Check your connection and try again.'));
-}
-export async function leaveTheGroup(c: Chat, me: string) {
-  if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. ${leavingMeans(c, me)}`, { ok: 'Leave the group' }))) return false;
-  rowsWillMove('.pp-row');
-  await leaveGroup(c, me);
-  return true;
-}
 export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClose: () => void }) {
   const [picked, setPicked] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
@@ -903,22 +889,6 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
   );
 }
 
-export function PrivateMessages() {
-  return (
-    <div className="shell">
-      <TopBar />
-      <div className="msg-empty msg-private">
-        <UiIcon name="lock" size={30} />
-        <strong>Messages are private</strong>
-        <span className="hint">Learners’ messages are only for the people in each chat. Viewing as a learner doesn’t open them, and teachers can’t read them.</span>
-        <Link className="btn" to="/">
-          Back
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 function MoreReacts({ onPick }: { onPick: (k: string) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -928,68 +898,6 @@ function MoreReacts({ onPick }: { onPick: (k: string) => void }) {
         <UiIcon name="plus" size={14} />
       </button>
       {open && <EmojiWindow anchor={button} onClose={() => setOpen(false)} onPick={(emoji) => onPick(reactionKey(emoji))} />}
-    </span>
-  );
-}
-
-// Sounds, and (for teachers) an email when messages wait unread.
-export function MsgSettings({ uid }: { uid: string }) {
-  const [open, setOpen] = useState(false);
-  const [sounds, setS] = useState(soundsOn());
-  const [appOpen, setAppOpen] = useState(false);
-  const prefs = useMsgPrefs(uid || undefined);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
-  useLeaving(menu, open);
-  return (
-    <span className="msg-set" ref={ref}>
-      {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
-      <button type="button" className="cd-icon" aria-label="Message settings" data-tip="Sounds, read receipts and email" onClick={() => setOpen((o) => !o)}>
-        <UiIcon name="bell" size={15} />
-      </button>
-      {open && (
-        <span ref={menu} className="menu msg-set-menu" role="menu">
-          <label className="switch-row">
-            <span>
-              Sounds
-              <span className="hint">A soft chime when a message comes in</span>
-            </span>
-            <input type="checkbox" checked={sounds} onChange={(e) => (setSounds(e.target.checked), setS(e.target.checked), e.target.checked && chime('in'))} />
-          </label>
-          <button type="button" className="btn link small msg-push-link" onClick={() => (setAppOpen(true), setOpen(false))}>
-            Notifications on this device…
-          </button>
-          {uid && (
-            <>
-              <label className="switch-row">
-                <span>
-                  Read receipts
-                  <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}</span>
-                </span>
-                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
-              </label>
-              <label className="switch-row">
-                <span>
-                  Email me about unread messages
-                  <span className="hint">A short summary of what’s waiting</span>
-                </span>
-                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { email: e.target.checked, after: prefs.after })} />
-              </label>
-              {prefs.email && (
-                <label className="field msg-after">
-                  When they stay unread for
-                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
-                    {AFTER.map(([m, l]) => (
-                      <option key={m} value={m}>
-                        {l}
-                      </option>
-                    ))}
-                  </NSelect>
-                </label>
-              )}
-            </>
-          )}
-        </span>
-      )}
     </span>
   );
 }

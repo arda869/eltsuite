@@ -1,5 +1,6 @@
 import { kindOf } from '../kinds';
-import { choicesFor, mix, wordsOf, type MiniMark } from '../rules';
+import { popAt, popRise, popTimes, popWords } from '../more';
+import { choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
 import { bloom, boards, COAT, friend, FRIENDS, grass } from './parts';
 import { teller } from './pick';
@@ -8,22 +9,20 @@ import { C, clamp, ease, scatter, shake, tilt, type Cutter, type Sheet } from '.
 // Pop-ups, simple: a pop-up book. Friends come up from behind the paper hills a few at a time, each holding a word, and go down again.
 // When they come and with which words is the same as in the other looks (three/popup.ts).
 
-const WAVE = 5.2, UP = 4.5;
 /** Each place: its middle, and how large the friend with its word is. Two at the back, one in the middle, two in front. */
 const HOLES = [[0.251, 0.276, 0.319, 0.308], [0.749, 0.276, 0.319, 0.308], [0.5, 0.478, 0.348, 0.333], [0.202, 0.705, 0.38, 0.36], [0.798, 0.705, 0.38, 0.36]];
 const ROWS = [[0, 1], [2], [3, 4]], PAGE = { l: 8, t: 14, r: 992, b: 742 };
-type Den = { word: string; up: number; shake: number; gone: boolean; joy: boolean; who: number };
+type Den = { word: string; up: number; shake: number; gone: boolean; joy: boolean; who: number; /** Which of its lot it is: they come up one after another. */ turn: number };
 export function popup(s: Sheet): World {
   const { api } = s, { calm } = api, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(api.hits);
-  const dens: Den[] = HOLES.map((_, i) => ({ word: '', up: 0, shake: 9, gone: true, joy: false, who: i }));
-  let index = 0, from = 0, wave = -1, answer = '', others: string[] = [], over = false, won = 9, tried: string[] = [], ready = false;
+  const dens: Den[] = HOLES.map((_, i) => ({ word: '', up: 0, shake: 9, gone: true, joy: false, who: i, turn: 0 }));
+  let index = 0, from = 0, wave = -1, answer = '', others: string[] = [], over = false, won = 9, tried: string[] = [], ready = false, long = { up: 4.5, wave: 5.75 };
   const hits = () => tell(over ? [] : dens.flatMap((d, i) => (d.gone || d.up <= 0.45 ? [] : [{ id: 'h' + (i + 1), label: d.word, x: HOLES[i][0], y: HOLES[i][1], w: HOLES[i][2], h: HOLES[i][3], key: String(i + 1) }])));
   /** Who comes up this time: the right word and two others, each in a place of its own. Words already tried stay away. */
   const send = () => {
-    const seed = `${api.seed}:${index}:${wave}`, show = mix([answer, ...mix(others, seed).slice(0, 2)], seed + 'w'), where = mix([0, 1, 2, 3, 4], seed + 'h');
+    const seed = `${api.seed}:${index}:${wave}`, show = popWords(answer, others, tried, mix, seed), where = mix([0, 1, 2, 3, 4], seed + 'h');
     dens.forEach((d) => { d.gone = true; d.joy = false; });
-    show.forEach((w, k) => { const d = dens[where[k]]; d.word = w; d.gone = tried.includes(w); d.shake = 9; d.who = (where[k] + wave) % 6; });
-    if (!calm) api.sound('pop');
+    show.forEach((w, k) => { const d = dens[where[k]]; d.word = w; d.turn = k; d.gone = tried.includes(w); d.shake = 9; d.who = (where[k] + wave) % 6; });
   };
   /** The top of the paper that a row comes up behind. */
   const edge = (r: number) => (x: number) => [318, 474, 664][r] + Math.sin(x / [150, 120, 170][r] + r * 2.2) * 7;
@@ -47,6 +46,7 @@ export function popup(s: Sheet): World {
   return {
     load: (i, start, mark) => {
       ready = true; index = i; from = start; wave = -1; over = !!(mark.r || mark.x); won = 9; tried = mark.w ?? []; answer = kind.answer(words[i]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
+      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(i), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
       dens.forEach((d) => { d.gone = true; d.joy = false; }); if (over) { dens[2].word = answer; dens[2].gone = false; dens[2].joy = !!mark.r; } hits();
     },
     change: (mark: MiniMark, before: MiniMark) => {
@@ -58,14 +58,15 @@ export function popup(s: Sheet): World {
     },
     press: (id) => { const d = dens[Number(id.slice(1)) - 1]; if (!d || d.gone || over) return; if (d.word === answer) api.right(); else api.wrong(d.word); },
     tick: (dt, now) => {
-      if (!ready) return; won += dt; if (over && won > 1.1 && won < 8 && dens.some((d) => d.joy)) dens.forEach((d) => { if (!d.joy) d.gone = true; }); const t = Math.max(0, now - from - 0.35), n = Math.floor(t / WAVE), into = t - n * WAVE;
+      if (!ready) return; won += dt; if (over && won > 1.1 && won < 8 && dens.some((d) => d.joy)) dens.forEach((d) => { if (!d.joy) d.gone = true; }); const t = Math.max(0, now - from - 0.35), n = Math.floor(t / long.wave), into = t - n * long.wave;
       if (!over && now - from > 0.35 && n !== wave) { wave = n; send(); }
       s.scene('book', book); s.g.save(); s.g.beginPath(); page(s.g); s.g.clip();
       ROWS.forEach((row, r) => {
         for (const i of row) {
-          const d = dens[i], [x, y, w, h] = HOLES[i].map((v, k) => v * (k % 2 ? 750 : 1000)), want = !d.gone && (over || into < UP) ? 1 : 0; d.shake += dt;
-          d.up = clamp(d.up + (want ? 1 : -1) * dt * (calm ? 5 : d.shake < 0.45 ? 0 : want ? 3.6 : 5), 0, 1); if (d.up < 0.01) continue;
-          const e = want ? 1 - (1 - d.up) ** 3 + (calm ? 0 : Math.sin(d.up * Math.PI) * 0.1) : ease(d.up), X = x + shake(d.shake, calm) * 14, Y = y + (1 - e) * (h + 40) - (d.joy && !calm && won < 0.6 ? Math.sin((won / 0.6) * Math.PI) * 14 : 0), turn = calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.02 + shake(d.shake, calm) * 0.05, size = h / 250, how = over && d.word === answer ? 'right' : d.shake < 0.6 ? 'wrong' : 'plain', who = FRIENDS[d.who];
+          const d = dens[i], [x, y, w, h] = HOLES[i].map((v, k) => v * (k % 2 ? 750 : 1000)), aim = d.gone ? 0 : over ? 1 : popAt(into, d.turn, long.up, calm), want = aim > d.up ? 1 : 0, v = dt * (calm ? 5 : d.shake < 0.45 ? 0 : want ? (aim < 1 ? 1.6 : 3.6) : 5); d.shake += dt;
+          if (aim === 1 && d.up <= 0.21 && d.up + v > 0.21 && !over && !calm) api.sound('pop');
+          d.up = want ? Math.min(aim, d.up + v) : Math.max(aim, d.up - v); if (d.up < 0.01) continue;
+          const e = aim ? popRise(d.up, calm) : ease(d.up), X = x + shake(d.shake, calm) * 14, Y = y + (1 - e) * (h + 40) - (d.joy && !calm && won < 0.6 ? Math.sin((won / 0.6) * Math.PI) * 14 : 0), turn = calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.02 + shake(d.shake, calm) * 0.05, size = h / 250, how = over && d.word === answer ? 'right' : d.shake < 0.6 ? 'wrong' : 'plain', who = FRIENDS[d.who];
           // Tapped for the right answer: the friend goes down behind the hill and leaves its word standing.
           const drop = d.joy ? clamp((won - (calm ? 0 : 0.12)) / 0.24, 0, 1) : 0, low = drop * drop * h * 1.25;
           if (drop < 1) s.put(s.piece('friend' + who, [-90, -130, 90, 262], (c) => friend(c, who)), X, Y - h * 0.13 + low, { turn, size });

@@ -55,13 +55,15 @@ export function odd(s: Sheet): World {
     tick: (dt, g) => {
       if (!show()) return; party += dt; state.forEach((q) => { q.q += dt; }); s.scene('yard', yard);
       const glad = won && !calm ? Math.abs(Math.sin(g * 6)) * 14 : 0; s.put(s.face(api.me, 44), 58, 668 - glad, { turn: calm ? 0 : Math.sin(g * 1.4) * 0.03 }); s.put(basket(), 82, 716, { size: 0.72 });
-      const at = lay(things.length), dye = DYES[i % DYES.length], wear = i % CLOTHES.length;
+      const at = lay(things.length), dye = DYES[i % DYES.length], wear = i % CLOTHES.length, most = Math.min(46, ...things.map((t) => s.fit(t.w, 214 - 38, 92 * 0.82, { most: 46, lines: 2 }).size));
+      // The one that doesn't belong goes away from those beside it, and they close up along the line.
+      const gone = state.findIndex((o) => o.how === 'odd'), close = (x: number) => { const mates = at.map((_, k) => k).filter((k) => at[k].y === at[x].y && k !== gone), mid = mates.reduce((t, k) => t + at[k].x, 0) / (mates.length || 1); return gone < 0 || mates.some((k, n) => n && k - mates[n - 1] > 1) ? 0 : x === gone ? (mates.length ? Math.sign(at[x].x - mid) * 26 : 0) : (mid - at[x].x) * (things.length > 4 ? 0.05 : 0.1); };
       things.map((t, x) => ({ t, x })).sort((a, b) => Number(state[a.x].how === 'odd') - Number(state[b.x].how === 'odd')).forEach(({ t, x }) => {
         const p = at[x], { how, q } = state[x], wind = calm ? 0 : Math.sin(g * 1.5 + x * 1.3) * 0.018, off = how === 'odd' ? settle(q / (calm ? 0.2 : 0.7)) : 0, drop = how === 'wrong' ? ease(q / 0.35) : 0, y = sag(p.x, p.y);
-        const cloth = s.piece(`cloth${wear}:${dye[0]}`, [-128, -4, 128, 210], (c) => CLOTHES[wear](c, dye)), label = s.label(t.w, 214, 92, { most: 46, sh: 1, lines: 2, how: how === 'wrong' ? 'wrong' : how === 'odd' && (found || ended) ? 'right' : 'plain', pic: pics(t.p) });
+        const cloth = s.piece(`cloth${wear}:${dye[0]}`, [-128, -4, 128, 210], (c) => CLOTHES[wear](c, dye)), label = s.label(t.w, 214, 92, { most, sh: 1, lines: 2, how: how === 'wrong' ? 'wrong' : how === 'odd' && (found || ended) ? 'right' : 'plain', pic: pics(t.p) });
         // It comes off the line and stands out before the others: they all stay in sight, because the reason is in how it differs from them.
-        s.at(p.x + (off ? (500 - p.x) * 0.04 * off : 0) + shake(q, calm) * (how === 'wrong' ? 10 : 0), y + off * 18 - (off >= 1 && !calm ? Math.abs(Math.sin(g * 5)) * 9 : 0), () => { s.put(cloth, 0, 0); s.put(label, 0, 100); }, { size: p.size * (how === 'rest' ? 1 - 0.07 * ease(q / 0.4) : 1 + off * 0.1), turn: how === 'odd' ? -0.03 * off : wind + drop * 0.085 });
-        if (how !== 'odd') for (const d of [-1, 1]) if (!(how === 'wrong' && d > 0)) s.put(peg(), p.x + d * 42 * p.size, y - 2, { size: p.size * 0.9, turn: tilt(x * 2 + d, 0.05) });
+        s.at(p.x + close(x) * (how === 'odd' ? off : ease(((gone < 0 ? 0 : state[gone].q) - 0.25) / (calm ? 0.2 : 0.5))) + shake(q, calm) * (how === 'wrong' ? 10 : 0), y + off * 18 - (off >= 1 && !calm ? Math.abs(Math.sin(g * 5)) * 9 : 0), () => { s.put(cloth, 0, 0); s.put(label, 0, 100); }, { size: p.size * (how === 'rest' ? 1 - 0.07 * ease(q / 0.4) : 1 + off * 0.1), turn: how === 'odd' ? -0.03 * off : wind + drop * 0.085 });
+        if (how !== 'odd') for (const d of [-1, 1]) if (!(how === 'wrong' && d > 0)) s.put(peg(), p.x + close(x) * ease(((gone < 0 ? 0 : state[gone].q) - 0.25) / (calm ? 0.2 : 0.5)) + d * 42 * p.size, y - 2, { size: p.size * 0.9, turn: tilt(x * 2 + d, 0.05) });
       });
       if (left !== null || ((found || ended) && api.game.settings.rush)) if (left !== null) clockAt(s, 936, 686, 46, left, false, g);
       if (won) s.bits(500, 300, party, { n: 36, r: 420 });

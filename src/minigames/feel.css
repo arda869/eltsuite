@@ -1,0 +1,38 @@
+/* How an answer feels, over every game and look (feel.ts, Tally.tsx). Only transform and opacity move. */
+.mini-feel { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.mini-feel i { position: absolute; display: block; }
+.mini-dim { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, #0000 62%, #0a0c1833 100%), #0a0c1814; }
+.mini-ring { width: 190px; height: 190px; border-radius: 50%; border: 7px solid #fff; opacity: 0; }
+.mini-fly { width: 0; height: 0; }
+.mini-fly b { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; }
+.mini-fly svg { width: 30px; height: 30px; fill: #ffd23e; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; }
+.mini-bit { width: 12px; height: 8px; border-radius: 2px; }
+.mini-bit.is-round { height: 11px; width: 11px; border-radius: 50%; }
+.mini-heart { position: relative; display: inline-grid; font-style: normal; }
+.mini-heart svg { display: block; }
+.mini-broken { position: absolute; inset: 0; }
+.mini-broken svg { position: absolute; inset: 0; animation: mini-broken-l 0.62s ease-in both; clip-path: polygon(0 0, 52% 0, 40% 38%, 60% 58%, 48% 100%, 0 100%); }
+.mini-broken svg + svg { animation-name: mini-broken-r; clip-path: polygon(52% 0, 100% 0, 100% 100%, 48% 100%, 60% 58%, 40% 38%); }
+@keyframes mini-broken-l { 0% { transform: scale(1.35); } 35% { transform: scale(1.3) translateX(-2px); } 100% { transform: translate(-6px, 15px) rotate(-24deg); opacity: 0; } }
+@keyframes mini-broken-r { 0% { transform: scale(1.35); } 35% { transform: scale(1.3) translateX(2px); } 100% { transform: translate(6px, 15px) rotate(24deg); opacity: 0; } }
+.mini[data-look='adult'] .mini-fly svg { fill: #f0c27c; stroke: #241f1c; stroke-width: 1; }
+.mini[data-look='adult'] .mini-ring { border-width: 4px; border-color: #ffe6bd; }
+@media (prefers-reduced-motion: reduce) { .mini-broken { display: none; } }
+/* Three, two, one. */
+.mini-count3 { position: absolute; display: grid; place-items: center; pointer-events: none; z-index: 2; }
+.mini-count3 b { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; color: #3f2a22; font-size: 84px; line-height: 1; font-weight: inherit; background: #fffaf0; box-shadow: inset 0 -6px 0 #f0c98a, 0 10px 30px #0b1f2e40; animation: mini-count3 0.4s cubic-bezier(.2,.8,.3,1) both; }
+.is-low .mini-count3 b { width: 96px; height: 96px; font-size: 60px; }
+.mini[data-look='adult'] .mini-count3 b { color: #fff; font-family: Fraunces, serif; background: #0e1018d9; box-shadow: inset 0 0 0 2px #f0c27c, 0 12px 36px #0007; }
+@keyframes mini-count3 { 0% { transform: scale(1.5); opacity: 0; } 30% { transform: scale(0.94); opacity: 1; } 48% { transform: scale(1); } 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.9); opacity: 0; } }
+/* The end: the result comes up from below, and its stars are stamped on. */
+.mini-card.is-end { animation: mini-rise 0.38s cubic-bezier(.3,1.3,.5,1) both; }
+/* Moved, not faded: its words can be read from the first moment. */
+@keyframes mini-rise { from { transform: translateY(14rem) scale(0.7); } }
+.mini-stars span { position: relative; display: grid; }
+.mini-stars span:nth-child(2) { transform: translateY(-8px); }
+.mini-stars svg { grid-area: 1 / 1; }
+.mini-socket { fill: #e5dccb; stroke: #cdbb9b; stroke-width: 0.8; }
+.mini-stars .is-in { animation: mini-stamp 0.3s cubic-bezier(.2,.8,.3,1.2) both; }
+@keyframes mini-stamp { 0% { transform: scale(1.9) rotate(-16deg); opacity: 0; } 55% { transform: scale(0.92); opacity: 1; } 100% { transform: none; } }
+.mini .mini-card .mini-bests { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .mini-count3 b, .mini-card.is-end, .mini-stars .is-in { animation: none; } }
