@@ -24,5 +24,10 @@ export async function sureOfSamples(g: Pick<MiniGame, 'sample' | 'items'>, ok: s
   const left = samplesLeft(g), one = left === 1;
   return !left || ask(left === g.items.length ? 'This game still has the sample words it came with. Use it with them?' : `${one ? 'One line of this game is still a sample' : `${left} lines of this game are still samples`}. Use it with ${one ? 'it' : 'them'}?`, { ok, cancel: 'Change the words' });
 }
-/** A sample word typed over loses the sample's clue: it was the clue of another word. */
-export const typedOver = (g: MiniGame, was: MiniItem, next: MiniItem): MiniItem => (isSample(g, was) && next.w.trim() && next.c === was.c && !was.w.startsWith(next.w.slice(0, 2)) ? { ...next, c: '' } : next);
+/** A sample's word, still or nearly: one letter put right, or an ending added. */
+const near = (w: string, sample: string) => w.startsWith(sample.slice(0, 3));
+/** A sample word typed over or deleted loses the sample's clue: it was the clue of another word. */
+export const typedOver = (g: MiniGame, was: MiniItem, next: MiniItem): MiniItem => {
+  const word = next.c === was.c && next.c ? g.sample?.lines.find((l) => l.endsWith('\n' + was.c))?.split('\n')[0] : undefined;
+  return word && near(was.w, word) && !near(next.w, word) ? { ...next, c: '' } : next;
+};
