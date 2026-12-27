@@ -28,7 +28,7 @@ export function useKeptWork(uid: string, kind: MakeKind) {
     return write(() => drafts.keepMake(it));
   };
   return {
-    list, failed, look, flush,
+    list, failed, flush,
     /** Kept a moment after the last change. */
     keep: (title: string, state: unknown) => { last.current = { title, state }; clearTimeout(timer.current); timer.current = window.setTimeout(flush, 500); },
     /** A sound that was paid for: at once. */
@@ -44,8 +44,6 @@ export function useKeptWork(uid: string, kind: MakeKind) {
     remove: (m: KeptMake) => { setList((l) => l.filter((x) => x.id !== m.id)); void write(() => drafts.dropMake(m)); },
     /** Carries on with one: its sounds, and from now on it is the one being kept. */
     open: async (m: KeptMake) => { const sounds = await drafts.paid(uid, m.id); start(m.id); setList((l) => l.filter((x) => x.id !== m.id)); return sounds; },
-    /** Leaves this one as it is and starts another. */
-    fresh: async () => { await flush(); start(); look(); },
   };
 }
 export type KeptWork = ReturnType<typeof useKeptWork>;

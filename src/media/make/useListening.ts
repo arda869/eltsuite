@@ -213,7 +213,6 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       for (const [k, x] of sounds) if (!(x instanceof Blob)) (k.startsWith('older|') ? was.set(k.slice(6), x) : got.set(k, x));
       setTakes((all.current = got)); setOlder(was); setFailed({}); setError(''); setNote(''); setWork({ ...startListening(), ...state });
     },
-    reset: () => { setTakes((all.current = new Map())); setOlder(new Map()); setFailed({}); setError(''); setNote(''); setWork((w) => ({ ...startListening(), way: w.way })); },
   };
 }
 export type Listening = ReturnType<typeof useListening>;

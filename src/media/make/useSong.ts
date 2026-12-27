@@ -162,7 +162,6 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
       const versions = state.versions.filter((v) => got.has('full|' + v.id)), step = !versions.length && state.step === 2 ? 1 : state.step;
       setSounds(got); setError(''); setWork({ ...startSongWork(), ...state, versions, at: Math.min(state.at, Math.max(0, versions.length - 1)), step });
     },
-    reset: () => { setSounds(new Map()); setError(''); setWork((w) => ({ ...startSongWork(), brief: { ...startBrief, level: w.brief.level, audience: w.brief.audience } })); },
   };
 }
 export type Song = ReturnType<typeof useSong>;
