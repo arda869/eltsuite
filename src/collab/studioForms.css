@@ -16,7 +16,7 @@
    elements in a document: on the page, not in a grey box, with the thin rule at the left that
    turns terracotta while you work in it, small labels, and answers written in the document's
    serif on a hairline. */
-:root .studio-form { margin:12px 0 18px; padding:6px 0 8px 18px; border:0; border-radius:0; background:transparent; box-shadow:inset 2px 0 0 var(--hair-strong); font:400 14px/1.5 var(--sans); transition:box-shadow .15s ease, background .15s ease; }
+:root .studio-form { margin:12px 0 18px; padding:6px 0 8px 18px; border:0; border-radius:0; background:transparent; box-shadow:inset 2px 0 0 var(--hair-strong); font:400 14px/1.5 var(--sans); transition:box-shadow var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 :root .studio-form:focus-within, :root .ProseMirror-selectednode > .studio-form, :root .studio-form.ProseMirror-selectednode { box-shadow:inset 2px 0 0 var(--accent); background:color-mix(in srgb, var(--accent) 4%, transparent); border-radius:0 10px 10px 0; }
 :root .studio-form header { align-items:center; margin-bottom:4px; }
 :root .studio-form .studio-form-kicker { display:block; margin-bottom:2px; font:600 11px/1.4 var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--accent-text); }
@@ -31,7 +31,7 @@
 :root .studio-form label textarea:focus, :root .studio-form label input:focus { outline:none; border-bottom-color:var(--accent); box-shadow:0 1px 0 var(--accent); }
 :root .studio-form label textarea::placeholder { color:var(--faint); }
 :root .studio-form .studio-form-answer { margin:2px 0 0; font:400 15px/1.6 var(--serif); color:var(--ink); }
-:root .studio-form header .btn.small-btn { opacity:0; border-color:transparent; background:transparent; color:var(--muted); transition:opacity .15s; }
+:root .studio-form header .btn.small-btn { opacity:0; border-color:transparent; background:transparent; color:var(--muted); transition:opacity var(--t-show) var(--e-move); }
 :root .studio-form:hover header .btn.small-btn, :root .studio-form:focus-within header .btn.small-btn { opacity:1; }
 :root .studio-form header .btn.small-btn:hover { color:var(--wrong); background:var(--surface); }
 :root .studio-form > .btn, :root .studio-form section > .btn { margin:12px 8px 0 0; }

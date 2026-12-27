@@ -1,7 +1,7 @@
 /* The Actions panel: tiles for the AI jobs on a lesson. Spacing from 4, 8, 12, 16, 24. */
 .actions-panel { box-sizing: border-box; width: 100%; }
 .actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.actions-tile { box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; min-height: 72px; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: border-color .12s ease, background .12s ease; }
+.actions-tile { box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; min-height: 72px; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .actions-tile:hover:not(:disabled) { border-color: var(--accent-text); background: var(--paper-soft); }
 .actions-tile:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .actions-tile:disabled { cursor: default; opacity: .62; }

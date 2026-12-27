@@ -20,6 +20,7 @@ import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-
 import { ownMinigames } from './minigame-from-files.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
+import { lessonPaste, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
@@ -63,6 +64,7 @@ import { closedJourneys } from './closed-lessons-live.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
+import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
@@ -1595,7 +1597,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2526,6 +2528,8 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
+    // The AI choices join the list once the page knows AI is on: wait for them, or the arrow keys go past.
+    await addTask.getByRole('tab',{name:'Import a task'}).waitFor();
     // The arrow keys only move along the list. Pressing Import a task opens its window at once.
     await addTask.getByRole('tab',{name:'Start blank'}).press('ArrowDown');
     for(let i=0;i<6&&!await addTask.getByRole('tab',{name:'Import a task'}).getAttribute('aria-selected').then(v=>v==='true');i++)await s.p.keyboard.press('ArrowDown');
@@ -4037,7 +4041,7 @@ const J = {
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
-    await s.p.locator('.task-pick').last().click({ position: { x: 14, y: 14 } });
+    // The page loaded again opens the task that was open.
     await s.p.locator('.pic-node').first().waitFor();
     if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
     await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
@@ -6062,6 +6066,8 @@ const J = {
   },
   'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
+  'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
+  'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
   'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);

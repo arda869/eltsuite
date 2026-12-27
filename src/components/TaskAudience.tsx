@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { familyOf, LEVELS, ROLE_NAMES, type Audience, type Dist, type GroupSet } from '../lib/groups';
 import { definedFields } from '../lib/definedFields';
 import { setTaskFlags, type Task } from '../lib/tasks';
+import { tell } from '../lib/ask';
 import { Chevron } from './Chevron';
 import { GiveVersions } from './TaskPane';
 
@@ -48,8 +49,9 @@ function TaskAudience({
   const main = fam[0];
   const a: Audience = main.audience ?? { mode: 'all' };
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
-  const setA = (next: Audience) => setTaskFlags(classId, itemId, main.id, { audience: definedFields(next) });
-  const setD = (next: Partial<Dist>) => setTaskFlags(classId, itemId, main.id, { dist: definedFields({ ...d, ...next }) });
+  const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
+  const setA = (next: Audience) => setTaskFlags(classId, itemId, main.id, { audience: definedFields(next) }).catch(failed);
+  const setD = (next: Partial<Dist>) => setTaskFlags(classId, itemId, main.id, { dist: definedFields({ ...d, ...next }) }).catch(failed);
   const levels = fam.some((f) => f.variant && LEVELS.includes(f.variant));
   const [learnerOpen, setLearnerOpen] = useState(false);
   // The grouping the task already works in (the pane's Who works together) is the one versions and groups start with.

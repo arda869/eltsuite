@@ -1,0 +1,33 @@
+/* Correcting words on a phone (FixWords.tsx). A line's own button is over its words and lets every touch through. */
+:is(h1, h3, p, legend, .task-instr, .opts, .stack, .inline-choice):has(> .fix-spot) { position: relative; }
+.fix-spot { position: absolute; inset: 0; padding: 0; border: 0; border-radius: 4px; background: none; pointer-events: none; outline-offset: 1px; }
+.fix-spot.for-choice { inset: auto; width: 1px; height: 1px; }
+.fix-spot.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.fix-spot:focus-visible { outline: 2px solid var(--accent-text); }
+.fix-spot.quiet:focus-visible { outline: 0; }
+.fix-back { position: fixed; z-index: 1299; inset: 0; }
+/* Notices don’t lie over the words: an Undo waits behind, and a message is at the top. */
+body:has(.fix-sheet) .undo-toast-wrap { visibility: hidden; }
+html:root body:has(.fix-sheet) .wn-toast-wrap { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 16px; right: 16px; width: auto; max-width: none; transform: none; text-align: center; }
+/* Room to scroll the last line of a task above it. */
+.task-frame.is-fixing .frame-body::after { content: ''; display: block; height: 100dvh; }
+.fix-sheet {
+  position: fixed; z-index: 1300; left: 0; right: 0; bottom: var(--kb, 0px); box-sizing: border-box; max-height: calc(var(--vv-h, 100dvh) - 8px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: 20px 20px 0 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 -16px 40px -16px rgba(40, 30, 20, .4); animation: fix-rise var(--t-move) var(--e-out);
+}
+html[data-keyboard] .fix-sheet { padding-bottom: 16px; }
+@keyframes fix-rise { from { transform: translateY(100%); } }
+.fix-field { box-sizing: border-box; width: 100%; min-height: 44px; max-height: 40dvh; flex: none; padding: 10px 12px; border: 1px solid var(--accent-text); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px/1.4 var(--sans); resize: none; }
+.fix-field:focus { outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.fix-gone { margin: 0; font-size: 14px; line-height: 1.4; color: var(--wrong); }
+.fix-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.fix-acts .btn { height: 44px; padding: 0 16px; }
+/* A phone on its side has little left above the keyboard: one row. */
+@media (max-height: 460px) and (orientation: landscape) {
+  .fix-sheet { flex-flow: row wrap; align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+  .fix-field { flex: 1; width: 0; max-height: 72px; }
+  .fix-gone { order: 3; flex: 1 0 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .fix-sheet { animation: none; } }
+@media print { .fix-spot { display: none; } }

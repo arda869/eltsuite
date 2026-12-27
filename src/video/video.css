@@ -122,7 +122,7 @@
 .vf-uses { margin: 0; padding: 0 0 0 20px; font-size: 13px; line-height: 1.6; }
 .vf-warn { margin: 0; padding: 12px 16px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--ink); font-size: 13px; line-height: 1.45; }
 .vf-bar { height: 8px; overflow: hidden; border-radius: 4px; background: var(--track); }
-.vf-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .2s linear; }
+.vf-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width var(--t-pane) var(--e-move); }
 .vf-now { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 
 @media (min-width: 701px) {

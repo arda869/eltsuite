@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
+import { useQuickUnmount } from './quickUnmount';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
@@ -26,6 +27,7 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });
+  useQuickUnmount(editor);
   // A different task: load its notes.
   useEffect(() => {
     if (!editor) return;

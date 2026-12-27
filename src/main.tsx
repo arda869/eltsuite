@@ -49,6 +49,7 @@ import './windows.css';
 import './frame.css';
 import './components/page-frame.css';
 import './identity.css';
+import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
 import { FilePictureViewer } from './components/FilePictureViewer';

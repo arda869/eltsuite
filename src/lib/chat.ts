@@ -1,3 +1,4 @@
+import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
@@ -305,6 +306,7 @@ export const QUICK_REACTS = ['thumbsup', 'love', 'laugh', 'wow', 'think', 'sad']
 export const WORD_REACTS: Record<string, string> = { thanks: 'Thanks', gotit: 'Got it', great: 'Great', question: 'Question' };
 export function react(c: Chat, m: Msg, r: string, me: string) {
   const on = (m.reactions?.[r] ?? []).includes(me);
+  if (!on) justMade(m.id + r);
   return updateDoc(doc(msgsCol(c.id), m.id), new FieldPath('reactions', r), on ? arrayRemove(me) : arrayUnion(me)); // some emoji can't stand in a dotted path
 }
 

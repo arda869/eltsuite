@@ -39,7 +39,7 @@ html:root .learner-top > .right { flex: 1 1 0; display: flex; align-items: cente
 .learner-top .lb-place.on, html:root .topbar.learner-top .lb-place.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
 /* News, on a line under the bar (LearnerNews.tsx). */
 .news-slot { flex: none; position: sticky; top: var(--bar-h, 56px); z-index: 30; }
-.news { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 48px; padding: 6px 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); font: 14px/1.4 var(--sans); animation: news-in .2s ease-out; }
+.news { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 48px; padding: 6px 16px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); font: 14px/1.4 var(--sans); animation: news-in var(--t-move) var(--e-out); }
 .news-mark { flex: none; display: grid; place-items: center; width: 28px; color: var(--accent-text); }
 .news-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .news-words b { font-weight: 600; }

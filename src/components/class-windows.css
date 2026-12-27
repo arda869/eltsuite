@@ -22,6 +22,6 @@
 .nc-colours button:hover { box-shadow: 0 0 0 2px var(--hair-strong); } .nc-colours button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--ink); }
 .nc-more { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .nc-more:hover { background: var(--menu-hover); }
-.nc-more svg { flex: none; color: var(--muted); transition: transform .15s; } .nc-more[aria-expanded='true'] svg { transform: rotate(90deg); }
+.nc-more svg { flex: none; color: var(--muted); transition: transform var(--t-move) var(--e-move); } .nc-more[aria-expanded='true'] svg { transform: rotate(90deg); }
 .nc-more b { display: block; font: 600 14.5px/1.4 var(--sans); } .nc-more small { color: var(--muted); font: 13px/1.4 var(--sans); }
 .nc-extra { display: flex; flex-direction: column; gap: 24px; }

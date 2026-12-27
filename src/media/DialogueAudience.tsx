@@ -61,9 +61,9 @@ export function DialogueAudience({ onChange, onLevel }: { onChange: (c: Dialogue
   return (
     <fieldset className="speech-audience">
       <legend>Who is it for?</legend>
-      <div className="speech-audience-switch" role="radiogroup" aria-label="Who is it for?">
-        <button type="button" role="radio" aria-checked={mode === 'class'} disabled={!live.length} onClick={() => setMode('class')}>One of my classes</button>
-        <button type="button" role="radio" aria-checked={mode === 'audience'} onClick={() => setMode('audience')}>Not for a class</button>
+      <div className="seg speech-audience-switch" role="radiogroup" aria-label="Who is it for?">
+        <button type="button" role="radio" aria-checked={mode === 'class'} className={mode === 'class' ? 'on' : ''} disabled={!live.length} onClick={() => setMode('class')}>One of my classes</button>
+        <button type="button" role="radio" aria-checked={mode === 'audience'} className={mode === 'audience' ? 'on' : ''} onClick={() => setMode('audience')}>Not for a class</button>
       </div>
       {mode === 'class' ? (
         <div className="speech-line-top">

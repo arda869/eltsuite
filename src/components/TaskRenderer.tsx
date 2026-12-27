@@ -1,3 +1,4 @@
+import { FixSpot } from './FixSpot';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
 import { readEquation } from '../collab/math/equationCss';
@@ -573,7 +574,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     };
     return options.map((o, i) =>
       o.trim() ? (
-        <label key={i + pf(id)} className={'opt ' + optionState(id, i, chosen, correct) + pf(id)}>
+        <Fragment key={i + pf(id)}><label className={'opt ' + optionState(id, i, chosen, correct) + pf(id)}>
           <input type={multi ? 'checkbox' : 'radio'} name={id} checked={chosen.includes(i)} disabled={lockedId(id)} onChange={() => {}} onClick={() => toggle(i)} />
           {display === 'radio' ? (
             <span className={multi ? 'radio square' : 'radio'} data-letter={LETTERS[i]} aria-hidden="true" />
@@ -587,7 +588,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {checkedId(id) && optionState(id, i, chosen, correct).startsWith('right') && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
-        </label>
+        </label><FixSpot node={attrs?.fix as string | undefined} field={`options.${i}`} choice /></Fragment>
       ) : null,
     );
   };
@@ -664,7 +665,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       <fieldset key={key} className="mcq-q" data-qid={node.attrs?.id}>
         <legend>
           {num(id)}
-          <AttrWords attrs={node.attrs} field="prompt" text={String(node.attrs!.prompt ?? '')} classId={classId} />
+          <AttrWords attrs={node.attrs} field="prompt" text={String(node.attrs!.prompt ?? '')} classId={classId} /><FixSpot node={node} field="prompt" />
         </legend>
         <div className="opts">{choiceOptions(id, node.attrs!.options ?? [], !!node.attrs!.multi, 'letters', node.attrs)}</div>
         {notesFor(node)}
@@ -1094,7 +1095,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         if (lead) leadNum.add(lead);
         return (
           <div key={key} className={'para' + (lead ? ' q-lead' : '') + (follows ? ' q-follow' : '')} data-bk={key}>
-            <p {...blockProps(node.attrs, docBoxes?.get(node))} data-ref-id={docRefs?.keys.get(node)} data-cap-kind={docRefs?.refs.caps.has(node) ? node.attrs?.cap : undefined} data-cap-label={docRefs?.refs.caps.has(node) ? docRefs.refs.caps.get(node) + '. ' : undefined}>{lead && num(lead)}{kids()}</p>
+            <p {...blockProps(node.attrs, docBoxes?.get(node))} data-ref-id={docRefs?.keys.get(node)} data-cap-kind={docRefs?.refs.caps.has(node) ? node.attrs?.cap : undefined} data-cap-label={docRefs?.refs.caps.has(node) ? docRefs.refs.caps.get(node) + '. ' : undefined}>{lead && num(lead)}{kids()}<FixSpot node={node} /></p>
             {notesFor(node)}
           </div>
         );
@@ -1102,7 +1103,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'heading':
         return (
           <h3 key={key} data-ref-id={docRefs?.keys.get(node)} data-bk={key} data-level={node.attrs?.level ?? 1} {...blockProps(node.attrs, docBoxes?.get(node))}>
-            {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}
+            {docNums?.heads.has(node) && <span className="num">{docNums.heads.get(node)!.label}</span>}{kids()}<FixSpot node={node} />
             {notesFor(node)}
           </h3>
         );
@@ -1377,7 +1378,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {/* The same band as the task's own instruction, with the part's letter. */}
             <div className="st-band">
               <b className="st-l">{subLetter(i)}</b>
-              <p className="task-instr"><AttrWords attrs={node.attrs} field="instr" text={String(node.attrs?.instr ?? '')} classId={classId} /></p>
+              <p className="task-instr"><AttrWords attrs={node.attrs} field="instr" text={String(node.attrs?.instr ?? '')} classId={classId} /><FixSpot node={node} field="instr" /></p>
             </div>
             <div className="st-body">{kids()}</div>
             {(onCheckSubTask || checkedSubTasks) && partQs.length > 0 && <div className="st-check-row">

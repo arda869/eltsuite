@@ -52,11 +52,11 @@
 .fb-items.list .fb-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; }
 .fb-items.list .fb-item:hover { background: var(--surface); }
 .fb-items.list .fb-item.on { background: color-mix(in srgb, var(--accent-text) 8%, var(--paper)); box-shadow: inset 0 0 0 1.5px var(--accent-text); }
-.fb-thumb { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--hair); transition: box-shadow .12s, transform .12s; }
+.fb-thumb { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--hair); transition: box-shadow var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .fb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fb-item:hover .fb-thumb { box-shadow: 0 0 0 1.5px var(--accent-text), 0 8px 20px -12px rgba(0, 0, 0, .4); transform: translateY(-1px); }
 .fb-item.on .fb-thumb { box-shadow: 0 0 0 3px var(--accent-text); }
-.fb-tick { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .9); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .25); color: #fff; opacity: 0; transition: opacity .12s; }
+.fb-tick { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .9); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .25); color: #fff; opacity: 0; transition: opacity var(--t-show) var(--e-move); }
 .fb-item:hover .fb-tick { opacity: 1; }
 .fb-item.on .fb-tick { opacity: 1; background: var(--accent-text); box-shadow: none; }
 .fb-kind { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--accent-text) 10%, transparent); color: var(--accent-text); }

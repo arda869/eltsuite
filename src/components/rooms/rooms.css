@@ -236,7 +236,7 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
   .rm-two .rm-big { font-size: 26px; margin-bottom: 14px; }
   .small .ks-light .ks-menu.up { position: fixed; left: 8px; right: 8px; top: 142px; bottom: auto; max-height: 60vh; }
 }
-@media (prefers-reduced-motion: no-preference) { .rm-note, .rm-help { animation: rm-in 0.18s ease-out; } @keyframes rm-in { from { opacity: 0; transform: translateY(4px); } } }
+@media (prefers-reduced-motion: no-preference) { .rm-note, .rm-help { animation: rm-in var(--t-move) var(--e-out); } @keyframes rm-in { from { opacity: 0; transform: translateY(4px); } } }
 .timer-left { font: 600 14px var(--sans); margin: 0 8px 0 2px; font-variant-numeric: tabular-nums; }
 .timer-left.last { color: var(--wrong); }
 .timer-ctl:has(.timer-left) { display: inline-flex; align-items: center; }

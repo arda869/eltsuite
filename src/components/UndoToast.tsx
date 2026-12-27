@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLeaving } from '../lib/leaving';
+import { rowsWillMove } from '../lib/rowMotion';
 import './undo-toast.css';
 
 // One Undo notice for the whole app: after something is deleted, say what went and offer it back.
@@ -29,8 +31,11 @@ export function UndoHost() {
   const [hold, setHold] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useLeaving(box, !!u, true);
   useEffect(() => {
-    push = (x) => (setU(x), setFailed(''), setBusy(false));
+    // One that turned out not to be so goes at once: nobody should still be reading it.
+    push = (x) => (x || box.current?.setAttribute('data-at-once', ''), setU(x), setFailed(''), setBusy(false));
     clear = (undo) => setU((cur) => (cur?.undo === undo ? null : cur));
     leave = () => setU((cur) => (cur?.text ? null : cur));
     return () => void (push = clear = leave = null);
@@ -43,6 +48,7 @@ export function UndoHost() {
   const run = async () => {
     if (!u || busy) return;
     setBusy(true);
+    if (!u.act) rowsWillMove('[data-sel], .cw-row');
     try {
       await u.undo();
       setU(null);
@@ -67,7 +73,7 @@ export function UndoHost() {
   return (
     <div className="undo-toast-wrap" role="status" aria-live="polite">
       {u && (
-        <div className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+        <div ref={box} className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
           <span>{failed || u.message}</span>
           {(
             <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts={u.act ? undefined : 'Control+Z Meta+Z'}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from './firebase';
 import { activityContentRef, fileLessonOf, keyRef, notesRef, splitKey, taskRef, tasksCol, type Task } from './tasks';
@@ -195,44 +195,43 @@ export function useTaskBodies(classId: string, itemId: string, tasks: Task[], ca
   return tasks.map((t) => (t.restricted ? { ...t, content: bodies[t.id] ?? null } : t));
 }
 
+/** A new version of a task, as it will be: what it and the main task become. The browser shows it from this at once. */
+export function newVariant(classId: string, itemId: string, tasks: Task[], from: Task, label: string, content: JSONContent | null, dist?: Dist) {
+  const main = familyOf(tasks, from)[0], id = doc(tasksCol(classId, itemId)).id;
+  const { id: _id, variants: _v, dist: _d, audience: _a, allowed: _al, restricted: _r, ...rest } = from; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const file = !!fileLessonOf(classId), split = content && !file ? splitKey(content) : null;
+  const task: Task = { ...rest, id, title: main.title, content: split?.content ?? content ?? from.content ?? null, family: main.id, variant: label, order: main.order };
+  const change: Partial<Task> = { family: main.id, variant: main.variant ?? (LEVELS.includes(label) ? 'Standard' : 'A'), variants: [...(main.variants ?? []), id], ...(dist ? { dist } : {}) };
+  return { task, main, change, split };
+}
 // Makes a linked version of a task: a copy of its content, key and notes, placed after it.
-export async function makeVariant(classId: string, itemId: string, tasks: Task[], from: Task, label: string, content: JSONContent | null) {
-  const fam = familyOf(tasks, from);
-  const main = fam[0];
-  if (fileLessonOf(classId)) {
-    // A lesson file keeps answers in the content, so the copy is the task and its notes.
-    const notes = await getDoc(notesRef(classId, itemId, from.id)).catch(() => null);
-    const ref = doc(tasksCol(classId, itemId));
-    const b = writeBatch(db);
-    const { id: _id, variants: _v, dist: _d, audience: _a, allowed: _al, restricted: _r, ...rest } = from as Task & DocumentData; // eslint-disable-line @typescript-eslint/no-unused-vars
-    b.set(ref, JSON.parse(JSON.stringify({ ...rest, title: main.title, content: content ?? from.content ?? null, family: main.id, variant: label, order: main.order })));
-    if (notes?.exists()) b.set(notesRef(classId, itemId, ref.id), notes.data());
-    b.update(taskRef(classId, itemId, main.id), { family: main.id, variant: main.variant ?? (LEVELS.includes(label) ? 'Standard' : 'A'), variants: [...(main.variants ?? []), ref.id] });
-    await b.commit();
-    return ref.id;
-  }
-  const [k, n, activity] = await Promise.all([getDoc(keyRef(classId, itemId, from.id)), getDoc(notesRef(classId, itemId, from.id)), getDoc(activityContentRef(classId, itemId, from.id))]);
-  const separated = content ? splitKey(content) : null;
-  const ref = doc(tasksCol(classId, itemId));
+export async function makeVariant(classId: string, itemId: string, from: Task, made: ReturnType<typeof newVariant>) {
+  const { task: { id, ...data }, main, change, split } = made, file = !!fileLessonOf(classId), ref = taskRef(classId, itemId, id);
+  const [n, k, activity] = await Promise.all([
+    file ? getDoc(notesRef(classId, itemId, from.id)).catch(() => null) : getDoc(notesRef(classId, itemId, from.id)),
+    // Its answers come with the content given; without that they are read. A lesson file keeps them in the content.
+    ...(file || split ? [] : [getDoc(keyRef(classId, itemId, from.id)), getDoc(activityContentRef(classId, itemId, from.id))]),
+  ]);
   const b = writeBatch(db);
-  const { id: _id, variants: _v, dist: _d, audience: _a, allowed: _al, restricted: _r, ...rest } = from as Task & DocumentData; // eslint-disable-line @typescript-eslint/no-unused-vars
-  b.set(ref, { ...rest, title: main.title, content: separated?.content ?? from.content ?? null, family: main.id, variant: label, order: main.order, createdAt: serverTimestamp() });
-  b.set(keyRef(classId, itemId, ref.id), separated?.key ?? (k.exists() ? k.data() : {}));
-  b.set(activityContentRef(classId, itemId, ref.id), { nodes: separated?.activities ?? activity.data()?.nodes ?? {} });
-  if (n.exists()) b.set(notesRef(classId, itemId, ref.id), n.data());
-  b.update(taskRef(classId, itemId, main.id), { family: main.id, variant: main.variant ?? (LEVELS.includes(label) ? 'Standard' : 'A'), variants: [...(main.variants ?? []), ref.id] });
+  if (file) b.set(ref, JSON.parse(JSON.stringify(data)));
+  else {
+    b.set(ref, { ...data, createdAt: serverTimestamp() });
+    b.set(keyRef(classId, itemId, id), split?.key ?? k?.data() ?? {});
+    b.set(activityContentRef(classId, itemId, id), { nodes: split?.activities ?? activity?.data()?.nodes ?? {} });
+  }
+  if (n?.exists()) b.set(notesRef(classId, itemId, id), n.data());
+  b.update(taskRef(classId, itemId, main.id), change);
   await b.commit();
-  return ref.id;
 }
 
-// Removes a version from its family (the task itself is deleted by the caller).
-export async function unlinkVariant(classId: string, itemId: string, tasks: Task[], v: Task) {
+/** The main task without one of its versions (the version itself is deleted with this, in one write). */
+export function unlinkedMain(tasks: Task[], v: Task) {
   const main = tasks.find((t) => t.id === v.family);
-  if (!main) return;
+  if (!main) return null;
   const left = (main.variants ?? []).filter((id) => id !== v.id);
   const d = main.dist;
   const clean = d ? { ...d, sameId: d.sameId === v.id ? main.id : d.sameId ?? null, roomMap: Object.fromEntries(Object.entries(d.roomMap ?? {}).filter(([, t]) => t !== v.id)), roleMap: (d.roleMap ?? []).map((t) => (t === v.id ? main.id : t)), ...(d.picks ? { picks: Object.fromEntries(Object.entries(d.picks).filter(([, t]) => t !== v.id)) } : {}) } : null;
-  await updateDoc(taskRef(classId, itemId, main.id), left.length ? { variants: left, dist: clean } : { variants: [], family: null, variant: null, dist: null });
+  return left.length ? { variants: left, dist: clean } : { variants: [], family: null, variant: null, dist: null };
 }
 
 // The level a learner picked for a family (Learners choose).

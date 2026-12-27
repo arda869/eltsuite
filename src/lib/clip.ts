@@ -7,7 +7,8 @@ import { newId } from './tasks';
 // JSON (with their answers) and where their pictures and sounds live, so a paste anywhere in
 // ELT Suite brings everything along.
 
-export type Clip = { v: 1; space: string; content: JSONContent[] };
+// `open`: how far its first and last lines are open, so that words go into the sentence they are pasted in.
+export type Clip = { v: 1; space: string; content: JSONContent[]; open?: [number, number] };
 const ATTR = 'data-lessonlit';
 const enc = (s: string) => btoa(unescape(encodeURIComponent(s)));
 const dec = (s: string) => decodeURIComponent(escape(atob(s)));

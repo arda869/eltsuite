@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
 import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
@@ -150,6 +151,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     if (!(await ask(`Remove ${l.displayName} from ${c.name}? Their sign-in stops working and they leave the class. You can’t undo this.`, { ok: 'Remove learner' }))) return;
     setBusy(l.id);
     try {
+      rowsWillMove('.lr-row');
       await removeLearner(c, l, pins[l.id] ?? '');
     } catch (err) {
       console.error(err);

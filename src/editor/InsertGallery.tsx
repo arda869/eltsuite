@@ -1150,13 +1150,13 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const atGames = canOwn && view.at === 'group' && view.id === 'minigames', fromFiles = atGames && mineOn;
   const switches = (
     <span className="add-switches">
-      {atGames && <span className="add-seg add-from" role="group" aria-label="Which minigames">
-        <button type="button" aria-pressed={!mineOn} onClick={() => { setMineOn(false); setFocus(0); }}>New</button>
-        <button type="button" aria-pressed={mineOn} onClick={() => { setMineOn(true); setFocus(0); }}>From My Files</button>
+      {atGames && <span className="seg add-seg add-from" role="group" aria-label="Which minigames">
+        <button type="button" aria-pressed={!mineOn} className={!mineOn ? 'on' : ''} onClick={() => { setMineOn(false); setFocus(0); }}>New</button>
+        <button type="button" aria-pressed={mineOn} className={mineOn ? 'on' : ''} onClick={() => { setMineOn(true); setFocus(0); }}>From My Files</button>
       </span>}
-      <span className="add-seg" role="group" aria-label="Show as">
-        <button type="button" aria-pressed={!list} onClick={() => setList(false)}>Pictures</button>
-        <button type="button" aria-pressed={list} onClick={() => setList(true)}>List</button>
+      <span className="seg add-seg" role="group" aria-label="Show as">
+        <button type="button" aria-pressed={!list} className={!list ? 'on' : ''} onClick={() => setList(false)}>Pictures</button>
+        <button type="button" aria-pressed={list} className={list ? 'on' : ''} onClick={() => setList(true)}>List</button>
       </span>
       {!fromFiles && <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip={tr('See it as learners do')}><Eye /> {tr('As a learner')}</button>}
     </span>
@@ -1255,9 +1255,9 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const pkinds = pc ? liveKinds(pc, has) : [];
   const learnerCol = learner && pc && shownKey ? (
     <aside className="add-learner" aria-label={tr('As a learner')}>
-      <span className="add-seg" role="group" aria-label="Show it">
-        <button type="button" aria-pressed={!paperPeek} onClick={() => setPaperPeek(false)}>Screen</button>
-        <button type="button" aria-pressed={paperPeek} onClick={() => setPaperPeek(true)}>Paper</button>
+      <span className="seg add-seg" role="group" aria-label="Show it">
+        <button type="button" aria-pressed={!paperPeek} className={!paperPeek ? 'on' : ''} onClick={() => setPaperPeek(false)}>Screen</button>
+        <button type="button" aria-pressed={paperPeek} className={paperPeek ? 'on' : ''} onClick={() => setPaperPeek(true)}>Paper</button>
       </span>
       <span className={'gallery-pic add-learner-pic' + (paperPeek ? ' is-paper' : '')} aria-hidden="true">{addPicture(shownKey)}</span>
       <b className="add-learner-name">{addName(shownKey, pc.name)}</b>
