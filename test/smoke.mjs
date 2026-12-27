@@ -9351,8 +9351,8 @@ const J = {
     await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.lenaChat);
     const pane = s.p.getByRole('complementary', { name: 'About Lena' });
-    await pane.getByText('Speaking rubric, B2').waitFor();
     await pane.getByText('B2 Evening').waitFor();
+    if (await pane.getByText('Speaking rubric, B2').count()) throw Error('What is shared has its own tab, and is not repeated in the pane');
     await pane.getByText('Head of English').waitFor();
     await see(s.p, '.chat-head:has-text("Online")', 'whether she is around');
     if (!await s.p.getByRole('group', { name: 'Waiting for you' }).getByRole('option', { name: /Lena Park/ }).count()) throw Error('The open chat jumped down the list');
