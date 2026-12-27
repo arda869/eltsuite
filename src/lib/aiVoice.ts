@@ -32,7 +32,7 @@ export const askThrough = (code: string) => { game = code; };
 
 type Reply = { sounds: { sound?: string; why?: Why; later?: boolean }[]; limit?: boolean };
 // Fetched when the first sound is wanted, so what only names a word (the games' rules, the tests) needs no server.
-const ask = async (action: 'look' | 'make', items: SayItem[]) => {
+const fetchSounds = async (action: 'look' | 'make', items: SayItem[]) => {
   const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([import('firebase/functions'), import('./firebase')]);
   return (await httpsCallable<object, Reply>(getFunctions(app, 'us-central1'), 'spokenWords', { timeout: 110_000 })({ action, items, ...(game ? { code: game } : {}) })).data;
 };
@@ -50,7 +50,7 @@ function look() {
   for (let at = 0; at < all.length; at += LOOK) {
     const some = all.slice(at, at + LOOK);
     for (const [, r] of some) r.step = 'asked';
-    void ask('look', some.map(([, r]) => r.item)).then(({ sounds }) => {
+    void fetchSounds('look', some.map(([, r]) => r.item)).then(({ sounds }) => {
       some.forEach(([key, r], n) => {
         const s = sounds[n];
         if (s?.sound) return settle(key, { bytes: bytesOf(s.sound) });
@@ -68,7 +68,7 @@ function next(most = MAKE) {
     if (!some.length) continue;
     for (const [, r] of some) r.step = 'asked';
     asking++;
-    void ask('make', some.map(([, r]) => r.item))
+    void fetchSounds('make', some.map(([, r]) => r.item))
       .then(({ sounds }) => some.forEach(([key], n) => settle(key, sounds[n]?.sound ? { bytes: bytesOf(sounds[n].sound!) } : { why: sounds[n]?.why ?? 'unavailable' })), () => { for (const [key] of some) settle(key, { why: 'unavailable' }); })
       .finally(() => { asking--; next(); });
   }

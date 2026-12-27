@@ -623,10 +623,10 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
     <div className="pq-dict">
       <span className="pq-dict-head">
         {num(id)}
-        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} aria-busy={now === 'getting' || undefined} onClick={() => void play()}>
-          {now === 'getting' ? WAIT : SPEAKER} {failed && !now ? 'Try again' : now === 'getting' ? 'One moment…' : plays === 0 ? 'Listen' : 'Listen again'}
+        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} aria-busy={now === 'getting' || undefined} onClick={(e) => { if (here) e.stopPropagation(); void play(); }}>
+          {now === 'getting' ? WAIT : SPEAKER} {failed && !now && !result ? 'Try again' : now === 'getting' ? 'One moment…' : plays === 0 ? 'Listen' : 'Listen again'}
         </button>
-        <span className="hint">{result ? '' : left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · {data.count ?? '?'} words</span>
+        <span className="hint">{result ? '' : `${left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · `}{data.count ?? '?'} words</span>
       </span>
       {failed && !result && !now && (
         <span className="pq-nosound" role="status">
@@ -660,7 +660,7 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
 function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
   const items: { say: string; options: string[] }[] = data.items ?? [];
   const v = arr(value, items.length);
-  const { now, press, stop } = useSay({ tell: false });
+  const { now, press, stop } = useSay({ tell: false }), here = !!useContext(OfflineAnswers);
   const [at, setAt] = useState(-1), [silent, setSilent] = useState<Record<number, string>>({});
   usePrepare(items.map((it) => pairSays(data, it)), { on: !result });
   const put = (i: number, to: number) => onChange?.(v.map((x, k) => (k === i ? to : x)));
@@ -677,7 +677,7 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
       {items.map((it, i) => (
         <span key={i} className="pq-pair-row">
           {num(id, i)}
-          <button type="button" className="icon-btn pq-say" aria-label="Listen" aria-busy={(at === i && now === 'getting') || undefined} disabled={locked} onClick={() => void listen(i)}>
+          <button type="button" className="icon-btn pq-say" aria-label="Listen" aria-busy={(at === i && now === 'getting') || undefined} disabled={locked && !here} onClick={(e) => { if (here) e.stopPropagation(); void listen(i); }}>
             {at === i && now === 'getting' ? WAIT : SPEAKER}
           </button>
           {it.options.map((o, oi) => {

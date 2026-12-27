@@ -38,7 +38,10 @@ async function opened(file, { size = { width: 1280, height: 800 }, plain = false
   const ctx = await browser.newContext({ offline: true, viewport: size, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(60000);
   await p.addInitScript((plain) => {
     window.__miniQuality = 0; window.__miniScene = true; if (plain) window.__miniPlain = true;
-    window.__said = 0; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.addEventListener('playing', () => { if (this.duration > 0.2) window.__said++; }, { once: true }); return play.call(this); };
+    // __said: how many sounds that came as a file were played, and not the game's own effects, which it makes itself.
+    window.__said = 0; const files = new WeakSet(), decode = BaseAudioContext.prototype.decodeAudioData, go = AudioBufferSourceNode.prototype.start;
+    BaseAudioContext.prototype.decodeAudioData = async function (...a) { const b = await decode.apply(this, a); files.add(b); return b; };
+    AudioBufferSourceNode.prototype.start = function (...a) { if (files.has(this.buffer)) window.__said++; return go.apply(this, a); };
     window.__played = 0; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && Math.abs(this.buffer.duration - 0.5) < 0.02) window.__played++; return start.apply(this, a); };
   }, plain);
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
@@ -95,7 +98,7 @@ const checks = {
   'a game with no recordings carries the AI voice, and says so when a sound couldn’t be had': async () => {
     const game = { title: 'Sounds', mini: mini('echo', 'simple', ['I have a red bag.', 'She likes green tea.', 'They live by the sea.'].map((w) => ({ w, c: '' }))) };
     const file = await made('echo-voice', game); assert.equal(Object.keys(file.data.voices).length, 3); assert.deepEqual(file.silent, []);
-    const { p, ready, end } = await opened(file); await ready(); await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.getByRole('button', { name: /^Listen/ }).first().click(); await p.getByRole('button', { name: 'Listen again', exact: false }).first().waitFor(); await end();
+    const { p, ready, end } = await opened(file); await ready(); await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.getByRole('button', { name: /^Listen/ }).first().click(); await until(p, 'the AI voice is not heard', () => p.evaluate(() => window.__said > 0)); await end();
     await source.evaluate(() => { localStorage.setItem('mockSpoken', 'down'); sessionStorage.clear(); }); await source.reload(); await source.evaluate(async () => { const { auth } = await import('/src/lib/firebase.ts'); auth.currentUser = { uid: 'offline-teacher', ...auth.currentUser, displayName: 'Elif Kaya' }; });
     try { assert.equal((await made('echo-silent', game)).silent.length, 3); } finally { await source.evaluate(() => localStorage.removeItem('mockSpoken')); }
   },

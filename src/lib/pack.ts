@@ -530,6 +530,8 @@ const arr = (r: unknown) => (Array.isArray(r) ? (r as number[]) : []);
 // answered with `{ noSound: true }`, a row of the listening pairs with NO_SOUND in place of the word chosen.
 export const NO_SOUND = -2;
 export const unheard = (r: unknown): r is { noSound: true } => !!r && typeof r === 'object' && (r as Data).noSound === true;
+/** Everything in it was skipped for want of a sound: nothing is left for anybody to mark. */
+export const allUnheard = (r: unknown) => unheard(r) || (Array.isArray(r) && r.length > 0 && r.every((x) => x === NO_SOUND));
 
 export function scorePack(e: PackKey, r: any): { got: number; max: number } {
   const k = e.k;

@@ -1,3 +1,4 @@
+import { allUnheard } from '../lib/pack';
 import { isMarked } from '../lib/needs';
 import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
@@ -748,7 +749,7 @@ export function LearnerLesson() {
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && !allUnheard(responses[q.id]) && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');

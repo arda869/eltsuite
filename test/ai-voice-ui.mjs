@@ -66,6 +66,7 @@ try {
   const kept = async () => t.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs')))); await until(async () => /"noSound":true/.test(await kept()), 'the skip to be kept');
   await b.getByRole('button', { name: 'Check answers', exact: true }).click();
   await slow.getByText('No sound, so this one isn’t marked.').waitFor(); await two.getByText('No sound, so this one isn’t marked.').waitFor(); await shot(b, 'dictation-skipped-checked');
+  assert.equal(await b.getByText('will check', { exact: false }).count(), 0, 'nobody is asked to mark it either');
   assert.equal(await b.locator('[data-qid="dict"] .wrong, [data-qid="pairs"] .wrong').count(), 0, 'nothing is wrong for want of a sound');
   await b.close();
 

@@ -340,7 +340,7 @@ const cases = {
     await s.p.getByRole('button', { name: 'Check', exact: true }).click();
     await s.p.locator('.fl-said', { hasText: 'Right' }).waitFor();
     const kept = await s.p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.includes(`${id}/study/`)).map(([, v]) => JSON.stringify(v)).join(''), id);
-    assert.ok(!/"wrong"/.test(kept), 'nothing is kept as wrong');
+    assert.ok(!/"(?:wrong|incorrect)"/.test(kept.replace(/"wrong":0/g, '')), kept.slice(0, 1500));
   },
 
   async '1b marks show in Review and in Spell too'(s) {

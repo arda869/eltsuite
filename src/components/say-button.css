@@ -2,4 +2,4 @@
 .say-wait { display: inline-block; flex: none; box-sizing: border-box; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: say-turn 0.8s linear infinite; }
 .say-b.is-saying { color: var(--accent); }
 @keyframes say-turn { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .say-wait { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) { .say-wait { animation: say-turn 3s linear infinite; } }

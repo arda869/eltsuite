@@ -92,14 +92,15 @@ try{
  const spoken=await source.evaluate(async()=>{
   const {doc,setDoc}=await import('/test/mock/firestore.ts'),{db}=await import('/src/lib/firebase.ts'),{makeOfflineFile}=await import('/src/offline/export.ts');
   const root='classes/offline-voice/items/lesson';await setDoc(doc(db,'classes/offline-voice'),{lessonStyle:'adult',themeColor:'teal'});await setDoc(doc(db,root),{title:'Heard'});
-  await setDoc(doc(db,root+'/tasks/one'),{kind:'task',title:'Listen',instructions:'Listen and write.',order:0,content:{type:'doc',content:[{type:'pq',attrs:{id:'d',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:2,accent:'RP'}}},{type:'pq',attrs:{id:'e',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:0,accent:'RP'}}}]}});
+  await setDoc(doc(db,root+'/tasks/one'),{kind:'task',title:'Listen',instructions:'Listen and write.',order:0,content:{type:'doc',content:[{type:'pq',attrs:{id:'d',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:2,accent:'RP'}}},{type:'pq',attrs:{id:'e',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:0,accent:'RP'}}},{type:'pq',attrs:{id:'p',kind:'pairs',data:{items:[{say:'ship',options:['ship','sheep']}],accent:'RP'}}}]}});
   const made=await makeOfflineFile({lesson:{classId:'offline-voice',itemId:'lesson',className:'Test',title:'Heard',topic:'',at:0,editors:{}}});
   return {...made,voices:JSON.parse(/<script id="offline-data" type="application\/json">(.*?)<\/script>/s.exec(made.html)[1]).voices};
  });
- assert.equal(Object.keys(spoken.voices).length,1);assert.deepEqual(spoken.silent,[]);
+ assert.equal(Object.keys(spoken.voices).length,2);assert.deepEqual(spoken.silent,[]);
  const voiceFile=resolve('outputs/friday/offline-voice.html');writeFileSync(voiceFile,spoken.html);const v=await context.newPage();v.setDefaultTimeout(30000);v.on('pageerror',e=>errors.push(e.message));v.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});
+ await v.addInitScript(()=>{window.__heard=0;const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){this.addEventListener('playing',()=>{if(this.duration>0.2)window.__heard++;});return play.call(this);};});
  await v.goto(pathToFileURL(voiceFile).href,{waitUntil:'commit'});await v.locator('#offline-loading').waitFor();await v.locator('#offline-loading').waitFor({state:'detached'});
- await v.getByRole('button',{name:'Listen',exact:true}).first().click();await v.getByText('1 play left',{exact:false}).first().waitFor();await v.close();
+ await v.getByRole('button',{name:'Listen',exact:true}).first().click();await v.waitForFunction(()=>window.__heard>0);assert.equal(await v.getByText('The river had flooded twice.').count(),0,'listening shows no answer');await v.close();
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
  console.log('PASS the opening before any script, a key goes in, whose work it is and About, Dense, answers one by one, timer, full screen, task list, no dead button, phone width, no network.');
 }finally{await browser?.close();try{server&&process.kill(-server.pid,'SIGTERM');}catch{}}
