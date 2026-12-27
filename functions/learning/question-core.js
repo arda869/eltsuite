@@ -64,6 +64,8 @@ function wordSearchFound(placed, r) {
   return { right, missed };
 }
 var arr = (r) => Array.isArray(r) ? r : [];
+var NO_SOUND = -2;
+var unheard = (r) => !!r && typeof r === "object" && r.noSound === true;
 function scorePack(e, r) {
   const k = e.k;
   switch (e.t) {
@@ -103,13 +105,13 @@ function scorePack(e, r) {
     case "speaking":
       return { got: 0, max: 0 };
     case "dictation": {
-      if (!String(k.sentence ?? "").trim()) return { got: 0, max: 0 };
+      if (!String(k.sentence ?? "").trim() || unheard(r)) return { got: 0, max: 0 };
       const d = diffWords(k.sentence ?? "", typeof r === "string" ? r : "");
       return { got: d.got, max: d.max };
     }
     case "pairs": {
       const a = arr(r);
-      return { got: (k.map ?? []).filter((m, i) => a[i] === m && m >= 0).length, max: (k.map ?? []).filter((m) => m >= 0).length };
+      return { got: (k.map ?? []).filter((m, i) => a[i] === m && m >= 0).length, max: (k.map ?? []).filter((m, i) => m >= 0 && a[i] !== NO_SOUND).length };
     }
     case "crossword": {
       const cells = r && typeof r === "object" && !Array.isArray(r) ? r : {};
@@ -394,7 +396,7 @@ function turn(how, k, r, to) {
     case "map":
     case "each": {
       if (!Array.isArray(r)) return r;
-      const pick = how === "map" ? (v) => col(v) : (v, i) => to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
+      const pick = how === "map" ? (v) => col(v) : (v, i) => v === NO_SOUND ? NO_SOUND : to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
       return to === "shown" ? inOrder(k.rows, r).map((v, i) => pick(v, i)) : spread(k.rows, r.map((v, i) => pick(v, i)), -1);
     }
     case "order": {
@@ -561,7 +563,7 @@ var reflectAnswered = (r) => {
 var isHandedIn = (q) => isMarkedByHand(q) || q.type === "reflect" || q.type === "tt";
 var isMarkedByHand = (q) => q.type === "writing" || q.type === "upload" || q.type === "pronunciation";
 var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
-var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var isAnswered = (r) => unheard(r) ? true : !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 var matchWant = (entry, r) => {
   const { map, same } = entry, a = Array.isArray(r) ? r : [];
   return same ? map.map((m, i) => m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m) : map;

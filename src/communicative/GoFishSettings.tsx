@@ -1,9 +1,10 @@
+import { usePrepare, WRITING } from '../lib/aiVoice';
+import { linesToSay } from '../lib/sayAloud';
 import { NSelect } from '../components/Select';
 import { MINI_LOOKS } from '../minigames/model';
 import { COMPUTERS, computerCount } from './computerPlayer';
 import { FISH_EXAMPLES } from './examples';
 import { FISH_COMPUTERS, FISH_FORMS, FISH_SETS, fishForm, fishPlease, fishQuestion, fishSpoken, fullSets } from './goFish';
-import { MakeVoices } from './MakeVoices';
 import type { ActivityConfig, ActivitySettings } from './model';
 import './goFishSettings.css';
 
@@ -26,10 +27,11 @@ export function GoFishSettings({ config: c, update, onExample }: { config: Activ
 /** Everyone on their own: how many computer players, whether learners can speak, and the voices. */
 export function GoFishComputer({ config: c, update }: { config: ActivityConfig; update: Update }) {
   const s = c.settings, count = computerCount(s.computers ?? FISH_COMPUTERS);
+  // What they say is fetched while the teacher sets the game up, so it is there when learners play.
+  usePrepare(fullSets(c.items).length >= FISH_SETS.min ? linesToSay(s.sounds, fishSpoken(c), count) : [], { wait: WRITING });
   return <div className="gf-computer" role="group" aria-label="On their own">
     <p className="gfq-head">On their own, learners play the computer</p>
     <label className="ca-setting">Computer players<NSelect value={String(count)} onChange={e => update({ computers: Number(e.target.value) })}>{Array.from({ length: COMPUTERS.max }, (_, n) => <option key={n} value={n + 1}>{['One', 'Two', 'Three'][n]}</option>)}</NSelect></label>
     <label className="ca-switch"><input type="checkbox" checked={s.speaking !== false} onChange={e => update({ speaking: e.target.checked })} />Learners can ask by speaking</label>
-    <MakeVoices sounds={s.sounds} texts={fishSpoken(c)} count={count} ready={fullSets(c.items).length >= FISH_SETS.min} onSounds={sounds => update({ sounds })} />
   </div>;
 }

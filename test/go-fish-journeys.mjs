@@ -1,15 +1,13 @@
 // Go fish in the browser: a group of three plays a whole round (one with the 3D table, the others with the plain one,
 // as on a device with no 3D), the teacher's pane, a game against the computer by speaking, by typing and by tapping,
 // the teacher's own changes, and the cards on paper. Speech is a stand-in: what the learner "says" is `window.__say`.
+import { HEARD } from './heard.mjs';
 import assert from 'node:assert/strict';
 
 const NAMES = ['Mia', 'Leo', 'Sara'];
-/** A browser with a stand-in for listening and for the device's voices. `hears`: 'yes', 'refused' or 'no'. */
+/** A browser with a stand-in for listening, which notes what is said aloud. `hears`: 'yes', 'refused' or 'no'. */
 export const speech = hears => `(() => {
-  window.__miniQuality = 0; window.__spoken = [];
-  const voices = [{ name: 'One', lang: 'en-GB' }, { name: 'Two', lang: 'en-GB' }, { name: 'Three', lang: 'en-US' }];
-  Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
-  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => voices, cancel() {}, speak(u) { if (u.text) window.__spoken.push([u.text, u.voice?.name]); setTimeout(() => u.onend?.(), 60); } } });
+  window.__miniQuality = 0; ${HEARD}
   const Ear = ${hears === 'no'} ? undefined : class {
     static available = async () => 'available';
     start() { setTimeout(() => {

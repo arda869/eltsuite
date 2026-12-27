@@ -1,4 +1,4 @@
-import { mergePack, sameWords, scorePack, splitPack, type PackKey, type PackKind } from './pack';
+import { mergePack, sameWords, scorePack, splitPack, unheard, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSlot } from './calendar';
@@ -404,6 +404,7 @@ export const isMarkedByHand = (q: { type: string }) => q.type === 'writing' || q
 /** A crossword's answer: the letters by square, "row,column". */
 const isLetters = (r: Response) => !!r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 export const isAnswered = (r: Response): boolean =>
+  unheard(r) ? true :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'files' in (r as object) ? ((r as { files: unknown[] }).files?.length ?? 0) > 0 :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'pick' in (r as object) ? (Array.isArray((r as { pick: unknown }).pick) ? ((r as { pick: unknown[] }).pick.length > 0) : typeof (r as { pick: unknown }).pick === 'number') :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'mini' in (r as object) ? hasPlayed(r) :

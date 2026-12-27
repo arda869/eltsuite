@@ -9,7 +9,11 @@ import { miniNeeds } from '../minigames/needs';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniLook } from '../minigames/model';
 import { miniArt, shippedArt, type GameArt } from './gameArt';
 import type { GameSource } from './gameSource';
+import type { OfflineFile } from './export';
 import { offlineHtml } from './html';
+import { voicesFor } from './voices';
+import { saidByComputers, type InLesson } from '../lib/saysIn';
+import { saysOf } from '../../functions/minigames/play.js';
 import { ASSET, type GamePackage } from './package';
 import { CantDownload, face, FACE, fileNameOf, holder, inside, part } from './pack';
 import { TABLE_GAMES } from './tableGames';
@@ -22,23 +26,24 @@ type Holder = ReturnType<typeof holder>;
 type Lost = Set<string>;
 const PLACE = new RegExp('^' + ASSET);
 
-export async function makeGameFile(source: GameSource): Promise<{ name: string; html: string; warnings: string[] }> {
+export async function makeGameFile(source: GameSource): Promise<OfflineFile> {
   const held = holder('This game has more than 200 MB of pictures and recordings. Use smaller ones, then download it again.'), lost: Lost = new Set();
   const made = source.table ? await table(source, held, lost) : await minigame(source, held, lost);
+  const { voices, missing } = await voicesFor(made.says, held.embed, source.space);
   const { look, name, art, player, words } = made, title = inWords(source.title.trim()) || name, work = credit(), signed = work.by.split(' · Made with ELT Suite')[0];
   const data: GamePackage = {
     id: Math.random().toString(36).slice(2, 12), title, name, look, credit: work, art: made.key, made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-    ...(made.mini ? { mini: { ...made.mini, title, look } } : { table: made.table }),
+    ...(made.mini ? { mini: { ...made.mini, title, look } } : { table: made.table }), voices,
   };
   const [js, css, faces] = await Promise.all([part(player + '.js'), part(player + '.css'), letters(look, title + work.by + words, !!made.table)]);
   const html = offlineHtml({
     data: allInWords(data), assets: held.assets, js, css, faces: faces.first, moreFaces: faces.rest,
     cover: { title, kicker: title === name ? '' : name, by: signed === 'Prepared' ? '' : signed, art: `<img src="${art.url}" alt="">`, style: look === 'young' ? 'young' : 'adult', colour: art.colour, what: 'game' },
   });
-  return { name: fileNameOf(title, 'Game'), html, warnings: [...lost] };
+  return { name: fileNameOf(title, 'Game'), html, warnings: [...lost], silent: missing };
 }
 
-type Made = { look: MiniLook; name: string; art: GameArt; key: string; player: string; words: string; mini?: MiniGame; table?: JSONContent };
+type Made = { look: MiniLook; name: string; art: GameArt; key: string; player: string; words: string; mini?: MiniGame; table?: JSONContent; says: InLesson[] };
 
 async function minigame({ mini, title, space, usual }: GameSource, { embed }: Holder, lost: Lost): Promise<Made> {
   const game = { ...mini!, settings: { ...MINI_SETTINGS, ...mini!.settings } }, needs = miniNeeds(game);
@@ -54,6 +59,8 @@ async function minigame({ mini, title, space, usual }: GameSource, { embed }: Ho
   await Promise.all(game.items.flatMap((i, n) => (['p', 'cp'] as const).flatMap((k) => (i[k] ?? []).map(async (src, m) => { const at = items[n][k]?.[m]; if (at) own.set(at, src.startsWith('media:') ? await audioUrl(space, src.slice(6)).catch(() => '') : src); }))));
   return {
     look, name: miniName(game.game), key: `${game.game}:${look}`, player: `minigame-${look === 'simple' ? 'simple' : '3d'}`, words: JSON.stringify(out), mini: out,
+    // A word with a recording in the file has no need of the voice.
+    says: saysOf(out).filter((x) => !out.sounds?.some((s) => s.say === x.text)).map((what) => ({ what })),
     art: await miniArt({ ...out, look }, look, async (src) => own.get(src) ?? src),
   };
 }
@@ -73,7 +80,7 @@ async function table({ table: node, space, usual }: GameSource, { embed }: Holde
   const sounds = (await Promise.all((c.settings.sounds ?? []).map(async (s) => { try { return { ...s, audioId: (await embed('media:' + s.audioId, space)).replace(PLACE, '') }; } catch (e) { if (e instanceof CantDownload) throw e; lost.add('one or more recordings'); return null; } }))).filter((s) => !!s);
   const { tableArt } = await import('./tableArt'), art = await shippedArt(tableArt(kind, look));
   const out: JSONContent = { type: node!.type, attrs: { id: node!.attrs?.id, kind, settings: { ...node!.attrs?.settings, look, sounds } }, content: cards };
-  return { look, name: ACTIVITY_LABELS[kind], key: `${kind}:${look}`, player: `table-${look === 'simple' ? 'simple' : '3d'}`, words: JSON.stringify(out), art, table: out };
+  return { look, name: ACTIVITY_LABELS[kind], key: `${kind}:${look}`, player: `table-${look === 'simple' ? 'simple' : '3d'}`, words: JSON.stringify(out), art, table: out, says: saidByComputers(out).filter((x) => !x.own) };
 }
 
 /** Only the letters this game is written in: those of its cover first. */

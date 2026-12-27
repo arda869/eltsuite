@@ -1,3 +1,6 @@
+import { playUrl, stopSaying, usePrepare } from '../lib/aiVoice';
+import { useSay, type Saying } from '../lib/useSay';
+import { SayButton as SayPress } from '../components/SayButton';
 import { numberPressed, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
@@ -15,8 +18,8 @@ import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
 import { PractiseSession, sessionReady } from './Session';
 import {
-  canSpeak, check, choices, known, learning, listening, listenOf, makeTest, normalise, play, promptOf, revealed, rolesOf, saidKnown, showsFront, shuffle, sidesOf, summarise, targetFirst,
-  useProgress, useVoice, withGap, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
+  canHearSide, check, choices, known, learning, listening, listenOf, makeTest, normalise, promptOf, readSide, saidOn, saysOn, revealed, rolesOf, saidKnown, showsFront, shuffle, sidesOf, summarise, targetFirst,
+  useProgress, withGap, type Accent, type ProgressAt, type ProgressScope, type Ask, type Progress, type Question, type Sides, type Study, type Verdict,
 } from './study';
 import { CueLine, IpaLine, MarksOf, Words } from './CardText';
 import { askable } from './sides';
@@ -91,9 +94,10 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   const list = modes ? MODES.filter((m) => modes.includes(m.k)) : MODES;
   const setOpts = (o: Partial<Opts>) => setOptsState((cur) => { const n = { ...cur, ...o }; try { localStorage.setItem(OPTS_KEY, JSON.stringify(n)); } catch { /* fine */ } return n; });
   const [optsOpen, setOptsOpen] = useState(false);
-  // Spell uses each card's recording, else a voice on this device; with neither it is off and says why.
-  const voice = useVoice();
-  const heard = useMemo(() => listening(cfg, cards, voice), [cfg, cards, voice]);
+  // Spell uses each card's recording, else the AI voice; with no words to write it is off and says why.
+  const heard = useMemo(() => listening(cfg, cards), [cfg, cards]);
+  // The words that are already made come at once; the rest are made as the learner gets near them.
+  usePrepare(useMemo(() => saidOn(cfg, cards, opts.accent), [cfg, cards, opts.accent]), { make: false });
   const pool = useMemo(() => (subset ? cards.filter((c) => subset.ids.includes(c.id)) : opts.starred ? cards.filter((c) => study.progress[c.id]?.star) : cards), [cards, opts.starred, study.progress, subset]);
   const counts = useMemo(() => {
     let k = 0, l = 0, s = 0, said = 0;
@@ -105,7 +109,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add a few words to the set, then come back to practise them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   // Closing it goes back to where it was opened: the ways to study, or the set.
-  const leave = () => { setMode(null); setSubset(null); if (canSpeak()) speechSynthesis.cancel(); if (straight) onClose?.(); };
+  const leave = () => { setMode(null); setSubset(null); stopSaying(); if (straight) onClose?.(); };
   const Asked = mode === 'learn' ? Learn : mode === 'write' ? Write : mode === 'spell' ? Spell : null;
   const asked = Asked && <MarksOf cfg={cfg} cards={cards}><Asked {...props} cards={pool.length ? pool : cards} onClose={leave} /></MarksOf>;
   if (asked && straight) return asked;
@@ -116,7 +120,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
       <MarksOf cfg={cfg} cards={cards}>
       <div className="st">
         <div className="st-top">
-          <button type="button" className="btn small-btn" onClick={() => (setMode(null), setSubset(null), setStraight(false), canSpeak() && speechSynthesis.cancel())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
+          <button type="button" className="btn small-btn" onClick={() => (setMode(null), setSubset(null), setStraight(false), stopSaying())}><UiIcon name="back" size={14} /> {list.length === 1 ? 'Your progress' : 'All ways to study'}</button>
           <strong className="st-mode-name">{MODES.find((m) => m.k === mode)?.label}</strong>
           {subset ? <span className="st-pill">{BUCKET_LABEL[subset.b]}: {subset.ids.length === 1 ? '1 card' : `${subset.ids.length} cards`}</span> : opts.starred && <span className="st-pill"><UiIcon name="star" size={12} /> Starred only</span>}
         </div>
@@ -213,10 +217,10 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
               </span>
             </label>
             <label className="st-check"><input type="checkbox" checked={opts.starred} onChange={(e) => setOpts({ starred: e.target.checked })} disabled={!counts.starred && !opts.starred} /> Starred cards only</label>
-            {canSpeak() && <label className="st-check"><input type="checkbox" checked={opts.audio} onChange={(e) => setOpts({ audio: e.target.checked })} /> Read each card aloud</label>}
-            {canSpeak() && <label>Accent
+            <label className="st-check"><input type="checkbox" checked={opts.audio} onChange={(e) => setOpts({ audio: e.target.checked })} /> Read each card aloud</label>
+            <label>Accent
               <NSelect value={opts.accent} onChange={(e) => setOpts({ accent: e.target.value as Accent })}><option value="en-GB">British</option><option value="en-US">American</option><option value="en-AU">Australian</option></NSelect>
-            </label>}
+            </label>
             <button type="button" className="btn link small" onClick={() => void ask('Start again with this set? Your known and still learning cards are cleared. Starred cards stay starred. You can’t undo this.', { ok: 'Start again', danger: true }).then((ok) => ok && study.reset(cards.map((c) => c.id)))}>Start again</button>
           </div>
         )}
@@ -253,10 +257,23 @@ export const writtenOut = (v: Verdict, typed: string): Attempt['out'] => (v === 
 export function StarButton({ on, onClick }: { on: boolean; onClick: () => void }) {
   return <button type="button" className={'st-star' + (on ? ' on' : '')} aria-pressed={on} aria-label={on ? 'Starred. Remove the star' : 'Star this card'} title={on ? 'Starred' : 'Star'} onClick={(e) => (e.stopPropagation(), onClick())}><UiIcon name="star" size={16} /></button>;
 }
+/** A question that is heard: its sound now, and why there is none. 'failed' offers it again, or to go on without it. */
+export function useHeard(s: Sides | null, accent: Accent) {
+  const { now, failed, press } = useSay({ tell: false }), at = useRef(0), [off, setOff] = useState(false);
+  const hear = async (rate = 1) => {
+    if (!s) return;
+    const n = ++at.current;
+    setOff(false);
+    if (s.frontAudio && (await playUrl(s.frontAudio, rate)) !== 'failed') return;
+    if (n === at.current && (await press(saysOn(s, 'front', accent), { rate })) === 'failed' && n === at.current) setOff(true);
+  };
+  useEffect(() => { at.current++; setOff(false); }, [s?.front, s?.frontAudio]);
+  return { hear, now: (off && failed ? 'failed' : now) as Heard };
+}
+export type Heard = Saying | 'failed';
 export function SayButton({ s, side, accent }: { s: Sides; side: 'front' | 'back'; accent: Accent }) {
-  const text = side === 'front' ? s.front : s.back, audio = side === 'front' ? s.frontAudio : s.backAudio;
-  if (!text && !audio) return null;
-  return <button type="button" className="st-say" aria-label="Listen" title="Listen" onClick={(e) => (e.stopPropagation(), play({ text, audio }, accent))}><Speaker /></button>;
+  if (!canHearSide(s, side)) return null;
+  return <SayPress className="st-say" aria-label="Listen" title="Listen" icon={16} own={side === 'front' ? s.frontAudio : s.backAudio} what={saysOn(s, side, accent)} onClick={(e) => e.stopPropagation()} />;
 }
 // The side learners see: its picture, its words with their marks, IPA when the side shows the
 // expression, and the example (with the gap when the expression is the answer).
@@ -312,7 +329,7 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   // The same as the two buttons under the card.
   useCardSwipe(place, !!c && !fly, { can: (way) => track || way < 0 || i > 0, done: (way) => (track ? sort(way > 0) : next(-way)), leaves: track }, `${c?.id} ${track}`);
   // Reading aloud: the front as it appears, and the back when it is turned over.
-  useEffect(() => { if (opts.audio && s) play({ text: flip ? s.back : s.front, audio: flip ? s.backAudio : s.frontAudio }, opts.accent); }, [i, flip]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (opts.audio && s) void readSide(s, flip ? 'back' : 'front', opts.accent); }, [i, flip]); // eslint-disable-line react-hooks/exhaustive-deps
   // Play on its own: the front, then the back, then the next card.
   useEffect(() => {
     if (!auto || !c) return;
@@ -468,7 +485,7 @@ function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
   const kind: 'choice' | 'written' = st === 0 && enoughForChoice ? 'choice' : 'written';
   const s = card ? promptOf(sidesOf(cfg, card), opts.ask) : null;
   const opt = useMemo(() => (card && kind === 'choice' ? choices(cfg, card, all, opts.ask) : []), [card?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (opts.audio && s && !fb) play({ text: s.front, audio: s.frontAudio }, opts.accent); }, [card?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (opts.audio && s && !fb) void readSide(s, 'front', opts.accent); }, [card?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const answerWith = (right: boolean, extra: { typed?: string; picked?: string; verdict?: Verdict }) => {
     if (!card) return;
     // A choice is answered with help (the answer is on screen); writing it is with help only after
@@ -533,7 +550,7 @@ function Write({ cfg, cards, study, opts, onClose }: AskProps) {
   const [turn, setTurn] = useState(0);
   const card = usable.find((c) => c.id === queue[0]);
   const s = card ? promptOf(sidesOf(cfg, card), ask) : null;
-  useEffect(() => { if (opts.audio && s && !fb) play({ text: s.front, audio: s.frontAudio }, opts.accent); }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (opts.audio && s && !fb) void readSide(s, 'front', opts.accent); }, [card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = usable.length - new Set(queue).size;
   const firstRight = Object.values(firstTry).filter(Boolean).length;
   const answerWith = (text: string) => {
@@ -763,16 +780,16 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
 function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
   const attempt = useAttempts(study, 'spell', 'front');
   // Learners hear the expression and write it. The other side is the hint. Each card is heard from its
-  // own recording, else a voice on this device; a card with neither is left out, and the screen says why.
-  const voice = useVoice();
-  const usable = useMemo(() => shuffle(cards.filter((c) => listenOf(targetFirst(cfg, sidesOf(cfg, c)), voice).how !== 'off')), [cards, voice]); // eslint-disable-line react-hooks/exhaustive-deps
+  // own recording, else the AI voice; a card with no words to write is left out, and the screen says why.
+  const usable = useMemo(() => shuffle(cards.filter((c) => listenOf(targetFirst(cfg, sidesOf(cfg, c))).how !== 'off')), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = cards.length - usable.length;
   const [i, setI] = useState(0);
   const [fb, setFb] = useState<{ verdict: Verdict; typed: string } | null>(null);
   const [got, setGot] = useState<Record<string, boolean>>({});
   const c = usable[i];
   const s = c ? targetFirst(cfg, sidesOf(cfg, c)) : null;
-  const say = (rate = 1) => s && play({ text: voice ? s.front : '', audio: s.frontAudio }, opts.accent, rate);
+  const heard = useHeard(s, opts.accent), say = heard.hear;
+  usePrepare(saidOn(cfg, usable.slice(i, i + 6), opts.accent));
   useEffect(() => { const t = window.setTimeout(() => say(), 250); return () => window.clearTimeout(t); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const answerWith = (text: string) => {
     if (!c || !s || fb) return;
@@ -784,13 +801,13 @@ function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
   const good = usable.filter((x) => got[x.id]), hard = usable.filter((x) => got[x.id] === false);
   return (
     <Full label="Spell" onClose={onClose} bar={<><Steps label="Words written" done={i} of={Math.max(1, usable.length)} />{c ? <StarButton on={!!study.progress[c.id]?.star} onClick={() => study.star(c.id)} /> : <span className="fl-ic" />}</>}>
-      {!usable.length ? <div className="ma-empty"><strong>Spell is off for this set</strong><span className="hint">{listening(cfg, cards, voice).why} Add a recording to the cards.</span></div>
+      {!usable.length ? <div className="ma-empty"><strong>Spell is off for this set</strong><span className="hint">{listening(cfg, cards).why}</span></div>
         : !c || !s ? <RoundEnd cfg={cfg} accent={opts.accent} title={hard.length ? 'You’ve spelt every word' : 'Every word spelt right'} line={hard.length ? `${good.length} of ${usable.length} right first time.` : undefined} good={good} hard={hard} names={['Right first time', 'To see again']} actions={<>
           <button type="button" className="btn" onClick={() => (setI(0), setGot({}), setFb(null))}>Spell them again</button>
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
-        : <QuestionCard key={i} kind="listen" s={s} answer={s.front} accent={opts.accent} fb={fb} onHear={say} onWrite={answerWith} onNext={() => (setFb(null), setI(i + 1))}>
-          <span className="fl-left">{i + 1} of {usable.length} {usable.length === 1 ? 'word' : 'words'}{left > 0 && i === 0 ? `. ${left === 1 ? '1 card has' : `${left} cards have`} no sound, so ${left === 1 ? 'it isn’t' : 'they aren’t'} asked here.` : ''}</span>
+        : <QuestionCard key={i} kind="listen" s={s} answer={s.front} accent={opts.accent} fb={fb} onHear={say} sound={heard.now} onSkip={() => setI(i + 1)} onWrite={answerWith} onNext={() => (setFb(null), setI(i + 1))}>
+          <span className="fl-left">{i + 1} of {usable.length} {usable.length === 1 ? 'word' : 'words'}{left > 0 && i === 0 ? `. ${left === 1 ? '1 card has' : `${left} cards have`} no words to write, so ${left === 1 ? 'that card isn’t' : 'those cards aren’t'} asked here.` : ''}</span>
         </QuestionCard>}
     </Full>
   );
@@ -816,7 +833,7 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
   const [shown, setShown] = useState(false);
   const c = cards.find((x) => x.id === queue[i]);
   const s = c ? promptOf(sidesOf(cfg, c), opts.ask) : null;
-  useEffect(() => { if (opts.audio && s) play({ text: shown ? s.back : s.front, audio: shown ? s.backAudio : s.frontAudio }, opts.accent); }, [i, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (opts.audio && s) void readSide(s, shown ? 'back' : 'front', opts.accent); }, [i, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const rate = (r: (typeof RATINGS)[number]['k']) => {
     if (!c) return;
     attempt(c.id, 'self', 'none', r);

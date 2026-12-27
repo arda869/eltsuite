@@ -15,7 +15,7 @@ let errors = [];
 const open = async (query, { plain = false, size = [900, 700], ctx, calm = false } = {}) => {
   const c = ctx ?? await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await c.newPage();
   p.setDefaultTimeout(WAIT); p.on('pageerror', (e) => errors.push(e.message)); if (ctx) await p.setViewportSize({ width: size[0], height: size[1] });
-  // The plainest drawing: these are journeys, not pictures. A browser here has no voice of its own.
+  // The plainest drawing: these are journeys, not pictures.
   await p.addInitScript((x) => { window.__miniQuality = 0; if (x) window.__miniPlain = true; const start = AudioBufferSourceNode.prototype.start; window.played = 0; AudioBufferSourceNode.prototype.start = function (...a) { if (Math.abs((this.buffer?.duration ?? 0) - 0.2) < 0.002) window.played++; return start.apply(this, a); }; }, plain);
   await p.goto(`${base}/test/minigames.html?${query}`); return p;
 };

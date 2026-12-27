@@ -11,7 +11,7 @@ import { MODES, studyOptions, WhoStudies, type ClassRecord, type Mode } from './
 import { extraFields, placeOf, type Part } from './places';
 import { reviewPlan } from './review';
 import type { SharedIn } from './SetPage';
-import { known, learning, listening, useVoice, type Progress } from './study';
+import { known, learning, listening, type Progress } from './study';
 import { CLASSES, useNote } from './suggest';
 import { isDoc } from './text';
 
@@ -52,7 +52,6 @@ function ThisCard({ set, cfg, card, put, putField, onPicture, onDelete, focusIpa
   const field = (p: Part) => cfg.fields.find((f) => f.id === id(p));
   const word = plainOf(val('word')), kind = plainOf(val('class')), ipa = plainOf(val('ipa'));
   const note = useNote(word);
-  const voice = useVoice();
   const pic = typeof val('pic') === 'string' ? (val('pic') as string) : '';
   const ipaBox = useRef<HTMLDivElement>(null);
   const first = useRef(focusIpa);
@@ -70,7 +69,7 @@ function ThisCard({ set, cfg, card, put, putField, onPicture, onDelete, focusIpa
         </span>
         {pic && field('pic') && <CreditLine card={card} f={field('pic')!} />}
       </Setting>
-      <Setting name="Sound" hint={val('audio') ? 'Your own recording' : voice ? 'A voice reads the word for you. You can use your own recording instead.' : 'Record the word, or upload a sound.'}>
+      <Setting name="Sound" hint={val('audio') ? 'Your own recording' : 'Our AI voice reads the word. You can use your own recording instead.'}>
         <MediaInput field={field('audio') ?? { id: 'audio', name: 'Recording', type: 'audio' }} v={val('audio')} onSave={(v) => put(card, 'audio', v)} none="" />
       </Setting>
       <Setting name="Pronunciation">
@@ -108,8 +107,7 @@ function Ipa({ value, word, onSave }: { value: string; word: string; onSave: (v:
 }
 
 function Practise({ set, cfg, cards, progress, starred, shared, records, classKnown, onPractise, onMode, onShare, onWall, owner }: { set: string; cfg: FlashConfig; cards: Card[]; progress: Progress; starred: number; shared: SharedIn[]; records: ClassRecord[]; classKnown: { known: number; learning: number; learners: number } | null; onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean }) {
-  const voice = useVoice();
-  const heard = listening(cfg, cards, voice);
+  const heard = listening(cfg, cards);
   let k = 0, l = 0;
   for (const c of cards) { const p = progress[c.id]; if (known(p)) k++; else if (learning(p)) l++; }
   const due = reviewPlan(cards, progress, { starred: studyOptions().starred }).due.length;
@@ -127,7 +125,7 @@ function Practise({ set, cfg, cards, progress, starred, shared, records, classKn
         <div className="fl-ways">
           {MODES.filter((m) => m.k !== 'review').map((m) => { const off = (m.k === 'match' && cards.length < 2) || (m.k === 'spell' && !heard.on); return <button key={m.k} type="button" className="fl-way" disabled={off} title={off && m.k === 'spell' ? heard.why : m.about} onClick={() => onMode(m.k)}><UiIcon name={m.icon} size={16} /> {m.label}</button>; })}
         </div>
-        {!heard.on && heard.why && <span className="fl-hint" role="note">Spell is off. {heard.why} Add recordings to the cards, or open the set on a device with an English voice.</span>}
+        {!heard.on && heard.why && <span className="fl-hint" role="note">Spell is off. {heard.why}</span>}
       </Setting>
       <Setting name="Your class" hint={shared.length ? undefined : 'Share the set and learners practise a copy of it. You see how well they know each word.'}>
         {shared.map((s) => <Link key={s.itemId} className="fl-cls" to={`/class/${s.classId}/lesson/${s.itemId}`}><b>{s.className}</b><span>{s.due ? `Due ${new Date(s.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}` : 'No due date'}</span><span className="fl-cls-r">See the results{((n) => (n && shared.length > 1 ? `. ${n === 1 ? '1 learner has' : `${n} learners have`} practised.` : ''))(records.filter((r) => r.itemId === s.itemId).length)}</span></Link>)}

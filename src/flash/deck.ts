@@ -121,7 +121,7 @@ export const INLINE: InlineKind[] = [
   { key: 'flash-write', label: 'Write the word', hint: 'See the meaning and write the word', use: one('write'),
     about: 'Learners see the meaning and write the word. Wrong answers come back until each one is right.' },
   { key: 'flash-spell', label: 'Listen and write', hint: 'Hear the word and write it', use: one('spell'),
-    about: 'Learners hear each word, from its recording or a voice on their device, and write it.' },
+    about: 'Learners hear each word, from its recording or our AI voice, and write it.' },
   { key: 'flash-test', label: 'Flashcards test', hint: 'A short test on the cards', use: one('test'),
     about: 'A short test with choice, true or false and written questions. Learners see their score at the end.' },
   { key: 'flash-race', label: 'Flashcards race', hint: 'Teams race in Teach live, with questions on phones', use: { ways: ['flashcards', 'match'], who: 'class', ask: 'back', race: true },

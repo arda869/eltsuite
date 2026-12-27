@@ -185,37 +185,31 @@ test('every way of writing a card’s word counts the words that fill its gap', 
 
 // ------------------------------------------------------------------ listening
 
-test('listening uses the recording, else a voice, else it is off with a reason', () => {
+test('listening uses the recording, else the AI voice, else it is off with a reason', () => {
   const rec = F.sidesOf(OLDER, card({ word: 'put off', audio: 'https://example.org/put-off.mp3' }));
-  assert.equal(F.listenOf(rec, false).how, 'recording');
-  const plain = F.sidesOf(OLDER, card({ word: 'put off' }));
-  assert.equal(F.listenOf(plain, true).how, 'voice');
-  const off = F.listenOf(plain, false);
+  assert.equal(F.listenOf(rec).how, 'recording');
+  assert.equal(F.listenOf(F.sidesOf(OLDER, card({ word: 'put off' }))).how, 'voice');
+  const off = F.listenOf(F.sidesOf(OLDER, card({ meaning: 'postpone' })));
   assert.equal(off.how, 'off');
-  assert.match(off.why, /no recording/);
-  assert.match(off.why, /no English voice/);
-  const set = F.listening(OLDER, [card({ word: 'a' }), { ...card({ word: 'b', audio: 'https://example.org/b.mp3' }), id: 'c2' }], false);
-  assert.deepEqual([set.on, set.recorded, set.why], [1, 1, undefined]);
-  const none = F.listening(OLDER, [card({ word: 'a' })], false);
-  assert.equal(none.on, 0);
-  assert.match(none.why, /No card has a recording yet/);
+  assert.match(off.why, /no words to write/);
+  const set = F.listening(OLDER, [card({ word: 'a' }), { ...card({ word: 'b', audio: 'https://example.org/b.mp3' }), id: 'c2' }]);
+  assert.deepEqual([set.on, set.recorded, set.why], [2, 1, undefined]);
+  assert.match(F.listening(OLDER, []).why, /no cards yet/);
 });
 
 // ------------------------------------------------------------------ the preview after copying
 
 test('the preview shows the exact prompt, sound and answer for each way', () => {
-  const write = F.previewOf(OLDER, putOff, 'write', 'back', false);
+  const write = F.previewOf(OLDER, putOff, 'write', 'back');
   assert.equal(write.prompt, 'postpone');
   assert.equal(write.cue.text, 'We had to ________ the trip.');
   assert.equal(write.answer, 'put off');
   assert.equal(write.ipa, undefined, 'no IPA hint in the prompt');
-  const spell = F.previewOf(OLDER, putOff, 'spell', 'back', true);
+  const spell = F.previewOf(OLDER, putOff, 'spell', 'back');
   assert.deepEqual([spell.hear.how, spell.hear.text, spell.answer], ['voice', 'put off', 'put off']);
-  const spellOff = F.previewOf(OLDER, putOff, 'spell', 'back', false);
-  assert.match(spellOff.skipped, /no recording/);
-  const alts = F.previewOf(OLDER, { ...putOff, alts: { word: ['postpone'] } }, 'write', 'back', true);
+  const alts = F.previewOf(OLDER, { ...putOff, alts: { word: ['postpone'] } }, 'write', 'back');
   assert.deepEqual(alts.also, ['postpone']);
-  const flip = F.previewOf(OLDER, putOff, 'flashcards', 'back', true);
+  const flip = F.previewOf(OLDER, putOff, 'flashcards', 'back');
   assert.deepEqual([flip.prompt, flip.answer, flip.ipa], ['put off', 'postpone', 'ˌpʊt ˈɒf']);
 });
 

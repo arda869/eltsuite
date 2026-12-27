@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
-import { sameWords } from './pack';
+import { NO_SOUND, sameWords } from './pack';
 
 // A learner's answer to a choice, a matching, a sorting and so on is saved as a place in a list: “2” is the third
 // option. The saved list therefore never closes up or changes places once it is there. When a teacher takes an
@@ -235,7 +235,7 @@ function turn(how: How | undefined, k: Kept, r: any, to: 'shown' | 'stored'): an
     case 'map':
     case 'each': {
       if (!Array.isArray(r)) return r;
-      const pick = how === 'map' ? (v: unknown) => col(v) : (v: unknown, i: number) => (to === 'shown' ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v));
+      const pick = how === 'map' ? (v: unknown) => col(v) : (v: unknown, i: number) => (v === NO_SOUND ? NO_SOUND : to === 'shown' ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v));
       return to === 'shown' ? inOrder(k.rows, r).map((v, i) => pick(v, i)) : spread(k.rows, r.map((v, i) => pick(v, i)), -1);
     }
     case 'order': {

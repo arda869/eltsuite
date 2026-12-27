@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import type { Card, FlashConfig } from '../lib/flash';
 import { CueLine, IpaLine, Words } from './CardText';
-import { Letters, Options, SayButton, Speaker } from './Modes';
+import '../components/say-button.css';
+import { Letters, Options, SayButton, Speaker, type Heard } from './Modes';
 import { GAP } from './sides';
 import { promptOf, sidesOf, targetFirst, type Accent, type Sides, type Verdict } from './study';
 
@@ -18,14 +19,16 @@ const gapOf = (s: Sides, kind: QuestionKind) => (kind === 'gap' || kind === 'wri
 export const askedIn = (s: Sides): QuestionKind => (s.frontCue?.gap && s.frontCue.text.includes(GAP) ? 'gap' : 'write');
 
 // s: for listening, the word is at the front; for the others, the side asked about is.
-export function QuestionCard({ kind, s, answer, options = [], accent, label, fb, onHear, onPick, onWrite, onNext, onOverride, children }: {
+export function QuestionCard({ kind, s, answer, options = [], accent, label, fb, onHear, sound = '', onSkip, onPick, onWrite, onNext, onOverride, children }: {
   kind: QuestionKind; s: Sides; answer: string; options?: string[]; accent: Accent; label?: string; fb: Answered | null;
-  onHear?: (rate?: number) => void; onPick?: (o: string) => void; onWrite?: (text: string) => void; onNext: () => void; onOverride?: () => void; children?: ReactNode;
+  onHear?: (rate?: number) => void; /** What is heard, and what going on without it does. */ sound?: Heard; onSkip?: () => void; onPick?: (o: string) => void; onWrite?: (text: string) => void; onNext: () => void; onOverride?: () => void; children?: ReactNode;
 }) {
   const [typed, setTyped] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const go = useRef<HTMLButtonElement>(null);
   const writing = kind !== 'choose';
+  // Nobody is marked on a word they couldn't hear.
+  const silent = kind === 'listen' && sound === 'failed' && !fb;
   useEffect(() => { if (writing) input.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (fb) go.current?.focus({ preventScroll: true }); }, [fb]);
   // Heard and finished in a sentence, when the example has a gap: more to go on than the word alone.
@@ -39,12 +42,12 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
   const head = kind === 'listen' && gapped ? 'Listen, then finish the sentence' : label ?? LABEL[kind];
   const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || right : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : head === LABEL.listen ? LABEL.write : head} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
   return (
-    <form className={'fl-q k-' + kind} onSubmit={(e) => { e.preventDefault(); if (fb) onNext(); else if (writing) onWrite?.(typed); }}>
+    <form className={'fl-q k-' + kind} onSubmit={(e) => { e.preventDefault(); if (fb) onNext(); else if (writing && !silent) onWrite?.(typed); }}>
       <h2 className="fl-q-k">{head}</h2>
       <div className={'fl-card' + (pic ? ' has-pic' : '')}>
         {pic && <img className="fl-card-pic" src={pic} alt="" />}
         <div className="fl-card-b">
-          {kind === 'listen' && <span className="fl-hear"><button type="button" className="fl-big-say" aria-label="Listen again" onClick={() => onHear?.()}><Speaker size={26} /></button><button type="button" className="btn small-btn" onClick={() => onHear?.(0.6)}>Slower</button></span>}
+          {kind === 'listen' && <span className="fl-hear"><button type="button" className="fl-big-say" aria-label="Listen again" aria-busy={sound === 'getting' || undefined} onClick={() => onHear?.()}>{sound === 'getting' ? <span className="say-wait" style={{ width: 26, height: 26 }} aria-hidden="true" /> : <Speaker size={26} />}</button><button type="button" className="btn small-btn" onClick={() => onHear?.(0.6)}>Slower</button></span>}
           {kind === 'choose' && <span className="fl-ask">{s.front ? <Words t={s.front} doc={s.frontDoc} /> : null}<SayButton s={s} side="front" accent={accent} /></span>}
           {kind === 'choose' && s.frontIpa && <IpaLine ipa={s.frontIpa} />}
           {kind === 'choose' && s.frontCue && <CueLine cue={s.frontCue} />}
@@ -60,6 +63,10 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
         {fb ? <>
           {fb.verdict !== 'right' && fb.typed && onOverride && <button type="button" className="btn" onClick={onOverride}>I was right</button>}
           <button ref={go} type="submit" className="btn primary fl-main">Continue</button>
+        </> : silent ? <>
+          <span className="fl-said" role="status">We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.</span>
+          <button type="button" className="btn" onClick={onSkip}>Skip the word</button>
+          <button type="button" className="btn primary fl-main" onClick={() => onHear?.()}>Try again</button>
         </> : writing ? <>
           <button type="button" className="btn" onClick={() => onWrite?.('')}>Show me</button>
           <button type="submit" className="btn primary fl-main" disabled={!typed.trim()}>Check</button>

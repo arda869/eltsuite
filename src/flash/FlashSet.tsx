@@ -41,7 +41,9 @@ import { RaceWhere } from './RaceWhere';
 import { PractiseSession, sessionReady } from './Session';
 import { AddToLesson } from '../tools/AddToLesson';
 
-import { known, learning, play, sidesOf, strengthOf, targetFirst, useProgress, type Accent } from './study';
+import { playUrl, usePrepare, WRITING } from '../lib/aiVoice';
+import { sayOrTell } from '../lib/useSay';
+import { known, learning, saidOn, saysOn, sidesOf, strengthOf, targetFirst, useProgress, type Accent } from './study';
 import { CLASSES, noteFor, type Note } from './suggest';
 import './flash-app.css';
 
@@ -79,6 +81,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
+  // Each word is made while the teacher writes, so it is there for them and for every learner.
+  usePrepare(canEdit ? saidOn(cfg, cards ?? [], studyOptions().accent) : [], { wait: WRITING });
   const shared = useSharedIn(d.id);
   useNoteShared(d, shared, d.owner === auth.currentUser?.uid);
   const study = useProgress(d.id);
@@ -162,7 +166,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     await act(async () => { await putCard(d.id, { ...card, id, order: card.order + 0.5 }); await reorder(d.id, ids); }, () => removeCard(d.id, id));
     setSel(id);
   };
-  const say = (card: Card) => { const s = targetFirst(now.current.cfg, sidesOf(now.current.cfg, card)); play({ text: s.front, audio: s.frontAudio }, studyOptions().accent); };
+  const say = (card: Card) => { const s = targetFirst(now.current.cfg, sidesOf(now.current.cfg, card)); void (async () => { if (!s.frontAudio || (await playUrl(s.frontAudio)) === 'failed') await sayOrTell(saysOn(s, 'front', studyOptions().accent)); })(); };
   const actions: ListActions = {
     choose: (id, at) => {
       if (id === 'new') { setSel(null); if (at) point('new', 'word'); return; }

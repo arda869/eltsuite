@@ -1,3 +1,6 @@
+import { SayButton } from '../components/SayButton';
+import { usePrepare } from '../lib/aiVoice';
+import { defSays } from '../lib/sayWhat';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -306,17 +309,9 @@ export function DefField({ f, data, setData, word }: { f: FieldDef; data: DefDat
 // What learners see when they hover or tap a defined word.
 export function DefCard({ word, d, space }: { word: string; d: DefData; space?:string }) {
   const mine = useMyLangs();
-  const speak = () => {
-    try {
-      const u = new SpeechSynthesisUtterance(word);
-      u.lang = 'en-GB';
-      u.rate = 0.9;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch {
-      /* speech not available */
-    }
-  };
+  const says = defSays(word, d);
+  // The card is open, so the word may be pressed next.
+  usePrepare([says]);
   const row = (label: string, v?: string) =>
     v ? (
       <span className="dc-row">
@@ -330,14 +325,7 @@ export function DefCard({ word, d, space }: { word: string; d: DefData; space?:s
     <span className="dc">
       <span className="dc-head">
         <span className="dc-word">{word}</span>
-        {typeof window !== 'undefined' && 'speechSynthesis' in window && (
-          <button type="button" className="dc-say" onClick={speak} aria-label={`Hear “${word}”`} title="Listen">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 9v6h4l5 4V5L8 9H4z" />
-              <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-            </svg>
-          </button>
-        )}
+        <SayButton className="dc-say" what={says} aria-label={`Hear “${word}”`} title="Listen" />
         {d.cefr && <span className="dc-cefr">{d.cefr}</span>}
       </span>
       {(d.ipa || d.stress || d.pos) && (

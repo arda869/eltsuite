@@ -526,6 +526,13 @@ export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
 
 const arr = (r: unknown) => (Array.isArray(r) ? (r as number[]) : []);
 
+// A sound that couldn't be had, and that the learner went on without: it isn't marked, right or wrong. A dictation is
+// answered with `{ noSound: true }`, a row of the listening pairs with NO_SOUND in place of the word chosen.
+export const NO_SOUND = -2;
+export const unheard = (r: unknown): r is { noSound: true } => !!r && typeof r === 'object' && (r as Data).noSound === true;
+/** Everything in it was skipped for want of a sound: nothing is left for anybody to mark. */
+export const allUnheard = (r: unknown) => unheard(r) || (Array.isArray(r) && r.length > 0 && r.every((x) => x === NO_SOUND));
+
 export function scorePack(e: PackKey, r: any): { got: number; max: number } {
   const k = e.k;
   switch (e.t) {
@@ -566,13 +573,13 @@ export function scorePack(e: PackKey, r: any): { got: number; max: number } {
     case 'speaking':
       return { got: 0, max: 0 };
     case 'dictation': {
-      if (!String(k.sentence ?? '').trim()) return { got: 0, max: 0 };
+      if (!String(k.sentence ?? '').trim() || unheard(r)) return { got: 0, max: 0 };
       const d = diffWords(k.sentence ?? '', typeof r === 'string' ? r : '');
       return { got: d.got, max: d.max };
     }
     case 'pairs': {
       const a = arr(r);
-      return { got: (k.map ?? []).filter((m: number, i: number) => a[i] === m && m >= 0).length, max: (k.map ?? []).filter((m: number) => m >= 0).length };
+      return { got: (k.map ?? []).filter((m: number, i: number) => a[i] === m && m >= 0).length, max: (k.map ?? []).filter((m: number, i: number) => m >= 0 && a[i] !== NO_SOUND).length };
     }
     case 'crossword': {
       // r: letters per cell, keyed "row,col"
@@ -607,6 +614,7 @@ export function packAnswered(t: PackKind, r: any) {
   if (r === undefined || r === null) return false;
   if (t === 'fix') return arr(r.pick).length > 0;
   if (t === 'odd') return typeof r.pick === 'number';
+  if (t === 'dictation' && unheard(r)) return true;
   if (t === 'transform' || t === 'dictation') return !!String(r).trim();
   if (t === 'crossword') return r && typeof r === 'object' && Object.values(r).some((v) => String(v ?? '').trim());
   if (t === 'wordsearch' || t === 'snake') return Array.isArray(r) && r.length > 0;
@@ -628,9 +636,9 @@ export function packLabel(t: PackKind, p: Data, r: any): string {
     case 'sentences':
       return arr(r).map((i) => i + 1).join('-');
     case 'dictation':
-      return String(r).slice(0, 60);
+      return unheard(r) ? 'No sound' : String(r).slice(0, 60);
     case 'pairs':
-      return arr(r).map((i, k) => p.items?.[k]?.options?.[i] ?? '?').join(', ');
+      return arr(r).map((i, k) => (i === NO_SOUND ? 'no sound' : p.items?.[k]?.options?.[i] ?? '?')).join(', ');
     case 'crossword':
       return `${Object.values(r ?? {}).filter((v) => String(v ?? '').trim()).length} letters`;
     case 'wordsearch':
