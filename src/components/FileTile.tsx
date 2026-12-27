@@ -19,7 +19,7 @@ const HOW = 'file-how';
 /** Said once on the page; every tile points to it. */
 export const PickHow = () => <span id={HOW} hidden>Press Enter to open, or Space to choose.</span>;
 
-const canHover = () => !window.matchMedia('(hover: none)').matches;
+export const canHover = () => !window.matchMedia('(hover: none)').matches;
 const MoreButton = ({ name, menu }: { name: string; menu: () => MenuItem[] }) => (
   <button type="button" className="ftile-more" aria-label={`More for ${name}`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu())}>
     <UiIcon name="more" size={18} />

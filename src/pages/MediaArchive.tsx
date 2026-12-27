@@ -30,7 +30,7 @@ import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
 import { TopBar, initials } from '../components/TopBar';
-import { usePicks } from '../lib/filePicks';
+import { carry, usePicks } from '../lib/filePicks';
 import { BarButton, FileTile, FolderTile, PickBox, PickHow, SelectionBar } from '../components/FileTile';
 import { setStar, useStars } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
@@ -665,11 +665,8 @@ export function MediaArchive() {
       const ids = sel.has(key) ? [...movable.map((x) => x.key), ...freeFolders.map((f) => 'f:' + f)] : [key];
       e.dataTransfer.setData(MOVE, JSON.stringify(ids));
       e.dataTransfer.effectAllowed = 'move';
-      // What is carried: the first one's name and how many, whatever the browser would have drawn.
-      const tag = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'drag-files' }));
-      tag.appendChild(Object.assign(document.createElement('span'), { textContent: ids.length > 1 ? nItems(ids.length) : key.startsWith('f:') ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '' }));
-      e.dataTransfer.setDragImage(tag, -12, 8);
-      window.setTimeout(() => { tag.remove(); setDragging(new Set(ids)); });
+      carry(e, ids.length > 1 ? nItems(ids.length) : key.startsWith('f:') ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '');
+      window.setTimeout(() => setDragging(new Set(ids)));
     },
     onDragEnd: () => { setDragging(new Set()); setDropOn(null); },
   });
