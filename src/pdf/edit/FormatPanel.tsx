@@ -32,9 +32,9 @@ export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onT
       ) : te.block && te.draft ? <Paragraph te={te} sees={sees} /> : te.picture && cur ? <PictureControls te={te} sees={sees} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
         : here.kind === 'scan' && (!here.read || !here.blocks.length || (here.conf ?? 100) < POOR) ? (
           <div className="pte-say" role="status">
-            {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change its words.'}</p>
+            {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change the words.'}</p>
               : !here.blocks.length ? <p>We didn’t find any words on this page. To write something, put a text box on top.</p>
-              : <p>We couldn’t read this page well. It may be faint, crooked, on its side, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type it again, or put a text box on top.</p>}
+              : <p>We couldn’t read this page well. The page may be faint, crooked, on its side, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type the line again, or put a text box on top.</p>}
             {onClean && (here.conf ?? 100) < POOR && <p>Clean up a scan makes a grey or crooked page clear.</p>}
             <span className="pte-row">{onReadText && !here.read && !reading && <button type="button" className="btn small-btn primary" onClick={onReadText}>Read the text</button>}{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>
@@ -42,7 +42,7 @@ export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onT
         : here.kind === 'scan' ? (
           <div className="pte-say">
             <p className="pte-lead">Click any line on this scanned page and type.</p>
-            <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like theirs. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
+            <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like the old one. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
           </div>
         ) : <p className="pte-lead">Click any words on the page and type. If the words get too long for their place, we make the letters a little smaller.</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
@@ -78,11 +78,11 @@ function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
     <>
       {(clash || none.length > 0) && (
         <div className="pte-warn" role="status">
-          <p>{none.length ? `None of our fonts has ${none.slice(0, 4).map((c) => `“${c}”`).join(', ')}. Take it out, and the rest is saved.` : CLASH[clash!]}</p>
-          {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make it fit</button>}
+          <p>{none.length ? `None of our fonts has ${none.slice(0, 4).map((c) => `“${c}”`).join(', ')}. Delete that part, and the rest is saved.` : CLASH[clash!]}</p>
+          {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make the text fit</button>}
         </div>
       )}
-      {sees && b.scan && seen && <><h3>On the page</h3><img className="pte-seen" src={seen} alt={`The scanned line: ${wasOf(b.scan)}`} />{b.scan.unsure && !b.scanEdit && <p className="hint">We may have read this line wrongly. Check it against the scan.</p>}</>}
+      {sees && b.scan && seen && <><h3>On the page</h3><img className="pte-seen" src={seen} alt={`The scanned line: ${wasOf(b.scan)}`} />{b.scan.unsure && !b.scanEdit && <p className="hint">We may have read this line wrongly. Check the line against the scan.</p>}</>}
       <h3>{b.scan ? 'This line' : 'This paragraph'}</h3>
       <select aria-label="Font" value={r.font ?? ''} onChange={(e) => te.dress({ f: e.target.value || undefined })}>
         <option value="">{b.scan ? 'Like the scan' : 'The page’s own font'}</option>
@@ -97,7 +97,7 @@ function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
           <div className="pte-changed">
             {changes.slice(0, 5).map((c, i) => <p key={i}>{c.old && <del>{c.old}</del>} {c.now && <ins>{c.now}</ins>}</p>)}
             {changes.length > 5 && <p className="hint">and {changes.length - 5} more</p>}
-            <button type="button" className="btn small-btn" onClick={te.putBack}><Ic d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" size={14} /> {changes.length ? 'Put the old words back' : 'Put it back as it was'}</button>
+            <button type="button" className="btn small-btn" onClick={te.putBack}><Ic d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" size={14} /> {changes.length ? 'Put the old words back' : 'Put the text back as it was'}</button>
           </div>
         </>
       )}
@@ -111,12 +111,12 @@ function PictureControls({ te, sees }: { te: TextEditing; sees: boolean }) {
   return (
     <>
       <h3>This picture</h3>
-      <p className="pte-lead">Drag it to move it. Drag a corner to make it bigger or smaller.</p>
+      <p className="pte-lead">Drag the picture to another place. Drag a corner to make the picture bigger or smaller.</p>
       <div className="pte-row">
         <button type="button" className="btn small-btn" onClick={() => pick.current?.click()}>Replace</button>
         <button type="button" className="btn small-btn" onClick={() => te.dropPicture(p, page)}>Delete</button>
       </div>
-      {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Put it back as it was</button>}
+      {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Put the picture back as it was</button>}
       <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Choose a picture" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void te.replacePicture(p, page, f); }} />
     </>
   );

@@ -33,14 +33,14 @@ export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code
           <div className="qrw-f">
             {from === 'link' ? <>
               <label className="field"><span>Link</span><input className="input" type="url" inputMode="url" value={link} placeholder="https://" onChange={(e) => setLink(e.target.value)} />{link.trim() && !web && <small role="status">That doesn’t look like a web address yet.</small>}</label>
-              <div className="field"><span>What is it?</span><span className="seg" role="radiogroup" aria-label="What is it?">{([[false, 'Something to listen to'], [true, 'Something to watch']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
+              <div className="field"><span>What does the code open?</span><span className="seg" role="radiogroup" aria-label="What does the code open?">{([[false, 'Something to listen to'], [true, 'Something to watch']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
             </> : <>
               <p className="qrw-file"><b>{item!.name}</b><button type="button" className="btn small-btn" onClick={() => setItem(null)}>Choose another</button></p>
-              <label className="field"><span>Keep it with</span><select className="input" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Choose a class</option>{open.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play the recording, without signing in. If you delete the class, the code stops working.'}</small></label>
+              <label className="field"><span>Keep the sound or video with</span><select className="input" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Choose a class</option>{open.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play the recording, without signing in. If you delete the class, the code stops working.'}</small></label>
             </>}
             <label className="field"><span>Title</span><input className="input" value={title} maxLength={80} placeholder="Listening 1" onChange={(e) => setTitle(e.target.value)} /></label>
           </div>
-          <div className="qrw-see" aria-label="How it looks" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
+          <div className="qrw-see" aria-label="How the code looks" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
         </div>
       )}
     </AddWindow>

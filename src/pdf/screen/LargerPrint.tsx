@@ -30,7 +30,7 @@ export function LargerPanel({ s, title, onClose }: { s: LargerState; title: stri
         : <p className="hint">Every page is printed as it is, on a sheet twice the size. Your printer needs A3 paper.</p>}
       <Switch label="Clearer font" hint="Atkinson Hyperlegible, where the words can be edited" on={s.clear} set={s.setClear} />
       {o && !s.busy && s.clear && o.left > 0 && <p className="hint" role="status">{o.left === 1 ? 'One piece of text keeps' : `${o.left} pieces of text keep`} the page’s own font, because the clearer one doesn’t fit there or hasn’t got the letters.</p>}
-      {o && !s.busy && o.poor.length > 0 && <p className="pte-warn" role="status">{list(o.poor)} can’t be made larger well{s.paper === 'a4' ? ' on A4: some of it is one wide or tall piece. Try A3, or a smaller step.' : ', because it is a large page already.'}</p>}
+      {o && !s.busy && o.poor.length > 0 && <p className="pte-warn" role="status">{list(o.poor)} can’t be made larger well{s.paper === 'a4' ? ' on A4: part of the page is one wide or tall piece. Try A3, or a smaller step.' : ', because the page is large already.'}</p>}
     </Panel>
   );
 }

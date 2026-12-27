@@ -181,7 +181,7 @@ export async function scanEdges(s, base) {
   await editTool(p).click();
   await p.locator('.pte-panel').getByText('We couldn’t read this page well.').waitFor({ timeout: 90000 });
   await p.locator('.pte-block').last().click();
-  await p.getByRole('alertdialog').getByText('These words are on a photo or a pattern, so covering them would show.').waitFor({ timeout: 20000 });
+  await p.getByRole('alertdialog').getByText('These words are on a photo or a pattern, so covering the words would show.').waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: 'Got it' }).click();
   return known(s);
 }

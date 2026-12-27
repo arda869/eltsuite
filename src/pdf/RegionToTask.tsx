@@ -165,14 +165,14 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
           <figure className="rtt-pic">{preview ? <img src={preview.url} alt="The part of the page" /> : <span className="hint">One moment…</span>}</figure>
           {done ? (
             <div className="rtt-form">
-              <p className="rtt-done">{gapCount && withText ? 'It’s at the end of the lesson, with its gaps and their answers.' : 'It’s at the end of the lesson. Add questions to it there, for example gaps in the text.'}</p>
+              <p className="rtt-done">{gapCount && withText ? 'The task is at the end of the lesson, with the gaps and the answers.' : 'The task is at the end of the lesson. Add questions to the task there, for example gaps in the text.'}</p>
             </div>
           ) : (
             <div className="rtt-form">
               <label className="field"><span>Task title</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
               <LessonChoice c={choice} />
-              {exercise && <label className="rtt-check"><input type="checkbox" checked={withPic} onChange={(e) => setWithPic(e.target.checked)} disabled={withPic && !withText} /><span>A picture of it, as it looks on the page</span></label>}
-              {!!(words ?? preview?.text)?.length && <label className="rtt-check"><input type="checkbox" checked={withText} disabled={withText && !withPic} onChange={(e) => setWithText(e.target.checked)} /><span>{exercise ? <>Its words{gapCount > 0 && <> and {gapCount} {gapCount === 1 ? 'gap' : 'gaps'}</>} <small>{gapCount ? 'The answers go in the lesson’s key' : 'To edit or make into gaps'}</small></> : <>Put its words under the picture, to edit or make into gaps <small>{preview!.text.length} {preview!.text.length === 1 ? 'line' : 'lines'} found</small></>}</span></label>}
+              {exercise && <label className="rtt-check"><input type="checkbox" checked={withPic} onChange={(e) => setWithPic(e.target.checked)} disabled={withPic && !withText} /><span>A picture, as the part looks on the page</span></label>}
+              {!!(words ?? preview?.text)?.length && <label className="rtt-check"><input type="checkbox" checked={withText} disabled={withText && !withPic} onChange={(e) => setWithText(e.target.checked)} /><span>{exercise ? <>The words{gapCount > 0 && <> and {gapCount} {gapCount === 1 ? 'gap' : 'gaps'}</>} <small>{gapCount ? 'The answers go in the lesson’s key' : 'To edit or make into gaps'}</small></> : <>Put the words under the picture, to edit or make into gaps <small>{preview!.text.length} {preview!.text.length === 1 ? 'line' : 'lines'} found</small></>}</span></label>}
               {(error || choice.error) && <p className="error" role="alert">{error || choice.error}</p>}
             </div>
           )}

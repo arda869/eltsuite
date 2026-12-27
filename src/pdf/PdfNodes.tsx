@@ -453,13 +453,13 @@ const Ic = ({ d }: { d: string }) => (
 );
 // Edit text (the PDF’s own words) is only in the PDF app: in a lesson, a PDF is a copy.
 export const TOOLS: { k: PdfTool; label: string; key?: ShortcutId; tip: string; icon: string; hint: string }[] = [
-  { k: 'select', label: 'Select', key: 'pdfSelect', tip: 'Select: write in boxes, move them by their handle', icon: 'M5 3l13 8-6 1.5L9 19z', hint: '' },
-  { k: 'text', label: 'Text', key: 'pdfText', tip: 'Text box: then click on the page where it goes', icon: 'M5 6V4h14v2M12 4v16M9 20h6', hint: 'Click on the page where the text box goes.' },
+  { k: 'select', label: 'Select', key: 'pdfSelect', tip: 'Select: write in boxes, or move a box by its handle', icon: 'M5 3l13 8-6 1.5L9 19z', hint: '' },
+  { k: 'text', label: 'Text', key: 'pdfText', tip: 'Text box: then click on the page where the box goes', icon: 'M5 6V4h14v2M12 4v16M9 20h6', hint: 'Click on the page where the text box goes.' },
   { k: 'edit', label: 'Edit text', tip: 'Edit text: change the words of the PDF itself', icon: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3M12 20h8', hint: '' },
   { k: 'mark', label: 'Highlight', key: 'pdfHighlight', tip: 'Highlight: then drag across the words', icon: 'M4 20h16M7 16l2-6 7-7 3 3-7 7-6 2zM13 6l3 3', hint: 'Drag across the words you want to highlight.' },
   { k: 'draw', label: 'Draw', key: 'pdfDraw', tip: 'Draw freely on the page', icon: 'M4 20c3-1 4-4 6-7s4-7 7-8c2-1 3 1 2 3-2 4-8 6-11 9-1.5 1.5-2 3-4 3z', hint: 'Draw on the page with the mouse, a pen or your finger.' },
   { k: 'shape', label: 'Shapes', tip: 'Shapes and stamps: arrows, lines, boxes, circles, ticks, crosses and Learner A or B', icon: 'M3.5 13.5h7v7h-7zM17 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM13.5 20.5l7-7', hint: 'Drag on the page for a line, arrow, box or circle. Click once for a tick, cross or Learner sign.' },
-  { k: 'erase', label: 'Eraser', key: 'pdfErase', tip: 'Eraser: click a drawn line to remove it', icon: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 19H8.5z', hint: 'Click a line you drew to rub it out.' },
+  { k: 'erase', label: 'Eraser', key: 'pdfErase', tip: 'Eraser: click a drawn line to remove the line', icon: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 19H8.5z', hint: 'Click a line you drew to rub the line out.' },
 ];
 export const toolHint = (e: Editor) => {
   const s = pdfStore(e);
@@ -481,14 +481,14 @@ export function ToolButtons({ editor, options = true, labels = true, words = fal
         </button>
       ))}
       {QUESTIONS.length > 0 && (
-        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: Q_ICON[q.key] ?? 'quiz', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
+        <button type="button" className={'pdf-tb q' + (store.pending && store.pending.key !== 'media' ? ' on' : '')} aria-haspopup="menu" aria-label={store.pending ? store.pending.label : 'Question'} data-tip="A question on the page: choose one, then click where the question goes" onMouseDown={(e) => e.preventDefault()} onClick={(e) => openMenuAt(e.currentTarget, QUESTIONS.map((q) => ({ label: q.label, icon: Q_ICON[q.key] ?? 'quiz', onClick: () => setPdfTool(editor, 'text', undefined, q) })))}>
           <Ic d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" />
           {labels && store.pending && store.pending.key !== 'media' && <span className="pdf-tb-l">{store.pending.label}</span>}
           <Chevron className="pdf-tb-caret" size={10} />
         </button>
       )}
       {!!editor.schema.nodes.media && (
-        <button type="button" className={'pdf-tb' + (store.pending?.key === 'media' ? ' on' : '')} aria-label="Recording" data-tip="A recording or video on the page: then click where it goes" onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'text', undefined, RECORDING)}>
+        <button type="button" className={'pdf-tb' + (store.pending?.key === 'media' ? ' on' : '')} aria-label="Recording" data-tip="A recording or video on the page: then click where the recording or video goes" onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'text', undefined, RECORDING)}>
           <Ic d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
 
         </button>
@@ -578,7 +578,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
             ))}
           </span>
           {!a.h && <span className="pdf-bar-sep" />}
-          <button type="button" hidden={!!a.h} className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show it to everyone' : 'Make it part of the answer key: only teachers see it'}>
+          <button type="button" hidden={!!a.h} className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show the box to everyone' : 'Make the box part of the answer key: only teachers see the box'}>
             Answer key
           </button>
           <button type="button" className="pdf-x" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Delete the box" data-tip="Delete the box">

@@ -85,3 +85,7 @@ html[data-phone] .gv-tools button.one { flex: 0 1 44px; width: auto; }
 html[data-phone] .gv-tools button.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: none; }
 html[data-phone] .gv-in { flex: none; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; }
 html[data-phone] .gv-more { gap: 8px 16px; padding: 4px 8px 8px; border: 0; }
+html[data-phone] .gv-pill { box-sizing: border-box; flex-wrap: wrap; justify-content: center; width: max-content; padding: 8px 12px 12px; bottom: 8px; }
+html[data-phone] .gv-pill > span { flex: 1 1 100%; text-align: center; }
+html[data-phone] .gv-pill button { height: 44px; }
+html[data-phone] .gv-over { z-index: 14; border-radius: 0; } html[data-phone] .gv-over .pdf-block { margin-bottom: 120px; }

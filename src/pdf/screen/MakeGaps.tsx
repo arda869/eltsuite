@@ -99,7 +99,7 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
     }
   }, [list, active]); // eslint-disable-line react-hooks/exhaustive-deps
   // What the teacher should look at: paragraphs that no longer fit, also after a reload.
-  const notes = list.flatMap((e) => e.blocks.filter((b) => b.gaps.length && (b.clash || b.long)).map((b) => ({ id: b.id, gap: b.gaps[0].id, text: `${e.name}${b.clash && !b.long ? ': ' : ' is '}${b.clash && !b.long ? CLASH[b.clash].replace('This', 'a paragraph with gaps') : 'too full. Its gaps don’t fit in the space it has.'}` })));
+  const notes = list.flatMap((e) => e.blocks.filter((b) => b.gaps.length && (b.clash || b.long)).map((b) => ({ id: b.id, gap: b.gaps[0].id, text: `${e.name}${b.clash && !b.long ? ': ' : ' is '}${b.clash && !b.long ? CLASH[b.clash].replace('This', 'a paragraph with gaps') : 'too full. The gaps don’t fit in the space.'}` })));
   return { words, list, titles, near, chosen, setChosen, last, notes, same, add, remove, patch, relength, boxOf, setBox, ready: want.every((n) => words[n]) };
 }
 
@@ -146,7 +146,7 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
           n?.focus();
         };
         return (
-          <span key={p.page} className="gap-page" role="group" aria-label={`Words on page ${p.page + 1}. Use the arrow keys to move between them.`} style={{ left: `${at.pageLeft}%`, top: `${at.top}%`, width: `${at.pageW}%`, height: `${at.pageH}%` }} onKeyDown={key}>
+          <span key={p.page} className="gap-page" role="group" aria-label={`Words on page ${p.page + 1}. Use the arrow keys to move between the words.`} style={{ left: `${at.pageLeft}%`, top: `${at.top}%`, width: `${at.pageW}%`, height: `${at.pageH}%` }} onKeyDown={key}>
             {p.blocks.flatMap((b) => [
               ...b.words.filter((w) => /[\p{L}\p{N}]/u.test(w.t) && !b.gaps.some((g) => g.from < w.to && g.to > w.from)).flatMap((w) => w.views.map((v, i) => {
                 const tab = first ? 0 : -1;

@@ -100,7 +100,7 @@ export async function pictureAndCode(s, base, axe, found) {
   // The code: from My Files, kept with a class.
   await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Sound or video as a QR code' }).click();
   await p.getByRole('dialog').getByText('At the station').first().click();
-  const cls = p.getByLabel('Keep it with'); await cls.waitFor();
+  const cls = p.getByLabel('Keep the sound or video with'); await cls.waitFor();
   if (!(await cls.inputValue())) await cls.selectOption({ index: 1 });
   if (axe) await axe(p, 'PDF: a sound as a QR code', found);
   await shot(p, 'qr-window');
@@ -189,7 +189,7 @@ export async function smallerFile(s, base, axe, found) {
   const words = await textOf(await grab(p));
   assert.match(words, /at nine/);
   await tool(p, 'Smaller file').click();
-  const go = p.getByRole('button', { name: 'Make it smaller' }); await p.locator('.sf-to').waitFor({ timeout: 60000 });
+  const go = p.getByRole('button', { name: 'Make the file smaller' }); await p.locator('.sf-to').waitFor({ timeout: 60000 });
   if (axe) await axe(p, 'PDF: Smaller file', found);
   await shot(p, 'smaller');
   const info = () => p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes, id);
@@ -221,7 +221,7 @@ export async function explainWords(s, base, axe, found) {
   await word('station').click({ timeout: 60000 }); await p.getByLabel('Meaning of station').fill('the place where trains stop');
   await word('expensive').click(); await p.getByLabel('Meaning of expensive').fill('it costs a lot of money');
   await word('breakfast').click(); // no meaning yet, so not on the page
-  await p.getByText('One word has no meaning yet, so it stays off the page.').waitFor();
+  await p.getByText('One word has no meaning yet, so the word stays off the page.').waitFor();
   if (axe) await axe(p, 'PDF: Explain words', found);
   assert.equal(await p.locator('[data-words]').count(), 0, 'nothing goes on the page by itself');
   await put.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 });

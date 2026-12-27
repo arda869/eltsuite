@@ -86,7 +86,7 @@ export function PickLayer({ s, gaps, pages }: { s: Explain; gaps: Gaps; pages: P
   return createPortal(<span className="gap-layer" {...apart}>{Object.values(gaps.words).filter((p) => gaps.near.includes(p.page) && pages[p.page]).map((p) => {
     const at = toStack(pages, p.page, 0, 0);
     let first = true;
-    return <span key={p.page} className="gap-page" role="group" aria-label={`Words on page ${p.page + 1}. Use the arrow keys to move between them.`} style={{ left: `${at.pageLeft}%`, top: `${at.top}%`, width: `${at.pageW}%`, height: `${at.pageH}%` }} onKeyDown={key}>
+    return <span key={p.page} className="gap-page" role="group" aria-label={`Words on page ${p.page + 1}. Use the arrow keys to move between the words.`} style={{ left: `${at.pageLeft}%`, top: `${at.top}%`, width: `${at.pageW}%`, height: `${at.pageH}%` }} onKeyDown={key}>
       {p.blocks.flatMap((b) => b.words.filter((w) => /\p{L}/u.test(w.t) && !b.gaps.some((g) => g.from < w.to && g.to > w.from)).flatMap((w) => w.views.map((v, i) => {
         const tab = first ? 0 : -1, word = w.t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), on = s.list.some((x) => x.page === p.page && Math.abs((x.x ?? -1) - w.views[0].x) < 0.002 && Math.abs((x.y ?? -1) - w.views[0].y) < 0.002);
         first = false;
@@ -104,7 +104,7 @@ export function ExplainPanel({ s, words, gaps, cur, many, onClose }: { s: Explai
   const sorted = pagesOf(s.list);
   return (
     <Panel icon="words" title="Explain words" onClose={onClose} foot={<>
-      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so it stays' : `${missing} words have no meaning yet, so they stay`} off the page.</p>}
+      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so the word stays' : `${missing} words have no meaning yet, so the words stay`} off the page.</p>}
       <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put the words on the page'}</button>
     </>}>
       <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see the meaning in every copy.</p>

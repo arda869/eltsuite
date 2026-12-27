@@ -647,7 +647,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   // The signature kept in the teacher's account: written again, or forgotten. Ones already on a page stay.
   const signing = { again: () => setArt('sign'), forget: () => void forgetSignature(me.uid).then(() => showToast('Your saved signature is deleted.'), () => tell('We couldn’t delete your saved signature just now. Check your connection and try again.')) };
   const gapBox = pdfQuestions().find((q) => q.key === 'gap');
-  const panel = given.open ? <MarkingPanel g={given} m={marking} onClose={() => given.setWho(null)} />
+  const panel = given.open ? <MarkingPanel g={given} m={marking} onClose={() => (side ? given.setWho(null) : setDrawer(false))} />
     : editingText ? <FormatPanel te={te} sees={sees} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) ? reading.start : undefined} reading={reading.on !== null || (reading.mode !== 'off' && toRead.includes(cur))} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} addGap={gapBox && (() => pick('text', { question: gapBox }))} />
     : open === 'print' ? <PrintPanel print={the('print')[0]} download={the('download')[0]} answers={teacher && hasKey ? { on: showKey, set: setShowKey } : undefined} onClose={() => void openTool(null)}
@@ -669,7 +669,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     : toolOn ? <ToolPanel editor={editor} colours={wide} onClose={rest} /> : null;
   const pagesProps = { src, rev: revNow, first, pages, units, cur, go: (i: number) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }, commentsProps = { talk, trail, rev: revNow, open: openComment, setOpen: (id: string | null) => { setOpenComment(id); if (id && phone) setDrawer(false); }, placing: placingComment };
   // A learner's copy stands over the pages. What was in the hand is put down first.
-  const learnersTab = given.list.length > 0 && { g: given, onOpen: (id: string) => void (async () => { await openTool(null); given.setWho(id); if (!side) setDrawer(false); })(), onMark: () => { setTab('pages'); if (!side) setDrawer(true); } };
+  const learnersTab = given.list.length > 0 && { g: given, onOpen: (id: string) => void (async () => { await openTool(null); given.setWho(id); if (!side) setDrawer(false); })(), onMark: () => { marking.take(true); setTab('pages'); if (!side) setDrawer(true); } };
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={pagesProps} comments={commentsProps} learners={learnersTab && <LearnersTab {...learnersTab} />} />;
   // What is in the hand has the pane's first tab; choosing something else brings that tab forward again.
   const inHand = editingText ? 'edit' : open ?? (chosen ? 'item' : inBox && canEdit && !placingComment ? 'box' : toolOn ? st.tool : ''), wasIn = useRef('');
@@ -708,7 +708,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
             </EditorClassContext.Provider>
           </div>
           {open === 'arrange' && <ArrangeGrid src={src} rev={revNow} first={first} pages={pages} titles={gaps.titles} units={units} setUnits={setUnits} run={pageOp} save={(l) => void saveAsNew(l)} busy={busy} onClose={() => void openTool(null)} pick={picked} setPick={setPicked} />}
-          {given.open && <LearnerCopy g={given} m={marking} />}
+          {given.open && <LearnerCopy g={given} m={marking} pens={side ? undefined : () => { setTab('pages'); setDrawer(true); }} />}
           {open === 'copies' && <CopiesView c={copies} />}
           {open === 'savers' && <SheetsView s={savers} />}
           {open === 'larger' && <SheetsView s={larger} one="Page" />}
@@ -753,7 +753,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
-      {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save it to your device, then upload it.')); } }} />}
+      {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload the picture.')); } }} />}
       {art === 'sign' && <SignatureWindow uid={me.uid} name={me.name} onClose={() => setArt(null)} onAdd={(s) => { setArt(null); sign(s); }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
       {canEdit && sees && <><Guard quiet what={editor.state.selection}><ElementBar editor={editor} host={stage} space={'doc:' + d.id} skip={OWN_TOOLS} still /></Guard>{!side && <ElementPaneOpener open={() => setDrawer(true)} />}</>}
@@ -774,15 +774,15 @@ function UploadAgain({ id, mine, done }: { id: string; mine: boolean; done: () =
       const bytes = new Uint8Array(await f.arrayBuffer());
       await saveFilePdf(id, bytes, await pageSizes(await openPdf(bytes.slice())));
       done();
-    } catch (e) { console.error('upload again', e); setError('We couldn’t upload that PDF. Check that it opens on your computer, then try again.'); }
+    } catch (e) { console.error('upload again', e); setError('We couldn’t upload that PDF. Check that the PDF opens on your computer, then try again.'); }
     finally { setBusy(false); }
   };
   return (
     <div className="dp-msg" role="alert">
-      <p>{mine ? 'The upload of this PDF didn’t finish, so it has no pages yet. Upload it again to use it.' : 'The upload of this PDF didn’t finish. Ask its owner to upload it again.'}</p>
+      <p>{mine ? 'The upload of this PDF didn’t finish, so the PDF has no pages yet. Upload the PDF again to use it.' : 'The upload of this PDF didn’t finish. Ask the PDF’s owner to upload the PDF again.'}</p>
       {error && <p className="error">{error}</p>}
-      {mine && <button type="button" className="btn primary" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Uploading…' : 'Upload it again'}</button>}
-      <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose the PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && f.size > MAX_PDF) setError('That PDF is over 30 MB, the most a PDF here can be. Make it smaller first.'); else if (f) void take(f); }} />
+      {mine && <button type="button" className="btn primary" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Uploading…' : 'Upload the PDF again'}</button>}
+      <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose the PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && f.size > MAX_PDF) setError('That PDF is over 30 MB, the most a PDF here can be. Make the PDF smaller first.'); else if (f) void take(f); }} />
     </div>
   );
 }

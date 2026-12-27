@@ -106,6 +106,12 @@ export async function givenToClass(s, base, axe, found) {
   const who = (n) => p.locator('.gv-list button', { hasText: n }); assert.match(await who('Mia').innerText(), /Handed in · 5 of 6 right/); assert.match(await who('Leo').innerText(), /Started · 1 of 7 answered/); assert.ok(await p.getByText('Not opened yet').count() > 0);
   await who('Mia').click(); const over = p.locator('.gv-over'); await over.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 }); await until(async () => (await over.locator('textarea').evaluateAll((l) => l.map((x) => x.value))).join().includes('Istanbul'), 'the teacher reads her sentence'); assert.equal(await over.locator('.gv-ink path').count(), 2); await shot(p, 'b3-learners');
   if (axe) await axe(p, 'PDF: a learner’s copy', found);
+  // The same copy on a phone: as wide as the screen, and a finger moves the page until Mark is pressed.
+  await p.setViewportSize({ width: 390, height: 844 }); const fits = () => over.locator('.pdf-stack').evaluate((x) => Math.round(x.getBoundingClientRect().width));
+  await until(async () => await fits() === 390, 'the copy is as wide as the phone'); assert.equal(await over.locator('.gv-pen.on').count(), 0); await shot(p, 'b3-phone');
+  await over.getByRole('button', { name: 'Mark', exact: true }).click(); await p.getByRole('button', { name: 'Cross' }).waitFor(); await shot(p, 'b4-phone-pens');
+  await p.locator('.pds-side.over').getByRole('button', { name: /^Close/ }).first().click(); await over.locator('.gv-pen.on').waitFor(); await shot(p, 'b4-phone'); await over.getByRole('button', { name: 'Done', exact: true }).click();
+  assert.equal(await over.locator('.gv-pen.on').count(), 0); await p.setViewportSize({ width: 1366, height: 820 }); await p.getByRole('tab', { name: 'Learners' }).click();
   await p.getByRole('button', { name: /Mark Mia/ }).click(); const box = await over.locator('.pdf-pagewrap').first().boundingBox(), Q = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await p.getByText('Mia sees your marks when you give the copy back.').waitFor();
   const on = async (id, x, y) => { const b = await over.locator(`.pdf-box[data-qid="${id}"]`).boundingBox(); return [b.x + b.width * x, b.y + b.height * y]; };

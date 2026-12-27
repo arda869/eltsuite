@@ -123,7 +123,7 @@ export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: 
   const take = async (name: string, get: () => Promise<Uint8Array>) => {
     setError(''); setSay('Opening the pages…');
     try { const bytes = await get(), pdf = await openPdf(bytes.slice()); setFrom({ name, bytes, pdf, sizes: await pageSizes(pdf) }); setSome([]); }
-    catch (e) { console.error(e); setError(`We couldn’t open “${name}”. It may be damaged or have a password. Try another PDF.`); }
+    catch (e) { console.error(e); setError(`We couldn’t open “${name}”. The PDF may be damaged or have a password. Try another PDF.`); }
     finally { setSay(''); }
   };
   const put = async (bytes: Uint8Array, pages: number[]) => { if (await run({ kind: 'insert', after, bytes, pages }, 'Adding pages…')) setFrom(null); };
@@ -147,7 +147,7 @@ export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: 
         <button type="button" className="btn" disabled={!!busy} onClick={() => photo.current?.click()}><Ic n="photo" size={17} /> Photos of pages</button>
       </span>
       {docs.length > 0 && <label className="pds-f"><span>Another PDF from My Files</span><NSelect aria-label="Another PDF from My Files" value="" onChange={(e) => { const d = docs.find((x) => x.id === e.target.value); if (d) void take(d.title || 'PDF', () => loadPdf('file:' + d.id, '', Date.now())); }}><option value="">Choose a PDF…</option>{docs.map((d) => <option key={d.id} value={d.id}>{d.title || 'PDF'}</option>)}</NSelect></label>}
-      <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose a PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > MAX_PDF) return setError(`“${f.name}” is over 30 MB. Make it smaller first, for example by saving it with smaller pictures.`); void take(f.name.replace(/\.pdf$/i, ''), async () => new Uint8Array(await f.arrayBuffer())); }} />
+      <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose a PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > MAX_PDF) return setError(`“${f.name}” is over 30 MB. Make the PDF smaller first, for example by saving the PDF with smaller pictures.`); void take(f.name.replace(/\.pdf$/i, ''), async () => new Uint8Array(await f.arrayBuffer())); }} />
       <input ref={photo} type="file" accept="image/*" multiple hidden aria-label="Choose photos" onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) void photosToPdf(l).then((b) => put(b, l.map((_, i) => i))).catch(() => setError('We couldn’t use one of those photos. Try JPG or PNG pictures.')); }} />
     </Panel>
   );

@@ -93,6 +93,7 @@ export function useMarking(g: GivenClass, me: string) {
   const kept = usePenMarks('penMarks', on ? given!.classId : '', given?.taskId ?? '', c?.uid ?? ''), sent = usePenMarks('penGiven', on ? given!.classId : '', given?.taskId ?? '', c?.uid ?? '');
   const [mine, setMine] = useState<{ who: string; lines: Line[] } | null>(null), [busy, setBusy] = useState(false), [state, setState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [hand, setHand] = useState<PenHand>({ tool: 'pen', colour: 'red', thick: 1 }), back = useRef<Line[][]>([]);
+  const [out, setOut] = useState('');
   const who = `${given?.id}:${c?.id ?? ''}`, whose = on ? { classId: given!.classId, itemId: given!.itemId, taskId: given!.taskId, learnerUid: c!.uid, learnerId: c!.id } : null;
   const lines = mine?.who === who ? mine.lines : kept?.lines ?? [], next = useRef<{ t: number; run: () => void } | null>(null);
   const flush = useCallback(() => { const n = next.current; next.current = null; if (n) { window.clearTimeout(n.t); n.run(); } }, []);
@@ -113,7 +114,8 @@ export function useMarking(g: GivenClass, me: string) {
     catch (e) { console.error(e); void tell(`We couldn’t give the copy back to ${firstName(c!.name)} just now. Your marks are still here. Check your connection and try again.`); }
     finally { setBusy(false); }
   };
-  return { on, ready: !!kept && !!sent, lines, set, hand, setHand, busy, state, retry: () => set(lines, true), give, undo: () => { const w = back.current.pop(); if (w) set(w, true); }, canUndo: back.current.length > 0, given: !!sent?.there, same: !!sent?.there && JSON.stringify(sent.lines) === JSON.stringify(lines) };
+  // On a small screen a finger moves the copy until Mark is pressed.
+  return { on, out: out === who, take: (v: boolean) => setOut(v ? who : ''), ready: !!kept && !!sent, lines, set, hand, setHand, busy, state, retry: () => set(lines, true), give, undo: () => { const w = back.current.pop(); if (w) set(w, true); }, canUndo: back.current.length > 0, given: !!sent?.there, same: !!sent?.there && JSON.stringify(sent.lines) === JSON.stringify(lines) };
 }
 export type Marking = ReturnType<typeof useMarking>;
 
@@ -139,17 +141,19 @@ export function MarkingPanel({ g, m, onClose }: { g: GivenClass; m: Marking; onC
 }
 
 /** One learner's copy, over the pages of the teacher's own PDF. */
-export function LearnerCopy({ g, m }: { g: GivenClass; m: Marking }) {
+export function LearnerCopy({ g, m, pens }: { g: GivenClass; m: Marking; /** No room for the pens beside the copy (a phone, a tablet): opens them over it. */ pens?: () => void }) {
   const c = g.open!, done = !!c.answer?.checked, own = useMemo(() => penOf(c.answer?.responses), [c.answer]);
   const all = g.copies?.filter((x) => x.answer) ?? [], next = all[(all.findIndex((x) => x.id === c.id) + 1) % Math.max(1, all.length)];
+  const drawing = m.on && (!pens || m.out);
   return (
     <section className="gv-over" aria-label={`${c.name}’s copy`}>
-      <PhonePages drawing={m.on} label="Pages">
-        {!g.task ? <Loader label="Opening the copy" /> : <OnPdf.Provider value={(pages) => <PenLayer pages={pages} sets={[...(own.length ? [{ label: `${c.name}’s highlights and drawings`, lines: own }] : []), { label: 'Your marks', lines: m.lines }]} hand={m.on ? m.hand : { tool: null, colour: 'red', thick: 1 }} onLines={m.on && m.ready ? (l) => m.set(l) : undefined} />}>
+      <PhonePages drawing={drawing} label="Pages">
+        {!g.task ? <Loader label="Opening the copy" /> : <OnPdf.Provider value={(pages) => <PenLayer pages={pages} sets={[...(own.length ? [{ label: `${c.name}’s highlights and drawings`, lines: own }] : []), { label: 'Your marks', lines: m.lines }]} hand={drawing ? m.hand : { tool: null, colour: 'red', thick: 1 }} onLines={drawing && m.ready ? (l) => m.set(l) : undefined} />}>
           <TaskRenderer key={c.id} content={g.task.content} responses={c.answer?.responses ?? {}} results={done ? g.key : null} teacherMarks={c.answer?.marks} disabled teacher work classId={g.given!.classId} itemId={g.given!.itemId} taskId={g.given!.taskId} />
         </OnPdf.Provider>}
       </PhonePages>
-      <div className="gv-pill"><span>{c.name}’s copy</span>{next && next.id !== c.id && <button type="button" onClick={() => g.setWho(next.id)}>Next learner</button>}<button type="button" onClick={() => g.setWho(null)}>My PDF</button></div>
+      <div className="gv-pill"><span>{c.name}’s copy</span>{pens && m.on && <button type="button" onClick={() => { m.take(true); pens(); }}>{drawing ? 'Pens' : 'Mark'}</button>}
+        {pens && drawing ? <button type="button" onClick={() => m.take(false)}>Done</button> : <>{next && next.id !== c.id && <button type="button" onClick={() => g.setWho(next.id)}>Next learner</button>}<button type="button" onClick={() => g.setWho(null)}>My PDF</button></>}</div>
     </section>
   );
 }

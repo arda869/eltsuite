@@ -93,7 +93,7 @@ export async function editWords(s, base, axe, found) {
   await openBlock(p, 'I always eat fruit');
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' '.concat('I like apples and pears and plums and grapes. '.repeat(4)));
-  await p.getByRole('button', { name: 'Make it fit' }).waitFor({ timeout: 20000 });
+  await p.getByRole('button', { name: 'Make the text fit' }).waitFor({ timeout: 20000 });
   await shot(p, 'edit-too-long');
   await p.getByRole('button', { name: 'Put the old words back' }).click();
   await p.locator('.pte-open').waitFor({ state: 'detached' });

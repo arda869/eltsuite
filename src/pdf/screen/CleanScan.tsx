@@ -88,12 +88,12 @@ export function ScanPanel({ scan, scanned, others, busy, clean, goScan, onClose 
     </>}>
       <span className="scan-note"><b>This page is a photo</b><span>The words on this page are part of a picture. We can make the page clearer, and read the words for you.</span></span>
       {scan.failed && <p className="error" role="alert">We couldn’t look at this page just now. Close Clean up a scan and try again. Your PDF is unchanged.</p>}
-      <h3>We’ll do this</h3>
-      <Switch label="Straighten the page" hint={!f ? 'Looking at the page…' : lean ? `It leans ${lean} ${lean === 1 ? 'degree' : 'degrees'} to the ${f.lean > 0 ? 'right' : 'left'}` : 'It’s almost straight'} on={what.straighten} set={(straighten) => set({ straighten })} />
+      <h3>We’ll do these things</h3>
+      <Switch label="Straighten the page" hint={!f ? 'Looking at the page…' : lean ? `The page leans ${lean} ${lean === 1 ? 'degree' : 'degrees'} to the ${f.lean > 0 ? 'right' : 'left'}` : 'The page is almost straight'} on={what.straighten} set={(straighten) => set({ straighten })} />
       <Switch label="Remove shadows and grey" hint="Prints clearly and saves ink" on={what.light} set={(light) => set({ light })} />
       <Switch label="Cut off the edges" hint={f && !f.edges ? 'We found no desk behind the page' : 'The desk behind the page goes'} on={what.cut} set={(cut) => set({ cut })} />
       <Switch label="Read the words" hint="So you can search, copy and hear the words" on={scan.read} set={scan.setRead} />
-      <p className="scan-safe"><Ic n="lock" size={16} /><span>This happens on your computer. The page isn’t sent anywhere, and Undo brings the photo back until you close the PDF.</span></p>
+      <p className="scan-safe"><Ic n="lock" size={16} /><span>The cleaning happens on your computer. The page isn’t sent anywhere, and Undo brings the photo back until you close the PDF.</span></p>
     </Panel>
   );
 }

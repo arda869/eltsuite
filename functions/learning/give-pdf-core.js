@@ -77,7 +77,7 @@ const MAX_PARTS = 80, SAY = {
   files: 'This PDF has other files inside it, so we can’t be sure the answers aren’t in them. Nothing was given to the class.',
   answer: 'An answer is still on the learners’ page, so nothing was given to the class. Open Make gaps, look at your gaps and try again.',
   beside: 'An answer is on a part of this PDF that doesn’t show, such as beyond the edge of a page, so nothing was given to the class. Save the PDF again without that part, or take that gap out.',
-  details: 'An answer is in the details of this PDF, such as its notes or title, so nothing was given to the class.',
+  details: 'An answer is in the details of this PDF, such as the notes or the title, so nothing was given to the class.',
   teacher: 'Something only you should see is still on the learners’ page, so nothing was given to the class. Look at your boxes for teachers and try again.',
 };
 const box = b => ({ type: 'pdfBox', attrs: { page: b.attrs.page | 0, ...Object.fromEntries(['x', 'y', 'w', 'h', 'fs'].map(k => [k, Number(b.attrs[k]) || 0])) }, content: b.content });
@@ -95,7 +95,7 @@ const num = (v, to) => typeof v === 'number' && v > 0 && v < to;
 
 async function fileFor(db, uid, id) {
   const f = validId(id) ? (await db.doc(`sharedDocs/${id}`).get()).data() : null;
-  if (!f || f.deletedAt || f.kind !== 'pdf' || (f.owner !== uid && f.members?.[uid]?.role !== 'edit')) throw new GiveError('permission-denied', 'You can’t give this PDF to a class. Ask its owner, or make your own copy of it.');
+  if (!f || f.deletedAt || f.kind !== 'pdf' || (f.owner !== uid && f.members?.[uid]?.role !== 'edit')) throw new GiveError('permission-denied', 'You can’t give this PDF to a class. Ask the PDF’s owner, or make your own copy of the PDF.');
   return f;
 }
 async function classOf(db, uid, id) {
