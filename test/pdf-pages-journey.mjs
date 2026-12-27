@@ -118,6 +118,7 @@ export async function toolsStayOn(s, base) {
   const moved = (await items(p, 'pdfBox'))[0], c = await box.boundingBox();
   await drag(p, { x: c.x, y: c.y + c.height / 2 }, { x: c.x - 60, y: c.y + c.height / 2 });
   await until(async () => { const n = (await items(p, 'pdfBox'))[0]; return n.w > moved.w + 0.03 && Math.abs(n.x + n.w - moved.x - moved.w) < 0.005; }, 'its left side moved, and its right side stayed');
+  assert.equal(await p.locator('.pdf-box.on').count(), 1, 'it stays chosen'); await p.locator('.pds-side').getByText('Delete the box').waitFor();
   await shot(p, 'pdf-box-handles');
   // The words in a box and the page’s own have the same controls.
   await box.locator('p').click(); const side = p.locator('.pds-side');

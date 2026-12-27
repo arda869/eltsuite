@@ -6526,6 +6526,8 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-box.tone-note { background: #fff4b8; box-shadow: 0 6px 16px -8px rgba(120, 90, 0, .5); }
 .pdf-box.tone-clear { background: transparent; }
 .pdf-box.tone-clear:hover, .pdf-box.tone-clear.on { box-shadow: 0 0 0 1px dashed rgba(0, 0, 0, .25); outline: 1px dashed rgba(0, 0, 0, .3); }
+/* The one that is chosen is plain to see. */
+.pdf-box.on:not(.is-answer) { outline: calc(var(--u, 1px) * 2) solid var(--app-c, var(--accent)); }
 /* Answer boxes: a slim box on the page's own gap, or a tall one to write several lines in. */
 .pdf-box.is-answer { min-height: 0; padding: 0; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px #cfcac3; }
 .pdf-layer .pdf-box.is-answer:focus-within { box-shadow: 0 0 0 3px var(--accent); }

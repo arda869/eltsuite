@@ -546,9 +546,9 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      // Pressed and not moved: the box is chosen.
+      // Pressed, moved or made wider: the box is chosen, and the pane shows what it can be.
       const pos = getPos();
-      if (begun || pos === undefined) return;
+      if (pos === undefined) return;
       editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
       editor.view.focus();
     };

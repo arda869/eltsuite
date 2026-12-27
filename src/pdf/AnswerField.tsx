@@ -12,7 +12,8 @@ function useFit(size: number, watch: unknown) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+    // A wrong answer gives way to the right one beside it, so its own words are looked at too.
+    const whole = (e: Element) => e.scrollWidth <= e.clientWidth + 1, fits = () => whole(el) && el.scrollHeight <= el.clientHeight + 1 && [...el.querySelectorAll('.ans')].every(whole);
     const fit = () => {
       const box = el.closest<HTMLElement>('.pdf-box'), page = el.closest<HTMLElement>('.pdf-stack');
       let at = 1;
