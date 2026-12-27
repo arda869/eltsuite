@@ -20,10 +20,14 @@ export async function follow(p, steps, title) {
     if (/can’t find/.test(line)) return `lost: ${line}`;
     const [, i, of] = line.match(/(\d+) of (\d+)/) ?? [0, 1, 1];
     if (i === of) {
-      const named = await wait(p, async () => p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at), 4000);
-      if (!named) return 'the last step is covered or is not a control';
-      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option):(.*)$/)?.[2];
-      if (want && !want.split('|').some((w) => named.toLowerCase().includes(w.split('*')[0].replace(/…$/, '').trim().toLowerCase()))) return `points at “${named.slice(0, 60)}”, not ${want}`;
+      // The page may still be settling (a bar filling as a file opens): it has a few seconds to be right.
+      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
+      let named = '';
+      const right = await wait(p, async () => {
+        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
+        return !!named && (!words || words.some((w) => named.toLowerCase().includes(w)));
+      }, 4000);
+      if (!right) return named ? `points at “${named.slice(0, 60)}”, not ${want}` : 'the last step is covered or is not a control';
       return '';
     }
     const press = async () => { const to = (await still(p)) ?? at; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); };
