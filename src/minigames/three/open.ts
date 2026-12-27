@@ -113,6 +113,9 @@ export async function openWorld<A extends { calm: boolean }, W extends Drawn>(ca
       gone = true; on = false; cancelAnimationFrame(raf); canvas.removeEventListener('webglcontextlost', lost);
       world.dispose?.(); dropComposer(); kit.dispose(); env.dispose();
       stage.scene.traverse((o) => { if (o instanceof T.DirectionalLight) o.shadow.map?.dispose(); });
+      // Every sprite of three.js shares one shape, and that shape remembers each renderer that drew it: without this, a game that
+      // was left stayed in memory with its whole page. A game drawn at the same moment simply sends the shape again.
+      new T.Sprite().geometry.dispose();
       gl.dispose(); gl.forceContextLoss();
     },
   };
