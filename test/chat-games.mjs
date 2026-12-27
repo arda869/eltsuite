@@ -1,6 +1,7 @@
 // A minigame in a message: sent from the chat and from Share, played over it, and the scores.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { HEARD } from './heard.mjs';
 import { seedPeople } from './people-seed.mjs';
 
 const OUT = process.env.GAMES_SHOTS || '';
@@ -52,6 +53,17 @@ export async function chatGames(s, base, axe, out) {
   await room.getByText('Arda can see your best score.').waitFor(); await shot('6-finished'); await room.getByRole('button', { name: 'Close', exact: true }).last().click();
   await card('At the airport').locator('.gamecard-score').getByText('1 go', { exact: true }).waitFor(); await main.getByText('Played · 1').waitFor(); await shot('7-learner-after');
   const plays = Object.entries(await fs()).filter(([k]) => /\/games\/.*\/plays\//.test(k)); assert.equal(plays.length, 1); assert.equal(plays[0][1].by, demo.mia); assert.equal(plays[0][1].r, 1);
+
+  // A game that is listened to, with no recordings: over the chat too, the AI voice says the word to the learner.
+  await p.evaluate(({ from, data }) => {
+    const a = JSON.parse(localStorage.mockfs), copy = JSON.parse(JSON.stringify(data)), node = (x) => (x.type === 'miniGame' ? x : (x.content ?? []).map(node).find(Boolean)), game = node(copy.content);
+    game.attrs.id = 'mg-heard'; game.attrs.mini = { game: 'safari', title: 'Ship or sheep', items: [{ w: 'ship', c: 'sheep' }, { w: 'cup', c: 'cap' }], settings: { ...game.attrs.mini.settings, sound: true } };
+    a[from.replace(/[^/]+$/, 'heard1')] = copy; localStorage.mockfs = JSON.stringify(a);
+  }, { from: sent[0], data: sent[1] });
+  await p.addInitScript(HEARD); await p.goto(`${base}/people?c=${demo.miaChat}`); await card('Ship or sheep').getByRole('button', { name: 'Play Ship or sheep' }).click();
+  await p.waitForFunction(() => window.__spoken.some(([said]) => said === 'ship'), null, { timeout: 60000 });
+  assert.deepEqual(await p.evaluate(() => window.__spokenWords.find((x) => x.text === 'ship').against), ['sheep']); assert.ok(await p.evaluate(() => window.__spokenWords.every((x) => !x.code)), 'a learner asks as themselves');
+  await p.getByRole('dialog', { name: 'Ship or sheep' }).getByRole('button', { name: 'Close', exact: true }).last().click(); await p.evaluate((k) => { const a = JSON.parse(localStorage.mockfs); delete a[k]; localStorage.mockfs = JSON.stringify(a); }, sent[0].replace(/[^/]+$/, 'heard1'));
 
   // ---- the teacher sees it; the same game shared from its page goes to a colleague as a card
   await as('teacher'); await p.goto(`${base}/people?c=${demo.miaChat}`); await main.locator('.gamecard-plays li', { hasText: 'Mia' }).waitFor(); await shot('8-teacher-results');

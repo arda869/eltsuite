@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteField, doc, increment, onSnapshot, setDoc } from 'firebase/firestore';
+import { canSay, playUrl, say, type Said, type ToSay } from '../lib/aiVoice';
 import { auth, db } from '../lib/firebase';
 import type { Card, FlashConfig } from '../lib/flash';
-import { askable, promptOf, sidesOf, type Ask, type Sides } from './sides';
+import { askable, promptOf, sidesOf, targetFirst, type Ask, type Sides } from './sides';
 import { normalise } from './scoring';
 import { applyAttempt, blank, type Attempt, type CardProgress, type Progress } from './evidence';
 import { mergeTest, practised, withTest, type TestScore } from './classReport';
@@ -273,30 +274,21 @@ export function makeTest(cfg: FlashConfig, cards: Card[], opts: { count: number;
 
 // ------------------------------------------------------------------ reading aloud
 
-let voices: SpeechSynthesisVoice[] = [];
-const heard = new Set<() => void>();
-if (typeof speechSynthesis !== 'undefined') { voices = speechSynthesis.getVoices(); speechSynthesis.addEventListener?.('voiceschanged', () => { voices = speechSynthesis.getVoices(); heard.forEach((f) => f()); }); }
-export const canSpeak = () => typeof speechSynthesis !== 'undefined';
-// Whether this device has an English voice to read cards aloud. Voices arrive a moment after the page
-// opens, so the answer can change once.
-export const hasVoice = () => canSpeak() && (voices.length ? voices : (voices = speechSynthesis.getVoices())).some((v) => /^en([-_]|$)/i.test(v.lang));
-export function useVoice() {
-  const [on, setOn] = useState(hasVoice);
-  useEffect(() => { const f = () => setOn(hasVoice()); heard.add(f); f(); return () => void heard.delete(f); }, []);
-  return on;
-}
+// A card's own recording is always played first. The rest is said by the AI voice (src/lib/aiVoice.ts).
 export type Accent = 'en-GB' | 'en-US' | 'en-AU';
-export function speak(text: string, accent: Accent = 'en-GB', rate = 1) {
-  if (!canSpeak() || !text.trim()) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = accent;
-  u.rate = rate;
-  const v = voices.find((x) => x.lang === accent) ?? voices.find((x) => x.lang.startsWith('en'));
-  if (v) try { u.voice = v; } catch { /* a voice this browser can't use: its default voice reads instead */ }
-  speechSynthesis.speak(u);
+/** What the AI voice says for one side. The card's IPA and word class show which pronunciation is meant. */
+export const saysOn = (s: Sides, side: 'front' | 'back', accent: Accent = 'en-GB'): ToSay => ({ text: s[side], ipa: s[side === 'front' ? 'frontIpa' : 'backIpa'], accent, ...(s.pos ? { pos: s.pos } : {}) });
+// The back is often a translation. An English voice can't read one in other letters, so nobody waits for it.
+const readable = (text: string) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text);
+/** Whether a side can be heard: a recording, or words in English letters. */
+export const canHearSide = (s: Sides, side: 'front' | 'back') => !!s[side === 'front' ? 'frontAudio' : 'backAudio'] || (readable(s[side]) && canSay(saysOn(s, side)));
+/** Reads a side aloud by itself, as the learner asked for in Study options. It says nothing when there is no sound. */
+export async function readSide(s: Sides, side: 'front' | 'back', accent: Accent): Promise<Said> {
+  const own = side === 'front' ? s.frontAudio : s.backAudio, what = saysOn(s, side, accent);
+  if (own && (await playUrl(own)) !== 'failed') return 'said';
+  return canHearSide(s, side) ? say(what) : 'failed';
 }
-export function play(textOrAudio: { text?: string; audio?: string }, accent: Accent, rate = 1) {
-  if (textOrAudio.audio) { const a = new Audio(textOrAudio.audio); a.playbackRate = rate; void a.play().catch(() => speak(textOrAudio.text ?? '', accent, rate)); return; }
-  speak(textOrAudio.text ?? '', accent, rate);
-}
+/** The words of these cards with no recording of their own: what is fetched before anybody presses Listen. */
+export const saidOn = (cfg: FlashConfig, cards: Card[], accent: Accent): ToSay[] => cards.map((c) => targetFirst(cfg, sidesOf(cfg, c))).filter((s) => !s.frontAudio && s.front).map((s) => saysOn(s, 'front', accent));
+/** Everything these cards say on either side: what a downloaded file has in it. */
+export const saidEitherSide = (cfg: FlashConfig, cards: Card[]): ToSay[] => cards.flatMap((c) => { const s = targetFirst(cfg, sidesOf(cfg, c)); return (['front', 'back'] as const).filter((side) => !s[side === 'front' ? 'frontAudio' : 'backAudio'] && canHearSide(s, side)).map((side) => saysOn(s, side)); });

@@ -7,7 +7,7 @@
 .mk-fold { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px var(--sans); cursor: pointer; }
 .mk-fold:hover { background: var(--surface); color: var(--ink); }
 .mk-make-h .btn { height: 36px; min-height: 36px; box-sizing: border-box; }
-html:root .mk-make-h .mk-more { padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 18px; background: var(--paper); color: var(--ink); }
+html:root .mk-make-h .mk-more { padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); }
 html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app)); background: color-mix(in srgb, var(--app) 6%, var(--paper)); }
 
 /* Whole cards of one width; when more are waiting in More templates, they are spread to both edges. */
@@ -87,9 +87,9 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 .mk-list { flex: 1; min-width: 0; padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .mk-list h3 { margin: 24px 0 12px; font: 600 16px/1.3 var(--sans); color: var(--ink); }
 .mk-groups { position: sticky; top: -4px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -8px; padding: 12px 8px; background: var(--paper); }
-:is(.mk-groups, .mk-kinds) button { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 15px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+:is(.mk-groups, .mk-kinds) button { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
 :is(.mk-groups, .mk-kinds) button:hover { border-color: var(--app-deep, var(--app)); }
-:is(.mk-groups, .mk-kinds) button[aria-pressed='true'] { background: var(--app-deep, var(--app)); border-color: transparent; color: #fff; }
+:is(.mk-groups, .mk-kinds) button[aria-pressed='true'] { background: var(--row-on); border-color: var(--app-deep, var(--app)); font-weight: 600; }
 .mk-grid { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 24px 16px; }
 .mk-look { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; background: color-mix(in srgb, var(--app) 6%, var(--surface)); border-left: 1px solid var(--hair); }
 .mk-look h3 { margin: 0 0 4px; font: 600 20px/1.25 var(--serif); color: var(--ink); }

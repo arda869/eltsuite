@@ -174,17 +174,16 @@ html:root .menu-apps-list.is-tiles.is-tools > .menu-app { min-height: 88px; padd
 @media (max-width: 720px) { html:root .apps-grid-anchor > .apps-grid-menu { position: fixed; top: 64px; left: 8px; right: 8px; min-width: 0; max-width: none; max-height: calc(100dvh - 80px); } }
 @media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
-/* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
+/* Start pages: the main button in the deep shade, and “you are here” (--row-on) for the open item in a side list or a row
+   of tabs: the app’s pale tint, with its words in ink. */
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: var(--control-r); background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary):hover { filter: brightness(.94); }
 html:root[data-app-bar] .lib-shell .ma-fab { background: var(--app-deep); color: #fff; }
-html:root[data-app-bar] .lib-shell .ma-nav button.on { background: var(--app-deep); color: #fff; }
-html:root[data-app-bar] .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: #fff; }
+html:root .lib-shell .ma-nav button.on { background: var(--row-on); color: var(--ink); }
+html:root .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: var(--ink); }
 html:root[data-app-bar] .af-shell .af-tabs { align-items: center; }
-html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: 18px; padding: 0 16px; }
-html:root[data-app-bar] .af-shell .af-tabs button.on { background: var(--app-deep); color: #fff; }
+html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: var(--control-r); padding: 0 16px; }
 html:root[data-app-bar] .af-shell .af-tabs button.on::after { display: none; }
-html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(0, 0, 0, .22); color: #fff; }
 
 @media (max-width: 700px) {
   /* A phone: Search becomes a round button; the place's name gives way before anything wraps */

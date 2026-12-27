@@ -84,6 +84,7 @@ import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
+import { oneLookJourneys } from './one-look.mjs';
 import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
@@ -1628,7 +1629,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -4152,7 +4153,7 @@ const J = {
     await pick('Two'); await p.locator('.pic-credits li').nth(1).waitFor();
     return s;
   },
-  'Printed pages: picture credits take a page of their own only when they don’t fit, and the Paper view has the pages that print': async (b) => {
+  'Printed pages: picture credits and the QR code take a page of their own only when they don’t fit, and the Paper view has the pages that print': async (b) => {
     const s = await session(b), p = s.p, { classId, itemId } = s.demo;
     const maze = await p.evaluate(async () => {
       const { makeMaze, mazeSettingsOf } = await import('/src/communicative/maze.ts');
@@ -4160,59 +4161,67 @@ const J = {
       const layout = makeMaze({ kind: 'words', rows: 4, cols: 5, path: keys.slice(0, 7), wrong: keys.slice(7), label: (k) => label[k] }, 7);
       return { type: 'communicativeActivity', attrs: { id: 'maze', kind: 'languageMaze', instruction: 'Find the way out.', settings: { mode: 'class', ...mazeSettingsOf(layout) } }, content: layout.cells.filter(Boolean).map((k) => ({ type: 'pickCard', attrs: { activityItemId: k, title: label[k] }, content: [{ type: 'paragraph' }] })) };
     });
-    const lesson = (n, last) => {
+    // A sound in the lesson: its one QR code closes it, before the credits.
+    const sound = { type: 'media', attrs: { media: 'pagesSound', title: 'Weekend plans', kind: 'audio', scriptMode: 'button' } };
+    const lesson = (n, last, code) => {
       const say = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }), src = '/test/fixtures/import-shapes.jpg';
       const pic = { type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Harbour', size: 's', credit: '“Harbour” by Ann Lee, CC BY 4.0, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=1' } }] };
-      return [['one', [pic, ...Array.from({ length: n }, (_, i) => say(`Line ${i + 1} of the text.`))]], ...(last === 'wide' ? [['two', [maze]]] : [['two', [say('The last line.')]]])]
+      return [['one', [...(code ? [sound] : []), pic, ...Array.from({ length: n }, (_, i) => say(`Line ${i + 1} of the text.`))]], ...(last === 'wide' ? [['two', [maze]]] : [['two', [say('The last line.')]]])]
         .map(([id, content]) => ({ id, title: id, instructions: 'Look.', content: { type: 'doc', content } }));
     };
     // The real print, laid out in a page of its own: its pages, and what is on each.
     const sheet = await s.ctx.newPage(); await sheet.setViewportSize({ width: 900, height: 1200 });
     await sheet.route('**/a-sheet', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })); await sheet.goto(`${BASE}/a-sheet`); // our own address, so our fonts load
-    const print = async (tasks, density, credits) => {
-      const html = await p.evaluate(async ({ tasks, density, credits }) => {
-        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-        return worksheetHtml('Pages', tasks.map((t) => { const task = flattenTask(t); if (!credits) delete task.credits; return { kind: 'task', task }; }), { header: true, key: false, notes: false, density, columns: density === 'dense' ? 2 : 1, origin: location.origin });
-      }, { tasks, density, credits });
+    const print = async (tasks, density, closed) => {
+      const html = await p.evaluate(async ({ tasks, density, closed }) => {
+        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts'), { CODE_DRAWING } = await import('/src/lib/lessonCode.ts');
+        return worksheetHtml('Pages', tasks.map((t) => { const task = flattenTask(t); if (!closed) delete task.credits; return { kind: 'task', task }; }), { header: true, key: false, notes: false, density, columns: density === 'dense' ? 2 : 1, origin: location.origin, code: closed ? CODE_DRAWING : null });
+      }, { tasks, density, closed });
       await sheet.setContent(html, { waitUntil: 'domcontentloaded' }); await sheet.waitForFunction(() => window.__laidOut);
       return sheet.evaluate(() => {
-        const pages = [...document.querySelectorAll('.page')], groups = [...pages.at(-1).querySelectorAll('.cols')], cols = [...groups.at(-1).querySelectorAll('.col')], unit = document.querySelector('.ws-credit');
-        const free = (c) => c.getBoundingClientRect().top + c.clientHeight - (c.lastElementChild?.getBoundingClientRect().bottom ?? c.getBoundingClientRect().top);
-        return { units: pages.map((x) => x.querySelectorAll('.unit').length), alone: !!unit && [...pages.at(-1).querySelectorAll('.unit')].every((u) => u === unit), high: unit?.getBoundingClientRect().height ?? 0, free: Math.max(...cols.map(free)), wide: !!pages.at(-1).querySelector('.unit[data-wide]') };
+        const pages = [...document.querySelectorAll('.page')], groups = [...pages.at(-1).querySelectorAll('.cols')], cols = [...groups.at(-1).querySelectorAll('.col')], ends = [...document.querySelectorAll('.page :is(.code-end, .ws-credit)')];
+        const free = (c) => c.getBoundingClientRect().top + c.clientHeight - (c.lastElementChild?.getBoundingClientRect().bottom ?? c.getBoundingClientRect().top), on = [...pages.at(-1).querySelectorAll('.unit')];
+        // first: the first of what closes the lesson, when the last page has nothing but that.
+        return { units: pages.map((x) => x.querySelectorAll('.unit').length), ends: ends.map((e) => (e.matches('.code-end') ? 'code' : 'credits')).join(), first: on.every((u) => ends.includes(u)) && on.length === ends.length ? ends[0].getBoundingClientRect().height : 0, high: ends.reduce((sum, e) => sum + e.getBoundingClientRect().height, 0), free: Math.max(...cols.map(free)) };
       });
     };
     const MM = 96 / 25.4, app = [];
-    for (const density of ['cozy', 'dense']) for (const last of ['text', 'wide']) {
-      // Longer and longer, a line at a time near the foot of a page, until the credits have had to go on to a new one.
+    for (const density of ['cozy', 'dense']) for (const last of ['text', 'wide']) for (const code of [false, true]) {
+      // Longer and longer, a line at a time near the foot of a page, until what closes it has had to go on to a new one.
+      // The space under the last task isn’t in “free”, so text is allowed it. After a full-width task the lines close up first.
+      const slack = (last === 'wide' ? 1 : 6) * MM;
       let crossed = 0, tight = null, step = 4;
       for (let n = 0; n <= 260 && !crossed; n += step) {
-        const tasks = lesson(n, last), bare = await print(tasks, density, false), full = await print(tasks, density, true), at = `${density}, ${last}, ${n} lines`;
+        const tasks = lesson(n, last, code), bare = await print(tasks, density, false), full = await print(tasks, density, true), at = `${density}, ${last}${code ? ', QR code' : ''}, ${n} lines`;
+        if (full.ends !== (code ? 'code,credits' : 'credits') || bare.ends) throw Error(`${at}: the lesson should close with ${code ? 'its QR code and then ' : ''}the credits, not “${full.ends}”`);
         if (full.units.some((u) => !u) || bare.units.some((u) => !u)) throw Error(`${at}: a page prints with nothing on it (${full.units.join(', ')})`);
-        step = bare.free < 50 * MM ? 1 : 4;
-        if (full.units.length === bare.units.length + 1) { crossed++; if (full.alone && bare.free > full.high + 6 * MM) throw Error(`${at}: the credits (${Math.round(full.high / MM)} mm) have a page of their own with ${Math.round(bare.free / MM)} mm free before them`); }
-        else if (full.units.length !== bare.units.length) throw Error(`${at}: ${bare.units.length} pages without credits, ${full.units.length} with them`);
-        if (full.units.length === bare.units.length && bare.free - full.high < 10 * MM) tight = { density, last, tasks, pages: full.units.length };
+        step = bare.free < full.high + 40 * MM ? 1 : 4;
+        if (full.units.length === bare.units.length + 1) { crossed++; if (full.first && bare.free > full.first + slack) throw Error(`${at}: the ${code ? 'QR code' : 'credits'} (${Math.round(full.first / MM)} mm) start a page with ${Math.round(bare.free / MM)} mm free before them`); }
+        else if (full.units.length !== bare.units.length) throw Error(`${at}: ${bare.units.length} pages without them, ${full.units.length} with them`);
+        if (full.units.length === bare.units.length && bare.free - full.high < 10 * MM) tight = { density, last: last + (code ? ' and QR code' : ''), code, tasks, pages: full.units.length };
       }
       if (tight) app.push(tight);
-      if (process.env.PAGES_LOG) console.log(density, last, 'crossed', crossed, 'tight', !!tight);
+      if (process.env.PAGES_LOG) console.log(density, last, code, 'crossed', crossed, 'tight', !!tight);
     }
-    if (app.length < 4) throw Error(`Too few lessons ended close to the foot of a page to check (${app.length} of 4)`);
+    if (app.length < 8) throw Error(`Too few lessons ended close to the foot of a page to check (${app.length} of 8)`);
     // The Paper view has the same pages. “Add a task” is under the last one when there is no room on it, in sight and in reach.
-    for (const { density, last, tasks, pages } of app) {
+    for (const { density, last, code, tasks, pages } of app) {
       await p.evaluate(({ classId, itemId, density, tasks }) => {
         const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}`;
         for (const k of Object.keys(fs)) if (k.startsWith(root + '/tasks/')) delete fs[k];
         tasks.forEach(({ id, ...t }, order) => (fs[`${root}/tasks/${id}`] = { kind: 'task', ...t, order, hidden: false, locked: false }));
-        fs[root] = { ...fs[root], density }; localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.sheetView', '1');
+        fs[root] = { ...fs[root], density }; fs[`classes/${classId}/media/pagesSound`] = { kind: 'link', url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', title: 'Weekend plans', size: 0, public: true, video: false, duration: 4 };
+        localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.sheetView', '1');
       }, { classId, itemId, density, tasks });
       await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`); await p.locator('.task-list').first().waitFor();
       await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
       await p.waitForFunction(() => [...document.querySelectorAll('.sh-block')].some((e) => [...e.querySelectorAll('*')].some((x) => x.shadowRoot?.querySelector('.ws-credit'))));
       await p.waitForTimeout(1200);
-      const seen = await p.evaluate(() => { const add = document.querySelector('.sh-after').getBoundingClientRect(), sheet = [...document.querySelectorAll('.sh-sheet')].at(-1).getBoundingClientRect(), paper = document.querySelector('.sh-paper').getBoundingClientRect(); return { pages: document.querySelectorAll('.sh-sheet').length, off: add.top >= sheet.bottom - 1, inside: add.bottom <= sheet.bottom, held: add.bottom <= paper.bottom + 1 }; });
+      const seen = await p.evaluate(() => { const add = document.querySelector('.sh-after').getBoundingClientRect(), sheet = [...document.querySelectorAll('.sh-sheet')].at(-1).getBoundingClientRect(), paper = document.querySelector('.sh-paper').getBoundingClientRect(); const code = [...document.querySelectorAll('.sh-block *')].filter((x) => x.shadowRoot?.querySelector('.code-end')).length; return { code, pages: document.querySelectorAll('.sh-sheet').length, off: add.top >= sheet.bottom - 1, inside: add.bottom <= sheet.bottom, held: add.bottom <= paper.bottom + 1 }; });
       if (seen.pages !== pages) throw Error(`${density}, ${last}: the Paper view has ${seen.pages} pages and ${pages} print`);
+      if (seen.code !== (code ? 1 : 0)) throw Error(`${density}, ${last}: the Paper view shows ${seen.code} QR codes`);
       if (!seen.held || (!seen.off && !seen.inside)) throw Error(`${density}, ${last}: “Add a task” is cut off (${JSON.stringify(seen)})`);
-      if (process.env.PAGES_LOG) { console.log(density, last, JSON.stringify(seen)); await p.locator('.sh-after').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.PAGES_LOG}/6-add-a-task-${density}-${last}.png` }); }
+      if (process.env.PAGES_LOG) { console.log(density, last, JSON.stringify(seen)); await p.locator('.sh-after').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.PAGES_LOG}/6-add-a-task-${density}-${last.replace(/ /g, '-')}.png` }); }
     }
     await p.evaluate(() => localStorage.setItem('ll.sheetView', ''));
     return s;
@@ -10045,7 +10054,7 @@ const J = {
     await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
-    await addWin.getByRole('radio', { name: /Demo/ }).click();
+    await addWin.getByRole('button', { name: /^Demo/ }).click();
     await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
     // The library stays where it was: a notice says where the lesson went and opens it.
     await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });

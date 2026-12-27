@@ -1,13 +1,11 @@
 import { Chevron } from '../components/Chevron';
-import { CoverArt } from '../components/Covers';
+import { ClassRows } from '../components/ClassPick';
 import { DateTimeField } from '../components/DateTimeField';
-import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { theme } from '../lib/themes';
 import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import type { Card } from '../lib/flash';
@@ -104,13 +102,7 @@ export function ShareDialog({ set, title, onResults, onClose }: { set: string; t
       <div className="fsx-body">
         <fieldset className="fsx-rows" ref={box}>
           <legend>Class</legend>
-          {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : live.map((c) => (
-            <button key={c.id} type="button" className={'fsx-row' + (pick.includes(c.id) ? ' on' : '')} role="checkbox" aria-checked={pick.includes(c.id)} onClick={() => toggle(c.id)}>
-              <span className="fsx-row-c" style={{ ['--accent' as string]: theme(c.themeColor).accent }}><CoverArt cover={c.cover} classId={c.id} /></span>
-              <span className="fsx-row-t"><b>{c.name}</b><span>{c.level}</span></span>
-              {pick.includes(c.id) && <UiIcon name="check" size={18} />}
-            </button>
-          ))}
+          {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : <ClassRows many label="Class" classes={live} picked={pick} onPick={toggle} />}
         </fieldset>
         <DateTimeField label="Practise by (if you want a date)" time="23:59" value={due} onChange={setDue} />
         <div className="fsx-how">

@@ -61,7 +61,7 @@ const slim=(leave=PICTURES_3D,needed=NEEDED)=>({name:'offline-lesson',enforce:'p
       }});`};
     return null;
   }});
-export const offlineBuild={configFile:false,publicDir:false,root:fileURLToPath(new URL('..',import.meta.url)),plugins:[slim(),react()],define:{'process.env.NODE_ENV':JSON.stringify('production'),__BUILD__:JSON.stringify('offline')},build:{outDir:'public/offline-player',emptyOutDir:true,lib:{entry:'src/offline/player.tsx',name:'ELTOffline',formats:['iife'],fileName:()=>'player.js'},rollupOptions:{output:{inlineDynamicImports:true}},chunkSizeWarningLimit:10000}};
+export const offlineBuild={configFile:false,publicDir:false,root:fileURLToPath(new URL('..',import.meta.url)),plugins:[slim(),react()],define:{'process.env.NODE_ENV':JSON.stringify('production'),__BUILD__:JSON.stringify('offline')},build:{outDir:process.env.OFFLINE_OUT||'public/offline-player',emptyOutDir:true,lib:{entry:'src/offline/player.tsx',name:'ELTOffline',formats:['iife'],fileName:()=>'player.js'},rollupOptions:{output:{inlineDynamicImports:true}},chunkSizeWarningLimit:10000}};
 if(!process.env.OFFLINE_ONLY)await build(offlineBuild);
 
 // The players of the games downloaded on their own (src/offline/game). They draw the real game, 3D too, so there are four, and a

@@ -4,7 +4,7 @@ import WebSocket from 'ws';
 import { markCostFailure } from '../costs/context.js';
 import { GOOGLE_SPEECH_MODELS, generateGoogleSpeech } from './google.js';
 import { OPENAI_AUDIO_MODELS, generateOpenAISpeech, checkOpenAISpeechModel } from './openai-tts.js';
-import { prepareSpeechScript, speechInstructions, transcriptReadsDirection, VOICES } from './contract.js';
+import { prepareSpeechScript, speechInstructions, transcriptReadsDirection, VOICES, SPEECH_ACTIONS } from './contract.js';
 import { MEDIA_ACTIONS } from '../ai/models.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
@@ -39,7 +39,7 @@ export { transcriptReadsDirection } from './contract.js';
 async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 85000, modelResolver = liveMediaModelFor, fetchImpl, readSecret = readProviderSecret, openaiSecretProvider, googleTokenProvider, googleProjectId, action = 'recording_speech' } = {}) {
   const prepared = prepareSpeechScript(request.text);
   if (!prepared.spoken) throw Error('Add words to speak as well as delivery directions.');
-  if (!['recording_speech', 'lesson_speech'].includes(action)) throw new GenerationError('request');
+  if (!SPEECH_ACTIONS.includes(action)) throw new GenerationError('request');
   const model = await modelResolver(action, 'gpt-realtime-2.1-mini');
   if (!MEDIA_ACTIONS.find(entry => entry.id === action)?.models.includes(model)) throw new GenerationError('model_access');
   if (request.expectedModel && request.expectedModel !== model) {
@@ -49,7 +49,7 @@ async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 
   // Leave room for the voice-catalogue lookup and settlement inside the
   // callable's 100-second deadline.
   if (ELEVEN_SPEECH_MODELS.includes(model)) return generateElevenSpeech(await readSecret('elevenlabs'), request, { model, fetchImpl, action, timeout: Math.min(timeout, 70000) });
-  if (GOOGLE_SPEECH_MODELS.includes(model)) return generateGoogleSpeech(request, { model, fetchImpl, tokenProvider: googleTokenProvider, project: googleProjectId, timeout: Math.min(timeout, 70000) });
+  if (GOOGLE_SPEECH_MODELS.includes(model)) return generateGoogleSpeech(request, { model, fetchImpl, action, tokenProvider: googleTokenProvider, project: googleProjectId, timeout: Math.min(timeout, 70000) });
   if (OPENAI_AUDIO_MODELS.includes(model)) return generateOpenAISpeech(key, request, { model, fetchImpl, openaiSecretProvider, action, timeout: Math.min(timeout, 70000) });
   if (!SPEECH_MODELS.includes(model)) throw Error('The selected voice model is not supported by this recording editor.');
   if (!VOICES.includes(request.voice)) throw Error('The voice provider has changed. Choose an OpenAI voice before creating this take.');

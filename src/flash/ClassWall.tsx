@@ -4,9 +4,11 @@ import { plainOf, type Card, type FlashConfig } from '../lib/flash';
 import { CueLine, MarksOf, Words } from './CardText';
 import type { Strength } from './CardList';
 import { Full } from './Full';
+import { playUrl, usePrepare } from '../lib/aiVoice';
+import { sayOrTell } from '../lib/useSay';
 import { Speaker, type Opts } from './Modes';
 import { placeOf } from './places';
-import { play, revealed, shuffle, sidesOf, targetFirst } from './study';
+import { revealed, saidOn, saysOn, shuffle, sidesOf, targetFirst, type Sides } from './study';
 
 // Show in class: the set as a wall of pictures and words for the classroom screen. A click turns a
 // card over. The words or the pictures can be hidden, for “what was this?”. A wall holds what fits
@@ -74,6 +76,8 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
   const full = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => {});
   useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }, []);
   const toggle = (k: 'words' | 'pictures', label: string) => <button type="button" className={'btn' + (hide === k ? ' on' : '')} aria-pressed={hide === k} onClick={() => { setHide(hide === k ? '' : k); setTurned(new Set()); }}>{label}</button>;
+  usePrepare(saidOn(cfg, shown, opts.accent));
+  const hear = async (s: Sides) => { if (!s.frontAudio || (await playUrl(s.frontAudio)) === 'failed') await sayOrTell(saysOn(s, 'front', opts.accent)); };
   return (
     <Full label={`${title}, shown in class`} onClose={onClose} className="fl-wall-full" bar={
       <>
@@ -95,7 +99,7 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
             const s = targetFirst(cfg, sidesOf(cfg, c)), pic = s.frontPic ?? s.backPic, on = turned.has(c.id), kind = classId ? plainOf(c.f[classId] ?? null) : '';
             const cue = revealed(s.backCue) ?? revealed(s.frontCue), st = strength.get(c.id);
             const covered = (hide === 'words' && !!pic) || (hide === 'pictures' && !!pic && !s.front);
-            const say = () => play({ text: s.front, audio: s.frontAudio }, opts.accent);
+            const say = () => hear(s);
             return (
               <div key={c.id} className="fl-wcell">
               <div className={'fl-wc' + (on ? ' on' : '') + (pic && hide !== 'pictures' ? ' has-pic' : '') + (covered ? ' covered' : '')} role="button" tabIndex={0} style={{ ['--i' as string]: i }}

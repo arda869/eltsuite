@@ -22,6 +22,9 @@ export async function beginAttempt({provider,model,ceilingMicroUsd=5000000,metad
  // Pure provider unit tests run without a request context. Production entrypoints all supply one.
  if(!c){if(process.env.K_SERVICE)throw new HttpsError('internal','AI cost context is missing.');return null;}
  if(!AI_FEATURES.some(f=>f.id===c.feature))throw new HttpsError('internal','AI cost tracking could not identify this feature. Your work is kept.');
+ // One word or a few sentences. The usual reservation is for a whole lesson: a set of words being made together
+ // would hold hundreds of times what it costs, and stop the teacher's other work for the day.
+ if(c.feature==='spokenWords')ceilingMicroUsd=Math.min(ceilingMicroUsd,60000);
  model=safeModelId(model);
  const details=safeCostMetadata(metadata);
  if(c.feature==='aiRoutingCheck')details.action='aiRoutingCheck';

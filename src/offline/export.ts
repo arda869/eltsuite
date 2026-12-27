@@ -15,6 +15,8 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import type { ExportTask } from '../lib/textformat';
 import { tasksCol } from '../lib/tasks';
 import { defaultTerms, termsOf, type Terms } from '../lib/terms';
+import { askChoice } from '../lib/ask';
+import { saysIn } from '../lib/saysIn';
 import { theme } from '../lib/themes';
 import { gatherLesson } from '../lib/transfer';
 import { gapLength } from '../lib/gapLength';
@@ -23,6 +25,7 @@ import { offlineHtml } from './html';
 import { CantDownload, dataUrl, face, FACE, fetched, fileNameOf, holder, inside, part, saveOfflineFile } from './pack';
 import { gameOfFile, type GameSource } from './gameSource';
 import { type OfflineGap, type OfflinePackage, type OfflineTask } from './package';
+import { voicesFor } from './voices';
 import { offlineLearnerScript, offlineMediaModes } from './scriptPolicy';
 
 // Makes a lesson into one file that opens without the internet: its tasks and answers, every picture and
@@ -35,9 +38,11 @@ const NO_PICTURE = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<sv
 
 /** What is downloaded: a file in My Files, a lesson in a class, or a game as it stands in its settings. */
 export type OfflineSource = { doc?: SharedDoc; lesson?: ClassLesson; game?: GameSource };
+/** silent: what the AI voice couldn’t say, so the teacher is asked before the file is saved. */
+export type OfflineFile = { name: string; html: string; warnings: string[]; silent: string[] };
 const isGame = (s: OfflineSource) => !!s.game || s.doc?.kind === 'minigame';
 
-export async function makeOfflineFile(source: OfflineSource): Promise<{ name: string; html: string; warnings: string[] }> {
+export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFile> {
   if (isGame(source)) return (await import('./gameExport')).makeGameFile(source.game ?? gameOfFile(source.doc!));
   // A live quiz from before: it can’t be opened any more, here or in the app.
   if (source.doc?.kind === 'game') throw new CantDownload('Games are played online, so they can’t be downloaded.');
@@ -161,6 +166,14 @@ export async function makeOfflineFile(source: OfflineSource): Promise<{ name: st
     });
   }
 
+  // Everything the AI voice says goes in the file. What can't be had is listed, and never said by the device instead.
+  const voices: Record<string, string> = {}, silent: string[] = [];
+  for (const t of ready) {
+    const got = await voicesFor([...saysIn(t.content), ...saysIn(t.instrDoc)], embed, lesson.space);
+    Object.assign(voices, got.voices); silent.push(...got.missing);
+    if (got.missing.length) gaps.push({ task: t.title || 'Untitled task', what: 'Sound', say: `We couldn’t get the sound for ${got.missing.length === 1 ? `“${short(got.missing[0])}”` : `${got.missing.length} words or sentences`}. You can say the words aloud.` });
+  }
+
   const person = auth.currentUser ? (await getDoc(doc(db, 'users', auth.currentUser.uid)).catch(() => null))?.data() : undefined;
   const style = lessonStyleOf(lesson.look), work = credit(hubShare(tasks)), colour = theme(lesson.themeColor).accent;
   const signed = work.by.split(' · Made with ELT Suite')[0], all = JSON.stringify(ready);
@@ -169,7 +182,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<{ name: st
     ...(lesson.className ? { className: lesson.className } : {}), ...(lesson.level ? { level: lesson.level } : {}),
     tasks: ready, lessonStyle: style, themeColor: lesson.themeColor, density: densityOf(lesson.look),
     cover: await coverMarkup(lesson.cover, lesson.space).then(ownPicture), credit: work, gaps, ...(lesson.training ? { training: true } : {}), ...(lesson.terms && JSON.stringify(lesson.terms) !== JSON.stringify(defaultTerms()) ? { terms: lesson.terms } : {}),
-    games: await gamePictures(all, miniLookOf(lesson.look)),
+    games: await gamePictures(all, miniLookOf(lesson.look)), voices,
     textScale: TEXT_SCALE[(person?.textSize || 'M') as TextSize] || 1, reading: person?.reading || {},
     displayTheme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   };
@@ -179,8 +192,10 @@ export async function makeOfflineFile(source: OfflineSource): Promise<{ name: st
     data: allInWords(data), assets, js, css: css.replace(/@font-face\s*\{[^}]*\}/g, ''), faces: faces.first, moreFaces: faces.rest,
     cover: { title: inWords(data.title), kicker: inWords([data.className, data.level].filter(Boolean).join(' · ')), by: signed === 'Prepared' ? '' : signed, art: data.cover, style, colour, counts: { parts: parts.length, questions: parts.reduce((n, t) => n + questionCount(t.content), 0) } },
   });
-  return { name: fileNameOf(lesson.title, 'Lesson'), html, warnings: gaps.map((g) => `${g.task} · ${g.what}`) };
+  return { name: fileNameOf(lesson.title, 'Lesson'), html, warnings: gaps.map((g) => `${g.task} · ${g.what}`), silent };
 }
+
+const short = (s: string) => (s.length > 60 ? s.slice(0, 58).trimEnd() + '…' : s);
 
 // What only the lesson on screen uses of a task, which the exports to paper leave out.
 type OnScreen = Pick<OfflineTask, 'identity' | 'anchor' | 'colScroll'>;
@@ -240,7 +255,15 @@ async function letters(all: string, style: OfflinePackage['lessonStyle'], clear:
 export async function downloadOfflineLesson(source: OfflineSource): Promise<string> {
   const what = isGame(source) ? 'game' : 'lesson';
   try {
-    const file = await makeOfflineFile(source), n = file.warnings.length;
+    let file = await makeOfflineFile(source);
+    // Asked before anything is saved: the file is silent there, for good.
+    while (file.silent.length) {
+      const many = file.silent.length, go = await askChoice(`We couldn’t get the sound for ${many === 1 ? `“${short(file.silent[0])}”` : `${many} words or sentences`} in this ${what}. Nobody will hear ${many === 1 ? 'that part' : 'those parts'} in the file.`, { ok: 'Try again', alt: 'Download without the sound', ...(many > 1 ? { list: file.silent.slice(0, 6).map(short) } : {}) });
+      if (go === 'cancel') return '';
+      if (go === 'alt') break;
+      file = await makeOfflineFile(source);
+    }
+    const n = file.warnings.length;
     saveOfflineFile(file);
     if (what === 'game') return n ? `Your game is downloaded, but we couldn’t add ${file.warnings.join(' or ')}. Check your connection, then download it again.` : '';
     return !n ? '' : `Your lesson is downloaded. ${n === 1 ? 'One thing in it needs' : `${n} things in it need`} the internet. The file says so in the task, and lists ${n === 1 ? 'it' : 'them'} under “About this lesson”.`;

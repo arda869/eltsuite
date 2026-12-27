@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { showDone } from '../components/UndoToast';
 import { UiIcon } from '../components/UiIcon';
-import { NSelect } from '../components/Select';
+import { ClassSelect } from '../components/ClassPick';
 import { Window } from '../components/Window';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
@@ -103,7 +103,7 @@ export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedD
       actions={<button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>
       {lack ? <p className="xt-lack">{lack}</p> : classes && !classes.length && !error ? <p className="xt-lack">No classes yet. Make a class in Classes, then add this to one of its lessons.</p> : <>
         <label className="field"><span>Class</span>
-          <NSelect value={classId} disabled={!classes || busy} onChange={(e) => setClassId(e.target.value)} aria-label="Class">{(classes ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>
+          <ClassSelect value={classId} disabled={!classes || busy} classes={classes ?? []} placeholder="One moment…" onChange={setClassId} />
         </label>
         <div className="field"><span id="xt-lessons">Lesson</span>
           <div className="xt-lessons" role="radiogroup" aria-labelledby="xt-lessons" tabIndex={-1}>

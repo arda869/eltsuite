@@ -230,7 +230,7 @@ export const taskCatalogue = [
   },
   {
     "key": "ipa",
-    "description": "A phonemic transcription with a chart to type it, British or American, and a listen button (computer voice or your recording)."
+    "description": "A phonemic transcription with a chart to type it, British or American, and a listen button (our AI voice or your recording)."
   },
   {
     "key": "stress",

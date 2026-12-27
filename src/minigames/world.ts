@@ -49,7 +49,7 @@ export type WorldApi = {
   right: () => void; wrong: (said: string) => void; placed: (parts: number) => void;
   /** One part is put right, by its place in `steps`, in a game where they go in any order: `mark.f` has a bit for each. */
   mended: (part: number) => void;
-  /** Reads this aloud: the game's recording of it, or the device's own voice. False when it couldn't, or sound is off. */
+  /** Reads this aloud: the game's recording of it, or the AI voice. False when it couldn't, or sound is off. */
   read: (text: string) => Promise<boolean>;
   /** The runner was caught. */
   caught: () => void;

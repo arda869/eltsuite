@@ -1163,6 +1163,11 @@ service cloud.firestore {
     match /miniShares/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
     match /miniPlays/{id} { allow read: if isTeacher() && resource.data.owner == request.auth.uid; allow write: if false; }
     match /miniLimits/{id} { allow read, write: if false; }
+    // The AI voice: the sounds it has made, the ones it is making and what each person has asked for today. Only the
+    // spokenWords function (functions/speech/spoken-words.js) reads and writes them; it hands out one sound at a time.
+    match /spokenWords/{id} { allow read, write: if false; }
+    match /spokenWordWork/{id} { allow read, write: if false; }
+    match /spokenWordUse/{id} { allow read, write: if false; }
     match /callReservationLimits/{id} { allow read, write: if false; }
     match /callActiveReservations/{id} { allow read, write: if false; }
     // A call's own link (eltsuite.com/call/<code>): anyone with the code opens it, nobody can list

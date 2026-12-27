@@ -162,6 +162,8 @@ export type Sides = {
   frontPic?: string; backPic?: string;
   frontAudio?: string; backAudio?: string;
   frontField?: string; backField?: string;
+  /** The word class on the card, which shows how a word such as “record” is said. */
+  pos?: string;
 };
 
 const filled = (v: CardValue | undefined) => (typeof v === 'string' ? v.trim() !== '' : isDoc(v) ? plainOf(v).trim() !== '' : false);
@@ -232,6 +234,7 @@ export function sidesOf(cfg: FlashConfig, card: Card): Sides {
   put('frontPic', f.pic); put('backPic', b.pic);
   put('frontAudio', f.audio); put('backAudio', b.audio);
   put('frontField', f.field); put('backField', b.field);
+  put('pos', plainOf(card.f[CLASS_FIELD] ?? null));
   return out;
 }
 
@@ -266,43 +269,39 @@ export function withGap(rule: AnswerRule, prompt: Sides): AnswerRule {
 
 // ------------------------------------------------------------------ listening
 
-// How a card is heard in Listen and write: its own recording first, then a voice on the device,
-// else not at all, with the reason the teacher and learner see.
+// How a card is heard in Listen and write: its own recording first, then the AI voice, else not at all, with the
+// reason the teacher and learner see.
 export type Listen = { how: 'recording' | 'voice' | 'off'; why?: string };
-export const NO_VOICE = 'This device has no English voice to read the cards aloud.';
-export function listenOf(s: Sides, voice: boolean): Listen {
+export function listenOf(s: Sides): Listen {
   if (s.frontAudio) return { how: 'recording' };
-  if (!s.front) return { how: 'off', why: 'This card has no words to write.' };
-  if (voice) return { how: 'voice' };
-  return { how: 'off', why: 'This card has no recording, and ' + NO_VOICE.charAt(0).toLowerCase() + NO_VOICE.slice(1) };
+  return s.front ? { how: 'voice' } : { how: 'off', why: 'This card has no words to write.' };
 }
 // For a whole set: how many cards can be heard, and why Listen and write is off when none can.
-export function listening(cfg: FlashConfig, cards: Card[], voice: boolean): { on: number; recorded: number; why?: string } {
+export function listening(cfg: FlashConfig, cards: Card[]): { on: number; recorded: number; why?: string } {
   let on = 0, recorded = 0;
   for (const c of cards) {
-    const l = listenOf(targetFirst(cfg, sidesOf(cfg, c)), voice);
+    const l = listenOf(targetFirst(cfg, sidesOf(cfg, c)));
     if (l.how !== 'off') on++;
     if (l.how === 'recording') recorded++;
   }
-  const why = on ? undefined : !cards.length ? 'There are no cards yet.' : cfg.fields.some((f) => f.type === 'audio') ? 'No card has a recording yet, and ' + NO_VOICE.charAt(0).toLowerCase() + NO_VOICE.slice(1) : 'The cards have no recordings, and ' + NO_VOICE.charAt(0).toLowerCase() + NO_VOICE.slice(1);
-  return { on, recorded, why };
+  return { on, recorded, why: on ? undefined : !cards.length ? 'There are no cards yet.' : 'The cards have no words to write.' };
 }
 
 // ------------------------------------------------------------------ what learners get
 
 // One card as a learner meets it in one way of studying: the prompt, what they hear and the answer.
 export type Preview = { prompt: string; promptDoc?: JSONContent; ipa?: string; cue?: Cue; pic?: string; hear: Listen & { text?: string }; answer: string; also: string[]; skipped?: string };
-export function previewOf(cfg: FlashConfig, card: Card, way: string, ask: Ask, voice: boolean): Preview {
+export function previewOf(cfg: FlashConfig, card: Card, way: string, ask: Ask): Preview {
   const all = sidesOf(cfg, card);
   const alts = (field?: string) => (field ? card.alts?.[field] ?? [] : []);
   if (way === 'spell') {
     const s = targetFirst(cfg, all);
-    const hear = listenOf(s, voice);
+    const hear = listenOf(s);
     return { prompt: s.back, promptDoc: s.backDoc, pic: s.backPic, hear: { ...hear, text: hear.how === 'voice' ? s.front : undefined }, answer: s.front, also: alts(s.frontField), ...(hear.how === 'off' ? { skipped: hear.why } : {}) };
   }
   // Write asks for the front, whatever the deck's choice: see the meaning, write the word.
   const s = promptOf(all, way === 'write' ? (ask === 'back' ? 'front' : 'back') : ask);
-  const hear: Listen & { text?: string } = s.frontAudio ? { how: 'recording' } : voice && s.front ? { how: 'voice', text: s.front } : { how: 'off', why: s.front ? NO_VOICE : undefined };
+  const hear: Listen & { text?: string } = s.frontAudio ? { how: 'recording' } : s.front ? { how: 'voice', text: s.front } : { how: 'off' };
   const rule = withGap({ alts: alts(s.backField) }, s);
   const skipped = !showsFront(s) ? 'This card has nothing to show on this side.' : !s.back ? (s.backIpa ? 'This side has only IPA, which is never the answer to write.' : 'This card has no answer on this side.') : undefined;
   return { prompt: s.front, promptDoc: s.frontDoc, ipa: s.frontIpa, cue: s.frontCue, pic: s.frontPic, hear, answer: s.back, also: rule.alts ?? [], ...(skipped ? { skipped } : {}) };
