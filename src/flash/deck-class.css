@@ -36,7 +36,7 @@ html:root .deck-table td.deck-hardfor { font: 15px/20px var(--serif); }
 .deck-row-none td { color: var(--muted); } .deck-row-none .deck-name-n { font-weight: 500; }
 .deck-more-c { padding-inline: 0 !important; }
 .deck-chev { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
-.deck-chev svg { transition: transform 0.18s; } .deck-chev.on svg { transform: rotate(180deg); }
+.deck-chev svg { transition: transform var(--t-move) var(--e-move); } .deck-chev.on svg { transform: rotate(180deg); }
 .deck-chev:focus-visible { outline: 2px solid var(--accent); }
 .deck-table tr.deck-facts-r { border-top: 0; background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
 .deck-table .deck-facts-r td { height: auto; padding: 4px 16px 20px 56px; }

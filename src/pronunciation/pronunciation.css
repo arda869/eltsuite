@@ -54,7 +54,7 @@
 .sy-wave em.try { text-decoration: underline wavy #c0692b 1px; text-underline-offset: 3px; }
 
 .sy-rec { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--dn-space, 1)) 16px; margin: calc(16px * var(--dn-space, 1)) 0; }
-.sy-rec > button { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: #b93a30; color: #fff; cursor: pointer; transition: box-shadow .1s; }
+.sy-rec > button { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: #b93a30; color: #fff; cursor: pointer; transition: box-shadow var(--t-show) var(--e-move); }
 .sy-rec > button:disabled { opacity: .5; cursor: default; }
 .sy-rec > span:not(.sr-only) { flex: 1 1 160px; }
 .sy-rec b, .sy-rec small { display: block; font: 600 16px/24px var(--sans); }

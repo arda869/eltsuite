@@ -8,7 +8,7 @@
 .cp-more { align-items: center; justify-content: center; background: var(--track); color: var(--ink); font: 700 12px/1 var(--sans); }
 
 .cp-cursors { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.cp-cur { position: absolute; left: 0; top: 0; width: 0; border-left: 2px solid var(--c); transition: transform .12s ease-out; }
+.cp-cur { position: absolute; left: 0; top: 0; width: 0; border-left: 2px solid var(--c); transition: transform var(--t-show) var(--e-move); }
 .cp-cur b { position: absolute; bottom: calc(100% - 4px); left: -2px; padding: 0 6px; border-radius: 6px 6px 6px 0; background: var(--c); color: #fff; font: 700 12px/16px var(--sans); white-space: nowrap; }
 .cp-cur.is-teacher { border-left-width: 3px; }
 .cp-cur.is-teacher b { left: -3px; padding: 0 8px; font-size: 13px; line-height: 20px; }

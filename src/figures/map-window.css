@@ -41,7 +41,7 @@
 .dz-map-side .dz-map-advanced { padding: 0; border: 0; gap: 8px; }
 .dz-map-side .dz-map-advanced summary { display: flex; align-items: center; gap: 8px; min-height: 30px; list-style: none; font: 500 14px var(--sans); color: var(--dz-ink); }
 .dz-map-side .dz-map-advanced summary::-webkit-details-marker { display: none; }
-.dz-map-side .dz-map-advanced summary::after { content: ''; width: 12px; height: 12px; margin-left: auto; background: currentColor; -webkit-mask: var(--chevron-mask) center/contain no-repeat; mask: var(--chevron-mask) center/contain no-repeat; transition: transform .15s ease; }
+.dz-map-side .dz-map-advanced summary::after { content: ''; width: 12px; height: 12px; margin-left: auto; background: currentColor; -webkit-mask: var(--chevron-mask) center/contain no-repeat; mask: var(--chevron-mask) center/contain no-repeat; transition: transform var(--t-move) var(--e-move); }
 .dz-map-side .dz-map-advanced[open] summary::after { transform: rotate(180deg); }
 
 /* The line being drawn: how many points, Finish line and Cancel line, over the top of the map. */

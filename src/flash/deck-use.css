@@ -37,4 +37,4 @@ html:root .wn.fsx-share { --wn-w: 560px; --wn-h: min(600px, calc(100dvh - 64px))
 .fsx-how-h:hover { background: var(--menu-hover); } .fsx-how-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .fsx-how-h > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 600 14px/20px var(--sans); }
 .fsx-how-h > span > span { font: 400 13px/1.45 var(--sans); color: var(--muted); }
-.fsx-how-h > svg { flex: none; color: var(--muted); transition: transform 0.18s; } .fsx-how-h[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.fsx-how-h > svg { flex: none; color: var(--muted); transition: transform var(--t-move) var(--e-move); } .fsx-how-h[aria-expanded='true'] > svg { transform: rotate(180deg); }

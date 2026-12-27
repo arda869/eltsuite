@@ -38,7 +38,7 @@ html:root :is(.win-x, .win-btn):focus-visible { outline: 2px solid var(--accent-
 /* Collab: saving never moves the page. While it saves, a small note waits a moment and then shows in
    the corner; if saving fails it stays there with Retry. */
 html:root .cd-save-status { position: fixed; right: 20px; bottom: calc(20px + var(--suite-dock-space, 0px)); z-index: 90; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--paper); color: var(--muted); box-shadow: 0 0 0 1px var(--hair), 0 10px 26px -14px rgba(38, 36, 32, .45); font: 600 12.5px var(--sans); }
-html:root .cd-save-status:not(.error) { opacity: 0; pointer-events: none; animation: cd-save-in .2s ease 1.5s forwards; }
+html:root .cd-save-status:not(.error) { opacity: 0; pointer-events: none; animation: cd-save-in var(--t-show) var(--e-out) 1.5s forwards; }
 html:root .cd-save-status:not(.error)::before { content: ''; width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: cd-save-spin .8s linear infinite; }
 html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in srgb, var(--wrong) 7%, var(--paper)); }
 @keyframes cd-save-in { to { opacity: 1; } }

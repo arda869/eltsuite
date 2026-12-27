@@ -26,7 +26,7 @@
 .cal-blank.right input, .cal-blank.right select { border-bottom-color: var(--right); }
 .cal-blank.wrong input, .cal-blank.wrong select { border-bottom-color: var(--wrong); }
 .cal-key { color: var(--right, #3f8a5c); font: 600 12px var(--sans); }
-.cal-add { align-self: flex-start; display: grid; place-items: center; width: 24px; height: 24px; margin-top: auto; padding: 0; border: 1px dashed transparent; border-radius: 6px; background: none; color: transparent; font: 700 15px/1 var(--sans); cursor: pointer; transition: color .12s, border-color .12s; }
+.cal-add { align-self: flex-start; display: grid; place-items: center; width: 24px; height: 24px; margin-top: auto; padding: 0; border: 1px dashed transparent; border-radius: 6px; background: none; color: transparent; font: 700 15px/1 var(--sans); cursor: pointer; transition: color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move); }
 .cal-cell:hover .cal-add, .cal-add:focus-visible { border-color: var(--hair-strong); color: var(--accent-text); }
 .cal-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (hover: none) { .cal-add { color: var(--soft); border-color: var(--hair); } }

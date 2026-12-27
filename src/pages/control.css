@@ -26,7 +26,7 @@
 .hq-back:hover { background: var(--surface); }
 .hq-side-switch .hq-nav-h { padding: 0 4px 4px; }
 
-.hq-jump { display: flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow .15s; }
+.hq-jump { display: flex; flex: none; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: var(--muted); transition: box-shadow var(--t-show) var(--e-move); }
 .hq-jump:focus-within { border-color: var(--accent); background: var(--paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .hq-jump input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: 14px var(--sans); outline: none; }
 .hq-jump button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -6px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
@@ -75,7 +75,7 @@
 
 /* ------------------------------------------------------------------ overview: figures as tiles */
 .hq-figs { gap: 12px; border: 0; background: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
-.hq-figs > div { position: relative; padding: 16px 16px 16px; border: 1px solid var(--hair); border-radius: 18px; background: var(--paper); box-shadow: var(--cc-lift); transition: transform .18s, box-shadow .18s; }
+.hq-figs > div { position: relative; padding: 16px 16px 16px; border: 1px solid var(--hair); border-radius: 18px; background: var(--paper); box-shadow: var(--cc-lift); transition: transform var(--t-move) var(--e-move), box-shadow var(--t-show) var(--e-move); }
 .hq-figs > div:first-child { border-left: 1px solid var(--hair); }
 .hq-figs > div.go:hover { transform: translateY(-2px); box-shadow: var(--cc-lift-hover); }
 .hq-figs > div.go:has(button:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -99,9 +99,9 @@
 
 /* ------------------------------------------------------------------ overview: ways to start */
 .hq-start { padding: 24px; background: var(--paper); }
-.hq-start-card { align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--paper); transition: transform .18s, box-shadow .18s; }
+.hq-start-card { align-items: center; gap: 12px; padding: 16px; border-radius: 16px; background: var(--paper); transition: transform var(--t-move) var(--e-move), box-shadow var(--t-show) var(--e-move); }
 .hq-start-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 35%, var(--hair)); box-shadow: var(--cc-lift-hover); }
-.hq-start-card > span:last-child { color: var(--muted); transition: transform .18s; }
+.hq-start-card > span:last-child { color: var(--muted); transition: transform var(--t-move) var(--e-move); }
 .hq-start-card:hover > span:last-child { color: var(--accent-text); transform: translateX(3px); }
 .hq-start-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--cc-tile); color: var(--accent-text); }
 .hq-setup li { border-radius: 14px; }
@@ -134,7 +134,7 @@
 .set-rail-me b { font: 600 17px/1.25 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-rail-me > span:last-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12.5px; }
 .set-rail-av { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--paper), 0 6px 14px -6px color-mix(in srgb, var(--ink) 45%, transparent); }
-.set-rail .set-search { width: 100%; height: 36px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); transition: box-shadow .15s; }
+.set-rail .set-search { width: 100%; height: 36px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); transition: box-shadow var(--t-show) var(--e-move); }
 .set-rail .set-search:focus-within { border-color: var(--accent); background: var(--paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 .set-rail .set-nav { position: static; margin: 0; gap: 4px; }

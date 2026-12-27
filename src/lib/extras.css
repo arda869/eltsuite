@@ -142,7 +142,7 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .k-diph { --ph: var(--ph-diph); }
 .k-cons { --ph: var(--ph-cons); }
 .ph-node { position: relative; display: inline-block; vertical-align: middle; }
-.ph-edit { position: absolute; top: 6px; right: 6px; opacity: 0; border: 0; border-radius: 7px; padding: 3px 8px; font: 600 12px var(--sans, Karla, sans-serif); background: var(--paper, var(--paper, #fff)); color: var(--muted, #666); box-shadow: 0 0 0 1px var(--hair, #ddd); cursor: pointer; transition: opacity 0.15s; }
+.ph-edit { position: absolute; top: 6px; right: 6px; opacity: 0; border: 0; border-radius: 7px; padding: 3px 8px; font: 600 12px var(--sans, Karla, sans-serif); background: var(--paper, var(--paper, #fff)); color: var(--muted, #666); box-shadow: 0 0 0 1px var(--hair, #ddd); cursor: pointer; transition: opacity var(--t-show) var(--e-move); }
 .ph-node:hover .ph-edit, .ph-node.is-selected .ph-edit { opacity: 1; }
 .ph-node.is-selected > span > .ph-chart, .ph-node.is-selected > span > .ph-card { box-shadow: 0 0 0 2px var(--accent); }
 
@@ -158,7 +158,7 @@ span[style*='font-size'] > .pr-gl:not([data-at='inline']) { line-height: 3.9; }
 .ph-key i.unvoiced { background: color-mix(in srgb, var(--ph-cons) 10%, var(--paper, #fff)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph-cons) 35%, var(--paper, #fff)); }
 .ph-grid { display: flex; flex-direction: column; gap: calc(5px * var(--dn-space, 1)) 5px; }
 .ph-row { display: flex; gap: calc(5px * var(--dn-space, 1)) 5px; }
-.ph-tile { --ph-bg: color-mix(in srgb, var(--ph) 16%, var(--paper, #fff)); position: relative; width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 11px; background: var(--ph-bg); color: color-mix(in srgb, var(--ph) 85%, var(--ink, #23211d)); cursor: pointer; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ph) 22%, transparent); transition: transform 0.12s, box-shadow 0.12s, background 0.12s; padding: 0; font: inherit; }
+.ph-tile { --ph-bg: color-mix(in srgb, var(--ph) 16%, var(--paper, #fff)); position: relative; width: 58px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; border-radius: 11px; background: var(--ph-bg); color: color-mix(in srgb, var(--ph) 85%, var(--ink, #23211d)); cursor: pointer; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ph) 22%, transparent); transition: transform var(--t-show) var(--e-move), box-shadow var(--t-show) var(--e-move), background var(--t-show) var(--e-move); padding: 0; font: inherit; }
 .ph-tile.unvoiced { --ph-bg: color-mix(in srgb, var(--ph) 7%, var(--paper, #fff)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 28%, transparent); }
 .ph-tile:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--ph) 26%, var(--paper, #fff)); }
 .ph-tile.playing { background: var(--ph); color: #fff; transform: scale(1.06); box-shadow: 0 6px 16px -6px var(--ph); }

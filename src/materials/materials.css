@@ -6,7 +6,7 @@
 .mi-pictures{border:1px solid var(--hair);padding:16px;border-radius:12px;margin:16px 0}.mi-picture-compare{display:grid;grid-template-columns:1fr 1fr;gap:16px}.mi-picture-compare figure{margin:0;min-width:0}.mi-picture-compare img{display:block;width:100%;max-height:360px;object-fit:contain;margin-top:8px}.mi-picture-compare figcaption{font-weight:600}@media(max-width:600px){.mi-picture-compare{grid-template-columns:1fr}}
 
 /* Choosing what to import: one drop area for files, pasted screenshots and screenshots taken here */
-.mi-drop{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 14px;margin:6px 0 10px;padding:20px 22px;border:1.5px dashed var(--hair-strong);border-radius:16px;background:var(--surface);transition:border-color .15s,background-color .15s}
+.mi-drop{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 14px;margin:6px 0 10px;padding:20px 22px;border:1.5px dashed var(--hair-strong);border-radius:16px;background:var(--surface);transition:border-color var(--t-show) var(--e-move),background-color var(--t-show) var(--e-move)}
 .mi-drop.over{border-color:var(--accent);background:var(--tint)}
 .mi-drop.has-source{padding:14px 18px}
 .mi-drop-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--paper);color:var(--accent-text);box-shadow:0 0 0 1px var(--hair)}

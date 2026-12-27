@@ -82,7 +82,7 @@
 .add-grid .has-kinds .gallery-card { padding-bottom: 52px; }
 .add-kinds-pill { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--paper); font: 600 12px var(--sans); color: var(--accent-text); cursor: pointer; box-shadow: 0 2px 6px -3px rgba(38, 36, 32, .25); }
 .add-kinds-pill:hover { border-color: var(--accent-text); }
-.add-grid .gallery-star { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.add-grid .gallery-star { position: absolute; right: 12px; top: 12px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--t-show) var(--e-move); }
 .add-grid .gallery-star::before { content: ''; position: absolute; inset: 4px; border-radius: 8px; background: color-mix(in srgb, var(--paper) 88%, transparent); z-index: -1; }
 .add-grid .gallery-star { z-index: 1; }
 .add-grid .gallery-cell:hover .gallery-star, .add-grid .gallery-star:focus-visible, .add-grid .gallery-star.on, .add-grid .gallery-cell:focus-within .gallery-star { opacity: 1; }

@@ -32,7 +32,7 @@
 /* The text waits while you write a header or footer. */
 .pg-paper.pg-running-on .pg-text { opacity: .42; cursor: default; }
 .pg-paper.pg-running-on .pg-text * { cursor: default; }
-@media (prefers-reduced-motion: no-preference) { .pg-text { transition: opacity .15s; } }
+@media (prefers-reduced-motion: no-preference) { .pg-text { transition: opacity var(--t-show) var(--e-move); } }
 @media print { .pg-running, .pg-hf-edit, .pg-hf-measure { display: none !important; } .pg-paper.pg-running-on .pg-text { opacity: 1; } }
 
 /* The panel: the shared one (components/SidePanel.tsx), with the panels' own fields and buttons. */

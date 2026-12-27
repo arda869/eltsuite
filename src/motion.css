@@ -104,3 +104,12 @@ html:root :is(.ui-chevron, .inv-details .ui-chevron, .set-chev), html:root :is(.
 
 /* Nothing moves in an exam, or on the screen the class is looking at. */
 [data-still] { --t-leave: 0s; --t-show: 0s; --t-move: 0s; --t-pane: 0s; }
+
+/* Less motion, everywhere: whatever still has a time of its own (a loader, a recording dot, a game) is where it
+   ends up at once and does not repeat. Left out: what fades to be read or to point, without travelling. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.gb-opening, .burst-item, .collaboration-cursor__label), ::before, ::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+  .burst-item { animation: none; }
+}
