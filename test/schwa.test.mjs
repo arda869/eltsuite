@@ -17,7 +17,7 @@ test('teachers’ own words find the right answer', () => {
     'add students': 'learners-add', 'where can i find the groups': 'groups', 'my student forgot her pin': 'learner-pin', 'how to print worksheet': 'print', 'copy lesson to another class': 'lesson-copy',
     'dark mode': 'dark', 'i deleted a file by mistake how can I restore it': 'bin', 'make a class': 'class-make', 'easier version of a task': 'easier', 'add pictures': 'picture',
     'paste words into flashcards from excel': 'cards-import', 'repeat session weekly': 'repeat', 'invite a teacher': 'invite', 'take the register': 'attendance', 'phonetic symbols': 'ipa',
-    'upload a pdf': 'pdf', 'zoom link': 'meeting-link', 'powerpoint': 'powerpoint', 'share document': 'doc-share', 'dictation': 'doc-dictate', 'word stress': 'stress', 'homework': 'self-practice',
+    'upload a pdf': 'pdf', 'zoom link': 'meeting-link', 'powerpoint': 'powerpoint', 'share document': 'doc-share', 'dictation': 'doc-dictate', 'word stress': 'stress', 'move several tasks': 'task-several', 'restore a deleted comment': 'comment-back', 'i deleted a task by mistake': 'task-back', 'reorder tabs': 'doc-tabs', 'where do i find deleted files': 'bin', 'homework': 'self-practice',
   };
   const wrong = Object.entries(asks).filter(([q, id]) => match(q).answer?.id !== id).map(([q, id]) => `${q}: ${match(q).answer?.id ?? match(q).kind + ' ' + (match(q).near ?? []).map((n) => n.id)}, not ${id}`);
   assert.deepEqual(wrong, []);
@@ -29,6 +29,18 @@ test('a question an answer covers only in part is not called sure', () => {
 
 test('what isn’t about ELT Suite is told so', () => {
   for (const q of ['What’s the capital of France?', 'Will it rain tomorrow?', 'who won the football', 'tell me a joke', 'recipe for soup', '???']) assert.equal(match(q).kind, 'off', q);
+});
+
+test('the first questions fit the page, and each one has an answer', async () => {
+  const { STARTERS, ANYWHERE, startersFor } = await load('/src/schwa/starters.ts'), ids = ANSWERS.map((a) => a.id);
+  for (const [place, three] of [...Object.entries(STARTERS), ['anywhere', ANYWHERE]]) {
+    assert.equal(new Set(three).size, 3, place);
+    for (const id of three) assert.ok(ids.includes(id), `${place}: ${id}`);
+  }
+  const at = [['/', ['start'], 'home'], ['/classes', ['start'], 'classes'], ['/class/a', ['start'], 'class'], ['/class/a/lesson/b', ['lesson', 'writing', 'paper'], 'lesson'], ['/doc/a', ['lesson', 'writing', 'paper'], 'lesson'], ['/my-files', ['files', 'start'], 'files'],
+    ['/doc/a', ['collab', 'writing'], 'doc'], ['/doc/a', ['pdf'], 'pdf'], ['/doc/a', ['flashset'], 'cards'], ['/timetable', ['calendar', 'start'], 'calendar'], ['/people', ['start'], 'people'], ['/resource-hub', ['start'], 'hub'], ['/media/video/a', ['media'], 'media'], ['/settings', ['start'], 'settings']];
+  for (const [path, says, place] of at) assert.equal(startersFor(path, says), STARTERS[place], path + ' ' + place);
+  assert.equal(startersFor('/discuss', ['start']), ANYWHERE);
 });
 
 test('answers keep to the way ELT Suite writes', () => {

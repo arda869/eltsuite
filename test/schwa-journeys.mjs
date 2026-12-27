@@ -70,6 +70,8 @@ async function asks({ p }, BASE, { axe }) {
   await btn(p).focus(); await p.keyboard.press('Enter');
   await win(p).waitFor();
   must(await win(p).getByRole('textbox').evaluate((e) => e === document.activeElement), 'The box to ask in did not have the focus');
+  // What it offers first is about the page: files here, tasks in a lesson.
+  await win(p).getByRole('button', { name: 'How do I upload a file?' }).waitFor();
   await axe(p, 'Schwa’s window');
   const size = async () => { const b = await win(p).boundingBox(); return `${Math.round(b.width)}x${Math.round(b.height)}`; };
   const was = await size();

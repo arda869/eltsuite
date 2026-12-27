@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { doc, updateDoc } from 'firebase/firestore';
 import { answerOf, type Answer } from '../../functions/schwa/answers.js';
+import { placeNow } from '../lib/shortcuts';
+import { startersFor } from './starters';
 import { WinCloseIcon } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { db } from '../lib/firebase';
@@ -70,7 +72,6 @@ function Line({ id, about }: { id: TipId; about: About }) {
 }
 
 type Said = { q: string; kind: 'answer' | 'near' | 'off' | 'waiting'; answer?: Answer; near?: Answer[]; note?: string };
-const START = ['groups', 'lesson-copy', 'easier'].map((id) => answerOf(id)!);
 const OFF = 'I only know ELT Suite, so I can’t help with that one. Ask me where to find things here.';
 const HERE = () => (document.querySelector('.document-menu-trigger') && !location.pathname.startsWith('/doc/') ? { path: location.pathname, cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] } : { cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] });
 
@@ -80,7 +81,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const [away, setAway] = useState(false);
   const [side, setSide] = useState<number>(0);
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), turn = useRef(0);
-  const today = saidToday();
+  const today = saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => answerOf(id)!);
   const close = (back = true) => { rest(); if (back) window.setTimeout(() => spot.querySelector<HTMLElement>('.sw-btn')?.focus({ preventScroll: true })); };
   useLayoutEffect(() => {
     const put = () => { const r = spot.getBoundingClientRect(); setSide(Math.max(8 - r.left, Math.min(0, innerWidth - 8 - 320 - r.left))); };
@@ -139,7 +140,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         {form}
         <ul className="sw-list">
           {today && today.id !== 'ask' && <li><button type="button" onClick={() => showTip(today.id, today.about)}><span>{TIPS[today.id].say}</span><b>Show me</b></button></li>}
-          {START.slice(0, today && today.id !== 'ask' ? 2 : 3).map((a) => <li key={a.id}><button type="button" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button></li>)}
+          {first.slice(0, today && today.id !== 'ask' ? 2 : 3).map((a) => <li key={a.id}><button type="button" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button></li>)}
         </ul>
         <button type="button" className="sw-away" onClick={() => setAway(true)}>Put Schwa away</button>
       </> : <>
