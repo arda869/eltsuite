@@ -4,9 +4,12 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { isOffline, OverPage } from '../components/AppError';
+import { showToast } from '../components/Window';
 import './search.css';
 
-const SearchPalette = lazy(() => import('./SearchPalette').then((m) => ({ default: m.SearchPalette })));
+const load = () => lazy(() => import('./SearchPalette').then((m) => ({ default: m.SearchPalette })));
+let SearchPalette = load();
 export const OPEN_SEARCH = 'elt-open-search';
 // Anywhere in the app: open search, with words already typed if given.
 export const openSearch = (q = '') => window.dispatchEvent(new CustomEvent(OPEN_SEARCH, { detail: q }));
@@ -41,7 +44,9 @@ function SearchHostOn() {
     window.addEventListener(OPEN_SEARCH, ask);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener(OPEN_SEARCH, ask); };
   }, []);
-  return open !== null ? <Suspense fallback={null}><SearchPalette initial={open} onClose={() => setOpen(null)} /></Suspense> : null;
+  // It is loaded when it is first opened. When that fails, the next press tries again.
+  const failed = () => { SearchPalette = load(); setOpen(null); showToast(isOffline() ? 'You’re offline, so we couldn’t open Search. Try again when you’re back online.' : 'We couldn’t open Search just now. Try again in a moment.'); };
+  return open !== null ? <OverPage onFail={failed}><Suspense fallback={null}><SearchPalette initial={open} onClose={() => setOpen(null)} /></Suspense></OverPage> : null;
 }
 
 // The search button in the top bar, on start pages and places.

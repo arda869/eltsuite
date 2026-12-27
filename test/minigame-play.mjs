@@ -367,7 +367,28 @@ export async function oldHangman({ p: T, demo: d }, BASE) {
   assert.equal(kept, 'hangman');
 }
 
+/** A game that is left gives everything back: however many are opened in a lesson, only the last can still be in memory. */
+export async function givenBack({ ctx, p: T, demo: d }, BASE) {
+  const verbs = [['doing', 'enjoy'], ['to do', 'want'], ['doing', 'finish'], ['to do', 'hope']], kinds = ['sort', 'potato', 'sort', 'sort'];
+  await lesson(T, d, BASE, kinds.map((game, n) => ({ id: 'gb' + n, title: 'Game ' + n, game, way: 'own', words: verbs })), { teach: false });
+  const M = await learner(ctx, BASE, d, 'Mia', 'gb0', { width: 1180, height: 820 }, { world: true });
+  await M.evaluate(() => {
+    const get = HTMLCanvasElement.prototype.getContext; window.drawn = [];
+    HTMLCanvasElement.prototype.getContext = function (type, ...more) { const gl = get.call(this, type, ...more); if (gl && /webgl/.test(type) && !window.drawn.some((x) => x.deref() === gl)) window.drawn.push(new WeakRef(gl)); return gl; };
+  });
+  for (const n of kinds.keys()) {
+    await M.locator('.task-list, .ll-tasks, nav').getByText('Game ' + n, { exact: true }).first().click();
+    await M.locator('.task-frame').getByText('Game ' + n, { exact: true }).first().waitFor();
+    await M.locator('.mini-go').click(); await M.locator('.mini-canvas[data-engine]').waitFor(); await M.waitForTimeout(1500);
+  }
+  const cdp = await ctx.newCDPSession(M);
+  const kept = async () => { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await M.waitForTimeout(150); } return M.evaluate(() => window.drawn.filter((x) => x.deref()?.canvas.dataset.engine).length); };
+  assert.ok(await M.evaluate(() => window.drawn.length) >= kinds.length, 'the games were not drawn');
+  await until(M, 'games that were left are still in memory', async () => await kept() <= 1, 8000);
+}
+
 export const miniJourneys = {
+  'Minigames: a game that is left gives back its picture and its page, however many are opened': givenBack,
   'Minigames: added from their own group, set up on the right, and played as a learner': inTheEditor,
   'Minigames: a game in a lesson has a link of its own, with the class’s look and its pictures': lessonLink,
   'Minigames: a lesson that has a Hangman still opens': oldHangman,

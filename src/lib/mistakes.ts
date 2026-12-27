@@ -4,7 +4,7 @@ import type { JSONContent } from '@tiptap/react';
 import { localDay } from './days';
 import { db } from './firebase';
 import { isCorrect, scoreQuestion, type AnswerKey, type QRef, type Responses } from './questions';
-import { shownAnswers, shownContent, shownKey } from './keptPlaces';
+import { keyWithSame, shownAnswers, shownContent, shownKey } from './keptPlaces';
 import { PACK_LABELS, highlightText, packAnswerText, packChosen } from './pack';
 
 // A question's type in words, as the editor names it.
@@ -97,7 +97,7 @@ export function textFor(content: JSONContent | null, qid: string, key: AnswerKey
 }
 
 export async function recordMistakes(classId: string, me: { learnerUid: string; learnerId: string }, itemId: string, taskId: string, saved: JSONContent | null, qs: QRef[], savedKey: AnswerKey, savedResponses: Responses, area = '') {
-  const content = shownContent(saved), key = shownKey(savedKey), responses = shownAnswers(saved, savedResponses);
+  const content = shownContent(saved), key = shownKey(keyWithSame(saved, savedKey)), responses = shownAnswers(saved, savedResponses);
   for (const q of qs) {
     const e = key[q.id];
     if (!e || e.kind === 'writing' || q.type === 'reflect' || scoreQuestion(e, responses[q.id]).max === 0) continue;

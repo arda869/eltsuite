@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import * as server from '../functions/learning/question-core.js';
 
-const bundle = await build({ stdin: { contents: ['pack', 'questions', 'questionNumbers', 'questionNames', 'snake', 'calendar', 'letterPattern'].map((m) => `export * from './src/lib/${m}.ts'`).join('\n') + "\nexport { shuffle } from './src/lib/questions.ts';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false });
+const bundle = await build({ stdin: { contents: ['pack', 'questions', 'questionNumbers', 'questionNames', 'snake', 'calendar', 'letterPattern', 'keptPlaces'].map((m) => `export * from './src/lib/${m}.ts'`).join('\n') + "\nexport { shuffle } from './src/lib/questions.ts';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const pq = (kind, data, attrs = {}) => ({ type: 'doc', content: [{ type: 'pq', attrs: { id: 'q1', kind, data, ...attrs } }] });
 const split = (kind, data) => { const s = m.splitKey(pq(kind, data)); return { pub: s.content.content[0].attrs.data, key: s.key.q1, back: m.mergeKey(s.content, s.key).content[0].attrs.data }; };
@@ -58,7 +58,17 @@ test('two options with the same words are the same answer', () => {
   const s = split('sentences', { items: ['Hello.', 'How are you?', 'Hello.'] }), a = s.key.k.order;
   same(m.scorePack(s.key, [a[2], a[1], a[0]]), { got: 3, max: 3 });
   assert.equal(split('categorise', { cats: [{ name: 'A', items: ['x'] }, { name: 'B', items: ['y'] }] }).key.k.same, undefined, 'nothing more is saved without them');
-  // An answer key saved before this scores as it did.
+  // Matching: either of the two is right, on screen and on the server, and in a key saved before it said so.
+  const pairs = [['good', 'at'], ['keen', 'on'], ['bad', 'at ']].map(([left, right]) => ({ left, right }));
+  const mt = m.splitKey({ type: 'doc', content: [{ type: 'match', attrs: { id: 'q1', pairs, extras: ['of'] } }] }), right = mt.key.q1.map;
+  const crossed = [right[2], right[1], right[0]], older = JSON.parse(JSON.stringify(mt.key)); delete older.q1.same;
+  assert.equal(server.scoreQuestion(older.q1, crossed).got, 1);
+  for (const x of [m, server]) for (const key of [mt.key, x.keyWithSame(mt.content, older)]) {
+    same(x.scoreQuestion(key.q1, crossed), { got: 3, max: 3 });
+    same(x.scoreQuestion(key.q1, [right[1], right[1], right[0]]), { got: 2, max: 3 });
+  }
+  assert.equal(m.keyWithSame(mt.content, mt.key), mt.key, 'a key that says it already is left alone');
+  // An answer key saved before this, without its task, scores as it did.
   assert.equal(m.scorePack({ kind: 'pack', t: 'label', k: { map: [0, 1] } }, [1, 0]).got, 0);
 });
 

@@ -1,4 +1,5 @@
 import type { JSONContent } from '@tiptap/react';
+import { sameWords } from './pack';
 
 // A learner's answer to a choice, a matching, a sorting and so on is saved as a place in a list: “2” is the third
 // option. The saved list therefore never closes up or changes places once it is there. When a teacher takes an
@@ -380,12 +381,29 @@ export function shownContent<T extends JSONContent | null | undefined>(content: 
   return walk(content) as T;
 }
 
+/** A key saved before it said which options are in the same words (`same`), with that worked out from its task. Both are
+ *  as they are saved. The key itself when there is nothing to add. */
+export function keyWithSame<K extends Record<string, any>>(content: JSONContent | null | undefined, key: K): K {
+  let out = key;
+  if (content) eachNode(content, (n) => {
+    const id = String(n.attrs?.id ?? ''), e = id ? key[id] : undefined, d = n.attrs?.data;
+    const had = e?.kind === 'match' ? e.same : e?.k?.same;
+    if (!e || had) return;
+    const words = e.kind === 'match' && n.type === 'match' ? n.attrs?.right
+      : e.kind === 'pack' && n.type === 'pq' ? { gapped: d?.options, label: d?.labels, sentences: d?.items, categorise: d?.items }[e.t as string] : null;
+    const add = Array.isArray(words) ? sameWords(words) : {};
+    if (add.same) out = { ...out, [id]: e.kind === 'match' ? { ...e, ...add } : { ...e, k: { ...e.k, ...add } } };
+  });
+  return out;
+}
+
 /** The answer key as it is shown. */
 export const shownEntry = <E extends object>(e: E): E => ((e as Data).kept ? keyLists(e as Data, (e as Data).kept, 'shown') as E : e);
 export const shownKey = <K extends Record<string, any>>(key: K): K => (Object.values(key).some((e) => e?.kept) ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === 'object' ? shownEntry(e) : e])) as K : key);
 /** A key read before the teacher last changed the task, as the task is shown now. Its answers are in saved places, which
  *  the task still knows. */
-export function shownKeyOf<K extends Record<string, any>>(content: JSONContent | null | undefined, key: K): K {
+export function shownKeyOf<K extends Record<string, any>>(content: JSONContent | null | undefined, saved: K): K {
+  const key = keyWithSame(content, saved);
   const places = new Map<string, Kept>();
   if (content && holdsKept(content)) eachNode(content, (n) => { if (n.attrs?.kept && n.type !== 'randomPick') places.set(String(n.attrs.id), n.attrs.kept as Kept); });
   return shownKey(places.size ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === 'object' && places.has(id) ? { ...e, kept: places.get(id) } : e])) as K : key);

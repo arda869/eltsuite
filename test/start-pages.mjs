@@ -133,8 +133,11 @@ export async function startPagesTemplates(s, base, axe, found, page) {
   });
   const only = all.filter((t) => t.app === page);
   if (only.length < 8) throw Error(`${page} has ${only.length} templates.`);
+  // Each one is a whole new page, and the browser keeps the old ones until it tidies up: 700 MB instead of 250 in a long
+  // list, more than a busy machine has. It is asked to tidy up after each, and everything is still checked.
+  const memory = await p.context().newCDPSession(p);
   for (const [i, t] of only.entries()) {
-    await p.goto(`${base}/${page}`);
+    await p.goto(`${base}/${page}`); await memory.send('HeapProfiler.collectGarbage');
     await p.getByRole('button', { name: 'More templates', exact: true }).click();
     const win = p.getByRole('dialog', { name: 'More templates' });
     await win.locator('.mk-grid .mk-card > b').filter({ hasText: RegExp(`^${t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click();

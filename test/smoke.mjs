@@ -7577,6 +7577,9 @@ const J = {
     await s.p.locator('.hm-pages img').first().waitFor({ timeout: 15000 });
     const order = await s.p.locator('.hm h2').allInnerTexts();
     if (order.join('|') !== [title, 'Carry on with', 'Your classes'].join('|')) throw Error('Home’s parts: ' + order.join('|'));
+    // With no files yet, Carry on with has the lessons in their classes: never an empty box beside one.
+    const carry = await s.p.locator('.hm-sheet li b').allInnerTexts();
+    if (!carry.includes(title) || await s.p.locator('.hm-sheet .hm-none').count()) throw Error('Carry on with leaves out the lesson: ' + carry.join('|'));
     await axe(s.p, 'Home, the desk', A11Y_FOUND);
     // Print opens the lesson with the print window ready.
     await s.p.locator('.hm-acts').getByRole('link', { name: 'Print', exact: true }).click();
@@ -7596,7 +7599,7 @@ const J = {
     if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw Error('Home is wider than a phone');
     return s;
   },
-  'Classes: a dash in Attendance writes nothing until there is a number, closing a new class asks first, and Discussion and the QR code can be read in the dark': async (b) => {
+  'Classes: a dash in Attendance writes nothing until there is a number or Enter takes the one shown, closing a new class asks first, and Discussion and the QR code can be read in the dark': async (b) => {
     const s = await session(b); const p = s.p, C = s.demo.classId; await p.setViewportSize({ width: 1366, height: 860 });
     const uid = await p.evaluate(async (C) => {
       const { doc, setDoc } = await import('/test/mock/firestore.ts');
@@ -7612,7 +7615,13 @@ const J = {
     await p.goto(`${BASE}/class/${C}?tab=reports`); await p.getByRole('button', { name: 'Attendance', exact: true }).or(p.getByRole('tab', { name: 'Attendance', exact: true })).first().click();
     const dash = p.locator('.rp-absent').first(), box = p.locator('.rp-min'); await dash.click(); await box.waitFor();
     if (await box.inputValue()) throw Error('The box for minutes should start empty.');
-    await box.press('Enter'); await dash.waitFor(); if ((await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length)) !== 1) throw Error('Looking at a dash marked someone present.');
+    const records = () => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length);
+    await box.press('Tab'); await dash.waitFor(); if (await records() !== 1) throw Error('Looking at a dash marked someone present.');
+    await dash.click(); await box.press('Escape'); await dash.waitFor(); if (await records() !== 1) throw Error('Escape in the box marked someone present.');
+    // Enter takes the minutes shown in grey: the longest anyone was there.
+    await dash.click(); if (await box.getAttribute('placeholder') !== '58') throw Error('The box should offer the length of the lesson.');
+    await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); const added = await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => /\/attendance\//.test(k) && v.corrected === 58).length); if (added !== 1 || await p.locator('.rp-min-btn', { hasText: '58 min' }).count() !== 2) throw Error(`Enter didn’t keep the minutes shown in grey (${added}).`);
+    await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
     await dash.click(); await box.fill('45'); await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
     if ((await kept()).length) throw Error('Undo left the attendance there.');
     // In the dark: the labels in Discussion, and the buttons beside the QR code, which is always light.

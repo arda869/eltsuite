@@ -19,6 +19,7 @@ import { monthNumbers } from '../lib/classList';
 import { namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { EXAM_MARKER } from '../lib/needs';
 import { textOf } from '../lib/tasks';
+import { useSpokenWork, withSpokenWork } from '../lib/spokenWork';
 import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
 import { tell } from '../lib/ask';
@@ -56,8 +57,10 @@ function Cell({ v, late, status, toMark }: { v: number | null; late?: boolean; s
 }
 
 export function Reports({ c, items: all, learners, initialItem, start, onLearner }: { /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
-  const answers = useClassAnswers(c.id);
+  const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
+  // Speaking leaves no answer to read or mark: it counts in the results only.
+  const spoken = useSpokenWork(c.id, all, attendance), answers = useMemo(() => withSpokenWork(kept, spoken), [kept, spoken]);
   const mistakes = useMistakes(c.id, undefined, true);
   const [view, setView] = useState<'class' | 'mark' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : start ?? 'class');
   const [learnerId, setLearnerId] = useState('');
@@ -77,13 +80,13 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const { user } = useAuth();
   const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   useKeptShared(c.id, canMark);
-  const pieces = useMemo(() => (canMark ? piecesToMark(answers, all, learners) : []), [canMark, answers, all, learners]);
+  const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, learners) : []), [canMark, kept, all, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
   // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
   const openLearner = (uid: string) => { const l = learners.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
   const openItem = (id: string) => (setItemId(id), setView('item'));
   const [reading, setReading] = useState<Piece[] | null>(null);
-  const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answers.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
+  const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? kept.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
   const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode) => {
     const pieces = answersIn(item, learner);
@@ -281,8 +284,8 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
         </>
       ) : <p className="cw-topic rp-empty">{roster.length ? tr('No results yet. When learners work through a lesson or self-practice, their scores appear here.') : tr('No learners yet. Add them in Learners and their results appear here.')}</p>)}
 
-      {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={answers} reading onClose={() => setReading(null)} /></Suspense>}
-      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
+      {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={kept} reading onClose={() => setReading(null)} /></Suspense>}
+      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={kept} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {view === 'mark' && (pieces.length ? (
         <ul className="cw-topic rp-marks">
           {pieces.map((p) => {
@@ -406,7 +409,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 </>
               );
             })()}
-          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={answers} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
+          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={kept} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
         </>
       )}
 
@@ -478,15 +481,15 @@ function Back({ title, type, onClick }: { title: string; type?: string; onClick:
 function AttendanceCell({ classId, itemId, learner, a, length }: { classId: string; itemId: string; learner: Learner; a?: Attendance; length: number }) {
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState('');
-  const left = useRef(false); // Escape leaves it as it was
+  const left = useRef(false), take = useRef(false); // Escape leaves it as it was; Enter in an empty box takes the minutes shown in grey
   const failed = () => void tell('We couldn’t change the attendance just now. Check your connection and try again.');
-  const open = (n: string) => { left.current = false; setV(n); setEditing(true); };
+  const open = (n: string) => { left.current = take.current = false; setV(n); setEditing(true); };
   // Nothing is written until there is a number. An empty box means not recorded, but minutes counted while
   // the learner was in the lesson are kept: emptying the box goes back to them.
   function done() {
     setEditing(false);
     if (left.current) return;
-    const minutes = v === '' ? null : Number(v), id = `${itemId}_${learner.authUid}`;
+    const minutes = v !== '' ? Number(v) : take.current && !a ? length : null, id = `${itemId}_${learner.authUid}`;
     if (!a) {
       if (minutes !== null) addAttendance(classId, itemId, { id: learner.id, uid: learner.authUid, name: learner.displayName }, minutes).then(() => showUndo(`${learner.displayName} marked present.`, () => removeAttendance(classId, id)), failed);
     } else if (minutes === null && !a.minutes) removeAttendance(classId, a.id).then(() => showUndo(`${learner.displayName} is no longer marked present.`, () => restoreAttendance(classId, a)), failed);
@@ -505,7 +508,7 @@ function AttendanceCell({ classId, itemId, learner, a, length }: { classId: stri
         onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
         onBlur={done}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Enter') { take.current = true; e.currentTarget.blur(); }
           if (e.key === 'Escape') { left.current = true; setEditing(false); }
         }}
       />

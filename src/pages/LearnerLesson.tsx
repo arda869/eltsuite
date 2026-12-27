@@ -52,7 +52,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
-import { shownAnswers, shownContent, standing } from '../lib/keptPlaces';
+import { keyWithSame, shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
@@ -711,7 +711,7 @@ export function LearnerLesson() {
     if (task?.content) walk(task.content);
     return ids;
   }, [task?.content]);
-  const scored = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
+  const scored = key ? scoreTask(qs, keyWithSame(task?.content, key), responses) : { score: 0, total: 0, hasWriting: false };
   // The foot says the teacher has a learner's work only when there is some.
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));

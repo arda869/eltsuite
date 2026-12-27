@@ -24,6 +24,10 @@ function diffWords(expected, typed) {
 function highlightGroups(value) {
   return Array.isArray(value) ? value.map((g) => Array.isArray(g) ? g : Array.isArray(g?.tokens) ? g.tokens : []).filter((g) => g.length) : [];
 }
+var sameWords = (list) => {
+  const words2 = list.map((x) => String(x ?? "").trim().replace(/\s+/g, " "));
+  return new Set(words2).size === words2.length ? {} : { same: words2.map((x) => words2.indexOf(x)) };
+};
 function packWant(e, r) {
   const map = (e.t === "sentences" ? e.k.order : e.k.map) ?? [], same = e.k.same, a = arr(r);
   if (!same) return map;
@@ -396,6 +400,18 @@ function shownContent(content, { key, surveys = true } = {}) {
   };
   return walk(content);
 }
+function keyWithSame(content, key) {
+  let out = key;
+  if (content) eachNode(content, (n) => {
+    const id = String(n.attrs?.id ?? ""), e = id ? key[id] : void 0, d = n.attrs?.data;
+    const had = e?.kind === "match" ? e.same : e?.k?.same;
+    if (!e || had) return;
+    const words2 = e.kind === "match" && n.type === "match" ? n.attrs?.right : e.kind === "pack" && n.type === "pq" ? { gapped: d?.options, label: d?.labels, sentences: d?.items, categorise: d?.items }[e.t] : null;
+    const add = Array.isArray(words2) ? sameWords(words2) : {};
+    if (add.same) out = { ...out, [id]: e.kind === "match" ? { ...e, ...add } : { ...e, k: { ...e.k, ...add } } };
+  });
+  return out;
+}
 var shownEntry = (e) => e.kept ? keyLists(e, e.kept, "shown") : e;
 var shownByEntry = (e, r) => e.kept ? turn(howOfEntry(e), e.kept, r, "shown") : r;
 function turner(content) {
@@ -533,6 +549,7 @@ export {
   isAnswered,
   isHandedIn,
   isMarkedByHand,
+  keyWithSame,
   questionIds,
   scoreQuestion,
   shownContent,

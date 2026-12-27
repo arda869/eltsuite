@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { isAnswered, isHandedIn, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
@@ -38,7 +38,7 @@ export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
   const sharedPicks = await readSharedPicks(root, taskRef, t, content);
-  return { content, key, sharedPicks };
+  return { content, key: keyWithSame(content, key), sharedPicks };
 }
 
 // What a long answer is marked out of (src/lib/rubric.ts and AnswerWindow keep the same rule).
@@ -231,14 +231,14 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
   if (action !== 'reset') return { key, checked: true };
   if (!done || t.afterCheck !== 'retry') throw denied();
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
-  const saved = (await copy.child(`r/${taskId}`).get()).val() ?? {};
+  const full = keyWithSame(content, key), saved = (await copy.child(`r/${taskId}`).get()).val() ?? {};
   const responses = {}, recordOf = {};
   for (const [k, record] of Object.entries(saved)) {
     try { const id = decodeURIComponent(k); responses[id] = JSON.parse(record.v); recordOf[id] = k; } catch { /* left as it is */ }
   }
   const gone = {};
   for (const q of questionIds(content, responses)) {
-    const score = scoreQuestion(key[q.id], responses[q.id]) ?? { got: 0, max: 0 };
+    const score = scoreQuestion(full[q.id], responses[q.id]) ?? { got: 0, max: 0 };
     if (score.max > 0 && score.got < score.max && q.type !== 'writing' && recordOf[q.id]) gone[`r/${taskId}/${recordOf[q.id]}`] = null;
   }
   await copy.update({ ...gone, [`done/${taskId}`]: null });

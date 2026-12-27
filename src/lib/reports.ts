@@ -104,7 +104,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   // A long answer left empty in a handed-in exam counts as nothing out of its marks, unless the teacher marked it.
   const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
-  const started = mine.some((a) => a.checked || a.survey || Object.keys(a.responses ?? {}).length > 0);
+  const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
   const allIn = work?.of ? work.done >= work.of : checked.length > 0 && checked.length >= tasksTotal;
   const toMark = examSubmittedAt ? checked.filter((a) => answerNeeds(a, item).mark).length : 0;
   const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
