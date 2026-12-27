@@ -122,7 +122,7 @@ export function toyShelfWorld(stage: Stage): World {
         return together ? mid + here * (wide + 0.04) - x.home.x : 0;
       });
       at.forEach((x, k) => {
-        const p = on[k], b = (now + k * 1.37) % 4.4, y = s.calm ? 0 : Math.abs(Math.sin(now * 2 + k * 0.9)) * 0.03, wrong = x.state === 'wrong' ? ease(clamp(x.q / (s.calm ? 0.2 : 0.45), 0, 1)) : 0, to = (from: number, long: number) => ease(clamp((x.q - from) / (s.calm ? 0.2 : long), 0, 1)) * (apart[k] ?? 0);
+        const p = on[k], b = (now + k * 1.37) % 4.4, y = s.calm ? 0 : Math.abs(Math.sin(now * 2 + k * 0.9)) * 0.03, wrong = x.state === 'wrong' ? ease(clamp(x.q / (s.calm ? 0.2 : 0.45), 0, 1)) : 0, to = (from: number, long: number) => ease(clamp(((at[odd]?.q ?? 0) - from) / (s.calm ? 0.2 : long), 0, 1)) * (apart[k] ?? 0);
         p.position.set(0, y * (1 - wrong) + 0.13, 0); p.rotation.set(0, 0, 0); p.blink(wrong ? 0.45 : !s.calm && b > 4.28 ? 0.1 : 1); p.arms('hold');
         p.look(x.state === 'rest' && odd >= 0 ? clamp(stands[odd].home.x - x.home.x, -1, 1) : 0, wrong ? -0.8 : x.state === 'odd' ? 0.6 : 0.1);
         x.g.position.copy(x.home); x.g.rotation.set(0, 0, 0);

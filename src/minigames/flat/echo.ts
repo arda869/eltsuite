@@ -93,7 +93,7 @@ export function echo(s: Sheet): World {
         if (o.order >= 0 || over) {
           // Its paper goes to bits, and its word goes up to the strip.
           o.q += dt / (calm ? 0.15 : 0.6); if (o.order < 0) { if (o.q < 1) s.put(pill(o, H), o.x, o.y, { alpha: 1 - ease(o.q * 1.6), size: 1 - ease(o.q) * 0.2 }); return; }
-          const q = ease(o.q); 
+          const q = ease(o.q);
           // It sounds twice more, deeper in the cave: smaller and paler each time.
           if (!calm && o.q < 3) for (const n of [2, 1]) { const u = (o.q * 0.6 - ECHO * n) / 0.8; if (u > 0 && u < 1) s.at(o.x + (cx - o.x) * (n === 1 ? 0.35 : 0.65), o.y + (foot - 20 - o.y) * (n === 1 ? 0.45 : 0.8) - u * 14, () => s.words(o.word, 0, 0, o.w, H * 0.6, { most: type, lines: 1, colour: C.cream }), { size: n === 1 ? 0.72 : 0.48, alpha: (n === 1 ? 0.6 : 0.3) * Math.min(1, u * 6, (1 - u) * 2) }); }
           if (o.q < 1) s.put(s.label(o.word, o.w - 20, H * 0.62, { most: type, lines: 1, sh: 2 }), o.x + (s.w / 2 - o.x) * q * 0.7, o.y + (P.board.y * s.h - o.y) * q, { size: 1 - q * 0.4, alpha: clamp((1 - o.q) * 4, 0, 1) }); s.bits(o.x, o.y, o.q * 0.6, { n: 14, r: 120, size: 13, seed: i + 3, colours: [o.dye, C.cream] }); return;

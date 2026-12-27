@@ -116,7 +116,7 @@ for (const kind of Object.keys(GAMES)) {
     // The same moments in each look: the same words in the same places, and the same answers.
     const seen = {};
     for (const look of ['young', 'adult', 'simple']) {
-      await page.addInitScript(() => { window.miniClock = 1e12; });
+      await page.addInitScript(() => { window.miniClock = 1e12; window.__miniIntro = false; });
       await open(page, kind, `&look=${look}`); assert.equal(await page.locator('.mini').getAttribute('data-look'), look);
       const at = async (seconds) => { await page.evaluate((s) => { window.miniClock = 1e12 + s * 1000; }, seconds); let was = ''; for (let i = 0; i < 60; i++) { await wait(400); const now = JSON.stringify(await page.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), e.dataset.point, ...[(b.x - f.x) / f.width, (b.y - f.y) / f.height, b.width / f.width, b.height / f.height].map((v) => Math.round(v * 200) / 200)]; }); })); if (now === was) return JSON.parse(now); was = now; } throw new Error('the picture does not settle'); };
       const places = []; for (const s of [4, 5.5, 7, 9]) places.push(await at(s));

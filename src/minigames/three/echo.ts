@@ -25,7 +25,7 @@ export const grottoWorld = world(grottoSet);
 
 /** What the game looks like: the cave, who calls into it, the stone and the bubbles. */
 export type EchoSet = {
-  pal: Pal;
+  pal: Pal; /** How high it stands, when that isn't the ledge. */ feet?: number;
   /** What is pressed to listen: where it stands on the ledge, how much it moves while it waits, and where its sound comes out. */
   shell: T.Group; at: { x: number; y: number; z: number }; beat: number; mouth: { x: number; y: number; z: number };
   board: BoardLook; shown: [string, string]; plate: { wood: string; edge: string; ink: string }; dot: string; waves: string; ripple: string; sparks: string[]; party: number;
@@ -64,7 +64,10 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   // Our friend on a rock, with a shell to call into. It is the button that plays the sentence.
   const pal = kit.pal({ body: '#ffffff', belly: '#ffe9d6', ears: 'bunny', scarf: '#ff8a3d' }), shell = new T.Group();
   const ledge = kit.bake(group(mesh(lump, dark[3], 0, -0.75, 0, [2.5, 0.85, 1.3]), mesh(lump, dark[1], -1.6, -1, 0.1, [1.2, 0.8, 1]), mesh(lump, dark[0], 1.7, -1, 0.1, [1.2, 0.8, 1]))); ledge.position.copy(seat); scene.add(ledge);
-  const big = 1.12; pal.scale.setScalar(big); pal.position.set(seat.x - 0.62, seat.y - 0.1, 0.1); pal.rotation.y = 0.35;
+  // It stands large at the front, on a rock of its own beside the shell: from under the stone with the sentence down to where the words float.
+  const room = tall ? { x: 0.2, y: 0.34, w: 0.34, h: 0.33 } : { x: 0.26, y: 0.39, w: 0.24, h: 0.36 }, own = spot(stage, room.x, room.y, room.w, room.h, 0.9), big = Math.min(own.h / 1.92, own.w / 1.1), feet = { x: own.at.x, y: own.at.y - own.h / 2, z: 0.9 };
+  pal.position.set(feet.x, feet.y, feet.z); pal.rotation.y = 0.42;
+  scene.add(kit.bake(group(mesh(lump, dark[2], feet.x, feet.y - big * 0.52, feet.z, [big * 0.95, big * 0.55, big * 0.7]), mesh(lump, dark[0], feet.x - big * 0.6, feet.y - big * 0.8, feet.z - 0.3, [big * 0.8, big * 0.6, big * 0.7]))));
   const gold = kit.toy('#ffc53d', { glow: '#ffb52e', glowBy: 0.2 }), bell = kit.bake(group(
     mesh(kit.keep(new T.CylinderGeometry(0.62, 0.17, 1.05, 36, 1, true)), kit.toy('#ffc53d', { double: true }), 0, 0.42, 0), mesh(kit.keep(new T.CylinderGeometry(0.585, 0.15, 1, 36, 1, true)), kit.mat('#ff7fb8', { double: true, rough: 0.6 }), 0, 0.44, 0),
     (() => { const r = mesh(kit.ring(0.62, 0.055), kit.toy('#ff5f9e'), 0, 0.945, 0); r.rotation.x = Math.PI / 2; return r; })(), mesh(kit.cyl(0.2, 0.2, 0.24, 28), kit.toy('#ff5f9e'), 0, -0.16, 0), mesh(kit.cap(0.07, 0.3), kit.toy('#1f6f8f'), 0.26, -0.02, 0), mesh(kit.sph, gold, 0, -0.32, 0, 0.13)));
@@ -73,7 +76,7 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   const wide = group(mesh(kit.sph, kit.mat('#7d2233', { rough: 0.7, coat: 0 }), 0, 0, 0, [0.1, 0.12, 0.05]), mesh(kit.sph, kit.mat('#ff8d95', { rough: 0.6, coat: 0.2 }), 0, -0.05, 0.03, [0.065, 0.05, 0.03])); wide.position.set(0, 0.7, 0.385); wide.visible = false; pal.add(wide);
   return {
     call: (breath, open) => { pal.scale.set(big * (1 + breath * 0.05), big * (1 + breath * 0.09 - open * 0.03), big); pal.rotation.x = -breath * 0.12 + (open ? 0.1 : 0); wide.visible = open > 0; wide.scale.set(0.8 + open * 0.35, 0.35 + open * 0.75, 1); },
-    pal, shell, at: { x: 0.62, y: 0.72, z: 1 }, beat: 1, mouth: { x: 1.05, y: 0.95, z: 1.6 }, party: 34, board: { face: '#1c5a75', edge: '#123f56', gap: '#7ff0ff' }, shown: ['#ffffff', '#ffe27a'], plate: { wood: '#fff3d6', edge: '#ffb52e', ink: '#123f56' },
+    pal, feet: feet.y, shell, at: { x: 0.1, y: 0.72, z: 1 }, beat: 1, mouth: { x: 0.55, y: 0.95, z: 1.6 }, party: 34, board: { face: '#1c5a75', edge: '#123f56', gap: '#7ff0ff' }, shown: ['#ffffff', '#ffe27a'], plate: { wood: '#fff3d6', edge: '#ffb52e', ink: '#123f56' },
     dot: '#ffd23e', waves: '#c9fbff', ripple: '#bdfaff', sparks: ['#fff2b0', '#a8f6ff', '#ffc4ef'], tones: ['#1c78cf', '#b8501f', '#c23a72', '#12805f', '#3f63d0'], ink: '#ffffff',
     bubble: (w, h, c) => {
       const rad = h * 0.41, skin = new T.Mesh(kit.cap(rad, Math.max(0.01, w * 0.97 - rad * 2), 28), kit.mat(c, { rough: 0.2, coat: 0.4, glow: c, glowBy: 0.3, opacity: 0.84 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.55; skin.renderOrder = 1;
@@ -176,7 +179,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
     plate.visible = !over && heard < plays && !calling; soon.visible = !over && heard >= plays && b0 > 1 && clear < 0.12;
     ripples.forEach((r, i) => { const k = (g * 0.16 + i / 3) % 1; r.scale.setScalar(still ? 1.5 + k * 7 : 2 + i * 2); (r.material as T.Material).visible = true; });
     sparks.forEach((s) => { s.o.position.y = s.y + still * Math.sin(g * 0.6 + s.a) * 0.5; s.o.visible = Math.sin(g * 1.3 * still + s.a * 3) > -0.6; });
-    pal.position.y = seat.at.y - 0.1 + (over === 'right' ? Math.abs(Math.sin(g * 6)) * 0.35 * still : 0); pal.blink(still && g % 4.3 > 4.18 ? 0.1 : 1); pal.look(calling ? 1 : 0, calling ? 0 : -0.6);
+    pal.position.y = (set.feet ?? seat.at.y - 0.1) + (over === 'right' ? Math.abs(Math.sin(g * 6)) * 0.35 * still : 0); pal.blink(still && g % 4.3 > 4.18 ? 0.1 : 1); pal.look(calling ? 1 : 0, calling ? 0 : -0.6);
     if (calling || t >= 0) { write(); say(); }
     confetti.tick(dt);
   };
