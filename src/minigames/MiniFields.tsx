@@ -114,8 +114,8 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
   };
   // Rows from a spreadsheet, or a list of lines, fill the words from here on.
   const fill = (rows: string[][], i: number, part: 'w' | 'c') => {
-    // A list pasted into the samples takes their place.
-    const next = samplesLeft(game) === items.length ? [] : [...items];
+    // A list of words pasted into the samples takes their place.
+    const next = part === 'w' && samplesLeft(game) === items.length ? [] : [...items];
     if (!next.length) i = 0;
     rows.forEach((r, k) => {
       const was = next[i + k] ?? { w: '', c: '' };

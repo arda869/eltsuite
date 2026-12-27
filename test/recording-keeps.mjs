@@ -95,6 +95,7 @@ export async function notKept(s, base, axe, out) {
   // Offline: it says where the work is, once, and leaving says so too.
   await fresh(p, base); await line(p, false); await upload(p, 'Harbour'); await editor(p);
   await says(p, /You’re offline\. Your work is in this browser for now, and goes to My Files when you’re connected again\./);
+  assert(await p.evaluate(() => { const b = document.querySelector('.conn-banner'); return !b || document.querySelector('.ed-note').getBoundingClientRect().bottom <= b.getBoundingClientRect().top; }), 'the two notes stand clear of each other');
   await axe(p, 'Recording editor: offline', out);
   await mark(p).click(); await ask(p).waitFor();
   assert.match(await ask(p).innerText(), /Leave before this is in My Files\?[\s\S]*It stays in this browser on this computer for 30 days\./);
@@ -149,6 +150,7 @@ export async function twoPlaces(s, base, axe, out) {
   const copy = async () => (await fs(p))[`classes/${demo.classId}/media/${media}`], was = JSON.stringify(await copy());
   await p.locator('.sx-clip:not(.sfx)').last().click({ position: { x: 15, y: 10 } }); await p.keyboard.press('Delete');
   const update = p.locator('.sx-tools').getByRole('button', { name: 'Update lessons' }); await update.waitFor({ timeout: 30000 });
+  await axe(p, 'Recording editor: a change that waits for its lessons', out);
   assert.equal(JSON.stringify(await copy()), was, 'the lesson has the sound it had'); assert.equal((await kept(p, /^Weather$/))[0].m.v, mine.m.v);
   await update.click(); await ask(p).waitFor(); assert.match(await ask(p).innerText(), /Save the new version in 1 place\?[\s\S]*“Forecast”/); await button(p, 'Cancel').click();
   assert.equal(JSON.stringify(await copy()), was);
