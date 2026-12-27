@@ -20,6 +20,10 @@ export function rowsWillMove(rows: string) {
   const root = before[0]?.closest<HTMLElement>('main, .pp-list') ?? before[0]?.parentElement;
   if (!root || lessMotion(root)) return;
   const home = root.getBoundingClientRect(), was = new Map(before.map((r) => [r, r.getBoundingClientRect()]));
+  // A list that hides what sticks out keeps its height until the last row is in its place.
+  let list = before[0].parentElement;
+  while (list && getComputedStyle(list).display === 'contents') list = list.parentElement;
+  const tall = list && getComputedStyle(list).overflowY !== 'visible' ? list.getBoundingClientRect().height : 0;
   const seen = (top: number, bottom: number) => bottom > 0 && top < window.innerHeight;
   const moving: Animation[] = [];
   const watch = new MutationObserver(() => {
@@ -28,6 +32,7 @@ export function rowsWillMove(rows: string) {
     stop();
     // Another list altogether: a folder opened, or another part of the app.
     if (!now.some((r) => was.has(r)) && now.length) return;
+    if (list && tall) list.style.minHeight = tall + 'px';
     const { left, top } = root.getBoundingClientRect(), dx = left - home.left, dy = top - home.top;
     const places = now.map((r) => r.getBoundingClientRect());
     let n = 0;
@@ -40,7 +45,10 @@ export function rowsWillMove(rows: string) {
       n++;
       moving.push(r.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move }));
     });
-    stop = () => { moving.forEach((a) => a.cancel()); stop = () => {}; };
+    const done = () => { if (list && tall) list.style.minHeight = ''; if (stop === end) stop = () => {}; };
+    const end = () => { moving.forEach((a) => a.cancel()); done(); };
+    stop = end;
+    void Promise.allSettled(moving.map((a) => a.finished)).then(done);
   });
   watch.observe(root, { childList: true, subtree: true });
   const late = window.setTimeout(() => stop(), WAIT);
