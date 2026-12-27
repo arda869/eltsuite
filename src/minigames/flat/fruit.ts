@@ -1,4 +1,4 @@
-import { BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone } from '../more';
+import { alongBy, BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone } from '../more';
 import type { World } from '../world';
 import { bloom, fruitCut, grass } from './parts';
 import { CARD, inView, onSheet, picking, U } from './pick';
@@ -37,7 +37,7 @@ export function fruit(s: Sheet): World {
     gone: (from, q, i, wrong) => { if (wrong && spill[i].q > 3 && q >= fallsFor(from.y + 1.62, DOWN) && q < 0.8) { spill[i].q = 0; spill[i].x = onSheet(from)[0]; api.sound('splat'); } return fruitGone(from, q); }, got: 'hop', near: [120, 240, 80], fresh: () => { landed = false; up.length = 0; },
     draw: (i, w, p, how, shown) => { const [x, y] = onSheet(p), alpha = shown * inView(y); if (y - OVER < GROUND || calm || how === 'plain') s.put(pick(i), x - Math.sin(p.lean) * OVER, y - OVER, { turn: p.lean * 5, size: calm ? 0.9 : 1.02, alpha }); s.put(word(w, how), x, y, { turn: p.lean, alpha }); if (how === 'plain' && !calm && y - OVER > FOOT - 240) box(i % 2); },
     won: (i, w, from, q, right) => {
-      const k = caughtBy(q, calm), e = k * k * (2 - k), p = catchAt(from, q, calm), [x, y] = onSheet(p);
+      const k = caughtBy(q, calm), e = alongBy(q, calm), p = catchAt(from, q, calm), [x, y] = onSheet(p);
       if (k < 1) { s.put(pick(i), x, y - OVER * (1 - e * 0.7), { turn: calm ? 0 : q * 5, size: 1 - k * 0.45 }); if (y > RIM - 60) s.put(front(), 500, RIM); }
       else if (!landed) { landed = true; if (inside.length < 7) inside.push(i); glad = 0; api.sound('word'); }
       s.put(word(w, 'right'), x, y, { turn: p.lean, size: Math.max(0.72, p.size) });

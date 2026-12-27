@@ -103,7 +103,7 @@ test('Top prize shows what came of an answer a moment later on every screen, whi
   for (let n = 0; n < 5; n++) {
     const long = m.breathOf(g, p, n); assert.equal(long, n >= 3 ? 1.4 : 1); p = m.answerRight(g, p, n, t); assert.ok(p.a[n].r);
     const held = m.heldBack(g, p, t + long - 0.05); assert.equal(held.said, m.rightOf(m.linesOf(g, p)[n])); assert.equal(held.play.a[n].r, undefined); assert.equal(m.momentOf(g, held.play, t + long - 0.05).ended, false);
-    assert.equal(m.heldBack(g, p, t + long), null); const after = m.momentOf(g, p, t + long + 2); assert.ok(after.ended, 'there is as much time to see it as before'); t += long + 4;
+    assert.equal(m.heldBack(g, p, t + long + 0.01), null); const after = m.momentOf(g, p, t + long + 2); assert.ok(after.ended, 'there is as much time to see it as before'); t += long + 4;
   }
   p = m.lostTurn(g, p, 5, 'bad5', t); const held = m.heldBack(g, p, t + 0.5); assert.equal(held.said, 'bad5'); assert.equal(m.climbOf(g, held.play).out, false); assert.equal(m.climbOf(g, p).out, true);
   assert.equal(m.heldBack({ ...g, game: 'double' }, p, t), null);

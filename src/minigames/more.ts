@@ -129,11 +129,13 @@ export function dropOf(n: number, q: number): [number, number, number] | null {
   const a = (n / DROPS) * Math.PI * 2 + 0.4, out = 1.5 + ((n * 7) % 5) * 0.42, up = 3 + ((n * 5) % 4) * 0.9, y = up * q - 11 * q * q; return q < 0 || y < 0 ? null : [Math.cos(a) * out * q, y, Math.sin(a) * out * q];
 }
 /** How near the basket a caught fruit is, 0 to 1, and where its word is then. */
-export const CATCH = 0.48;
+export const CATCH = 0.65;
 export const caughtBy = (q: number, calm = false) => part(q / (calm ? 0.4 : CATCH));
 export const BASKET = -2.3;
+/** How far along that is, 0 to 1: it hangs for a moment first, so the others are out of its way before it crosses over. */
+export const alongBy = (q: number, calm = false) => { const k = caughtBy(q, calm); return calm ? k * k * (2 - k) : k ** 3; };
 export function catchAt(p: Place, q: number, calm = false): Place {
-  const k = caughtBy(q, calm), e = k * k * (2 - k), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : CATCH)) / 0.3);
+  const k = caughtBy(q, calm), e = alongBy(q, calm), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : CATCH)) / 0.3);
   return { x: p.x * (1 - e), y: y + (BASKET - y) * e + (calm ? 0 : Math.sin(k * Math.PI) * 1.6) + up * 1.35, z: 1.2 * e, lean: calm ? 0 : p.lean * (1 - k), size: 1 - e * 0.45 };
 }
 

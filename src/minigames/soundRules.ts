@@ -178,9 +178,10 @@ export const TICKS = [1, 0.7, 0.45];
 export function heatAt(seed: string, i: number, t: number): { heat: number; /** Which tick it is, counted from the start of the round. */ tick: number } {
   let from = 0, heat = 0, ticks = 0;
   for (let n = 0; ; n++) {
-    const long = 3 + chance(`${seed}:${i}:heat:${n}`) * 4, upTo = Math.min(long, Math.max(0, t - from));
-    if (t < from + long || n > 60) return { heat, tick: ticks + Math.floor(upTo / TICKS[heat]) };
-    ticks += Math.ceil(long / TICKS[heat]); from += long; heat = heat === 1 ? (chance(`${seed}:${i}:to:${n}`) < 0.6 ? 2 : 0) : 1;
+    // A whole number of ticks, so two never come close together as it changes.
+    const beats = Math.round((3 + chance(`${seed}:${i}:heat:${n}`) * 4) / TICKS[heat]), long = beats * TICKS[heat];
+    if (t < from + long || n > 60) return { heat, tick: ticks + Math.min(beats, Math.max(0, Math.floor((t - from) / TICKS[heat]))) };
+    ticks += beats; from += long; heat = heat === 1 ? (chance(`${seed}:${i}:to:${n}`) < 0.6 ? 2 : 0) : 1;
   }
 }
 /** Seconds of silence between the end of the ticking and the bang, and seconds a throw takes. */

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone, SIGN } from '../more';
+import { alongBy, BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone, SIGN } from '../more';
 import type { World } from '../world';
 import { at, clamp, group, mesh, type Kit, type V3 } from './kit';
 import { pickWorld, put, type Choice } from './pick';
@@ -132,7 +132,7 @@ export function fruits(stage: Stage, dress: FruitDress): World {
     won: (raw, was, q, dt) => {
       const p = raw as (typeof picks)[number], k = caughtBy(q, api.calm);
       put(p.g, catchAt(was, q, api.calm)); p.f.scale.setScalar(SIZE * (1 - k * 0.3)); p.f.rotation.y += dt * 5;
-      if (dress.into) { const [x, y, z] = dress.into, e = k * k * (2 - k); p.f.position.set(x * e, OVER + (y - OVER) * e, -1.5 + (z + 1.5) * e); }
+      if (dress.into) { const [x, y, z] = dress.into, e = alongBy(q, api.calm); p.f.position.set(x * e, OVER + (y - OVER) * e, -1.5 + (z + 1.5) * e); }
       if (k >= 1) {
         if (!landed) { landed = true; cheer = 1; api.sound('word'); dress.keep(p.i); if (!api.calm) confetti.at(0, BASKET + 1.6, 1.8, 1); }
         p.f.visible = false;
