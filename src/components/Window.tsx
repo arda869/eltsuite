@@ -633,6 +633,8 @@ let toastId = 1;
 const toastTime = (text: string) => Math.max(2500, text.length * 65);
 /** A small green message at the bottom centre that goes by itself, for things that need no decision.
  * It never takes focus; screen readers hear it. */
+/** Whether a notice shown now would be seen: its place on the page is there. */
+export const canToast = () => !!pushToast;
 export function showToast(text: string) {
   if (pushToast) pushToast({ id: toastId++, text });
   else console.info(text);

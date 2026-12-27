@@ -9,7 +9,7 @@ import { SHORTCUTS } from '../lib/shortcutTable';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { AppLogo } from './AppGrid';
 import { openLetters, pagePrint } from './ContextMenu';
-import { showToast } from './Window';
+import { canToast, showToast } from './Window';
 
 const LOGO: Record<string, string> = { '/': 'home', '/classes': 'classes', '/my-files': 'files', '/people': 'people', '/timetable': 'timetable', '/resource-hub': 'resourcehub', '/collab': 'collab', '/media': 'media' };
 const ICON: Partial<Record<Cmd['id'], string>> = { 'go-settings': 'settings', 'new-doc': 'page', 'new-lesson': 'lessonDevices', 'new-recording': 'mic', 'new-video': 'video' };
@@ -22,14 +22,20 @@ export function ShortcutRunner() {
   useEffect(() => { keysForLearner(profile?.role !== 'teacher'); }, [profile?.role]);
   useEffect(() => {
     if (!user || !teacher) return;
-    void loadKeys(user.uid).then(() => {
-      // A key they chose that the browser uses has stopped. Said once.
+    let timer = 0;
+    // A key they chose that the browser uses has stopped. Said once, so it waits for the page to be there and looked at.
+    const say = () => {
+      if (!choicesNow().stopped.length) return;
+      if (!canToast() || !document.querySelector('.topbar') || document.visibilityState !== 'visible' || covered()) return void (timer = window.setTimeout(say, 1000));
       const { stopped } = choicesNow(), told = stopped.filter((x) => !toldOnce(`own ${x.id} ${x.key}`));
       if (!told.length) return;
       const c = COMMANDS.find((x) => x.id === told[0].id)!, now = choicesNow();
       showToast(told.length > 1 ? 'Some shortcuts you chose are your browser’s keys, so they’ve stopped. Choose others in Settings.'
         : `${label(told[0].key)} is your browser’s key, so your shortcut for ${c.label} has stopped. ${now.combo[c.id] ? `Press ${label(now.combo[c.id]!)}, or choose` : now.letter[c.id] ? `Press ${c.group === 'New' ? 'N' : 'G'}, then ${now.letter[c.id]}, or choose` : 'Choose'} another in Settings.`);
-    });
+    };
+    let gone = false;
+    void loadKeys(user.uid).then(() => { if (!gone) timer = window.setTimeout(say, 1000); });
+    return () => { gone = true; window.clearTimeout(timer); };
   }, [user?.uid, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = useRef({ user, navigate });
   go.current = { user, navigate };
