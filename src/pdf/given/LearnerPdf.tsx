@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { BarIcon } from '../../components/barIcons';
@@ -30,14 +31,32 @@ import './given.css';
 // and the teacher's pen shows when the teacher has given the copy back.
 
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-/** Right and wrong for the page to draw, without the right answers: none of them is known here. */
-const asKey = (right: Record<string, boolean>, responses: Responses): AnswerKey => Object.fromEntries(Object.entries(right).map(([id, ok]) => [id, { kind: 'gap' as const, answers: ok ? [textOf(responses[id])] : ['\u0000'] }]));
+type Right = Record<string, boolean | boolean[]>;
+/** Right and wrong for the page to draw, without the right answers: none of them is known here. What is wrong gets an
+ *  answer nobody can give, and `hideAnswers` never shows it. */
+const NONE = '\u0000', NO = 9999;
+function asKey(right: Right, responses: Responses, content: JSONContent): AnswerKey {
+  const key: AnswerKey = {};
+  const go = (n: JSONContent) => {
+    const id = n.attrs?.id as string | undefined, ok = id ? right[id] : undefined, r = id ? responses[id] : undefined;
+    if (id && ok !== undefined) {
+      const said = ok === true ? textOf(r) : NONE, rows = Array.isArray(r) ? (r as number[]) : [];
+      key[id] = n.type === 'match' ? { kind: 'match', map: (Array.isArray(ok) ? ok : (n.attrs?.pairs as unknown[] | undefined ?? rows).map(() => ok)).map((x, i) => (x ? rows[i] ?? NO : NO)) } as AnswerKey[string]
+        : n.type === 'order' ? { kind: 'order', answer: said } : n.type === 'dropgap' ? { kind: 'drop', answer: said }
+        : n.type === 'mcq' || n.type === 'choice' ? (Array.isArray(r) ? { kind: 'multi', correct: ok === true ? rows : [NO] } : { kind: 'mcq', correct: ok === true ? Number(r) : NO })
+        : { kind: 'gap', answers: [said] };
+    }
+    n.content?.forEach(go);
+  };
+  go(content);
+  return key;
+}
 
 export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
   const { user, profile } = useAuth(), classId = profile?.role === 'learner' ? profile.classId : c?.id ?? '', learnerId = profile?.role === 'learner' ? profile.learnerId : '';
   const taskId = item.givenPdf!.task, uid = user?.uid ?? '';
   const [task, setTask] = useState<Task | null | undefined>(undefined), [work, setWork] = useState<AnswerDoc | null | undefined>(undefined);
-  const [responses, setResponses] = useState<Responses>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [right, setRight] = useState<Record<string, boolean> | null>(null), [, tick] = useState(0);
+  const [responses, setResponses] = useState<Responses>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [right, setRight] = useState<Right | null>(null), [, tick] = useState(0);
   const [hand, setHand] = useState<PenHand>({ tool: null, colour: 'yellow', thick: 1 }), back = useRef<Line[][]>([]);
   const base = useMemo(() => ({ learnerUid: uid, learnerId, itemId: item.id, taskId }), [uid, learnerId, item.id, taskId]);
   const saves = useMemo(() => new ResponseSaveQueue(`${classId}:${item.id}:${uid}`, (b, value, change) => saveChanged(classId, b, value, change), () => tick((n) => n + 1), localStorage, serverNow,
@@ -88,7 +107,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
       setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand it in just now. Your answers are saved. Check your connection and try again.');
     } finally { setBusy(false); }
   };
-  const th = theme(c?.themeColor), closed = item.locked || task?.locked, n = right ? Object.values(right) : [];
+  const th = theme(c?.themeColor), closed = item.locked || task?.locked;
   const pick = (k: 'write' | 'mark' | 'pen') => setHand((h) => (k === 'write' ? { ...h, tool: null } : { tool: k, colour: k === 'mark' ? 'yellow' : 'blue', thick: 1 }));
   const at = hand.tool === null ? 'write' : hand.tool === 'erase' ? 'erase' : hand.tool;
   const over = useCallback((pages: Parameters<typeof PenLayer>[0]['pages']) => <PenLayer pages={pages} sets={[...(done && given?.lines.length ? [{ label: 'Your teacher’s marks', lines: given.lines }] : []), { label: 'Your highlights and drawings', lines: mine }]} hand={done || closed ? { tool: null, colour: 'blue', thick: 1 } : hand} onLines={done || closed ? undefined : draw} />, [done, given, mine, hand, closed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -99,7 +118,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         <h1 className="sr-only">{item.title}</h1>
         <header className="gv-head">
           <div className="gv-what">
-            <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read this.')}</strong>
+            <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read this. You can highlight it and draw on it.')}</strong>
             {item.due && <span className={!done && item.due < serverNow() ? 'late' : ''}>{done ? 'Handed in' : `Hand in by ${day(item.due)}`}</span>}
           </div>
           {!done && !closed && loaded && <div className="gv-tools" role="toolbar" aria-label="Tools">
@@ -108,8 +127,8 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
             <button type="button" aria-label="Undo" data-tip="Undo your last highlight or line" className="one" disabled={!back.current.length} onClick={undo}><Ic n="undo" /></button>
           </div>}
           <span className="gv-end">
-            {done ? <strong className="gv-score" role="status">{n.length ? `Handed in · ${n.filter(Boolean).length} of ${n.length} right` : 'Handed in'}</strong>
-              : loaded && !closed && <>{of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>}<button type="button" className="btn primary gv-in" disabled={busy || !of || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button></>}
+            {done ? <strong className="gv-score" role="status">{work?.total ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
+              : loaded && !closed && <>{of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>}{(of > 0 || mine.length > 0) && <button type="button" className="btn primary gv-in" disabled={busy || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button>}</>}
           </span>
         </header>
         {!done && (hand.tool === 'mark' || hand.tool === 'pen') && <div className="gv-more">
@@ -123,7 +142,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this</strong><span className="hint">Go back to Home and open it again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
           : <div className="gv-page"><OnPdf.Provider value={over}>
-            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
+            <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
           </OnPdf.Provider></div>}
       </main>
     </div>

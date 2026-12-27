@@ -210,7 +210,10 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
 }
 const rightOnes = (questions, key, responses) => Object.fromEntries(questions.flatMap(q => {
   const score = key[q.id]?.ungraded ? null : scoreQuestion(key[q.id], responses[q.id]);
-  return score?.max > 0 ? [[q.id, score.got === score.max]] : [];
+  if (!(score?.max > 0)) return [];
+  const whole = score.got === score.max, r = responses[q.id];
+  // Matching is right or wrong row by row, as the learner sees it anywhere else.
+  return [[q.id, key[q.id].kind === 'match' && !whole ? key[q.id].map.map((m, i) => Array.isArray(r) && m >= 0 && r[i] === m) : whole]];
 }));
 
 // A group's shared copy of a task, taught live (src/lib/copyStore.ts): checking it closes the copy for the
