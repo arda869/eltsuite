@@ -1,4 +1,5 @@
 import { wearAppColour } from '../lib/appTint';
+import { useBackCloses } from '../lib/touch';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';
@@ -21,6 +22,9 @@ import { MessagesButton } from './MessagesButton';
 import { SchwaSpot } from '../schwa/SchwaSpot';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
+import { PhoneBack } from './phone/PhoneBack';
+import { TeacherPlaces } from './phone/TeacherPlaces';
+import { usePhone } from '../lib/useMedia';
 import { Chevron } from './Chevron';
 import { useLeaving } from '../lib/leaving';
 import { TextSizePanel } from './TextSizeControl';
@@ -44,6 +48,7 @@ export type Here = {
   noApps?: boolean; // teaching live: no apps grid
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
+  onUp?: () => void; // on a phone, the arrow closes what is open over this place (a learner, over a class's reports)
   kicker?: ReactNode; // in place of the path: teaching from a phone, “Live · 6 here”
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
   // Inside a lesson or a document, as in Google Slides: its menus (File, Edit…) under its title, in
@@ -74,9 +79,11 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // Start pages and places: Search in the middle, then Messages, the apps and you. Inside a file or lesson,
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
+  // On a phone they are along the bottom (TeacherPlaces): the bar keeps Search, Schwa and you.
+  const below = usePhone() && start;
   // A learner's bar is the same on every page (LearnerBar.tsx).
   if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
-  return (
+  return (<>
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (
         <div className="bar-left">
@@ -98,14 +105,15 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
-        {teacher && !here.file && !here.noApps && <SchwaSpot />}
-        {!here.short && <MessagesButton />}
-        {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
+        {teacher && !here.file && !here.noApps && <SchwaSpot start />}
+        {!here.short && !below && <MessagesButton />}
+        {teacher && !!user && !here.noApps && !below && <AppsGridButton current={app.k} />}
         {here.end}
         <AccountMenu />
       </div>
     </header>
-  );
+    {below && !here.noApps && <TeacherPlaces />}
+  </>);
 }
 
 // Every app this person can open, as large tiles behind the apps grid.
@@ -127,6 +135,7 @@ function AppsList({ onPick, current }: { onPick: () => void; current?: string })
 
 // One menu at the top is open at a time; a click outside or Escape closes it.
 function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, ref: RefObject<HTMLElement>, back?: RefObject<HTMLElement>) {
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     window.dispatchEvent(new CustomEvent('top-menu', { detail: me }));
@@ -197,6 +206,7 @@ export function AccountMenu() {
   const menu = useRef<HTMLDivElement>(null);
   useLeaving(menu, open);
   const ME = 'account';
+  useBackCloses(open, () => setOpen(false));
   // Only one menu at the top is open at a time: opening one closes the other.
   useEffect(() => {
     if (!open) return;
@@ -290,7 +300,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker, heading }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker, onUp, heading }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -317,14 +327,18 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
   useAppColour(learner ? null : look?.colour ?? app.color);
   const mark = useRef<HTMLDivElement>(null);
   useMenusFit(mark, menus !== undefined);
+  // On a phone every open place (a class, a lesson, a file; for a learner, a file) has the thin arrow up one step, and
+  // the name of where it goes above its own. An app's start keeps its icon.
+  const handheld = usePhone() && !!user && !home && (!!file || (!learner && trail.length > 0));
   return (<>
     <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={user ? { ['--app' as string]: look?.colour ?? app.color } : undefined}>
-      <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
+      {handheld ? onUp ? <PhoneBack label={up.label} onClick={onUp} /> : <PhoneBack label={up.label} to={up.to} state={learner ? undefined : up.state} /> : <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
-      </Link>
+      </Link>}
       {menus !== undefined ? (
         <span className="suite-names">
+          {handheld && <span className="suite-up">{up.label}</span>}
           <span className="suite-line">
             <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
             {beside}
@@ -332,7 +346,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
           </span>
         </span>
       ) : <span className="suite-names">
-        <nav className="suite-path" aria-label="Breadcrumb">
+        {handheld ? <span className="suite-path">{kicker ?? <span className="suite-k">{up.label}</span>}{note && <span className="suite-note">{note}</span>}</span> : <nav className="suite-path" aria-label="Breadcrumb">
           {kicker ?? (trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
               {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
@@ -340,7 +354,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
             </Fragment>
           )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>)}
           {note && <span className="suite-note">{note}</span>}
-        </nav>
+        </nav>}
         <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
       </span>}
     </div>

@@ -10,6 +10,7 @@ export type Job = {
   /** How far, 0 to 1. None: it can't be counted. */ part?: number;
   /** What is happening, when that is more than its state. */ says?: string;
   /** Why it couldn't be done. */ why?: string;
+  /** This browser couldn't keep it either, so it would be lost with the window even when it isn't moving. */ unkept?: boolean;
   again?: () => void; stop?: () => void; open?: () => void;
 };
 let jobs: Job[] = [];

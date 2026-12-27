@@ -1,5 +1,6 @@
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
+import { useBackCloses } from '../../lib/touch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
@@ -10,13 +11,15 @@ import { callRows } from '../../components/Rooms';
 import { useOpenCall } from '../../lib/calls';
 import { db } from '../../lib/firebase';
 import { TopBar } from '../../components/TopBar';
+import { PaneResizer, usePaneWidths } from '../../components/PaneResizer';
+import { PanelToggle, usePanels } from '../../components/PanelToggles';
 import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
-import { chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { canMarkUnread, chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -32,6 +35,8 @@ import './chat.css';
 import { answersOf, between, firstOf, isAround, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
 import { InvitePane } from './Invite';
 import { around as aroundWords, rowTime, useMessagesFound, useNewCounts } from './lists';
+import { ShareFiles } from './ShareFiles';
+import { PersonTabs, SharedMaterials, type PersonTab } from './SharedMaterials';
 import { Face, GroupFace, Reach } from './parts';
 import { PeopleHome } from './PeopleHome';
 import { PeopleList, type Row, type Section } from './PeopleList';
@@ -47,7 +52,7 @@ const NewChat = later(() => import('../MessagesPage').then((m) => m.NewChat));
 // list and chat, without the rest, and still know it as Messages.
 //
 // Addresses: /people?c=<chat>, &m=<message> (from search), ?p=<person>, ?invite, ?home (a phone's way
-// to the home page) and ?show=colleagues, learners or groups. /messages and /colleagues lead here
+// to the home page), &tab=shared (what is shared with them, beside the chat) and ?show=colleagues, learners or groups. /messages and /colleagues lead here
 // with everything they were given.
 
 const ONE_PANE = '(max-width: 820px)';
@@ -67,9 +72,11 @@ export function OldPeopleAddress({ show }: { show?: Show }) {
 
 export default function PeoplePage() {
   // A teacher looking at the app as a learner does not see that learner's messages.
-  return isProxyTab() ? <PrivateMessages /> : <People />;
+  const { user } = useAuth();
+  return isProxyTab() ? <PrivateMessages /> : <People key={user?.uid ?? ''} />;
 }
 
+const WIDTHS = { left: 332, right: 304 }, LEAST = { left: 260, right: 240 };
 const NONE: Mate[] = [];
 const NO_CHATS: Chat[] = [];
 function People() {
@@ -112,6 +119,9 @@ function People() {
   const loc = useLocation();
   const onePane = useMedia(ONE_PANE);
   const wide = useMedia(THREE_PANES);
+  // The list and the person fold away with the handles on the dividers, as beside a lesson. Remembered for each person on this device.
+  const panels = usePanels(`ll.people.${user?.uid ?? ''}`), panes = usePaneWidths(WIDTHS, 'll.peopleWidths');
+  const width = (side: 'left' | 'right') => Math.max(LEAST[side], panes.widths[side]);
   const asked = params.get('show') as Show;
   const show: Show = !withChats ? 'colleagues' : teacher && SHOWS.includes(asked) && (asked !== 'colleagues' || withColleagues) ? asked : 'all';
   const goto = (p: Record<string, string>, s: Show = show, replace = false) => setParams({ ...(s === 'all' ? {} : { show: s }), ...p }, { replace, state: { people: true } });
@@ -134,6 +144,11 @@ function People() {
     return cur ? { key: id, name: cur.names[id] ?? 'Someone', role: cur.roles[id] === 'teacher' ? 'teacher' : 'learner', classId: cur.classId ?? undefined } : undefined;
   }, [cur, pid, byId, everyone, me?.key]);
   const mate: Mate | undefined = person?.role === 'teacher' ? byId.get(person.key) ?? { id: person.key, name: person.name, first: firstOf(person.name), title: '', inOrg: false } : undefined;
+  // What else there is of them, beside the chat. A link to a message is always the chat.
+  // Learners have the same two tabs in a chat they are in, without Share.
+  const tabbed = !!(cur ? !isSelf(cur) : teacher && person);
+  const tab: PersonTab = tabbed && params.get('tab') === 'shared' && !params.has('m') ? 'shared' : 'chat';
+  const onTab = (t: PersonTab) => goto({ ...(cur ? { c: cur.id } : { p: pid }), ...(t === 'shared' ? { tab: 'shared' } : {}) }, show, true);
   const inviting = canInvite && params.has('invite');
   const home = params.has('home');
   const starting = !cur && !!person; // someone chosen, with no chat yet
@@ -149,6 +164,7 @@ function People() {
   useEffect(() => setPane(false), [cur?.id, person?.key, wide]);
   const panRef = useRef<HTMLElement>(null);
   const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about')?.focus());
+  useBackCloses(pane, () => closePane());
   useEffect(() => {
     if (!pane) return;
     panRef.current?.querySelector<HTMLElement>('.pp-pan-x')?.focus();
@@ -192,6 +208,23 @@ function People() {
     }
   };
 
+  // Share, on their Shared materials. Without a chat yet, it is made first: what is shared goes in it.
+  const [giving, setGiving] = useState('');
+  const give = async () => {
+    if (cur) return setGiving(cur.id);
+    if (!me || !person || busy) return;
+    setBusy(person.key);
+    try {
+      const id = await openChat(me, [person]);
+      goto({ c: id, tab: 'shared' }, show, true);
+      setGiving(id);
+    } catch (e) {
+      void tell(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
   // A chat's menu. Deleting asks first.
   const drop = async (c: Chat) => {
     if (!me) return;
@@ -219,10 +252,14 @@ function People() {
     });
   };
   const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
+  // In the chat's menu, and what the row does under a finger.
+  const readOr = (c: Chat): Row['swipe'] => !me ? undefined
+    : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
+    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
-    ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) } as MenuItem] : []),
+    ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -251,6 +288,7 @@ function People() {
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
+    swipe: readOr(c),
   });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);
@@ -322,10 +360,13 @@ function People() {
       : [byId.has(person.key) ? statusOf(st[person.key]).label : 'Teacher', theirTime && !sameTime ? `${theirTime} where they are` : ''].filter(Boolean).join(' · ');
   const hasPane = teacher && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
   const paneName = cur?.kind === 'group' ? 'About this group' : `About ${firstOf(person?.name ?? '')}`;
+  const betweenUs = person && uid && tabbed ? between(src, uid, mate ?? { id: person.key, name: person.name, first: firstOf(person.name), title: '', inOrg: false }, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== person.key)), (d) => unshare(d, person.key)) : undefined;
+  const tabs = tabbed ? <PersonTabs tab={tab} label={person ? firstOf(person.name) : 'This group'} onTab={onTab} /> : undefined;
+  const shared = tab === 'shared' ? <SharedMaterials c={cur} me={me!} first={person && firstOf(person.name)} them={person?.key} between={betweenUs} onMessage={(m) => cur && goto({ c: cur.id, m })} onShare={teacher && withChats ? () => void give() : undefined} learner={!teacher && (person?.role === 'teacher' ? 'teacher' : 'others')} /> : undefined;
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
     <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
   ) : mate ? (
-    <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} between={between(src, uid!, mate, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== mate.id)), (d) => unshare(d, mate.id))} onGone={() => goto({}, show, true)} onClose={closePane} />
+    <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} classes={betweenUs?.classes ?? []} onGone={() => goto({}, show, true)} onClose={closePane} />
   ) : (
     <LearnerPane key={person!.key} p={person!} cls={cls} onClose={closePane} />
   );
@@ -355,8 +396,8 @@ function People() {
           <span className="hint">Your teacher has turned off messages. You can still use the discussion board.</span>
         </div>
       ) : (
-        <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '')}>
-          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'}>
+        <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '') + (onePane ? '' : panels.cls)} style={onePane ? undefined : panes.style}>
+          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'} {...(onePane || panels.left ? {} : { inert: '' })}>
             <h1 className="sr-only">{teacher ? 'People' : 'Messages'}</h1>
             <div className="pp-find">
               <label className="pp-search">
@@ -386,9 +427,16 @@ function People() {
             {error && <p className="error pp-none" role="alert">{error}</p>}
           </Side>
 
+          {!onePane && panels.left && <PaneResizer side="left" label="Resize the list" width={width('left')} onWidth={(w) => panes.set('left', Math.max(LEAST.left, w))} onReset={() => panes.reset('left')} />}
+          {!onePane && (
+            <div className="panel-toggles">
+              <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the list" />
+              {wide && aside && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the details" />}
+            </div>
+          )}
           <main className={'msg-main pp-main is-' + mid} ref={mainRef} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
             {chats === null && cid ? <Loader label="Opening your chats" /> : cur ? (
-              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton, pane: !!hasPane }} />
+              <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton, pane: !!hasPane, tabs, instead: shared }} />
             ) : starting ? (
               <div className="chat">
                 <header className="chat-head">
@@ -400,11 +448,12 @@ function People() {
                     {paneButton && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
                   </span>
                 </header>
-                <div className="msg-empty">
+                {tabs}
+                {shared ?? <div className="msg-empty">
                   <strong>{withChats ? `You haven’t written to ${firstOf(person!.name)} yet` : 'Messages are off for you'}</strong>
                   <span className="hint">{!withChats ? 'Your chats are kept. If you need them, ask the person who runs your account or your organisation.' : person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
                   {withChats && <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>}
-                </div>
+                </div>}
               </div>
             ) : inviting ? (
               <InvitePane uid={user.uid} me={{ name, email: user.email ?? '' }} org={org} links={links} admin={admin} onBack={back} />
@@ -420,9 +469,11 @@ function People() {
             )}
           </main>
 
-          {aside && (wide || pane) && <aside ref={panRef} className={'pp-pan' + (wide ? '' : ' is-over')} aria-label={paneName}>{aside}</aside>}
+          {wide && aside && panels.right && <PaneResizer side="right" label="Resize the details" width={width('right')} onWidth={(w) => panes.set('right', Math.max(LEAST.right, w))} onReset={() => panes.reset('right')} />}
+          {aside && (wide || pane) && <aside ref={panRef} className={'pp-pan' + (wide ? '' : ' is-over')} aria-label={paneName} {...(wide && !panels.right ? { inert: '' } : {})}>{aside}</aside>}
         </div>
       )}
+      {giving && giving === cur?.id && me && <ShareFiles c={cur} me={me} onClose={() => setGiving('')} />}
       {creating && dir && <NewChat dir={dir} group={creating === 'group'} onClose={() => setCreating(false)} onOpen={(id) => (setCreating(false), openC(id))} />}
     </div>
   );

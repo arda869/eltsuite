@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { useBackCloses, usePullDown } from '../lib/touch';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
@@ -60,6 +61,9 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     caret.current = sel?.rangeCount && before.current!.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
   }
   shown.current = enabled;
+  // A phone's Back closes the window, and a sheet goes down with the finger, as its Close does.
+  useBackCloses(enabled, onClose);
+  usePullDown(box, onClose, enabled);
   useEffect(() => {
     const el = box.current;
     if (!enabled || !el) return;

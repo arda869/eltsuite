@@ -5,7 +5,7 @@ import { ACTIVITY_LABELS, configFromNode, validateActivity } from '../communicat
 import { credit } from '../lib/brand';
 import { lessonFonts } from '../lib/lessonStyle';
 import { audioUrl } from '../lib/media';
-import { miniNeeds } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniLook } from '../minigames/model';
 import { miniArt, shippedArt, type GameArt } from './gameArt';
 import type { GameSource } from './gameSource';

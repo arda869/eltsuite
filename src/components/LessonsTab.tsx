@@ -1,4 +1,6 @@
 import { rowsWillMove } from '../lib/rowMotion';
+import { useRowSwipe } from '../lib/touch';
+import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
@@ -23,7 +25,7 @@ import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
 import { examsOf, useExamsSettled } from '../lib/examMarks';
-import { classNeeds, itemNeeds, onlySay } from '../lib/needs';
+import { classNeeds, itemNeeds, needsLabels, onlySay } from '../lib/needs';
 import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
@@ -40,6 +42,7 @@ import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
+import { PhoneMain, usePhone } from './phone';
 import './class-page.css';
 import { later } from './later';
 const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
@@ -134,14 +137,22 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : data.edits && (need.mark || need.corrections) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
+    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{needsLabels(need)[0].text}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
     : null;
   const date = dateOnRow(item);
+  // Under a finger the row goes to the left to hide the lesson, or show it. An exam only from the ⋯: nobody is shown one by a slip.
+  const row = useRef<HTMLLIElement>(null);
+  useRowSwipe(row, data.edits && item.type !== 'exam' ? (item.hidden ? 'Show' : 'Hide') : undefined, () => void (async () => {
+    const hidden = !item.hidden;
+    if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
+    await updateItem(c.id, item.id, { hidden });
+    showUndo(`“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}`, () => updateItem(c.id, item.id, { hidden: !hidden }));
+  })().catch(() => failed('change it')));
   return (
-    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
+    <li ref={row} id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
       <ItemTile item={item} label />
       <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>
@@ -209,7 +220,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc;
 export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c: ClassDoc; topics: Topic[]; items: Item[]; learners?: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion', add?: boolean) => void; onResults?: (item: Item) => void }) {
   const navigate = useNavigate();
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
-  const folds = useFolds(c.id);
+  const folds = useFolds(c.id), phone = usePhone();
   const [adding, setAdding] = useState<Adding | null>(null);
   // The class's times: none, for a teacher without Calendar.
   const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
@@ -286,7 +297,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
         <>
           <div className="cw-head">
             <h2>Lessons</h2>
-            {teaches && <AddButton onOpen={add} />}
+            {teaches && (phone ? <PhoneMain label="Add" onClick={(e) => add(e.currentTarget)} /> : <AddButton onOpen={add} />)}
           </div>
           {sortedTopics.map((t) => {
             const list = byTopic(t.id), shut = folded(t);
@@ -374,23 +385,24 @@ function TalksLine({ talks }: { talks: Waiting[] }) {
 // opens the first piece of work, ready to mark; a handed-in exam opens its lesson. No line when nothing waits.
 function NeedsLine({ classId, answers, items, onMark }: { classId: string; answers: AnswerDoc[]; items: Item[]; onMark: (() => void) | null }) {
   const all = classNeeds(answers, items);
-  if (!all.mark && !all.corrections) return null;
-  const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections);
+  const held = all.exams ?? 0;
+  if (!all.mark && !all.corrections && !held) return null;
+  const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections || n.exams);
   const first = waiting[0];
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
   // Nothing left to mark by hand: handed-in exams that wait for their results to be released.
-  const exams = !onMark && !all.corrections && waiting.every(({ i, n }) => i.type === 'exam' && !n.taskId);
+  const exams = !all.mark && !all.corrections;
   const words = exams ? <>
-    <b>{all.mark}</b>{' '}
-    <span>{all.mark === 1 ? 'exam handed in' : 'exams handed in'} {where}. {all.mark === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
+    <b>{held}</b>{' '}
+    <span>{held === 1 ? 'exam handed in' : 'exams handed in'} {where}. {held === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
     <span className="cw-needs-go">Open the exam</span>
   </> : <>
     <b>{all.mark || all.corrections}</b>{' '}
-    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''} {where}</span>
+    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''}{held ? ` and ${held} ${held === 1 ? 'exam' : 'exams'} to release` : ''} {where}</span>
     <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
   </>;
-  return onMark
+  return onMark && !exams
     ? <button type="button" className="cw-needs" onClick={onMark}>{words}</button>
     : <Link className="cw-needs" to={`/class/${classId}/lesson/${first.i.id}${first.n.taskId ? `?task=${encodeURIComponent(first.n.taskId)}` : ''}`}>{words}</Link>;
 }

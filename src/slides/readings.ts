@@ -1,6 +1,7 @@
 // Texts that look like the real thing (an article, a menu, an email…) and boxes in a text, on a slide: the words
 // stay words a teacher can change, in the box's own colours (look.ts), laid out as ReadingFrame.tsx and TextBox.tsx
 // have them. The display letters of a headline or a masthead are the slide's own serif, in bold.
+import { besidePhoto } from '../lib/pictureCredits';
 import type { Block, Run } from '../lib/worksheet';
 import { boxWords, colsOf, headType, moreOf, ratingOf, type ReadingStyle } from '../editor/readingLooks';
 import { mix, px, type El, type Para, type TR, type Theme } from './deck';
@@ -39,7 +40,7 @@ export function readingUnits(c: Ctx, b: Callout, inner: Unit[]): Unit[] {
   const { th } = c, a = b.box!, style = b.style as ReadingStyle, m = moreOf(a), tone = toneOf(th, a.tone), said = boxWords(a), deep = tone.deep, type = headType(style, m), caps = type === 'bold';
   const label = String(a.label ?? '').trim(), meta = String(a.meta ?? '').trim(), txt = (v: unknown) => String(v ?? '').trim(), sheet: Frame = { ...SHEET, fill: th.card, line: th.hair };
   const cols = (n: number, rule1?: string) => (n > 1 && inner.every((u) => u.paras) && inner.reduce((k, u) => k + (u.chars ?? 0), 0) > 260 ? [inColumns(c, inner, n, { rule: rule1 })] : inner);
-  const credit = [m.byline, hasPhoto(c, a.src) && m.credit].filter(Boolean).join('     ');
+  const credit = [m.byline, hasPhoto(c, a.src) && besidePhoto(m.credit)].filter(Boolean).join('     ');
   switch (style) {
     case 'feature': {
       const has = hasPhoto(c, a.src), title = (s: number, w: number) => { const k = [1.9, 1.6, 1.4, 1.2].find((x) => heightOf([say(th, label, s * x, { face: th.read, bold: true })], w) <= (s * x * 2.7) / 72) ?? 1.2; return [{ ...say(th, caps ? label.toUpperCase() : label, Math.round(s * k), { face: th.read, bold: true, color: has ? '#ffffff' : th.ink }), lead: Math.round(s * k * 1.1) }]; };

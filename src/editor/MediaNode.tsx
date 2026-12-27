@@ -60,7 +60,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     window.addEventListener(MEDIA_ACT, on);
     return () => window.removeEventListener(MEDIA_ACT, on);
   }, [getPos]);
-  const make = useMaker({ classId: space, lessonId, into: 'lesson', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
+  const make = useMaker({ classId: space, lessonId, into: 'task', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
   const label = a.kind === 'video' ? 'Video' : 'Recording';
   if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 

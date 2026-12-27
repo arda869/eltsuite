@@ -104,3 +104,20 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
   .hm-pages > span { top: 24px; } .hm-pages .back { top: 40px; left: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-pages > span, .hm-cards a { transition: none; } .hm-pages img { animation: none; } }
+
+/* On a phone: later lessons are rows of their own, and Make floats above the places (PhoneMain). */
+html[data-phone] .hm-hello > div { flex-direction: column; }
+html[data-phone] .hm .hm-acts .btn { height: 44px; min-height: 44px; padding: 0 16px; font-size: 15px; }
+html[data-phone] .hm-kick { letter-spacing: .06em; }
+html[data-phone] .hm .hm-later { flex-direction: column; gap: 8px; margin-top: 24px; }
+html[data-phone] .hm-later a { display: flex; align-items: center; gap: 16px; min-height: 56px; box-sizing: border-box; padding: 8px 16px; border-radius: 16px; background: var(--paper); }
+html[data-phone] .hm-later a:hover { text-decoration: none; }
+html[data-phone] .hm-later a:active { background: var(--menu-hover); }
+html[data-phone] .hm-later a > b { flex: none; font: 600 15px/20px var(--sans); font-variant-numeric: tabular-nums; }
+html[data-phone] .hm-later a > .ui-icon { flex: none; color: var(--muted); }
+html[data-phone] .hm-later small { font: 400 13px/20px var(--sans); }
+html[data-phone] .hm-h a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; }
+html[data-phone] .hm-hello p { font-size: 15px; }
+/* The places and Make are in ELT Suite's own orange here. */
+html[data-phone]:has(.hm-shell) { --pho-on: #d98f63; --pho-on-text: #8d5a3a; --pho-main: #9c6644; }
+html[data-phone][data-theme='dark']:has(.hm-shell) { --pho-on-text: #eab796; }

@@ -7,6 +7,8 @@ import { searchPictures, type Found, type PicKind, type WebPic } from '../lib/co
 
 export type PicSource = {
   label: string;
+  /** What it can look for, when it isn't pictures of every kind. The first is chosen. */
+  kinds?: PicKind[];
   /** The fewest letters it searches for. */
   shortest?: number;
   search: (q: string, page: number, kind: PicKind) => Promise<Found>;
@@ -29,16 +31,21 @@ export const COMMONS: PicSource = {
   failed: () => 'We couldn’t search Wikimedia just now. Check your connection and try again.',
   notAdded: () => 'We couldn’t add this picture. Try another one.',
 };
-const KINDS: { k: PicKind; label: string }[] = [{ k: 'all', label: 'All' }, { k: 'photo', label: 'Photos' }, { k: 'drawing', label: 'Drawings' }];
+const KINDS: Record<PicKind, string> = { all: 'All', photo: 'Photos', drawing: 'Drawings', video: 'Videos' };
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const NO_ROOM = 'We couldn’t add this picture. There may not be enough space left for it. Delete something you don’t need, then add it again.';
 
 // find: words to look for as the tab opens (a flashcard's own word).
-export function PictureSearch({ source, onPick, find = '' }: { source: PicSource; onPick: (blob: Blob, title: string, credit: string) => Promise<void>; find?: string }) {
+// onTake: takes the result itself, in place of its bytes (a video, whose file goes into the library on our server).
+export function PictureSearch({ source, onPick, onTake, find = '' }: { source: PicSource; onPick?: (blob: Blob, title: string, credit: string) => Promise<void>; onTake?: (p: WebPic) => Promise<void>; find?: string }) {
+  const kinds = source.kinds ?? (['all', 'photo', 'drawing'] as PicKind[]);
   const [q, setQ] = useState(find);
-  const [kind, setKind] = useState<PicKind>('all');
+  const [kind, setKind] = useState<PicKind>(kinds[0]);
   const [found, setFound] = useState<(Found & { q: string; kind: PicKind; page: number }) | null>(null);
   const [busy, setBusy] = useState<'' | 'search' | 'more' | 'add'>('');
   const [error, setError] = useState('');
+  // A video plays, without sound, while the pointer or the keyboard is on it.
+  const [playing, setPlaying] = useState('');
   const asked = useRef(0), list = useRef<HTMLDivElement>(null), focusAt = useRef(-1);
   const run = async (words: string, k: PicKind, page = 1) => {
     const w = words.trim();
@@ -73,7 +80,8 @@ export function PictureSearch({ source, onPick, find = '' }: { source: PicSource
     setBusy('add');
     setError('');
     try {
-      await onPick(await source.get(p), p.title, p.credit);
+      if (onTake) await onTake(p);
+      else await onPick!(await source.get(p), p.title, p.credit);
     } catch (e) {
       setError((e as { code?: string })?.code === 'permission-denied' ? NO_ROOM : source.notAdded(e));
     } finally {
@@ -92,10 +100,10 @@ export function PictureSearch({ source, onPick, find = '' }: { source: PicSource
         <button className="btn" disabled={busy === 'add'}>Search</button>
         {short && <p className="hint">Type what you’re looking for.</p>}
       </form>
-      <span className="seg small-seg" role="radiogroup" aria-label="Kind of picture">
-        {KINDS.map((o) => (
-          <button key={o.k} type="button" role="radio" aria-checked={kind === o.k} className={kind === o.k ? 'on' : ''} onClick={() => { setKind(o.k); if (found || error) void run(found?.q ?? q, o.k); }}>
-            {o.label}
+      <span className="seg small-seg" role="radiogroup" aria-label="What to look for">
+        {kinds.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); if (found || error) void run(found?.q ?? q, k); }}>
+            {KINDS[k]}
           </button>
         ))}
       </span>
@@ -109,8 +117,12 @@ export function PictureSearch({ source, onPick, find = '' }: { source: PicSource
       )}
       <div className="inline-image-list" ref={list} aria-busy={busy === 'search' || undefined}>
         {pics.map((p) => (
-          <button type="button" className="btn" key={p.id} aria-disabled={busy ? true : undefined} onClick={() => void add(p)}>
-            <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          <button type="button" className="btn" key={p.id} aria-disabled={busy ? true : undefined} onClick={() => void add(p)} {...(p.preview ? { onMouseEnter: () => setPlaying(p.id), onMouseLeave: () => setPlaying(''), onFocus: () => setPlaying(p.id), onBlur: () => setPlaying('') } : {})}>
+            <span className="ps-pic">
+              <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              {p.preview && playing === p.id && <video src={p.preview} poster={p.thumb} muted loop autoPlay playsInline aria-hidden="true" tabIndex={-1} />}
+              {!!p.seconds && <span className="ps-time">{clock(p.seconds)}</span>}
+            </span>
             <strong title={p.title}>{p.title}</strong>
             <small title={p.credit}>{p.from ? `${p.by ? `By ${p.by}. ` : ''}From ${p.from}` : p.credit}</small>
           </button>

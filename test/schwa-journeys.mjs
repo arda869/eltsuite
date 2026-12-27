@@ -1,5 +1,6 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
 import { ANSWERS } from '../functions/schwa/answers.js';
+import { device } from './phone-teacher.mjs';
 
 const say = (p) => p.locator('.sw-line .sw-says').innerText({ timeout: 5000 }).catch(() => '');
 const state = (p) => p.evaluate(async () => (await import('/src/schwa/store.ts')).schwa().now.mode);
@@ -169,11 +170,35 @@ async function silent({ p, ctx, demo }, BASE) {
   await p.goto(`${lesson}?teach=1`);
   await p.getByRole('button', { name: 'End the lesson' }).waitFor({ timeout: 30_000 });
   await wait(p, async () => !(await btn(p).count()), 8000) ?? must(false, 'Schwa was in the bar while teaching live');
-  // Learners never see it, and it is not on a phone.
+  // Learners never see it.
   const l = await ctx.newPage();
   await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1', null, { timeout: 60_000 });
   await l.goto(`${BASE}/`); await l.waitForTimeout(2500);
   must(!(await btn(l).count()), 'A learner saw Schwa'); await l.close();
+}
+
+/** On a phone: in the bar of the start pages, never the first to speak, and its answers in a sheet. */
+async function onPhone(s, BASE, { axe }) {
+  const { demo } = s, f = await device(s, 390, 844), sheet = f.locator('.sw-sheet'), cls = `${BASE}/class/${demo.classId}`;
+  await open(f, cls); await settled(f); await open(f, cls); await f.waitForTimeout(800);
+  await f.evaluate(async () => { for (let i = 0; i < 3; i++) (await import('/src/schwa/store.ts')).notice(['printed', { pages: 9, dense: false, plain: true }], ['moved', { n: 1, to: 'f' }]); }); await f.waitForTimeout(7000);
+  must((await state(f)) === 'doze' && !(await line(f).count()), 'Schwa spoke first on a phone');
+  const b = await btn(f).boundingBox(); must(b.width >= 43.5 && b.height >= 43.5, 'Schwa is too small for a finger');
+  await btn(f).tap(); await sheet.getByText('Don’t stress. Ask me.').waitFor(); await axe(f, 'Schwa on a phone');
+  const put = async (q) => { await sheet.getByRole('textbox').tap(); await f.keyboard.type(q); await f.keyboard.press('Enter'); };
+  await put('How do I make a lesson?'); await sheet.getByRole('button', { name: 'Show me' }).waitFor(); await axe(f, 'Schwa’s answer on a phone');
+  // Something only a computer has is said, with nothing to show.
+  await put('How do I print a lesson?'); await sheet.getByText('These steps need a computer or a tablet.').waitFor(); must(!(await sheet.getByRole('button', { name: 'Show me' }).count()), 'A phone offered to show a menu it does not have');
+  await f.evaluate(() => history.back()); await sheet.waitFor({ state: 'detached' }); must(f.url() === cls, 'Back left the page');
+  // Every Show me it offers leads to a button that is there.
+  const all = await f.evaluate(async () => { const { onPhone, PHONE_SHOWS } = await import('/src/schwa/phone.ts'), { ANSWERS } = await import('/functions/schwa/answers.js'); return ANSWERS.filter((a) => PHONE_SHOWS.has(a.id)).map((a) => ({ id: a.id, q: a.q, show: onPhone(a).show })); }), wrong = [];
+  for (const a of all) { const why = await follow(f, a.show, a.q).catch((e) => String(e.message).slice(0, 200)); if (process.env.TALK) console.log(why ? 'NO ' : 'ok ', a.id, why); if (why) wrong.push(`${a.id}: ${why}`); await rested(f); for (let n = 0; n < 3 && (await f.locator('.pho-over, .ctx-menu').count()); n++) { await f.keyboard.press('Escape'); await f.waitForTimeout(250); } }
+  must(!wrong.length, `Show me went wrong on a phone:\n${wrong.join('\n')}`);
+  // Not in a lesson, not while teaching; and away when it is put away in Settings.
+  const lesson = `${cls}/lesson/${demo.itemId}`; await f.goto(lesson); await f.locator('.pho-back').waitFor(); await f.waitForTimeout(1500); must(!(await btn(f).count()), 'Schwa was in a lesson on a phone');
+  await f.goto(`${lesson}?teach=1`); await f.getByRole('button', { name: 'End the lesson' }).waitFor(); must(!(await btn(f).count()), 'Schwa was there while teaching on a phone');
+  await f.goto(`${BASE}/settings#set-schwa`); await btn(f).waitFor(); await f.getByRole('switch', { name: 'Schwa in the bar' }).tap(); await btn(f).waitFor({ state: 'detached', timeout: 5000 });
+  await f.context().close();
 }
 
 /** The moments as they really happen, on the real screens. */
@@ -241,6 +266,7 @@ export const schwaJourneys = (axe) => ({
   'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
   'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
+  'Schwa on a phone: on the start pages, never first to speak, and it answers and shows what a phone has': (s, B) => onPhone(s, B, { axe }),
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
   // In parts, so no one part is long.
   ...Object.fromEntries([0, 1, 2].map((n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ANSWERS.filter((_, i) => i % 3 === n).map((a) => a.id)); }])),

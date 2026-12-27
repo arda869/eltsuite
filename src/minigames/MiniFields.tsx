@@ -5,12 +5,11 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { changeGame, changeSays, meant, unmeant } from './change';
 import { ClassicOptions, OddMarks, PictureOf, ReadySets } from './ClassicFields';
-import { gatesOf } from './dashRules';
 import { docWords, keptDoc, partsIn, pictureIn, shortDoc, UNFAIR, unfair, withWords, type Side } from './dress';
 import { QuizFields } from './QuizFields';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
-import { MINI_GAMES, MINI_LOOKS, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
+import { MINI_GAMES, MINI_LOOKS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { pastedRows, useOneStep } from './pasted';
 import { cleared, isSample, samplesLeft, theirs, typedOver } from './samples';
 import { MiniStyle } from './together';
@@ -22,19 +21,6 @@ import './mini-fields.css';
 
 type Fields = { game: MiniGame; onChange: (g: MiniGame) => void };
 export const MOST_WORDS = 40;
-
-/** Says what a game still needs before it can be played, or nothing. */
-export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
-  const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items, g.game).length;
-  const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
-  if (g.game === 'odd' && have < need.min) return g.items.some((i) => i.w.trim()) ? 'Each set needs three things or more, with the odd one marked.' : 'Odd one out needs a set of three things or more.';
-  if (kindOf(g.game).card && have < need.min) return `${need.name} needs ${need.min} questions, each with its right answer.${have ? ` You have ${have}.` : ''}`;
-  if (need.one && have < need.min) return `${need.name} needs ${need.min} ${word}s or more.${have ? ` You have ${have}.` : ''}`;
-  if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with ${clue.endsWith('s') ? '' : /^[aeiou]/.test(clue) ? 'an ' : 'a '}${clue}`}.${have ? ` You have ${have}.` : ''}`;
-  if (g.game === 'track') { const one = playable(g.items, 'track').find((i) => gatesOf({ ...g, title: '', settings: MINI_SETTINGS }, i, '').filter(Boolean).length < 2); if (one) return `Give “${one.w}” a wrong answer too, like this: ${one.w} | …`; }
-  // What this game asks of the list as a whole (Speed sort: two to four groups).
-  return kindOf(g.game).problem?.(g.items) ?? '';
-}
 
 /** Lines that are begun but can't be played as they are, in words; or ''. */
 export function leftOut({ game, items }: Pick<MiniGame, 'game' | 'items'>): string {

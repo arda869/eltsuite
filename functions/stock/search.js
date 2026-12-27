@@ -1,4 +1,6 @@
-// Stock pictures for teachers: stockSearch finds them, stockCopy brings the chosen one into ELT Suite.
+// Stock pictures and videos for teachers: stockSearch finds them, stockCopy brings the chosen one into ELT Suite.
+// A picture for a lesson goes back to the browser, which saves it as it saves any picture. Anything for a video
+// goes straight into the teacher's video library (videoAssets), as a file they upload there does.
 // The services are in services.js and their keys in the server's key store (keys.js).
 //
 // - Teachers only, never learners, and not where their organisation has turned stock off.
@@ -17,9 +19,10 @@ import { STOCK_FACTS_DOCUMENT } from './keys.js';
 
 const HOUR = 3600000;
 export const TEACHER_LIMIT = Object.freeze({ ms: HOUR, max: 60 });
-const WORDS_MAX = 100, PAGES_MAX = 16, KINDS = ['all', 'photo', 'drawing'];
-export const COPY_MAX = 8 * 1024 * 1024;
-const COPY_TIMEOUT_MS = 20000, HOPS = 2;
+const WORDS_MAX = 100, PAGES_MAX = 16, KINDS = ['all', 'photo', 'drawing', 'video'];
+export const COPY_MAX = 8 * 1024 * 1024, VIDEO_MAX = 100 * 1024 * 1024;
+const COPY_TIMEOUT_MS = 20000, VIDEO_TIMEOUT_MS = 240000, HOPS = 2;
+const PART = 450 * 1024; // the size of one part of a library file (src/video/library.ts and firestore.rules)
 
 // details.reason tells the screen which of its own lines to show.
 const problem = (code, reason, message) => new HttpsError(code, message, { reason });
@@ -84,7 +87,7 @@ async function searchOne(db, on, ask, deps, now) {
   if (kept && kept.at + service.keepMs > now) return { id, pictures: kept.pictures, more: kept.more };
   const key = await keyFor(on, deps, now);
   if (!await countUse(db, 'stockUse/' + service.id, service.limits, now)) throw Object.assign(Error('limit'), { reason: 'busy' });
-  const { pictures, more } = await service.pictures(key, ask, deps.fetchImpl);
+  const { pictures, more } = await (ask.kind === 'video' ? service.videos : service.pictures)(key, ask, deps.fetchImpl);
   await ref.set({ service: service.id, pictures, more, at: now, expiresAt: Timestamp.fromMillis(now + service.keepMs) });
   return { id, pictures, more };
 }
@@ -114,7 +117,7 @@ export async function stockPictures(db, auth, data, deps = {}) {
   const pictures = [];
   for (let i = 0; i < Math.max(...good.map((answer) => answer.pictures.length)); i++) for (const { service, id, pictures: found } of good) {
     const picture = found[i];
-    if (picture) pictures.push({ id: picture.id, service: service.id, source: service.name, from: id, title: picture.title, by: picture.by, page: picture.at, thumb: picture.thumb, w: picture.w, h: picture.h, credit: picture.credit });
+    if (picture) pictures.push({ id: picture.id, service: service.id, source: service.name, from: id, title: picture.title, by: picture.by, page: picture.at, thumb: picture.thumb, w: picture.w, h: picture.h, credit: picture.credit, ...(kind === 'video' ? { seconds: picture.seconds, preview: picture.preview } : {}) });
   }
   return { pictures, more: page < PAGES_MAX && good.some((answer) => answer.more) };
 }
@@ -127,9 +130,9 @@ function typeOf(bytes) {
   return '';
 }
 
-// Fetch a picture from the service's own hosts. Each step of a redirect must be on one of them too.
-export async function fetchPicture(address, hosts, fetchImpl = fetch, max = COPY_MAX) {
-  const signal = AbortSignal.timeout(COPY_TIMEOUT_MS);
+// Open a file on the service's own hosts. Each step of a redirect must be on one of them too.
+async function openFile(address, hosts, types, max, timeoutMs, fetchImpl) {
+  const signal = AbortSignal.timeout(timeoutMs);
   let url = addressOn(address, hosts);
   for (let hop = 0; url && hop <= HOPS; hop++) {
     const response = await fetchImpl(url, { method: 'GET', redirect: 'manual', signal });
@@ -139,33 +142,117 @@ export async function fetchPicture(address, hosts, fetchImpl = fetch, max = COPY
       url = next ? addressOn(new URL(next, url).href, hosts) : '';
       continue;
     }
-    const wrong = response.status !== 200 || !/^image\/(jpeg|png|webp)\b/i.test(response.headers.get('content-type') ?? '') || Number(response.headers.get('content-length') ?? 0) > max;
-    if (wrong || !response.body) { await response.body?.cancel?.().catch?.(() => {}); return null; }
-    const parts = [];
-    let total = 0;
-    for await (const part of response.body) {
-      total += part.length;
-      if (total > max) return null; // leaving the loop lets go of the rest
-      parts.push(part);
-    }
-    const bytes = Buffer.concat(parts), type = typeOf(bytes);
-    return type ? { bytes, type } : null;
+    const wrong = response.status !== 200 || !types.test(response.headers.get('content-type') ?? '');
+    const big = Number(response.headers.get('content-length') ?? 0) > max;
+    if (wrong || big || !response.body) { await response.body?.cancel?.().catch?.(() => {}); return big && !wrong ? 'big' : null; }
+    return response.body;
   }
   return null;
 }
 
+export async function fetchPicture(address, hosts, fetchImpl = fetch, max = COPY_MAX) {
+  const body = await openFile(address, hosts, /^image\/(jpeg|png|webp)\b/i, max, COPY_TIMEOUT_MS, fetchImpl);
+  if (!body || body === 'big') return null;
+  const parts = [];
+  let total = 0;
+  for await (const part of body) {
+    total += part.length;
+    if (total > max) return null; // leaving the loop lets go of the rest
+    parts.push(part);
+  }
+  const bytes = Buffer.concat(parts), type = typeOf(bytes);
+  return type ? { bytes, type } : null;
+}
+
+// How long an MP4 really is, from its own header (mvhd): the service says it in whole seconds.
+export function mp4Seconds(bytes) {
+  const at = bytes.indexOf('mvhd', 0, 'latin1') + 4;
+  if (at < 4 || at + 32 > bytes.length) return 0;
+  const long = bytes[at] === 1, scale = bytes.readUInt32BE(at + (long ? 20 : 12));
+  const length = long ? Number(bytes.readBigUInt64BE(at + 24)) : bytes.readUInt32BE(at + 16);
+  const seconds = scale ? length / scale : 0;
+  return seconds > 0 && seconds <= 3600 ? seconds : 0;
+}
+
+// A file for a video goes into the teacher's video library in parts as it arrives, never whole in memory. The same
+// item is kept once for each teacher: its place in the library is its service and number.
+async function intoLibrary(db, uid, service, item, video, deps, now) {
+  const ref = db.doc(`videoAssets/stock_${service.id}_${video ? 'v' : 'p'}${item.id}_${uid}`);
+  const have = (await ref.get()).data();
+  const answer = (a) => ({ asset: { id: ref.id, name: a.name, kind: a.kind, duration: a.duration, credit: a.credit } });
+  if (have?.ready === true && have.owner === uid) return answer(have);
+  const tooBig = () => problem('invalid-argument', 'big', 'This video is too big to add. Try a shorter one.');
+  if (video && item.bytes > VIDEO_MAX) throw tooBig();
+  let kept = 0, size = 0, seconds = 0, type = '';
+  const write = async (bytes) => { await ref.collection('parts').doc(String(kept)).set({ data: bytes.toString('base64'), size: bytes.length }); kept++; };
+  try {
+    if (video) {
+      const body = await openFile(item.file, service.hosts, /^(video\/mp4|application\/octet-stream)\b/i, VIDEO_MAX, VIDEO_TIMEOUT_MS, deps.fetchImpl ?? fetch);
+      if (body === 'big') throw tooBig();
+      if (!body) throw Error('no file');
+      // temp: if this server stops half-way, what was written goes within a day (functions/video/convert.js).
+      await ref.set({ owner: uid, ready: false, temp: true, createdAt: now });
+      let wait = Buffer.alloc(0), edge = Buffer.alloc(0);
+      for await (const chunk of body) {
+        size += chunk.length;
+        if (size > VIDEO_MAX) throw tooBig();
+        wait = Buffer.concat([wait, chunk]);
+        while (wait.length >= PART) {
+          const part = wait.subarray(0, PART);
+          if (!kept && part.subarray(4, 8).toString('latin1') !== 'ftyp') throw Error('not an MP4');
+          // The header can lie across two parts.
+          seconds ||= mp4Seconds(Buffer.concat([edge, part]));
+          edge = Buffer.from(part.subarray(-64));
+          await write(part);
+          wait = Buffer.from(wait.subarray(PART));
+        }
+      }
+      if (!kept && wait.subarray(4, 8).toString('latin1') !== 'ftyp') throw Error('not an MP4');
+      if (wait.length) { seconds ||= mp4Seconds(Buffer.concat([edge, wait])); await write(wait); }
+      type = 'video/mp4';
+    } else {
+      const got = await fetchPicture(item.file, service.hosts, deps.fetchImpl);
+      if (!got) throw Error('no file');
+      await ref.set({ owner: uid, ready: false, temp: true, createdAt: now });
+      size = got.bytes.length;
+      type = got.type;
+      for (let at = 0; at < size; at += PART) await write(got.bytes.subarray(at, at + PART));
+    }
+    const asset = {
+      owner: uid, ownerName: '', name: item.title, kind: video ? 'video' : 'image', type, size, parts: kept, duration: video ? seconds || item.seconds || 1 : 5,
+      description: '', voice: '', org: '', readers: [], createdAt: now, ready: true, credit: item.credit,
+      stock: { service: service.id, id: item.id, title: item.title, by: item.by, page: item.at, taken: now },
+    };
+    await ref.set(asset);
+    return answer(asset);
+  } catch (e) {
+    await Promise.all(Array.from({ length: kept }, (_, i) => ref.collection('parts').doc(String(i)).delete())).then(() => ref.delete()).catch(() => {});
+    throw e;
+  }
+}
+
 // The teacher names a picture from a search we kept, never an address. The browser then saves the bytes the way it
-// saves any picture, so its size counts towards their space there; with no room left, say so before fetching.
+// saves any picture, so its size counts towards their space there; with no room left, say so before fetching. A file in
+// the video library has the same size field an upload has (scripts/space.mjs).
 export async function stockPictureCopy(db, auth, data, deps = {}) {
   const now = deps.now ?? Date.now();
   const { uid, account } = await teacherOf(db, auth);
   if (typeof data?.from !== 'string' || !/^[0-9a-f]{64}$/.test(data.from) || typeof data.id !== 'string' || !/^\d{1,20}$/.test(data.id)) throw new HttpsError('invalid-argument', 'Choose a picture to add.');
-  if (account?.over === true) throw problem('resource-exhausted', 'space', 'We couldn’t add this picture. There may not be enough space left for it. Delete something you don’t need, then add it again.');
+  if (account?.over === true) throw problem('resource-exhausted', 'space', 'We couldn’t add this. There may not be enough space left for it. Delete something you don’t need, then add it again.');
   const kept = await read(db, 'stockSearches/' + data.from);
   const service = (await servicesOn(db, deps.services || STOCK_SERVICES)).map((one) => one.service).find((one) => one.id === kept?.service);
   const picture = service && kept.at + service.keepMs > now ? kept.pictures.find((one) => one.id === data.id) : undefined;
-  if (!picture) throw problem('not-found', 'old', 'This search is a day old. Search again, then choose the picture.');
+  if (!picture) throw problem('not-found', 'old', 'This search is a day old. Search again, then choose it.');
   if (!await countUse(db, 'stockTeacherUse/' + uid + '_copies', [TEACHER_LIMIT], now)) throw busy();
+  if (data.to === 'video' || picture.preview) {
+    if (data.to !== 'video') throw new HttpsError('invalid-argument', 'A stock video goes in a video.');
+    try { return await intoLibrary(db, uid, service, picture, !!picture.preview, deps, now); }
+    catch (e) {
+      if (e instanceof HttpsError) throw e;
+      console.error('Stock file could not be copied', JSON.stringify({ service: service.id, video: !!picture.preview }));
+      throw problem('unavailable', 'copy', picture.preview ? 'We couldn’t add this video. Try another one.' : 'We couldn’t add this picture. Try another one.');
+    }
+  }
   let copy = null;
   try { copy = await fetchPicture(picture.file, service.hosts, deps.fetchImpl); }
   catch { /* said below */ }
@@ -175,4 +262,4 @@ export async function stockPictureCopy(db, auth, data, deps = {}) {
 
 // secrets: [] as in keys.js: a key is read from the key store when a search needs it. The copy needs no key.
 export const stockSearch = onCall({ region: 'us-central1', secrets: [], maxInstances: 10, timeoutSeconds: 30 }, (req) => stockPictures(getFirestore(), req.auth, req.data));
-export const stockCopy = onCall({ region: 'us-central1', secrets: [], maxInstances: 10, timeoutSeconds: 60, memory: '512MiB' }, (req) => stockPictureCopy(getFirestore(), req.auth, req.data));
+export const stockCopy = onCall({ region: 'us-central1', secrets: [], maxInstances: 10, timeoutSeconds: 300, memory: '512MiB' }, (req) => stockPictureCopy(getFirestore(), req.auth, req.data));

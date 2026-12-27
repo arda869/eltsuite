@@ -1,3 +1,5 @@
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { DestinationPicker } from '../components/WorkWindows';
@@ -172,7 +174,7 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
       )}
       <div className="center-col">
         <main className="task-frame" data-activity-number={cur + 1}>
-          {t ? <PlayTask key={t.id} t={t} space={'share:' + sh.id} /> : <div className="frame-inner"><Loader label="Opening the tasks" /></div>}
+          {t ? <PlayTask key={t.id} t={t} space={'share:' + sh.id} all={cur === shown.length - 1 ? shown : undefined} /> : <div className="frame-inner"><Loader label="Opening the tasks" /></div>}
         </main>
       </div>
       {(side || t?.notes?.text) && (
@@ -191,7 +193,8 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
 }
 
 // One task to try: answer it like a learner, check, try again. Nothing is saved.
-function PlayTask({ t, space }: { t: SharedTask; space: string }) {
+// all: on the last task, every task shared, for the credits of their pictures.
+function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: SharedTask[] }) {
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
   const qs = questionIds(t.data.content ?? null);
@@ -207,6 +210,7 @@ function PlayTask({ t, space }: { t: SharedTask; space: string }) {
         <div className="doc">
           <TaskRenderer content={t.data.content ?? null} responses={responses} onChange={(id, r) => !checked && setResponses((x) => ({ ...x, [id]: r }))} results={checked} classId={space} />
         </div>
+        {all && <PictureCredits contents={creditedIn(all.map((x) => x.data))} />}
       </div>
       {qs.length > 0 && (
         <div className="shv-foot">

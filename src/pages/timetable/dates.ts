@@ -94,6 +94,8 @@ export function spanTitle(view: View, anchor: number, short = false) {
   if (view === 'day') return f(anchor, short ? { weekday: 'short', day: 'numeric', month: 'short', ...year } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   if (view === 'month') return f(anchor, { month: 'long', year: 'numeric' });
   const last = addDays(to, -1);
+  // A narrow screen has no room for two years: the days under it say which.
+  if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return `${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`;
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: short ? 'short' : 'long', ...year }).formatRange(new Date(from), new Date(last));
 }
 export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', month: 'long' });
