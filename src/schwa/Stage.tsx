@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackCloses } from '../lib/touch';
 import { createPortal } from 'react-dom';
 import { doc, updateDoc } from 'firebase/firestore';
+import { PhoneSheet } from '../components/phone';
+import { usePhone } from '../lib/useMedia';
 import { answerOf, type Answer } from '../../functions/schwa/answers.js';
 import { placeNow } from '../lib/shortcuts';
 import { startersFor } from './starters';
@@ -14,6 +16,7 @@ import { askServer } from './ask';
 import { STAYS } from './limits';
 import { match } from './match';
 import { useGiveWay } from './giveWay';
+import { needsWide, onPhone, PHONE_SHOWS } from './phone';
 import { rest, setSchwa, useSchwa, type About } from './store';
 import { TIPS, type TipId } from './tips';
 import { Tour } from './Tour';
@@ -82,15 +85,18 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const [away, setAway] = useState(false);
   const [side, setSide] = useState<number>(0);
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), turn = useRef(0);
-  const today = saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => answerOf(id)!);
+  const phone = usePhone(), today = phone ? null : saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => answerOf(id)!);
   const close = (back = true) => { rest(); if (back) window.setTimeout(() => spot.querySelector<HTMLElement>('.sw-btn')?.focus({ preventScroll: true })); };
   useLayoutEffect(() => {
+    if (phone) return;
     const put = () => { const r = spot.getBoundingClientRect(); setSide(Math.max(8 - r.left, Math.min(0, innerWidth - 8 - 320 - r.left))); };
     put();
     window.addEventListener('resize', put);
     return () => window.removeEventListener('resize', put);
-  }, [spot]);
+  }, [spot, phone]);
+  // On a phone it is a sheet, which has its own ways to close, and the keyboard waits until the box is pressed.
   useEffect(() => {
+    if (phone) return;
     field.current?.focus({ preventScroll: true });
     window.dispatchEvent(new CustomEvent('top-menu', { detail: 'schwa' }));
     const other = (e: Event) => { if ((e as CustomEvent).detail !== 'schwa') close(false); };
@@ -99,17 +105,18 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
     window.addEventListener('top-menu', other); document.addEventListener('mousedown', press); document.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('top-menu', other); document.removeEventListener('mousedown', press); document.removeEventListener('keydown', key, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useBackCloses(true, () => close());
+  useBackCloses(!phone, () => close());
   // Put away when the window goes, however it is closed: the bar's picture leaves with it.
   const gone = useRef(false);
   gone.current = away;
   useEffect(() => () => { if (gone.current) void updateDoc(doc(db, 'users', uid), { 'schwa.bar': false }).catch(() => {}); }, [uid]);
   // The button that was pressed may be gone with its question: the keyboard goes on from the box to ask in.
-  useEffect(() => { if (!document.activeElement || document.activeElement === document.body) (field.current ?? box.current?.querySelector<HTMLElement>('.sw-only'))?.focus({ preventScroll: true }); }, [said, away]);
+  useEffect(() => { if (!phone && (!document.activeElement || document.activeElement === document.body)) (field.current ?? box.current?.querySelector<HTMLElement>('.sw-only'))?.focus({ preventScroll: true }); }, [said, away]);
   const put = async (text: string) => {
     const question = text.trim();
     if (!question) return;
     setQ('');
+    if (phone) field.current?.blur(); // the keyboard goes, and the answer has the room
     const mine = ++turn.current, found = match(question);
     if (found.kind === 'answer') return setSaid({ q: question, kind: 'answer', answer: found.answer });
     if (found.kind === 'off') return setSaid({ q: question, kind: 'off' });
@@ -121,7 +128,8 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
     setSaid(answer ? { q: question, kind: 'answer', answer } : back.off ? { q: question, kind: 'off' } : { q: question, kind: 'near', near: found.near, note: back.note });
   };
   useEffect(() => { if (ask) void put(ask); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const show = (a: Answer) => setSchwa({ now: { mode: 'show', title: a.q, steps: a.show, about: HERE() } });
+  const say = (a: Answer) => (phone ? onPhone(a) : a);
+  const show = (a: Answer) => setSchwa({ now: { mode: 'show', title: a.q, steps: say(a).show, about: HERE() } });
   const state: SchwaState = !said ? 'wake' : said.kind === 'answer' ? 'found' : said.kind === 'waiting' || said.kind === 'near' ? 'think' : 'rest';
   const form = (
     <form className="sw-ask" onSubmit={(e) => { e.preventDefault(); void put(q); }}>
@@ -129,16 +137,16 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
       <button type="submit" aria-label="Ask" disabled={!q.trim()}><UiIcon name="send" size={16} /></button>
     </form>
   );
-  return (
-    <div ref={box} className="sw-win" role="dialog" aria-label="Schwa" style={{ left: side }}>
-      <button type="button" className="icon-btn sw-x" aria-label="Close" onClick={() => close()}><WinCloseIcon /></button>
+  const top = (state: SchwaState, words: string) => phone ? <span className="sw-top"><Figure size={48} state={state} wide={44} />{words}</span> : <div className="sw-top"><Figure size={60} state={state} wide={52} /><h2>{words}</h2></div>;
+  const inside = (
+    <>
       {away ? <>
-        <div className="sw-top"><Figure size={60} state="sleep" wide={52} /><h2>Schwa is away</h2></div>
+        {!phone && top('sleep', 'Schwa is away')}
         <p className="sw-p">To bring Schwa back, open Settings, then Notifications and tips.</p>
         <span className="sw-gap" />
         <button type="button" className="btn primary sw-only" onClick={() => close(false)}>Close</button>
       </> : !said ? <>
-        <div className="sw-top"><Figure size={60} state={state} wide={52} /><h2>Don’t stress. Ask me.</h2></div>
+        {!phone && top(state, 'Don’t stress. Ask me.')}
         {form}
         <ul className="sw-list">
           {today && today.id !== 'ask' && <li><button type="button" onClick={() => showTip(today.id, today.about)}><span>{TIPS[today.id].say}</span><b>Show me</b></button></li>}
@@ -146,13 +154,15 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         </ul>
         <button type="button" className="sw-away" onClick={() => setAway(true)}>Put Schwa away</button>
       </> : <>
-        <p className="sw-q">{said.q}</p>
+        {!phone && <p className="sw-q">{said.q}</p>}
         <div className="sw-reply" tabIndex={-1}>
           <Figure size={60} state={state} wide={48} />
           <div className="sw-a" aria-live="polite" aria-busy={said.kind === 'waiting'}>
             {said.kind === 'waiting' && <p>One moment…</p>}
             {said.kind === 'off' && <p>{OFF}</p>}
-            {said.kind === 'answer' && <><p>{said.answer!.a}</p><button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button></>}
+            {said.kind === 'answer' && <><p>{say(said.answer!).a}</p>
+              {phone && needsWide(said.answer!) && <p className="hint">This is on a computer or a tablet.</p>}
+              {(!phone || PHONE_SHOWS.has(said.answer!.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
             {said.kind === 'near' && <><p>{said.note ?? 'I don’t know that one.'}{said.near?.length ? ' These are the nearest I have:' : ''}</p>
               {said.near!.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button>)}</>}
           </div>
@@ -160,6 +170,13 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         <span className="sw-gap" />
         {form}
       </>}
+    </>
+  );
+  if (phone) return <PhoneSheet className="sw-sheet" title={away ? top('sleep', 'Schwa is away') : said ? said.q : top(state, 'Don’t stress. Ask me.')} onClose={() => close(false)}>{inside}</PhoneSheet>;
+  return (
+    <div ref={box} className="sw-win" role="dialog" aria-label="Schwa" style={{ left: side }}>
+      <button type="button" className="icon-btn sw-x" aria-label="Close" onClick={() => close()}><WinCloseIcon /></button>
+      {inside}
     </div>
   );
 }

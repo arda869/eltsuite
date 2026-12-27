@@ -105,7 +105,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
-        {teacher && !here.file && !here.noApps && <SchwaSpot />}
+        {teacher && !here.file && !here.noApps && <SchwaSpot start />}
         {!here.short && !below && <MessagesButton />}
         {teacher && !!user && !here.noApps && !below && <AppsGridButton current={app.k} />}
         {here.end}
