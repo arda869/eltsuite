@@ -26,7 +26,7 @@ export const TOP = 128; // the first note goes under the title and the date
 export const LEFT = 56;
 const WIDTH = 380;
 const PHONE = 640; // narrower than this the page is no wider than what is on it
-export type CanvasHandle = { newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; addFile: (f: File) => Promise<void>; addSound: (p: Picked) => void; removeSelected: () => void; fit: () => void };
+export type CanvasHandle = { /** The cursor at the end of the last note, or in a new one. */ write: () => void; newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; addFile: (f: File) => Promise<void>; addSound: (p: Picked) => void; removeSelected: () => void; fit: () => void };
 
 const dateLine = (at: number) => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -237,7 +237,14 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const y = low ? low + 20 : TOP;
     makeNote(LEFT, now.current.lined ? onRow(y, true) : y);
   }, [box, makeNote, page]);
-  useImperativeHandle(handle, () => ({ newNote, addPicture, addFile, addSound, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [newNote, addPicture, addFile, addSound, removeItems, fit]);
+  const write = useCallback(() => {
+    const last = page.all().filter((i): i is NoteItem => i.k === 'note').map((i) => ({ i, end: box(i).y + box(i).h })).sort((a, b) => b.end - a.end)[0];
+    const e = last && (sheet.current?.querySelector(`[data-note="${last.i.id}"] .cnb-text`) as unknown as { editor?: Editor } | null)?.editor;
+    if (!e) return newNote();
+    e.commands.setTextSelection(e.state.doc.content.size); e.view.focus(); // at once: the keyboard only opens for a press
+    requestAnimationFrame(() => { if (!e.isDestroyed) e.commands.scrollIntoView(); });
+  }, [box, newNote, page]);
+  useImperativeHandle(handle, () => ({ write, newNote, addPicture, addFile, addSound, removeSelected: () => removeItems(now.current.sel), fit: () => fit() }), [write, newNote, addPicture, addFile, addSound, removeItems, fit]);
 
   // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
   const zoomAt = useCallback((z: number, cx: number, cy: number) => {

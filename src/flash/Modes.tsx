@@ -10,7 +10,7 @@ import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashCard';
 import { useCardSwipe } from './swipeCard';
 import { byTouch, useBackCloses } from '../lib/touch';
-import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
+import { PhoneHead, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
 import { PractiseSession, sessionReady } from './Session';
@@ -334,12 +334,10 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   });
   const restart = (to: string[]) => { setOrder(to); setI(0); setFlip(false); setRound({ know: [], learn: [] }); setLast(null); };
   const framed = (inside: ReactNode) => (!full ? inside : <Full label={full.name ? `${full.name}. Flashcards` : 'Flashcards'} className="fcp" onClose={full.leave} head={
-    <header className="fcp-h">
-      <PhoneBack label={full.back} onClick={full.leave} />
-      <span className="fcp-t">{full.name && <small>{full.name}</small>}<h2>Flashcards</h2></span>
+    <PhoneHead back={{ label: full.back, onClick: full.leave }} small={full.name} title="Flashcards">
       {c && <span className="fcp-n">{i + 1} of {list.length}</span>}
-      <button type="button" className="fcp-more" aria-label="More for these cards" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}><UiIcon name="more" size={22} /></button>
-    </header>}>
+      <button type="button" className="pho-tool" aria-label="More for these cards" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}><UiIcon name="more" size={22} /></button>
+    </PhoneHead>}>
     {inside}
     {more && <PhoneSheet title="Flashcards" style={{ ['--app-deep' as string]: '#8a4f9e' }} onClose={() => setMore(false)}>
       <SheetRow icon="cards" label="Sort the cards" hint="Into I know it and Still learning" checked={track} onClick={() => setTrack((v) => !v)} />

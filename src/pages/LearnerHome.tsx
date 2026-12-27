@@ -467,6 +467,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
+  const phone = usePhone();
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
   const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
   return (
@@ -481,7 +482,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
           </button>
         </span>
       ) : (
-        <span className="hint">Your new words will be here. In your class notebook, write a word and tag it “New word”.</span>
+        <span className="hint">Your new words will be here. In your class notebook, write a word and {phone ? 'press Flashcard' : 'tag it “New word”'}.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">

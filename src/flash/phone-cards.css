@@ -1,9 +1,6 @@
 /* Flashcards on a phone (Modes.tsx): one top row, one large card, what a swipe does, and two buttons. */
 .fcp { background: var(--page); }
-.fcp-h { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: calc(60px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--hair); }
-.fcp-t { flex: 1; min-width: 0; } .fcp-t small { display: block; overflow: hidden; color: var(--muted); font: 500 13px/1.2 var(--sans); text-overflow: ellipsis; white-space: nowrap; } .fcp-t h2 { margin: 0; font: 500 17px/1.2 var(--serif); }
 .fcp-n { flex: none; color: var(--muted); font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
-.fcp-more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); }
 .fcp .fl-full-b { overflow: hidden; } .fcp .fl-full-b:has(.st-done) { overflow: auto; justify-content: center; padding: 0 16px; }
 .fcp .st-table { flex: 1; min-height: 0; box-sizing: border-box; gap: 0; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
 .fcp .st-table > .st-meter { width: 100%; height: 6px; }
@@ -40,7 +37,6 @@
 .fcp .st-table:has(> [data-going='right']) .st-sort-b.learn, .fcp .st-table:has(> [data-going='left']) .st-sort-b.know { opacity: .4; }
 /* On its side: the card at the left, the words and the buttons beside it. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .fcp-h { min-height: calc(48px + env(safe-area-inset-top)); }
   .fcp .st-table { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: auto 1fr auto; align-items: stretch; column-gap: 28px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .fcp .st-table > .st-meter { grid-column: 1 / -1; } .fcp .st-fc-card { grid-row: 2 / 4; width: auto; margin: 14px 8px 12px; } .fcp .st-say-line { align-self: end; padding: 0; } .fcp .st-table > .st-sort { flex-direction: column; align-items: stretch; margin-bottom: 12px; } .fcp .st-sort > * { flex: none; height: 48px; }
   .fcp .fc.big.size-m { font-size: 26px; }
