@@ -34,7 +34,8 @@ export function UndoHost() {
   const box = useRef<HTMLDivElement>(null);
   useLeaving(box, !!u, true);
   useEffect(() => {
-    push = (x) => (setU(x), setFailed(''), setBusy(false));
+    // One that turned out not to be so goes at once: nobody should still be reading it.
+    push = (x) => (x || box.current?.setAttribute('data-at-once', ''), setU(x), setFailed(''), setBusy(false));
     clear = (undo) => setU((cur) => (cur?.undo === undo ? null : cur));
     leave = () => setU((cur) => (cur?.text ? null : cur));
     return () => void (push = clear = leave = null);

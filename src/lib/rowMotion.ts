@@ -1,8 +1,8 @@
 import { E, T, lessMotion } from './motion';
-import { leaveFrom } from './leaving';
 
 // When someone deletes, moves, renames or adds something in a list, the rows left slide to their new places
-// and what is new fades in. Nothing waits for it: the list is already as it will be, and the next press or key
+// and what is new fades in. What has gone is gone at once, so nobody wonders whether it went. Nothing waits:
+// the list is already as it will be, and the next press or key
 // puts every row there at once. Only that person's own change moves: a list that loads, loads again, is
 // filtered or hears from someone else is simply there.
 
@@ -19,7 +19,7 @@ export function rowsWillMove(rows: string) {
   const before = all();
   const root = before[0]?.closest<HTMLElement>('main, .pp-list') ?? before[0]?.parentElement;
   if (!root || lessMotion(root)) return;
-  const home = root.getBoundingClientRect(), was = new Map(before.map((r) => [r, { at: r.getBoundingClientRect(), host: r.parentElement }]));
+  const home = root.getBoundingClientRect(), was = new Map(before.map((r) => [r, r.getBoundingClientRect()]));
   const seen = (top: number, bottom: number) => bottom > 0 && top < window.innerHeight;
   const moving: Animation[] = [];
   const watch = new MutationObserver(() => {
@@ -28,15 +28,12 @@ export function rowsWillMove(rows: string) {
     stop();
     // Another list altogether: a folder opened, or another part of the app.
     if (!now.some((r) => was.has(r)) && now.length) return;
-    // What has gone first, so the page is laid out once for everything measured after it.
-    let gone = 0;
-    for (const [r, { at, host }] of was) if (!r.isConnected && host?.isConnected && seen(at.top, at.bottom) && gone++ < 12) leaveFrom(r, at, host);
     const { left, top } = root.getBoundingClientRect(), dx = left - home.left, dy = top - home.top;
     const places = now.map((r) => r.getBoundingClientRect());
     let n = 0;
     now.forEach((r, i) => {
       if (n >= MOST) return;
-      const to = places[i], from = was.get(r)?.at;
+      const to = places[i], from = was.get(r);
       if (!from) { if (seen(to.top, to.bottom)) n++, moving.push(r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.show, easing: E.out })); return; }
       const x = from.left + dx - to.left, y = from.top + dy - to.top;
       if (Math.abs(x) + Math.abs(y) < 1 || !(seen(to.top, to.bottom) || seen(from.top + dy, from.bottom + dy))) return;

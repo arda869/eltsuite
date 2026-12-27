@@ -10,13 +10,13 @@ const pictures = new Set<HTMLElement>();
 const clear = () => { for (const p of [...pictures]) { pictures.delete(p); p.remove(); } };
 if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown'] as const) window.addEventListener(type, clear, true);
 
-// Things that load or play again when copied, and what is too long to copy for a fade.
+// `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.
 const NOT = 'iframe, video, audio, object, embed';
 const MOST = 1500;
 
 type At = Map<Element, [number, number]>;
 function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: () => void } | null {
-  if (lessMotion() || el.querySelector(NOT) || el.getElementsByTagName('*').length > MOST) return null;
+  if (lessMotion() || el.dataset.atOnce !== undefined || el.querySelector(NOT) || el.getElementsByTagName('*').length > MOST) return null;
   const copy = el.cloneNode(true) as HTMLElement;
   const from = [el, ...el.querySelectorAll<HTMLElement>('*')], to = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
   from.forEach((a, i) => {
@@ -25,8 +25,8 @@ function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: 
     else if (a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement) (b as HTMLSelectElement).value = a.value;
     else if (a instanceof HTMLCanvasElement && a.width && a.height) (b as HTMLCanvasElement).getContext('2d')?.drawImage(a, 0, 0);
     // A name would join it to a group of radio buttons still on the page; an id would be found in place of the real one,
-    // and so would a button that says it has a menu.
-    for (const x of ['name', 'id', 'aria-expanded', 'aria-haspopup', 'aria-controls']) b.removeAttribute(x);
+    // and so would a button that says it has a menu, or a file that can be chosen.
+    for (const x of ['name', 'id', 'aria-expanded', 'aria-haspopup', 'aria-controls', 'data-sel', 'data-win']) b.removeAttribute(x);
   });
   copy.setAttribute('aria-hidden', 'true');
   copy.inert = true;
