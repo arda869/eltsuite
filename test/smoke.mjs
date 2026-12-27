@@ -17,6 +17,7 @@ import {chatJourneys} from './chat-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
+import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
@@ -2406,6 +2407,9 @@ const J = {
   'Start pages: every minigame word set opens ready to play':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'minigames');},
   'Minigames: the start page has a tile for every game, word sets to start from, and your own games':async b=>{const s=await session(b);return minigamesHome(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a game’s page, its words and settings, saved on their own, at every size':async b=>{const s=await session(b);return minigameFile(s,BASE,axe,A11Y_FOUND);},
+  'Minigames before Play: every game shows its own first scene, sharp, and keeps nothing running':async b=>{const s=await session(b);return beforePlay(s,BASE,axe,A11Y_FOUND);},
+  'Minigames before Play: several in a lesson are drawn one at a time':async b=>{const s=await session(b);return manyBefore(s,BASE);},
+  'Minigames: a new one opens with sample words, which give way and aren’t shared by accident':async b=>{const s=await session(b);return sampleWords(s,BASE,axe,A11Y_FOUND);},
   'Minigames: typing and pasting a list, and changing game without losing it':async b=>{const s=await session(b);return minigameTyping(s,BASE);},
   'Minigames: one from My Files goes into a class lesson and a lesson file as a copy of its own':async b=>{const s=await session(b);return ownMinigames(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a link to play without an account, its scores, and its QR code on paper':async b=>{const s=await session(b);return minigameLink(s,BASE,axe,A11Y_FOUND);},
