@@ -115,7 +115,7 @@ try {
     await p.getByText('When can we meet?', { exact: false }).first().click();
     await p.getByRole('button', { name: /^(Copy|Add) to (a )?class/ }).first().click();
     const w = p.locator('.rh-copy'); await w.waitFor();
-    if (await w.locator('.rh-class-card').count()) await w.locator('.rh-class-card').first().click();
+    if (await w.locator('.cls-row').count()) await w.locator('.cls-row').first().click();
     await w.getByLabel(/teach it.*: day$/).fill('2099-05-04'); // the day is enough
     await shot('hub');
     await w.locator('.btn.primary').click();

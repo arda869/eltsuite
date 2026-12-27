@@ -99,7 +99,7 @@ try {
   // Another class changes what is picked: a one-to-one class can't do a mingle.
   // The class is chosen top right (“For B1 Tuesday”), for the whole page (SOW-029 item 15).
   await p.locator('.hb-head').getByRole('button', { name: 'For B1 Tuesday. Change class' }).click();
-  await p.getByRole('menuitem', { name: /^Marta/ }).click();
+  await p.getByRole('option', { name: /^Marta/ }).click();
   await pickedRow('Marta').locator('.hb-card', { hasText: 'At the hotel desk' }).waitFor();
   const marta = await rowTitles('Marta');
   assert.ok(marta.some(text => text.includes('Should cities ban cars?')), 'The B2 debate is picked for Marta');
@@ -125,7 +125,7 @@ try {
   // The Preview window is a dialog with the same name; Adapt for my class opens its own over it.
   const dialog = p.locator('.rh-adapt').and(p.getByRole('dialog', { name: 'Adapt for my class' }));
   await dialog.waitFor();
-  await dialog.getByRole('button', { name: /^A A2 Teens/ }).click();
+  await dialog.getByRole('button', { name: /^A2 Teens/ }).click();
   // A class below the activity's level starts with “Make it A2” chosen, and the cost shows before anything runs.
   assert.equal(await dialog.getByRole('button', { name: /^Make it A2/ }).getAttribute('aria-pressed'), 'true');
   assert.match(await dialog.locator('.rh-adapt-cost').innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);
@@ -339,7 +339,7 @@ try {
   await pp.getByRole('button', { name: 'Adapt for my class' }).click();
   const phoneDialog = pp.locator('.rh-adapt').and(pp.getByRole('dialog', { name: 'Adapt for my class' }));
   await phoneDialog.waitFor();
-  await phoneDialog.getByRole('button', { name: /^A A2 Teens/ }).click();
+  await phoneDialog.getByRole('button', { name: /^A2 Teens/ }).click();
   const phoneCost = phoneDialog.locator('.rh-adapt-cost');
   await phoneCost.scrollIntoViewIfNeeded();
   assert.match(await phoneCost.innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);

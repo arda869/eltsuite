@@ -1,3 +1,4 @@
+import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -24,7 +25,7 @@ export function useLessonChoice(uid?: string) {
 export function LessonChoice({ c }: { c: ReturnType<typeof useLessonChoice> }) {
   return (
     <>
-      <label className="field"><span>Class</span><NSelect aria-label="Class" value={c.classId} onChange={(e) => c.setClassId(e.target.value)}><option value="">Choose a class</option>{c.classes.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</NSelect></label>
+      <label className="field"><span>Class</span><ClassSelect value={c.classId} classes={c.classes} onChange={c.setClassId} /></label>
       <label className="field"><span>Lesson</span><NSelect aria-label="Lesson" value={c.itemId} disabled={!c.classId} onChange={(e) => c.setItemId(e.target.value)}><option value="">{c.classId ? (c.lessons.length ? 'Choose a lesson' : 'No lessons yet') : 'Choose a class first'}</option>{c.lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</NSelect></label>
     </>
   );

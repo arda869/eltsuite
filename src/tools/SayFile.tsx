@@ -7,7 +7,7 @@ import { newSay, practiceOf, sayTyped, soundFor, type SayAttrs, type SayBack } f
 import { noName, ownName } from './model';
 import type { HalfProps } from './TalkFile';
 import { NameField } from './TalkFile';
-import { TwoHalves } from './TwoHalves';
+import { ToolPage } from './ToolPage';
 
 // Pronunciation: the words, what learners record and what they get back.
 
@@ -23,9 +23,9 @@ export default function SayFile({ d, title, tool, canEdit, onChange, onTitle, on
   const set = (p: Partial<SayAttrs>) => { const { id: _i, ...rest } = { ...typed, ...p }; onChange({ ...tool, say: rest }); if (p.feedback) setBack(true); };
   const b = sample(a);
   return (
-    <TwoHalves title="What they practise" form={canEdit ? <SayForm value={a} space={space} name={<NameField {...{ title, onTitle, onRename }} own={() => ownName('say', tool)} />} onChange={set} /> : null} modes={['They practise', 'They get back']} back={back} setBack={setBack}>
+    <ToolPage app="say" label="Practice settings" title="What they practise" form={canEdit ? <SayForm value={a} space={space} name={<NameField {...{ title, onTitle, onRename }} own={() => ownName('say', tool)} />} onChange={set} /> : null} modes={['They practise', 'They get back']} back={back} setBack={setBack}>
       {back ? <section className="sy" aria-label="What they get back"><h3 className="sy-title">{title}</h3><BackBand a={a} back={b} /><BackWords back={b} /><BackWork a={a} back={b} /><p className="sy-note">An example. Your learners read what you send them.</p></section>
         : <SayActivity teacher attrs={{ ...a, title }} classId="" space={space} />}
-    </TwoHalves>
+    </ToolPage>
   );
 }

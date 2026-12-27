@@ -36,28 +36,40 @@ html:root .dp.k-tool .dp-main { min-height: 0; overflow: hidden; padding: 16px 3
   html:root .dp.k-tool > .dp-bar .fcm-toggle { min-width: 36px; padding: 0 8px; justify-content: center; }
 }
 
-/* A conversation's and a writing task's page: two halves */
-.xt-two { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
-.xt-two.is-one { grid-template-columns: minmax(0, 1fr); }
-.xt-two > * { min-width: 0; padding: 24px 32px 32px; box-sizing: border-box; }
-.xt-two > section { display: flex; flex-direction: column; gap: 16px; }
-.xt-two > aside { background: color-mix(in srgb, var(--accent) 9%, var(--paper)); }
-.xt-two > aside > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
-.xt-two h2 { margin: 0; min-height: 36px; font: 600 20px/36px var(--serif); }
-.xt-two .field { margin: 0; }
-.xt-two textarea { resize: vertical; }
-.xt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+/* A conversation's, a writing task's and a practice's page (ToolPage.tsx): what learners get, large, and the pane on the right */
+html:root .dp.k-tool .dp-main:has(.xt-page) { padding: 0; }
+.xt-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.xt-page .center-col { display: flex; flex-direction: column; }
+.xt-see { flex: 1; min-height: 0; overflow: auto; box-sizing: border-box; padding: 24px 32px 48px; }
+.xt-see > div { max-width: 860px; margin: 0 auto; }
+.xt-see header:has(> .seg) { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.xt-page h2 { margin: 0; min-height: 36px; font: 600 20px/36px var(--serif); }
+.xt-form { display: flex; flex-direction: column; gap: 16px; }
+.xt-form .field { margin: 0; }
+.xt-form textarea { resize: vertical; }
+.xt-page:not(.is-stacked) .xt-form .wlb-cards { grid-template-columns: minmax(0, 1fr); }
+.xt-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.xt-pair .field input { min-width: 0; width: 100%; }
 .xt-short { max-width: 216px; }
 .xt-adds { display: flex; flex-wrap: wrap; gap: 8px; }
-.xt-task { padding: 24px; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
+.xt-task { padding: 32px 40px; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
 .xt-task > h3 { margin: 0 0 8px; font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
 .xt-task > p { margin: 0 0 16px; font: 400 16px/24px var(--serif); }
 
 html:root .xt-eg { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
-.xt-two > aside > .speak-card { margin: 0; border: 0; box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
+.xt-see .speak-card { margin: 0; border: 0; box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
 .xt-slot { display: inline-flex; gap: 8px; align-items: center; }
-@media (max-width: 900px) { .xt-two { display: block; } .xt-two > * { padding: 16px; } .xt-two > section { padding-bottom: 24px; } }
-@media (max-width: 480px) { .xt-pair { grid-template-columns: 1fr; } }
+@media (min-width: 901px) { .xt-see .writing-q textarea { min-height: 360px; } }
+/* A phone: what the teacher writes, then what learners get, in one page */
+@media (max-width: 900px) {
+  html:root .dp.k-tool .dp-main:has(.xt-page) { padding: 16px; }
+  .xt-page { display: block; overflow: auto; border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+  .xt-form { padding: 16px 16px 24px; }
+  .xt-see { padding: 16px; overflow: visible; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); }
+  .xt-task { padding: 24px; }
+}
+@media (max-width: 720px) { html:root .dp.k-tool .dp-main:has(.xt-page) { padding: 8px; } }
+@media (max-width: 480px) { .xt-pair { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) { .xt-slot .xt-wide { display: none; } }
 .xt-saved { max-height: none; }
 .xt-saved > button > span { flex: 1; min-width: 0; }
