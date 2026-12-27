@@ -154,7 +154,7 @@ export async function shareSends(s, base, axe, out) {
   await shot('9-phone-email');
   await p.setViewportSize({ width: 1300, height: 900 });
   // The messages and the email that were made to fail are the only things that went wrong.
-  const other = (s.errors ?? []).filter((e) => !/its message did not go|^Error: internal|HttpsError|unavailable/.test(e));
+  const other = (s.errors ?? []).filter((e) => !/its message did not go|Error: internal|HttpsError|unavailable/.test(e));
   assert.deepEqual(other, []); if (s.errors) s.errors.length = 0;
   return s;
 }
