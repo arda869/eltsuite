@@ -17,8 +17,8 @@ export function WayChoice({ value, onChange, disabled, label = 'How people speak
   return (
     <div className="way" role="radiogroup" aria-labelledby={id + 'l'} aria-describedby={id + 'd'}>
       <span className="way-label" id={id + 'l'}>{label}</span>
-      <span className="way-seg">
-        {shown.map((w, i) => <button key={w} type="button" role="radio" aria-checked={value === w} tabIndex={value === w || (!value || !shown.includes(value)) && !i ? 0 : -1} disabled={disabled} onKeyDown={(e) => move(e, i)} onClick={() => onChange(w)}>{WAY_NAMES[w]}</button>)}
+      <span className="seg way-seg">
+        {shown.map((w, i) => <button key={w} type="button" role="radio" aria-checked={value === w} className={value === w ? 'on' : ''} tabIndex={value === w || (!value || !shown.includes(value)) && !i ? 0 : -1} disabled={disabled} onKeyDown={(e) => move(e, i)} onClick={() => onChange(w)}>{WAY_NAMES[w]}</button>)}
       </span>
       <span className="way-about" id={id + 'd'} aria-live="polite">
         {value && shown.includes(value) && <>{WAY_ABOUT[value].how} <b>{WAY_ABOUT[value].use}</b></>}

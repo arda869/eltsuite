@@ -37,9 +37,9 @@
 /* Who a drafted dialogue is for: a class (and lesson), or a course and age group. */
 .speech-audience { margin: 0 0 6px; padding: 0; border: 0; min-width: 0; }
 .speech-audience legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 13px; }
-.speech-audience-switch { display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: #e7efe9; }
-.speech-audience-switch button { border: 0; border-radius: 8px; padding: 6px 12px; background: transparent; font: inherit; font-size: 13px; color: #355b46; cursor: pointer; }
-.speech-audience-switch button[aria-checked='true'] { background: #fff; color: #243832; box-shadow: 0 1px 3px #0002; font-weight: 600; }
+.seg.speech-audience-switch { display: inline-flex; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: #e7efe9; --seg-round: 8px; }
+.seg.speech-audience-switch button { height: auto; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; color: #355b46; }
+.seg.speech-audience-switch button.on { color: #243832; font-weight: 600; }
 .speech-audience-switch button:disabled { opacity: .5; cursor: default; }
 
 :root[data-theme='dark'] .speech-dialog :is(fieldset, .speech-paste, .speech-script-line) { color: var(--ink); background: var(--surface); border-color: var(--hair); }
@@ -51,9 +51,9 @@
 :root[data-theme='dark'] .speech-dialog :is(.speech-script, .speech-script-row) { background: var(--paper); border-color: var(--hair); color: var(--ink); }
 :root[data-theme='dark'] .speech-dialog .speech-table-head { background: var(--surface); border-color: var(--hair); color: var(--muted); }
 :root[data-theme='dark'] .speech-dialog .speech-avatar { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair-strong); }
-:root[data-theme='dark'] .speech-audience-switch { background: var(--surface); }
-:root[data-theme='dark'] .speech-audience-switch button { color: var(--muted); }
-:root[data-theme='dark'] .speech-audience-switch button[aria-checked='true'] { background: var(--paper); color: var(--ink); }
+:root[data-theme='dark'] .seg.speech-audience-switch { background: var(--surface); }
+:root[data-theme='dark'] .seg.speech-audience-switch button { color: var(--muted); }
+:root[data-theme='dark'] .seg.speech-audience-switch button.on { color: var(--ink); }
 :root[data-theme='dark'] .speech-dialog :is(.speech-preview-note, .speech-transcript, .speech-hint, .speech-feedback) { color: var(--muted); }
 .speech-window-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .speech-row-actions .ai-button { gap: 0; }

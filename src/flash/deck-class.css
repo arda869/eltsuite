@@ -43,7 +43,7 @@ html:root .deck-table td.deck-hardfor { font: 15px/20px var(--serif); }
 .deck-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 24px; margin: 0; }
 .deck-facts dt { font: 13px/18px var(--sans); color: var(--muted); } .deck-facts dd { margin: 2px 0 0; font: 600 15px/20px var(--sans); color: var(--ink); }
 .deck-words th:nth-child(1) { width: 48px; } .deck-words th:nth-child(3) { width: 30%; } .deck-words th:nth-child(4) { width: 18%; }
-.deck-tick input { display: block; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.deck-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .deck-word-f { display: block; font: 600 17px/24px var(--serif); color: var(--ink); overflow-wrap: anywhere; }
 .deck-word-b { display: block; font: 14px/20px var(--sans); color: var(--muted); }
 html:root .deck-file .btn.primary:not(:disabled), html:root .deck-shell.is-learner .btn.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }

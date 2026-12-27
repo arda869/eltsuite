@@ -115,7 +115,7 @@ function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now:
           <h1 className="ttc-title">Call history</h1>
           <span className="ttc-date">Attendance for your classes, meetings and calls.</span>
         </span>
-        <span className="ttc-seg" role="group" aria-label="Show">
+        <span className="seg ttc-seg" role="group" aria-label="Show">
           {kinds.map((k) => (
             <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>
               {k === 'all' ? 'All' : k === 'class' ? 'Classes' : k === 'meeting' ? 'Meetings' : k === 'chat' ? 'Calls' : 'Links'}
