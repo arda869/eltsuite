@@ -33,7 +33,7 @@ import { isLive } from '../lib/live';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
-import { fetchFilePage } from '../lib/fetchAhead';
+import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
@@ -81,6 +81,7 @@ export function HomePage() {
   const uid = user?.uid ?? '';
   // The teacher's time zone, so colleagues see meeting times on their clock too.
   useEffect(() => void (uid && saveMyZone(uid)), [uid]);
+  useEffect(() => fetchNextPage(fetchClassPage), []);
   const name = (profile?.displayName || user?.displayName || '').split(' ')[0];
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   // An app that is off for this teacher leaves its cards and links out too (components/AppGate).

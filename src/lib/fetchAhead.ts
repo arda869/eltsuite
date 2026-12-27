@@ -21,3 +21,28 @@ export function fetchFilePage(kind?: DocKind) {
 }
 export const fetchClassPage = () => quietly(() => import('../pages/ClassPage'));
 export const fetchLessonPage = () => quietly(() => import('../pages/LessonEditor'));
+
+// A teacher's pages by their address. Read as soon as it is known who is signed in: the page's code comes while their
+// profile is read, not after it.
+const PAGES: [RegExp, () => Promise<unknown>][] = [
+  [/^\/$/, () => import('../pages/HomePage')],
+  [/^\/classes\/?$/, () => import('../pages/TeacherHome')],
+  [/^\/class\/[^/]+\/lesson\//, () => import('../pages/LessonEditor')],
+  [/^\/class\/[^/]+\/?$/, () => import('../pages/ClassPage')],
+  [/^\/my-files\/?$/, () => import('../pages/MediaArchive')],
+  [/^\/(lessons|flashcards|writing-feedback|map-maker|chart-maker|ai-conversation|pronunciation|minigames|collab|reading|pdf|media)\/?$/, () => import('../pages/AppFiles')],
+  [/^\/doc\//, () => import('../pages/DocPage')],
+  [/^\/timetable\/?$/, () => import('../pages/TimetablePage')],
+  [/^\/people\/?$/, () => import('../pages/people/PeoplePage')],
+  [/^\/resource-hub\/?$/, () => import('../resourceHub/ResourceHubPage')],
+];
+export function fetchPageAt(pathname: string) {
+  const page = PAGES.find(([at]) => at.test(pathname));
+  if (page) quietly(page[1]);
+}
+/** Where a teacher most likely goes next, once this page has been still for a moment. Not on a connection that saves data. */
+export function fetchNextPage(get: () => void) {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {};
+  const t = window.setTimeout(get, 2000);
+  return () => window.clearTimeout(t);
+}

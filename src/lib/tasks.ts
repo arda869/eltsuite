@@ -240,13 +240,14 @@ export async function loadKey(classId: string, itemId: string, taskId: string): 
   return { ...key };
 }
 
-// Reads the keys of a lesson's other tasks while nothing else is happening, one at a time.
+// Reads the keys of a lesson's other tasks while nothing else is happening, a few at a time: in the lesson's order, so
+// the tasks just after the open one are there first.
 export async function prefetchKeys(classId: string, itemId: string, taskIds: string[], stop: () => boolean) {
-  for (const id of taskIds) {
-    if (stop()) return;
-    if (keyCache.has(cacheId(classId, itemId, id))) continue;
+  if (fileLessonOf(classId)) return; // nothing to read
+  await atOnce(taskIds, async (id) => {
+    if (stop() || keyCache.has(cacheId(classId, itemId, id))) return;
     await loadKey(classId, itemId, id).catch(() => {});
-  }
+  }, 5);
 }
 
 // Learner answers --------------------------------------------------------------

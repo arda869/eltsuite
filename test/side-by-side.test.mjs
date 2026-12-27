@@ -13,7 +13,7 @@ globalThis.document ??= Object.assign(new EventTarget(), { documentElement: { da
 globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} close() {} };
 const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
 const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts'), 'firebase-admin/auth': mock('server-shims.ts') };
-const out = await build({ stdin: { contents: `export { atOnce, inOrder } from './src/lib/atOnce.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, refreshShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const out = await build({ stdin: { contents: `export { atOnce, inOrder } from './src/lib/atOnce.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, refreshShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export { prefetchKeys, cachedKey } from './src/lib/tasks.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
 const file = new URL(`./.side-${process.pid}.mjs`, import.meta.url);
 await writeFile(file, out.outputFiles[0].text);
 let app; try { app = await import(file.href); } finally { await unlink(file); }
@@ -55,6 +55,13 @@ test('several at once: in order, never too many, and nothing goes on after a fai
   const done = [];
   await assert.rejects(app.atOnce([1, 2, 3, 4, 5], async (x) => { await new Promise((r) => setTimeout(r, x * 5)); if (x === 1) throw new Error('no'); done.push(x); }, 2), /no/);
   assert.deepEqual(done, [2], 'the one already going is waited for, and no more start');
+});
+test('the answers of a lesson’s other tasks are read ahead a few at a time, and no more once the teacher has gone', async (t) => {
+  const ids = Array.from({ length: N }, (_, i) => 't' + i); let left = false;
+  const gone = await rounds(async () => { const read = app.prefetchKeys('one', 'long', ids, () => left); await new Promise((r) => setTimeout(r, LAG / 2)); left = true; await read; });
+  assert.equal(gone.trips, 10, 'five tasks, their answers and their cards'); assert.equal(app.cachedKey('one', 'long', 't5'), undefined);
+  const r = await rounds(() => app.prefetchKeys('one', 'long', ids, () => false)); few(r, 2, 'answers ahead', t); assert.equal(r.trips, 14, 'none is read twice');
+  for (const [i, id] of ids.entries()) assert.deepEqual(app.cachedKey('one', 'long', id), { ['g' + i]: { kind: 'gap', answers: ['a' + i] } });
 });
 test('a lesson read to print', async (t) => few(await rounds(() => app.gatherLesson('one', 'long')), 5, 'read', t));
 test('a lesson copied to another class', async (t) => { const r = await rounds(() => app.copyLesson('one', 'long', 'two')); await whole('two', r.gave); few(r, 18, 'copy', t); });

@@ -45,6 +45,7 @@ export async function copyGoesOn(s, base) {
   await row('failed').getByText(/^We couldn’t copy “Part \d+”, so there is no copy yet\. The original hasn’t changed\. Check your connection and try again\.$/).waitFor();
   assert.deepEqual(await inClass('tuesday'), ['Ten tasks: 10'], 'half a copy was left');
   await p.waitForTimeout(700); await row('failed').getByRole('button', { name: 'Try Ten tasks again' }).click(); await row('done').waitFor(); assert.deepEqual(await inClass('tuesday'), ['Ten tasks: 10', 'Ten tasks: 10']);
+  assert.equal(s.errors.length, 1, s.errors.join('\n')); assert.match(s.errors.pop(), /A copy was not made NotCopied/); // the one made to fail
 
   // Tasks from another lesson: they come in at the end, in their order, and the first is opened if the teacher waited for it.
   const fromTen = async () => {
