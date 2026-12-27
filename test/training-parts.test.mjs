@@ -69,3 +69,13 @@ test('paper has the trainee’s part, and the trainer’s once it is there', () 
   assert.deepEqual(M.paperAnswers(doc(mixed), r), { f1: { fields: { who: 'Mia' }, trainer: {} } });
   assert.deepEqual(M.paperAnswers(doc(mixed), r, { f1: { fields: { by: 'Ana' } } }).f1.trainer, { by: 'Ana' });
 });
+
+test('the plain text of a form says what the trainer fills in, and reads back the same', async () => {
+  const P = await (await import('./plain-load.mjs')).loadPlain();
+  const back = (node) => P.readBlocks(P.writeBlocks([node])).content.find((n) => n.type === 'tt').attrs;
+  assert.deepEqual(back(mixed).trainer, M.OBSERVER_FILLS);
+  assert.deepEqual(back({ type: 'tt', attrs: { id: 'p', kind: 'plan', mode: 'complete', data: {}, trainer: ['level', 'stages'] } }).trainer, ['level', 'stages']);
+  assert.ok(!back(form({})).trainer);
+  const own = back({ type: 'tt', attrs: { id: 'c', kind: 'custom', mode: 'complete', data: {}, trainer: ['b'], def: { id: 'x', name: 'Ours', fields: [{ id: 'a', label: 'My aim', kind: 'short' }, { id: 'b', label: 'Next step', kind: 'long' }] } } });
+  assert.deepEqual(own.trainer, [own.def.fields[1].id]);
+});
