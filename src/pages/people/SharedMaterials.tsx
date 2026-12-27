@@ -11,10 +11,12 @@ import { useMessageHistory, type Chat, type Msg, type Person } from '../../lib/c
 import { audioUrl } from '../../lib/media';
 import { questionIds } from '../../lib/questions';
 import { KIND_LABEL, type DocKind } from '../../lib/sharedDocs';
-import { SharedWindow } from '../SharedPage';
+import { later } from '../../components/later';
 import { when, type Thing } from './book';
 import { Marked, ThingIcon } from './parts';
 import type { Between } from './PersonPane';
+
+const SharedWindow = later(() => import('../SharedPage').then((m) => m.SharedWindow));
 
 // Everything shared in a chat, either way, the newest first: files, lessons, minigames, tasks, recordings and pictures.
 // It comes from the messages themselves, and with one person also from what each has shared with the other outside the
