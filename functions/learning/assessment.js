@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, scoreQuestion, toMarkIds, trainerForms } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
@@ -38,7 +38,12 @@ export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
   const sharedPicks = await readSharedPicks(root, taskRef, t, content);
-  return { content, key: keyWithSame(content, key), sharedPicks };
+  return { content, key: keyWithSame(content, key), sharedPicks, forms: await formsFor(root, content) };
+}
+/** Forms with questions for the trainer (src/training/whoFills.ts). They show only in a class for teachers' own training. */
+export async function formsFor(root, content) {
+  const forms = trainerForms(content);
+  return forms.length && (await root.get()).get('kind') === 'training' ? forms : [];
 }
 
 // What a long answer is marked out of (src/lib/rubric.ts and AnswerWindow keep the same rule).
@@ -51,7 +56,7 @@ const outOf = a => {
 
 // One learner's score for a task. `exam`: writing and files left empty are kept in `blank`, so a
 // handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
-export function resultOf({ content, key, sharedPicks }, responses, agreed, exam = false) {
+export function resultOf({ content, key, sharedPicks, forms = [] }, responses, agreed, exam = false) {
   const scored = { ...responses, ...agreed };
   const questions = questionIds(content, { ...responses, ...sharedPicks });
   const total = questions.reduce((sum, q) => {
@@ -67,7 +72,7 @@ export function resultOf({ content, key, sharedPicks }, responses, agreed, exam 
     };
     visit(content);
   }
-  return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: toMarkIds(questions, key, responses), ...(Object.keys(blank).length ? { blank } : {}) };
+  return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: [...toMarkIds(questions, key, responses), ...forms], ...(Object.keys(blank).length ? { blank } : {}) };
 }
 
 // The fields an answer gets when it is checked. `was`: what was decided when an exam was handed in. One handed in on
@@ -79,8 +84,8 @@ export const checkedFields = (answer, result, at, due, was) => ({
 
 // The same for work handed in again after a learner opened it: a mark given for other words isn't one for these
 // (versions.js), so the new version waits for the teacher.
-export function handInFields(answer, result, at, due, questions, responses, emptied) {
-  const next = versionsAfter(answer, questions, responses, at, emptied);
+export function handInFields(answer, result, at, due, questions, responses, emptied, forms) {
+  const next = versionsAfter(answer, questions, responses, at, emptied, forms);
   return next ? { ...checkedFields({ ...answer, ...next }, result, at, due), ...next, handedIn: FieldValue.delete() } : checkedFields(answer, result, at, due);
 }
 
@@ -134,7 +139,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     run = (await root.collection('examRuns').doc(`${scope}_${uid}`).get()).data();
     if (!run || !sharedWith(i.type === 'exam' ? i.examReleased : t.examReleased, run)) throw denied();
   }
-  const { content, key, sharedPicks } = await readTask(root, taskRef, t);
+  const { content, key, sharedPicks, forms } = await readTask(root, taskRef, t);
   const agreed = await agreedPairResponses(root, taskId, uid, key);
   const parts = [];
   const collectParts = node => { if (node?.type === 'subTask') parts.push(node); node?.content?.forEach(collectParts); };
@@ -148,7 +153,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     // A part of a handed-in exam that was left empty has nothing saved. Its results are shared too.
     if (!answer.exists && scope && action === 'check') {
       tx.set(answerRef, { learnerUid: uid, learnerId: member.get('learnerId'), itemId, taskId, responses: {},
-        ...sharedFields(null, kept, resultOf({ content, key, sharedPicks }, {}, agreed, true), run, i.due) });
+        ...sharedFields(null, kept, resultOf({ content, key, sharedPicks, forms }, {}, agreed, true), run, i.due) });
       kept?.clear();
       return { key, checked: true };
     }
@@ -194,8 +199,8 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
-      const result = resultOf({ content, key, sharedPicks }, responses, agreed, !!scope);
-      tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice'));
+      const result = resultOf({ content, key, sharedPicks, forms }, responses, agreed, !!scope);
+      tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice', forms));
       kept?.clear();
     }
     return { key, checked: true };

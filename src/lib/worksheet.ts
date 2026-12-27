@@ -1,3 +1,4 @@
+import { fieldsOf } from '../training/whoFills';
 import { officeWords } from './officeWords';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
@@ -544,15 +545,18 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'tt': {
         const kind = a.kind as TTKind;
         const def = kind === 'custom' ? a.def : DEVELOPMENT_FORMS[kind];
-        const data = a.data || {};
+        const mine = own(a.id);
+        // The trainer's questions are blank lines until the trainer has done them, whatever was typed there before.
+        const form = { kind, mode: a.mode, def, trainer: a.trainer };
+        const data: Record<string, string> = { ...fieldsOf(form, { ...(a.data || {}), ...(mine?.fields ?? {}) }, 'trainee'), ...fieldsOf(form, mine?.trainer, 'trainer') };
         const title = a.title || def?.name || TT_KINDS.find(entry => entry.k === kind)?.label || 'Training form';
         cur.push({kind:'p',heading:true,runs:a.title ? richOr(a,'title',String(title)) : [{t:String(title)}]});
         // The trainer's words with their marks (data.<field> in richWords), as the form shows them.
         const field = (key:string,label:string,value = data[key]) => {
-          cur.push({kind:'p',runs:[{t:label,bold:true},{t:' '},...(value && value === data[key] ? richOr(a,'data.'+key,String(value)) : [{t:String(value || '________________')}])]});
+          cur.push({kind:'p',runs:[{t:label,bold:true},{t:' '},...(value && value === data[key] && value === a.data?.[key] ? richOr(a,'data.'+key,String(value)) : [{t:String(value || '________________')}])]});
         };
         if (def) {
-          for (const f of (def.fields || []) as TTField[]) field(f.id,f.label);
+          for (const f of (def.fields || []) as TTField[]) field(f.id,f.label,f.kind === 'check' && data[f.id] === 'yes' ? 'Yes' : data[f.id]);
         } else if (kind === 'observe') {
           field('who','Teacher observed'); field('by','Observer'); field('when','Lesson and date');
           for (const group of CRITERIA) for (const item of group.items) {

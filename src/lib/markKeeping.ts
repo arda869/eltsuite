@@ -15,15 +15,18 @@ const words = (m: Mark | null | undefined) => (m?.comment ?? '').trim();
 export function mergeMark(was: Mark | null | undefined, mine: Mark, theirs: Mark | null | undefined): { mark: Mark; other: Mark; clash: boolean } {
   const pick = (of: typeof points) => { const now = of(theirs), before = of(was), me = of(mine); return me === before || me === now ? 'theirs' : now === before ? 'mine' : 'clash'; };
   const p = pick(points), c = pick(words), max = mine.max ?? theirs?.max;
-  const put = (pointsMine: boolean, wordsMine: boolean): Mark => {
+  // The trainer's part of a form: each box is one thing, so two trainers can fill in different ones.
+  const boxes = [...new Set([mine, theirs, was].flatMap((m) => Object.keys(m?.fields ?? {})))].map((k) => [k, pick((m) => m?.fields?.[k] ?? '')] as const);
+  const filled = (clashMine: boolean) => boxes.map(([k, w]) => [k, (!theirs || w === 'mine' || (w === 'clash' && clashMine) ? mine : theirs)?.fields?.[k] ?? ''] as const).filter(([, v]) => v);
+  const put = (pointsMine: boolean, wordsMine: boolean, clashMine: boolean): Mark => {
     const from = pointsMine || !theirs ? mine : theirs;
     const said = wordsMine || !theirs ? mine : theirs;
-    return { score: from.score, ...(max ? { max } : {}), comment: said.comment ?? '', ...(from.crit ? { crit: from.crit } : {}), ...(said.given ? { given: true } : {}) };
+    return { score: from.score, ...(max ? { max } : {}), comment: said.comment ?? '', ...(from.crit ? { crit: from.crit } : {}), ...(said.given || (boxes.length && (mine.given || theirs?.given)) ? { given: true } : {}), ...(boxes.length ? { fields: Object.fromEntries(filled(clashMine)) } : {}) };
   };
-  return { mark: put(p !== 'theirs', c !== 'theirs'), other: put(p === 'mine', c === 'mine'), clash: p === 'clash' || c === 'clash' };
+  return { mark: put(p !== 'theirs', c !== 'theirs', true), other: put(p === 'mine', c === 'mine', false), clash: p === 'clash' || c === 'clash' || boxes.some(([, w]) => w === 'clash') };
 }
 /** “8 out of 10, “Good work.””, for asking which mark stays. */
-export const markSaid = (m: Mark) => [m.score === null ? (m.given ? 'feedback' : 'no mark') : m.max ? `${m.score} out of ${m.max}` : String(m.score), ...(words(m) ? [`“${words(m)}”`] : [])].join(', ');
+export const markSaid = (m: Mark) => [m.score === null ? (m.given ? 'feedback' : 'no mark') : m.max ? `${m.score} out of ${m.max}` : String(m.score), ...(words(m) ? [`“${words(m)}”`] : []), ...Object.values(m.fields ?? {}).filter((v) => /\s/.test(v)).slice(0, 3).map((v) => `“${v}”`)].join(', ');
 
 const PRE = 'marks:';
 const keyOf = (uid: string, g: Pick<MarkGiven, 'classId' | 'taskId' | 'learnerUid' | 'qid'>) => `${PRE}${uid}:${g.classId}:${g.taskId}:${g.learnerUid}:${g.qid}`;

@@ -51,6 +51,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
+import { trainerForms } from '../training/whoFills';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
 import { keyWithSame, shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
@@ -480,10 +481,12 @@ export function LearnerLesson() {
           continue;
         }
         // What the learner wrote: this task as it is now, others as last saved.
-        const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
+        const kept = user && t.id !== current ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined) : undefined;
+        const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? kept?.responses ?? {};
+        const theirs = t.id === current ? (sealed ? {} : marks) : t.exam && !t.examReleased ? {} : kept?.marks ?? {};
         // The key only when the class allows it. Never for an exam task.
         const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
-        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper((key ? t.content : shownContent(t.content)) ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(shownContent(t.content), shownAnswers(t.content, mine)) });
+        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper((key ? t.content : shownContent(t.content)) ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(shownContent(t.content), shownAnswers(t.content, mine), theirs) });
       }
       return { title: item?.title ?? 'Lesson', tasks: out };
     },
@@ -753,6 +756,8 @@ export function LearnerLesson() {
   }, [closedEmpty, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
   // The teacher's marks and comments in an exam wait for its results.
   const sealed = !!scope && !examShared;
+  const formsHere = c?.kind === 'training' ? trainerForms(task?.content) : [];
+  const trainerDone = !sealed && checked && formsHere.length > 0 && formsHere.every((id) => isMarked(marks[id]));
   // The words that came too late go from the page too, so it shows what the teacher has.
   async function showHandedIn() {
     if (!user) return;
@@ -1106,7 +1111,7 @@ export function LearnerLesson() {
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
-                  <span className="hint" role="status"><span className="foot-long">{tr('Your teacher has your answers.')}</span><span className="foot-short">Handed in</span></span>
+                  <span className="hint" role="status"><span className="foot-long">{tr(trainerDone ? 'Your teacher has filled in their part.' : 'Your teacher has your answers.')}</span><span className="foot-short">{trainerDone ? 'Your trainer has finished' : 'Handed in'}</span></span>
                 ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
                   <span className="hint" role="status">{tr('Your teacher is still marking this part.')}</span>
                 ) : checked && key && showScore ? (

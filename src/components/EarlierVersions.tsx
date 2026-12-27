@@ -11,11 +11,11 @@ const day = (at: number | null) => (at ? new Date(at).toLocaleDateString('en-GB'
 
 /** What was handed in before the answer beside it, with the notes and the mark it was given. For the learner and their
  *  teachers. `files`: the task's own settings, when it asks for files. */
-export function EarlierVersions({ of, versions, codes, classId, files, mark }: { of: string; versions: ShownVersion[]; codes: Code[]; classId: string; files?: UploadAttrs; mark: (m: Mark) => ReactNode }) {
-  return <>{versions.filter((v) => !v.current || v.mark || v.correction || v.notes.length).map((v, i) => <One key={(v.current ? 'now' : 'was') + i} {...{ of: `${of}:${v.submittedAt ?? i}`, v, codes, classId, files, mark }} />)}</>;
+export function EarlierVersions({ of, versions, codes, classId, files, mark, form }: { of: string; versions: ShownVersion[]; codes: Code[]; classId: string; files?: UploadAttrs; mark: (m: Mark) => ReactNode; /** A training form, drawn as it was. */ form?: (v: ShownVersion) => ReactNode }) {
+  return <>{versions.filter((v) => !v.current || v.mark || v.correction || v.notes.length).map((v, i) => <One key={(v.current ? 'now' : 'was') + i} {...{ of: `${of}:${v.submittedAt ?? i}`, v, codes, classId, files, mark, form }} />)}</>;
 }
 
-function One({ of, v, codes, classId, files, mark }: { of: string; v: ShownVersion; codes: Code[]; classId: string; files?: UploadAttrs; mark: (m: Mark) => ReactNode }) {
+function One({ of, v, codes, classId, files, mark, form }: { of: string; v: ShownVersion; codes: Code[]; classId: string; files?: UploadAttrs; mark: (m: Mark) => ReactNode; /** A training form, drawn as it was. */ form?: (v: ShownVersion) => ReactNode }) {
   const [open, setOpen] = useState(!!v.current), text = textOf(v.response), before = v.correction?.before ?? text, points = v.mark?.score;
   return (
     <section className="ver-old">
@@ -24,7 +24,7 @@ function One({ of, v, codes, classId, files, mark }: { of: string; v: ShownVersi
         <span>{v.current ? 'The version you handed in' : 'Earlier version'}{v.submittedAt ? ` · ${day(v.submittedAt)}` : ''}{typeof points === 'number' ? ` · ${points}${v.mark?.max ? ` / ${v.mark.max}` : ''}` : ''}</span>
       </button>
       {open && <div className="ver-old-body">
-        {files && v.response ? <UploadBox classId={classId} a={{ ...files, note: '' }} value={v.response as unknown as UploadAnswer} disabled />
+        {form ? form(v) : files && v.response ? <UploadBox classId={classId} a={{ ...files, note: '' }} value={v.response as unknown as UploadAnswer} disabled />
           : (before || v.notes.length > 0) && <><AnswerMarkup of={of} text={before} anns={v.notes} codes={codes} />{before !== text && text && <><span className="mk-k">Corrected</span><div className="am-text after">{text}</div></>}{v.notes.some((n) => n.kind === 'code') && <CodeKey codes={codes} />}</>}
         {v.response === null && <p className="hint">The words of this version weren’t kept.</p>}
         {v.mark && mark(v.mark)}
