@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { peoplePanes } from './people-panes.mjs';
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
@@ -9315,13 +9316,13 @@ const J = {
     await axe(s.p, 'Colleagues', A11Y_FOUND);
     await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await see(s.p, 'h3:has-text("About Lena")', 'her profile');
-    await see(s.p, '.pp-thing:has-text("Speaking rubric")', 'what she shared');
     await see(s.p, '.pp-thing:has-text("B2 Evening")', 'the class you teach together');
     await see(s.p, '.chat-head button[aria-label="Video call"]', 'the call buttons');
     await axe(s.p, 'Colleague', A11Y_FOUND);
     // Everything shared, each way, and a way to stop sharing what is yours.
-    await s.p.getByRole('button', { name: /^See all/ }).click();
-    await s.p.locator('.pp-thing', { hasText: 'Present perfect: experiences' }).getByRole('button', { name: /Stop sharing/ }).waitFor();
+    await s.p.getByRole('tab', { name: 'Shared materials', exact: true }).click();
+    await see(s.p, '.pp-thing:has-text("Speaking rubric")', 'what she shared');
+    await s.p.getByRole('button', { name: 'More for Present perfect: experiences', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Stop sharing…', exact: true }).waitFor(); await s.p.keyboard.press('Escape');
     await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('spanish');
     await see(s.p, '.pp-row:has-text("Tomás Rivera") .pp-mark', 'a search by language');
     await s.p.click('.pp-row:has-text("Tomás Rivera")');
@@ -9371,8 +9372,8 @@ const J = {
     await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.lenaChat);
     const pane = s.p.getByRole('complementary', { name: 'About Lena' });
-    await pane.getByText('Speaking rubric, B2').waitFor();
     await pane.getByText('B2 Evening').waitFor();
+    if (await pane.getByText('Speaking rubric, B2').count()) throw Error('What is shared has its own tab, and is not repeated in the pane');
     await pane.getByText('Head of English').waitFor();
     await see(s.p, '.chat-head:has-text("Online")', 'whether she is around');
     if (!await s.p.getByRole('group', { name: 'Waiting for you' }).getByRole('option', { name: /Lena Park/ }).count()) throw Error('The open chat jumped down the list');
@@ -9499,6 +9500,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
     const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
