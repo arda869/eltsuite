@@ -125,7 +125,7 @@ try {
 
   // 4. Find and replace: whole words, wildcards, Replace all as one step to undo.
   await d.evaluate(() => { const ed = document.querySelector('.ProseMirror').editor; ed.commands.insertContentAt(ed.state.doc.content.size, { type: 'paragraph', content: [{ type: 'text', text: 'The stall, the stalls and a stallholder. In 2024 and 1999.' }] }); });
-  await d.getByRole('menuitem', { name: 'Edit', exact: true }).click(); await d.getByRole('menuitem', { name: /^Replace…/ }).click();
+  await d.getByRole('menuitem', { name: 'Edit', exact: true }).click(); await d.getByRole('menuitem', { name: /^Find and replace/ }).click();
   const find = d.getByRole('dialog', { name: 'Find and replace' });
   const status = find.locator('.document-find-navigation [role=status]');
   await find.getByRole('textbox', { name: 'Find', exact: true }).fill('stall');

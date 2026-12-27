@@ -393,8 +393,8 @@ function Week() {
     const inCard = !!t.closest?.('.ttb-pop'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
     const act = pressed(e, 'today') ? () => jump(startOfDay(Date.now()))
       : view ? () => setView(view.k)
-      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'back') ? () => go(-1)
-      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'on') ? () => go(1)
+      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'before') ? () => go(-1)
+      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'after') ? () => go(1)
       : target && pressed(e, 'remove') ? () => void takeOut(target)
       // Inside a card, the card handles Escape itself (an open drop-down closes first).
       : e.key === 'Escape' && (pending || picked || more || phoning) && !inCard ? closeAll : null;

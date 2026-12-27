@@ -32,6 +32,7 @@ import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './r
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
+import * as keys from './shortcuts-ui.mjs';
 import { speedPlayed, togetherKept, togetherMissing, undoWhileRecording, voiceOverKept } from './kept-voices.mjs';
 import {saving,stretches,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
@@ -1272,7 +1273,15 @@ const J = {
     if(await s.p.locator('.apps-grid-menu').count())throw Error('The apps stayed open after going to an app');
     return s;
   },
-  'Reserved shortcuts and device choices stay with their teacher': async b => {
+  'Shortcuts: G and N open a list, on start pages, in the Calendar and in the task list': async b => { const s = await session(b); await keys.lists(s, BASE, axe, A11Y_FOUND); return s; },
+  'Shortcuts: letters do nothing while writing, in a window, while composing or when they are off': async b => { const s = await session(b); await keys.lettersWait(s, BASE); return s; },
+  'Shortcuts: learners have no letters': async b => { const s = await session(b, { as: 'Mia' }); await keys.learnersHaveNone(s, BASE); return s; },
+  'Shortcuts: no letter alone shows, hides or starts anything for a class': async b => { const s = await session(b); await keys.classSees(s, BASE); return s; },
+  'Shortcuts: a clicker never ends a quiz question': async b => { const s = await session(b); await keys.quizClicker(s, BASE); return s; },
+  'Shortcuts: Turkish, German, Greek and Russian keyboards': async b => { const s = await session(b); await keys.otherKeyboards(s, BASE); return s; },
+  'Shortcuts: the browser’s keys reach the browser, and Ctrl+S and Ctrl+F do what files need': async b => { const s = await session(b); await keys.browsersOwn(s, BASE); return s; },
+  'Shortcuts: a teacher’s own keys stay, one that is the browser’s stops, and an old key says where to look': async b => { const s = await session(b); await keys.ownKeysStay(s, BASE); return s; },
+  'Shortcuts and device choices stay with their teacher': async b => {
     const s = await session(b);
     await s.p.goto(BASE + '/');
     await s.p.getByRole('button', { name: 'Account', exact: true }).waitFor();
@@ -1281,12 +1290,12 @@ const J = {
       const status = await import('/src/lib/status.tsx');
       localStorage.setItem('ll.keys.teacher1', JSON.stringify({ 'go-home': 'Mod+T' }));
       await shortcuts.loadKeys('teacher1');
-      const before = shortcuts.keysNow()['go-home'];
+      const before = shortcuts.choicesNow().stopped.map((x) => x.key).join();
       const event = new KeyboardEvent('keydown', { key: 't', code: 'KeyT', ctrlKey: true, metaKey: true, bubbles: true, cancelable: true });
       window.dispatchEvent(event);
-      const reservedIgnored = !event.defaultPrevented && !shortcuts.canRunHere('Mod+T', false) && shortcuts.canRunHere('Mod+T', true);
+      const reservedIgnored = !event.defaultPrevented && !shortcuts.choicesNow().combo['go-home'];
       await shortcuts.loadKeys('teacher2');
-      const next = shortcuts.keysNow()['go-home'];
+      const next = shortcuts.choicesNow().stopped.length;
       status.setMyStatus('hidden');
       const teacher1Choice = localStorage.getItem('ll.statusSet.teacher1');
       const stop = status.startStatus('teacher2');
@@ -1294,11 +1303,13 @@ const J = {
       stop();
       return { before, next, reservedIgnored, teacher1Choice, teacher2Choice };
     });
-    if (result.before !== 'Mod+T' || result.next || !result.reservedIgnored || result.teacher1Choice !== 'hidden' || result.teacher2Choice !== 'auto') throw Error('Shortcut or status choice leaked across teachers, or reserved shortcut ran outside fullscreen: ' + JSON.stringify(result));
+    if (result.before !== 'Mod+T' || result.next || !result.reservedIgnored || result.teacher1Choice !== 'hidden' || result.teacher2Choice !== 'auto') throw Error('Shortcut or status choice leaked across teachers, or a browser key ran: ' + JSON.stringify(result));
     return s;
   },
   'Copy as text: the shortcut and the menu in the task and the instruction, and an older script still pastes': async b => {
     const s = await session(b);
+    // Nobody has a key for it to begin with. This teacher chose one.
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['users/teacher1'].keys = { 'copy-suite-script': 'Alt+C' }; localStorage.mockfs = JSON.stringify(fs); });
     const demo = await s.p.evaluate(async () => {
       const d = JSON.parse(localStorage.mockdemo);
       const { addTask } = await import('/src/lib/tasks.ts');
@@ -1314,19 +1325,14 @@ const J = {
       window.__suiteCopied = '';
       navigator.clipboard.writeText = async text => { window.__suiteCopied = text; };
     });
-    await s.p.keyboard.press(process.platform === 'darwin' ? 'Meta+Shift+C' : 'Control+Shift+C');
-    // Chromium can keep Ctrl+Shift+C for itself in a normal tab: then the editor's own handler is tried.
-    if (!await s.p.evaluate(() => window.__suiteCopied)) {
-      const handled = await s.p.evaluate(() => { const event = new KeyboardEvent('keydown', { key: 'C', code: 'KeyC', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }); document.activeElement?.dispatchEvent(event); return event.defaultPrevented; });
-      if (!handled) throw Error('The focused editor did not handle Copy as text.');
-    }
+    await s.p.keyboard.press('Alt+c');
     const copied = async (what) => { await s.p.waitForFunction(() => !!window.__suiteCopied); await s.p.getByRole('status').filter({ hasText: 'Copied as text' }).first().waitFor(); const text = await s.p.evaluate(() => window.__suiteCopied); if (what !== undefined && text !== what) throw Error(`Copied “${text}”`); await s.p.evaluate(() => { window.__suiteCopied = ''; }); return text; };
     const text = await copied('Listen for the room number.');
     const instructionField = s.p.locator('.instr-editor').first();
     await instructionField.waitFor();
     await instructionField.focus();
     await s.p.keyboard.type('Work in pairs.');
-    await s.p.keyboard.press('Control+Shift+C');
+    await s.p.keyboard.press('Alt+c');
     await copied('Work in pairs.');
     await field.focus();
     await field.click({ button: 'right' });
@@ -2252,7 +2258,7 @@ const J = {
     await field.focus();
     await d.evaluate(() => { window.__suiteCopied = ''; navigator.clipboard.writeText = async value => { window.__suiteCopied = value; }; });
     await d.keyboard.type('A sentence.');
-    await d.keyboard.press('Control+Shift+C');
+    await menuPick(d, 'Edit', 'Copy as text');
     await d.waitForFunction(() => window.__suiteCopied === 'A sentence.');
     return s;
   },

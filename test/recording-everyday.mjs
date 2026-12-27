@@ -269,7 +269,7 @@ export async function takes(s, base, axe, out) {
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); const clips = await p.locator('.sx-clip').count();
   await choose(p, 'Add', 'Recording on a new track'); const count = p.getByRole('switch', { name: 'Count in 3, 2, 1' }); assert.equal(await count.isChecked(), false); await count.click();
   await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r');
-  const big = p.locator('.sx-count'); await big.waitFor(); assert.match((await big.innerText()).replace(/\s+/g, ' '), /^Recording starts in 3… Press Escape to stop\.$/); await axe(p, 'Recording editor: counting in', out);
+  const big = p.locator('.sx-count'); await big.waitFor(); assert.match((await big.innerText()).replace(/\s+/g, ' '), /^Recording starts in 3… Press Esc to stop\.$/); await axe(p, 'Recording editor: counting in', out);
   await p.waitForFunction(() => /2…/.test(document.querySelector('.sx-count')?.textContent)); await p.keyboard.press('Escape'); await big.waitFor({ state: 'detached' }); await p.waitForTimeout(500);
   assert.equal(await p.locator('.sx-clip').count(), clips); assert.equal(await button(p, 'Stop recording').count(), 0);
   const t0 = Date.now(); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor(); const waited = Date.now() - t0; assert(waited > 2700 && waited < 5000, `it waited ${waited} ms`);

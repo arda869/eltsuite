@@ -310,8 +310,8 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
       const n = numberPressed(e);
       if (pressed(e, 'turn')) { e.preventDefault(); if (!(e.target as HTMLElement).closest('.fc')) setFlip((f) => !f); }
       else if (track && (n === 1 || n === 2)) sort(n === 2);
-      else if (!track && pressed(e, 'on')) next();
-      else if (!track && pressed(e, 'back')) next(-1);
+      else if (!track && pressed(e, 'after')) next();
+      else if (!track && pressed(e, 'before')) next(-1);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);

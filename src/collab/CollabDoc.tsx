@@ -1133,7 +1133,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           command('pastePlain', () => void documentClipboard(editor, 'plain')),
           'sep',
           command('selectAll', () => { editor.chain().focus().selectAll().run(); }),
-          // One row for the one window: Ctrl+H opens it too, ready to type the new words.
+          // One row for the one window, which finds and replaces.
           { ...command('find', documentTools.openFind), keys: [...(EDITOR_COMMANDS.find.keys ?? []), 'replace', 'replace all', 'change every'] },
           'sep',
           { ...command('moveUp', () => { editor.commands.focus(); moveBlock(editor, -1); }, { disabled: eff !== 'edit' || locked }), label: 'Move this paragraph up' },

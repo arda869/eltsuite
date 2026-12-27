@@ -2,7 +2,7 @@
 // timer and answers coming in, the reveal, the leaderboard and, at the end, the podium. The host runs
 // it with one button (or the space bar); everything else happens on its own.
 import { typingIn } from '../lib/keys';
-import { covered, pressed, useShortcutPlace } from '../lib/shortcuts';
+import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -223,7 +223,8 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
           </button>
         )}
         {phase === 'lobby' && count === 0 && <span className="qz-hint">The game can start when someone has joined.</span>}
-        {phase !== 'lobby' && phase !== 'ended' && <span className="qz-hint">Space bar: next</span>}
+        {(phase === 'reveal' || phase === 'board') && <span className="qz-hint">Space: next</span>}
+        {open && hintOf('nextAnswer') && <span className="qz-hint">{hintOf('nextAnswer')}: show the answer</span>}
       </footer>
     </Backdrop>
   );

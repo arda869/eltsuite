@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tipOf } from '../lib/shortcuts';
 import { useDismiss } from '../lib/useDismiss';
 import { Chevron } from './Chevron';
 import { UiIcon } from './UiIcon';
@@ -14,7 +15,7 @@ export function ShowAnswers({ shown, total, some, onShow, onHide }: { shown: num
   const go = (act: () => void) => () => { setOpen(false); act(); };
   return (
     <span className="show-answers menu-anchor" ref={ref} role="group" aria-label="Answers">
-      <button type="button" className="btn" data-tip={next ? 'R' : some ? 'H' : 'Shift + R'} onClick={next ? showNext : some ? () => { setSingle(false); onHide(); } : () => onShow(-1)}>
+      <button type="button" className="btn" data-tip={next ? tipOf('Show the next answer', 'nextAnswer') : some ? tipOf('Hide the answers', 'hideAnswers') : undefined} onClick={next ? showNext : some ? () => { setSingle(false); onHide(); } : () => onShow(-1)}>
         <UiIcon name={next ? 'revealOne' : some ? 'hideAnswers' : 'revealAll'} size={16} />
         <span>{next ? 'Show the next answer' : some ? 'Hide the answers' : 'Show the answers'}</span>
       </button>

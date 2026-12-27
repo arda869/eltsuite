@@ -1,3 +1,4 @@
+import { keyLabel } from '../lib/keys';
 import { PlusIcon } from './Timeline';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -109,7 +110,7 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
               ))}
             </div>
           ) : <p className="sx-sfxnone" role="status">No sounds match “{q.trim()}”. Try another word, or choose Add, then Sounds from this device.</p>}
-          <p className="sx-sfxkeys" aria-hidden="true"><kbd>↑ ↓</kbd> Move <kbd>Enter</kbd> Add at the playhead <kbd>Shift Enter</kbd> Hear it</p>
+          <p className="sx-sfxkeys" aria-hidden="true"><kbd>↑ ↓</kbd> Move <kbd>Enter</kbd> Add at the playhead <kbd>{keyLabel('Shift+Enter')}</kbd> Hear it</p>
         </div>,
         document.body,
       )}

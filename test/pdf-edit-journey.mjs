@@ -285,7 +285,12 @@ export async function teacherTools(s, base, axe, found) {
   await p.locator('.sic canvas[data-drawn]').waitFor({ timeout: 60000 });
   if (axe) await axe(p, 'PDF: Show in class', found);
   assert.doesNotMatch(await p.locator('.sic').innerText(), /quick|station/, 'the answers start covered');
-  await p.keyboard.press('ArrowRight');
+  // A clicker’s next button, and → and Space, never show an answer. Only Shift+R does, and H covers it again.
+  for (const k of ['PageDown', 'ArrowRight', 'Space', 'Enter', 'r']) await p.keyboard.press(k);
+  await p.waitForTimeout(400); assert.doesNotMatch(await p.locator('.sic').innerText(), /quick|station/, 'a clicker shows an answer');
+  await p.keyboard.press('Shift+R'); await p.locator('.sic').getByText('quick', { exact: true }).waitFor();
+  await p.keyboard.press('h'); await p.locator('.sic').getByText('quick', { exact: true }).waitFor({ state: 'detached' });
+  await p.keyboard.press('Shift+R');
   await p.locator('.sic').getByText('quick', { exact: true }).waitFor();
   assert.doesNotMatch(await p.locator('.sic').innerText(), /station/, 'one answer at a time');
   await p.keyboard.press('Escape');

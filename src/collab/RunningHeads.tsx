@@ -325,7 +325,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
           </span>
         </div>
       </div>
-      <span id="pg-run-help" className="sr-only">Press Tab for the centre and the right. Press Escape to go back to the text.</span>
+      <span id="pg-run-help" className="sr-only">Press Tab for the centre and the right. Press Esc to go back to the text.</span>
     </div>
   );
 }

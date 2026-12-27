@@ -217,7 +217,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                 </span>
               )}
             </div>
-            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Escape stops.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
+            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Esc stops.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
             <div className="se-rows" ref={rows}>
               {L.map((l, i) => (
                 <div key={i} className={'se-row' + (tap === i ? ' tapping' : '')}>

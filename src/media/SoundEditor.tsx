@@ -2221,7 +2221,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       </>}
 
       <span className="sr" role="status">{said}</span>
-      {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Escape to stop." />}
+      {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Esc to stop." />}
       {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && transcribing)} act={foot === note ? noteAct : null} />}
       {saving && <EditorBusy words="Putting it in My Files…" done={saving.p} />}
       {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
