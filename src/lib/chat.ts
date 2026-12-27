@@ -22,7 +22,7 @@ import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine
 //
 // Everyone has a key: a teacher's sign-in id, or a learner's learner id.
 
-export type Person = { key: string; name: string; role: 'teacher' | 'learner'; classId?: string; authUid?: string };
+export type Person = { key: string; name: string; role: 'teacher' | 'learner'; classId?: string; authUid?: string; /** Messages are off in their class. */ quiet?: true };
 export type Chat = {
   id: string;
   members: string[];
@@ -57,7 +57,8 @@ export type Msg = {
   replyTo?: { id: string; name: string; text: string } | null;
   share?: { id: string; title: string; kind: string; ownerName: string } | null;
   call?: { kind: 'audio' | 'video'; at: number } | null; // a call started in the chat (components/MsgCards)
-  file?: { id: string; title: string; kind: string; ownerName: string } | null; // a file from Files, shown with a preview
+  file?: { id: string; title: string; kind: string; ownerName: string; copy?: boolean /* opening it asks to make their own */ } | null; // a file from Files, shown with a preview
+  place?: { kind: 'folder' | 'lesson'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together
   reactions?: Record<string, string[]>;
   edited?: number;
   deleted?: boolean;
