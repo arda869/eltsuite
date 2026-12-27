@@ -59,7 +59,9 @@ import { DraftLine } from '../ai/DraftLine';
 import { aroundOf, putAiChange, type Around } from '../editor/aiChange';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
-import { copiedWithUndo, deleteTaskWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { deleteTaskWithUndo, madeWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { useAhead } from '../lib/ahead';
+import { placeFor, tasksAhead, type TaskStep } from '../lib/taskAhead';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
@@ -71,7 +73,10 @@ import {
   deleteTask,
   loadKey,
   cachedKey,
+  flagsShownBy,
   prefetchKeys,
+  rememberKey,
+  withActivities,
   mergeKey,
   setTaskFlags,
   splitKey,
@@ -124,7 +129,7 @@ import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { kindOfItem } from '../lib/itemKind';
 import type { FoundTask } from '../components/TaskFinder';
 import { isMac as isMacKeys } from '../lib/keys';
-import { copyLesson, copyTask as copyTaskIn, duplicateTask } from '../lib/copy';
+import { copiesOf, copyLesson, copyTask as copyTaskIn, duplicateTask, hasCollab } from '../lib/copy';
 import { copyBeside } from '../lib/copyFile';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
@@ -166,7 +171,7 @@ import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../compo
 import { titleFromActivity, untouchedTitle } from '../lib/taskName';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
-import { leaveUndo, showUndo } from '../components/UndoToast';
+import { leaveUndo, showDone, showUndo } from '../components/UndoToast';
 import type { Zoom } from '../lessons/SheetView';
 import { PaperSettings } from '../components/PaperSettings';
 import { fewerQuestions, wantsWordBox } from '../lib/easier';
@@ -187,7 +192,7 @@ import { drawShared, useSharedPicks } from '../lib/picks';
 import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../lib/followWay';
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
-import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
+import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, newVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
@@ -274,13 +279,25 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Hiding or locking a task that is an exam learners are writing now says so first.
   const closeTask = async (t: Task, patch: { hidden?: boolean; locked?: boolean }) => {
     if ((patch.hidden || patch.locked) && item && !(await mayCloseTask(classId, item, t, patch.locked ? 'Lock' : 'Hide'))) return;
-    await setTaskFlags(classId, itemId, t.id, patch);
+    await setTaskFlags(classId, itemId, t.id, patch).catch(() => setCopyMsg(`We couldn’t ${'locked' in patch ? (patch.locked ? 'lock' : 'unlock') : patch.hidden ? 'hide' : 'show'} “${t.title || 'Untitled task'}” just now. Check your connection and try again.`));
   };
   // The lesson's type (lib/lessonMode): online, with devices or with printouts; null for self-practice and
   // older exams, which keep every option.
   const lessonMode = file ? modeOfItem(file) : modeOfItem(item);
   const videoHere = !c?.session && hasVideoRoom(lessonMode); // a lesson joined with a code has no video call
-  const [rawTasks, setTasks] = useState<Task[]>([]);
+  // The tasks as they are kept, and as the teacher has just made them (lib/taskAhead.ts): what is added, copied, moved,
+  // hidden or deleted shows at once, and goes back with a message if it can't be kept.
+  const [keptTasks, setTasks] = useState<Task[]>([]);
+  const { steps, run: keep } = useAhead<TaskStep>();
+  const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
+  useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
+  // Tasks on their way to being kept: what is written in one waits for it.
+  const making = useRef(new Map<string, Promise<unknown>>());
+  const beingMade = (ids: string[], work: Promise<unknown>) => {
+    for (const id of ids) making.current.set(id, work);
+    const over = () => ids.forEach((id) => making.current.get(id) === work && making.current.delete(id));
+    work.then(over, over);
+  };
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [groupsStart, setGroupsStart] = useState<string | undefined>(undefined);
@@ -329,12 +346,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [viewer]);
   const [live, setLiveState] = useState<LiveState | null>(null);
   const timer = useRef<number>();
-  const pending = useRef<{ taskId: string; patch: Partial<Draft> } | null>(null);
+  // What isn't saved yet, for each task: the teacher can go on to another task while one is on its way.
+  const pending = useRef(new Map<string, Partial<Draft>>());
+  const sending = useRef(new Map<string, Promise<boolean>>()); // the tasks being saved now
+  const failed = useRef(new Set<string>()); // tasks whose last save didn't go in
+  // Each task as it was last here. A task opened again before its save is back in the list opens from this.
+  const lastHere = useRef(new Map<string, Draft>());
+  const olderSaves = useRef(new Map<string, Set<string | undefined>>()); // what a task's `save` was before this page's own
+  const unsaved = (id: string) => pending.current.has(id) || sending.current.has(id);
   const saveInFlight = useRef<Promise<boolean> | null>(null);
   const draftStorageKey = (taskId: string) => `ll.teacherDraft:${classId}:${itemId}:${user?.uid ?? ''}:${taskId}`;
   useEffect(() => {
-    const online = () => { if (pending.current) void flush(); };
-    const offline = () => { if (pending.current || saveInFlight.current) setStatus('waiting'); };
+    const online = () => { if (pending.current.size) void flush(true); };
+    const offline = () => { if (pending.current.size || saveInFlight.current) setStatus('waiting'); };
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
@@ -356,9 +380,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         const list = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Task, 'id'>) }));
         setTasks(list);
         setLoadedTaskScope(`${classId}:${itemId}`);
-        // It opens on the first task learners see: a page only the teacher sees (a Hub lesson's notes) comes after it.
-        const open = list.filter((t) => t.kind !== 'section');
-        setSelected((cur) => (cur && open.some((t) => t.id === cur) ? cur : (open.find((t) => !t.hidden) ?? open[0])?.id ?? ''));
       }),
     [classId, itemId],
   );
@@ -371,6 +392,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const mains = withBodies.filter((t) => !isVariant(t) || !withBodies.some((m) => m.id === t.family));
     return mains.flatMap((m) => [m, ...(m.variants ?? []).map((id) => withBodies.find((x) => x.id === id)).filter((x): x is Task => !!x)]);
   }, [withBodies]);
+  // A task that has gone (deleted here or by a colleague, or never kept) leaves its place to the one after it.
+  const openAt = useRef({ scope: '', id: '', at: 0 });
+  useLayoutEffect(() => {
+    const scope = `${classId}:${itemId}`, open = tasks.filter((t) => t.kind !== 'section');
+    if (loadedTaskScope !== scope) return;
+    const at = open.findIndex((t) => t.id === selected), was = openAt.current;
+    if (at >= 0) return void (openAt.current = { scope, id: selected, at });
+    if (selected && was.scope === scope && was.id !== selected && open.length) return; // made a moment ago: it is on its way into the list
+    // It opens on the first task learners see: a page only the teacher sees (a Hub lesson's notes) comes after it.
+    setSelected((was.scope === scope && was.id ? open[Math.min(was.at, open.length - 1)] : open.find((t) => !t.hidden) ?? open[0])?.id ?? '');
+  }, [tasks, selected, loadedTaskScope, classId, itemId]);
   // Keep the number of tasks on the lesson, so learner home screens can show progress.
   useEffect(() => {
     if (isFile || !item || !tasks.length) return;
@@ -392,6 +424,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const groupSets = useGroupSets(cls);
   const activeSet = groupSets.find((g) => g.id === live?.groupSetId);
   const task = tasks.find((t) => t.id === selected);
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
   // A lesson file's comments are on its tasks: they hear which one is open, and can open another.
   useEffect(() => { if (!isFile) return; setLessonTask(task ? { id: task.id, title: task.title } : null); }, [isFile, task?.id, task?.title]);
   const openIt = useRef<(id: string) => Promise<void>>(async () => {});
@@ -470,10 +504,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const sharedPicks = useSharedPicks(cls, selected);
   const classmates = useClassmates(isFile ? undefined : c?.classCode);
   // Work out who may open each task whenever audiences, versions, groups or the class list change.
-  const accessSig = JSON.stringify([rawTasks.map((t) => [t.id, t.kind, t.audience, t.family, t.variants, t.dist, t.restricted, t.allowed]), groupSets.map((g) => [g.id, g.groups]), classmates.map((m) => m.id)]);
+  const accessSig = JSON.stringify([keptTasks.map((t) => [t.id, t.kind, t.audience, t.family, t.variants, t.dist, t.restricted, t.allowed]), groupSets.map((g) => [g.id, g.groups]), classmates.map((m) => m.id)]);
   useEffect(() => {
-    if (isFile || (!classmates.length && !rawTasks.some((t) => t.restricted))) return;
-    const t = window.setTimeout(() => applyAccess(classId, itemId, withBodiesRef.current, groupSets, classmates.map((m) => m.id)).catch((e) => console.error(e)), 400);
+    if (isFile || (!classmates.length && !keptTasks.some((t) => t.restricted))) return;
+    const t = window.setTimeout(() => applyAccess(classId, itemId, withBodiesRef.current.filter((x) => keptTasks.some((k) => k.id === x.id)), groupSets, classmates.map((m) => m.id)).catch((e) => console.error(e)), 400);
     return () => window.clearTimeout(t);
   }, [accessSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const classAvatars = useLearnerAvatars(cls);
@@ -913,7 +947,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'p' || e.key === 'P')) {
         if (e.defaultPrevented) return;
         e.preventDefault();
-        void flush().then(ok => { if (ok) setPreview(v => !v); });
+        void flush(true);
+        setPreview(v => !v);
         return;
       }
       if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(planShown || !(sheet && mode === 'edit')); return; }
@@ -980,12 +1015,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const startMade = useRef('');
   useEffect(() => {
     const scope = `${classId}:${itemId}`;
-    if (viewer || mode !== 'edit' || !item || item.id !== itemId || item.type !== 'lesson' || loadedTaskScope !== scope || rawTasks.length || startMade.current === scope) return;
+    if (viewer || mode !== 'edit' || !item || item.id !== itemId || item.type !== 'lesson' || loadedTaskScope !== scope || keptTasks.length || steps.length || startMade.current === scope) return;
     startMade.current = scope;
     addTask(classId, itemId, 0, 'task', { title: '', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] } }, { id: 'start', starter: true })
       .then(id => setSelected(id))
       .catch(() => { startMade.current = ''; });
-  }, [viewer, mode, item, itemId, classId, loadedTaskScope, rawTasks.length]);
+  }, [viewer, mode, item, itemId, classId, loadedTaskScope, keptTasks.length, steps.length]);
   // One press starts the lesson with the class's usual settings. The only thing asked first: whether to
   // take the class from a colleague who is teaching it now.
   async function startTeaching() {
@@ -1030,10 +1065,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setPresent(false);
     if (teachingHere) await toggleTeaching();
   }
+  const notSavedYet = () => setCopyMsg('We couldn’t save your last change just now, so this can’t start yet. Check your connection and try again. Your work is still here.');
   async function changeMode(m: Mode) {
     // Full screen while teaching fills the whole screen, like F11. It must be asked for straight away, inside the click.
     if (m === 'present' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-    if (!(await flush())) return;
+    // Learners read what is saved, so teaching waits for it. As a learner and Edit show what is on this screen.
+    if (m === 'edit' || m === 'preview') void flush(true);
+    else if (!(await flush())) return notSavedYet();
     if (m === 'edit') {
       setPreview(false);
       setPresent(false);
@@ -1095,6 +1133,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const content = mergeKey(task.content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, key);
       if(hasUnresolvedActivities(content)) throw new Error('The activity cards could not be loaded. Try opening the task again. Your saved cards have not changed.');
       const fromServer = { title: task.title, instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null, content };
+      // It was here a moment ago, and what was written in it is on its way or isn't in the list yet: it opens as it was left.
+      const left = lastHere.current.get(task.id), knew = known.current.get(task.id);
+      if (left && knew && (unsaved(task.id) || (task.save !== knew.save && olderSaves.current.get(task.id)?.has(task.save)))) {
+        seenSave.current.set(task.id, { save: knew.save, at: 0 });
+        setDraft(left);
+        draftRef.current = left;
+        setEditorKey(task.id + ':' + Date.now());
+        return;
+      }
       let recovered: Draft | null = null, from: Words | null = null;
       try {
         const stored = localStorage.getItem(draftStorageKey(task.id));
@@ -1112,9 +1159,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setDraft(next);
       draftRef.current = next;
       if (recovered) {
-        pending.current = { taskId: task.id, patch: recovered };
+        // Written before the page was closed and not kept then: it goes in now, beside anything a colleague has changed since.
+        // Without the task as it was then, that can't be told apart, so the teacher is asked to save it.
+        pending.current.set(task.id, recovered);
+        failed.current.add(task.id);
+        lastHere.current.set(task.id, recovered);
         setStatus('error');
-      } else setStatus('saved');
+        if (from?.content) { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush(true), 1500); }
+      } else showStatus();
       setEditorKey(task.id + ':' + Date.now());
     };
     const cached = cachedKey(classId, itemId, task.id);
@@ -1125,11 +1177,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!shown && draftRef.current) setOpening(task.id);
     setPreviewResponses({});
     setPreviewChecked(false);
-    loadKey(classId, itemId, task.id).then((key: AnswerKey) => {
+    // The answers of a task on its way to being kept (a copy, a new version) are read once they are there.
+    (making.current.get(task.id) ?? Promise.resolve()).catch(() => {}).then(() => loadKey(classId, itemId, task.id)).then((key: AnswerKey) => {
       if (cancelled) return;
       setOpening('');
       // Already open with the same key, or the teacher has started typing: keep what is on screen.
-      if (shown && (JSON.stringify(key) === JSON.stringify(cached) || pending.current?.taskId === task.id)) return;
+      if (shown && (printOf(key) === printOf(cached) || unsaved(task.id))) return;
       open(key);
     }, (e) => {
       if (cancelled || shown) return;
@@ -1150,7 +1203,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => {
     if (!taskIds || !draft) return;
     let stop = false;
-    const t = window.setTimeout(() => void prefetchKeys(classId, itemId, taskIds.split(' '), () => stop), 600);
+    const t = window.setTimeout(() => void prefetchKeys(classId, itemId, taskIds.split(' ').filter((id) => !making.current.has(id)), () => stop), 600);
     return () => { stop = true; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, itemId, taskIds, !!draft]);
@@ -1173,7 +1226,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   draftRef.current = draft;
   // Another teacher can be changing the same task (saveTogether.ts): what this page last read or saved of each.
   const known = useRef(new Map<string, Known>());
-  const undecided = useRef(''); // the task with two ways of having one part, closed without choosing
+  const undecided = useRef(new Set<string>()); // tasks with two ways of having one part, closed without choosing
+  const lastEditor = useRef<TaskEditorApi['editor'] | null>(null); // for how the editor writes a task, also between two tasks
   const editingNow = useEditingNow(classId, itemId, task?.id, user && !viewer ? { uid: user.uid, name: user.displayName || 'Another teacher', avatar: profile?.avatar } : null);
   const seenSave = useRef(new Map<string, { save?: string; at: number }>()); // the last save of each that is on this page
   const openId = useRef('');
@@ -1181,17 +1235,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const others = useRef(editingNow.others);
   others.current = editingNow.others;
   const toldOf = useRef(''), fromKept = useRef<Words | null>(null);
-  const openEditor = () => { const e = taskApiRef.current?.editor; return e && !e.isDestroyed ? e : null; };
+  const openEditor = () => { const e = taskApiRef.current?.editor; return e && !e.isDestroyed ? (lastEditor.current = e) : null; };
+  const asWritten = () => asEditorWrites(openEditor() ?? lastEditor.current);
   /** The open task as it is now with a colleague's changes in it. `sent`: how it was here when they were put together. */
   const showTogether = (taskId: string, words: Words, sent: Words) => {
-    const p = pending.current?.taskId === taskId ? pending.current : null, here = openId.current === taskId;
-    const now: Words | null = here ? draftRef.current : p && { ...sent, ...p.patch };
+    const p = pending.current.get(taskId), here = openId.current === taskId;
+    const now: Words | null = here ? draftRef.current : { ...sent, ...p };
     if (!now) return;
-    const editor = here ? openEditor() : null, norm = asEditorWrites(openEditor());
+    const editor = here ? openEditor() : null, norm = asWritten();
     const next: Words = { ...(printOf(now) === printOf(sent) ? words : mergeTask(sent, now, words, norm).mine) };
     if (editor && printOf(norm(next.content)) !== printOf(norm(now.content))) next.content = bringIn(editor, next.content);
     if (here) { draftRef.current = next; setDraft(next); }
-    if (p) for (const k of Object.keys(p.patch) as (keyof Draft)[]) Object.assign(p.patch, { [k]: next[k] });
+    lastHere.current.set(taskId, next);
+    if (p) for (const k of Object.keys(p) as (keyof Draft)[]) Object.assign(p, { [k]: next[k] });
   };
   // Answer key boxes on a PDF, saved before they were kept from learners' browsers: they move once a teacher opens the lesson.
   const boxesMoved = useRef(new Set<string>());
@@ -1210,16 +1266,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (seen && seen.save === now.save && seen.at === now.at) return;
     if (task.save && known.current.get(id)?.save === task.save && seen?.save !== task.save) return void seenSave.current.set(id, now); // this page's own
     const t = window.setTimeout(async () => {
-      if (pending.current || saveInFlight.current || undecided.current === id) return;
+      if (unsaved(id) || undecided.current.has(id)) return;
       const sent = draftRef.current, before = known.current.get(id);
       if (!sent || !before || openId.current !== id) return;
-      const got = await whatIsNew(classId, itemId, id, before, sent, asEditorWrites(openEditor())).catch(() => null);
-      if (!got || got.merged.clash.length || openId.current !== id || pending.current || saveInFlight.current || known.current.get(id) !== before) return;
+      const got = await whatIsNew(classId, itemId, id, before, sent, asWritten()).catch(() => null);
+      if (!got || got.merged.clash.length || openId.current !== id || unsaved(id) || known.current.get(id) !== before) return;
       known.current.set(id, got.known);
       seenSave.current.set(id, now);
       showTogether(id, got.merged.mine, sent);
       // An older page put back the task as it had opened it: what was written here goes in again.
-      const norm = asEditorWrites(openEditor()), all = (w: Words) => printOf([w.title, w.instructions, w.instrDoc ?? null, norm(w.content)]);
+      const norm = asWritten(), all = (w: Words) => printOf([w.title, w.instructions, w.instrDoc ?? null, norm(w.content)]);
       if (all(got.merged.mine) !== all(got.known.words)) change(got.merged.mine);
     }, 1000);
     return () => window.clearTimeout(t);
@@ -1230,11 +1286,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const takeAiChange = async (id: string, edit: boolean): Promise<boolean> => {
     const editor = openEditor(), was = known.current.get(id), here = draftRef.current;
     const again = () => { setTaskTry((n) => n + 1); return false; };
-    if (!editor || !was || !here || openId.current !== id || pending.current) return again();
+    if (!editor || !was || !here || openId.current !== id || unsaved(id)) return again();
     const noted = notesFor === id ? { text: notes, doc: notesDoc } : null;
     const [got, now] = await Promise.all([whatIsNew(classId, itemId, id, { ...was, first: was.words }, here, asEditorWrites(editor)), noted && loadNoteDoc(classId, itemId, id)]).catch(() => [null, null] as const);
     if (openId.current !== id || editor.isDestroyed) return false;
-    if (!got || got.merged.clash.length || pending.current) return again();
+    if (!got || got.merged.clash.length || unsaved(id)) return again();
     known.current.set(id, { ...got.known, first: was.first });
     void loadKey(classId, itemId, id).catch(() => {}); // so that the task opens with its new answers next time
     const around = (w: Words): Around => ({ title: w.title, instructions: w.instructions, instrDoc: w.instrDoc ?? null });
@@ -1267,63 +1323,82 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     place: (gameId: string) => (isFile ? { docId: itemId, taskId: linkTask, gameId } : { classId, itemId, taskId: linkTask, gameId }),
   } : undefined), [linkTask, linkUid, isFile, classId, itemId]);
 
-  async function flush(): Promise<boolean> {
+  const showStatus = () => setStatus(failed.current.size ? (navigator.onLine ? 'error' : 'waiting') : !pending.current.size && !sending.current.size ? 'saved' : navigator.onLine ? 'unsaved' : 'waiting');
+  /** Saves everything written that isn't kept yet, task by task. `quietly`: by itself, so a task whose two ways the
+   *  teacher left undecided isn't asked about again. True when all of it is in. */
+  async function flush(quietly = false): Promise<boolean> {
     window.clearTimeout(timer.current);
     if (saveInFlight.current) {
       const ok = await saveInFlight.current;
-      return ok && pending.current ? flush() : ok;
+      return ok && pending.current.size ? flush(quietly) : ok;
     }
-    const p = pending.current;
-    if (!p) return true;
+    if (!pending.current.size) return true;
     if (!navigator.onLine) { setStatus('waiting'); return false; }
-    pending.current = null;
-    setStatus('saving');
-    undecided.current = '';
-    const operation = (async () => { try {
-      if (!(await saveWith(p))) {
-        undecided.current = p.taskId;
-        pending.current = { taskId: p.taskId, patch: { ...p.patch, ...(pending.current?.taskId === p.taskId ? pending.current.patch : {}) } };
-        setStatus('error');
-        return false;
-      }
-      if (!pending.current) {
-        try { localStorage.removeItem(draftStorageKey(p.taskId)); localStorage.removeItem(draftStorageKey(p.taskId) + ':from'); } catch { /* Firestore has the saved copy. */ }
-        setStatus('saved');
-      } else setStatus('unsaved');
-      // Keep a version at most every 3 minutes of editing.
-      const last = lastVersion.current[p.taskId] ?? 0;
-      if (Date.now() - last > 3 * 60 * 1000 && draftRef.current) {
-        lastVersion.current[p.taskId] = Date.now();
-        const d = draftRef.current;
-        addVersion(classId, itemId, p.taskId, { title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: d.content, by: user?.displayName || user?.email || '' }).catch(() => {});
-      }
-    } catch (e) {
-      console.error(e);
-      pending.current = pending.current?.taskId === p.taskId
-        ? { taskId: p.taskId, patch: { ...p.patch, ...pending.current.patch } }
-        : p;
-      setStatus(navigator.onLine ? 'error' : 'waiting');
-      // The connection went for a moment: it goes in when it is back, without anybody asking.
-      if (/(unavailable|deadline-exceeded|aborted)$/.test(String((e as { code?: string } | null)?.code ?? ''))) timer.current = window.setTimeout(flush, 5000);
-      return false;
-    }
-    return true; })();
+    const operation = (async () => {
+      let ok = true;
+      for (const id of [...pending.current.keys()]) if (!quietly || !undecided.current.has(id)) ok = (await saveOne(id)) && ok;
+      return ok;
+    })();
     saveInFlight.current = operation;
     const ok = await operation;
     saveInFlight.current = null;
-    return ok && pending.current ? flush() : ok;
+    showStatus();
+    return ok && pending.current.size && !quietly ? flush() : ok;
+  }
+
+  /** One task's changes. A task on its way already goes again after that, with what was written since. */
+  async function saveOne(taskId: string): Promise<boolean> {
+    if (sending.current.has(taskId)) return (await sending.current.get(taskId)!) && saveOne(taskId);
+    if (!pending.current.has(taskId)) return true;
+    const work = sendOne(taskId);
+    sending.current.set(taskId, work);
+    return work;
+  }
+  async function sendOne(taskId: string): Promise<boolean> {
+    const patch = pending.current.get(taskId);
+    if (!patch) return true;
+    const backAgain = () => { pending.current.set(taskId, { ...patch, ...pending.current.get(taskId) }); failed.current.add(taskId); };
+    pending.current.delete(taskId);
+    undecided.current.delete(taskId);
+    // A task just added is kept first. If it couldn't be, there is nothing to save it in: whoever added it says so.
+    try { await making.current.get(taskId); } catch { return !sending.current.delete(taskId) || true; }
+    try {
+      if (!(await saveWith({ taskId, patch }))) {
+        undecided.current.add(taskId);
+        backAgain();
+        return false;
+      }
+      failed.current.delete(taskId);
+      if (!pending.current.has(taskId)) {
+        try { localStorage.removeItem(draftStorageKey(taskId)); localStorage.removeItem(draftStorageKey(taskId) + ':from'); } catch { /* Firestore has the saved copy. */ }
+      }
+      // Keep a version at most every 3 minutes of editing.
+      const d = known.current.get(taskId)?.words;
+      if (d && Date.now() - (lastVersion.current[taskId] ?? 0) > 3 * 60 * 1000) {
+        lastVersion.current[taskId] = Date.now();
+        addVersion(classId, itemId, taskId, { title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: d.content, by: user?.displayName || user?.email || '' }).catch(() => {});
+      }
+      return true;
+    } catch (e) {
+      console.error(e);
+      backAgain();
+      // The connection went for a moment: it goes in when it is back, without anybody asking.
+      if (/(unavailable|deadline-exceeded|aborted)$/.test(String((e as { code?: string } | null)?.code ?? ''))) timer.current = window.setTimeout(() => void flush(true), 5000);
+      return false;
+    } finally { sending.current.delete(taskId); }
   }
 
   /** Saves one task's changes. False when a colleague changed the same part and the teacher hasn't chosen: both stay. */
   async function saveWith(p: { taskId: string; patch: Partial<Draft> }): Promise<boolean> {
     const was = known.current.get(p.taskId);
     if (!was) throw new Error('This task isn’t open.');
-    const norm = asEditorWrites(openEditor()), by = user?.displayName || user?.email || '';
+    const norm = asWritten(), by = user?.displayName || user?.email || '';
     const sent: Words = { ...was.words, ...p.patch };
     let mine = sent, from = was;
     for (;;) {
       const done = await saveTogether(classId, itemId, p.taskId, mine, from, user?.uid ?? '', norm);
       if (!done.clash) {
+        olderSaves.current.set(p.taskId, (olderSaves.current.get(p.taskId) ?? new Set()).add(was.save));
         known.current.set(p.taskId, done.known);
         if (done.keyChanged) listenForRemarks(classId, itemId, p.taskId);
         if (done.brought || mine !== sent) showTogether(p.taskId, done.known.words, sent);
@@ -1333,7 +1408,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const uid = savedBy(theirs), there = others.current.find((o) => (uid ? o.uid === uid : !o.you));
       const you = uid ? uid === user?.uid : !there && others.current.some((o) => o.you);
       const who = there?.name ?? (uid && c?.coTeachers?.[uid]?.name) ?? '';
-      const pick = await askChoice(`${you ? 'You changed the same part of this task in another tab or on another device.' : `${who || 'Another teacher'} changed the same part of this task.`} Which should stay?`, {
+      const which = openId.current === p.taskId ? 'this task' : `“${mine.title || 'Untitled task'}”`; // the teacher may be in another task by now
+      const pick = await askChoice(`${you ? `You changed the same part of ${which} in another tab or on another device.` : `${who || 'Another teacher'} changed the same part of ${which}.`} Which should stay?`, {
         list: you ? [`There: ${said.theirs}`, `Here: ${said.mine}`] : [`Theirs: ${said.theirs}`, `Yours: ${said.mine}`],
         after: `${more ? `They differ in ${more} more ${more === 1 ? 'place' : 'places'}, and your choice is for all of them. ` : ''}The other one stays in Version history.`,
         ok: you ? 'Use this one' : 'Use mine', alt: you ? 'Keep the other one' : 'Keep theirs', cancel: '',
@@ -1359,7 +1435,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const next = { ...was, ...patch };
     setDraft(next);
     draftRef.current = next;
-    pending.current = { taskId: task.id, patch: { ...(pending.current?.taskId === task.id ? pending.current.patch : {}), ...patch } };
+    lastHere.current.set(task.id, next);
+    pending.current.set(task.id, { ...pending.current.get(task.id), ...patch });
     try {
       localStorage.setItem(draftStorageKey(task.id), JSON.stringify(next));
       const from = known.current.get(task.id)?.words;
@@ -1369,14 +1446,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const also = editingNow.others.map((o) => task.id + o.id).join(' ');
     if (also && toldOf.current !== also) { toldOf.current = also; showToast(`${editingSaid(editingNow.others)} too. What you both change is put together. If you change the same part, you choose which one stays.`); }
     window.clearTimeout(timer.current);
-    if (undecided.current === task.id) return void setStatus('error'); // it asks again when they save, not while they write
-    setStatus(navigator.onLine ? 'unsaved' : 'waiting');
-    timer.current = window.setTimeout(flush, 700);
+    showStatus();
+    if (undecided.current.has(task.id)) return; // it asks again when they save, not while they write
+    timer.current = window.setTimeout(() => void flush(true), 700);
   }
 
   useEffect(() => {
     const beforeUnload = (e: BeforeUnloadEvent) => {
-      if (pending.current || saveInFlight.current) {
+      if (pending.current.size || saveInFlight.current) {
         void flush();
         e.preventDefault();
       }
@@ -1386,8 +1463,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   });
 
   // follow: moving on (arrows, next and previous) keeps the lesson's version; a click on a row opens that row.
+  // What was written is saved behind it. A task that already couldn't be saved is tried once more first.
   async function select(id: string, follow = false) {
-    if (!(await flush())) { setCopyMsg('This task has unsaved changes. Retry the save before opening another task.'); return; }
+    if (id !== task?.id && task && failed.current.has(task.id) && navigator.onLine) {
+      if (!(await flush())) { setCopyMsg('This task has unsaved changes. Retry the save before opening another task.'); return; }
+    } else void flush(true);
     setOpenTaskInsert(null);
     const target = tasks.find((t) => t.id === id);
     if (follow && target && !isVariant(target) && target.variants?.length) id = versionFor(target).id;
@@ -1513,8 +1593,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   });
   const insertAt=async(before:string|null,kind:InsertKind)=>{
     try {
-      if(await flush()===false)return;insertBefore.current=before;setPlanOpen(false);
-      if(kind==='blank')await newBlankTask();else if(kind==='section')await newSection();else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
+      void flush(true);insertBefore.current=before;setPlanOpen(false);
+      if(kind==='blank'||kind==='section'){insertBefore.current=null;addHere(before,kind==='section'?'section':'task');}else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
     } catch { insertBefore.current=null;setCopyMsg('We couldn’t add the task just now. Check your connection and try again. Your lesson hasn’t changed.'); }
   };
   async function addFromHub(chosen: ImportedTask[]) {
@@ -1528,9 +1608,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     await finishInserted(first ? [first, ...ids.filter(id => id !== first)] : ids);
     showToast(chosen.length === 1 ? 'Task added from the Resource Hub.' : `${chosen.length} tasks added from the Resource Hub.`);
   }
-  async function newTask() {
-    await insertAt(null, 'blank');
-  }
+  const newTask = () => insertAt(null, 'blank');
   // Ctrl+Alt+N (⌘⌥N on a Mac): an empty task straight after the one being edited, even while typing in it.
   const addAfterRef = useRef<() => void>(() => {});
   addAfterRef.current = () => {
@@ -1561,12 +1639,41 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       showToast(`Copied “${found.title}” in.`);
     } catch (e) { insertBefore.current = null; throw e; }
   }
-  async function newBlankTask() {
-    if (!(await flush())) return;
-    const id = await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0);
-    nameTask.current = id;
-    await finishInserted([id]);
+  // An empty task or a heading, in its place and ready to be named at once.
+  function addHere(before: string | null, kind: 'task' | 'section') {
+    const id = doc(tasksCol(classId, itemId)).id, { order, others } = placeFor(tasks.filter((t) => !isVariant(t)), before);
+    const title = kind === 'section' ? 'New section' : 'New task';
+    rememberKey(classId, itemId, id, {}, {});
+    if (kind === 'task') { nameTask.current = id; setSelected(id); if (boardView) showBoard(false); nb.close(); }
+    else nameSection.current = id;
+    const put = () => {
+      const kept = keep({ add: [{ id, kind, title, instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order, hidden: false, locked: false }], change: orders(others) }, () => addTask(classId, itemId, order, kind, undefined, { id, others }), true);
+      beingMade([id], kept);
+      kept.catch(() => {
+        letGo([id]);
+        // What was already written in it isn't lost: trying again puts it back with those words.
+        const words = lastHere.current.get(id);
+        showDone('We couldn’t add that just now. Check your connection and try again. Your lesson hasn’t changed.', 'Try again', () => {
+          if (words) { pending.current.set(id, words); void Promise.resolve().then(() => flush(true)); }
+          if (kind === 'task') setSelected(id);
+          put();
+        });
+      });
+    };
+    put();
   }
+  const orders = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([id, order]) => [id, { order }]));
+  /** Tasks that aren't there any more: nothing of them waits to be saved. */
+  const letGo = (ids: string[]) => { for (const id of ids) { pending.current.delete(id); failed.current.delete(id); undecided.current.delete(id); } showStatus(); };
+  // A new heading's name is chosen, so typing names it.
+  const nameSection = useRef<string | null>(null);
+  useEffect(() => {
+    const input = nameSection.current ? document.querySelector<HTMLInputElement>(`[data-section="${nameSection.current}"]`) : null;
+    if (!input) return;
+    nameSection.current = null;
+    input.focus();
+    input.select();
+  });
   const titleClicked = useRef('');
   // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it. The first
   // click on the stand-in name leaves it selected.
@@ -1579,10 +1686,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     title.focus();
     title.select();
   });
-
-  async function newSection() {
-    const id=await addTask(classId, itemId, tasks.length ? Math.max(...tasks.map((t) => t.order)) + 1 : 0, 'section');await finishInserted([id],false);
-  }
 
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -1601,24 +1704,42 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     list.splice(Math.max(0, at), 0, ...block);
     const mains = list.filter((t) => !isVariant(t) || !list.some((m) => m.id === t.family));
     const orderOf = (t: Task) => mains.indexOf(isVariant(t) ? mains.find((m) => m.id === t.family) ?? t : t);
-    const was = new Map(list.filter((t) => t.order !== orderOf(t)).map((t) => [t.id, t.order]));
-    if (!was.size) return;
-    setTasks(list.map((t) => ({ ...t, order: orderOf(t) })));
-    await Promise.all(list.map((t) => (t.order !== orderOf(t) ? setTaskFlags(classId, itemId, t.id, { order: orderOf(t) }) : null)));
-    movedWithUndo(classId, itemId, block[0], was);
+    const moved = list.filter((t) => t.order !== orderOf(t));
+    if (!moved.length) return;
+    const places = Object.fromEntries(moved.map((t) => [t.id, orderOf(t)]));
+    const forget = movedWithUndo(classId, itemId, block[0], Object.fromEntries(moved.map((t) => [t.id, t.order])), keep);
+    try {
+      await keep({ change: orders(places) }, () => { const batch = writeBatch(db); for (const [id, order] of Object.entries(places)) batch.update(taskRef(classId, itemId, id), { order }); return batch.commit(); }, true);
+    } catch { forget(); setCopyMsg(`We couldn’t move “${block[0].title || 'Untitled task'}” just now. Check your connection and try again.`); }
   }
 
   // A copy right under the task, at once, with Undo.
   async function duplicate(t: Task) {
-    if (!(await flush())) return;
-    const fam = familyOf(tasks, t);
+    const fam = familyOf(tasks, t), ids = fam.map((f) => f.id);
     const next = tasks.slice(Math.max(...fam.map((f) => tasks.indexOf(f))) + 1).find((x) => !isVariant(x));
-    try {
-      const ids = await duplicateTask(classId, itemId, fam.map((f) => f.id));
-      insertBefore.current = next?.id ?? null;
-      await finishInserted(ids);
-      copiedWithUndo(classId, itemId, fam[0], ids, () => setSelected(t.id));
-    } catch { setCopyMsg('We couldn’t copy that just now. Check your connection and try again. Your lesson hasn’t changed.'); }
+    const { order, others } = placeFor(tasks.filter((x) => !isVariant(x)), next?.id ?? null);
+    // The words as they are on this screen, saved or not yet. A shared document in a task gets a copy of its own, so a
+    // task with one opens when its copy is made.
+    const keys: Record<string, AnswerKey> = {};
+    const now = fam.map((f) => {
+      const d = f.id === openId.current ? draftRef.current : unsaved(f.id) ? lastHere.current.get(f.id) : null, key = cachedKey(classId, itemId, f.id);
+      if (!d) { if (key) keys[f.id] = key; return f; }
+      const split = isFile ? null : splitKey(d.content, false, f.content);
+      if (split) keys[f.id] = withActivities({ ...split.key }, split.activities);
+      return { ...f, title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: split?.content ?? d.content };
+    });
+    const copies = copiesOf(classId, itemId, now, order), opens = !now.some((f) => hasCollab(f.content));
+    if (!isFile) ids.forEach((id, i) => keys[id] && rememberKey(classId, itemId, copies.to[i], keys[id], {}));
+    const work = keep({ add: copies.tasks, change: orders(others) }, async () => {
+      for (const id of ids) if (!(await saveOne(id))) throw new Error('This task isn’t saved yet.');
+      await duplicateTask(classId, itemId, copies, others);
+    });
+    beingMade(copies.to, work);
+    if (opens) setSelected(copies.to[0]);
+    const name = `“${t.title || 'Untitled task'}”`;
+    const forget = madeWithUndo(classId, itemId, `Take out the copy of ${name}`, `Copied ${name}. The copy is under it.`, copies.to, keep, () => { letGo(copies.to); setSelected(t.id); });
+    try { await work; if (!opens) setSelected(copies.to[0]); }
+    catch { forget(); letGo(copies.to); if (copies.to.includes(selectedNow.current)) setSelected(t.id); setCopyMsg('We couldn’t copy that just now. Check your connection and try again. Your lesson hasn’t changed.'); }
   }
   const copyRows = (t: Task): MenuItem[] => [
     { label: 'Duplicate', icon: 'duplicate', onClick: () => void duplicate(t) },
@@ -1627,7 +1748,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // A section heading goes at once, with Undo: its tasks stay.
   async function removeSection(t: Task) {
-    try { await deleteTaskWithUndo(classId, itemId, tasks, [t], t, () => {}); }
+    try { await deleteTaskWithUndo(classId, itemId, tasks, [t], t, keep, () => {}); }
     catch { setCopyMsg('We couldn’t remove that just now. Check your connection and try again.'); }
   }
   // Up or down past one task (with its versions) or heading.
@@ -1658,10 +1779,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const fam = familyOf(tasks, t);
     const what = isVariant(t) ? `Delete version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”?` : fam.length > 1 ? `Delete the task “${t.title || 'Untitled task'}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}?` : `Delete the task “${t.title || 'Untitled task'}”?`;
     if (!(await ask(`${what} You can bring it back with Undo until you leave this lesson.`, { ok: 'Delete', danger: true }))) return;
-    await flush(); // so that Undo brings back the last words typed
-    pending.current = null;
-    try { await deleteTaskWithUndo(classId, itemId, tasks, fam, t, (id) => setSelected(id)); }
-    catch { setCopyMsg('We couldn’t delete that just now. Check your connection and try again.'); }
+    // Its last words are saved first, behind the screen, so that Undo brings them back. Not saved, Undo puts them in again.
+    const out = isVariant(t) ? [t.id] : fam.map((f) => f.id), left = new Map<string, Draft>();
+    const first = async () => { for (const id of out) if (!(await saveOne(id).catch(() => false)) && lastHere.current.has(id)) left.set(id, lastHere.current.get(id)!); letGo(out); };
+    try {
+      await deleteTaskWithUndo(classId, itemId, tasks, fam, t, (step, work, now) => keep(step, async () => { if (step.gone) await first(); return work(); }, now), (id) => {
+        left.forEach((words, x) => { lastHere.current.set(x, words); pending.current.set(x, words); });
+        setSelected(id);
+        if (left.size) timer.current = window.setTimeout(() => void flush(true), 700);
+      });
+    } catch { setCopyMsg(`We couldn’t delete “${t.title || 'Untitled task'}” just now. Check your connection and try again.`); }
   }
 
   // Right-click on a task in the list: what its small buttons do, in words, and the way to give a learner another one.
@@ -1684,11 +1811,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // One click makes the next version, a copy of this one: Version B, then C. A name can be changed in Versions.
   async function newVersion(label: string) {
     if (!task || !draft) return;
-    if (!(await flush())) return;
-    const id = await makeVariant(classId, itemId, tasks, task, label, draft.content);
+    void flush(true);
     // In a class nobody gets a second version by chance: everyone keeps the first until the teacher gives it out.
-    if (!isFile && fam.length === 1 && !LEVELS.includes(label)) await setTaskFlags(classId, itemId, task.id, { dist: { mode: 'pick', picks: {} } });
+    const from = task, main = fam[0], first = !isFile && fam.length === 1 && !LEVELS.includes(label);
+    const made = newVariant(classId, itemId, tasks, from, label, draft.content, first ? { mode: 'pick', picks: {} } : undefined), id = made.task.id;
+    if (made.split) rememberKey(classId, itemId, id, made.split.key, made.split.activities);
+    const work = keep({ add: [made.task], change: { [main.id]: made.change } }, () => makeVariant(classId, itemId, from, made));
+    beingMade([id], work);
     setSelected(id);
+    const name = `“${main.title || 'Untitled task'}”`, called = LEVELS.includes(label) ? `“${label}”` : `Version ${label}`;
+    const forget = madeWithUndo(classId, itemId, `Take out ${called} of ${name}`, `Made ${called} of ${name}.`, [id], keep, () => { letGo([id]); setSelected(from.id); }, { id: main.id, was: Object.fromEntries(Object.keys(made.change).map((k) => [k, main[k as keyof Task] ?? null])) });
+    try { await work; }
+    catch { forget(); letGo([id]); if (selectedNow.current === id) setSelected(from.id); setCopyMsg('We couldn’t make the version just now. Check your connection and try again. Your lesson hasn’t changed.'); }
   }
 
   // Version B begins as a copy: two presses make it easier, each undone like anything typed.
@@ -2736,7 +2870,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             await addVersion(classId, itemId, task.id, { title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc ?? null, content: draft.content, by: (user?.displayName || '') + ' (before restoring)' }).catch(() => {});
             setDraft({ title: v.title, instructions: v.instructions, instrDoc: v.instrDoc ?? null, content: v.content });
             setEditorKey(task.id + ':' + Date.now());
-            pending.current = { taskId: task.id, patch: { title: v.title, instructions: v.instructions, instrDoc: v.instrDoc ?? null, content: v.content } };
+            pending.current.set(task.id, { title: v.title, instructions: v.instructions, instrDoc: v.instrDoc ?? null, content: v.content });
+            lastHere.current.set(task.id, { title: v.title, instructions: v.instructions, instrDoc: v.instrDoc ?? null, content: v.content });
             if (await flush()) setVersionsOpen(false);
           }}
         />

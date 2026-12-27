@@ -564,7 +564,14 @@ export const Picture = Node.create({
   // Pictures pasted or dropped from anywhere become pictures you can edit.
   parseHTML: () => [{ tag: 'span[data-picture]' }, { tag: 'img[src]', priority: 60, getAttrs: (el: HTMLElement | string) => (typeof el === 'string' ? {} : { src: el.getAttribute('src') ?? '', alt: el.getAttribute('alt') ?? '' }) }],
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes(HTMLAttributes, { 'data-picture': '' }), 0],
-  addNodeView: () => ReactNodeViewRenderer(PictureView),
+  // Copying, cutting and dragging a picture are the editor's: left to the browser, only the bare picture was copied, without
+  // its size, label or crop, and a drag left a line break in the middle of a word. Its corners and labels keep their own.
+  addNodeView: () => ReactNodeViewRenderer(PictureView, { stopEvent: ({ event }) => {
+    const at = event.target as HTMLElement | null;
+    if (at?.closest?.('.pic-caption')) return false;
+    if (at?.closest?.('.pic-corner, .pic-tag, button, input, select, textarea')) return true;
+    return !/^(drag|drop|copy|cut|paste|mousedown)/.test(event.type);
+  } }),
 });
 
 // Insert pictures at the cursor. Labels follow the picture before it in the task, if it has one.

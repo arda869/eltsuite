@@ -15,6 +15,7 @@ import {
   setDoc,
   updateDoc,
   writeBatch,
+  type WriteBatch,
 } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { waitingFlag } from './needs';
@@ -95,7 +96,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 
 // Saving ---------------------------------------------------------------------
 
-export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }, opts?: { id?: string; starter?: boolean }) {
+export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }, opts?: { id?: string; starter?: boolean; /** Other tasks that move up to make room (placeFor). */ others?: Record<string, number> }) {
   if(hasUnresolvedActivities(init?.content)) throw new Error('The activity cards could not be loaded. Reopen the original task before copying it.');
   const file = !!fileLessonOf(classId);
   if(init && !file) init={...init,content:await rehomeActivityPictures(init.content,classId)};
@@ -117,6 +118,7 @@ export async function addTask(classId: string, itemId: string, order: number, ki
     batch.set(keyRef(classId, itemId, ref.id), key);
     batch.set(activityContentRef(classId, itemId, ref.id), { nodes: activities });
   }
+  for (const [id, to] of Object.entries(opts?.others ?? {})) batch.update(taskRef(classId, itemId, id), { order: to });
   await batch.commit();
   return ref.id;
 }
@@ -164,20 +166,28 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (split) rememberKey(classId, itemId, taskId, split.key, split.activities);
 }
 
-export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
-  updateDoc(taskRef(classId, itemId, taskId), patch);
+export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>): Promise<void> => {
+  const write = () => updateDoc(taskRef(classId, itemId, taskId), patch);
+  // A task's words are the editor's to show, not the list's.
+  return showFlags && !('content' in patch) ? showFlags(classId, itemId, taskId, patch, write) : write();
+};
+/** The open lesson shows a task's settings as soon as they are changed, wherever that was, and puts them back if they
+ *  can't be kept (LessonEditor). */
+type ShowFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Task>, write: () => Promise<void>) => Promise<void>;
+let showFlags: ShowFlags | null = null;
+export const flagsShownBy = (f: ShowFlags) => { showFlags = f; return () => { if (showFlags === f) showFlags = null; }; };
 
-export async function deleteTask(classId: string, itemId: string, taskId: string) {
+/** Everything a task has, in one write with whatever else goes with it: a task is never left with half of itself gone. */
+export function deleteTaskIn(batch: WriteBatch, classId: string, itemId: string, taskId: string) {
   keyCache.delete(cacheId(classId, itemId, taskId));
-  if (fileLessonOf(classId)) {
-    await deleteDoc(notesRef(classId, itemId, taskId)).catch(() => {});
-    await deleteDoc(taskRef(classId, itemId, taskId));
-    return;
-  }
-  await deleteDoc(activityContentRef(classId, itemId, taskId)).catch(() => {});
-  await deleteDoc(keyRef(classId, itemId, taskId)).catch(() => {});
-  await deleteDoc(doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId, 'private', 'body')).catch(() => {});
-  await deleteDoc(taskRef(classId, itemId, taskId));
+  if (fileLessonOf(classId)) batch.delete(notesRef(classId, itemId, taskId));
+  else for (const ref of [activityContentRef, keyRef, bodyRef]) batch.delete(ref(classId, itemId, taskId));
+  batch.delete(taskRef(classId, itemId, taskId));
+}
+export async function deleteTask(classId: string, itemId: string, taskId: string) {
+  const batch = writeBatch(db);
+  deleteTaskIn(batch, classId, itemId, taskId);
+  await batch.commit();
 }
 
 // The last answer key read or saved for each task in this tab, so a task opens at once in the editor.

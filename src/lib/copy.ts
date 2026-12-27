@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
-import { notesRef, tasksCol } from './tasks';
+import { notesRef, tasksCol, type Task } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
@@ -67,29 +67,38 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
   return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, titleSuffix, collab))[0];
 }
 
-// A copy of a task in its own lesson, with all its versions: `ids` is the task and then its versions. The copies are
-// added at the end; the lesson then puts them under the task. Gives the new ids, in the same order.
-export async function duplicateTask(classId: string, itemId: string, ids: string[]): Promise<string[]> {
-  const existing = await getDocs(tasksCol(classId, itemId));
-  let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const refs = ids.map(() => doc(tasksCol(classId, itemId)));
-  const renew = (v: unknown): unknown => typeof v === 'string' ? (ids.includes(v) ? refs[ids.indexOf(v)].id : v)
-    : Array.isArray(v) ? v.map(renew) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renew(x)])) : v;
+// A copy of a task in its own lesson, with all its versions. The lesson shows the copies from `copiesOf` at once, in
+// the place given, and `duplicateTask` makes them there from what is saved.
+type Copies = { ids: string[]; to: string[]; order: number };
+const FAMILY = ['family', 'variants', 'dist'];
+/** Links between the versions, for the copies: each id that was copied becomes its copy's. */
+const renewed = (v: unknown, c: Copies): unknown => typeof v === 'string' ? (c.ids.includes(v) ? c.to[c.ids.indexOf(v)] : v)
+  : Array.isArray(v) ? v.map((x) => renewed(x, c)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renewed(x, c)])) : v;
+const asCopy = (data: DocumentData, i: number, c: Copies): DocumentData => ({
+  ...copyOfTask(data), ...Object.fromEntries(FAMILY.filter((f) => data[f] !== undefined).map((f) => [f, renewed(data[f], c)])),
+  title: `${data.title ?? ''} (copy)`, anchor: c.to[i], order: c.order,
+});
+/** `fam`: the task, then its versions. */
+export function copiesOf(classId: string, itemId: string, fam: Task[], order: number): Copies & { tasks: Task[] } {
+  const c = { ids: fam.map((t) => t.id), to: fam.map(() => doc(tasksCol(classId, itemId)).id), order };
+  return { ...c, tasks: fam.map(({ id: _id, ...t }, i) => ({ id: c.to[i], ...asCopy(t, i, c) }) as Task) }; // eslint-disable-line @typescript-eslint/no-unused-vars
+}
+export async function duplicateTask(classId: string, itemId: string, copies: Copies, others: Record<string, number> = {}): Promise<void> {
+  const { ids, to } = copies, refs = to.map((id) => doc(tasksCol(classId, itemId), id));
   const batch = writeBatch(db);
   for (const [i, id] of ids.entries()) {
     const [t, n] = await Promise.all([getDoc(doc(tasksCol(classId, itemId), id)), getDoc(notesRef(classId, itemId, id)).catch(() => null)]);
     if (!t.exists()) throw new Error('missing');
-    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), data = copyOfTask(d0) as DocumentData;
+    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), data = asCopy(d0, i, copies);
     writeTaskParts(batch, classId, itemId, refs[i].id, { ...more, data: {
       ...data,
-      ...Object.fromEntries(['family', 'variants', 'dist'].filter((f) => data[f] !== undefined).map((f) => [f, renew(data[f])])),
       content: await rewriteCollab(data.content, 'copy'),
-      title: `${data.title ?? ''} (copy)`, anchor: refs[i].id, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     } }, n?.exists() ? n.data() : undefined);
   }
+  for (const [id, order] of Object.entries(others)) batch.update(doc(tasksCol(classId, itemId), id), { order });
   await batch.commit();
   for (const [i, id] of ids.entries()) await copyStage([classId, itemId, id], [classId, itemId, refs[i].id]).catch(() => {});
-  return refs.map((r) => r.id);
 }
 
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").
