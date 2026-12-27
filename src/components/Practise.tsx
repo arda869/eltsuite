@@ -2,7 +2,9 @@ import { NSelect } from './Select';
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, query, setDoc, where, collection } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { speak } from '../lib/media';
+import { usePrepare } from '../lib/aiVoice';
+import { entrySays } from '../lib/sayWhat';
+import { SayButton } from './SayButton';
 import type { Entry, EntryData, MyNote } from '../lib/notebook';
 import { mistakeName, removeMistake, reviewMistake, useMistakes, type Mistake } from '../lib/mistakes';
 
@@ -72,6 +74,8 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
   const [done, setDone] = useState(0);
   const translations = useMemo(() => Object.fromEntries(mine.filter((n) => n.kind === 'translation').map((n) => [n.entryId, n.translation])), [mine]);
   const card = dueCards[Math.min(i, dueCards.length - 1)];
+  // This card and the next few, so Listen plays at once.
+  usePrepare(dueCards.slice(i, i + 4).map((c) => entrySays(c.data)));
   useEffect(() => setFlip(false), [card?.id]);
   if (!all.length) return <p className="hint">Flashcards come from the words in the class notebook and your own notebook. Nothing to practise yet.</p>;
   const next = async (good: boolean) => {
@@ -113,12 +117,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
             </span>
           </button>
           <span className="fc-acts">
-            <button type="button" className="icon-btn fc-say" aria-label="Listen" onClick={() => speak(card.data.word ?? '')}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 9v6h4l5 4V5L8 9H4z" />
-                <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-              </svg>
-            </button>
+            <SayButton key={card.id} className="icon-btn fc-say" aria-label="Listen" icon={16} what={entrySays(card.data)} />
             <button type="button" className="btn" onClick={() => next(false)}>
               Again
             </button>

@@ -72,6 +72,8 @@ import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect
 import { useCorrections } from './writing/settings';
 import { useThesaurus } from './thesaurus/Thesaurus';
 import { useMailMerge } from './merge/MailMerge';
+import { partsToRead, ReadBar } from './ReadAloud';
+import { wakeVoice } from '../lib/aiVoice';
 import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
@@ -140,7 +142,7 @@ import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';
-import { changeCase, downloadText, isReading, readAloud, stepTextSize } from './wordFeatures';
+import { changeCase, downloadText, stepTextSize } from './wordFeatures';
 import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
 import { placeNow, relOf, underBar, writesIn } from './heldPlace';
 import { placeOf, takeUpAgain, type TabPlace } from './tabPlaces';
@@ -404,7 +406,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener(PIC_EVENT, f);
   }, []);
 
-  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [dictating, setDictating] = useState(false);
+  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [reading, setReading] = useState<string[] | null>(null), [dictating, setDictating] = useState(false);
   // What the comments’ lights need to know (commentPlaces.ts).
   const places = useRef<{ tab: string; threads: Record<string, Thread & { spot?: Spot }> | null }>({ tab: tabId, threads: null });
   places.current = { tab: tabId, threads: threadsIn.current ? threads : null };
@@ -861,7 +863,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (tab && tab !== tabId) openTab(tab);
   };
   const wordCountRow: DocumentMenuItem = { label: 'Word count', icon: 'wordCount', keys: ['how many words', 'characters', 'details', 'reading time'], run: () => setWcOpen(true) };
-  const readRow: DocumentMenuItem = { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } };
+  const readRow: DocumentMenuItem = { label: reading ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => {
+    if (reading) return setReading(null);
+    const parts = partsToRead(editor);
+    if (!parts.length) return void tell('Select some text, or put the cursor where reading should start.');
+    wakeVoice(); setReading(parts);
+  } };
   // While you only comment, Edit has what can be done without changing the text. While you only look there is no Edit:
   // the page is a clean copy, and the browser finds and copies its words.
   const watching: DocumentMenus = viewing ? [] : [{ label: 'Edit', items: [
@@ -1350,6 +1357,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{numberingCss('.cd')}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {correctionsOpen && <CorrectionsWindow uid={me.uid} teacher={!!profileTeacher} value={corrections.value} save={corrections.save} onClose={() => setCorrectionsOpen(false)} />}
+      {reading && !dictating && <ReadBar parts={reading} onClose={() => setReading(null)} />}
       {dictating && !viewing && <DictationBar editor={writingIn} onClose={() => { setDictating(false); writingIn.commands.focus(); }} />}
       {ownAi && editor && <OwnAiWindow
         title={title}

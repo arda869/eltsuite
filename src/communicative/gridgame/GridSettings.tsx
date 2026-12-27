@@ -1,8 +1,9 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { usePrepare, WRITING } from '../../lib/aiVoice';
+import { linesToSay } from '../../lib/sayAloud';
 import { NSelect } from '../../components/Select';
 import { Window } from '../../components/Window';
 import { MINI_LOOKS } from '../../minigames/model';
-import { MakeVoices } from '../MakeVoices';
 import type { ActivityConfig, ActivitySettings } from '../model';
 import { GRID, gridSpoken, gridWords, validateGrid } from './game';
 import { fitted, pointsOf, type Point } from './pictures';
@@ -50,10 +51,11 @@ export function GridSettings({ config: c, update, onExample }: { config: Activit
 
 /** On their own, learners play the computer: whether they can speak, and its voice. */
 export function GridComputer({ config: c, update }: { config: ActivityConfig; update: Update }) {
+  // What it says is fetched while the teacher sets the game up, so it is there when learners play.
+  usePrepare(validateGrid(c).length ? [] : linesToSay(c.settings.sounds, gridSpoken(c), 1), { wait: WRITING });
   return <div className="gf-computer" role="group" aria-label="On their own">
     <p className="gfq-head">On their own, learners play the computer</p>
     <label className="ca-switch"><input type="checkbox" checked={c.settings.speaking !== false} onChange={(e) => update({ speaking: e.target.checked })} />Learners can speak to it</label>
-    <MakeVoices sounds={c.settings.sounds} texts={gridSpoken(c)} count={1} ready={!validateGrid(c).length} onSounds={(sounds) => update({ sounds })} />
   </div>;
 }
 

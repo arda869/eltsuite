@@ -63,7 +63,7 @@ export const ABOUT: Record<string, string> = {
   'pq-odd': 'A row of words; learners pick the one that doesn’t belong, and can say why.',
   'pq-dictation': 'Learners press Listen (you set how many times), type the sentence, and see it marked word by word.',
   'pq-pairs': 'Minimal pairs: learners hear one word and pick it from similar-sounding options, like ship / sheep.',
-  ipa: 'A phonemic transcription with a chart to type it, British or American, and a listen button (computer voice or your recording).',
+  ipa: 'A phonemic transcription with a chart to type it, British or American, and a listen button (our AI voice or your recording).',
   stress: 'A word split into syllables with the stressed one marked.',
   'pq-crossword': 'A crossword built from your words and clues. Learners type the letters; one point per word.',
   'pq-wordsearch': 'A grid of letters. Learners read each clue and drag across the word.',

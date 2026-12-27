@@ -52,6 +52,8 @@ export type OfflinePackage = {
   training?: boolean;
   /** The picture each minigame in the lesson starts with, by game and look. */
   games: Record<string, string>;
+  /** What the AI voice says in it: where each sound stands in the file, by what is asked for (src/lib/aiVoice.ts). */
+  voices?: Record<string, string>;
   textScale?: number;
   displayTheme?: 'light' | 'dark';
   reading?: { font?: string; contrast?: boolean; focus?: boolean; letter?: number; line?: number };
@@ -73,6 +75,8 @@ export type GamePackage = {
   mini?: MiniGame;
   /** Or a game with cards or boards: the element of the lesson, played against the computer. */
   table?: JSONContent;
+  /** What the AI voice says in it, as in a lesson. */
+  voices?: Record<string, string>;
 };
 
 /** Pictures and recordings stand in the file on their own, once each, and the lesson points at them. */

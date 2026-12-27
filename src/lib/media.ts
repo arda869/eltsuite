@@ -52,22 +52,6 @@ export function audioUrl(classId: string, id: string) {
   return cache.get(k)!;
 }
 
-export function speak(text: string, accent: 'RP' | 'GA' = 'RP') {
-  try {
-    const synth = window.speechSynthesis;
-    const lang = accent === 'GA' ? 'en-US' : 'en-GB';
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.9;
-    const v = synth.getVoices().find((x) => x.lang === lang) ?? synth.getVoices().find((x) => x.lang.startsWith(lang.slice(0, 2)));
-    if (v) u.voice = v;
-    synth.cancel();
-    synth.speak(u);
-  } catch {
-    /* no speech in this browser */
-  }
-}
-
 export async function playAudio(classId: string, id: string) {
   const url = await audioUrl(classId, id);
   if (url) await new Audio(url).play().catch(() => {});

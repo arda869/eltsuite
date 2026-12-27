@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TalkButton } from '../../components/TalkButton';
 import { canHear } from '../../lib/hear';
-import { loadFrom, SayAloud } from '../../lib/sayAloud';
+import { usePrepare } from '../../lib/aiVoice';
+import { linesToSay, loadFrom, SayAloud } from '../../lib/sayAloud';
 import { isMiniLook } from '../../minigames/model';
 import type { Sound } from '../../minigames/sound';
 import { MiniStyle } from '../../minigames/together';
@@ -11,7 +12,7 @@ import { firstName, usePinned } from '../players';
 import type { ActivityAction, ActivityState } from '../state';
 import { useComputerTurn } from '../useComputerTurn';
 import { useRoom } from '../useRoom';
-import { across, againstComputer, GRID_WAIT, moverOf, sameWords, saidBy, sideOf, speakerOf, type SideId } from './game';
+import { across, againstComputer, GRID_WAIT, gridSpoken, moverOf, sameWords, saidBy, sideOf, speakerOf, type SideId } from './game';
 import type { GridPress } from './GridTable';
 import { slipText } from './hear';
 import { badDrawing, nextPoint, SECRET } from './secret';
@@ -53,6 +54,7 @@ export function GridStage(p: Props) {
   const robot = g ? (['a', 'b'] as const).find((id) => g.sides[id].computer) : undefined, voice = robot ? computerNumber(g!.sides[robot].who[0]) : 0;
   const text = useCallback((id: string) => { const [r, k] = cellAt(id); return sentenceAt(w, r, k); }, [w]);
   const speak = useCallback(async (lines: string[]) => { if (!aloud.current || !lines.length) return; const now = ++talking.current; setSaying(true); for (const x of lines) if (now === talking.current) await aloud.current?.say(x, voice); if (now === talking.current) setSaying(false); }, [voice]);
+  usePrepare(drive && robot ? linesToSay(c.settings.sounds, gridSpoken(c), 1) : [], { on: soundOn });
   /** What has just been said by the computer, or has to be heard by everyone. */
   const lines = useMemo((): string[] => {
     if (!g) return [];

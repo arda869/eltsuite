@@ -11,7 +11,6 @@ import { newId } from '../lib/tasks';
 import { Words } from './CardText';
 import { FlashCard, Value } from './FlashCard';
 import { cutDoc, findForm, findWords, gapOf, lineOf, listening, rolesOf, wordy } from './sides';
-import { useVoice } from './study';
 import { isDoc } from './text';
 
 // Editing the values on a card, and what every card holds, asks and looks like. The settings on the
@@ -214,8 +213,7 @@ export function GapPicker({ set, cfg, card }: { set: string; cfg: FlashConfig; c
 // and recordings are explained, with what this device can do for listening.
 export function Asks({ cfg, onChange, cards }: { cfg: FlashConfig; onChange: (c: FlashConfig) => void; cards: Card[] }) {
   const r = rolesOf(cfg);
-  const voice = useVoice();
-  const heard = listening(cfg, cards, voice);
+  const heard = listening(cfg, cards);
   const texts = cfg.fields.filter((f) => wordy(f));
   // Firestore keeps no undefined: a role set back to the default is left out.
   const setRole = (k: 'target' | 'meaning' | 'example', id: string) => {
@@ -251,7 +249,7 @@ export function Asks({ cfg, onChange, cards }: { cfg: FlashConfig; onChange: (c:
         <li>{r.example ? 'When the expression is the answer, learners see the example with a gap. Choose the words to hide on each card.' : 'With an example sentence, learners can see the expression in use and fill a gap.'}</li>
         <li>{ipa ? <><b>{ipa.name}</b> shows the IPA beside the expression. It’s never the answer to write.</> : 'Add a Phonemic script field to show IPA. It’s never the answer to write.'}</li>
         <li>{audio ? <><b>{audio.name}</b>: {heard.recorded === 1 ? '1 card has' : `${heard.recorded} cards have`} a recording. </> : 'No recording field. '}
-          {voice ? 'Cards without a recording are read by a voice on this device in Spell.' : <>This device has no English voice, so Spell uses recordings only{heard.on ? '' : <> and is off for this set</>}.</>}</li>
+          Cards without a recording are read by our AI voice.</li>
       </ul>
     </section>
   );

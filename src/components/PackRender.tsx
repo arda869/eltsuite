@@ -3,8 +3,11 @@ import { GapInput } from './GapInput';
 import { carry } from '../lib/touch';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, scorePack, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
-import { speak } from '../lib/media';
+import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, NO_SOUND, scorePack, unheard, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
+import { saidWhy, usePrepare } from '../lib/aiVoice';
+import { useSay } from '../lib/useSay';
+import { dictationSays, pairSays } from '../lib/sayWhat';
+import { SpeakerIcon } from './SayButton';
 import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
 import { useImageSrc } from '../editor/PackNode';
@@ -580,16 +583,12 @@ function Photo({ classId, src }: { classId: string; src: string }) {
 
 // ---- Question pack 2 ---------------------------------------------------------------------
 
-const SPEAKER = (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 9v6h4l5 4V5L8 9H4z" />
-    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-  </svg>
-);
+const SPEAKER = <SpeakerIcon size={16} />;
+const WAIT = <span className="say-wait" style={{ width: 16, height: 16 }} aria-hidden="true" />;
 
 // Dictation: hear the sentence (limited replays), type it, marked word by word.
 function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
-  const v = typeof value === 'string' ? value : '';
+  const v = typeof value === 'string' ? value : '', skipped = unheard(value);
   const key = 'dict-' + id;
   const [plays, setPlays] = useState(() => {
     try {
@@ -601,9 +600,15 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
   // In a downloaded lesson the class listens to this device, as often as the teacher likes.
   const here = !!useContext(OfflineAnswers), limit = Number(data.replays) || 2;
   const left = here || limit >= 99 ? Infinity : Math.max(0, limit - plays);
-  const play = () => {
+  const { now, failed, press, stop } = useSay({ tell: false });
+  usePrepare([dictationSays(data)], { on: !result });
+  const play = async () => {
+    if (now) return now === 'saying' && left === Infinity ? stop() : undefined;
     if (left <= 0 || result) return;
-    speak(data.say ?? '', data.accent === 'GA' ? 'GA' : 'RP');
+    const done = await press(dictationSays(data));
+    if (skipped && done !== 'failed') onChange?.('');
+    // Only a sentence that was heard uses up a play.
+    if (done === 'failed') return;
     setPlays((n) => {
       try {
         sessionStorage.setItem(key, String(n + 1));
@@ -618,12 +623,18 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
     <div className="pq-dict">
       <span className="pq-dict-head">
         {num(id)}
-        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} onClick={play}>
-          {SPEAKER} {plays === 0 ? 'Listen' : 'Listen again'}
+        <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} aria-busy={now === 'getting' || undefined} onClick={() => void play()}>
+          {now === 'getting' ? WAIT : SPEAKER} {failed && !now ? 'Try again' : now === 'getting' ? 'One moment…' : plays === 0 ? 'Listen' : 'Listen again'}
         </button>
         <span className="hint">{result ? '' : left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · {data.count ?? '?'} words</span>
       </span>
-      {!result ? (
+      {failed && !result && !now && (
+        <span className="pq-nosound" role="status">
+          {skipped ? 'You skipped this one. It won’t be marked. You can still try the sound again.' : failed}
+          {!skipped && !locked && !here && <button type="button" className="btn small-btn" onClick={() => onChange?.({ noSound: true })}>Skip this one</button>}
+        </span>
+      )}
+      {skipped && (result || !failed) ? <span className="hint pq-nosound">No sound, so this one isn’t marked.</span> : !result ? (
         <input className="gap-input pq-dict-input" value={v} disabled={locked} placeholder="Type what you hear" aria-label="Type what you hear" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange?.(e.target.value)} />
       ) : (
         <div className="pq-dict-result">
@@ -649,24 +660,38 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
 function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: Props) {
   const items: { say: string; options: string[] }[] = data.items ?? [];
   const v = arr(value, items.length);
+  const { now, press, stop } = useSay({ tell: false });
+  const [at, setAt] = useState(-1), [silent, setSilent] = useState<Record<number, string>>({});
+  usePrepare(items.map((it) => pairSays(data, it)), { on: !result });
+  const put = (i: number, to: number) => onChange?.(v.map((x, k) => (k === i ? to : x)));
+  const listen = async (i: number) => {
+    if (now && at === i) return stop();
+    setAt(i);
+    setSilent(({ [i]: _, ...rest }) => rest);
+    const done = await press(pairSays(data, items[i]));
+    if (done === 'failed') setSilent((s) => ({ ...s, [i]: saidWhy() }));
+    else if (v[i] === NO_SOUND && !locked) put(i, -1);
+  };
   return (
     <div className="pq-pairs">
       {items.map((it, i) => (
         <span key={i} className="pq-pair-row">
           {num(id, i)}
-          <button type="button" className="icon-btn pq-say" aria-label="Listen" disabled={locked} onClick={() => speak(it.say, data.accent === 'GA' ? 'GA' : 'RP')}>
-            {SPEAKER}
+          <button type="button" className="icon-btn pq-say" aria-label="Listen" aria-busy={(at === i && now === 'getting') || undefined} disabled={locked} onClick={() => void listen(i)}>
+            {at === i && now === 'getting' ? WAIT : SPEAKER}
           </button>
           {it.options.map((o, oi) => {
             const on = v[i] === oi;
             const st = !result ? (on ? ' on' : '') : on ? (result.k.map?.[i] === oi ? ' right' : ' wrong') : !hideAnswers && result.k.map?.[i] === oi ? ' missed' : '';
             return (
-              <button key={oi} type="button" className={'pq-odd-chip' + st} disabled={locked || !!result} aria-pressed={on} onClick={() => onChange?.(v.map((x, k) => (k === i ? (on ? -1 : oi) : x)))}>
+              <button key={oi} type="button" className={'pq-odd-chip' + st} disabled={locked || !!result} aria-pressed={on} onClick={() => put(i, on ? -1 : oi)}>
                 {o}
               </button>
             );
           })}
           {result && v[i] === result.k.map?.[i] && TICK}
+          {v[i] === NO_SOUND ? <span className="pq-nosound">{result ? 'No sound, so this one isn’t marked.' : 'You skipped this one. It won’t be marked.'}</span>
+            : silent[i] && !result && <span className="pq-nosound" role="status">{silent[i]}{!locked && v[i] < 0 && <button type="button" className="btn small-btn" onClick={() => put(i, NO_SOUND)}>Skip this one</button>}</span>}
         </span>
       ))}
     </div>
