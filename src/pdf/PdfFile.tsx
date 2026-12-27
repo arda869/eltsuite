@@ -63,6 +63,7 @@ import { ArrangeGrid, AddPages } from './screen/ArrangePages';
 import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
 import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
 import { HeaderLayer, HeaderPanel } from './screen/HeaderTool';
+import { KeepPages } from './keepPages';
 import { headerStamps, hasHeader } from './screen/header';
 import { edgesOf, useEdges } from './screen/edges';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
@@ -152,6 +153,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         Collaboration.configure({ document: session.doc }),
         CollaborationCursor.configure({ provider: session.provider, user: { name: me.name || 'Someone', color: colorOf(me.uid), uid: me.uid, build: BUILD } }),
         NewerGuard,
+        KeepPages,
       ],
       editable: canEdit,
       onBeforeCreate: ({ editor: e }) => drawSafely(e),
@@ -173,10 +175,13 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       if (frag.length > 0) {
         // A copy of a PDF still names the file it was copied from. It has pages of its own: use those,
         // so changing its words, or deleting the first file, touches only one of them.
+        // A file whose pages were once written over has none: they go back in their place.
         const node = editor.state.doc.firstChild, own = 'file:' + d.id, from = String(node?.attrs.src ?? '');
-        if (!canEdit || !from.startsWith('file:') || from === own || !(await filePdfInfo(d.id).catch(() => null))?.pages?.length || editor.isDestroyed) return;
+        if (!canEdit || (from && !from.startsWith('file:')) || from === own) return;
+        const pages = (await filePdfInfo(d.id).catch(() => null))?.pages;
+        if (!pages?.length || editor.isDestroyed) return;
         const now = editor.state.doc.firstChild;
-        if (now?.attrs.src === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own }).setMeta('addToHistory', false).setMeta('collab-ok', true));
+        if (now && String(now.attrs.src ?? '') === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own, ...(from ? {} : { pages, title: d.title }) }).setMeta('addToHistory', false).setMeta('collab-ok', true));
         return;
       }
       const info = await filePdfInfo(d.id).catch(() => null);

@@ -8467,6 +8467,12 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .gif-i { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); cursor: pointer; transition: opacity var(--t-show) var(--e-move); }
 .gif-i img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A GIF sent on its own: the bubble is as wide as the GIF, with the time on it. */
+/* A message of one emoji, or two or three: large, on the page itself, with the time under it. */
+:root .chat .bub .bub-box.is-emoji { padding: 4px 4px 20px; border: 0; background: none; box-shadow: none; }
+:root .chat .bub .is-emoji .bub-doc p::after { display: none !important; }
+:root .chat .bub .is-emoji .bub-doc :is(p, .para, .para p) { margin: 0; font-size: 40px !important; line-height: 1.25 !important; }
+:root .chat .bub .is-emoji.of-1 .bub-doc :is(p, .para, .para p) { font-size: 64px !important; }
+:root .chat .bub .is-emoji .bub-meta { right: 4px; bottom: 0; color: var(--muted); }
 :root .chat .bub .bub-box.is-gif { padding: 4px; }
 :root .chat .bub .is-gif .bub-doc p::after { display: none !important; }
 :root .chat .bub .is-gif .bub-doc :is(p, .para) { margin: 0; line-height: 0 !important; }

@@ -100,6 +100,7 @@ export function inField(e: Event): boolean {
 
 // Anywhere text is typed, including rich text: global keys like "?" leave it alone.
 export function typingIn(t: EventTarget | null): boolean {
+  if ((t as HTMLElement | null)?.dataset?.letters === 'free') return false; // a page whose cursor is in no box (pdf/keepPages.ts)
   const el = t as HTMLElement | null;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }

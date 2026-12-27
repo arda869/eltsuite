@@ -24,7 +24,7 @@ import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
-import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
+import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
@@ -2106,6 +2106,7 @@ const J = {
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
+  'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);
@@ -8592,6 +8593,15 @@ const J = {
     await s.p.goto(`${BASE}/messages`);
     await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
     await s.p.getByRole('option', { name: /Mia Chan/ }).click();
+    // Emoji, beside GIF: it goes where the cursor is, and the cursor stays in the message.
+    const line = s.p.locator('.chat-box .ProseMirror'), face = s.p.locator('.chat-in').getByRole('button', { name: 'Emoji', exact: true });
+    await line.click(); await s.p.keyboard.type('Well done ');
+    await face.click();
+    const faces = s.p.getByRole('dialog', { name: 'Emoji' }); await faces.waitFor();
+    await faces.getByRole('combobox', { name: 'Find an emoji' }).fill('thumbs up'); await faces.getByRole('option').first().waitFor(); await s.p.keyboard.press('Enter');
+    await faces.waitFor({ state: 'detached' }); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
+    if (!/^Well done \S+ Mia$/u.test(await line.evaluate(e => e.editor.getText()))) throw Error('The emoji did not go into the message: ' + await line.evaluate(e => e.editor.getText()));
+    await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Backspace');
     await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
     const picker = s.p.getByRole('dialog', { name: 'GIFs' });
     await picker.getByRole('button', { name: 'Happy cat' }).waitFor();
