@@ -19,12 +19,23 @@ function setAt(t: Record<string, unknown>, p: string, v: unknown) {
 export const getDatabase = () => ({});
 export const ref = (_db: unknown, path = '') => ({ path });
 async function beforeWrite(path: string) {
-  const faults = JSON.parse(sessionStorage.getItem('mockrtdb-faults') || '[]') as { path: string; count: number; code?: string }[];
+  const faults = JSON.parse(sessionStorage.getItem('mockrtdb-faults') || '[]') as { path: string; count: number; code?: string; delay?: number }[];
   const fault = faults.find(f => path.startsWith(f.path) && f.count > 0);
   if (!fault) return;
   fault.count--;
   sessionStorage.setItem('mockrtdb-faults', JSON.stringify(faults));
+  // A slow connection: as the real database does, the page sees its own write at once and hears later whether it was taken.
+  if (fault.delay) return { late: fault.delay, code: fault.code };
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
+}
+async function slowly(late: { late: number; code?: string } | undefined, paths: string[], write: (t: Record<string, unknown>) => void) {
+  const was = late?.code ? paths.map((p) => [p, getAt(tree(), p) ?? null] as const) : [];
+  mutate('mockrtdb', write);
+  if (!late) return;
+  await new Promise((r) => setTimeout(r, late.late));
+  if (!late.code) return;
+  mutate('mockrtdb', (t) => was.forEach(([p, v]) => setAt(t, p, v)));
+  throw Object.assign(new Error(late.code), { code: late.code });
 }
 export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => boolean }) => void) {
   let last = '';
@@ -41,11 +52,11 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
   return subscribe(fire);
 }
 export async function set(r: Ref, v: unknown) {
-  await beforeWrite(r.path);
-  mutate('mockrtdb', (t) => setAt(t, r.path, v));
+  await slowly(await beforeWrite(r.path), [r.path], (t) => setAt(t, r.path, v));
 }
 export async function update(r: Ref, v: Record<string, unknown>) {
-  mutate('mockrtdb', (t) => { for (const [k, x] of Object.entries(v)) setAt(t, r.path + '/' + k, x); });
+  const at = Object.keys(v).map((k) => r.path + '/' + k);
+  await slowly(await beforeWrite(at[0] ?? r.path), at, (t) => { for (const [k, x] of Object.entries(v)) setAt(t, r.path + '/' + k, x); });
 }
 export async function remove(r: Ref) {
   return set(r, null);

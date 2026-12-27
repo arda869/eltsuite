@@ -34,18 +34,20 @@ export function foldersAhead(list: string[], steps: Step[]): string[] {
 
 // How long a kept step still shows its own answer: the lists hear of the change a moment after it is kept.
 const SETTLE = 1500;
-export function useAhead() {
-  const [steps, setSteps] = useState<Step[]>([]);
+/** `S` is what a step holds: files and folders here, a lesson's tasks in taskAhead.ts. `rows` finds the rows of the list. */
+export function useAhead<S extends { id: number } = Step>(rows = '[data-sel]') {
+  const [steps, setSteps] = useState<S[]>([]);
   const last = useRef<Promise<unknown>>(Promise.resolve()), next = useRef(1);
   const drop = (id: number) => setSteps((l) => l.filter((s) => s.id !== id));
-  const run = useCallback((step: Omit<Step, 'id'>, work: () => Promise<unknown>): Promise<void> => {
+  // `now`: it is one write that reads nothing first, so it needn't wait for the ones before it.
+  const run = useCallback((step: Omit<S, 'id'>, work: () => Promise<unknown>, now = false): Promise<void> => {
     const id = next.current++;
-    rowsWillMove('[data-sel]');
-    setSteps((l) => [...l, { ...step, id }]);
-    const kept = last.current.then(work);
-    last.current = kept.catch(() => {});
+    rowsWillMove(rows);
+    setSteps((l) => [...l, { ...step, id } as S]);
+    const kept = now ? work() : last.current.then(work);
+    last.current = Promise.allSettled([last.current, kept]);
     return kept.then(() => void window.setTimeout(() => drop(id), SETTLE), (e) => { drop(id); throw e; });
-  }, []);
+  }, [rows]);
   const waiting = steps.length > 0;
   useEffect(() => {
     if (!waiting) return;

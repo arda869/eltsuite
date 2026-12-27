@@ -31,7 +31,7 @@ export function RowUndo({ editor: task, task: whole }: { editor: Editor | null; 
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || e.defaultPrevented) return;
       // A plain box, such as a task's name, undoes its own typing.
       if ((e.target as HTMLElement | null)?.closest('input, textarea, [role="dialog"]')) return;
-      e.preventDefault(); e.stopPropagation(); void back.back();
+      e.preventDefault(); e.stopPropagation(); void back.back().catch(() => {}); // its notice says it couldn't
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -52,7 +52,7 @@ export function RowUndo({ editor: task, task: whole }: { editor: Editor | null; 
     return () => window.removeEventListener('keydown', key);
   }, []);
   return <span className="row-undo" role="group" aria-label="Undo and redo">
-    <ToolButton label={back ? back.label : 'Undo'} tip={back ? back.label : commandTip('undo')} disabled={!back && !can('undo')} onClick={() => (back ? void back.back() : run('undo'))}><Glyph icon="undo" /></ToolButton>
+    <ToolButton label={back ? back.label : 'Undo'} tip={back ? back.label : commandTip('undo')} disabled={!back && !can('undo')} onClick={() => (back ? void back.back().catch(() => {}) : run('undo'))}><Glyph icon="undo" /></ToolButton>
     <ToolButton label="Redo" tip={commandTip('redo')} disabled={!can('redo')} onClick={() => run('redo')}><Glyph icon="redo" /></ToolButton>
     <span className="tool-sep" aria-hidden="true" />
   </span>;

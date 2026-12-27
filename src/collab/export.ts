@@ -1,3 +1,4 @@
+import { tell } from '../lib/ask';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
@@ -309,8 +310,19 @@ const appStyles = () =>
 export async function printDoc(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, liveRoot?: Element | null) {
   // Open synchronously so browser popup blocking does not consume the user's click.
   const w = window.open('', '_blank');
-  if (!w) return;
-  await writePages(w, json, title, o, liveRoot);
+  if (!w) return void tell('Your browser stopped the page to print from opening. Allow pop-ups for ELT Suite, then print again.');
+  // A long document takes a while to lay out: the new page says so instead of staying empty.
+  if (w.document.body) {
+    w.document.title = 'Getting it ready to print…';
+    w.document.body.innerHTML = '<p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting it ready to print…</p>';
+  }
+  // The words are on the page before the work starts.
+  await new Promise((r) => setTimeout(r, 30));
+  try { await writePages(w, json, title, o, liveRoot); } catch (e) {
+    console.error(e);
+    w.close();
+    return void tell('We couldn’t get it ready to print just now. Try again. Your document is still here.');
+  }
   if (!w.closed && w.document?.documentElement?.id === 'laid') w.setTimeout(() => w.print(), 50);
 }
 // Writes the document into a window as it prints, its pages laid out when they have to be.

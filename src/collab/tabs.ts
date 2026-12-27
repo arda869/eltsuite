@@ -99,15 +99,21 @@ export function duplicateTab(doc: Y.Doc, id: string): string {
   return copy;
 }
 
-// Removing a tab removes its text too. The last tab can't be removed.
-export function removeTab(doc: Y.Doc, id: string) {
+// Removing a tab removes its text too. The last tab can't be removed. What comes back brings the tab back where it was,
+// with its text, for everyone; it says whether it could.
+export function removeTab(doc: Y.Doc, id: string): () => boolean {
   const tabs = readTabs(doc);
-  if (tabs.length < 2) return;
+  if (tabs.length < 2) return () => false;
+  const f = doc.getXmlFragment(fieldOf(id)), mine = {};
+  const undo = new Y.UndoManager([listOf(doc), f], { trackedOrigins: new Set([mine]) });
   doc.transact(() => {
     edit(doc, (a) => drop(a, id));
-    const f = doc.getXmlFragment(fieldOf(id));
     f.delete(0, f.length);
-  });
+  }, mine);
+  return () => {
+    undo.undo();
+    return readTabs(doc).some((t) => t.id === id);
+  };
 }
 
 // Every tab's fragment, in order: for exports, word counts and contributions.

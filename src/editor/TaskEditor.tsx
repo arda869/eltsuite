@@ -1,6 +1,5 @@
 import { AddIcon } from './AddIcon';
 import { Toast } from '../components/Window';
-import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS, CUE_PAIR_INSERT } from '../communicative/ActivityEditor';
@@ -18,10 +17,10 @@ import type { SuiteScriptTypes } from '../lib/suiteScript';
 import { isOldScript, readOldScript } from '../lib/oldScript';
 import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
 import { OwnAiWindow } from './OwnAiWindow';
-import { imageToData } from '../lib/flash';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
-import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Selection } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
 import { keyHint } from '../lib/keys';
@@ -89,8 +88,7 @@ import OrderedList from '@tiptap/extension-ordered-list';
 import ListItem from '@tiptap/extension-list-item';
 import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
 import { EditorContextMenu } from './ContextMenu';
-import { Picture, PictureDialog, insertPictures } from './Picture';
-import { uploadActivityPicture, uploadPicture } from './PackNode';
+import { Picture, PictureDialog, addPictureFiles } from './Picture';
 import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys, greyWords, HeadingSigns } from './formatKeys';
@@ -781,6 +779,27 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
+// What is copied is what was chosen: words from a table cell, a box or a picture's description, without the table, box or
+// picture around them. Its first and last lines stay open, so words go into a sentence rather than onto lines of their own.
+function copied(sel: Selection): Slice {
+  if (!(sel instanceof TextSelection)) return new Slice(sel.content().content, 0, 0);
+  const { $from, $to } = sel, doc = $from.doc;
+  let d = $from.sharedDepth($to.pos);
+  // As far out as it has to go to stand in a task by itself: rows need their table, list items their list.
+  let content = Fragment.empty;
+  for (; ; d--) {
+    content = $from.node(d).slice($from.pos - $from.start(d), $to.pos - $from.start(d)).content;
+    if ($from.node(d).inlineContent) {
+      const line = Fragment.from($from.node(d).copy(content));
+      content = doc.type.contentMatch.matchFragment(line) ? line : Fragment.from(doc.type.schema.nodes.paragraph.create(null, content));
+      break;
+    }
+    if (!d || doc.type.contentMatch.matchFragment(content)) break;
+  }
+  const line = (n: PMNode | null) => (n?.isTextblock && !n.type.spec.isolating ? 1 : 0);
+  return new Slice(content, line(content.firstChild), line(content.lastChild));
+}
+
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
@@ -932,11 +951,12 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         copy: (view, e) => copyOut(view, e as ClipboardEvent, false),
         cut: (view, e) => copyOut(view, e as ClipboardEvent, true),
       },
-      handleDrop: (_view, e) => {
+      handleDrop: (view, e) => {
         const files = Array.from((e as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (!files.length || !classRef.current) return false;
         e.preventDefault();
-        pastePictures(files);
+        // Where they are let go, not where the cursor was.
+        pastePictures(files, view.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos);
         return true;
       },
     },
@@ -949,14 +969,14 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   function copyOut(view: EditorView, e: ClipboardEvent, cut: boolean) {
     const sel = view.state.selection;
     if (sel.empty || !e.clipboardData) return false;
-    const slice = sel.content();
+    const slice = copied(sel);
     const ed = editorRef.current;
     if (!ed) return false;
     const html = getHTMLFromFragment(slice.content, ed.schema);
     const json = (slice.content.toJSON() ?? []) as JSONContent[];
     // Elements are written so that they paste back; words alone are copied as they always were.
     const text = teacherRef.current && hasElement(json) ? asText(json, classRef.current) : slice.content.textBetween(0, slice.content.size, '\n', ' ');
-    e.clipboardData.setData('text/html', clipHtml({ v: 1, space: classRef.current, content: json }, html, text));
+    e.clipboardData.setData('text/html', clipHtml({ v: 1, space: classRef.current, content: json, open: [slice.openStart, slice.openEnd] }, html, text));
     e.clipboardData.setData('text/plain', text);
     e.preventDefault();
     if (cut) view.dispatch(view.state.tr.deleteSelection());
@@ -976,27 +996,10 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         return;
       }
     }
-    ed.chain().focus().insertContent(content.map(freshIds)).run();
+    if (!clip.open || !(clip.open[0] || clip.open[1])) return void ed.chain().focus().insertContent(content.map(freshIds)).run();
+    ed.chain().focus().command(({ tr, state }) => { tr.replaceSelection(new Slice(Fragment.fromJSON(state.schema, content.map(freshIds)), ...clip.open!)).scrollIntoView(); return true; }).run();
   }
-  async function pastePictures(files: File[]) {
-    const ed = editorRef.current;
-    if (!ed) return;
-    try {
-      const srcs: string[] = [];
-      const uid = auth.currentUser?.uid;
-      // Outside a class (notes, documents) the picture sits in the page; a copy goes into My files.
-      for (const f of files) {
-        if (classRef.current) srcs.push(insideCommunicativeActivity(ed)?await uploadActivityPicture(classRef.current,f):await uploadPicture(classRef.current,f));
-        else {
-          srcs.push(await imageToData(f, 1100));
-          if (uid) void uploadPicture('user:' + uid, f).catch(() => {});
-        }
-      }
-      insertPictures(ed, srcs);
-    } catch {
-      void tell('We couldn’t upload the picture. Try a smaller one.');
-    }
-  }
+  const pastePictures = (files: File[], at?: number) => { if (editorRef.current) addPictureFiles(editorRef.current, classRef.current, files, { at }); };
   async function copyText() {
     const ed = editorRef.current;
     if (!ed) return;
@@ -1131,22 +1134,24 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       // Closed: a tool that only partly fits is hidden, so the row ends cleanly at the arrow.
       if (!toolsOpen) over.forEach((k) => (k.style.visibility = 'hidden'));
     };
-    check();
+    // It measures first when the page has been laid out, and again whenever the row changes size.
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
   }, [compact, editor, toolsOpen]);
-  // One Tab stop for the whole toolbar: the tool used last, or the first.
+  // One Tab stop for the whole toolbar: the tool used last, or the first. It has to measure the tools, so it waits until
+  // the page is still: a task opens, and words appear, before it.
   useEffect(() => {
-    const bar = tbRef.current;
-    if (!bar) return;
-    const tools = toolbarTools(bar);
-    if (!tools.length) return;
-    const keep = tools.find((b) => b.tabIndex === 0 && b === document.activeElement) ?? tools.find((b) => b.dataset.tbStop === '1') ?? tools[0];
-    tools.forEach((b) => {
-      b.tabIndex = b === keep ? 0 : -1;
-      b.dataset.tbStop = b === keep ? '1' : '';
-    });
+    const t = window.setTimeout(() => {
+      const bar = tbRef.current;
+      const tools = bar ? toolbarTools(bar) : [];
+      const keep = tools.find((b) => b.tabIndex === 0 && b === document.activeElement) ?? tools.find((b) => b.dataset.tbStop === '1') ?? tools[0];
+      tools.forEach((b) => {
+        b.tabIndex = b === keep ? 0 : -1;
+        b.dataset.tbStop = b === keep ? '1' : '';
+      });
+    }, 150);
+    return () => window.clearTimeout(t);
   });
   if (!editor) return null;
   // In a lesson the bar is the lesson's one row of tools. While an element's own text or the

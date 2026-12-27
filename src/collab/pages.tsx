@@ -2,6 +2,8 @@ import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type * as Y from 'yjs';
+import type { Transaction } from '@tiptap/pm/state';
+import { ySyncPluginKey } from 'y-prosemirror';
 import { useDismiss } from '../lib/useDismiss';
 
 // A Collab document opens pageless, or can use one long pageless canvas,
@@ -220,15 +222,39 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     shell.addEventListener('scroll', pan, { passive: true });
     return () => { shell.scrollLeft = 0; shell.classList.remove('is-wide'); shell.style.removeProperty('--pan'); shell.removeEventListener('scroll', pan); };
   }, [wide]);
-  // When the room beside the page changes and the page with it, the lines being read stay where they are.
+  // What the page stays with while it is laid out again: a block, and how far down the window a point of it is.
+  // Laying out takes a few rounds, so it holds for a moment, or until the teacher does something.
+  const steady = useRef<{ el: HTMLElement; at: number; part: number } | null>(null), holds = useRef(0);
+  useEffect(() => {
+    const stop = () => { steady.current = null; }, by = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
+    by.forEach((n) => window.addEventListener(n, stop, { capture: true, passive: true }));
+    return () => { window.clearTimeout(holds.current); by.forEach((n) => window.removeEventListener(n, stop, true)); };
+  }, []);
+  const steadyOn = (writing: boolean) => {
+    const box = ref.current; if (!box) return;
+    window.clearTimeout(holds.current); holds.current = window.setTimeout(() => { steady.current = null; }, 700);
+    if (steady.current?.el.isConnected) return;
+    const top = (parseFloat(getComputedStyle(box).getPropertyValue('--cd-bar-bottom')) || 0) + 40, roots = rootsOf(box);
+    if (writing && editor && !editor.isDestroyed && editor.view.hasFocus()) {
+      const at = editor.view.domAtPos(editor.state.selection.head).node, mine = roots.find((b) => b.contains(at)), r = mine?.getBoundingClientRect();
+      if (mine && r && r.bottom > top - 40 && r.top < window.innerHeight) return void (steady.current = { el: mine, at: r.top, part: 0 });
+    }
+    const el = roots.find((b) => b.getBoundingClientRect().bottom > top), r = el?.getBoundingClientRect();
+    // At the very top of the document there is nothing above to make room for.
+    if (el && r && scrollerOf(box).scrollTop > 0) steady.current = r.top > top ? { el, at: r.top, part: 0 } : { el, at: top, part: (top - r.top) / r.height };
+  };
+  // The page gets larger or smaller (its zoom, or the room beside it): the lines being read stay where they are.
   const scaled = useRef(zoom);
-  useLayoutEffect(() => {
-    const was = scaled.current, el = paperRef.current;
-    scaled.current = zoom;
-    if (!el || !paged || was === zoom) return;
-    const y = parseFloat(getComputedStyle(el).getPropertyValue('--cd-bar-bottom')) + 40 - el.getBoundingClientRect().top;
-    if (y > 0) scrollerOf(el).scrollTop += y * (zoom / was - 1);
-  }, [zoom, paged]);
+  if (paged && scaled.current !== zoom) steadyOn(false); // the page still has its old size here
+  useLayoutEffect(() => { scaled.current = zoom; }, [zoom]);
+  // Somebody else writes further up: the line being written stays where it is, also when it goes on to the next page.
+  const steadyRef = useRef(steadyOn); steadyRef.current = steadyOn;
+  useEffect(() => {
+    if (!editor || !paged) return;
+    const before = ({ transaction: tr }: { transaction: Transaction }) => { if (tr.docChanged && tr.getMeta(ySyncPluginKey)?.isChangeOrigin && !tr.getMeta(ySyncPluginKey)?.isUndoRedoOperation) steadyRef.current(true); };
+    editor.on('beforeTransaction', before);
+    return () => { editor.off('beforeTransaction', before); };
+  }, [editor, paged]);
   // Reserve the top and bottom margins between sheets in document coordinates.
   // Zoom only scales this layout; it must never change the number of sheets.
   useLayoutEffect(() => {
@@ -291,7 +317,8 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         // The same page breaks as Print and the downloads (pagination.ts): keep with next, keep
         // lines together, widow and orphan control, page break before, and table headings that
         // repeat on each page.
-        const paperY=(r:DOMRect)=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale});
+        // Read afresh each time: the browser can scroll the page a little while it is laid out.
+        const paperY=(r:DOMRect)=>{const now=paper.getBoundingClientRect().top;return{top:(r.top-now)/scale,bottom:(r.bottom-now)/scale};};
         const flowed=pagesOf(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};}),{map,cuts}=flowed;
         runs=flowed.runs;
         const paperLeft=paper.getBoundingClientRect().left;
@@ -313,10 +340,10 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
       const count=Math.max(1,Math.ceil((m+el.offsetHeight+box(runs.length-1,idsOf(runs.length-1)).bottom+pageGap-1)/stride));
       // A block too tall for its page (a form, an activity) runs through the margins: a click there is for the block.
-      const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>b.getBoundingClientRect()).map(r=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale}));
+      const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>{const r=b.getBoundingClientRect(),now=paper.getBoundingClientRect().top;return{top:(r.top-now)/scale,bottom:(r.bottom-now)/scale};});
       const over=(from:number,to:number)=>tall.some(b=>b.top<to-2&&b.bottom>from+2);
       const list=Array.from({length:count},(_,i):PageRun=>{const run=runs[i]??runs[runs.length-1],b=box(i,run.ids),y=i*stride,header=over(y,y+b.top),footer=over(y+s.h-b.bottom,y+s.h);return header||footer?{...run,under:{header,footer}}:run;});
-      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(scroller.scrollTop!==was)scroller.scrollTop=was;if(placer.on)settle(ro,mo);measuring=false;window.dispatchEvent(new CustomEvent(PAGED));
+      if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(scroller.scrollTop!==was)scroller.scrollTop=was;const keep=steady.current;if(keep?.el.isConnected){const r=keep.el.getBoundingClientRect(),off=Math.round(r.top+r.height*keep.part-keep.at);if(off)scroller.scrollTop+=off;}if(placer.on)settle(ro,mo);measuring=false;window.dispatchEvent(new CustomEvent(PAGED));
     };
     const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
     const ro=new ResizeObserver(schedule),mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});
