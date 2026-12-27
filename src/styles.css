@@ -5259,7 +5259,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ctx-letters .ctx-l { flex: 1; }
 .ctx-letter { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); color: var(--ink); font: 600 12px var(--sans); }
 /* Held on a touch screen for its menu: no link preview and no chosen words in its place. */
-@media (pointer: coarse) { [data-hold], [data-hold] a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+@media (pointer: coarse) { [data-hold], [data-menu-row], :is([data-hold], [data-menu-row]) a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .ctx-item .ui-chevron { flex: none; margin-left: auto; color: var(--soft); }
 .ctx-ic { width: 18px; display: grid; place-items: center; color: var(--muted); flex: none; }
 .ctx-item.danger .ctx-ic { color: var(--ink); }

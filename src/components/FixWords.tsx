@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useBackCloses } from '../lib/backStep';
+import { usePullDown } from '../lib/pullDown';
 import { lineAt, wordsBox } from './FixSpot';
 import { showDone } from './UndoToast';
 import './fix-words.css';
@@ -64,6 +65,7 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
     return () => { window.clearTimeout(t); vv?.removeEventListener('resize', late); window.removeEventListener('resize', late); };
   }, [at]);
   useBackCloses(true, onClose);
+  usePullDown(box, onClose);
   const key = (e: KeyboardEvent) => {
     e.stopPropagation();
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }

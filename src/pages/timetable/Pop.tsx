@@ -1,5 +1,6 @@
 import { Window } from '../../components/Window';
 import { useBackCloses } from '../../lib/backStep';
+import { usePullDown } from '../../lib/pullDown';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -53,6 +54,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
   const close = useRef(onClose);
   close.current = onClose;
   useBackCloses(true, onClose);
+  usePullDown(ref, onClose);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -99,7 +101,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
   }, []);
   return createPortal(
     <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={'ttb-pop ' + className + (pos ? ' in' : '')} style={{ width, left: (pos?.left ?? -9999) + mv.off.x, top: (pos?.top ?? 0) + mv.off.y }}>
-      <span className="ttb-grip" onPointerDown={mv.onPointerDown} aria-hidden="true" title="Drag to move" />
+      <span className="ttb-grip" data-swiped="" onPointerDown={mv.onPointerDown} aria-hidden="true" title="Drag to move" />
       {children}
     </div>,
     document.body,

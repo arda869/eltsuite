@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-// Touch: holding a finger on something marked data-hold opens its right-click menu (a file, data-sel, is chosen instead). Most phones and tablets send
+// Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (a file, data-sel, is chosen instead). Most phones and tablets send
 // that themselves; where the browser doesn't (an iPhone, an iPad) it is sent here. Lifting the finger then opens nothing.
 const HOLD = 520, TAP = ['mousedown', 'mouseup', 'click'] as const;
 export function useLongPress() {
@@ -13,7 +13,7 @@ export function useLongPress() {
       stop();
       sent = 0;
       const t = e.target as HTMLElement | null, one = e.touches[0];
-      if (e.touches.length !== 1 || !t?.closest?.('[data-hold], [data-sel]')?.hasAttribute('data-hold') || t.closest('input, textarea, [contenteditable="true"]')) return;
+      if (e.touches.length !== 1 || !t?.closest?.('[data-hold], [data-menu-row], [data-sel]')?.matches('[data-hold], [data-menu-row]') || t.closest('input, textarea, [contenteditable="true"]')) return;
       x = one.clientX;
       y = one.clientY;
       timer = window.setTimeout(() => {

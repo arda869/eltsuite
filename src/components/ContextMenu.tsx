@@ -1,3 +1,5 @@
+import { usePullDown } from '../lib/pullDown';
+import { byTouch } from '../lib/touch';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -96,6 +98,7 @@ export function MenuHost() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
   useEffect(() => {
     const done = open?.onClose;
@@ -125,7 +128,8 @@ export function MenuHost() {
           { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
-      if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
+      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)
