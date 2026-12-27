@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react';
+import { clearJobs, jobsTitle, running, useJobs, type Job } from '../lib/fileJobs';
+import { Chevron } from './Chevron';
+import { UiIcon } from './UiIcon';
+import './file-jobs.css';
+
+// Uploads and downloads, at the bottom right of every page: each file with how far it is, Cancel while it can be
+// stopped, and why it failed with Try again. It goes by itself a few seconds after everything worked.
+const SAYS: Record<Job['state'], (j: Job) => string> = {
+  waiting: () => 'Waiting',
+  going: (j) => j.says ?? (j.part ? `${Math.round(j.part * 100)}%` : j.way === 'up' ? 'Uploading…' : 'Getting it ready…'),
+  done: (j) => (j.way === 'up' ? 'Added' : 'Downloaded'),
+  failed: (j) => j.why ?? '',
+  stopped: () => 'Cancelled',
+};
+function Mark({ j }: { j: Job }) {
+  if (j.state === 'done') return <span className="fj-mark ok"><UiIcon name="check" size={14} /></span>;
+  if (j.state === 'failed') return <span className="fj-mark bad" aria-hidden="true">!</span>;
+  if (j.state !== 'going') return <span className="fj-mark" />;
+  const len = 2 * Math.PI * 8;
+  return (
+    <svg className={'fj-ring' + (j.part ? '' : ' loose')} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="8" /><circle className="on" cx="10" cy="10" r="8" strokeDasharray={len} strokeDashoffset={len * (1 - (j.part || 0.25))} />
+    </svg>
+  );
+}
+export function FileJobs() {
+  const jobs = useJobs(), [small, setSmall] = useState(false), [near, setNear] = useState(false);
+  const busy = jobs.some(running), bad = jobs.some((j) => j.state === 'failed');
+  useEffect(() => { if (bad) setSmall(false); }, [bad]);
+  useEffect(() => {
+    if (!jobs.length || busy || bad || near) return;
+    const t = window.setTimeout(clearJobs, 6000);
+    return () => window.clearTimeout(t);
+  }, [jobs, busy, bad, near]);
+  if (!jobs.length) return null;
+  const title = jobsTitle(jobs);
+  return (
+    <section className="fj" aria-label="Uploads and downloads" onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onFocus={() => setNear(true)} onBlur={() => setNear(false)}>
+      <header>
+        <b role="status">{title}</b>
+        <button type="button" className="fj-btn" aria-label={small ? 'Show the files' : 'Hide the files'} aria-expanded={!small} onClick={() => setSmall(!small)}><Chevron size={16} open={small} /></button>
+        {!busy && <button type="button" className="fj-btn" aria-label="Close" onClick={() => (clearJobs(), setNear(false))}><UiIcon name="close" size={14} /></button>}
+      </header>
+      {!small && (
+        <ul>
+          {jobs.map((j) => (
+            <li key={j.id} data-state={j.state}>
+              <Mark j={j} />
+              <span className="fj-w"><b title={j.name}>{j.name}</b><small role={j.state === 'failed' ? 'alert' : undefined}>{SAYS[j.state](j)}</small></span>
+              {j.state === 'failed' && j.again && <button type="button" className="fj-act" onClick={j.again} aria-label={`Try ${j.name} again`}>Try again</button>}
+              {running(j) && j.stop && <button type="button" className="fj-act" onClick={j.stop} aria-label={`Cancel ${j.name}`}>Cancel</button>}
+              {j.state === 'done' && j.open && <button type="button" className="fj-act" onClick={j.open} aria-label={`Open ${j.name}`}>Open</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

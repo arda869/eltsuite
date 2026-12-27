@@ -103,10 +103,10 @@ html:root[data-theme='dark'] .wn-foot .btn.primary:not(:disabled):hover { backgr
 html:root[data-theme='dark'] .wn-foot .btn.primary.danger-btn, html:root[data-theme='dark'] .wn-foot .btn.primary.danger-btn:not(:disabled):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
 /* What opens over a window (a list from a select, a confirmation) sits above it. */
-html:root body:has(.wn-back) :is(.sel-list, .ctx-scrim, .ctx-menu, .block-menu, .slash.slash-float, .fs-colmenu, .cd-person, .sel-note, .drag-card, .sx-sfxpop, .adm-icons, .hq-icons, .toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .conn-banner, .ring) { z-index: 1470; }
+html:root body:has(.wn-back) :is(.sel-list, .ctx-scrim, .ctx-menu, .block-menu, .slash.slash-float, .fs-colmenu, .cd-person, .sel-note, .drag-card, .sx-sfxpop, .adm-icons, .hq-icons, .toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .fj, .conn-banner, .ring) { z-index: 1470; }
 /* A message that comes up while a window is open goes beside the window, never over it
    (components/windowPlace.ts finds the room). */
-html[data-messages] :is(.toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .undo-toast-wrap, .spelling-toast, .wn-toast-wrap) { left: var(--msg-l); right: var(--msg-r); top: var(--msg-t); bottom: var(--msg-b); z-index: 1470; box-sizing: border-box; width: auto; min-width: 0; max-width: var(--msg-w); margin: 0; transform: none; animation: none; }
+html[data-messages] :is(.toasts, .ma-toast, .hq-toast, .ttb-toast, .busy-toast, .fj, .undo-toast-wrap, .spelling-toast, .wn-toast-wrap) { left: var(--msg-l); right: var(--msg-r); top: var(--msg-t); bottom: var(--msg-b); z-index: 1470; box-sizing: border-box; width: auto; min-width: 0; max-width: var(--msg-w); margin: 0; transform: none; animation: none; }
 html[data-messages] .undo-toast { max-width: 100%; }
 html[data-messages] .wn-toast { white-space: normal; }
 html:root .wn:focus, html:root .wn:focus-visible { outline: none; }

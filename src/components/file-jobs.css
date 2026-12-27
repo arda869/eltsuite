@@ -1,0 +1,30 @@
+.fj { position: fixed; right: 24px; bottom: 24px; z-index: 95; width: 344px; max-width: calc(100vw - 32px); box-sizing: border-box; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px rgba(38, 36, 32, .18); overflow: hidden; animation: fj-in .18s ease-out; }
+.fj header { display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px 0 16px; background: color-mix(in srgb, #2f6f9f 9%, var(--paper)); }
+.fj header b { flex: 1; min-width: 0; font: 600 14px var(--sans); }
+.fj-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.fj-btn:hover, .fj-act:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.fj ul { list-style: none; margin: 0; padding: 4px 0; max-height: min(296px, 44vh); overflow-y: auto; }
+.fj li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 8px 4px 16px; box-sizing: border-box; }
+.fj-w { flex: 1; min-width: 0; display: grid; gap: 1px; font-family: var(--sans); }
+.fj-w b { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fj-w small { font-size: 12.5px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fj li[data-state='failed'] small { color: var(--wrong); }
+.fj li[data-state='waiting'] b, .fj li[data-state='stopped'] b { color: var(--muted); }
+.fj-act { height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: #2f6f9f; font: 600 13px var(--sans); cursor: pointer; white-space: nowrap; }
+.fj-mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--hair); }
+.fj-mark.ok { border: 0; background: #2e7d54; color: #fff; }
+.fj-mark.bad { border: 0; background: var(--wrong); color: #fff; font: 800 13px var(--sans); }
+.fj-ring { flex: none; transform: rotate(-90deg); fill: none; stroke: var(--hair); stroke-width: 2.5; }
+.fj-ring .on { stroke: #2f6f9f; stroke-linecap: round; transition: stroke-dashoffset .2s ease-out; }
+.fj-ring.loose { animation: fj-turn 1s linear infinite; }
+:root[data-theme='dark'] .fj-act { color: #9cc7e6; }
+:root[data-theme='dark'] .fj-ring .on { stroke: #7fb4da; }
+@media (max-width: 640px) { .fj { left: 16px; right: 16px; bottom: 88px; width: auto; } .fj-btn, .fj-act { min-height: 40px; min-width: 40px; } }
+@media (prefers-reduced-motion: reduce) { .fj, .fj-ring.loose { animation: none; } .fj-ring .on { transition: none; } }
+@keyframes fj-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes fj-turn { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+
+/* What follows the pointer while files are dragged: the first one's name, and how many. */
+.drag-files { position: fixed; left: -999px; top: 0; display: flex; align-items: center; gap: 8px; max-width: 260px; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid #2f6f9f; border-radius: 10px; background: #fff; color: #262420; font: 600 13.5px var(--sans); }
+.drag-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drag-files i { flex: none; min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: #2f6f9f; color: #fff; font: 700 12px/20px var(--sans); text-align: center; }

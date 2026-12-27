@@ -30,7 +30,7 @@ try {
     b.onResolve({ filter: /^\.\/firebase$/ }, () => ({ path: 'test-session', namespace: 'test-session' }));
     b.onLoad({ filter: /.*/, namespace: 'test-session' }, () => ({ contents: 'export const db = globalThis.fileTestDb; export const auth = {currentUser: {uid: globalThis.fileTestUid}};', loader: 'js' }));
   } }] });
-  const { writeNamedFile } = await import('./.file-names-built.mjs');
+  const { placeNamedFiles, writeNamedFile } = await import('./.file-names-built.mjs');
   const scope = { owner: 'teacher' };
   const create = async (id) => writeNamedFile(doc(teacher, 'sharedDocs', id), scope, 'Same name', { owner: 'teacher', kind: 'doc', members: {}, memberIds: [] }, true, true);
   const names = await Promise.all(['one', 'two', 'three', 'four'].map(create));
@@ -45,7 +45,15 @@ try {
   await assertFails(updateDoc(doc(other, 'sharedDocs', 'one'), { deletedAt: 0 }));
   await assertFails(setDoc(doc(other, 'fileNamespaces', 'forged'), { owner: 'teacher', folder: '', path: '', version: 1 }));
   await assertSucceeds(setDoc(doc(other, 'fileNamespaces', 'library-lock'), { owner: 'teacher', folder: 'library', path: '', version: 1 }));
-  console.log('File rules passed: concurrent names unique, private namespace protected, folder editor allowed, purge cannot be restored or forged.');
+  // Sixty files, documents and media, go into a folder in one step; names the folder has get a number.
+  const many = Array.from({ length: 60 }, (_, k) => ({ name: k % 2 ? `Sheet ${k}` : 'Same name', ref: k % 3 ? doc(teacher, 'sharedDocs', `many${k}`) : doc(teacher, 'users', 'teacher', 'archive', `many${k}`) }));
+  await env.withSecurityRulesDisabled(async c => { for (const f of many) await setDoc(doc(c.firestore(), f.ref.path), f.ref.path.startsWith('users/')
+    ? { name: f.name, kind: 'audio', type: 'audio/mpeg', size: 1, folder: '', updatedAt: 1 } : { owner: 'teacher', kind: 'doc', title: f.name, members: {}, memberIds: [] }); });
+  await placeNamedFiles('teacher', 'Autumn term', many);
+  const placed = await Promise.all(many.map(async f => { const d = (await getDoc(f.ref)).data(); return [d.path ?? d.folder, d.title ?? d.name]; }));
+  assert.ok(placed.every(([folder]) => folder === 'Autumn term')); assert.equal(new Set(placed.map(([, n]) => n)).size, 60, 'every name is its own');
+  assert.equal((await getDoc(many[1].ref)).data().title, 'Sheet 1');
+  console.log('File rules passed: many files moved in one step, concurrent names unique, private namespace protected, folder editor allowed, purge cannot be restored or forged.');
 } finally {
   delete globalThis.fileTestDb; delete globalThis.fileTestUid;
   try { unlinkSync(output); } catch {}

@@ -9306,3 +9306,7 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
   .table-wrap-task.table-wrap-task.table-wrap-task > table.tbl-sized { width: auto !important; min-width: 100%; max-width: none; table-layout: auto; }
   .table-wrap-task.table-wrap-task.table-wrap-task > table.tbl-sized :is(td, th) { padding-inline: 7px !important; overflow-wrap: break-word; }
 }
+/* Renaming a file: the box, and why a name can't be kept, under it. */
+.ma-renaming { position: relative; display: block; flex: 1; min-width: 0; }
+.ma-bad-name { position: absolute; left: 0; top: calc(100% + 4px); z-index: 6; width: max-content; max-width: 240px; box-sizing: border-box; padding: 4px 8px; border-radius: 8px; background: var(--wrong); color: var(--paper); font: 500 12.5px/1.35 var(--sans); text-align: left; white-space: normal; }
+.ma-rename[aria-invalid] { border-color: var(--wrong); }

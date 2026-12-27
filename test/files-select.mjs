@@ -187,3 +187,82 @@ export async function filesTold(s, base, sound) {
   }
   await item('Station platform').waitFor(); if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/left.png' });
 }
+
+// What a teacher does to files shows at once and is kept behind it, on a slow connection too. What can't be done
+// says so, is back where it was and still chosen. Uploads and downloads each have a line, with Cancel and Try again.
+export async function filesSure(s, base) {
+  const { p } = s; await p.setViewportSize({ width: 1366, height: 900 });
+  const names = Array.from({ length: 14 }, (_, k) => `Handout ${String(k + 1).padStart(2, '0')}`);
+  await p.evaluate(async (names) => {
+    const { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { addFolder } = await import('/src/lib/archive.ts'), me = { uid: 'teacher1', name: 'Arda' };
+    for (const n of names) await newSharedDoc(me, 'doc', n);
+    await newSharedDoc(me, 'file', 'Marks.xlsx'); await newSharedDoc(me, 'doc', names[0], 'Autumn term');
+    await addFolder('teacher1', 'Autumn term'); await addFolder('teacher1', 'Spring term');
+    const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k in fs) if (fs[k].title === 'Marks.xlsx') fs[k].uploadStatus = 'ready';
+    localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.maView2', '"icons"');
+  }, names);
+  await p.goto(base + '/my-files?show=files');
+  const item = (n) => p.locator('[data-sel]').filter({ hasText: n }).first(), folder = (n) => p.locator('.ma-fcard', { hasText: n }), said = p.locator('.undo-toast');
+  const kept = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, d]) => /^sharedDocs\/[^/]+$/.test(k) && !d.deletedAt).map(([, d]) => `${d.path ? d.path + '/' : ''}${d.title}`).sort());
+  const slow = (delay, code, op = 'transaction') => p.evaluate(([delay, code, op]) => sessionStorage.setItem('mockfs-faults', JSON.stringify(delay || code ? [{ op, path: '', count: 999, delay, code }] : [])), [delay, code, op]);
+  const until = (test, arg) => p.waitForFunction(test, arg, { timeout: 15000 });
+  const box = p.getByRole('textbox', { name: 'New name' });
+  await item(names[13]).waitFor();
+
+  // A new name shows the moment Enter is pressed, and the file keeps its place.
+  await slow(1200); await item(names[5]).click(); await p.keyboard.press('F2'); await box.fill('Reading test'); await p.keyboard.press('Enter');
+  await item('Reading test').waitFor({ timeout: 700 }); assert.equal(await item(names[5]).count(), 0, 'the old name doesn’t come back');
+  await until(() => localStorage.getItem('mockfs').includes('"title":"Reading test"')); await p.waitForTimeout(1700); assert.ok(await item('Reading test').isVisible());
+  // A name the folder has already is refused in the box, which stays open with what was typed.
+  await item('Reading test').click(); await p.keyboard.press('F2'); await box.fill(names[2]); await p.keyboard.press('Enter');
+  await p.getByRole('alert').getByText('There’s already a file with this name here.').waitFor(); assert.equal(await box.inputValue(), names[2]);
+  await box.fill('Reading test 2'); await p.keyboard.press('Enter'); await item('Reading test 2').waitFor({ timeout: 700 });
+  // Typing over a file’s name leaves its ending.
+  await item('Marks.xlsx').click(); await p.keyboard.press('F2'); await box.waitFor(); await p.keyboard.type('Results'); await p.keyboard.press('Enter'); await item('Results.xlsx').waitFor({ timeout: 700 });
+  await until(() => localStorage.getItem('mockfs').includes('"title":"Results.xlsx"'));
+  // When it can't be kept, the old name is back and says why.
+  await slow(100, 'unavailable'); await item(names[3]).click(); await p.keyboard.press('F2'); await box.fill('Lost name'); await p.keyboard.press('Enter');
+  const window_ = p.getByRole('alertdialog').or(p.getByRole('dialog')); await window_.getByText(/couldn’t change the name/).waitFor(); await window_.getByRole('button', { name: 'Got it' }).click(); await item(names[3]).waitFor(); await slow(0);
+
+  // Many files go together, at once; one with a name the folder has gets a number. One Undo brings all back as they were.
+  const many = names.filter((n) => n !== names[5]);
+  await p.keyboard.press('Escape'); await slow(500);
+  for (const [k, n] of many.entries()) await item(n).click({ modifiers: k ? ['ControlOrMeta'] : [] });
+  await item(many[0]).dragTo(folder('Autumn term')); await said.getByText('Moved 13 items to “Autumn term”.').waitFor(); assert.equal(await item(many[4]).count(), 0, 'they leave at once'); await folder('Autumn term').getByText('14 items').waitFor();
+  await until((n) => Object.values(JSON.parse(localStorage.getItem('mockfs'))).filter((d) => d.title && d.path === 'Autumn term').length === n, 14);
+  assert.ok((await kept()).includes(`Autumn term/${names[0]} (2)`), 'two files with one name');
+  await said.getByRole('button', { name: 'Undo' }).click(); await item(many[4]).waitFor(); await until((n) => Object.values(JSON.parse(localStorage.getItem('mockfs'))).filter((d) => d.title && d.path === 'Autumn term').length === n, 1);
+  assert.ok((await kept()).includes(names[0]), 'and its own name back');
+  // A move that fails: back where they were, still chosen, and the notice doesn't say they moved.
+  await slow(100, 'unavailable'); await p.keyboard.press('Escape'); await item(names[13]).click(); await item(names[12]).click({ modifiers: ['ControlOrMeta'] });
+  await item(names[13]).dragTo(folder('Spring term')); await window_.getByText(/We couldn’t move 2 items/).waitFor(); assert.equal(await said.count(), 0); await window_.getByRole('button', { name: 'Got it' }).click();
+  await slow(0); await item(names[13]).waitFor(); assert.equal(await p.locator('[data-sel].chosen').count(), 2);
+  // A folder goes with all that is in it, and comes back.
+  await p.keyboard.press('Escape'); await folder('Autumn term').dragTo(folder('Spring term')); await folder('Autumn term').waitFor({ state: 'detached' }); await folder('Spring term').getByText('1 item').waitFor();
+  await until(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((d) => d.title && d.path === 'Spring term/Autumn term'));
+  await said.getByRole('button', { name: 'Undo' }).click(); await folder('Autumn term').getByText('1 item').waitFor(); await until(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((d) => d.title && d.path === 'Autumn term'));
+  // Deleting several, and Undo.
+  await p.keyboard.press('Escape'); await item(names[13]).click(); await item(names[12]).click({ modifiers: ['ControlOrMeta'] }); await p.keyboard.press('Delete'); await said.getByText('Deleted 2 items.').waitFor(); assert.equal(await item(names[13]).count(), 0);
+  await said.getByRole('button', { name: 'Undo' }).click(); await item(names[13]).waitFor(); await item(names[12]).waitFor();
+
+  // Uploading: a line for each file. One is cancelled, one fails and is tried again, and the list goes with them to another page.
+  const jobs = p.getByRole('region', { name: 'Uploads and downloads' }), line = (n) => jobs.getByRole('listitem').filter({ hasText: n });
+  const file = (name, size = 1200000) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) });
+  await slow(600, undefined, 'set'); await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('One.zip'), file('Two.zip'), file('Three.zip')]);
+  await jobs.getByText('Uploading 3 files').waitFor(); await line('Two.zip').getByRole('button', { name: 'Cancel Two.zip' }).click(); await line('Two.zip').getByText('Cancelled').waitFor();
+  await line('One.zip').getByText('Added').waitFor({ timeout: 15000 }); await slow(0, 'unavailable', 'set'); await line('Three.zip').getByText(/didn’t finish/).waitFor({ timeout: 15000 });
+  await p.goto(base + '/my-files?show=files').catch(() => {}); // a reload ends the list, so the rest starts again
+  await slow(0, 'unavailable', 'set'); await item('One.zip').waitFor(); assert.equal(await item('Two.zip').count(), 0);
+  await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('Four.zip')]); await jobs.getByText('1 file couldn’t be added').waitFor({ timeout: 15000 }); await slow(0);
+  await p.getByRole('navigation', { name: 'My Files' }).getByRole('button', { name: /^Shared/ }).click(); await line('Four.zip').getByRole('button', { name: 'Try Four.zip again' }).click(); await line('Four.zip').getByText('Added').waitFor({ timeout: 15000 });
+  await p.mouse.move(5, 5); await jobs.waitFor({ state: 'detached', timeout: 12000 }); // it stays while the pointer is on it
+
+  // Downloading: the file, and when it can't be read, why and Try again.
+  await p.goto(base + '/my-files?show=files'); await item('Four.zip').waitFor(); await slow(0, 'unavailable', 'get');
+  const get = async () => { await item('Four.zip').click({ button: 'right' }); await p.locator('.ctx-menu').getByText('Download', { exact: true }).click(); };
+  await get(); await line('Four.zip').getByText(/didn’t download/).waitFor(); await slow(0);
+  const [down] = await Promise.all([p.waitForEvent('download'), line('Four.zip').getByRole('button', { name: 'Try Four.zip again' }).click()]); assert.equal(down.suggestedFilename(), 'Four.zip'); await jobs.getByText('1 file downloaded').waitFor();
+
+  // The files the test stopped on purpose are logged; anything else is a fault.
+  const other = (s.errors ?? []).filter((e) => !/(A file was not added|A download did not finish) Error: unavailable/.test(e)); if (other.length) throw Error(other.join('; ')); if (s.errors) s.errors.length = 0;
+}

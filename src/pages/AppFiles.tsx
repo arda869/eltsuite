@@ -21,6 +21,7 @@ import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
+import { download } from '../lib/fileJobs';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
@@ -324,7 +325,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', onClick: () => void renameMedia(e) },
-        ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
+        ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
       ] : []),

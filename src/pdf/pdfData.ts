@@ -50,9 +50,10 @@ export async function pageSizes(pdf: PDFDocumentProxy): Promise<PageSize[]> {
 
 // A PDF in Files: its parts live in the file.
 const filePart = (id: string, k: number) => doc(db, 'sharedDocs', id, 'pdf', 'p' + k);
-export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0) {
+export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0, at?: (part: number) => void) {
   const parts = partsOf(bytes);
-  await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) })));
+  let done = 0;
+  await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) }).then(() => at?.(++done / parts.length))));
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
   await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev, at: Date.now() }); // and no `writing`: it is whole again
 }

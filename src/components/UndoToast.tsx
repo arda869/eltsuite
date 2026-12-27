@@ -21,6 +21,9 @@ export const undone = (undo: Undo['undo']) => clear?.(undo);
 /** The text it was about isn't open any more (another task opened): its Undo would change something out of sight. */
 export const leaveUndo = () => leave?.();
 
+/** What it said was done couldn't be done after all. */
+export const dismissUndo = () => push?.(null);
+
 export function UndoHost() {
   const [u, setU] = useState<Undo | null>(null);
   const [hold, setHold] = useState(false);
