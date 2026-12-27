@@ -1428,7 +1428,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording' || !!source.file && source.name !== 'Recording');
   const saveNew = async () => {
     if (!named.current) {
-      const name = (await askText('What should it be called?', title === 'Recording' ? '' : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give it a name, so you can find it again.') }))?.trim();
+      const name = (await askText('What should it be called?', title === 'Recording' ? `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give it a name, so you can find it again.') }))?.trim();
       if (!name) return void (leaving.current = null);
       named.current = true;
       setTitle(name);

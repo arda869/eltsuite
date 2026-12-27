@@ -252,6 +252,7 @@ export async function controlsInReach(s, base, axe, out) {
   await openNew(p, base, demo, { name: 'Recording', seconds: 4 }); await editor(p); await body(p);
   await p.keyboard.press('Control+s');
   const ask = askBox(p); await ask.getByText('What should it be called?').waitFor(); await axe(p, 'Recording editor: what to call it', out);
+  assert.match(await p.locator('.ask-input').inputValue(), /^Recording, \d{1,2} [A-Z][a-z]+$/, 'a new recording has a name filled in');
   await p.locator('.ask-input').fill('Second one'); await button(p, 'Save').last().click();
   await p.getByText('“Second one” is in My Files.').waitFor({ timeout: 60000 }); await p.waitForURL(/\/media$/);
   await p.locator('.af-row, .af-card', { hasText: 'Second one' }).first().waitFor();
