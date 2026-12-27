@@ -52,9 +52,9 @@
 @media (max-width: 700px) { .gv-card { margin: 0; border-width: 0; border-radius: 0; } .gv-head { padding: 12px 16px; border-radius: 0; } .gv-page { padding: 12px 0; } }
 
 /* A phone: the PDF has the screen between one line at the top and the tools at the bottom (PhonePages.tsx zooms it). */
-html[data-phone] .gv-learner.gv-learner { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: none; height: var(--vv-h, 100dvh); min-height: 0; margin: 0; padding: 0; background: var(--paper); }
-html[data-phone] .gv-learner > .topbar { flex: none; margin: 0; }
-html[data-phone] .gv-card { flex: 1; min-height: 0; max-width: none; margin: 0; border: 0; border-radius: 0; }
+html[data-phone] .gv-learner.gv-learner { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: none; gap: 0; height: var(--vv-h, 100dvh); min-height: 0; margin: 0; padding: 0; background: var(--paper); }
+html[data-phone] .gv-learner.gv-learner > .topbar { flex: none; margin: 0; }
+html[data-phone] .gv-learner > .gv-card.gv-card { flex: 1; min-height: 0; max-width: none; margin: 0; border: 0; border-radius: 0; }
 html[data-phone] .gv-head { position: static; flex: none; flex-wrap: nowrap; align-items: center; gap: 12px; padding: 0 16px; border-radius: 0; }
 html[data-phone] .gv-fold { position: relative; flex: 1 1 0; display: block; min-height: 44px; padding: 8px 28px 8px 0; border: 0; background: none; font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
 html[data-phone] .gv-fold > strong { display: block; }
@@ -74,6 +74,8 @@ html[data-phone] .gv-zoom .pdf-block > :not(.pdf-stack), html[data-phone] .gv-zo
 /* A place to write as wide as the page: its words are 16 px, and it is tall enough for some lines of them. */
 .pdf-box[data-grown] { z-index: 7; min-height: calc(144px / var(--pdf-k, 1)) !important; background: #fff; }
 .pdf-box[data-grown] :is(.pdf-ans-in, .pdf-ans-said) { font-size: calc(16px / var(--pdf-k, 1)) !important; }
+/* A field that can’t be written in any more takes no taps; its box does. */
+html[data-phone] .gv-zoom .pdf-box:not([data-grown]) .pdf-ans-in:disabled { pointer-events: none; }
 html[data-phone] .gv-dock { flex: none; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
 html[data-phone][data-keyboard] .gv-dock { display: none; }
 html[data-phone] .gv-dock-row { display: flex; align-items: center; gap: 8px; }

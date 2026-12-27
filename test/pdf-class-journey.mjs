@@ -18,6 +18,7 @@ async function onPhone(q, name, { writes = false } = {}) {
   const whole = (say) => wide((w) => w.wide === 390 && w.left === 0 && w.over <= 1, say);
   const first = await whole('the page is as wide as the phone'); await shot(q, name);
   assert.ok(first.high > 844 * .66, `the page has two thirds of the screen: ${JSON.stringify(first)}`);
+  assert.ok(await q.evaluate(() => document.querySelector('.gv-head').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom) < 2, 'no empty strip under the bar');
   if (writes) assert.ok((await q.getByRole('button', { name: 'Hand in', exact: true }).boundingBox()).y > 700, 'Hand in is at the bottom');
   // How large its words are on the screen, and whether all of the box is in view.
   const at = (id) => q.locator(`.pdf-box[data-qid="${id}"]`), seen = (id) => at(id).evaluate((b) => { const f = b.querySelector('.pdf-ans-in, .pdf-ans-said'), r = b.getBoundingClientRect(), v = document.querySelector('.gv-page').getBoundingClientRect(); return { px: parseFloat(getComputedStyle(f).fontSize) * r.width / b.offsetWidth, inside: r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1 }; });

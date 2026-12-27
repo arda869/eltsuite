@@ -29,10 +29,10 @@ export function PhonePages({ drawing, label, children }: { /** A pen is in the h
     };
     const field = (b: HTMLElement) => b.querySelector<HTMLElement>('.pdf-ans-in, .pdf-ans-said') ?? b;
     const plain = () => page.querySelectorAll('[data-grown]').forEach((b) => b.removeAttribute('data-grown'));
-    /** The box in the middle of what can be seen. */
+    /** The box in view, and as much as there is room for of its sentence before it. */
     const bring = (b: HTMLElement, z: number, smooth: boolean) => {
       const at = b.getBoundingClientRect(), p = page.getBoundingClientRect(), k = (v.clientWidth * z) / p.width, w = at.width * k, h = at.height * k, x = (at.left - p.left) * k, y = (at.top - p.top) * k;
-      set(z, w > v.clientWidth - 2 * SPACE ? x - SPACE : x + w / 2 - v.clientWidth / 2, h > v.clientHeight - 2 * SPACE ? y - SPACE : y + h / 2 - v.clientHeight / 2, smooth);
+      set(z, Math.max(0, Math.min(x - SPACE, x + w + 2 * SPACE - v.clientWidth)), h > v.clientHeight - 2 * SPACE ? y - SPACE : y + h / 2 - v.clientHeight / 2, smooth);
     };
     const goIn = (b: HTMLElement) => {
       if (b === box) return;
