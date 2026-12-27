@@ -29,6 +29,8 @@ export function PhonePages({ drawing, label, children }: { /** A pen is in the h
     };
     const field = (b: HTMLElement) => b.querySelector<HTMLElement>('.pdf-ans-in, .pdf-ans-said') ?? b;
     const plain = () => page.querySelectorAll('[data-grown]').forEach((b) => b.removeAttribute('data-grown'));
+    /** Something is drawn on the box, such as the teacher's tick: words that grew would leave it behind. */
+    const drawnOn = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return [...page.querySelectorAll('.gv-ink path')].some((p) => { const q = p.getBoundingClientRect(); return q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }); };
     /** The box in view, and as much as there is room for of its sentence before it. */
     const bring = (b: HTMLElement, z: number, smooth: boolean) => {
       const at = b.getBoundingClientRect(), p = page.getBoundingClientRect(), k = (v.clientWidth * z) / p.width, w = at.width * k, h = at.height * k, x = (at.left - p.left) * k, y = (at.top - p.top) * k;
@@ -40,7 +42,7 @@ export function PhonePages({ drawing, label, children }: { /** A pen is in the h
       box = b; since = Date.now();
       plain();
       const to = closeUp(parseFloat(getComputedStyle(field(b)).fontSize) || READ, b.getBoundingClientRect().width / page.getBoundingClientRect().width, v.clientWidth, zoom);
-      b.toggleAttribute('data-grown', to.grow);
+      b.toggleAttribute('data-grown', to.grow && (!!b.querySelector('.pdf-ans-in:enabled') || !drawnOn(b)));
       bring(b, to.zoom, true);
     };
     const goOut = () => {
