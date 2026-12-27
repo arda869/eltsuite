@@ -82,7 +82,8 @@ import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
-import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { SlashMenu, TOP_ONLY, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { usePasteThings } from '../things/paste';
 import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isOldScript } from '../lib/oldScript';
@@ -543,6 +544,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor, teacher, eff]);
   edRef.current = barRef.current = editor;
+  // Something copied with “Copy to paste later”, or a link to it (things/paste.ts).
+  usePasteThings(editor, () => { const { teacher: mine, eff: now, space } = pasteRef.current; return mine && space && ['edit', 'suggest'].includes(now) ? { host: 'document', space, uid: me.uid, topOnly: (k) => TOP_ONLY.includes(k), step: () => undoOf(editor!)?.stopCapturing() } : null; });
   // Its new editor is on the page: the cursor, Undo and the place on the page as they were in this tab.
   useEffect(() => {
     const next = tabNext.current;

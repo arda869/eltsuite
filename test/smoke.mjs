@@ -80,6 +80,8 @@ import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { stockJourneys } from './stock-pictures.mjs';
+import { clipRowJourneys } from './clip-row-ui.mjs';
+import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -318,6 +320,8 @@ const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -5997,9 +6001,10 @@ const J = {
     await see(p, 'text=8 not started', 'the cards for a learner', 15000);
     await p.goto(BASE + '/flashcards?as=teacher');
     await see(p, '.af-row:has-text("Demo class"), .af-card:has-text("In the kitchen")', 'where the set is used');
+    // On a phone the apps are in the bar along the bottom.
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.locator('.apps-grid-btn').click();
-    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Apps', exact: true }).click();
+    await p.getByRole('navigation', { name: 'Extra tools' }).getByRole('link', { name: 'Flashcards', exact: true }).waitFor();
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Flashcards is wider than a phone');
     await shot('6-phone');
     return s;
@@ -9388,11 +9393,11 @@ const J = {
       if (new Set(dots).size !== 1) throw new Error('Each colour line should keep its swatches on one line.');
     }
     if (process.env.SHOT) await d.screenshot({ path: process.env.SHOT });
-    await hl.getByRole('radio', { name: 'Blue' }).click();
+    await hl.getByRole('menuitemradio', { name: 'Blue' }).click();
     if (!await d.locator('.ProseMirror mark').count()) throw new Error('Picking a highlight should mark the text.');
     await d.locator('.ProseMirror p').first().click({ button: 'right' }); await menu.waitFor();
-    if (await tc.getByRole('radio').count() > 6) throw new Error('The right-click menu should keep to a few text colours.');
-    await tc.getByRole('radio', { name: 'Green' }).click();
+    if (await tc.getByRole('menuitemradio').count() > 6) throw new Error('The right-click menu should keep to a few text colours.');
+    await tc.getByRole('menuitemradio', { name: 'Green' }).click();
     return s;
   },
   'Dark mode: no light patches, readable text and dark hover states': async (b) => {

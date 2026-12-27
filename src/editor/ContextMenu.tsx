@@ -18,6 +18,7 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { tableItems } from './tableMenu';
 import { tableHere } from './tableOps';
 import { menuSize, placeAtPointer } from '../components/placeMenu';
+import { ClipRow } from '../components/ClipRow';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
@@ -240,10 +241,13 @@ export function EditorContextMenu({
     }
   };
   const marks = editor.schema.marks;
-  const items: Item[] = [
-    { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), run: run(cut), show: anything },
-    { label: 'Copy', icon: 'copy', hint: keyHint('Mod+C'), run: run(copy), show: anything },
+  // The row at the top. With nothing chosen, Cut and Copy are grey, so Paste is always in the same place.
+  const clip = [
+    { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), run: run(cut), disabled: !anything },
+    { label: 'Copy', icon: 'copy', hint: keyHint('Mod+C'), run: run(copy), disabled: !anything },
     { label: isObject ? 'Paste after' : 'Paste', icon: 'paste', hint: keyHint('Mod+V'), run: run(paste) },
+  ];
+  const items: Item[] = [
     { label: 'Paste without formatting', icon: 'pastePlain', hint: keyHint('Mod+Shift+V'), run: run(pastePlain), show: !isObject, more: true },
     'sep',
     // The element's own “Replace” (a picture, a recording), the same button as on its small bar.
@@ -271,7 +275,7 @@ export function EditorContextMenu({
       { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa?.())) },
       { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress?.(text)), show: !/\s/.test(text) },
     ] },
-    { label: 'Make it a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice) && !!selectedWords(editor), items: [
+    { label: 'Make a question', icon: 'gap', show: has && !!(actions.gap || actions.drop || actions.choice) && !!selectedWords(editor), items: [
       { label: 'Gap', icon: 'gap', hint: 'answer: ' + short, run: run(() => actions.gap?.(text)), show: !!actions.gap },
       { label: 'Gap with a word bank', icon: 'dragGap', run: run(() => actions.drop?.(text)), show: !!actions.drop },
       { label: 'Multiple choice', icon: 'choice', run: run(() => actions.choice?.(text)), show: !!actions.choice },
@@ -291,7 +295,6 @@ export function EditorContextMenu({
   // What you reach for with the right button is in the menu; the rest is one row further, and in the menus and the side pane.
   const later = items.filter((x): x is Command => x !== 'sep' && !('items' in x) && !!x.more && x.show !== false);
   const kept = items.filter((x) => (x === 'sep' ? !menus || isObject || cells : 'items' in x || !x.more));
-  if (menus && !isObject && !cells) kept.splice(kept.findIndex((x) => x !== 'sep' && x.label === 'Paste') + 1, 0, 'sep');
   const clean = tidy([...kept, 'sep', ...(later.length > 2 ? [{ label: 'More', icon: 'more', items: later }] : later)]);
   // The new word goes in as the editor's own change, so it keeps the word's formatting and can be undone.
   const respell = (word: string) => {
@@ -299,17 +302,11 @@ export function EditorContextMenu({
     if (!w || w.to > editor.state.doc.content.size || editor.state.doc.textBetween(w.from, w.to) !== at.spelling?.word) return;
     editor.chain().focus().command(({ tr }) => { tr.insertText(word, w.from, w.to); return true; }).setTextSelection(w.from + word.length).run();
   };
-  if (!clean.length) {
-    return (
-      <div ref={ref} className="ctx-menu" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu">
-        <span className="ctx-empty">Select a word or phrase to see options. Type / to add more.</span>
-      </div>
-    );
-  }
   return (
     <div ref={wrap} style={{ display: 'contents' }}>
       <div ref={ref} className="ctx-menu document-menu-popup editor-ctx" style={{ position: 'fixed', ...(pos ?? { left: at.x, top: at.y, visibility: 'hidden' }), maxHeight: 'calc(100vh - 16px)', overflow: 'auto' }} role="menu" onMouseDown={(e) => e.preventDefault()}
         onPointerMove={(e) => { const item = (e.target as Element).closest<HTMLButtonElement>('.ctx-item'); if (item && !item.disabled) item.focus({ preventScroll: true }); if (item && sub && item !== sub.from && !item.dataset.sub) setSub(null); }}>
+        <ClipRow cells={clip} />
         {at.spelling && <SpellingRows offer={at.spelling} close={() => setAt(null)} replace={respell} />}
         {has && (
           <div className="ctx-fmt">

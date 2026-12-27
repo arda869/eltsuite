@@ -28,12 +28,12 @@ export const TextColor = Mark.create<{ collab: boolean }>({
 export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Editor; onDone?: () => void; compact?: boolean; /** The selection has several: none is marked. */ mixed?: boolean }) {
   const cur = !mixed && editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return (
-    <span className="hl-swatches" role="radiogroup" aria-label="Text colour">
+    <span className="hl-swatches" role={compact ? 'none' : 'radiogroup'} aria-label={compact ? undefined : 'Text colour'}>
       {(compact ? textColorsOf(editor).filter((t) => QUICK_COLORS.includes(t.key)) : textColorsOf(editor)).map((t) => (
         <button
           key={t.key}
           type="button"
-          role="radio"
+          role={compact ? 'menuitemradio' : 'radio'}
           aria-checked={cur === t.key}
           title={t.label}
           aria-label={t.label}
@@ -44,7 +44,7 @@ export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Edit
         />
       ))}
       {!compact && <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label="Custom text colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#2f5fa8'} onChange={(e) => editor.chain().focus().setMark('textColor', { color: e.target.value }).run()} /></label>}
-      <button type="button" className="hl-none" title="Normal colour" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus().unsetMark('textColor').run(), onDone?.())}>
+      <button type="button" role={compact ? 'menuitem' : undefined} className="hl-none" title="Normal colour" onMouseDown={(e) => e.preventDefault()} onClick={() => (editor.chain().focus().unsetMark('textColor').run(), onDone?.())}>
         ×
       </button>
     </span>

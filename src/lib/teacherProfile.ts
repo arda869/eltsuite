@@ -11,7 +11,7 @@ export type Reading = { font?: 'default' | 'clear'; focus?: boolean; letter?: 0 
 export type Profile = (
   | { role: 'teacher'; displayName?: string }
   | { role: 'learner'; classId: string; learnerId: string; displayName: string }
-) & { onboarding?: 'new' | 'done'; teacherGoal?: string; textSize?: TextSize; avatar?: string; reading?: Reading; showRecent?: boolean };
+) & { onboarding?: 'new' | 'done'; teacherGoal?: string; textSize?: TextSize; avatar?: string; reading?: Reading; showRecent?: boolean; clipUses?: number };
 // say: the message is for the teacher, on the sign-in page.
 export class NotInvited extends Error {
   say: boolean;

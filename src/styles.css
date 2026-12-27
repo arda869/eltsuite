@@ -1319,7 +1319,6 @@ a.btn.primary { color: #ffffff; }
 .ctx-item.danger { color: var(--wrong); }
 .ctx-hint { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
 .ctx-sep { height: 1px; background: var(--hair); margin: 4px 6px; }
-.ctx-empty { padding: 8px 10px; font-size: 12px; color: var(--muted); }
 /* Answer boxes grow with the text */
 .rf-text, .writing-q textarea { field-sizing: content; min-height: 4.5em; overflow: hidden; }
 .writing-q textarea { min-height: max(120px, calc(180px * var(--dn-space, 1))); }

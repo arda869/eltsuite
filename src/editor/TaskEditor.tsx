@@ -130,6 +130,7 @@ import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, NO_WORD, qu
 import { openElementSettings } from './elementKinds';
 import { elementTab } from './elementTab';
 import { showToast } from '../components/Window';
+import { commandsFor, usePasteThings } from '../things/paste';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
@@ -374,6 +375,7 @@ const ALL_COMMANDS: Cmd[] = [
 const NOT_OFFERED = new Set(['cuecards']);
 export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
+commandsFor('lesson', () => COMMANDS);
 const suiteCommandLabel = (key: string) => COMMANDS.find(command => command.key === key)?.label;
 export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['gap', 'gap'], ['gap:letters', 'lettergap'], ['gap:stem', 'wordform'],
@@ -556,7 +558,7 @@ function blockedHere(editor: Editor, key: string): string | null {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'pronunciation', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
+export const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'pronunciation', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   leaveSelectedNode(e);
   if (INLINE_KEYS.includes(c.key) || (canUseWords(c.key) && selectedWords(e))) return;
@@ -1058,6 +1060,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
   const addHost: AddHost = classId.startsWith('chat:') ? 'message' : 'lesson';
   const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
+  // Something copied with “Copy to paste later”, or a link to it (things/paste.ts).
+  const uid = auth.currentUser?.uid ?? '';
+  usePasteThings(editor, () => (teacherRef.current && !textOnly && classId && uid ? { host: addHost, space: classId, uid, topOnly: (k) => TOP_ONLY.includes(k), task: lessonId ? { classId, itemId: lessonId } : undefined } : null));
   // “Question…” in a message's + menu opens the Add window at its questions.
   useEffect(() => {
     const open = (e: Event) => { const d = (e as CustomEvent<{ editor: Editor; start: AddGroupId }>).detail; if (d.editor === editorRef.current) setGallery({ start: d.start }); };
