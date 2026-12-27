@@ -11,5 +11,13 @@ export function localDay(t: number = Date.now()) {
 }
 /** “Today”, “Yesterday”, or nothing for another day. */
 export const nearDay = (t: number, now = Date.now()) => ({ 0: 'Today', 1: 'Yesterday' })[dayDiff(t, now)] ?? '';
+/** The day of a lesson or a deadline: “Today”, “Tomorrow”, “Yesterday”, or “Wed 10 March” (the year only when it could be mistaken). */
+export function dayName(t: number, now = Date.now()) {
+  const near = ({ [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' } as Record<number, string>)[dayDiff(now, t)];
+  return near ?? new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', ...(Math.abs(t - now) > 250 * 86400000 ? { year: 'numeric' } : {}) }).replace(',', '');
+}
+export const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** “Today, 18:00”, “Wed 10 March, 18:00”: how every page says when something is. */
+export const dayAndTime = (t: number, now = Date.now()) => `${dayName(t, now)}, ${time(t)}`;
 /** “yesterday” or “3 days ago”, for a moment at least a day old. 47 hours can be the day before yesterday. */
 export const daysAgo = (t: number, now = Date.now()) => { const d = Math.max(1, dayDiff(t, now)); return d === 1 ? 'yesterday' : `${d} days ago`; };

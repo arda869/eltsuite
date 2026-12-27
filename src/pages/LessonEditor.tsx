@@ -45,7 +45,7 @@ import { ask, askChoice, tell } from '../lib/ask';
 import { mayCloseTask } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
-import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
+import { PresenterNotes, useFoldEmpty, usePresenterNotes } from '../components/PresenterNotes';
 import { headingKeys } from '../editor/headingKeys';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
@@ -97,7 +97,7 @@ import {
 } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
+import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
@@ -616,7 +616,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [selected, item]);
 
   // Sync and reveal while teaching.
-  const qCount = useMemo(() => (draft ? questionIds(splitKey(draft.content).content).filter((q) => q.type !== 'writing' && q.type !== 'reflect').length : 0), [draft]);
+  const qCount = useMemo(() => { if (!draft) return 0; const { content, key } = splitKey(draft.content); return revealable(key, questionIds(content)).length; }, [draft]);
   const revealN = task ? revealedCount(live, itemId, task.id) : 0;
   const setReveal = (n: number) => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: n } });
   const revealNext = () => setReveal(revealN < 0 ? -1 : Math.min(qCount, revealN + 1));
@@ -629,7 +629,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [timerMenu, setTimerMenu] = useState(false);
   const [picking, setPicking] = useState('');
   const [announcing, setAnnouncing] = useState(false);
-  const signals = useSignals(teachingHere ? classId : '');
+  const sent = useSignals(teachingHere ? classId : '');
+  const hereNow = inLesson.map((p) => p.id).join(' ');
+  const signals = useMemo(() => Object.fromEntries(Object.entries(sent).filter(([id]) => hereNow.split(' ').includes(id))), [sent, hereNow]); // only those who are here
   const signalUids = Object.keys(signals);
   const hands = Object.values(signals).filter((x) => x.hand).sort((a, b) => (a.handAt ?? 0) - (b.handAt ?? 0));
   // People: hands first, in the order they went up, then who is stuck, then everyone else by name.
@@ -929,7 +931,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The teacher can open them; their choice for ordinary tasks is kept apart.
   const activityNotes = usePresenterNotes('ll.notesPane.activity', 150, false);
   const runsActivity = useMemo(() => teachingHere && JSON.stringify(draft?.content ?? '').includes('"communicativeActivity"'), [teachingHere, draft?.content]);
-  const notesPane = runsActivity ? activityNotes : ordinaryNotes;
+  const notesPane = useFoldEmpty(runsActivity ? activityNotes : ordinaryNotes, notesFor === task?.id ? !notes.trim() : null, teachingHere ? task?.id ?? '' : '');
   const notesTimer = useRef<number>();
   // A note typed just before moving to another task (or leaving) is saved then, not dropped.
   const notesPending = useRef<(() => void) | null>(null);

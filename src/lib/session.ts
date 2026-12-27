@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { onDisconnect, onValue, ref, remove, serverTimestamp, update } from 'firebase/database';
+import { get, onDisconnect, onValue, ref, remove, serverTimestamp, update } from 'firebase/database';
 import { rtdb } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
@@ -22,6 +22,9 @@ export function setSignal(classId: string, uid: string, patch: Partial<Signal>) 
 }
 export const clearSignal = (classId: string, uid: string) => update(ref(rtdb, `sessions/${classId}/signals/${uid}`), { hand: false, stuck: false }).catch(() => {});
 export const clearAllHands = (classId: string, uids: string[]) => Promise.all(uids.map((u) => clearSignal(classId, u)));
+
+/** Every hand and “I'm stuck” in the class, put down. */
+export const clearSignals = (classId: string) => get(ref(rtdb, `sessions/${classId}/signals`)).then((s) => clearAllHands(classId, Object.entries((s.val() ?? {}) as Record<string, Signal>).filter(([, x]) => x?.hand || x?.stuck).map(([uid]) => uid))).catch(() => {});
 
 export function useSignals(classId: string) {
   const [list, setList] = useState<Record<string, Signal>>({});

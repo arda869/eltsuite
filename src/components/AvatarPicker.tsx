@@ -68,7 +68,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
     </div>
   );
   return (
-    <Window steady title="Choose your picture" label="Choose a profile picture" sub={teacher ? 'Colleagues and learners see this.' : 'Everyone in your class has a different one.'} size="md" className="av-dialog" onClose={onClose} contained
+    <Window steady title="Choose your picture" label="Choose a profile picture" sub={teacher ? 'Colleagues and learners see this.' : 'Everyone in your class has a different one.'} size="md" className="av-dialog" initial="window" onClose={onClose} contained
       actions={<button type="button" className="btn" onClick={onClose}>{mine ? 'Done' : teacher ? 'Cancel' : 'Later'}</button>}>
       <Avatar k={mine} name={name} size={56} />
       {teacher && photo}

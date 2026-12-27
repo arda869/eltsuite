@@ -173,7 +173,6 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 :root[data-theme='dark'] .rh-field input { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-class-card { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-copy-parts { background: var(--surface); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-part-tick { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-private-note { background: color-mix(in srgb, #eef0e1 22%, var(--paper)); color: color-mix(in srgb, #646d36 55%, #fff); }
 :root[data-theme='dark'] .rh-print-check { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-print-check:has(input:checked) { background: var(--surface); border-color: var(--hair); }

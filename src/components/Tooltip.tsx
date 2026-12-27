@@ -38,17 +38,24 @@ export function TooltipLayer() {
     };
     const focus = (e: FocusEvent) => {
       const el = (e.target as Element | null)?.closest?.('[data-tip]') as HTMLElement | null;
-      if (el && (el as HTMLElement).matches(':focus-visible')) show(el);
+      if (el && keyed && el.matches(':focus-visible')) show(el);
     };
+    // Only for someone moving through the page with the keyboard. Focus a window takes as it opens, or a control that
+    // comes back, is nobody asking what it is.
+    let keyed = false;
+    const key = (e: KeyboardEvent) => { keyed = /^(Tab|Arrow|Home$|End$)/.test(e.key); };
     document.addEventListener('pointerover', over);
-    document.addEventListener('pointerdown', hide);
+    const press = () => { keyed = false; hide(); };
+    document.addEventListener('keydown', key, true);
+    document.addEventListener('pointerdown', press, true);
     document.addEventListener('scroll', hide, true);
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', hide);
     return () => {
       window.clearTimeout(timer.current);
       document.removeEventListener('pointerover', over);
-      document.removeEventListener('pointerdown', hide);
+      document.removeEventListener('keydown', key, true);
+      document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('scroll', hide, true);
       document.removeEventListener('focusin', focus);
       document.removeEventListener('focusout', hide);

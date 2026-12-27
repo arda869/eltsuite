@@ -34,6 +34,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const [newTitle, setNewTitle] = useState(activity.title);
   const availableParts = learnerParts(activity);
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
+  const hasVersions = (activity.editorSections ?? []).some(s => s.audience === 'learner' && s.versionLabel && parts.has(s.id));
   const [when, setWhen] = useState('');
   const [showNow, setShowNow] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -112,7 +113,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
           <div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div>
           <h3>It’s in {selectedClass?.name}</h3>
           <p><b>{result.hidden ? `“${result.title}” is hidden, so your learners can’t see it yet. Show it when you’re ready.` : 'Your learners can see it now.'}</b></p>
-          <p>{selectedCount === 1 ? '1 task is' : `${selectedCount} tasks are`} in “{result.title}”{result.at ? `, for ${new Date(result.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}. The answers and your notes are in the lesson, where only teachers see them. For A/B versions, choose who gets which under Versions, beside the task in the lesson.</p>
+          <p>{selectedCount === 1 ? '1 task is' : `${selectedCount} tasks are`} in “{result.title}”{result.at ? `, for ${new Date(result.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}. The answers and your notes are in the lesson, where only teachers see them.{hasVersions && ' Choose who gets Learner A and Learner B under Versions, beside the task in the lesson.'}</p>
           <WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${result.classId}/lesson/${result.itemId}`}>Open the lesson</a></WinActions>
         </div> : <>
           <div className="rh-copy-body">
@@ -136,7 +137,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
             <div className="rh-copy-parts">
               <h3>{compactClass ? '2' : '3'} · Which tasks?</h3>
               <p className="rh-muted">Your notes and the answers come too. Learners never see them.</p>
-              {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span className="rh-part-tick" aria-hidden="true"><UiIcon name="check" size={13} /></span><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
+              {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
             </div>
           </div>
           <WinActions note={<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>}>

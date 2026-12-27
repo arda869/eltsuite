@@ -1,5 +1,5 @@
 import { isLate } from '../../functions/learning/late.js';
-import { dayDiff } from '../lib/days';
+import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
@@ -22,7 +22,7 @@ import { isProxyTab } from '../lib/proxy';
 import { useThreads, useUnreadThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
-import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
+import { carryOnOf, dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
@@ -36,15 +36,10 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
-import { itemResult, learnerStatusText, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
+import { itemResult, learnerStatusText, useMyAnswersState } from '../lib/reports';
 
 function whenText(at: number) {
-  const d = new Date(at), days = dayDiff(serverNow(), at);
-  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
-  if (at < serverNow()) return `Started at ${time}`;
-  if (days === 0) return `Today at ${time}`;
-  if (days === 1) return `Tomorrow at ${time}`;
-  return `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
+  return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
@@ -126,8 +121,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
-  const lastAnswer = [...answers].filter((a) => visible.some((i) => i.id === a.itemId)).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))[0];
-  const carryOn = lastAnswer ? visible.find((i) => i.id === lastAnswer.itemId && !lockedItem(i)) : undefined;
+  const carryOn = carryOnOf(visible.filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
@@ -258,14 +252,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           )}
 
           {carryOn && !liveNow && (
-            <Link className="lh-carry" to={`/learn/${carryOn.id}`}>
-              <span className="eyebrow">Carry on</span>
-              <span className="lh-carry-title">{carryOn.title}</span>
+            <Link className="lh-carry" to={`/learn/${carryOn.i.id}`}>
+              <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
+              <span className="lh-carry-title">{carryOn.i.title}</span>
               <span className="hint">
-                {(() => {
-                  const r = itemResult(carryOn, answers, learnerId);
-                  return r.again || r.status === 'submitted' || r.status === 'marked' ? learnerStatusText(carryOn, r) : r.tasksTotal > 1 ? `${r.tasksDone} of ${r.tasksTotal} tasks checked` : STATUS_LABEL[r.status];
-                })()}
+                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.r.tasksTotal <= 1 ? learnerStatusText(carryOn.i, carryOn.r) : `${carryOn.r.tasksDone} of ${carryOn.r.tasksTotal} tasks checked`}
+                {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
             </Link>

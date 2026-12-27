@@ -82,6 +82,10 @@ html:root :is(.set-toggle, .mode-switch, .pd-switch-k), html:root :is(.set-toggl
   :is(.el-check, .check-row, .add-where) > input[type='checkbox'] { --tick: var(--ink); }
   :root[data-theme='dark'] input[type='checkbox'] { --tick: var(--accent); --tick-on: #1d1b18; }
 }
+/* The cross that empties a search box is ours, not the browser's blue one. */
+::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; flex: none; width: 16px; height: 16px; margin: 0; background: currentColor; opacity: .7; cursor: pointer; -webkit-mask: var(--cross-mask) center / contain no-repeat; mask: var(--cross-mask) center / contain no-repeat; }
+::-webkit-search-cancel-button:hover { opacity: 1; }
+:root { --cross-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E"); }
 :root { --tick-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.4 4.8 9 10 3.2'/%3E%3C/svg%3E"); }
 
 /* A section that opens: its chevron turns, and what is in it comes down into place. The room it takes

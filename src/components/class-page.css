@@ -8,6 +8,7 @@
 .cw-top .cw-tabs > button { min-height: 48px; font-size: 15px; }
 .cw-acts { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 0; }
 .cw-acts .btn, .cw-add, .cw-next-acts .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
+/* Start video is as large as the buttons beside it. */ .cw-next-acts .btn.small-btn { padding: 0 14px; font-size: 13px; border-radius: 10px; }
 .cw-code { color: var(--muted); } .cw-code b { color: var(--ink); letter-spacing: .06em; }
 .cw-more { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .cw-more:is(:hover, .on) { background: var(--surface); color: var(--ink); }
@@ -49,7 +50,7 @@
 
 /* The list. */
 .cw-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
-.cw-head h2 { font-size: 22px; }
+.cw-head h2 { font-size: 22px; } .rp > .cw-head { min-height: 36px; }
 .cw-topic { border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
 .cw-topic-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 16px; }
 .cw-topic-head .topic-name { flex: 0 1 auto; min-width: 0; font: 700 15px/1.35 var(--sans); cursor: inherit; }

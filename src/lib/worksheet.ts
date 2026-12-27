@@ -181,7 +181,8 @@ export const hasRealAnswers = (tasks: { answers: { text: string }[] }[]) => task
 /** A task's answers as the teacher's pages say them: a question without one is left out, and a task with none says so
  * once, or nothing when no task has any (`any`). */
 export const keyLines = (answers: WsTask['answers'], any = true): WsTask['answers'] => {
-  const told = answers.filter((a) => a.text.trim());
+  // Matching has its questions' numbers in its answers (“2 a, 3 b”): it needs none in front.
+  const told = answers.filter((a) => a.text.trim()).map((a) => (a.letters ? { ...a, label: '' } : a));
   return told.length || !answers.length || !any ? told : [{ n: 0, label: '', text: OWN_ANSWERS }];
 };
 /** Every question with an id, so its number can be looked up (older and imported tasks can have some without). */
@@ -745,7 +746,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             const first = n;
             const st: string[] = pub.statements ?? [];
             n += Math.max(0, st.length - 1);
-            if (key && st.length > 1) answers[answers.length - 1].label = `${first}–${first + st.length - 1}`;
+            // Its answers have the numbers the statements have on the page (“3 B · 4 A”).
+            if (key) Object.assign(answers[answers.length - 1], { letters: true, ...(st.length > 1 ? { label: `${first}–${first + st.length - 1}` } : {}), text: answers[answers.length - 1].text.replace(/(^| · )(\d+)(?= )/g, (_, gap: string, i: string) => gap + (first + Number(i) - 1)) });
             const names = (pub.names ?? []) as string[];
             // Letters that stand for people or things: the list learners choose from, as on screen.
             if (names.some(Boolean)) cur.push({ kind: 'callout', label: '', tone: 'neutral', symbol: '', style: 'names', blocks: (pub.options as string[]).map((o, i): Block => ({ kind: 'p', runs: [{ ol: o }, ...richOr(a, `names.${i}`, names[i] ?? '')] })) });

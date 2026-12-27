@@ -120,7 +120,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
           )}
         </span>
         <span className="ld-acts">
-          <ReportDownload make={report} disabled={!timeline} label="Report" />
+          <ReportDownload make={report} disabled={!timeline} label="Report" small />
           {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
             As {first}
           </button>}

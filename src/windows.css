@@ -50,7 +50,7 @@ html:root .cd-save-status.error { color: var(--wrong); background: color-mix(in 
    The frame, and the six patterns inside it (components/Window.tsx and AddWindow.tsx).
    Controls are 36 px (30 px small). Spacing from 4, 8, 12, 16, 24, 32.
    =================================================================================== */
-.wn-back { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: rgba(38, 36, 32, .34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.wn-back { position: fixed; inset: 0; z-index: 1450; display: grid; place-items: center; padding: 24px; background: rgba(38, 36, 32, .34); }
 .wn-back.wn-hidden { display: none; }
 /* --wn-c: the colour of the app the window opens in (TopBar sets --app-c, and --app-deep, dark enough for white words on it: the main button). */
 .wn {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Chevron } from './Chevron';
 
 // Teacher notes under the task, like the notes pane under a slide in PowerPoint: drag its top edge
@@ -30,6 +30,17 @@ export function usePresenterNotes(key = KEY, defaultHeight = 150, startOpen = tr
     show: () => setPane((p) => ({ ...p, open: true })),
     setH: (h: number) => setPane((p) => ({ ...p, h: Math.round(Math.min(Math.max(h, 80), window.innerHeight * 0.6)) })),
   };
+}
+
+/** While teaching, notes with nothing in them are folded to their bar, so the task has the room. Opening them is for
+ * this `task` only. `empty` is null while they load: until then the bar stays as it was for the task before. */
+export function useFoldEmpty(pane: ReturnType<typeof usePresenterNotes>, empty: boolean | null, task: string) {
+  const [opened, setOpened] = useState('');
+  const last = useRef(false);
+  if (empty !== null) last.current = empty;
+  if (!task || !last.current) return pane;
+  const open = opened === task && pane.open, show = () => { setOpened(task); pane.show(); };
+  return { ...pane, open, show, toggle: () => (open ? setOpened('') : show()) };
 }
 
 export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<typeof usePresenterNotes>; hasNotes: boolean; children: ReactNode }) {

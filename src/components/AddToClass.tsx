@@ -69,7 +69,10 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       outsideCloses={!name.trim() && !deck}
       className="add-to-class"
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
-      actions={<button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>}
+      actions={<>
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>
+      </>}
     >
       {self && phone && <p className="hint" style={{ margin: 0 }}>You write tasks on a computer or a tablet. On your phone you can add flashcards.</p>}
       {self && !phone && (

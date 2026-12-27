@@ -28,6 +28,7 @@ import './classes-home.css';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
+import { dayAndTime } from '../lib/days';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { useOlderWaitingFlagged } from '../lib/waitingSync';
@@ -312,7 +313,7 @@ export function TeacherHome() {
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
                       <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' to look at' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
-                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{whenLabel(next.at)}</b> {next.title}</> : !list ? 'One moment…' : countWords(list)}</p>
+                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.title}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
@@ -394,7 +395,7 @@ function startsLabel(at: number) {
   if (mins < 0) return `Started at ${t}`;
   if (mins < 60 && new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · in ${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
   if (new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · today`;
-  return whenLabel(at);
+  return dayAndTime(at);
 }
 
 // A class's next scheduled lesson, if it has one.
@@ -405,15 +406,4 @@ function nextLesson(list?: ItemWithTime[]) {
     if (at && at > Date.now() - 3600000 && (!best || at < best.at)) best = { at, title: it.title };
   }
   return best;
-}
-
-// "Today, 14:30", "Tomorrow, 09:00" or "Thu 30 Oct, 18:00".
-function whenLabel(at: number) {
-  const d = new Date(at);
-  const t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(d) - day(new Date())) / 86400000);
-  if (diff === 0) return 'Today, ' + t;
-  if (diff === 1) return 'Tomorrow, ' + t;
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + t;
 }

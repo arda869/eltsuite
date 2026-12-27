@@ -438,6 +438,9 @@ function Week() {
   };
   const onEmptyMenu = (e: React.MouseEvent, from: number, till: number, at: Anchor) => openMenu(e, [{ label: 'New session here', icon: 'plus', onClick: () => onCreate(from, till, at) }]);
   const rosterOf = (classId?: string | null) => (dirx?.groups.find((g) => g.id === classId)?.people ?? []).filter((p) => p.role === 'learner').map((p) => ({ id: p.key, name: p.name }));
+  // In the order of the video rooms above.
+  const place = (id: string) => { const i = rooms.findIndex((r) => r.key === 'c:' + id); return i < 0 ? rooms.length : i; };
+  const inShow = [...active].sort((a, b) => place(a.id) - place(b.id));
   const today = startOfDay(Date.now());
   const ps = picked?.ev.o.s;
   return (
@@ -487,7 +490,7 @@ function Week() {
             <h2 className="ttb-side-h" id="ttb-show-h">
               Show
             </h2>
-            {active.map((c) => (
+            {inShow.map((c) => (
               <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
                 <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
                 <i aria-hidden="true" />

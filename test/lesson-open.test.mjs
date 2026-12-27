@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const out = await build({ stdin: { contents: `export * from './src/lib/lessonOpen.ts'; export { lessonsInOrder } from './src/notebook/lessons.ts';`, resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
-const { shownItems, nextLessonOf, shutBy, inShownTopic, dueText, lessonsInOrder } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { shownItems, nextLessonOf, shutBy, inShownTopic, dueText, carryOnOf, lessonsInOrder } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 const now = new Date(2026, 11, 25, 17, 0).getTime(), lesson = (id, topicId, at) => ({ id, topicId, type: 'lesson', title: id, order: 0, hidden: false, locked: false, schedule: at ? { at } : null });
 const items = [lesson('secret', 'hiddenTopic', now + 1e6), lesson('open', 'shown', now + 2e6), lesson('loose', null, now + 3e6), { ...lesson('off', null, now + 1), hidden: true }], topics = [{ id: 'shown', name: 'Unit 1', order: 0 }];
 
@@ -22,4 +22,13 @@ test('its section is not in the notebook', () => {
 });
 test('work whose time has passed today was due', () => {
   assert.match(dueText(now - 6e5, now), /^Was due today/); assert.match(dueText(now + 6e5, now), /^Due today/); assert.match(dueText(now + 864e5, now), /^Due tomorrow/); assert.match(dueText(now - 864e5, now), /^Was due 24 Dec/);
+});
+test('Home carries on with work that is late first, and never with work that is handed in', () => {
+  const at = (id, status, at, due) => ({ id, status, at, due });
+  const id = (...work) => carryOnOf(work, now)?.id;
+  assert.equal(id(at('sent', 'submitted', now, null), at('marked', 'marked', now, now - 1e6), at('open', 'in-progress', now - 9e6, null)), 'open');
+  assert.equal(id(at('sent', 'submitted', now, null)), undefined);
+  assert.equal(id(at('recent', 'in-progress', now, null), at('late', 'not-started', 0, now - 1e6), at('later', 'in-progress', 5, now - 3e6)), 'later');
+  assert.equal(id(at('new', 'not-started', 0, now + 1e6), at('old', 'in-progress', 1, null), at('recent', 'in-progress', 2, null)), 'recent');
+  assert.equal(id(at('new', 'not-started', 0, now + 1e6)), undefined);
 });
