@@ -1197,6 +1197,11 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           goto={addHost === 'lesson' ? lessonGoTo(editor, () => setGallery(null), () => setDefOpen(true)) : []}
           suggest={addPlaceSuggest(editor, (k) => COMMANDS.some((c) => c.key === k))}
           blocked={(k) => blockedHere(editor, k)}
+          own={teacherRef.current && classId && addHost === 'lesson' ? { space: classId, place: (game) => {
+            setGallery(null);
+            const c = { ...miniCmd(MINI_GAMES.find((g) => g.k === game.game)!), run: (e: Editor) => runAdd(e, 'mini-' + game.game, (x) => addChosen(x, newMiniGame(game.game, game))) };
+            window.setTimeout(() => { if (editor.isDestroyed) return; placeForBlock(editor, c); addAndShow(editor, c); }, 0);
+          } } : undefined}
           onClose={() => setGallery(null)}
           onPick={(key) => {
             setGallery(null);
