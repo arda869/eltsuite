@@ -141,6 +141,8 @@ export class Kit {
       else { const blush = mesh(this.ball, this.mat('#ff7d86', { opacity: 0.6 }), s * 0.28, 0.7, 0.3, [0.075, 0.045, 0.03]); blush.castShadow = false; still.add(blush); }
       if (ears === 'cat') { const o = mesh(this.cone(0.16, 0.3), b, s * 0.25, 1.24, 0), i = mesh(this.cone(0.09, 0.2), this.mat('#ffb5a8'), s * 0.245, 1.23, 0.07); o.rotation.z = i.rotation.z = -s * 0.28; still.add(o, i); }
       if (ears === 'bunny') { const o = mesh(this.cap(0.1, 0.42), b, s * 0.17, 1.5, -0.02), i = mesh(this.cap(0.05, 0.34, 12), this.mat('#ffb9b4'), s * 0.17, 1.5, 0.06); o.rotation.z = i.rotation.z = -s * (s > 0 ? 0.5 : 0.12); still.add(o, i); }
+      // Ears that hang down its sides, for places with something close above.
+      if (ears === 'lop') { const o = mesh(this.cap(0.1, 0.36), b, s * 0.44, 1, 0.08), i = mesh(this.cap(0.05, 0.28, 12), this.mat('#ffb9b4'), s * 0.455, 0.99, 0.15); o.rotation.z = i.rotation.z = s * 0.42; still.add(o, i); }
       if (ears === 'bear') still.add(mesh(this.sph, b, s * 0.3, 1.17, 0, 0.15), mesh(this.sph, this.mat(belly), s * 0.3, 1.17, 0.09, [0.085, 0.085, 0.07]));
       if (ears === 'horn') { const o = mesh(this.cone(0.08, 0.24, 16), this.toy('#ffd9a0'), s * 0.24, 1.2, 0.02); o.rotation.z = -s * 0.45; still.add(o); }
       arms.push(mesh(this.cap(0.085, 0.2, 14), b));
@@ -219,7 +221,7 @@ export class Kit {
     return g;
   }
 }
-export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
+export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'lop' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
 export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold' | 'hide') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
 export type Words = T.Group & { set: (text: string, ink?: string, /** Its picture, where the game says when it is seen. */ pic?: HTMLImageElement | null, /** No larger than this (oneSize). */ most?: number) => void };
 export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };

@@ -96,7 +96,7 @@ export function toyShelfWorld(stage: Stage): World {
   for (const s of [-1, 1]) { const bell = mesh(kit.keep(new T.SphereGeometry(0.27, 24, 12, 0, 6.3, 0, 1.6)), kit.toy('#ffc53d'), s * 0.5, 0.66, 0); bell.rotation.z = -s * 0.65; const leg = mesh(kit.cap(0.07, 0.22, 10), kit.toy('#ffc53d'), s * 0.45, -0.72, 0); leg.rotation.z = s * 0.5; watch.add(bell, leg); }
   watch.position.set(0, 3.42, -0.3); watch.scale.setScalar(0.72); scene.add(watch);
   // The toys: five friends, who change places from one set to the next.
-  const KINDS = [{ body: '#ffb3c4', belly: '#fff2f5', ears: 'bunny' }, { body: '#ffb45e', belly: '#fff0d6', ears: 'cat' }, { body: '#b79cf2', belly: '#f1eaff', ears: 'bear' }, { body: '#7fd6b4', belly: '#e9fbf3', ears: 'horn' }, { body: '#8cc4ff', belly: '#eaf5ff', ears: 'bear' }] as const;
+  const KINDS = [{ body: '#ffb3c4', belly: '#fff2f5', ears: 'lop' }, { body: '#ffb45e', belly: '#fff0d6', ears: 'cat' }, { body: '#b79cf2', belly: '#f1eaff', ears: 'bear' }, { body: '#7fd6b4', belly: '#e9fbf3', ears: 'horn' }, { body: '#8cc4ff', belly: '#eaf5ff', ears: 'bear' }] as const;
   const stands = Array.from({ length: 5 }, (): Stand => {
     const board = new T.Group(), f = face(stage, 2.72, 1.08, '#4a2c1a'); board.add(mesh(kit.box(3.02, 1.36, 0.16, 0.12), kit.mat('#d98d4d', { rough: 0.6 })), mesh(kit.box(2.86, 1.2, 0.2, 0.1), kit.mat('#ffedcc', { rough: 0.75, coat: 0.1 }), 0, 0, 0.02), f); f.position.z = 0.125; board.position.set(0, 0.68, 0.98);
     const g = group(board); scene.add(g); return { g, face: f, state: 'idle', q: 9, home: new T.Vector3() };

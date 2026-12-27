@@ -10,6 +10,9 @@ import type { Hit } from './world';
 const LANDS: Partial<Record<`${MiniKind}:${MiniLook}`, number>> = { 'popup:adult': 70, 'popup:young': 50, 'popup:simple': 50 };
 export const landsIn = (game: MiniKind, look: MiniLook) => LANDS[`${game}:${look}`] ?? 0;
 
+/** Where a right one lands, across and down the frame, when that isn't where it was pressed. */
+export const LANDS_AT: Partial<Record<MiniKind, { x: number; y: number }>> = { fruit: { x: 0.5, y: 0.76 } };
+
 /** Right the first time, how many in a row, the newest last. */
 export function streakOf(play: MiniPlay): number {
   const done = Object.values(play.a).filter((m) => (m.r || m.x) && !m.c).sort((a, b) => (b.t ?? 0) - (a.t ?? 0)); let n = 0;

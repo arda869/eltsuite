@@ -20,7 +20,7 @@ import { canDraw } from '../lib/canDraw';
 import { coverKey, coverOf, keptCover, quick } from './cover';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
-import { Feel, landsIn, streakOf, struckIn, whatOf } from './feel';
+import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
 import { arrivals, blows } from './impact';
 import { ResultStars, Rolling, Score, STAMPS, Tries } from './Tally';
 import './minigames.css';
@@ -131,7 +131,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (landing.current) land();
     const q = now.current.game, it = wordsOf(q, p)[i], k = kindOf(q.game), last = pressed.current && performance.now() - pressed.current.at < 2500 ? pressed.current : null, more = (mark.n ?? 0) > (before.n ?? 0);
     const hit = how === 'lost' && !more ? null : struckIn(pressable.current, how === 'right' ? k.answer(it) : how === 'part' ? undefined : mark.w?.[mark.w.length - 1], last?.id ?? (mark.q !== undefined ? `q${mark.q}` : null)), v = room.current.frame;
-    const spot = hit ? { x: v.x + hit.x * v.w, y: v.y + hit.y * v.h } : last?.el ? { x: last.x, y: last.y } : { x: v.x + v.w / 2, y: v.y + v.h * 0.5 };
+    const at = how === 'right' && hit && !calmNow() ? LANDS_AT[q.game] ?? hit : hit, spot = at ? { x: v.x + at.x * v.w, y: v.y + at.y * v.h } : last?.el ? { x: last.x, y: last.y } : { x: v.x + v.w / 2, y: v.y + v.h * 0.5 };
     if (how !== 'part') feel.current!.expect();
     landing.current = { how, hit, el: hit ? null : last?.el ?? null, spot, streak: how === 'right' ? streakOf(p) : 0, timer: window.setTimeout(land, how === 'part' || k.card ? 0 : 1100) };
     if (how === 'part' || !world.current) land();
