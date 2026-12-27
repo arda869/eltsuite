@@ -21,7 +21,7 @@
 .fcp .st-way.know { --way: color-mix(in srgb, var(--right) 82%, #000); background: none; } .fcp .st-way.learn { --way: var(--accent); text-align: right; }
 .fcp .st-way > b { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--way); color: #fff; font: 600 17px/1.3 var(--sans); }
 .fcp .st-fc-card.st-fc-card:is(.fly-l, .fly-r) { animation: none; }
-.fcp .fly-r > :is(.fc, .st-way) { animation: fcp-r .26s var(--e-move) forwards; } .fcp .fly-l > :is(.fc, .st-way) { animation: fcp-l .26s var(--e-move) forwards; }
+.fcp .fly-r > :is(.fc, .st-way) { animation: fcp-r var(--t-pane) var(--e-move) forwards; } .fcp .fly-l > :is(.fc, .st-way) { animation: fcp-l var(--t-pane) var(--e-move) forwards; }
 @keyframes fcp-r { to { transform: translateX(110vw) rotate(8deg); } }
 @keyframes fcp-l { to { transform: translateX(-110vw) rotate(-8deg); } }
 .fcp .st-say-line { flex: none; display: grid; place-items: center; min-height: 44px; margin-bottom: 8px; padding: 0 24px; color: var(--muted); font: 15px/1.4 var(--sans); text-align: center; text-wrap: balance; }
