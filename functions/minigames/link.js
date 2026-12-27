@@ -10,7 +10,8 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanName } from '../quiz/engine.js';
 import { isCode, newCode } from '../media/lesson-code.js';
 import { topicLetsIn } from '../learning/assessment.js';
-import { MOST_ITEMS, forGuest, gameIn, isId, text } from './play.js';
+import { MOST_ITEMS, forGuest, gameIn, isId, saysOf, text } from './play.js';
+import { itemKey, pieces, sayItem } from '../speech/say-text.js';
 import { accountGone } from '../media/public-media.js';
 import { teachesIn } from '../media/places.js';
 
@@ -124,7 +125,7 @@ async function limit(db, what, ip, now) {
 }
 // Recordings are asked for one by one and need a code that works, so each server counts them for itself.
 const heard = new Map();
-function limitSounds(ip, now) {
+export function limitSounds(ip, now) {
   if (!ip) return;
   if (heard.size > 5000) heard.clear();
   const was = heard.get(ip), same = was && was.from > now - WINDOW_MS, count = same ? was.count + 1 : 1;
@@ -143,6 +144,13 @@ async function openOne(db, code) {
   for (const uid of new Set([here.owner, s.owner])) if (await shut(db, uid)) throw gone();
   if (here.locked) fail('failed-precondition', 'Your teacher hasn’t opened this yet.');
   return { id: share.id, share: s, play: forGuest(here.game, here.title, here.look) };
+}
+
+/** For the AI voice: whose link it is, and the words this game says (say-text.js), which are all a player can have. */
+export async function guestGame(db, code, ip, now = Date.now()) {
+  limitSounds(ip, now);
+  const { share, play } = await openOne(db, code);
+  return { owner: share.owner, says: new Set(saysOf(play).flatMap(x => pieces(x.text).map(text => sayItem({ ...x, text }))).filter(Boolean).map(itemKey)) };
 }
 
 const whole = (value, most) => (Number.isFinite(value) ? Math.max(0, Math.min(most, Math.round(value))) : 0);

@@ -38,7 +38,7 @@ export function elevenTranscriptSegments(body, duration) {
   return segments.slice(0, 2000);
 }
 
-export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider } = {}) {
+export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider, language, short = false } = {}) {
   if (!TRANSCRIPTION_MODELS.includes(model)) throw Error('The selected transcription model is not supported.');
   const eleven = model.startsWith('scribe_'), body = new FormData();
   const currentKey = eleven ? apiKey : await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
@@ -48,8 +48,11 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
     body.set('model_id', model); body.set('diarize', 'true'); body.set('timestamps_granularity', 'word');
     body.set('tag_audio_events', 'false'); body.set('no_verbatim', 'false');
   } else {
-    body.set('model', model); body.set('response_format', 'diarized_json'); body.set('chunking_strategy', 'auto');
+    body.set('model', model); body.set('response_format', 'diarized_json');
+    // A sound of a word or two is heard whole: looking for where speech starts can lose it. `short` is under 30 seconds.
+    if (!short) body.set('chunking_strategy', 'auto');
   }
+  if (language) body.set(eleven ? 'language_code' : 'language', language);
   const response = await fetchImpl(eleven ? 'https://api.elevenlabs.io/v1/speech-to-text' : 'https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST', headers: eleven ? { 'xi-api-key': currentKey } : { Authorization: `Bearer ${currentKey}` }, body, signal: AbortSignal.timeout(timeout),
   });

@@ -60,3 +60,18 @@ export function forGuest(game, title, look) {
   const sounds = (Array.isArray(game.sounds) ? game.sounds : []).filter(s => isId(s?.audioId) && said.has(wordKey(s.say))).map(s => ({ say: wordKey(s.say), audioId: s.audioId, by: s.by === 'own' ? 'own' : 'voice' })).slice(0, MOST_ITEMS * 2);
   return { game: text(game.game, 20), title: text(title, 120), items, settings, ...(dressed ? { look: dressed } : {}), ...(sounds.length ? { sounds } : {}) };
 }
+
+// What a minigame says aloud, for the app and the server (functions/speech/spoken-words-call.js). A sentence is heard
+// as it is written first. Each is what the AI voice is asked for: a word that is told apart from others names them.
+const first = value => text(value, 600).split(/\s+\/\s+/)[0].trim();
+const HEARD = {
+  safari: i => ({ text: text(i.w, 600), against: text(i.c, 300).split(/[,;/]+/).map(x => x.trim()).filter(Boolean) }),
+  // pho-TO-gra-pher: where the strong syllable is, for a word such as “record”.
+  drums: i => { const parts = text(i.c, 300).split(/[-·•.|/\s]+/).filter(Boolean), at = parts.map(p => p !== p.toLowerCase() && p === p.toUpperCase()).lastIndexOf(true); return { text: text(i.w, 600), ...(at >= 0 && parts.length > 1 ? { stress: at } : {}) }; },
+  train: i => ({ text: first(i.w) }), bugs: i => ({ text: first(i.w) }), echo: i => ({ text: first(i.w) }),
+};
+/** Everything a game can say, each once. Nothing for a game that says nothing. */
+export function saysOf(game) {
+  const says = Object.hasOwn(HEARD, game?.game) ? HEARD[game.game] : null, had = new Set();
+  return says ? (Array.isArray(game.items) ? game.items : []).slice(0, MOST_ITEMS).map(i => says(i ?? {})).filter(x => x.text && !had.has(x.text) && had.add(x.text)) : [];
+}
