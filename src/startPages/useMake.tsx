@@ -3,6 +3,7 @@ import { openMenuAt } from '../components/ContextMenu';
 import { kindChoices } from '../components/LessonModeSwitch';
 import { ask, tell } from '../lib/ask';
 import { useAuth } from '../lib/auth';
+import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
 import { newMini, type MiniKind } from '../minigames/model';
@@ -46,7 +47,7 @@ export function useMake() {
     }
   };
   const failed = (thing: string) => `We couldn’t make the ${thing} just now. Check your connection and try again.`;
-  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k)));
+  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => { if (!lessonNeedsRoom()) openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k))); };
 
   const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => void run('Making your lesson…', failed('lesson'), (me) => newSharedDoc(me, 'lesson', '', '', { mode })));
   const blankDoc = () => void run('Making your document…', failed('document'), (me) => newSharedDoc(me, 'doc'));

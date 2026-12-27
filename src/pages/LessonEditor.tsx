@@ -2542,14 +2542,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     <Loader label="Opening the task" />
                   </div>
                 ) : (
-                  <h2>Add the first task</h2>
+                  <h2>{phone && !viewer ? 'Nothing here yet' : 'Add the first task'}</h2>
                 )}
-                {!tasks.length && (viewer || item?.type !== 'lesson' || mode !== 'edit') && <p>A lesson is a set of tasks. Each task is like a page: a short title, a bold instruction, then the text and questions.</p>}
+                {!tasks.length && phone && !viewer ? <p>You write lessons on a computer or a tablet. Open this one there, and your tasks show here.</p> : !tasks.length && (viewer || item?.type !== 'lesson' || mode !== 'edit') && <p>A lesson is a set of tasks. Each task is like a page: a short title, a bold instruction, then the text and questions.</p>}
                 {!tasks.length && !viewer && (item?.type !== 'lesson' || mode !== 'edit') && (
                   <span style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button className="btn primary" onClick={newTask}>
+                    {!phone && <button className="btn primary" onClick={newTask}>
                       + New task
-                    </button>
+                    </button>}
                     <button className="btn" onClick={() => setImporting(true)}>
                       From another lesson
                     </button>

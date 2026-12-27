@@ -132,7 +132,7 @@ export function OnPage({ place, host, scroller }: Props) {
   const inside = writing ? <Draft key={place.draft!.n} place={{ ...place, shut: () => shut() }} quote={phone || !at.draft} close={shutBtn} /> : opened && <>{(phone || !at[opened.id]) && opened.quote && <p className="cx-quote">{opened.quote}</p>}<Talk key={opened.id} n={opened} place={place} finishing={fin === opened.id} onDone={() => finish(opened)} close={shutBtn} /></>;
   const tint = opened ? colour(opened.colour) : colour(paperOf(place.me.id));
   const pop = inside && createPortal(phone
-    ? <Foot key={front} host={host} at={() => place.linesOf(front!)} onKeys={keys} style={tint} label={label}>{inside}</Foot>
+    ? <Foot key={front} inWindow={inWindow} host={host} at={() => place.linesOf(front!)} onKeys={keys} style={tint} label={label}>{inside}</Foot>
     : <Pop key={front} className={(opened?.change ? ' change' : '') + (opened && fin === opened.id ? ' fin' : '')} inWindow={inWindow} lines={() => linesOf(front!)} ground={() => place.ground()} view={() => viewOf(scroller)} style={tint} label={label} onKeys={keys}>{inside}</Pop>, document.body);
 
   // The words of an open comment, or the one pointed at, are lit.
@@ -203,7 +203,7 @@ function Pop({ lines, ground, view, inWindow, className, style, label, onKeys, c
 }
 
 // On a phone: at the foot of the screen, over the keyboard, with the words it is about in sight above it.
-function Foot({ host, children, at, onKeys, style, label }: { host: HTMLElement; children: ReactNode; at: () => Box[]; onKeys: (e: React.KeyboardEvent) => void; style: CSSProperties; label: string }) {
+function Foot({ host, inWindow, children, at, onKeys, style, label }: { host: HTMLElement; inWindow: string; children: ReactNode; at: () => Box[]; onKeys: (e: React.KeyboardEvent) => void; style: CSSProperties; label: string }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -215,5 +215,5 @@ function Foot({ host, children, at, onKeys, style, label }: { host: HTMLElement;
     if (!el.current!.contains(document.activeElement)) el.current!.focus({ preventScroll: true });
     return () => window.clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="cx-layer cx-foot" ref={el} role="dialog" aria-label={label} tabIndex={-1} onKeyDown={onKeys} style={style}><div className="cx-card open">{children}</div></div>;
+  return <div className={'cx-layer cx-foot' + inWindow} ref={el} role="dialog" aria-label={label} tabIndex={-1} onKeyDown={onKeys} style={style}><div className="cx-card open">{children}</div></div>;
 }

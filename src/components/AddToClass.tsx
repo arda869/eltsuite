@@ -3,7 +3,9 @@ import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
+import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { usePhone } from '../lib/useMedia';
 import { DeckSetup } from '../flash/DeckPlayer';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
@@ -17,7 +19,7 @@ export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | nu
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   openMenuAt(el, [
-    ...kindChoices(null, (what) => start({ what, topicId }), true),
+    ...kindChoices(null, (what) => { if (what === 'self' || !lessonNeedsRoom()) start({ what, topicId }); }, true),
     'sep' as const,
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
@@ -31,7 +33,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
   const [at, setAt] = useState('');
-  const [cards, setCards] = useState(false);
+  const phone = usePhone(), [asCards, setCards] = useState(false), cards = asCards || (phone && what === 'self'); // tasks are written on a bigger screen
   const [deck, setDeck] = useState<Deck | null>(null);
   const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);
@@ -69,7 +71,8 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>}
     >
-      {self && (
+      {self && phone && <p className="hint" style={{ margin: 0 }}>You write tasks on a computer or a tablet. On your phone you can add flashcards.</p>}
+      {self && !phone && (
         <div className="seg atc-seg" role="radiogroup" aria-label="What learners do">
           {([['Tasks', false], ['Flashcards', true]] as const).map(([label, v]) => (
             <button key={label} type="button" role="radio" aria-checked={cards === v} className={cards === v ? 'on' : ''} onClick={() => setCards(v)}>{label}</button>
