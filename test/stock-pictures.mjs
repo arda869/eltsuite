@@ -180,6 +180,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
         await win.waitFor();
         return win;
       };
+      await p.evaluate(() => sessionStorage.setItem('ll.anyway.Media Editor', '1')); // so the 390 px look keeps the window
       await p.goto(`${BASE}/media/video/new`);
       let win = await openAdd();
       if (await win.getByText('Stock videos and pictures', { exact: true }).count()) throw Error('Stock shows with no key');
@@ -194,8 +195,10 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await tiles.nth(11).waitFor();
       if (await tiles.first().locator('.ps-time').innerText() !== '0:08') throw Error('A video says how long it is');
       await axe(p, 'Stock videos, results at 1440');
+      await shot(p, 'stock-6-videos-1440');
       await p.setViewportSize({ width: 390, height: 844 });
       await axe(p, 'Stock videos, results at 390');
+      await shot(p, 'stock-7-videos-390');
       await p.setViewportSize({ width: 1440, height: 900 });
       // No room: the reason shows, the window stays and nothing is added.
       await p.evaluate(() => localStorage.setItem('mockStockCopy', 'space'));
@@ -206,6 +209,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await win.waitFor({ state: 'detached', timeout: 30000 });
       await p.locator('.sx-tl .sx-clip').first().waitFor();
       await p.locator('.vx-credit', { hasText: 'via Pixabay. Source: https://pixabay.com/videos/stand-in-300/' }).waitFor();
+      await shot(p, 'stock-8-clip-1440');
       const kept = await p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^videoAssets\/stock_[^/]+$/.test(k) && v.ready));
       if (kept.length !== 1 || !kept[0][1].credit.includes('Pixabay Content License')) throw Error('One file, with its credit: ' + JSON.stringify(kept));
       // The finished video has the credit in its details, and it can be copied.
@@ -220,6 +224,15 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       const made = await p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^users\/teacher1\/archive\/[^/]+$/.test(k) && v.videoProject).map(([, v]) => v));
       const film = made.find((v) => v.name === 'Rainy day');
       if (film?.credits?.length !== 1 || film.credits[0] !== kept[0][1].credit) throw Error('The finished video’s credits: ' + JSON.stringify(film?.credits));
+      await p.goto(`${BASE}/my-files?show=files`);
+      const row = p.locator('[data-sel]').filter({ hasText: 'Rainy day' }).first();
+      await row.click();
+      if (!await p.locator('.ma-credits').count()) await p.getByRole('button', { name: 'Details', exact: true }).click();
+      await p.locator('.ma-credits li', { hasText: 'via Pixabay' }).waitFor();
+      await p.getByRole('button', { name: 'Copy the credits', exact: true }).waitFor();
+      await p.locator('.ma-credits').scrollIntoViewIfNeeded();
+      await axe(p, 'A finished video’s credits');
+      await shot(p, 'stock-9-credits-1440');
       // A recording has none of this.
       await p.goto(`${BASE}/media/recording/new`);
       await p.locator('.sx-tools').waitFor();
