@@ -66,6 +66,11 @@ export async function sheetPictures(classId: string, items: WsItem[]): Promise<M
               ctx.fillRect(mark.x*canvas.width,mark.y*canvas.height,mark.w*canvas.width,mark.h*canvas.height);
             } else if (mark.type === 'pdfShape') {
               await shapeOnPage(ctx,mark,viewport.scale,inkColor(String(mark.color || 'ink')));
+            } else if (mark.type === 'pdfAnswer') {
+              // A piece of writing gets its outline. A gap is printed on the page already, so only its number is added.
+              const [x, y, w, h] = [mark.x * canvas.width, mark.y * canvas.height, mark.w * canvas.width, mark.h * canvas.height], pt = viewport.scale;
+              if (mark.writing) { ctx.strokeStyle = '#a9a49d'; ctx.lineWidth = 0.6 * pt; ctx.beginPath(); ctx.roundRect(x, y, w, h, 3 * pt); ctx.stroke(); }
+              if (mark.n) { ctx.fillStyle = '#66615b'; ctx.font = `700 ${7 * pt}px Karla, sans-serif`; ctx.textBaseline = 'top'; ctx.fillText(String(mark.n), x + (mark.writing ? 3 * pt : 0), y + (mark.writing ? 3 * pt : 0)); }
             } else if (mark.type === 'pdfBox') {
               await artOnPage(ctx,mark,viewport.scale);
             } else if (Array.isArray(mark.pts) && mark.pts.length) {

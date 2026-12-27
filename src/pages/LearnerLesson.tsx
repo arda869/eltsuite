@@ -57,6 +57,7 @@ import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
 import { isGame, isHandedIn, isMarkedByHand, mergeKey } from '../lib/questions';
+import { handsIn } from '../lib/lessonEnd';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -1092,7 +1093,7 @@ export function LearnerLesson() {
                   onOpenTask={openLinkedTask}
                   taskState={linkedTaskState}
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
-                  notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || qs.every(isHandedIn) ? 'Hand in' : 'Check'}
+                  notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
                 /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
@@ -1157,7 +1158,7 @@ export function LearnerLesson() {
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={check}>
-                        {busy ? 'One moment…' : qs.every(isHandedIn) ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
+                        {busy ? 'One moment…' : handsIn(task.content, qs) ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
                       </button>
                     ))}
                   {canFinish ? (

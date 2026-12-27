@@ -30,7 +30,9 @@ import type { SpeakingConfig } from '../speaking/types';
 import { useCiteStyle } from '../lib/citeContext';
 import { inText, orderFor, reference, refsTitle, type Source } from '../lib/cite';
 import { PdfStack, toStack } from '../pdf/PdfStack';
-import { InkSvg, MARK_COLORS, ShapeSvg, boxClass, boxStyle } from '../pdf/PdfNodes';
+import { InkSvg, MARK_COLORS, ShapeSvg, answerSize, boxClass, boxStyle } from '../pdf/PdfNodes';
+import { AnswerField } from '../pdf/AnswerField';
+import { answerIn, hasAnswers } from '../pdf/answerBox';
 import { ArtBody, type Art } from '../pdf/Art';
 import type { PageSize } from '../pdf/pdfData';
 import { createPortal } from 'react-dom';
@@ -1035,6 +1037,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     );
   };
 
+  // An answer box on a PDF's page (src/pdf/answerBox.ts): the box is the page's, the words are the learner's.
+  const answerOn = (node: JSONContent, size: number) => {
+    const id = node.attrs!.id as string, raw = responses[id], value = textOf(raw), label = `Question ${said(id)}`;
+    if (node.type === 'gap') {
+      const entry = results?.[id], done = checkedId(id), score = done ? scoreQuestion(entry, value) : null, right = !score ? undefined : score.max === 0 ? null : score.got === score.max;
+      return <AnswerField kind="gap" size={size} value={value} label={label + (right === true ? ', correct' : right === false ? ', not right' : '')} disabled={disabled || lockedId(id)} right={right} mark={right ? TICK : null} fix={right === false && !hideAnswers && entry?.kind === 'gap' ? entry.answers[0] : undefined} shown={revealOf(node)} className={pf(id).trim()} onChange={(v) => onChange?.(id, v)} />;
+    }
+    const words = countWords(value), min = node.attrs?.minWords as number | null, max = node.attrs?.maxWords as number | null;
+    const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
+    return <AnswerField kind="writing" size={size} value={value} label={label} disabled={lockedId(id)} shown={revealOf(node)} className={pf(id).trim()} foot={aim && !lockedId(id) ? <span className="pdf-ans-aim">{words} {words === 1 ? 'word' : 'words'} · {aim}</span> : undefined} onChange={(v) => onChange?.(id, v)} />;
+  };
+
   // Document --------------------------------------------------------------------------------
 
   // A cell of a table, dressed as its table says (src/lib/tableModel.ts).
@@ -1124,8 +1138,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         return tableCell(node, key);
       case 'pdfBlock': {
         const pages = (node.attrs?.pages ?? []) as PageSize[];
+        const asked = (node.content ?? []).map(answerIn).filter((q): q is JSONContent => !!q), notes = asked.length ? notesFor({ type: 'doc', content: asked }) : null;
+        // Writing the teacher has said something about: their notes, and the place to correct it, are under the page.
+        const said2 = asked.filter((q) => q.type === 'writing' && (markOf(q) || versions?.[q.attrs!.id]?.length || writingReview?.corrections?.[q.attrs!.id] || writingReview?.anns.some((x) => x.target === 'answer' && x.qid === q.attrs!.id)));
         return (
-          <div key={key} className="pdf-block" data-bk={key}>
+          <div key={key} className={'pdf-block' + (hasAnswers(node) ? ' answers' : '')} data-bk={key}>
             <PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
@@ -1135,9 +1152,16 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   if (c.type === 'pdfShape') return <ShapeSvg key={i} pages={pages} a={a as Parameters<typeof ShapeSvg>[0]['a']} />;
                   if (c.type === 'pdfMark') return <span key={i} className="pdf-mark" style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${(Number(a.w) || 0) * 100}%`, height: `${(Number(a.h) || 0) * at.pageH}%`, background: MARK_COLORS.find((m) => m.k === a.color)?.bg ?? MARK_COLORS[0].bg }} />;
                   // The answer key is for teachers: learners never see it.
-                  if (a.key && !teacher) return null;
+                  if (a.key && (!teacher || a.sealed)) return null;
+                  const one = answerIn(c), look = { ...a, h: one ? Number(a.h) : null } as unknown as Parameters<typeof boxStyle>[0];
+                  if (one) return (
+                    <div key={i} className={boxClass(look)} style={boxStyle(look, pages)} data-qid={one.attrs!.id}>
+                      {(notes || said2.includes(one)) && <sup className="q-num pdf-ans-n" aria-hidden="true">{numbers[one.attrs!.id]}</sup>}
+                      {answerOn(one, answerSize(look, pages, one.type!))}
+                    </div>
+                  );
                   return (
-                    <div key={i} className={boxClass(a as Parameters<typeof boxStyle>[0])} style={boxStyle({ ...a, page: Number(a.page) || 0, x: Number(a.x) || 0, y: Number(a.y) || 0, w: Number(a.w) || 0.3 } as Parameters<typeof boxStyle>[0], pages)}>
+                    <div key={i} className={boxClass(look)} style={boxStyle({ ...look, page: Number(a.page) || 0, x: Number(a.x) || 0, y: Number(a.y) || 0, w: Number(a.w) || 0.3 } as Parameters<typeof boxStyle>[0], pages)}>
                       {a.art ? <ArtBody a={a.art as Art} /> : null}
                       <div className="pdf-box-body">{c.content?.map((cc, j) => render(cc, key + '.' + i + '.' + j))}</div>
                     </div>
@@ -1145,6 +1169,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 })}
               </div>
             </PdfStack>
+            {notes}
+            {said2.map((q) => <Fragment key={q.attrs!.id}>{writing(q, `${key}-said-${q.attrs!.id}`)}</Fragment>)}
           </div>
         );
       }

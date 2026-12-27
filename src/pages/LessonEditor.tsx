@@ -3,7 +3,7 @@ import { openMenuAt } from '../components/ContextMenu';
 import { FoldTop } from '../components/FoldTop';
 import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
 import { useHideMessages } from '../components/messagesList';
-import { hasUnresolvedActivities } from '../lib/questions';
+import { hasUnresolvedActivities, showsTeachersBox } from '../lib/questions';
 import { FlashItemTeacher } from '../flash/FlashItem';
 import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
@@ -149,7 +149,7 @@ import { showToast } from '../components/Window';
 import { EditingNow } from '../components/EditingNow';
 import { editingSaid, useEditingNow } from '../lib/editingNow';
 import { listenForRemarks } from '../lib/remarked';
-import { knownFrom, savedBy, saveTogether, whatIsNew, type Known } from '../lib/saveTogether';
+import { keepBoxesApart, knownFrom, savedBy, saveTogether, whatIsNew, type Known } from '../lib/saveTogether';
 import { clashSaid, mergeTask, printOf, type Words } from '../lib/taskMerge';
 import { asEditorWrites, bringIn } from '../editor/bringIn';
 import type { Transaction } from '@tiptap/pm/state';
@@ -1193,6 +1193,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (here) { draftRef.current = next; setDraft(next); }
     if (p) for (const k of Object.keys(p.patch) as (keyof Draft)[]) Object.assign(p.patch, { [k]: next[k] });
   };
+  // Answer key boxes on a PDF, saved before they were kept from learners' browsers: they move once a teacher opens the lesson.
+  const boxesMoved = useRef(new Set<string>());
+  useEffect(() => {
+    if (isFile || viewer || !canEdit) return;
+    for (const t of tasks) if (!boxesMoved.current.has(t.id) && showsTeachersBox(t.content)) {
+      boxesMoved.current.add(t.id);
+      keepBoxesApart(classId, itemId, t.id).catch(() => boxesMoved.current.delete(t.id));
+    }
+  }, [tasks, isFile, viewer, canEdit, classId, itemId]);
   // A colleague has saved this task: it is here too, a moment later. What both changed waits for this page's own save.
   const savedAt = task?.updatedAt?.toMillis?.() ?? 0;
   useEffect(() => {
