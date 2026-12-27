@@ -11,7 +11,7 @@ export function SchwaQuestions() {
   useEffect(() => onSnapshot(query(collection(db, 'schwaQuestions'), orderBy('count', 'desc'), limit(200)), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Asked, 'id'>) }))), () => setError(true)), []);
   return (
     <div className="hq-page">
-      <PageHead title="Questions for Schwa" lede="What teachers asked that has no written answer yet. Names, emails and numbers are taken out, and each question goes after 90 days." />
+      <PageHead title="Questions for Schwa" lede="What teachers asked that has no written answer yet. Emails, links and numbers are taken out, nothing says who asked, and each question goes after 90 days." />
       <Panel>
         {error ? <p className="error" role="alert">We couldn’t open the questions just now. Check your connection and try again.</p>
           : !list ? <p role="status">One moment…</p>
