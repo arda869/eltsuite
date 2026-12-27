@@ -12,14 +12,21 @@
 .picture-viewer-stage[data-zoomed]{cursor:grab;}
 .picture-viewer-stage[data-dragging]{cursor:grabbing;user-select:none;}
 .picture-viewer-stage:focus-visible{outline:3px solid var(--accent);outline-offset:-4px;}
-.picture-viewer-art{position:relative;box-sizing:border-box;min-width:100%;margin:0 auto;background:#fff;line-height:0;}
+.picture-viewer-art{position:relative;box-sizing:border-box;background:#fff;line-height:0;}
 .picture-viewer-art>img,.picture-viewer-art>.pic-crop img{display:block;width:100%;height:auto;max-width:none;}
 .picture-viewer-art .pic-tag{font-size:clamp(12px,1.25vw,18px);}
-@media(max-width:640px){.picture-viewer{height:100%;border-radius:16px;}.picture-viewer-head{min-height:52px;padding:7px 10px 7px 14px;}.picture-viewer-head strong{font-size:16px;}.picture-viewer-tools{flex-wrap:wrap;gap:6px;padding:6px 10px;}.picture-viewer-tools .btn{min-height:42px;}.picture-viewer-hint{flex:1 1 100%;margin:0 2px 2px;}}
+.picture-viewer-side{margin-left:auto;}
+/* The whole picture first, in the middle. */
+.picture-viewer-stage{display:grid;}
+.picture-viewer-art{min-width:0;margin:auto;}
+.is-touch .picture-viewer-art{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+@media(hover:none) and (pointer:coarse){.picture-viewer-tools .btn,.picture-viewer-head .icon-tool{min-width:44px;min-height:44px;}}
+@media(max-height:480px){.is-touch.picture-viewer{height:100%;}.is-touch .picture-viewer-hint{display:none;}}
+@media(max-width:640px){.picture-viewer{height:100%;border-radius:16px;}.picture-viewer-head{min-height:52px;padding:7px 10px 7px 14px;}.picture-viewer-head strong{font-size:16px;}.picture-viewer-tools{flex-wrap:wrap;gap:6px;padding:6px 10px;}.picture-viewer-tools .btn{min-height:42px;}.is-touch .picture-viewer-percent{min-width:40px;}.is-touch .picture-viewer-hint{flex:1 1 100%;}.picture-viewer-hint{flex:1 1 100%;margin:0 2px 2px;}}
 @media print{.picture-viewer-backdrop{display:none!important;}}
 
 /* Pictures in My Files (FilePictureViewer.tsx): as large as fits on a plain dark backdrop, the same in light and dark mode. */
-.picture-viewer-backdrop.is-dark { z-index: 1440; padding: 0; background: #1a1917; backdrop-filter: none; -webkit-backdrop-filter: none; animation: picture-viewer-in var(--t-show) var(--e-out); }
+.picture-viewer-backdrop.is-dark { z-index: 1440; padding: 0; background: color-mix(in srgb, #1a1917 calc(100% - var(--pull, 0) * 70%), transparent); backdrop-filter: none; -webkit-backdrop-filter: none; animation: picture-viewer-in var(--t-show) var(--e-out); }
 @keyframes picture-viewer-in { from { opacity: 0; } }
 .is-dark .picture-viewer { position: relative; width: 100%; height: 100%; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; }
 .is-dark .picture-viewer-head { flex: none; gap: 8px; min-height: 60px; padding: 12px 16px 12px 24px; border: 0; }

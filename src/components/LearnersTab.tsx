@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
@@ -18,6 +19,7 @@ import { canEdit } from '../lib/coteach';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
 import { useLearnerAvatars } from '../lib/avatars';
+import { FindBox } from './FilesBar';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 import type { Item } from '../lib/classes';
@@ -101,6 +103,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     const added: { name: string; pin: string; id: string }[] = [];
     try {
       await addLearners(c, list, from, added);
+      notice(['learners-added', { cls: c.id, n: list.length, had: learners.length }], { cls: c.id });
       // Each teacher added from the organisation gets their sign-in in Messages.
       if (user && chosen.length) {
         const me = { key: user.uid, name: profile?.displayName || user.displayName || 'Your trainer', role: 'teacher' as const };
@@ -216,7 +219,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       <div className="cw-head">
         <h2>{tr('Learners')}</h2>
         <span className="lr-tools">
-          {learners.length > 6 && <input className="search" type="search" placeholder={tr('Find a learner')} aria-label={tr('Find a learner')} value={search} onChange={(e) => setSearch(e.target.value)} />}
+          {learners.length > 6 && <FindBox label={tr('Find a learner')} value={search} onChange={setSearch} />}
           {edits && learners.length > 0 && <button type="button" className="btn" onClick={() => printCards()}><UiIcon name="print" size={16} /> Print PIN cards</button>}
           {edits && <button type="button" className="btn primary" onClick={() => setAdding(true)}><UiIcon name="plus" size={16} /> {tr('Add learners')}</button>}
         </span>

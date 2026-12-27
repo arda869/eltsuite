@@ -34,7 +34,9 @@ html:root .suite-note > .dp-sub { font: inherit; color: inherit; margin: 0; }
 html:root .suite-mark b.suite-title, html:root .suite-mark b.suite-title[style], html:root .suite-mark.dark b.suite-title { display: block; min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 20px/24px var(--serif); letter-spacing: -.01em; }
 html:root .suite-mark.is-file b.suite-title, html:root .is-file .suite-mark b.suite-title { max-width: 360px; }
 /* A file's title is renamed where it shows */
-html:root .suite-title :is(input.dp-title, .dp-title) { display: block; box-sizing: content-box; height: 22px; min-height: 22px; line-height: 22px; max-width: 100%; margin: 0 0 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; letter-spacing: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root .suite-title :is(input.dp-title, .dp-title) { display: block; box-sizing: content-box; height: 26px; min-height: 26px; line-height: 26px; max-width: 100%; margin: 0 0 0 -4px; padding: 0 4px; border: 1px solid transparent; border-radius: 6px; background: transparent; font: inherit; letter-spacing: inherit; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Tall enough for the tails of g and y; the name stays where a plain one is. */
+html:root .suite-path + b.suite-title:has(> .dp-title) { margin-block: -6px -2px; }
 html:root .wordmark { gap: var(--id-gap); }
 
 /* What follows the name keeps the same rhythm */
@@ -52,7 +54,7 @@ html:root .menu-you .hint { overflow: hidden; text-overflow: ellipsis; }
 html:root .menu-face { display: grid; place-items: center; flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: var(--tint); color: var(--accent-text); font: 600 16px var(--serif); }
 html:root .menu-face img { width: 100%; height: 100%; object-fit: cover; }
 html:root .account-menu .theme-choice { min-height: 36px; padding: 0 8px; }
-html:root .account-menu .theme-choice > .hint { display: inline-flex; align-items: center; gap: 12px; font-size: inherit; color: var(--ink); }
+html:root .account-menu .theme-choice > .hint { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 12px; font-size: inherit; color: var(--ink); }
 html:root .account-menu > .menu-legal { padding: 8px; }
 html:root .account-menu > .menu-status { padding: 0 0 8px; margin: 0 0 8px; }
 html:root .account-menu :is(.menu-status > .menu-link, .menu-you ~ .menu-link) { min-height: 36px; gap: 12px; padding: 0 8px; }

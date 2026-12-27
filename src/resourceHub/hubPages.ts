@@ -35,7 +35,7 @@ async function storedPictures(activity: HubActivity, collection: HubCollection |
   const data = snap?.data() as Partial<SavedPictures> | undefined;
   // A picture of an older edition, or in an older look, is not this activity's page any more.
   if (!data || !Array.isArray(data.pages) || !data.pages.length || (activity.edition != null && data.edition !== activity.edition) || data.look !== sheetLook(activity, collection)) return null;
-  return { pages: data.pages.filter((page): page is string => typeof page === 'string'), count: Number(data.count) || data.pages.length };
+  return { pages: data.pages.filter((page): page is string => typeof page === 'string'), count: Number(data.count) || data.pages.length, ...(typeof data.start === 'number' ? { start: data.start } : {}) };
 }
 
 /** The first pages, small: the saved picture, or drawn now and kept for this visit. */

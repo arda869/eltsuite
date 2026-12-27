@@ -30,7 +30,7 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
   .shell.wide > .lesson-layout.learner .frame-body { overflow: visible; }
   .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: calc(var(--conn-h, 0px) / var(--ts, 1)); background: var(--paper); }
   /* Hand, stuck and reaction share the row with Previous and Next, so a phone on its side loses one row, not two. */
-  .lesson-layout.learner > .center-col:has(> .live-float:not(:has(.picked-banner))) .frame-foot { padding-block: 6px; padding-left: 200px; }
+  .lesson-layout.learner > .center-col:has(> .live-float):not(:has(> .live-float .picked-banner)) .frame-foot { padding-block: 6px; padding-left: calc(var(--live-w, 208px) / var(--ts, 1) + 4px); }
   .lesson-layout.learner > .center-col > .live-float:not(:has(.picked-banner)) { position: sticky; inset: auto auto var(--conn-h, 0px) 0; z-index: 6; width: max-content; margin-top: -56px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: none; }
 }
 @media print {

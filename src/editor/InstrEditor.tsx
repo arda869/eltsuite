@@ -17,6 +17,7 @@ import { asText, pastePlain } from './plainPaste';
 import { SUITE_TYPES, TOOL_FACE } from './TaskEditor';
 import { LessonLink, LINK_LABEL, LinkPop, type LinkPlace } from './LessonLink';
 import { useEditorKeys } from './editorKeys';
+import { cursorIn } from './cursorIn';
 import { keyFor } from '../lib/shortcuts';
 import { NO_WORD, takeWord } from './fromWords';
 import { showToast } from '../components/Window';
@@ -205,7 +206,6 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const editor = useEditor({
     extensions,
     content,
-    autofocus: autoFocus === 'all' ? 'all' : autoFocus ? 'end' : false,
     onBlur: () => {
       onBlurRef.current?.();
       // Away from the field (to the task title, say, not to the row's own tools): the row stops acting on it.
@@ -229,6 +229,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     },
   });
   editorRef.current = editor;
+  // Ready to type in as soon as it is there: a letter typed at once goes in, and nothing chosen later can take its place.
+  useLayoutEffect(() => { if (autoFocus && editor) cursorIn(editor, autoFocus === 'all' ? 'all' : 'end'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A picture pasted into the task instruction goes in its line, saved with the class's pictures as in the
   // task itself, and the toast offers it back.
   const ownPasteRef = useRef<(files: File[]) => void>();

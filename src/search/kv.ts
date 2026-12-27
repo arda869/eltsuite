@@ -36,3 +36,16 @@ export async function kvSet(key: string, value: unknown): Promise<void> {
     } catch { ok(); }
   });
 }
+/** Takes several things out. */
+export async function kvDrop(keys: string[]): Promise<void> {
+  const db = await open();
+  if (!db || !keys.length) return;
+  await new Promise<void>((ok) => {
+    try {
+      const t = db.transaction('kv', 'readwrite');
+      for (const k of keys) t.objectStore('kv').delete(k);
+      t.oncomplete = () => ok();
+      t.onerror = () => ok();
+    } catch { ok(); }
+  });
+}

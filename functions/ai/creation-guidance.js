@@ -14,7 +14,7 @@ Use these only where they fit. The teacher's request, the action and the output 
 Purpose: give learners a reason to read, listen or speak, and something to do with what they find out: decide, choose, compare, solve or report back. Working in pairs is not a purpose by itself. Listeners need a job too.
 Language: show form, meaning and use together, in a clear situation. One form can carry several meanings, so do not give it one fixed label. Treat useful phrases and patterns as units, not only single words.
 Practice: recognising an item is not the same as using it. When the aim is use, include a step where learners recall the language and use it themselves.
-Speaking: make turns respond to each other, with follow-up questions and room to check or clarify. Do not script every line or add fillers for effect. Planning time or doing a task a second time helps fluency.
+Speaking: make turns respond to each other, with follow-up questions and room to check or clarify. Do not script every line or add fillers for effect, unless HOW PEOPLE SPEAK IN THE LISTENING asks for a messy script: then follow it. Planning time or doing a task a second time helps fluency.
 Reading and listening: choose or write a text for what it says. Questions must need the text and be answerable from it. Judge difficulty from the words, ideas and background knowledge involved, not only the level label.
 Feedback: match it to the aim. Note errors for later during fluency work; correct at the time during accuracy work.
 Shortcuts: check that learners cannot finish by copying, guessing, reading out a frame or letting one partner do everything.

@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -28,6 +29,7 @@ export function gapToText(editor: Editor, pos: number, node: PMNode) {
 /** The task's word box: the one that is there is chosen; with none, one is made above the first gap,
  * holding each gap's first answer in alphabetical order. */
 export function wordBoxForGaps(editor: Editor) {
+  notice(['gap-words']);
   const doc = editor.state.doc;
   let box = -1, first = -1;
   const words: string[] = [];

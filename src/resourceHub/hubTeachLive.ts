@@ -1,3 +1,4 @@
+import { makeThing, makingFile } from '../lib/useMaking';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -64,12 +65,11 @@ export function useTeachLive() {
   const start = async (activity: HubActivity) => {
     if (!user || busyId) return;
     setBusyId(activity.id); setError(null);
-    try { navigate(await copyForTeachLive(activity, { uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher' })); }
-    catch (cause) {
+    await makeThing({ ...makingFile('lesson', 'online'), line: 'Making your copy…', thing: 'copy', failed: (cause) => {
       console.error('Resource Hub Teach live copy failed', cause);
       setError({ id: activity.id, text: 'We couldn’t copy this activity to your files just now. Check your connection and try again.' });
-      setBusyId('');
-    }
+    } }, () => copyForTeachLive(activity, { uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher' }), navigate);
+    setBusyId('');
   };
   return { start, busyId, error };
 }

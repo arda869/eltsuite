@@ -32,6 +32,7 @@ const OrgSpace = lazy(() => import('./admin/OrgSettings').then((m) => ({ default
 const OrgDrives = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgDrives })));
 const OrgForms = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgForms })));
 const OrgActivity = lazy(() => import('./admin/OrgActivity').then((m) => ({ default: m.OrgActivity })));
+const SchwaQuestions = lazy(() => import('./admin/SchwaQuestions').then((m) => ({ default: m.SchwaQuestions })));
 const SuperApps = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperApps })));
 const SuperDefaults = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperDefaults })));
 const SuperOrgs = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperOrgs })));
@@ -199,11 +200,12 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI models', icon: 'sync', keys: 'routing lab models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
+    { k: 'schwa', label: 'Questions for Schwa', icon: 'help', keys: 'help answers tips no answer asked' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','defaults','keys','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','schwa','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -236,6 +238,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
+          {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}
           {known === 'activity' && <SuperUsage teachers={teachers ?? []} />}
           {known === 'supers' && <SuperAdmins />}

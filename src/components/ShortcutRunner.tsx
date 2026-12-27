@@ -1,3 +1,4 @@
+import { makeThing, makingFile } from '../lib/useMaking';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -45,14 +46,15 @@ export function ShortcutRunner() {
       if (c.id === 'copy-suite-script') return void window.dispatchEvent(new Event('ll:copy-as-text'));
       if (c.make && user) {
         if (c.make === 'lesson' && lessonNeedsRoom()) return;
-        navigate('/doc/' + (await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, c.make)));
+        const kind = c.make;
+        void makeThing(makingFile(kind), async () => `/doc/${await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, kind, '', '', { toOpen: true })}`, navigate);
       } else if (c.to) navigate(c.to);
     };
     // `only`: inside a file, its own things alone.
     const list = (group: 'Go to' | 'New', here: NewHere[] = [], only = false) => {
       const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group);
       openLetters(group === 'New' ? 'New…' : 'Go to…', [
-        ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, letter: h.letter, onClick: h.run })),
+        ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, drawn: h.icon === 'classes' ? <AppLogo k="classes" size={24} /> : undefined, letter: h.letter, onClick: h.run })),
         ...rows.map((c) => ({ label: c.label, icon: ICON[c.id], drawn: c.to && LOGO[c.to] ? <AppLogo k={LOGO[c.to]} size={24} /> : undefined, letter: letter[c.id], onClick: () => void run(c) })),
       ]);
     };

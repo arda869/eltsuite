@@ -12,7 +12,8 @@ import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { cellWideGaps, gapLength } from '../lib/gapLength';
-import { gapKeys } from '../lib/gapKeys';
+import { gapKeys, gapHint } from '../lib/gapKeys';
+import { carry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -330,7 +331,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   }, [content, citationStyle]);
   const picCount: Record<string, number> = {}; // picture labels count on in reading order
   const [picked, setPicked] = useState<string | null>(null); // word picked from a word bank
-  const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string } | null>(null); // half-made match
+  const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string; under: boolean } | null>(null); // half-made match
+  const hidden = (id: string) => !!hideAnswers && !revealed?.[id]; // “Try again” keeps the answers back, until the teacher shows them to the class
   const checkedId = (id: string) => !ungraded.has(id) && (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!results);
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
@@ -458,7 +460,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'mcq':
         return options[e.correct] ?? null;
       case 'multi':
-        return e.correct.map((i) => options[i]).join(', ');
+        return isTickBox(node) ? (e.correct.length ? 'Tick this one' : null) : e.correct.map((i) => options[i]).join(', ');
       case 'drop':
       case 'order':
         return e.answer;
@@ -519,8 +521,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
       <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? (shown ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Correct.' : 'Not right.'}{right === false && !hideAnswers && fix ? ' The answer is' : ''}</span>
-      {right === true ? TICK : right === false && !hideAnswers && fix && <span className="fix">{fix}</span>}
+      <span className="sr-only">{right === null ? (shown ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Correct.' : 'Not right.'}{right === false && !hidden(id) && fix ? ' The answer is' : ''}</span>
+      {right === true ? TICK : right === false && !hidden(id) && fix && <span className="fix">{fix}</span>}
     </span>
   );
 
@@ -558,7 +560,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     if (scoreQuestion(results?.[id], responses[id]).max === 0) return chosen.includes(i) ? 'on' : '';
     // The right answer a learner didn't choose is only outlined; what they chose is filled in. A teacher looking at
     // the answers of a question nobody has answered sees them filled in.
-    if (correct.includes(i) && (!hideAnswers || chosen.includes(i))) return chosen.includes(i) || (teacher && !chosen.length) ? 'right' : 'right missed';
+    if (correct.includes(i) && (!hidden(id) || chosen.includes(i))) return chosen.includes(i) || (teacher && !chosen.length) ? 'right' : 'right missed';
     return chosen.includes(i) ? 'wrong' : '';
   };
 
@@ -639,7 +641,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         </span>
       );
     }
-    if (isTickBox(node)) return <span key={key} className="tick-choice" data-qid={id}>{choiceOptions(id, options, true, 'radio', a)}</span>;
+    if (isTickBox(node)) return <span key={key} className="tick-choice" data-qid={id}>{choiceOptions(id, options, true, 'radio', a)}{revealChip(node)}</span>;
     if (display === 'radio')
       return (
         <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
@@ -668,6 +670,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           <AttrWords attrs={node.attrs} field="prompt" text={String(node.attrs!.prompt ?? '')} classId={classId} /><FixSpot node={node} field="prompt" />
         </legend>
         <div className="opts">{choiceOptions(id, node.attrs!.options ?? [], !!node.attrs!.multi, 'letters', node.attrs)}</div>
+        {revealChip(node)}
         {notesFor(node)}
       </fieldset>
     );
@@ -693,7 +696,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       onChange?.(id, next);
       setPair(null);
     };
-    const pickLeft = (i: number) => {
+    // On a phone the two halves may stand one under the other, by the lesson's look: the words say where.
+    const under = (el: HTMLElement) => { const q = el.closest('.match-q'), l = q?.querySelector('.match-left'), r = q?.querySelector('.match-right'); return !!l && !!r && r.getBoundingClientRect().top >= l.getBoundingClientRect().bottom - 2; };
+    const pickLeft = (i: number, el: HTMLElement) => {
       if (!live) return;
       if (pair?.id === id && pair.side === 'r') return setMatch(i, pair.i);
       if ((chosen[i] ?? -1) >= 0 && !(pair?.id === id && pair.side === 'l' && pair.i === i)) {
@@ -702,12 +707,12 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         next[i] = -1;
         onChange?.(id, next);
       }
-      setPair(pair?.side === 'l' && pair.i === i ? null : { id, side: 'l', i, words: left[i] ?? '' });
+      setPair(pair?.side === 'l' && pair.i === i ? null : { id, side: 'l', i, words: left[i] ?? '', under: under(el) });
     };
-    const pickRight = (k: number) => {
+    const pickRight = (k: number, el: HTMLElement) => {
       if (!live) return;
       if (pair?.id === id && pair.side === 'l') return setMatch(pair.i, k);
-      setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '' });
+      setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '', under: under(el) });
     };
     const active = (side: 'l' | 'r', i: number) => pair?.id === id && pair.side === side && pair.i === i;
     const waiting = pair?.id === id;
@@ -721,13 +726,13 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             return (
               <li key={i}>
                 {num(id, i)}
-                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={() => pickLeft(i)}>
+                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={(e) => pickLeft(i, e.currentTarget)}>
                   <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
                       <span className={unkeyed ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{c >= 0 ? LETTERS[c] : '—'}</span>
-                      <span className="sr-only">{unkeyed ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hideAnswers && map[i] >= 0 ? ' The answer is' : ''}</span>
-                      {ok ? TICK : !hideAnswers && map[i] >= 0 && <span className="fix">{LETTERS[map[i]]}</span>}
+                      <span className="sr-only">{unkeyed ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hidden(id) && map[i] >= 0 ? ' The answer is' : ''}</span>
+                      {ok ? TICK : !hidden(id) && map[i] >= 0 && <span className="fix">{LETTERS[map[i]]}</span>}
                     </span>
                   ) : (
                     <span key={pf(id)} className={'match-slot' + (c >= 0 ? ' filled' : '') + pf(id)} aria-label={c >= 0 ? `Matched with ${LETTERS[c]}` : 'Not matched yet'}>
@@ -742,7 +747,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <ul className="match-right">
           {right.map((r, k) => (
             <li key={k}>
-              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onClick={() => pickRight(k)}>
+              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onClick={(e) => pickRight(k, e.currentTarget)}>
                 <span className="letter" aria-hidden="true">
                   {LETTERS[k]}
                 </span>
@@ -751,7 +756,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             </li>
           ))}
         </ul>
-        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? 'Now choose its match on the right.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.'}</span>}
+        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? (pair!.under ? 'Now choose its match below.' : 'Now choose its match on the right.') : pair!.under ? 'Now choose the item above.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.'}</span>}
         {notesFor(node)}
         {revealChip(node) && <div className="match-reveal">{revealChip(node)}</div>}
       </div>
@@ -827,6 +832,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 window.setTimeout(() => ghost.remove(), 0);
               }}
               onDragEnd={() => setPicked(null)}
+              onPointerDown={(e) => !locked && !used && carry(e, { onto: '.drop-slot:not(:disabled)', within: e.currentTarget.closest('.task-columns') ?? e.currentTarget.closest('.task-body'), start: () => setPicked(w), drop: (slot) => { const q = slot?.closest<HTMLElement>('[data-qid]')?.dataset.qid; if (q) onChange?.(q, w); setPicked(null); } })}
               onClick={() => setPicked(picked === w ? null : w)}
             >
               <ListWords attrs={node.attrs} list="word" text={w} classId={classId} />
@@ -856,8 +862,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <div key={key} className="order-q" data-qid={id}>
           {num(id)}
           <span className={score.max === 0 ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{placed.join(' ') || '—'}</span>
-          <span className="sr-only">{score.max === 0 ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hideAnswers && entry?.kind === 'order' ? ' The answer is' : ''}</span>
-          {ok ? TICK : score.max > 0 && !hideAnswers && entry?.kind === 'order' && <span className="fix">{entry.answer}</span>}
+          <span className="sr-only">{score.max === 0 ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hidden(id) && entry?.kind === 'order' ? ' The answer is' : ''}</span>
+          {ok ? TICK : score.max > 0 && !hidden(id) && entry?.kind === 'order' && <span className="fix">{entry.answer}</span>}
           {notesFor(node)}
         </div>
       );
@@ -1289,7 +1295,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             onChange={(v) => onChange?.(id, v)}
             result={res?.kind === 'pack' ? res : null}
             revealed={!inPen(id) && rev?.kind === 'pack' ? rev : null}
-            hideAnswers={hideAnswers}
+            hideAnswers={hidden(id)}
             locked={lockedId(id)}
             num={num}
             classId={classId}
@@ -1500,8 +1506,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             value={responses[id]}
             onChange={asQuestion ? (v) => onChange?.(id, v as never) : undefined}
             disabled={!asQuestion || lockedId(id)}
-            result={res?.kind === 'calendar' ? res : !inPen(id) && rev?.kind === 'calendar' ? rev : null}
-            hideAnswers={hideAnswers}
+            result={res?.kind === 'calendar' ? res : rev?.kind === 'calendar' ? rev : null}
+            hideAnswers={hidden(id)}
             me={boardMe}
             num={asQuestion ? num(id) : undefined}
             pair={{ classId: boardMe?.classId ?? classId, itemId: boardMe?.itemId ?? itemId, taskId: boardMe?.taskId ?? taskId, teacher: !!teacher || !!boardMe?.teacher }}
@@ -1522,7 +1528,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             disabled={!asQuestion || lockedId(id)}
             result={res?.kind === 'clock' ? res : !inPen(id) && rev?.kind === 'clock' ? rev : null}
             revealed={res?.kind !== 'clock' && !inPen(id) && rev?.kind === 'clock'}
-            hideAnswers={hideAnswers}
+            hideAnswers={hidden(id)}
             num={asQuestion ? num(id) : undefined}
           />
         );
@@ -1649,18 +1655,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body" onKeyDown={gapKeys}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col" onKeyDown={gapKeys}>{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col" onKeyDown={gapKeys}>{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body" onKeyDown={gapKeys}>{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

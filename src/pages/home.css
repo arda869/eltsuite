@@ -23,7 +23,8 @@ html:root .hm-h h2 { font: 600 20px/28px var(--serif); }
 /* The desk */
 .hm-cols { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 16px; }
 .hm-cols.is-one { grid-template-columns: minmax(0, 1fr); }
-.hm-desk { --cc: var(--app-c, #8f4a35); position: relative; overflow: hidden; border-radius: 16px; min-height: 304px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: color-mix(in srgb, var(--cc) 26%, var(--paper)); }
+/* Its ground, for the drawing beside the words too (Covers.tsx), so there is nothing to fade but the waves. */
+.hm-desk { --cc: var(--app-c, #8f4a35); --accent: var(--app-c, #8f4a35); --hm-ground: color-mix(in srgb, var(--cc) 26%, var(--paper)); position: relative; overflow: hidden; border-radius: 16px; min-height: 304px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--hm-ground); }
 .hm-desk.plain { background: var(--surface); }
 .hm-said { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 32px; min-width: 0; }
 html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -46,6 +47,8 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 .hm-pages img { display: block; width: 100%; height: auto; animation: hm-in var(--t-show) var(--e-out); }
 @keyframes hm-in { from { opacity: 0; } }
 .hm-art { height: 100%; width: 100%; background: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
+.hm-desk .hm-art:has(svg) { --cover-1: var(--hm-ground); --cover-2: color-mix(in srgb, var(--cc) 34%, var(--paper)); position: relative; -webkit-mask-image: none; mask-image: none; }
+.hm-desk .hm-art:has(svg)::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 45%; background: linear-gradient(90deg, var(--hm-ground), color-mix(in srgb, var(--hm-ground) 0%, transparent)); }
 
 /* The files */
 .hm-sheet { border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); padding: 20px 24px 8px; box-sizing: border-box; min-width: 0; }
@@ -54,6 +57,19 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 .hm-sheet li a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; box-sizing: border-box; border-radius: 12px; }
 .hm-sheet li a:hover, .hm-needs a:hover { background: var(--surface-strong, color-mix(in srgb, var(--ink) 7%, var(--paper))); }
 .hm-none { font: 400 14px/20px var(--sans); color: var(--muted); }
+
+/* A teacher's first Home (FirstHome.tsx): the desk in the wave's own orange, the demo class, and activities to teach. */
+.hm-cols.is-first .hm-desk { --cc: #d98f63; --accent: #d98f63; --hm-ground: color-mix(in srgb, var(--cc) 22%, var(--paper)); --cover-1: var(--hm-ground); --cover-2: color-mix(in srgb, var(--cc) 34%, var(--paper)); background: var(--hm-ground); }
+.hm-cols.is-first .hm-desk .hm-art { --cover-1: var(--hm-ground); --cover-2: color-mix(in srgb, var(--cc) 34%, var(--paper)); }
+.hm-look { position: relative; overflow: hidden; }
+.hm-look p { font: 400 15px/24px var(--sans); color: var(--ink); }
+.hm-look .hm-acts { margin-top: 12px; }
+.hm-look-page { position: absolute; left: 50%; top: 196px; width: min(232px, 72%); translate: -50%; rotate: -3deg; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(38, 36, 32, .12), 0 16px 32px rgba(38, 36, 32, .16); }
+.hm-look-page img, .hm-hubpic { display: block; width: 100%; }
+.hm-look:has(.error) .hm-look-page { display: none; }
+.hm .hm-cards.hm-hub { grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr)); }
+.hm-hubpic { flex: none; height: 168px; }
+.hm-hub small { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--ink); }
 
 /* What waits */
 .hm .hm-needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(256px, 1fr)); gap: 16px; }
@@ -75,15 +91,16 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 @media (max-width: 1300px) { .hm-pages > span { width: 248px; } .hm-pages .back { left: 128px; } }
 @media (max-width: 900px) {
   .hm-cols { grid-template-columns: minmax(0, 1fr); }
+  .hm-look { padding-bottom: 24px; } .hm-look-page { display: none; }
 }
 @media (max-width: 560px) {
   html:root .shell.shell > .page-frame.hm { gap: 24px; }
   .hm-desk { grid-template-columns: minmax(0, 1fr); }
   .hm-said { padding: 24px 24px 0; }
-  .hm-desk.plain .hm-said { padding-bottom: 24px; }
+  .hm-desk:not(:has(.hm-art, .hm-pages)) .hm-said { padding-bottom: 24px; }
   html:root .hm-desk h2 { font-size: 28px; line-height: 36px; }
   .hm-acts .btn { padding: 0 12px; } .hm-acts .btn svg { display: none; }
-  .hm-pages { min-height: 176px; } .hm-art { height: 96px; -webkit-mask-image: none; mask-image: none; margin-top: 16px; }
+  .hm-pages { min-height: 176px; } .hm-art { height: 96px; -webkit-mask-image: none; mask-image: none; margin-top: 16px; } .hm-desk .hm-art:has(svg)::after { display: none; }
   .hm-pages > span { top: 24px; } .hm-pages .back { top: 40px; left: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-pages > span, .hm-cards a { transition: none; } .hm-pages img { animation: none; } }

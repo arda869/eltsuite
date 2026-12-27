@@ -11,6 +11,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -146,7 +147,7 @@ function Problems({ v, set }: { v: string; set: (x: string) => void }) {
         <Area key={`s${i}`} label={`Solution ${i + 1}`} v={s} set={(x) => one(i, 1, x)} ph={i ? '' : 'Timeline: finished time needs the past simple'} />,
       ])}
       <span className="tt-rowacts">
-        <button type="button" className="btn small-btn" onClick={() => (put([...local, ['', '']]), requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[aria-label="Problem ${local.length + 1}"]`)?.focus()))}>+ Add a problem</button>
+        <button type="button" className="btn small-btn" onClick={() => (flushSync(() => put([...local, ['', '']])), box.current?.querySelector<HTMLElement>(`[aria-label="Problem ${local.length + 1}"]`)?.focus())}>+ Add a problem</button>
         {local.length > 1 && <button type="button" className="btn link small" onClick={() => put(local.slice(0, -1))}>Remove the last one</button>}
       </span>
     </div>

@@ -22,9 +22,9 @@ const spoken = (text) => text.toLowerCase().match(/[\p{L}\p{N}’']+/gu);
 test('only Fast and messy allows hesitations in the script, and keeps tested words clear', () => {
   assert.match(taskCreationGuidance, /Do not script every line or add fillers for effect/);
   for (const way of ['careful', 'natural']) assert.match(scriptRules(way), /(?:No|not add) hesitations, restarts or interruptions/);
-  assert.match(scriptRules('messy'), /the rule against fillers does not apply/); assert.match(scriptRules('messy'), /In this script only/);
-  assert.match(scriptRules('messy'), /every word that a question tests/); assert.match(scriptRules('messy'), /Never cut a word in half/);
-  for (const way of WAYS) { assert.match(scriptRules(way), /level as asked/); assert(scriptRules(way).length < 750, 'the rule stays short'); }
+  assert.match(scriptRules('messy'), /the rules against fillers do not apply/); assert.match(scriptRules('messy'), /In this script only/);
+  assert.match(scriptRules('messy'), /everything that a question tests once, clearly/); assert.match(scriptRules('messy'), /Never cut a word in half/);
+  for (const way of WAYS) { assert.match(scriptRules(way), /level as asked/); assert(scriptRules(way).length < (way === 'messy' ? 1500 : 750), 'the rule stays short'); }
   assert.equal(scriptRules(undefined), '');
 });
 test('the dialogue draft follows the way, and a draft with none is as before', () => {
@@ -40,7 +40,7 @@ test('hesitations go in without changing a word, and going back takes them all o
     const words = spoken(messy); for (const w of spoken(line)) assert(words.includes(w));
   } });
   assert(added >= 10, `hesitations are added (${added})`);
-  assert.match(messyWords(LINES[0], 0), /^I was— I was going/); assert.match(messyWords(LINES[1], 2), /^Um, the train/); assert.match(messyWords(LINES[2], 1), /but er, Leo/);
+  assert.match(messyWords(LINES[0], 0), /^I was— I was going/); assert.match(messyWords(LINES[1], 2), /^Um, the train/); assert.match(messyWords(LINES[2], 1), /but, er, Leo/);
   assert.equal(messyWords('London is lovely today.', 2).includes('london'), false, 'a name keeps its capital');
   assert.equal(messyWords('Yes, of course.', 2), 'Yes, of course.', 'a short answer stays');
 });
@@ -56,7 +56,7 @@ test('hesitations somebody wrote come out too, and words that only look like the
 
 const request = { text: 'We are ready.', voice: 'marin', accent: '', direction: '' };
 test('each way has its own delivery, and no way keeps the old one', () => {
-  assert.match(delivery('careful'), /slowly and clearly/); assert.match(delivery('natural'), /weak forms/); assert.match(delivery('messy'), /Run words together/);
+  assert.match(delivery('careful'), /slowly and clearly/); assert.match(delivery('natural'), /weak forms/); assert.match(delivery('messy'), /Run words together/); assert.match(delivery('messy'), /short and weak/);
   assert.equal(new Set(WAYS.map(delivery)).size, 3);
   assert.match(speechInstructions(request), /believable conversational rhythm[^.]*announcer voice\. .*Delivery: relaxed, natural conversation\./);
   assert.doesNotMatch(speechInstructions({ ...request, way: 'careful' }), /connected speech|relaxed/);

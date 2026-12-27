@@ -3,13 +3,15 @@ import { worksheetPictures } from '../lib/pdfMake';
 import { sheetCss } from '../lib/worksheetHtml';
 import type { Density } from '../lib/worksheet';
 import type { HubActivity, HubCollection } from './catalog';
+import { pageStart } from './pageStart';
 import { hubSheetLook, learnerSheetHtml } from './ResourceLessonPdf';
 
 // Pictures of an activity's printed learner pages. Every small picture of a worksheet in the Resource Hub,
 // signed in or not, is made here from the print document itself, so it can't look different from the page.
 // The release makes them too (scripts/hub-pictures.mjs), with this same file.
 
-export type PagePictures = { pages: string[]; count: number };
+/** `start` is where a card's picture begins on the first page (pageStart.ts); older saved pictures have none. */
+export type PagePictures = { pages: string[]; count: number; start?: number };
 /** Small pages for cards and lists: as wide as an A4 page on screen, so they stay sharp. */
 const SMALL = { max: 2, pixelRatio: 1, quality: 0.8 };
 
@@ -34,7 +36,7 @@ export const sheetPrint = (html: string) => short(html.split(location.origin).jo
 
 export async function drawPages(activity: HubActivity, collection: HubCollection | undefined, options: { max?: number; pixelRatio: number; quality: number; density?: Density }): Promise<PagePictures | null> {
   const html = await learnerSheetHtml(activity, collection, options.density);
-  return html ? worksheetPictures(html, options) : null;
+  return html ? worksheetPictures(html, options, pageStart) : null;
 }
 export const drawSmallPages = (activity: HubActivity, collection: HubCollection | undefined) => drawPages(activity, collection, SMALL);
 
@@ -43,7 +45,7 @@ export type SavedPictures = PagePictures & { edition: number; madeAt: number; lo
 export async function picturesToSave(activity: HubActivity, collection: HubCollection | undefined, edition: number): Promise<SavedPictures | null> {
   const html = await learnerSheetHtml(activity, collection, 'cozy', true);
   if (!html) return null;
-  const made = await worksheetPictures(html, SMALL);
+  const made = await worksheetPictures(html, SMALL, pageStart);
   return { ...made, edition, madeAt: Date.now(), look: sheetLook(activity, collection, true), print: sheetPrint(html) };
 }
 /** What the saved pictures should say, without drawing them: to tell whether they are still right. */

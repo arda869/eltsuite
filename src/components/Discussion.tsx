@@ -50,6 +50,7 @@ import { MoreButton } from './MoreButton';
 import type { MenuItem } from './ContextMenu';
 import { Window } from './Window';
 import './class-page.css';
+import './files-bar.css';
 import { useLearnerAvatars } from '../lib/avatars';
 import { MentionTag } from '../editor/Mention';
 
@@ -306,7 +307,13 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
         </Window>
       )}
       {!shown.length ? (
-        <p className="cw-topic rp-empty">{threads.length ? 'Nothing here yet.' : runs ? 'No discussions yet. Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : canStart(c, me) ? 'No discussions yet. Start one, or wait for your teacher to start one.' : 'No discussions yet. When your teacher starts one, it appears here.'}</p>
+        <div className="af-empty">
+          <UiIcon name="discuss" size={28} />
+          {threads.length ? <strong>Nothing here yet</strong> : <>
+            <strong>No discussions yet</strong>
+            <span className="hint">{runs ? 'Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : canStart(c, me) ? 'Start one, or wait for your teacher to start one.' : 'When your teacher starts one, it appears here.'}</span>
+          </>}
+        </div>
       ) : (
         <ul className="cw-topic disc-list">
           {shown.map((t) => {

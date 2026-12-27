@@ -108,7 +108,7 @@ export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMar
         </span>
       </>)}
       {onAgain && fold('again', 'Another way of speaking', '', <>
-        <span className="hint">The same words, said another way. It is a new recording, and this one stays as it is.</span>
+        <span className="hint">The same talk, said another way. It is a new recording, and this one stays as it is.</span>
         <AiButton type="button" className="btn small-btn lt-fit" onClick={onAgain}>Make it again as…</AiButton>
       </>)}
       {fold('slower', 'Slower version', '', <>

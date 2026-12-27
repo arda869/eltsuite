@@ -144,7 +144,8 @@ service cloud.firestore {
     match /resourceHubPreviews/{id} {
       allow read: if isTeacher() || isOwner();
       allow create, update: if isOwner()
-        && request.resource.data.keys().hasOnly(['pages', 'count', 'edition', 'madeAt', 'look', 'print'])
+        && request.resource.data.keys().hasOnly(['pages', 'count', 'start', 'edition', 'madeAt', 'look', 'print'])
+        && (!('start' in request.resource.data) || (request.resource.data.start is number && request.resource.data.start >= 0 && request.resource.data.start <= 1))
         && request.resource.data.pages is list && request.resource.data.pages.size() <= 2
         && request.resource.data.count is int && request.resource.data.edition is int && request.resource.data.madeAt is int;
       allow delete: if isOwner();
@@ -1890,6 +1891,9 @@ service cloud.firestore {
     match /aiCostGuards/{id} { allow read, write: if false; }
     match /aiCostSettings/{id} { allow read, write: if false; }
     match /aiCostSettingsAudit/{id} { allow read, write: if false; }
+    // Questions Schwa had no answer for: our server writes them, with no name or account, and super admins read them.
+    match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
+    match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }

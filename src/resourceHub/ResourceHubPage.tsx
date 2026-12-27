@@ -14,7 +14,7 @@ import { useSuper } from '../lib/admin';
 import { allTeacherClasses } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
 import { collectionLevelColour } from '../lib/collectionHeader';
-import { HUB_COLLECTIONS, collectionArt, type HubActivity, type HubCollection } from './catalog';
+import { collectionArt, type HubActivity, type HubCollection } from './catalog';
 import { ResourceDetail, HubFacts } from './ResourceDetail';
 import { grouping, mediumOf } from './hubFacts';
 import { ResourceCopy } from './ResourceCopy';
@@ -23,7 +23,7 @@ import { HubPagePic } from './HubPagePic';
 import { flushResourceMetrics, recordHubSearch, recordResourceMetric } from './usageMetrics';
 import { useHubState } from './hub-state';
 import { usePublishedHubResources } from './usePublishedHubResources';
-import { usePublishedHubCollections } from './usePublishedHubCollections';
+import { shownCollections, usePublishedHubCollections } from './usePublishedHubCollections';
 import { useHubPick, useHubUsage, rankUses, usesIn } from './hubHighlights';
 import { useTeachLive } from './hubTeachLive';
 import { HUB_LEVELS, levelTyped, suitsLevel } from './hubSearch';
@@ -74,16 +74,17 @@ const cardMenu = ({ saved, onOpen, onAdd, onSave }: { saved?: boolean; onOpen: (
   { label: 'Add to a class…', icon: 'classes', onClick: onAdd },
 ];
 
-/** An activity as a card: the top of its first page, the collection, the title, the language point, level and time. */
+/** An activity as a card: its first page from the first picture or board, the collection, the title, the language point, level and time. */
 function ActivityCard({ activity, collection, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; saved: boolean; onOpen: () => void; onAdd: () => void; onSave: () => void }) {
   return <article className="hb-card" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
-    <div className="hb-card-art"><button type="button" className="hb-card-open" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="card" /></button><SaveMark saved={saved} title={activity.title} onSave={onSave} /></div>
+    <div className="hb-card-art"><button type="button" className="hb-card-open" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="card" /></button></div>
     <div className="hb-card-body">
       {collection && <span className="hb-kicker">{collection.title}</span>}
       <h3><button type="button" onClick={onOpen}>{activity.title}</button></h3>
       {activity.focus && <p className="hb-card-do">{activity.focus}</p>}
       <p className="hb-meta"><LevelChip level={activity.level} />{activity.minutes > 0 && <span><UiIcon name="timer" size={14} />{activity.minutes} min</span>}</p>
     </div>
+    <SaveMark saved={saved} title={activity.title} onSave={onSave} />
   </article>;
 }
 
@@ -121,11 +122,7 @@ export function ResourceHubPage() {
   const phone = usePhone();
   const [sheet, setSheet] = useState(false);
 
-  const collections = useMemo(() => HUB_COLLECTIONS.map(collection => {
-    const over = publishedCollections.items?.find(item => item.id === collection.id);
-    // The published identity can rename a collection and change its promise; the artwork stays the collection's own.
-    return { ...collection, ...(over ? { title: over.title, promise: over.promise, accent: over.accent, paperAccent: over.paperAccent, headerImage: over.headerImage, visible: over.visible } : {}) };
-  }).filter(collection => collection.visible !== false), [publishedCollections.items]);
+  const collections = useMemo(() => shownCollections(publishedCollections.items), [publishedCollections.items]);
   const collectionOf = (activity: HubActivity) => collections.find(collection => collection.id === activity.collectionId);
   const activities = useMemo(() => (published.items ?? []).filter(item => item.status === 'ready' && collections.some(collection => collection.id === item.collectionId)), [published.items, collections]);
   // Each activity's place in its collection, for “Activity 03 of 12” and Previous and Next.

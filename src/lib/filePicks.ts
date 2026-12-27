@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as KeyEvent, type MouseEvent as ClickEvent, type PointerEvent as PressEvent } from 'react';
 import { pressed } from './shortcuts';
 import { newTab, type Click } from './openFile';
+import { notice } from '../schwa/store';
 
 // Choosing and opening files, one way wherever file tiles and rows appear. With a mouse, a click chooses,
 // Ctrl or ⌘ and Shift choose several, and a double-click opens. With a finger, a tap opens and holding
@@ -34,6 +35,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
 
   const now = () => (typeof list === 'function' ? list() : list);
   const toggle = (key: string) => {
+    if (!opens && sel.size && !sel.has(key)) notice(['several']);
     anchor.current = cursor.current = key;
     setSel((s) => (s.has(key) ? new Set([...s].filter((x) => x !== key)) : new Set([...s, key])));
   };

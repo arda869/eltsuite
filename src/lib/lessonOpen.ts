@@ -9,9 +9,12 @@ import type { Item, Topic } from './classes';
 export const inShownTopic = (topics: Topic[], i: Pick<Item, 'topicId'>) => !i.topicId || topics.some((t) => t.id === i.topicId);
 export const shownItems = (items: Item[], topics: Topic[]) => items.filter((i) => !i.hidden && inShownTopic(topics, i));
 
-/** The next lesson with a date. One that began within the last hour is still the next. */
-export const nextLessonOf = (items: Item[], topics: Topic[], now: number): Item | undefined =>
-  shownItems(items, topics).filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at > now - 3600000).sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
+/** What a learner's Home offers to carry on with: work that is late first, the oldest first, then what they were doing
+ *  last. Never work that is handed in, finished or closed to them. */
+export function carryOnOf<T extends { due?: number | null; status: string; at: number }>(work: T[], now: number): T | undefined {
+  const open = work.filter((w) => w.status !== 'submitted' && w.status !== 'marked');
+  return open.filter((w) => isLate(now, w.due)).sort((a, b) => a.due! - b.due!)[0] ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0];
+}
 
 export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */

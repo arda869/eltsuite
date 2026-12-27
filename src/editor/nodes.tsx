@@ -204,9 +204,10 @@ function GapView(p: NodeViewProps) {
   }, [joined, focused]);
   useEffect(() => {
     if (!editing) return;
-    const t = window.setTimeout(() => {
+    let gone = false;
+    const go = () => {
       const el = inputRef.current;
-      if (!el || document.activeElement === el) return;
+      if (gone || !el || document.activeElement === el) return;
       // A teacher already writing somewhere else keeps the cursor: an empty gap that has just loaded never takes it.
       if (fresh && !clickedRef.current && p.editor.view.hasFocus()) {
         const pos = p.getPos(), { $from } = p.editor.state.selection;
@@ -218,8 +219,12 @@ function GapView(p: NodeViewProps) {
         el.setSelectionRange(el.value.length, el.value.length);
       }
       clickedRef.current = false;
-    }, 20);
-    return () => window.clearTimeout(t);
+    };
+    // As soon as this press is dealt with, so a letter typed next goes in the gap. Where the page doesn't have the cursor
+    // yet (a button in the bar put the gap in), it comes back to the page on the next frame: after that.
+    queueMicrotask(() => { if (!gone && p.editor.view.hasFocus()) go(); });
+    const t = window.setTimeout(go, 20);
+    return () => { gone = true; window.clearTimeout(t); };
   }, [editing, fresh]);
   const clickedRef = useRef(false);
   const commit = (v: string) => {
@@ -554,8 +559,9 @@ function ChoiceView(p: NodeViewProps) {
   useEffect(() => {
     if (focusIndex !== null) {
       const at = focusIndex;
-      // A new option's field is made on this render: give it a frame.
-      requestAnimationFrame(() => focusEnd(field(at)));
+      // A new option's field is made on this render; if it isn't there yet, wait a moment for it.
+      if (field(at)) focusEnd(field(at));
+      else window.setTimeout(() => focusEnd(field(at)), 16);
       setFocusIndex(null);
     }
   }, [focusIndex, options.length]);

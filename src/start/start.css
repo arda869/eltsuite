@@ -3,7 +3,7 @@
 .gs-line { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--surface); font: 400 14px/20px var(--sans); }
 .gs-line > span { flex: 1; min-width: 0; }
 .gs-line .quiet, .gs-line .gs-line-x { border-color: transparent; background: none; }
-.gs-line .gs-line-x { width: 36px; padding: 0; justify-content: center; }
+.gs-line .btn.gs-line-x { width: 36px; padding: 0; justify-content: center; }
 @media (max-width: 560px) { .gs-line { flex-wrap: wrap; padding: 12px 8px 8px 16px; } .gs-line > span { flex-basis: 100%; } }
 .gs-head { display: flex; align-items: center; gap: 12px; }
 .gs-ring { position: relative; width: 40px; height: 40px; flex: none; display: grid; place-items: center; }

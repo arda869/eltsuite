@@ -32,13 +32,15 @@ import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
+import { notePages } from './PdfList';
 import { getPdf, setPdfSpread } from './PdfStack';
-import { ocrWordsOf, pageHasText, readPage, saveOcrPage, useOcr, type OcrPage } from './ocr';
+import { ocrWordsOf, readPage, saveOcrPage, scannedPages, useOcr, type OcrPage } from './ocr';
 import { useScanReading, type ScanReading } from './useScanReading';
 import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { ProtectedPdf, stillPictures } from './protected';
 import { PagesBusy } from './versions';
+import { useWaiting } from '../components/Opening';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import { usePagePrint, type MenuItem } from '../components/ContextMenu';
@@ -62,6 +64,7 @@ import { ArrangeGrid, AddPages } from './screen/ArrangePages';
 import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
 import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
 import { HeaderLayer, HeaderPanel } from './screen/HeaderTool';
+import { KeepPages } from './keepPages';
 import { headerStamps, hasHeader } from './screen/header';
 import { edgesOf, useEdges } from './screen/edges';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
@@ -113,6 +116,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const { profile } = useAuth();
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
   const [ready, setReady] = useState(false);
+  useWaiting(!ready, undefined, 8000);
   const [missing, setMissing] = useState(false);
   const [defOpen, setDefOpen] = useState(false);
   const [showKey, setShowKey] = useState(true);
@@ -151,6 +155,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         Collaboration.configure({ document: session.doc }),
         CollaborationCursor.configure({ provider: session.provider, user: { name: me.name || 'Someone', color: colorOf(me.uid), uid: me.uid, build: BUILD } }),
         NewerGuard,
+        KeepPages,
       ],
       editable: canEdit,
       onBeforeCreate: ({ editor: e }) => drawSafely(e),
@@ -172,10 +177,13 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       if (frag.length > 0) {
         // A copy of a PDF still names the file it was copied from. It has pages of its own: use those,
         // so changing its words, or deleting the first file, touches only one of them.
+        // A file whose pages were once written over has none: they go back in their place.
         const node = editor.state.doc.firstChild, own = 'file:' + d.id, from = String(node?.attrs.src ?? '');
-        if (!canEdit || !from.startsWith('file:') || from === own || !(await filePdfInfo(d.id).catch(() => null))?.pages?.length || editor.isDestroyed) return;
+        if (!canEdit || (from && !from.startsWith('file:')) || from === own) return;
+        const pages = (await filePdfInfo(d.id).catch(() => null))?.pages;
+        if (!pages?.length || editor.isDestroyed) return;
         const now = editor.state.doc.firstChild;
-        if (now?.attrs.src === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own }).setMeta('addToHistory', false).setMeta('collab-ok', true));
+        if (now && String(now.attrs.src ?? '') === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own, ...(from ? {} : { pages, title: d.title }) }).setMeta('addToHistory', false).setMeta('collab-ok', true));
         return;
       }
       const info = await filePdfInfo(d.id).catch(() => null);
@@ -312,14 +320,16 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     if (!srcNow || !pageCount) return;
     let live = true;
     void getPdf(srcNow, '', revNow, true).then(async (pdf) => {
-      const out: number[] = [];
-      for (let i = 0; i < pdf.numPages && live; i++) if (!(await pageHasText(pdf, i).catch(() => true))) out.push(i);
+      const out = await scannedPages(pdf, () => live);
       if (live) setScans({ rev: revNow, pages: out });
     }).catch(() => {});
     return () => { live = false; };
   }, [srcNow, pageCount, revNow]);
   const firstNow = Number(editor?.state.doc.firstChild?.attrs.first) || 0;
   const ocrCount = Object.keys(ocr).length;
+  // The list of PDFs says how many pages this one has.
+  const changedAt = d.updatedAt?.toMillis?.() ?? 0;
+  useEffect(() => { if (isFile && pageCount && changedAt) notePages(d.id, changedAt, pageCount); }, [isFile, pageCount, changedAt, d.id]);
   useEffect(() => { forgetTexts(); }, [ocrCount]);
   useEffect(() => {
     if (!findOpen || !srcNow || query.trim().length < 2) { setHits([]); return; }
@@ -640,6 +650,7 @@ function useToolName(editor: Editor | null) {
 // While the PDF opens: the toolbar and the first pages as quiet shapes, so the page doesn't jump when
 // they arrive.
 function PdfSkeleton() {
+  useWaiting(true);
   return (
     <div className="pdff pdff-skel" role="status" aria-label="Opening the PDF…">
       <div className="pdff-bar pds-quick"><span className="sk w1" /><span className="sk w2" /><span className="pdff-grow" /><span className="sk w3" /></div>

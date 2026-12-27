@@ -1,9 +1,12 @@
+import { Opening } from '../components/Opening';
+import { notice } from '../schwa/store';
+import { useSchwaCards } from '../schwa/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { addCard, addCards, configOf, patchCards, plainOf, putCard, removeCard, reorder, saveConfig, setCell, sizeOfCards, tagsOf, useCards, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
+import { addCards, briefOf, configOf, patchCards, plainOf, putCard, removeCard, reorder, saveConfig, setCell, sizeOfCards, tagsOf, useCards, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { newId } from '../lib/tasks';
 import { command, commandTip } from '../lib/editorCommands';
 import { ask, tell } from '../lib/ask';
@@ -98,6 +101,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [importing, setImporting] = useState<'' | 'list' | 'quizlet'>('');
   const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
   const [open, setOpen] = useState<'' | 'practise' | 'wall' | 'race' | Mode>('');
+  useSchwaCards(d.id, cards ? cards.length : -1, open);
   const [placing, setPlacing] = useState(false);
   const aiOn = useAiPilot();
   const small = useSmall();
@@ -108,6 +112,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const owner = useCallback((el: HTMLElement | null) => setRowOwner(el), []);
 
   // ---------------------------------------------------------------- saving, with Undo
+  // What is being typed in the last row: it follows the cursor when a new card, or the list itself, takes its place.
+  const typing = useRef('');
   const past = useRef<{ undo: () => unknown; redo: () => unknown }[]>([]), future = useRef<typeof past.current>([]);
   const act = (redo: () => unknown, undo: () => unknown) => { past.current.push({ undo, redo }); if (past.current.length > 100) past.current.shift(); future.current = []; redraw(); return redo(); };
   const undo = () => { const x = past.current.pop(); if (x) { future.current.push(x); redraw(); void x.undo(); } };
@@ -165,15 +171,14 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     },
     put,
     add: (f, then) => {
+      notice(['card-added']);
       const values = Object.fromEntries(Object.entries(f).map(([p, v]) => [place(p as Part), v!]));
       const order = Math.max(-1, ...now.current.cards.map((c) => c.order)) + 1;
-      void addCard(d.id, order, values).then((id) => {
-        settle([id]);
-        past.current.push({ undo: () => removeCard(d.id, id), redo: () => putCard(d.id, { id, order, f: values }) });
-        future.current = [];
-        if (then === 'meaning') { setSel(id); point(id, 'meaning'); }
-        redraw();
-      });
+      // The cursor goes on at once, never waiting for the card to be saved: that can take a while, or for ever offline.
+      const id = newId(), make = () => putCard(d.id, { id, order, f: values });
+      settle([id]);
+      void act(make, () => removeCard(d.id, id));
+      if (then === 'meaning') { setSel(id); point(id, 'meaning'); }
     },
     remove: (card, to) => {
       const list = now.current.cards, prev = list[list.findIndex((c) => c.id === card.id) - 1];
@@ -182,6 +187,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     },
     // Rows from a spreadsheet fill the list from here: each column one field, adding cards as needed.
     paste: (rows, { card, part }) => {
+      if (rows.length > 1) notice(['list-pasted']);
       const id = place(part);
       const cols = now.current.cfg.fields.filter((f) => ['text', 'ipa', 'tag', 'rich'].includes(f.type));
       const from = cols.slice(Math.max(0, cols.findIndex((f) => f.id === id)));
@@ -299,15 +305,16 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const classKnown = stats ? { known: ids.filter((id) => strength.get(id)?.kind === 'known').length, learning: ids.filter((id) => strength.get(id)?.kind === 'learning').length, learners: records.length } : null;
   const stars = useMemo(() => new Set(ids.filter((id) => progress[id]?.star)), [ids, progress]);
 
-  // The space the set takes, for the owner's storage.
+  // The space the set takes, for the owner's storage; how many cards it has and its first word, for lists of files.
   useEffect(() => {
     if (!cards || !canEdit) return;
     const t = window.setTimeout(() => {
-      const size = sizeOfCards(cards);
-      if (Math.abs(size - (d.size ?? 0)) > 1024) void updateDoc(doc(db, 'sharedDocs', d.id), { size }).catch(() => {});
+      const size = sizeOfCards(cards), brief = briefOf(now.current.cfg, cards), was = d.flash?.brief;
+      const known = was?.n === brief.n && was.first === brief.first;
+      if (Math.abs(size - (d.size ?? 0)) > 1024 || !known) void updateDoc(doc(db, 'sharedDocs', d.id), { size, 'flash.brief': brief }).catch(() => {});
     }, 4000);
     return () => window.clearTimeout(t);
-  }, [cards, canEdit, d.id, d.size]);
+  }, [cards, canEdit, d.id, d.size, d.flash?.brief?.n, d.flash?.brief?.first]);
 
   // ---------------------------------------------------------------- the picture and sound buttons
   const file = useRef<HTMLInputElement>(null);
@@ -321,7 +328,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
   useShortcutPlace(['flashset']);
-  if (!cards) return <div className="dp-msg">Opening the cards…</div>;
+  if (!cards) return <Opening kind="flash" />;
   const title = d.title || 'Flashcards';
   const opts = studyOptions();
   const isOwner = d.owner === auth.currentUser?.uid;
@@ -432,7 +439,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
             : !cards.length ? (
               <section className="fl-start" aria-labelledby="fl-start-h">
                 <h2 id="fl-start-h">No cards yet. Add your first words.</h2>
-                <CardList {...{ cfg: cur, cards: [], all: [], canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group: null, act: actions, onOwner: owner }} />
+                <CardList {...{ cfg: cur, cards: [], all: [], canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group: null, act: actions, onOwner: owner, typing }} />
                 <div className="fl-start-g">
                   <button type="button" onClick={() => setImporting('list')}><UiIcon name="paste" size={18} /><b>Paste a list</b><span>From a document or a spreadsheet, one word on each line.</span></button>
                   <button type="button" onClick={() => setImporting('quizlet')}><UiIcon name="import" size={18} /><b>Bring a Quizlet set</b><span>Export it from Quizlet, then paste the text here.</span></button>
@@ -441,7 +448,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
               </section>
             ) : <>
               {q.trim() && !shown.length ? <div className="ma-empty"><strong>Nothing matches</strong><span className="hint">Try another search.</span></div> : (
-                <CardList {...{ cfg: cur, cards: shown, all: list, canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group, act: actions, onOwner: owner }}>
+                <CardList {...{ cfg: cur, cards: shown, all: list, canEdit, sel, spot, stars, strength, drafted, fresh: fresh.current, group, act: actions, onOwner: owner, typing }}>
                   {canEdit && !q.trim() && (notes.size > 0 || (aiOn && missing.length > 0)) && (
                     <div className="fl-offer" role="group" aria-label="Suggestions">
                       {notes.size > 0 && <span><b>{notes.size === 1 ? '1 word' : `${notes.size} words`}</b> can have a pronunciation and a word class. <button type="button" className="btn small-btn" onClick={takeNotes}>Add {notes.size === 1 ? 'it' : 'them'}</button></span>}

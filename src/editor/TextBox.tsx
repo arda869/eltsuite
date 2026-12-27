@@ -1,3 +1,4 @@
+import { useSchwaWordBox } from '../schwa/hooks';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -228,6 +229,7 @@ function useCaretInside(editor: NodeViewProps['editor'], getPos: NodeViewProps['
 function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeViewProps) {
   const attrs = node.attrs as BoxAttrs;
   const caret = useCaretInside(editor, getPos, node);
+  useSchwaWordBox(editor, String(attrs.label).trim() === WORD_BOX && emptyWordBox(node.toJSON()));
   // With no room above the box (it is first in the task, right under the formatting bar), its
   // settings float just under the box instead, so they never cover the formatting bar.
   const wrap = useRef<HTMLDivElement>(null);

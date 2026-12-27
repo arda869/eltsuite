@@ -18,12 +18,14 @@ import { firstLine, onRow, ROW, rowAt } from './rows';
 import { inkColour, inkName, type Tool } from './tools';
 import type { Me, Page } from './data';
 import { isMac } from '../lib/keys';
+import { pinch } from '../lib/touch';
 
 const sizeKeys = isMac ? 'Command and Shift' : 'Ctrl and Shift';
 
 export const TOP = 128; // the first note goes under the title and the date
 export const LEFT = 56;
 const WIDTH = 380;
+const PHONE = 640; // narrower than this the page is no wider than what is on it
 export type CanvasHandle = { newNote: () => void; addPicture: (file: Blob, alt?: string, credit?: string) => Promise<void>; addFile: (f: File) => Promise<void>; addSound: (p: Picked) => void; removeSelected: () => void; fit: () => void };
 
 const dateLine = (at: number) => new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -80,10 +82,12 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const makeNote = useCallback((x: number, y: number) => {
     if (!writes) return;
     leave(null);
-    const room = scroller.current ? scroller.current.clientWidth / now.current.zoom : 800;
+    const el = scroller.current, room = el ? el.clientWidth / now.current.zoom : 800, w = Math.min(WIDTH, Math.max(220, Math.round(room - 32)));
+    // On a phone it goes where the whole of it is on the screen.
+    if (el && el.clientWidth < PHONE) { const left = el.scrollLeft / now.current.zoom + 16; x = Math.max(left, Math.min(x, left + room - 32 - w)); }
 // At once, so the first letter typed after the click lands in it.
     flushSync(() => {
-      const id = page.add({ k: 'note', x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)), w: Math.min(WIDTH, Math.max(220, Math.round(room - 32))) }, { quiet: true });
+      const id = page.add({ k: 'note', x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(y)), w }, { quiet: true });
       setFresh(id); setSel([]);
     });
   }, [leave, page, writes]);
@@ -212,7 +216,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
 
   // ------------------------------------------------------------------ the page itself
   const extent = items.reduce((m, i) => { const b = box(i); return { w: Math.max(m.w, b.x + b.w), h: Math.max(m.h, b.y + b.h) }; }, { w: 0, h: 0 });
-  const w = Math.max(view.w / zoom, extent.w + 160), h = Math.max(view.h / zoom, extent.h + 360);
+  const w = Math.max(view.w / zoom, extent.w + (view.w < PHONE ? 16 : 160)), h = Math.max(view.h / zoom, extent.h + 360);
   const onHeight = useCallback((id: string, n: number) => { if (heights.current.get(id) !== n) { heights.current.set(id, n); grown((x) => x + 1); } }, []);
   useLayoutEffect(() => {
     const el = scroller.current!;
@@ -226,7 +230,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const widest = useRef(0);
   widest.current = extent.w;
   const fit = useCallback((least = 0.3) => { const el = scroller.current; if (el) setZoom(Math.max(least, Math.min(1, el.clientWidth / Math.max(320, widest.current + 24)))); }, [setZoom]);
-  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < 640) window.setTimeout(() => fit(0.6), 60); }); }, [page, fit]);
+  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < PHONE) window.setTimeout(() => fit(0.6), 60); }); }, [page, fit]);
 
   const newNote = useCallback(() => {
     const low = page.all().filter((i) => i.k !== 'ink').reduce((m, i) => { const b = box(i); return Math.max(m, b.y + b.h); }, 0);
@@ -246,7 +250,9 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const el = scroller.current!;
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomAt(now.current.zoom * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); };
     el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
+    // While drawing, the drawing layer has its own two fingers.
+    const apart = pinch(el, { may: () => ['type', 'laser'].includes(now.current.tool.k), move: (p) => { el.scrollLeft -= p.dx; el.scrollTop -= p.dy; if (Math.abs(p.scale - 1) > .002) zoomAt(now.current.zoom * p.scale, p.x, p.y); } });
+    return () => { el.removeEventListener('wheel', wheel); apart(); };
   }, [zoomAt]);
 
   // ------------------------------------------------------------------ drawing

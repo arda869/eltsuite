@@ -4,7 +4,7 @@ import { saveCsv, saveDocx, savePdf, saveXlsx, type Report } from '../lib/report
 import { UiIcon } from './UiIcon';
 
 // One Download button for every report: Excel, PDF, Word or CSV, in the class colour.
-export function ReportDownload({ make, disabled, label = 'Download' }: { make: () => Report; disabled?: boolean; label?: string }) {
+export function ReportDownload({ make, disabled, label = 'Download', small }: { make: () => Report; disabled?: boolean; label?: string; small?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
@@ -27,7 +27,7 @@ export function ReportDownload({ make, disabled, label = 'Download' }: { make: (
   };
   return (
     <span className="cd-dl rp-dl" ref={ref}>
-      <button ref={here} type="button" className="btn small-btn" disabled={disabled || busy} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+      <button ref={here} type="button" className={small ? 'btn small-btn' : 'btn'} disabled={disabled || busy} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <UiIcon name="import" size={14} /> {busy ? 'Preparing…' : label}
       </button>
       {open && (

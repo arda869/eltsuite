@@ -1,3 +1,4 @@
+import { useWaiting } from '../components/Opening';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { SaveState } from '../components/SaveState';
 import { FoldTop } from '../components/FoldTop';
@@ -297,6 +298,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const live = useRef({ mode: eff, author });
   live.current = { mode: eff, author };
   const [synced, setSynced] = useState(false);
+  useWaiting(!!page && !synced, undefined, 8000); // then the page itself says that it isn't there yet
   const [defOpen, setDefOpen] = useState(false);
   const [big, setBig] = useState(display === 'full' ? false : false);
   const [paperAppearance, setPaperAppearance] = useState<'auto' | 'white' | 'black'>(() => {

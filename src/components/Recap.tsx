@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import './work-windows.css';
 import { copyText } from '../lib/copyText';
 import { Window } from './Window';
@@ -36,7 +37,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
         {comment ?? <p>{r.comment}</p>}
       </section>}
       {r.tasks.length > 0 && <section>
-        <h2>What we did{total > 0 && <span>{score} of {total}</span>}</h2>
+        <h2>What we did{scored.length > 1 && total > 0 && <span>{score} of {total}</span>}</h2>
         <ul className="recap-did">
           {r.tasks.map((t) => (
             <li key={t.id} className={t.done ? 'done' : ''}>
@@ -73,6 +74,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const { user } = useAuth();
   const me = useMemo(() => (user ? { uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true } : null), [user]);
   const existing = useRecaps(c.id, item.id);
+  useEffect(() => notice(['recap']), []);
   const answers = useClassAnswers(c.id);
   useKeptShared(c.id, true, item.id);
   const attendance = useAttendance(c.id);

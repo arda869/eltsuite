@@ -17,7 +17,8 @@
 :root .wn :is(.field input, .field select, .field textarea, input[type='text'], input[type='email'], input[type='url'], input[type='search'], input[type='number'], input[type='date'], input[type='time'], select, textarea):not([type='checkbox']):not([type='radio']) { border-radius: 11px; }
 :root .wn .field :is(input, select) { height: var(--control-h); font-size: 14.5px; }
 :root .wn .field .nsel > .sel { height: var(--control-h); min-height: var(--control-h); border-radius: 11px; font-size: 14.5px; }
-:root .wn .field textarea { padding: 10px 12px; border: 1px solid var(--hair-strong); border-radius: 11px; background: var(--paper); line-height: 1.55; font-weight: 400; resize: vertical; }
+:root .wn .sel, :root .wn .field .nsel > .sel { border-color: var(--field-line); } /* one edge for every field in a window */
+:root .wn .field textarea { padding: 10px 12px; border: 1px solid var(--field-line); border-radius: 11px; background: var(--paper); line-height: 1.55; font-weight: 400; resize: vertical; }
 :root :is(.wn, .field, .card) :is(input, select, textarea):not([type='checkbox']):not([type='radio']):focus-visible,
 :root .field :is(input, select, textarea):focus {
   outline: none; border-color: color-mix(in srgb, var(--accent) 70%, var(--ink));

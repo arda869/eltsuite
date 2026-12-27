@@ -169,12 +169,15 @@ export async function startPagesTemplates(s, base, axe, found, page) {
     } else if (page === 'collab') {
       await p.locator('.cd-doc .ProseMirror').first().waitFor();
       const want = await p.evaluate(async (id) => { const [{ TEMPLATES }, { docHtml }] = await Promise.all([import('/src/startPages/catalogue.ts'), import('/src/startPages/docHtml.ts')]); const d = document.createElement('div'); d.innerHTML = docHtml(TEMPLATES.collab.find((t) => t.id === id).content()); return { words: d.textContent.replace(/\s+/g, ''), rows: d.querySelectorAll('tr').length, ticks: d.querySelectorAll('li[data-type=taskItem]').length }; }, t.id);
-      await p.waitForFunction((w) => { const e = document.querySelector('.cd-doc .ProseMirror'); return e.textContent.replace(/\s+/g, '').includes(w.words) && e.querySelectorAll('tr').length === w.rows && e.querySelectorAll('ul[data-type=taskList] > li').length === w.ticks; }, want, { timeout: 30000 }).catch(() => { throw Error(`${t.name}: the document isn’t what its preview shows.`); });
+      await p.waitForFunction((w) => { const e = document.querySelector('.cd-doc .ProseMirror'); return !!e && e.textContent.replace(/\s+/g, '').includes(w.words) && e.querySelectorAll('tr').length === w.rows && e.querySelectorAll('ul[data-type=taskList] > li').length === w.ticks; }, want, { timeout: 30000 }).catch(() => { throw Error(`${t.name}: the document isn’t what its preview shows.`); });
       if (await p.locator('.dp-title').first().evaluate((e) => e.value ?? e.textContent) !== t.name) throw Error(`${t.name} should be called that.`);
     } else if (page === 'minigames') {
       const want = await p.evaluate(async (id) => { const { TEMPLATES } = await import('/src/startPages/catalogue.ts'); return TEMPLATES.minigames.find((t) => t.id === id).items; }, t.id);
       await p.locator('.mini-pair').nth(want.length - 1).waitFor();
-      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: (e.querySelector('[data-part=w]') ? [e.querySelector('[data-part=w]')] : [...e.querySelectorAll('[data-part=right], [data-part=wrong]')]).map((x) => x.innerText.trim()).filter(Boolean).join(' | '), c: e.querySelector('[data-part=c]')?.innerText.trim() ?? '' })));
+      // Each row's words are written into it a moment after the row is there.
+      const words = () => p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: (e.querySelector('[data-part=w]') ? [e.querySelector('[data-part=w]')] : [...e.querySelectorAll('[data-part=right], [data-part=wrong]')]).map((x) => x.innerText.trim()).filter(Boolean).join(' | '), c: e.querySelector('[data-part=c]')?.innerText.trim() ?? '' })));
+      let got = await words();
+      for (let n = 0; n < 20 && JSON.stringify(got) !== JSON.stringify(want); n++) { await p.waitForTimeout(250); got = await words(); }
       if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${t.name}: its words aren’t all there.`);
       // In Noughts and crosses the second part is the answer, not a clue: expensive, more expensive.
       if (await p.locator('.mini').first().getAttribute('data-game') !== 'noughts' && want.some((x) => x.c.toLowerCase().split(/[^a-z]+/).includes(x.w.toLowerCase()))) throw Error(`${t.name}: a clue gives its word away.`);
@@ -182,6 +185,9 @@ export async function startPagesTemplates(s, base, axe, found, page) {
     } else {
       await p.locator('canvas').first().waitFor();
       if (!(await p.locator('.dp-title').first().evaluate((e) => e.value ?? e.textContent)).startsWith(t.name)) throw Error(`${t.name} should be called that.`);
+      // A page to write on has nothing to read: it is never taken for a scan.
+      const scans = await p.evaluate(async (id) => { const [{ loadPdf, openPdf }, { scannedPages }] = await Promise.all([import('/src/pdf/pdfData.ts'), import('/src/pdf/ocr.ts')]); return scannedPages(await openPdf(await loadPdf('file:' + id))); }, p.url().split('/doc/')[1].split(/[?#]/)[0]);
+      if (scans.length || await p.locator('.pdff-ocr').count()) throw Error(`${t.name} is taken for a scan.`);
     }
     if (process.env.SMOKE_VERBOSE) console.log('   opened', t.name);
     if (!i && page !== 'pdf') await axe(p, `A ${page} template, opened`, found);

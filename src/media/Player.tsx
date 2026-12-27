@@ -460,8 +460,10 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
   const box = useRef<HTMLDivElement>(null);
   const timed = lines.some((l) => l.t !== null);
   const cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
-  let now = -1;
-  if (timed) lines.forEach((l, i) => l.t !== null && l.t <= time + 0.05 && (now = i));
+  // A listener’s “mm” inside somebody else’s line lights up beside it: the line goes on.
+  let now = -1, until = -1;
+  const inside = lines.map((l) => { if (l.t === null || l.e === undefined) return false; const is = l.e <= until; until = Math.max(until, l.e); return is; });
+  if (timed) lines.forEach((l, i) => l.t !== null && l.t <= time + 0.05 && !inside[i] && (now = i));
   void duration;
   useLayoutEffect(() => {
     const b = box.current;
@@ -473,7 +475,7 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
   return (
     <div className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" tabIndex={big ? undefined : 0}>
       {lines.map((l, i) => {
-        const state = !timed ? '' : i === now ? ' now' : i < now ? ' past' : '';
+        const state = !timed ? '' : i === now || (inside[i] && l.t! <= time + 0.05 && l.e! > time) ? ' now' : i < now ? ' past' : '';
         const words: ReactNode = l.text; // the line lights up as a whole: word timing inside a line is only a guess
         return (
           // Not a <p>: a lesson's own paragraph spacing would open the lines up again.
@@ -710,7 +712,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const setMuted = (m: string[]) => (setMutedState(m), onMute?.(m));
   const spans = useMemo(() => {
     const ts = lines.filter((l) => l.t !== null).sort((a, b) => (a.t as number) - (b.t as number));
-    return ts.map((l, i) => ({ who: l.who, a: l.t as number, b: l.e ?? (ts[i + 1]?.t as number | undefined) ?? Infinity }));
+    // One inside somebody else’s line isn’t taken out: the line would lose its words.
+    let until = -1;
+    return ts.map((l, i) => ({ who: l.who, a: l.t as number, b: l.e ?? (ts[i + 1]?.t as number | undefined) ?? Infinity })).filter((x) => { const inside = x.b <= until; if (x.b < Infinity) until = Math.max(until, x.b); return !inside; });
   }, [lines]);
   useEffect(() => {
     if (!muted.length) return void e.duck(false);

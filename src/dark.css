@@ -118,7 +118,7 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 
 /* resourceHub/resourceAdapt.css */
 :root[data-theme='dark'] .rh-adapt-chips button { background: var(--paper); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-adapt .rh-field textarea { background: var(--paper); color: var(--ink); border-color: var(--hair); }
+:root[data-theme='dark'] .rh-adapt .rh-field textarea { background: var(--paper); color: var(--ink); border-color: var(--field-line); }
 :root[data-theme='dark'] .rh-adapt-placeholder,
 :root[data-theme='dark'] .rh-adapt-review { background: var(--surface); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-adapt-review-head p { color: var(--muted); }
@@ -170,10 +170,9 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 :root[data-theme='dark'] .rh-form-error { color: color-mix(in srgb, #a64732 50%, #fff); }
 :root[data-theme='dark'] .rh-muted { color: var(--muted); }
 :root[data-theme='dark'] .rh-field { color: var(--muted); }
-:root[data-theme='dark'] .rh-field input { background: var(--paper); color: var(--ink); border-color: var(--hair); }
+:root[data-theme='dark'] .rh-field input { background: var(--paper); color: var(--ink); border-color: var(--field-line); }
 :root[data-theme='dark'] .rh-class-card { background: var(--paper); color: var(--ink); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-copy-parts { background: var(--surface); border-color: var(--hair); }
-:root[data-theme='dark'] .rh-part-tick { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-private-note { background: color-mix(in srgb, #eef0e1 22%, var(--paper)); color: color-mix(in srgb, #646d36 55%, #fff); }
 :root[data-theme='dark'] .rh-print-check { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .rh-print-check:has(input:checked) { background: var(--surface); border-color: var(--hair); }

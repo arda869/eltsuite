@@ -37,3 +37,8 @@ test('a day is the one on this clock, not the one in Greenwich', () => {
 test('a place has the name people there use, though the browser may give its old one', () => {
   assert.deepEqual(there('UTC', "return ['Asia/Calcutta', 'Asia/Katmandu', 'Asia/Saigon', 'Asia/Hong_Kong', 'UTC'].map(cityOf)"), ['Kolkata', 'Kathmandu', 'Ho Chi Minh City', 'Hong Kong', 'UTC']);
 });
+
+test('a lesson is Today or Tomorrow everywhere, on the clock of the person reading, and a day by name after that', () => {
+  assert.deepEqual(there('Europe/London', `const now = at('2027-03-27T23:30'); return ['2027-03-26T18:00', '2027-03-27T23:45', '2027-03-28T09:00', '2027-03-29T09:00', '2028-03-29T09:00'].map((d) => dayAndTime(at(d), now))`),
+    ['Yesterday, 18:00', 'Today, 23:45', 'Tomorrow, 09:00', 'Mon 29 March, 09:00', 'Wed 29 March 2028, 09:00']);
+});

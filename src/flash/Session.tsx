@@ -4,6 +4,7 @@ import type { Card, FlashConfig } from '../lib/flash';
 import { MarksOf } from './CardText';
 import type { Attempt } from './evidence';
 import { FlashCard } from './FlashCard';
+import { useCardSwipe } from './swipeCard';
 import { Full } from './Full';
 import { StarButton, useAttempts, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
 import { QuestionCard, RoundEnd } from './QuestionCard';
@@ -106,10 +107,17 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
       return rest;
     });
   };
+  // The last card sorted, so that answer can be taken back.
+  const [last, setLast] = useState<{ id: string; was: Study['progress'][string] | undefined; queue: Step[] } | null>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const undo = () => { if (!last) return; study.putBack(last.id, last.was); setQueue(last.queue); setFb(null); setTurned(true); setTurn((n) => n + 1); setLast(null); };
   const miss = (id: string) => { seen.current.add(id); setMissed((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 })); };
-  const sortCard = (yes: boolean) => { if (!card) return; flip(card.id, 'self', 'none', yes ? 'know' : 'learning'); next(false); };
+  const sortCard = (yes: boolean) => { if (!card) return; setLast({ id: card.id, was: study.progress[card.id], queue }); flip(card.id, 'self', 'none', yes ? 'know' : 'learning'); next(false); };
+  // With a finger, once it is turned: the same as the two buttons under it.
+  useCardSwipe(place, kind === 'flip' && turned, { done: (way) => sortCard(way > 0) }, turn);
   const pickOne = (o: string) => {
     if (!card || fb) return;
+    setLast(null);
     const right = normalise(o) === normalise(answer);
     choose(card.id, 'choice', 'choices', right ? 'right' : 'wrong');
     if (!right) miss(card.id);
@@ -117,6 +125,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   };
   const answerWith = (text: string) => {
     if (!card || !s || fb) return;
+    setLast(null);
     if (kind === 'listen') {
       const v = check(text, answer, withGap(ruleFor(cfg, card, s.frontField, true), promptOf(s, 'front')));
       const ok = v === 'right';
@@ -151,7 +160,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const togo = new Set(queue.map((x) => x.card));
   const done = words.filter((w) => !togo.has(w));
   const minutes = Math.max(1, Math.round((queue.length * 9) / 60));
-  const again = (list: Card[]) => { const q = planSession(list, study, can); setQueue(q); setWords([...new Set(q.map((x) => x.card))]); setMissed({}); seen.current.clear(); setFb(null); setTurned(false); setTurn((n) => n + 1); };
+  const again = (list: Card[]) => { const q = planSession(list, study, can); setQueue(q); setWords([...new Set(q.map((x) => x.card))]); setMissed({}); seen.current.clear(); setFb(null); setTurned(false); setLast(null); setTurn((n) => n + 1); };
 
   const bar = (
     <>
@@ -180,15 +189,16 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
     );
   }
 
-  const left = <span className="fl-left">{done.length} of {words.length} {words.length === 1 ? 'word' : 'words'}. About {minutes === 1 ? '1 minute' : `${minutes} minutes`} left.</span>;
+  const left = <span className="fl-left">{done.length} of {words.length} {words.length === 1 ? 'word' : 'words'}. About {minutes === 1 ? '1 minute' : `${minutes} minutes`} left.{last && !fb && <> <button type="button" className="btn link fl-undo" onClick={undo}>Undo the last answer</button></>}</span>;
   const swapped = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   return (
     <Full label={title ? `Practise ${title}` : 'Practise'} onClose={onClose} bar={bar}>
       <MarksOf cfg={cfg} cards={all}>
       {kind === 'flip' ? (
         <div className="fl-q k-flip" key={turn}>
-          <h2 className="fl-q-k">Look at the word, then turn the card over</h2>
-          <div className="fl-flip">
+          <h2 className="fl-q-k">{turned ? 'How well did you know it?' : 'Look at the word, then turn the card over'}</h2>
+          <div className="fl-flip" ref={place}>
+            {turned && <><span className="st-way know" aria-hidden="true">I know it</span><span className="st-way learn" aria-hidden="true">Still learning</span></>}
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
           </div>
           <div className="fl-foot" ref={foot} tabIndex={-1} role="group" aria-label="How well did you know it?">

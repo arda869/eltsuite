@@ -1,9 +1,12 @@
 import { useRef } from 'react';
 import { useFadeAway } from '../lib/leaving';
 import { Mark } from './Wordmark';
+import { useWaiting } from './Opening';
 
-// The ELT Suite mark, its lines filling in one by one, while something loads.
-export function Loader({ label = 'Loading', full = false }: { label?: string; full?: boolean }) {
+// The ELT Suite mark, its lines filling in one by one, while something loads. When the waiting screen is up already
+// (a file being made or opened), a whole page of it, or one with `after`, keeps that instead.
+export function Loader({ label = 'Loading', full = false, after = full }: { label?: string; full?: boolean; after?: boolean }) {
+  useWaiting(after);
   const it = useRef<HTMLDivElement>(null);
   useFadeAway(it);
   return (

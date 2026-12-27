@@ -1,3 +1,6 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
+import { fetchFilePage } from '../lib/fetchAhead';
+import { notice } from '../schwa/store';
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { WAY_NAMES } from '../../functions/speech/ways.js';
@@ -14,7 +17,7 @@ import { FileBin } from './FileBin';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -37,7 +40,9 @@ import { useVideoProjects } from '../media/mediaList';
 import type { SavedProject } from '../video/library';
 import { Chevron } from '../components/Chevron';
 import { FindBox, ViewSwitch, type FilesView } from '../components/FilesBar';
+import { firstIn } from '../lib/flash';
 import { FileFilters, FilterSheet, ORDERS, FilePreview, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
+import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import { theme } from '../lib/themes';
 import { kindColour } from '../components/FileIcon';
 import { MainNav } from './ColleaguesPage';
@@ -47,7 +52,7 @@ import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, deleteField, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, parentOf, removeFolderMarks, itemRef, moveFolderMarks, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
-import { nameFailed } from '../lib/fileNames';
+import { nameFailed, readNamesAhead } from '../lib/fileNames';
 import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
@@ -625,6 +630,7 @@ export function MediaArchive() {
     const keys = [...files.map((e) => e.key), ...dirs.map((d) => 'f:' + d.to)];
     window.setTimeout(() => setSel(new Set(to === was ? keys : [])));
     const n = files.length + dirs.length;
+    notice(['moved', { n, to }]);
     showUndo(`Moved ${n === 1 ? `“${files[0]?.name ?? leafOf(dirs[0].from)}”` : nItems(n)} to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, async () => {
       await moved.catch(() => {});
       await instant.run({ files: Object.fromEntries(files.map((e) => [e.key, { folder: e.folder }])), folders: dirs.map((d) => [d.to, d.from]) }, async () => {
@@ -845,20 +851,17 @@ export function MediaArchive() {
       setPdfBusy('');
     }
   };
-  const makeDoc = async (k: DocKind, mode?: LessonMode) => {
+  const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid, path: inClasses(folder) ? '' : folder }); fetchFilePage(); } };
+  const makeDoc = (k: DocKind, mode?: LessonMode) => {
     if (!uid) return;
-    const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', inClasses(folder) ? '' : folder, mode ? { mode } : undefined);
-    if (folder && !inClasses(folder)) await setDocPath(id, folder).catch(() => {});
-    open(`/doc/${id}`);
+    const to = inClasses(folder) ? '' : folder;
+    void makeFile({ ...makingFile(k, mode), ...(to ? { where: `“${leafOf(to)}”` } : {}) }, () => newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', to, { ...(mode ? { mode } : {}), toOpen: true }));
   };
   const newMenu: MenuItem[] = [
     { label: 'New folder', drawn: <FolderIcon size={22} />, onClick: () => void newFolder() },
     { label: 'Upload files…', icon: 'upload', onClick: () => anyIn.current?.click() },
     'sep',
-    ...newFileRows((k, mode) => void makeDoc(k, mode)),
-    'sep',
-    { label: 'Recording', drawn: <FileIcon kind="audio" size={22} />, onClick: () => setDialog({ tab: 'record' }) },
-    { label: 'Video', drawn: <FileIcon kind="video" size={22} />, onClick: () => open('/media/video/new') },
+    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') } }),
   ];
   useShortcutPlace(['files', 'start']);
   useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
@@ -941,12 +944,12 @@ export function MediaArchive() {
   // ---------------------------------------------------------------- Home and the shared tools row
   // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
   const addNew = inClasses(folder) ? null : phone ? (
-    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
+    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
       <UiIcon name="plus" size={24} />
     </button>
   ) : (
     <span className="ma-add">
-      <button type="button" className="btn primary" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
+      <button type="button" className="btn primary" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
         + New
       </button>
     </span>
@@ -1020,7 +1023,7 @@ export function MediaArchive() {
   );
   const previewOf = (e: Entry) => {
     const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
-    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), caption: e.item?.script?.[0]?.text };
+    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), word: firstIn(e.doc), caption: e.item?.script?.[0]?.text, page: e.cls ? pageOfLesson(e.cls) : pageOfFile(e.doc) };
   };
   // Suggested first: what is taught or due this week, then the latest. Never only this week’s, so the page always
   // shows files when there are any.

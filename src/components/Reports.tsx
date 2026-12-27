@@ -203,7 +203,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
   const quiet = begun.length ? list.length - begun.length : 0;
   const shown = every || !begun.length ? list : begun;
   const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
-  const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' ? mistakesReport : null;
+  const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' && mistakes.some((m) => !m.done) ? mistakesReport : null;
   return (
     <div className="rp">
       <div className="cw-head">
@@ -452,18 +452,18 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
               </table>
             </div>
           )}
-          <span className="rp-foot">
+          {(liveItems.length > 0 || goneLive > 0) && <span className="rp-foot">
             <span className="hint">{tr(`Minutes a learner was in the lesson while it was live.${canMark ? ' Click a number or a dash to change it.' : ''}`)}</span>
-          </span>
+          </span>}
         </>
       )}
 
       {view === 'mistakes' && (
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} onLearner={openLearner} onItem={openItem} />
-          <span className="rp-foot">
+          {mistakes.some((m) => !m.done) && <span className="rp-foot">
             <span className="hint">{tr('Wrong answers in self-practice that each learner still has to practise. One goes when they get it right on two days in Practise mistakes.')}</span>
-          </span>
+          </span>}
         </>
       )}
       {view === 'discussion' && <Participation c={c} learners={roster.map((l) => ({ id: l.id, uid: l.authUid, name: l.displayName }))} onLearner={openLearner} />}
@@ -543,7 +543,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
   const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A lesson that has gone</span>; };
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="hint">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
+      {open.length === 0 && <p className="cw-topic rp-empty">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [id, lesson(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [t, <span key={t}>{mistakeName(t)}</span>, n] as const)]] as const).map(([head, rows]) => {
@@ -563,7 +563,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
           })}
         </div>
       )}
-      <table className="rp-table">
+      {open.length > 0 && <table className="rp-table">
         <thead>
           <tr>
             <th>{tr('Learner')}</th>
@@ -586,7 +586,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
             );
           })}
         </tbody>
-      </table>
+      </table>}
     </div>
   );
 }

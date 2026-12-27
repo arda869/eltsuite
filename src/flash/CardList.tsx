@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { notice } from '../schwa/store';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
+import { cursorIn } from '../editor/cursorIn';
 import { InstrEditor } from '../editor/InstrEditor';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { Glyph } from '../components/CommandIcons';
 import { UiIcon } from '../components/UiIcon';
+import { useTyped } from './fields';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { Words } from './CardText';
 import { findForm, gapOf, lineOf } from './sides';
@@ -20,6 +23,8 @@ const TEXTS: TextPart[] = ['word', 'meaning', 'example'];
 const EMPTY: Record<TextPart, string> = { word: 'Type a word', meaning: 'What it means', example: 'An example sentence' };
 /** Where the cursor goes: a card's field, at a point on the screen or at the end. id 'new' is the last row. */
 export type Spot = { id: string; part: TextPart; x?: number; y?: number; n: number };
+/** What is in the last row, not a card yet. */
+type Typing = MutableRefObject<string>;
 export type Drafted = { meaning?: string; example?: string; find?: string };
 export type Strength = { of: number; label: string; kind: 'known' | 'learning' | 'new' };
 
@@ -46,24 +51,13 @@ function rowsOf(e: React.ClipboardEvent): string[][] | null {
 // Rich text that is more than words (a list, colours) is edited on the right, where its tools are.
 const inRow = (f: Field | undefined, v: CardValue | undefined) => !!f && (f.type === 'text' || !isDoc(v));
 
-function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Card; part: TextPart; field: Field; spot: Spot | null; ghost?: string; onLive?: (t: string) => void; onKey: (e: KeyboardEvent, ed: Editor, part: TextPart, live: string) => boolean; act: ListActions }) {
+function Text({ card, part, field, spot, ghost, onLive, onKey, act, typing }: { card: Card; part: TextPart; field: Field; spot: Spot | null; typing: Typing; ghost?: string; onLive?: (t: string) => void; onKey: (e: KeyboardEvent, ed: Editor, part: TextPart, live: string) => boolean; act: ListActions }) {
   const v = card.f[field.id] ?? null;
   const [live, setLive] = useState(plainOf(v));
   const box = useRef<HTMLSpanElement>(null);
-  const pending = useRef<CardValue | undefined>(undefined);
-  const timer = useRef(0);
-  const now = useRef({ card, act });
-  now.current = { card, act };
-  const flush = () => {
-    window.clearTimeout(timer.current);
-    if (pending.current === undefined) return;
-    const x = pending.current;
-    pending.current = undefined;
-    now.current.act.put(now.current.card, part, x);
-  };
-  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const typed = useTyped(v, (x) => act.put(card, part, x)), { flush } = typed;
   // A suggestion taken, or an undo, changes the words from outside while the field is open.
-  useEffect(() => { if (pending.current === undefined) { setLive(plainOf(v)); onLive?.(plainOf(v)); } }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!typed.waiting()) { setLive(plainOf(v)); onLive?.(plainOf(v)); } }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!spot) return;
     let tries = 0, wait = 0;
@@ -71,7 +65,11 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Ca
       const ed = (box.current?.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null)?.editor;
       if (!ed) { if (tries++ < 20) wait = window.setTimeout(go, 16); return; }
       const at = spot.x !== undefined ? ed.view.posAtCoords({ left: spot.x, top: spot.y! })?.pos : undefined;
-      ed.commands.focus(at ?? 'end', { scrollIntoView: false });
+      // Letters typed while the card was being made come along.
+      const words = typing.current;
+      typing.current = '';
+      cursorIn(ed, at ?? 'end');
+      if (words) ed.view.dispatch(ed.state.tr.insertText(words));
       box.current?.closest('.fl-row')?.scrollIntoView({ block: 'nearest' });
     };
     go();
@@ -80,9 +78,9 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Ca
   return (
     <span ref={box} className={`fl-t is-${part} open`}>
       {!live && <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')} aria-hidden="true">{ghost ?? EMPTY[part]}{ghost && <button type="button" tabIndex={-1} className="fl-tab" onMouseDown={(e) => e.preventDefault()} onClick={() => act.put(card, part, ghost)}>Tab</button>}</span>}
-      <InstrEditor tools="marks" label={`${part === 'word' ? 'Word' : part === 'meaning' ? 'Meaning' : 'Example'}${ghost && !live ? `. Suggestion: ${ghost}. Press Tab to use it` : ''}`} doc={isDoc(v) ? v : null} text={typeof v === 'string' ? v : ''} placeholder=" "
+      <InstrEditor tools="marks" label={`${part === 'word' ? 'Word' : part === 'meaning' ? 'Meaning' : 'Example'}${ghost && !live ? `. Suggestion: ${ghost}. Press Tab to use it` : ''}`} doc={isDoc(typed.v) ? typed.v : null} text={typeof typed.v === 'string' ? typed.v : ''} placeholder=" "
         fieldAttrs={{ 'data-part': part }} onBlur={flush} onKey={(e, ed) => { const t = ed.getText(); if (['Enter', 'Tab', 'Escape'].includes(e.key)) flush(); return onKey(e, ed, part, t); }}
-        onChange={(d, text) => { setLive(text); onLive?.(text); pending.current = d ?? text; window.clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); }} />
+        onChange={(d, text) => { setLive(text); onLive?.(text); typed.type(d ?? text); }} />
     </span>
   );
 }
@@ -99,9 +97,9 @@ function ExampleLine({ cfg, card, id, word }: { cfg: FlashConfig; card: Card; id
   return at ? <>{line.slice(0, at.start)}<b>{line.slice(at.start, at.end)}</b>{line.slice(at.end)}</> : <>{line}</>;
 }
 
-function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, act, next, prev }: {
+function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, act, next, prev, typing }: {
   cfg: FlashConfig; card: Card; n: number; pics: boolean; on: boolean; spot: Spot | null; canEdit: boolean; star: boolean; strength?: Strength; drafted?: Drafted; fresh: boolean;
-  dragging: boolean; over: boolean; onDrag: (e: 'start' | 'end' | 'over' | 'drop') => void; act: ListActions; next: string; prev?: string;
+  dragging: boolean; over: boolean; onDrag: (e: 'start' | 'end' | 'over' | 'drop') => void; act: ListActions; next: string; prev?: string; typing: Typing;
 }) {
   const id = (p: Part) => placeOf(cfg, p);
   const f = (p: Part) => cfg.fields.find((x) => x.id === id(p));
@@ -138,7 +136,7 @@ function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, f
     const v = val(part);
     const words = plainOf(v);
     const ghost = part !== 'word' && !words ? drafted?.[part] : undefined;
-    if (open && inRow(field, v) && (part !== 'example' || spot?.part === part || !words || ghost)) return <Text key={part + field.id} card={card} part={part} field={field} spot={spot?.part === part ? spot : null} ghost={ghost} onLive={part === 'word' ? setTyped : undefined} onKey={onKey} act={act} />;
+    if (open && inRow(field, v) && (part !== 'example' || spot?.part === part || !words || ghost)) return <Text key={part + field.id} card={card} part={part} field={field} spot={spot?.part === part ? spot : null} ghost={ghost} onLive={part === 'word' ? setTyped : undefined} onKey={onKey} act={act} typing={typing} />;
     const shown = !words ? <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')}>{ghost ?? (part === 'word' ? (pic ? 'Picture card' : 'No word yet') : part === 'meaning' && canEdit ? 'Add a meaning' : '')}</span> : part === 'example' ? <ExampleLine cfg={cfg} card={card} id={field.id} word={word} /> : <Words t={words} doc={isDoc(v) ? v : undefined} />;
     const pick = (e: React.MouseEvent) => { e.stopPropagation(); act.choose(card.id, e.detail ? { part, x: e.clientX, y: e.clientY } : { part }); };
     // The word is the way in from the keyboard; Tab goes on from there.
@@ -176,17 +174,18 @@ function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, f
 }
 
 // The last row: type a word and press Enter, and the next one waits. The word is a card at once.
-function NewRow({ n, pics, spot, act }: { n: number; pics: boolean; spot: Spot | null; act: ListActions }) {
-  const [t, setT] = useState('');
+function NewRow({ n, pics, spot, act, typing }: { n: number; pics: boolean; spot: Spot | null; act: ListActions; typing: Typing }) {
+  const [t, put] = useState(typing.current);
+  const setT = (x: string) => { typing.current = x; put(x); };
   const ref = useRef<HTMLInputElement>(null);
   const note = useNote(t);
-  useEffect(() => { if (spot) { ref.current?.focus({ preventScroll: true }); ref.current?.scrollIntoView({ block: 'nearest' }); } }, [spot]);
+  useLayoutEffect(() => { if (spot) { ref.current?.focus({ preventScroll: true }); ref.current?.scrollIntoView({ block: 'nearest' }); } }, [spot]);
   // The whole row stays in view while it fills with suggestions.
   useEffect(() => { if (t && document.activeElement === ref.current) ref.current?.closest('li')?.scrollIntoView({ block: 'nearest' }); }, [t, note.ipa]);
   const add = (then: 'word' | 'meaning') => {
-    const word = t.trim();
-    if (!word) return;
+    const word = typing.current.trim();
     setT('');
+    if (!word) return;
     act.add({ word, ...(then === 'meaning' ? { ...(note.ipa ? { ipa: note.ipa } : {}), ...(note.kind ? { class: note.kind } : {}) } : {}) }, then);
   };
   return (
@@ -196,7 +195,7 @@ function NewRow({ n, pics, spot, act }: { n: number; pics: boolean; spot: Spot |
       <span className="fl-w">
         <input ref={ref} className="fl-t is-word" value={t} aria-label="Type a word" placeholder="Type a word" autoComplete="off" autoCapitalize="off" spellCheck
           onChange={(e) => setT(e.target.value)} onBlur={() => add('word')}
-          onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } }}
+          onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } else notice(['word-pasted']); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') { e.preventDefault(); add('word'); act.choose('new', { part: 'word' }); } // the first word swaps the empty page for the list, with a row of its own
@@ -211,9 +210,9 @@ function NewRow({ n, pics, spot, act }: { n: number; pics: boolean; spot: Spot |
   );
 }
 
-export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength, drafted, fresh, group, act, onOwner, children }: {
+export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength, drafted, fresh, group, act, onOwner, typing, children }: {
   cfg: FlashConfig; cards: Card[]; all: Card[]; canEdit: boolean; sel: string | null; spot: Spot | null; stars: Set<string>; strength: Map<string, Strength>; drafted: Map<string, Drafted>; fresh: Set<string>;
-  group: Field | null; act: ListActions; onOwner: (el: HTMLElement | null) => void; children?: ReactNode;
+  group: Field | null; act: ListActions; onOwner: (el: HTMLElement | null) => void; typing: Typing; children?: ReactNode;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -245,10 +244,10 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
             {list.map((c) => {
               const i = place.get(c.id)!;
               return <Row key={c.id} cfg={cfg} card={c} pics={pics} n={order.get(c.id) ?? 0} on={sel === c.id} spot={spot?.id === c.id ? spot : null} canEdit={canEdit} star={stars.has(c.id)} strength={strength.get(c.id)} drafted={drafted.get(c.id)} fresh={fresh.has(c.id)}
-                dragging={drag === c.id} over={!!drag && over === c.id && drag !== c.id} act={act} next={flat[i + 1]?.id ?? 'new'} prev={flat[i - 1]?.id}
+                dragging={drag === c.id} over={!!drag && over === c.id && drag !== c.id} act={act} next={flat[i + 1]?.id ?? 'new'} prev={flat[i - 1]?.id} typing={typing}
                 onDrag={(e) => (e === 'start' ? setDrag(c.id) : e === 'end' ? (setDrag(null), setOver(null)) : e === 'over' ? drag && setOver(c.id) : drop(c.id, group ? tag : null))} />;
             })}
-            {canEdit && g === groups.length - 1 && <NewRow n={all.length + 1} pics={pics} spot={spot?.id === 'new' ? spot : null} act={act} />}
+            {canEdit && g === groups.length - 1 && <NewRow n={all.length + 1} pics={pics} spot={spot?.id === 'new' ? spot : null} act={act} typing={typing} />}
           </ol>
         </section>
       ))}

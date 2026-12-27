@@ -37,6 +37,9 @@ import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
+import { WaitingHost } from './components/Waiting';
+import { Opening } from './components/Opening';
+import { looksOf } from './lib/sharedDocs';
 import { isLearnerEmail } from './lib/learners';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
@@ -75,6 +78,7 @@ const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ d
 const LearnerNotebookPage = lazy(() => import('./notebook/LearnerNotebookPage').then((m) => ({ default: m.LearnerNotebookPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
+const SchwaHost = lazy(() => import('./schwa/SchwaHost').then((m) => ({ default: m.SchwaHost })));
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
@@ -330,6 +334,13 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
+// A page's code is on its way. A file's page says so as the file itself will: one screen until it is there.
+function PageComing() {
+  const [, place, id, part] = useLocation().pathname.split('/');
+  if (place === 'doc') return <Opening {...looksOf.get(id)} />;
+  return place === 'class' && part === 'lesson' ? <Opening kind="lesson" /> : <Loader full label="" />;
+}
+
 startTheme();
 startViewport();
 stopPinchZoom();
@@ -359,7 +370,7 @@ createRoot(document.getElementById('root')!).render(
         <PausedGate>
         <RouteErrorBoundary>
         <RouteTitle />
-        <Suspense fallback={<Loader full label="" />}>
+        <Suspense fallback={<PageComing />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
@@ -460,7 +471,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
-        {[ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch].map((Part, i) => (
+        {[ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost].map((Part, i) => (
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />
@@ -472,6 +483,7 @@ createRoot(document.getElementById('root')!).render(
         </PausedGate>
         <AskHost />
         <ToastHost />
+        <WaitingHost />
         </ProxyGate>
       </BrowserRouter>
     </AuthProvider>

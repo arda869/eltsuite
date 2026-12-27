@@ -53,6 +53,8 @@ try {
   for (const { id, edition, publishedAt } of editions) {
     const saved = after[`${TEACHERS}/${id}`], visitor = after[`${VISITORS}/${id}`];
     assert.equal(saved.edition, edition); assert.ok(saved.pages.length >= 1 && saved.pages.length <= 2 && saved.count >= saved.pages.length);
+    // Where its card starts: under the header band that every worksheet shares, with a card's worth of page left.
+    assert.ok(saved.start >= 0.1 && saved.start <= 0.55, `${id} starts at ${saved.start}`); assert.ok(!('start' in visitor));
     for (const page of saved.pages) assert.ok(page.startsWith('data:image/jpeg;base64,') && page.length > 20000, 'a real picture of a page');
     assert.deepEqual([visitor.page, visitor.publishedAt, visitor.look, visitor.print], [saved.pages[0], publishedAt, saved.look, saved.print]);
   }
@@ -64,8 +66,14 @@ try {
 
   const settled = await all();
   made = await run('hub-pictures', '--save');
-  assert.match(made.out, /3 already right, 0 made\./, made.out);
+  assert.match(made.out, new RegExp(`${N} already right, 0 made\\.`), made.out);
   assert.deepEqual(await all(), settled);
+  // One saved before cards knew where to start on the page.
+  const { start, ...older } = settled[`${TEACHERS}/${editions[0].id}`];
+  await db.doc(`${TEACHERS}/${editions[0].id}`).set(older);
+  made = await run('hub-pictures', '--save');
+  assert.match(made.out, new RegExp(`${N - 1} already right, 1 made\\.`), made.out);
+  assert.equal((await all())[`${TEACHERS}/${editions[0].id}`].start, start);
   pass('pictures that match the print are left alone');
 
   // One in an older look, one of an older edition, and an edition with a recording, whose details only its class has.

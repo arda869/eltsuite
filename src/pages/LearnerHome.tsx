@@ -1,15 +1,15 @@
 import { isLate } from '../../functions/learning/late.js';
-import { dayDiff } from '../lib/days';
+import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
 import { SharedRecordings } from '../components/Recordings';
-import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
+import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -22,7 +22,7 @@ import { isProxyTab } from '../lib/proxy';
 import { useThreads, useUnreadThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
-import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
+import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
@@ -36,15 +36,19 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
-import { itemResult, learnerStatusText, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
+import { itemResult, learnerStatusText, useMyAnswersState } from '../lib/reports';
+import { tasksSay } from '../lib/lessonWork';
+import { useTasksDone } from '../lib/learnerCount';
+import type { AnswerDoc } from '../lib/tasks';
 
 function whenText(at: number) {
-  const d = new Date(at), days = dayDiff(serverNow(), at);
-  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
-  if (at < serverNow()) return `Started at ${time}`;
-  if (days === 0) return `Today at ${time}`;
-  if (days === 1) return `Tomorrow at ${time}`;
-  return `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
+  return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
+}
+
+/** “4 of 5 tasks are done”, as the end of the lesson says it. `or`: what to say while that isn't known. */
+function TasksDone({ classId, item, answers, learnerId, or = '' }: { classId: string; item: Item; answers: AnswerDoc[]; learnerId: string; or?: string }) {
+  const n = useTasksDone(classId, item, answers, learnerId);
+  return <>{n?.of ? tasksSay(n) : or}</>;
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
@@ -126,16 +130,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
-  const lastAnswer = [...answers].filter((a) => visible.some((i) => i.id === a.itemId)).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))[0];
-  const carryOn = lastAnswer ? visible.find((i) => i.id === lastAnswer.itemId && !lockedItem(i)) : undefined;
+  const carryOn = carryOnOf(visible.filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
-  // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
-  const nextLesson = useMemo(() => nextLessonOf(itemsData ?? [], topicsData ?? [], Date.now()), [itemsData, topicsData]);
-  const soon = !!nextLesson && nextLesson.schedule!.at - Date.now() < 15 * 60000;
-  // The next class in the timetable, with its video room when it is online.
+  // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
+  // online, or a lesson with a time of its own. Only lessons shown to learners. In the learner's own time zone.
   const sessions = useClassSessions(classId);
-  const nextSession = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 21 * 864e5).find((o) => o.end > Date.now());
+  const next = comingUp(sessions, { [classId ?? '']: visible })[0], nextSession = next?.o, nextLesson = next?.item;
+  const soon = !!nextLesson && next!.at - Date.now() < 15 * 60000;
   const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || (!!liveNow && hasVideoRoom(modeOfItem(liveNow))) || (c.meeting.visibility === 'before15' && soon && !!nextLesson && hasVideoRoom(modeOfItem(nextLesson))));
   // Only an online lesson has a call; a link the teacher typed for one lesson always shows.
   const nextOnline = !!nextLesson && hasVideoRoom(modeOfItem(nextLesson));
@@ -195,12 +197,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {nextSession && !liveNow && (!nextLesson || nextSession.start <= nextLesson.schedule!.at || nextSession.s.itemId === nextLesson.id) ? (
+          {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
               {isNow(nextSession, 0) && <span className="live-dot" aria-hidden="true" />}
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span className="eyebrow accent">{isNow(nextSession, 0) ? 'Class now' : 'Next class'}</span>
-                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextSession.s.title}</span>
+                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson?.title ?? titleOf(nextSession, visible, c?.name)}</span>
                 <span className="hint">
                   {sessionWhen(nextSession.start)} · {cityOf(localZone())} · {nextSession.s.online ? (external(nextSession.s) ? `Online, ${videoLabel(nextSession.s.video?.kind)}` : 'Online') : nextSession.s.place || 'In person'}
                 </span>
@@ -213,6 +215,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 ) : (
                   <span className="hint">The link opens 15 minutes before</span>
                 )
+              ) : nextLesson?.schedule?.url ? (
+                <a className={'btn' + (soon ? ' primary' : '')} href={nextLesson.schedule.url} target="_blank" rel="noopener noreferrer">
+                  Join call
+                </a>
               ) : (
                 !external(nextSession.s) && (
                   <>
@@ -228,7 +234,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Next lesson</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson.title}</span>
                 <span className="hint">
-                  {whenText(nextLesson.schedule!.at)} · {cityOf(localZone())}
+                  {whenText(next.at)} · {cityOf(localZone())}
                 </span>
               </span>
               {nextLink && (
@@ -258,14 +264,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           )}
 
           {carryOn && !liveNow && (
-            <Link className="lh-carry" to={`/learn/${carryOn.id}`}>
-              <span className="eyebrow">Carry on</span>
-              <span className="lh-carry-title">{carryOn.title}</span>
+            <Link className="lh-carry" to={`/learn/${carryOn.i.id}`}>
+              <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
+              <span className="lh-carry-title">{carryOn.i.title}</span>
               <span className="hint">
-                {(() => {
-                  const r = itemResult(carryOn, answers, learnerId);
-                  return r.again || r.status === 'submitted' || r.status === 'marked' ? learnerStatusText(carryOn, r) : r.tasksTotal > 1 ? `${r.tasksDone} of ${r.tasksTotal} tasks checked` : STATUS_LABEL[r.status];
-                })()}
+                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : <TasksDone classId={classId} item={carryOn.i} answers={answers} learnerId={learnerId ?? ''} or={learnerStatusText(carryOn.i, carryOn.r)} />}
+                {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
             </Link>
@@ -292,7 +296,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                         {learnerStatusText(i, r)}
                         {r.late ? ' · late' : ''}
                       </span>
-                      {r.status === 'in-progress' && r.tasksTotal > 1 && <span className="hint">{r.tasksDone} of {r.tasksTotal} tasks</span>}
+                      {r.status === 'in-progress' && i.type !== 'exam' && <span className="hint"><TasksDone classId={classId} item={i} answers={answers} learnerId={learnerId ?? ''} /></span>}
                     </span>
                   </li>
                 ))}

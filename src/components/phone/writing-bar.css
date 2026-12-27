@@ -1,0 +1,28 @@
+/* The writing bar and the Text sheet's inside (WritingBar.tsx). Phones only: the hosts draw them there. */
+html:root .wbar { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 58; box-sizing: border-box; display: flex; align-items: center; min-height: 56px; padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--paper); border-top: 1px solid var(--hair); }
+html:root[data-keyboard] .wbar { padding-bottom: 0; }
+.wbar::-webkit-scrollbar { display: none; }
+html:root .wbar .tool { flex: 1 0 44px; display: grid; place-items: center; box-sizing: border-box; min-width: 44px; max-width: 72px; height: 46px; min-height: 46px; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); }
+html:root .wbar .wbar-aa { font: 600 20px/1 var(--serif); }
+html:root .wbar .tool:disabled { opacity: .42; }
+html:root .wbar .tool.on { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text, var(--accent)); }
+/* The place's own button at the end, with its word where there is room for it. */
+.wbar-end { flex: 0 0 auto; display: flex; margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--hair); }
+html:root .wbar .wbar-end .tool { max-width: none; padding: 0 4px; gap: 4px; font: 500 12.5px/1 var(--sans); }
+@media (max-width: 379px) { .wbar-end .tool > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+.wtext { display: grid; gap: 14px; }
+.wtext-row { display: flex; gap: 8px; }
+html:root .wtext-row > .tool { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; min-width: 0; height: 48px; min-height: 48px; max-height: none; margin: 0; padding: 0 6px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 16px/1 var(--sans); }
+html:root .wtext-row > .tool.is-heading { font: 600 17px/1 var(--serif); }
+html:root .wtext-row > .tool.on { border: 2px solid var(--accent-text, var(--accent)); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--accent)); }
+html:root .wtext .pg-fonts { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+html:root .wtext .pg-fonts :is(.pg-font, .pg-size-controls) { box-sizing: border-box; width: 100%; max-width: none; height: 48px; min-height: 48px; max-height: none; margin: 0; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); font-size: 16px; }
+html:root .wtext .pg-fonts .pg-size-controls > button { flex: none; width: 48px; height: 46px !important; max-height: none; font-size: 22px; }
+html:root .wtext .pg-fonts .pg-size-controls > input { flex: 1; width: 100%; height: 46px !important; max-height: none; font: 600 16px var(--sans); }
+html:root .wtext .hl-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; justify-items: center; align-items: center; }
+/* 32 px to see, 44 px to press. */
+html:root .wtext .hl-swatches :is(.hl-sw, .tc-sw, .hl-none) { position: relative; width: 32px; height: 32px; margin: 6px; font-size: 18px; }
+html:root .wtext .hl-swatches :is(.hl-sw, .tc-sw, .hl-none)::after { content: ''; position: absolute; inset: -7px; }
+html:root .wtext .custom-colour { min-height: 44px; font-size: 13px; }
+html:root .wtext .hl-swatches > .custom-colour { grid-column: span 2; }

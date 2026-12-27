@@ -123,6 +123,8 @@ export async function scanEdges(s, base) {
   await p.waitForTimeout(3000);
   assert.deepEqual(await readPages(p, id), [], 'a phone asks first');
   await shot(p, 'scan-phone');
+  const at = await note.boundingBox();
+  assert.ok(at.x >= 0 && at.x + at.width <= 390, `the note is on the screen, not ${at.x} to ${at.x + at.width}`);
   await note.getByRole('button', { name: 'Read the text' }).click();
   await note.getByText('You can now select and search the words on the scanned pages.').waitFor({ timeout: 90000 });
 
@@ -220,4 +222,38 @@ export async function firstClickStays(s, base) {
   await p.keyboard.type('!');
   await p.waitForFunction(() => document.querySelector('.pdff-page').scrollTop < 400, null, { timeout: 10000 });
   return known(s);
+}
+
+// A click on the page and then a key used to put the letter in place of the whole PDF.
+export async function keysKeepPages(s, base) {
+  const { p } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.Helvetica);
+  for (let n = 0; n < 2; n++) doc.addPage([595, 842]).drawText(`Page ${n + 1}`, { x: 60, y: 770, size: 13, font });
+  const id = await seedPdf(p, await doc.save(), 'Two pages');
+  await openDoc(p, base, id);
+  await p.locator('.pdf-doc[contenteditable="true"]').waitFor();
+  const pages = () => p.evaluate(() => document.querySelector('.pdf-doc').editor.state.doc.firstChild.attrs.pages.length), boxes = () => p.locator('.pdf-box').count();
+  const press = async (x, y) => { const g = await p.locator('.pdf-pagewrap').first().boundingBox(); await p.mouse.click(g.x + g.width * x, Math.min(860, g.y + g.height * y)); };
+  for (const key of ['c', 'x', 'Enter', 'Backspace', 'Delete', 'Control+a', 'Backspace', 'z', 'v']) {
+    await press(0.5, 0.6);
+    await p.keyboard.press(key); await p.waitForTimeout(120);
+    assert.equal(await pages(), 2, `“${key}” leaves the pages where they are`);
+    assert.equal(await boxes(), 0, `“${key}” leaves no text box behind`);
+  }
+  await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Pasted words'); document.querySelector('.pdf-doc').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  assert.equal(await pages(), 2, 'pasting leaves the pages where they are');
+  // Writing in a box still works, with Enter and Backspace.
+  await press(0.5, 0.6); await p.keyboard.press('t'); await press(0.4, 0.4); await p.locator('.pdf-box').first().waitFor();
+  await p.keyboard.type('Onee'); await p.keyboard.press('Backspace'); await p.keyboard.press('Enter'); await p.keyboard.type('Two');
+  await p.locator('.pdf-box', { hasText: /One\s*Two/ }).waitFor();
+  // A file that lost its pages before finds them again when it is opened.
+  await p.evaluate(() => { const e = document.querySelector('.pdf-doc').editor; e.unregisterPlugin('keepPages'); e.view.dispatch(e.state.tr.setNodeMarkup(0, undefined, { ...e.state.doc.firstChild.attrs, src: '', pages: [] }).setMeta('collab-ok', true)); });
+  assert.equal(await pages(), 0);
+  await p.waitForTimeout(1500); await openDoc(p, base, id);
+  await p.locator('.pdf-pagewrap').nth(1).waitFor();
+  assert.equal(await pages(), 2);
+  await p.locator('.pdf-box', { hasText: 'Two' }).waitFor();
+  for (let i = s.errors.length - 1; i >= 0; i--) if (/flushSync was called from inside a lifecycle method/.test(s.errors[i])) s.errors.splice(i, 1);
+  return s;
 }

@@ -13,13 +13,12 @@ const tint = (t: StartTemplate) => ({ ['--app' as string]: APP_COLOUR[t.app] });
 // More templates: every template of an app in its groups on the left, and the chosen one's first page,
 // large, on the right. On a phone the page opens in place of the list.
 
-export function TemplateBrowser({ list, makeLabel, menu, busy, onMake, onClose }: {
+export function TemplateBrowser({ list, makeLabel, menu, onMake, onClose }: {
   list: StartTemplate[];
   /** “Make this lesson” */
   makeLabel: (t: StartTemplate) => string;
   /** Making opens a menu first (a lesson's type). */
   menu?: (t: StartTemplate) => boolean;
-  busy?: string;
   onMake: (t: StartTemplate, el: HTMLElement) => void;
   onClose: () => void;
 }) {
@@ -36,10 +35,9 @@ export function TemplateBrowser({ list, makeLabel, menu, busy, onMake, onClose }
   };
   return (
     <Window size="xl" steady title="More templates" onClose={onClose} className={'mk-win' + (looking ? ' looking' : '')} bodyClassName="wn-split mk-win-b"
-      note={busy || undefined}
       actions={<>
         <button type="button" className="btn ghost mk-back" onClick={() => setLooking(false)}><UiIcon name="back" size={16} /> All templates</button>
-        <button type="button" className="btn primary" disabled={!!busy} aria-haspopup={menu?.(on) ? 'menu' : undefined} onClick={(e) => onMake(on, e.currentTarget)}>{makeLabel(on)}{menu?.(on) && <Chevron />}</button>
+        <button type="button" className="btn primary" aria-haspopup={menu?.(on) ? 'menu' : undefined} onClick={(e) => onMake(on, e.currentTarget)}>{makeLabel(on)}{menu?.(on) && <Chevron />}</button>
       </>}>
       <div className="mk-list">
         <div className="mk-groups" role="group" aria-label="Kinds of template">
@@ -50,7 +48,7 @@ export function TemplateBrowser({ list, makeLabel, menu, busy, onMake, onClose }
             <h3>{g.name}</h3>
             <div className="mk-grid">
               {g.items.map((t) => (
-                <button key={t.app + t.id} type="button" className="mk-card" style={tint(t)} aria-pressed={t.id === on.id && t.app === on.app} onDoubleClick={(e) => !menu?.(t) && !busy && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
+                <button key={t.app + t.id} type="button" className="mk-card" style={tint(t)} aria-pressed={t.id === on.id && t.app === on.app} onDoubleClick={(e) => !menu?.(t) && onMake(t, e.currentTarget)} onClick={() => { setOn(t); setLooking(true); side.current?.scrollTo(0, 0); }}>
                   <span className="mk-tile"><TemplatePage t={t} /></span>
                   <b>{t.name}</b>
                   <span className="mk-about">{t.about}</span>

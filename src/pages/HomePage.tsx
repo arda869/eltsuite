@@ -1,18 +1,18 @@
 import { isLate } from '../../functions/learning/late.js';
-import { dayDiff, daysAgo } from '../lib/days';
+import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
-import { FileLink, useOpenFile } from '../lib/openFile';
+import { FileLink } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { isNow, occurrences, saveMyZone, useTeacherSessions, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { useAppOn } from '../lib/admin';
+import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
@@ -24,17 +24,23 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
-import { isTaught, nextLesson, time } from '../lib/classList';
-import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
+import { isTaught } from '../lib/classList';
+import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
+import { makingFile, useMakeFile } from '../lib/useMaking';
+import { readNamesAhead } from '../lib/fileNames';
+import { fetchFilePage } from '../lib/fetchAhead';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
 import { LessonPagesPic } from './LessonPagesPic';
+import { LookRound, ReadyToTeach } from './FirstHome';
+import { useDemoClass } from '../lib/useDemoClass';
 import './home.css';
 
 // The first screen of ELT Suite, a teacher's desk: the next lesson with its own printed pages, the files they
@@ -46,10 +52,6 @@ const greeting = () => {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 };
 const dayOf = (ms: number) => dayDiff(Date.now(), ms);
-const when = (ms: number) => {
-  const days = dayOf(ms);
-  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', ...(days > 6 ? { day: 'numeric', month: 'short' } : {}) })}, ${time(ms)}`;
-};
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return 'just now';
@@ -58,17 +60,6 @@ const ago = (ms: number) => {
   if (h < 24) return `${h} h ago`;
   return daysAgo(ms);
 };
-
-// Everything you can make, in the Make menu, and the app it is made in.
-const MAKE: { app: string; label: string; icon: string; make?: DocKind; to?: string }[] = [
-  { app: 'lessons', label: 'Lesson', icon: 'lessonDevices', make: 'lesson' },
-  { app: 'collab', label: 'Collab document', icon: 'page', make: 'doc' },
-  { app: 'files', label: 'Flashcards', icon: 'cards', make: 'flash' },
-  { app: 'files', label: 'Reading Journal', icon: 'notebook', make: 'pd' },
-  { app: 'media', label: 'Recording', icon: 'mic', to: '/media/recording/new' },
-  { app: 'media', label: 'Video', icon: 'video', to: '/media/video/new' },
-  { app: 'pdf', label: 'PDF', icon: 'annotate', to: '/pdf' },
-];
 
 /** The names of these tasks, as they arrive. '' for one that has none, or can't be read. */
 function useTaskNames(paths: string[]) {
@@ -81,7 +72,7 @@ function useTaskNames(paths: string[]) {
   return names;
 }
 
-type Coming = { key: string; at: number; end: number; title: string; c?: ClassDoc; item?: Item; o?: Occurrence };
+type Coming = Next & { title: string; c?: ClassDoc };
 const colours = (c?: ClassDoc) => (c ? { ['--cc' as string]: theme(c.themeColor).accent, ['--accent' as string]: theme(c.themeColor).accent } : {}) as CSSProperties;
 const lessonAt = (c: ClassDoc, i: Item) => `/class/${c.id}/lesson/${i.id}`;
 
@@ -110,36 +101,43 @@ export function HomePage() {
   const hand = useHandIns(uid);
   const navigate = useNavigate();
   const [newClass, setNewClass] = useState(false);
-  const open = useOpenFile();
+  const [demoError, setDemoError] = useState('');
+  const demo = useDemoClass(setDemoError);
+  // Some organisations make the classes for their teachers.
+  const myOrg = useMyOrg(), canMake = myOrg?.policy?.createClasses !== false || isTrainerIn(myOrg, uid);
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
-  const planned = useTeacherSessions(uid, ids);
+  const { sessions: planned, loaded: plannedIn } = useTeacherSessionsState(uid, ids);
   const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
-    const now = Date.now();
-    const fromCalendar: Coming[] = occurrences(sessions, now - 3 * 3600e3, now + 7 * 864e5).filter((o) => o.end > now).map((o) => {
-      const c = active.find((x) => x.id === o.s.classId), item = c && (items[c.id] ?? []).find((i) => i.id === o.s.itemId);
-      return { key: 's' + o.s.id + o.start, at: o.start, end: o.end, title: item?.title ?? o.s.title, c, item, o };
+    const mine = Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]));
+    return comingUp(sessions, mine).map((x): Coming => {
+      const c = active.find((k) => k.id === x.classId);
+      return { ...x, c, title: x.item?.title ?? (x.o ? titleOf(x.o, mine[x.classId ?? ''], c?.name) : '') };
     });
-    const planned = new Set(sessions.map((x) => x.itemId));
-    const lessons: Coming[] = active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && i.schedule?.at && !isTaught(i, now) && !planned.has(i.id)).map((i) => ({ key: 'l' + c.id + i.id, at: i.schedule!.at, end: i.schedule!.at + 2 * 3600e3, title: i.title, c, item: i })));
-    return [...fromCalendar, ...lessons].sort((a, b) => a.at - b.at);
   }, [active, items, sessions]);
   const next = coming[0] as Coming | undefined;
+  // A time without a lesson offers the next one in the class's list. It is only offered: nothing is saved.
+  const bare = next?.c && !next.item ? next.c : undefined, topics = useClassTopics(bare?.id);
+  const offered = bare && topics ? suggested(items[bare.id], topics) : undefined;
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // No lesson has a time: the newest one that hasn't been taught is on the desk.
   const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
-  const ready = classes !== null && every.every((c) => items[c.id]);
+  // Nothing here is a teacher's own yet: not one class, and nothing in the calendar. Never before their classes are in,
+  // and gone with the first one (a demo class being made keeps it until its own page opens).
+  const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
+  // The calendar too: the desk never shows one lesson and then another.
+  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
-  const make = async (k: DocKind) => {
+  const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
+  const make = (k: DocKind, mode?: LessonMode) => {
     if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
-    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
-    open(`/doc/${id}`);
+    void makeFile(makingFile(k, mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', { ...(mode ? { mode } : {}), toOpen: true }));
   };
 
   // Files and recordings that wait, one for each piece of work: a group's is one. A file is handed in when its task is, and
@@ -167,7 +165,7 @@ export function HomePage() {
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
       ...work.sort((a, b) => b.at - a.at).slice(0, 4),
-      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
+      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${dayName(i.due!).replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
   }, [chats, hand, sent, taskNames, active, items, uid]);
 
@@ -188,38 +186,51 @@ export function HomePage() {
   const lessonActs = (c: ClassDoc, i: Item, o?: Occurrence) => {
     const mode = modeOfItem(i), teach = canTeachLive(mode);
     return <>
-      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
+      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       <Link className={'btn' + (teach ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
       {canPrint(mode) && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
     </>;
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
 
+  // Beside “Make your first class” is the demo class, unless they have files to carry on with: then it is a button here.
+  const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length;
+  const start = (): { text: ReactNode; pic: ReactNode } => ({
+    text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`, null)
+      : said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <>
+        <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>
+        {first && recent.length > 0 && <button type="button" className="btn" disabled={!!demo.step} onClick={() => void demo.make()}>{demo.step ? demo.step + '…' : 'Try a demo class'}</button>}
+        {demoError && !look && <p className="error" role="alert">{demoError}</p>}
+      </>),
+    pic: <CoverArt cover={null} classId="" className="hm-art" />,
+  });
   const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } | null => {
+    if (first) return start();
     if (liveNow) {
       const item = (items[liveNow.id] ?? []).find((i) => i.id === live[liveNow.id]?.itemId);
-      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
+      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item && item.title !== liveNow.name ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
     }
     if (next) {
       const now = next.o ? isNow(next.o) : next.at <= Date.now();
       const last = lastTime(next.c);
-      const kick = now ? `Now · ${time(next.at)}` : `Next · ${when(next.at)}`;
+      const kick = whenNext(next);
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
-      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
-      if (next.c) return { c: next.c, text: said(kick, next.title, `${next.c.name}${next.o?.s.online ? ' · online' : ''}${last ? ` · Last time: ${last.title}` : ''}`, <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
+      if (next.c && offered) return { c: next.c, text: said(kick, offered.title, `${next.c.name} · ${FROM_LIST}`, lessonActs(next.c, offered, next.o)), pic: beside(next.c, offered) };
+      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, undefined, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
+      if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
     if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make it in a class, give it a time, and it waits for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
-    return { text: said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>), pic: <CoverArt cover={null} classId="" className="hm-art" /> };
+    return start();
   };
   const onDesk: ReturnType<typeof desk> = classesError && classes === null
     ? { text: <div className="hm-said" role="alert"><h2 id="hm-next">We couldn’t load your classes</h2><p>{classesError}</p><div className="hm-acts"><button type="button" className="btn primary" onClick={retryClasses}>Try again</button></div></div> }
     : ready ? desk() : null;
 
-  const cards = active.map((c) => ({ c, next: nextLesson(items[c.id] ?? []), session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
-    .sort((a, b) => (a.session?.at ?? a.next?.schedule?.at ?? Infinity) - (b.session?.at ?? b.next?.schedule?.at ?? Infinity));
+  const cards = active.map((c) => ({ c, session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
+    .sort((a, b) => (a.session?.at ?? Infinity) - (b.session?.at ?? Infinity));
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
@@ -238,14 +249,14 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, MAKE.filter((m) => appOn(m.app)).map((m) => ({ label: m.label, icon: m.icon, onClick: () => (m.make ? void make(m.make) : navigate(m.to!)) })))}><UiIcon name="plus" size={16} /> Make</button>
+          <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
-        <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '')}>
-          {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk?.c ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
+        <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
+          {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
             {onDesk ? <>{onDesk.text}{onDesk.pic}</> : <p className="hm-said" role="status">One moment…</p>}
           </section>}
-          <section className="hm-sheet" aria-labelledby="hm-files">
+          {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
               <ul>{recent.map((d) => (
@@ -266,8 +277,10 @@ export function HomePage() {
                 </li>
               ))}</ul>
             ) : <p className="hm-none">Documents, lessons, flashcards and recordings you make or open show here.</p>}
-          </section>
+          </section>}
         </div>
+
+        {first && appOn('resourcehub') && <ReadyToTeach />}
 
         {needs.length > 0 && (
           <section aria-labelledby="hm-needs">
@@ -281,8 +294,8 @@ export function HomePage() {
         {withClasses && active.length > 0 && (
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
-            <ul className="hm-cards">{cards.slice(0, 8).map(({ c, next: n, session, last }) => {
-              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : (n && { title: n.title, at: n.schedule!.at });
+            <ul className="hm-cards">{cards.slice(0, 8).map(({ c, session, last }) => {
+              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : undefined;
               return (
                 <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>
@@ -291,7 +304,7 @@ export function HomePage() {
                     <span className="hm-cardin">
                       <span className="hm-cn"><b>{c.name}</b><small>{c.level}</small></span>
                       <em>{soon?.title ?? last?.title ?? 'Nothing planned yet'}</em>
-                      <small>{soon ? when(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
+                      <small>{soon ? dayAndTime(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
                     </span>
                   </Link>
                 </li>
@@ -301,12 +314,13 @@ export function HomePage() {
           </section>
         )}
 
-        <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
+        {/* The first Home already says the first step: the rest of them follow the first class. */}
+        {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
           class: (classes?.length ?? 0) > 0,
           learners: active.some((c) => (c.learnerCount ?? 0) > 0),
           lesson: Object.values(items).some((list) => list.some((i) => i.type === 'lesson')),
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
-        }} />
+        }} />}
       </PageFrame>
       {newClass && uid && <NewClassDialog teacherId={uid} onClose={() => setNewClass(false)} onCreated={(id) => navigate(`/class/${id}`)} />}
     </div>

@@ -59,7 +59,7 @@
   padding:var(--space-5) 0 var(--space-8);
 }
 .rhe-shell .rhe-page-head,.rhe-shell .rhe-editor-head { margin-bottom:var(--space-6); }
-.rhe-shell .rhe-page-head h1,.rhe-shell .rhe-editor-head h1 { margin:var(--space-2) 0 var(--space-3); font-size:clamp(30px,3vw,42px); }
+.rhe-shell .rhe-page-head h1,.rhe-shell .rhe-editor-head h1 { margin:var(--space-2) 0 var(--space-3); font-size:30px; }
 .rhe-shell .rhe-editor-layout { gap:var(--space-5); }
 .rhe-shell .rhe-draft-grid,.rhe-shell .rhe-collection-grid { gap:var(--space-5); }
 .rhe-shell .rhe-index-section { margin-top:var(--space-7); }

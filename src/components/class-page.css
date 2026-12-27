@@ -1,5 +1,5 @@
-/* A class's page: its cover with its name, one row (its tabs, Invite learners and ⋯), the next lesson, what waits for you, then
-   the lessons by topic, in the page frame (PageFrame.tsx). */
+/* A class's page: one row (its tabs, its code and ⋯), the next lesson on the class's cover (NextBanner.tsx), what waits for
+   you, then the lessons by topic, in the page frame (PageFrame.tsx). */
 .cw-page { display: flex; flex-direction: column; gap: 16px; }
 .cw-page > * { flex-shrink: 0; }
 .class-missing { width: 100%; max-width: 1080px; margin-inline: auto; box-sizing: border-box; }
@@ -7,7 +7,7 @@
 .cw-top .cw-tabs { gap: 24px; margin: 0 0 -1px; border-bottom: 0; min-width: 0; }
 .cw-top .cw-tabs > button { min-height: 48px; font-size: 15px; }
 .cw-acts { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 0; }
-.cw-acts .btn, .cw-add, .cw-next-acts .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
+.cw-acts .btn, .cw-add { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
 .cw-code { color: var(--muted); } .cw-code b { color: var(--ink); letter-spacing: .06em; }
 .cw-more { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .cw-more:is(:hover, .on) { background: var(--surface); color: var(--ink); }
@@ -19,26 +19,11 @@
 .class-page .lessons { gap: 16px; }
 .lessons h2 { margin: 0; font-family: var(--serif); font-weight: 600; color: var(--ink); }
 
-/* The class's cover, with its name on it in full (the bar may cut a long one). The picture keeps to the
-   right, so the name is on a plain ground: for a drawn cover, the ground of the drawing itself. */
-.cw-cover { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 128px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
+/* The class's cover behind the next lesson. The picture keeps to the right, so the words are on a plain ground: for a
+   drawn cover, the ground of the drawing itself. */
 .cw-cover-art { position: absolute; inset: 0 0 0 auto; width: 62%; height: 100%; border-radius: 0; background-size: cover; background-position: center; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
-.cw-cover:has(> .cw-cover-art svg) { background: var(--cover-1, #ecebe7); }
 .cw-cover-art:has(svg) { -webkit-mask-image: none; mask-image: none; }
 .cw-cover-art:has(svg)::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 30%; background: linear-gradient(90deg, var(--cover-1, #ecebe7), color-mix(in srgb, var(--cover-1, #ecebe7) 0%, transparent)); }
-.cw-cover-text { position: relative; max-width: 52%; padding: 16px 24px; }
-.cw-cover h1 { margin: 0; font: 600 28px/1.2 var(--serif); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
-.cw-cover p { margin: 4px 0 0; color: var(--muted); font: 14.5px/1.4 var(--sans); }
-
-/* The next lesson. */
-.cw-next { position: relative; overflow: hidden; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
-.cw-next-text { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 24px; }
-.cw-next-text p { margin: 0; }
-.cw-next-when { color: var(--accent-text); font: 700 13.5px/1.4 var(--sans); }
-.cw-next-when:has(.live-dot) { display: flex; align-items: center; gap: 12px; padding-left: 4px; }
-.cw-next h2 { font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
-.cw-next-what { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14.5px; }
-.cw-next-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 
 /* What waits for the teacher. */
 .cw-needs { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 16px; box-sizing: border-box; border-radius: 12px; background: color-mix(in srgb, var(--accent) 11%, var(--paper)); color: var(--ink); text-decoration: none; }
@@ -49,7 +34,7 @@
 
 /* The list. */
 .cw-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
-.cw-head h2 { font-size: 22px; }
+.cw-head h2 { font-size: 22px; } .rp > .cw-head { min-height: 36px; }
 .cw-topic { border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
 .cw-topic-head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 16px; }
 .cw-topic-head .topic-name { flex: 0 1 auto; min-width: 0; font: 700 15px/1.35 var(--sans); cursor: inherit; }
@@ -207,7 +192,7 @@
    a message and ⋯ keep their own click. */
 .lr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .lr-tools .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
-.lr-tools .search { width: 220px; height: 36px; box-sizing: border-box; }
+.lr-tools .af-q { width: 220px; height: 36px; box-sizing: border-box; }
 ul.lr-list { list-style: none; margin: 0; padding: 0; }
 ul.lr-list > li.lr-row { border-radius: 0; }
 ul.lr-list > li.lr-row:first-child { border-top: 0; border-radius: 15px 15px 0 0; }
@@ -231,7 +216,7 @@ li.lr-row .lang-chip button { opacity: .75; display: inline-grid; place-items: c
 li.lr-row .lang-add { display: inline-grid; place-items: center; border-style: solid; }
 li.lr-row .lang-add.none { width: auto; padding: 0 12px; border-color: transparent; color: var(--soft); font: 13px/1 var(--sans); }
 li.lr-row .lang-add.none:is(:hover, :focus-visible) { border-color: var(--field-line); color: var(--ink); }
-.lr-pin, .lr-own { flex: none; width: 104px; height: 30px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 999px; font: 600 13px/1 var(--sans); white-space: nowrap; }
+.lr-pin, .lr-own { flex: none; width: 104px; height: 30px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 8px; font: 600 13px/1 var(--sans); white-space: nowrap; }
 .lr-pin { border: 1px solid var(--hair-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
 .lr-pin:hover { background: linear-gradient(var(--menu-hover), var(--menu-hover)), var(--paper); }
 .lr-pin.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
@@ -252,7 +237,7 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
 @media (max-width: 640px) {
   .lr-tools { width: 100%; justify-content: stretch; }
   .lr-tools .btn { flex: 1 1 auto; justify-content: center; height: 44px; }
-  .lr-tools .search { flex: 1 1 100%; width: auto; height: 44px; }
+  .lr-tools .af-q { flex: 1 1 100%; width: auto; height: 44px; }
   .cw-head:has(.lr-tools) { flex-wrap: wrap; }
   li.lr-row { flex-wrap: wrap; gap: 8px 12px; padding: 12px 8px 12px 12px; }
   .lr-who { flex: 1 1 calc(100% - 160px); }
@@ -265,14 +250,6 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
   .class-page .cw-bar-more { flex: none; margin-left: auto; }
   .class-page .topbar .bar-left :is(.suite-mark, .suite-names) { flex: 1 1 0; min-width: 0; }
   .cw-top .cw-tabs { gap: 20px; }
-  .cw-next { display: flex; flex-direction: column; }
-  .cw-cover { display: block; min-height: 0; }
-  .cw-cover-art { position: static; display: block; width: 100%; height: 72px; -webkit-mask-image: none; mask-image: none; }
-  .cw-cover-text { max-width: none; padding: 12px 16px; }
-  .cw-cover h1 { font-size: 24px; }
-  .cw-next-text { max-width: none; padding: 16px; }
-  .cw-next h2 { font-size: 24px; }
-  .cw-next-acts .btn { flex: 1 1 auto; justify-content: center; height: 44px; }
   .cw-row { padding: 8px 8px 8px 12px; }
   .cw-topic-head { padding: 0 8px 0 12px; }
   .cw-what { flex-direction: column; align-items: flex-start; }

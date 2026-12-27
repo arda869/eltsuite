@@ -7,6 +7,8 @@ import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashCard';
+import { useCardSwipe } from './swipeCard';
+import { byTouch } from '../lib/touch';
 import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
 import { PractiseSession, sessionReady } from './Session';
@@ -17,7 +19,7 @@ import {
 import { CueLine, IpaLine, MarksOf, Words } from './CardText';
 import { askable } from './sides';
 import { choiceOutcome, matchOutcome, ruleFor, testPercent, trueFalseOutcome, writtenOutcome, type Outcome } from './scoring';
-import { sessionId, type Attempt, type Help, type Played, type PromptKind } from './evidence';
+import { sessionId, type Attempt, type CardProgress, type Help, type Played, type PromptKind } from './evidence';
 import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './classReport';
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
 import { Ring } from './Hero';
@@ -272,6 +274,9 @@ function Done({ title, children, actions, art }: { title: string; children?: Rea
 // ------------------------------------------------------------------ flashcards
 
 function Flashcards({ cfg, cards, study, opts }: ModeProps) {
+  const finger = byTouch(), place = useRef<HTMLDivElement>(null);
+  // The last card sorted, as it was, so one answer can be taken back.
+  const [last, setLast] = useState<{ id: string; i: number; was: CardProgress | undefined; round: { know: string[]; learn: string[] } } | null>(null);
   const attempt = useAttempts(study, 'flashcards', opts.ask);
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);
@@ -288,6 +293,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   const sort = (know: boolean) => {
     if (!c || fly) return;
     // The learner's own judgement: confidence, kept apart from answers.
+    setLast({ id: c.id, i, was: study.progress[c.id], round });
     attempt(c.id, 'self', 'none', know ? 'know' : 'learning');
     setRound((r) => ({ know: [...r.know.filter((x) => x !== c.id), ...(know ? [c.id] : [])], learn: [...r.learn.filter((x) => x !== c.id), ...(know ? [] : [c.id])] }));
     // The card leaves to its side, then the next one comes up from the pile.
@@ -295,6 +301,9 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     setFly(know ? 'r' : 'l');
     window.setTimeout(() => (setFly(null), next()), 260);
   };
+  const undo = () => { if (!last || fly) return; study.putBack(last.id, last.was); setRound(last.round); setI(last.i); setFlip(false); setLast(null); };
+  // The same as the two buttons under the card.
+  useCardSwipe(place, !!c && !fly, { can: (way) => track || way < 0 || i > 0, done: (way) => (track ? sort(way > 0) : next(-way)), leaves: track }, `${c?.id} ${track}`);
   // Reading aloud: the front as it appears, and the back when it is turned over.
   useEffect(() => { if (opts.audio && s) play({ text: flip ? s.back : s.front, audio: flip ? s.backAudio : s.frontAudio }, opts.accent); }, [i, flip]); // eslint-disable-line react-hooks/exhaustive-deps
   // Play on its own: the front, then the back, then the next card.
@@ -320,8 +329,9 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     const learnIds = round.learn;
     return (
       <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You went through every card' : 'You know every card in this round') : 'That’s the end of the set'} actions={<>
-        {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }))}>Keep going with {learnIds.length} still learning</button>}
-        <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }))}>Start again</button>
+        {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Keep going with {learnIds.length} still learning</button>}
+        <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Start again</button>
+        {track && last && <button type="button" className="btn" onClick={undo}>Undo the last answer</button>}
       </>}>
         {track && <p className="st-done-p"><b>{round.know.length}</b> you know · <b>{round.learn.length}</b> still learning</p>}
       </Done>
@@ -332,7 +342,8 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     <div className="st-fc">
       <div className="st-table">
       <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
-      <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id}>
+      <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id} ref={place}>
+        {track && <><span className="st-way know" aria-hidden="true">I know it</span><span className="st-way learn" aria-hidden="true">Still learning</span></>}
         <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big sides={s ?? undefined} exId={rolesOf(cfg).example} />
         <span className="st-fc-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} />{s && <SayButton s={s} side={flip ? 'back' : 'front'} accent={opts.accent} />}</span>
       </div>
@@ -354,9 +365,10 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
       <div className="st-fc-opts">
         <label className="st-check"><input type="checkbox" checked={track} onChange={(e) => setTrack(e.target.checked)} /> Sort into know and still learning</label>
         <button type="button" className={'btn small-btn' + (auto ? ' on' : '')} aria-pressed={auto} onClick={() => setAuto((v) => !v)}>{auto ? 'Stop playing' : 'Play on its own'}</button>
-        <button type="button" className="btn small-btn" onClick={() => (setOrder(shuffle(list.map((x) => x.id))), setI(0), setFlip(false))}>Shuffle</button>
+        <button type="button" className="btn small-btn" onClick={() => (setOrder(shuffle(list.map((x) => x.id))), setI(0), setFlip(false), setLast(null))}>Shuffle</button>
+        {track && last && <button type="button" className="btn small-btn" onClick={undo}>Undo the last answer</button>}
       </div>
-      <span className="hint">Space turns the card over. {track ? '1 is Still learning, 2 is I know it.' : 'The arrow keys move between cards.'}</span>
+      <span className="hint">{finger ? `Tap to turn. ${track ? 'Swipe right for I know it, left for Still learning.' : 'Swipe to go from card to card.'}` : `Space turns the card over. ${track ? '1 is Still learning, 2 is I know it.' : 'The arrow keys move between cards.'}`}</span>
     </div>
   );
 }

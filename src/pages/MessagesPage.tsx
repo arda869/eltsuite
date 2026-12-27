@@ -48,8 +48,11 @@ import { setClip, writeClip, type Clip } from '../lib/clip';
 import { Icon } from '../editor/Icons';
 import { Emoji } from '../emoji/Emoji';
 import { EmojiWindow } from '../emoji/EmojiPicker';
+import { insertEmoji } from '../emoji/EmojiText';
+import { Glyph } from '../components/CommandIcons';
+import type { Editor } from '@tiptap/react';
 import { oldIcon, reactionKey } from '../emoji/icons';
-import { isEmoji } from '../emoji/parse';
+import { isEmoji, onlyEmoji } from '../emoji/parse';
 import { useDismiss } from '../lib/useDismiss';
 import type { ClassDoc } from '../lib/classes';
 
@@ -185,6 +188,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [rich, setRich] = useState(false);
   const [tall, setTall] = useState(false);
   const [gifOpen, setGifOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false), emojiBtn = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [openShare, setOpenShare] = useState('');
   const [shareAns, setShareAns] = useState(true);
@@ -498,7 +502,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
             <UiIcon name="plus" size={18} />
           </button>
           <span className="chat-in">
-            <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => setGifOpen((v) => !v)} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
+            <button ref={emojiBtn} type="button" className={'icon-btn chat-emoji' + (emojiOpen ? ' on' : '')} onMouseDown={(e) => emojiOpen && e.stopPropagation()} onClick={() => (setGifOpen(false), setEmojiOpen((v) => !v))} aria-label="Emoji" aria-haspopup="dialog" aria-expanded={emojiOpen} data-tip="Emoji">
+              <Glyph icon="emoji" />
+            </button>
+            {emojiOpen && <EmojiWindow anchor={emojiBtn} onClose={() => setEmojiOpen(false)} onPick={(emoji) => { const ed = (boxRef.current?.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor; if (ed) insertEmoji(ed, emoji); write(); }} />}
+            <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
               GIF
             </button>
             <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onClick={() => void send()} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send'}>
@@ -604,6 +612,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const taskOnly = (): Clip => ({ v: 1, space: 'chat:' + c.id, content: m.content ? taskPartsOf(mergeKey(m.content, m.key ?? {}), (x) => questionIds({ type: 'doc', content: [x] }).length > 0) : [] });
   const hasTask = !!m.blocks && taskOnly().content.length > 0;
   const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
+  // One emoji by itself is large, and two or three nearly so.
+  const faces = !gifAlone && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share && !fileOf(m) && !callOf(m) ? onlyEmoji(m.text ?? '') : 0;
   const [facing, setFacing] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
@@ -640,7 +650,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}

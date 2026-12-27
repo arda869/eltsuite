@@ -19,7 +19,7 @@ const built = await build({
     export { communicativeFixture, ACTIVITY_KINDS } from './test/communicative-fixtures.ts';
     export { richLesson } from './test/lesson-slides-lesson.ts';
     export { extraElements } from './test/element-look-extra.mjs';` },
-  bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, logLevel: 'error', resolveExtensions: ['.ts', '.tsx', '.mjs', '.js', '.json'], loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'empty' }, jsx: 'automatic',
+  bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, logLevel: 'error', resolveExtensions: ['.ts', '.tsx', '.mjs', '.js', '.json'], loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'empty' }, jsx: 'automatic',
   // The fixtures name the app's files as the page does, and nothing here signs in.
   plugins: [{ name: 'app', setup(b) {
     // What the app loads only when it's needed is its editors and pages, and none of them is needed here.

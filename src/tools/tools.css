@@ -29,6 +29,12 @@ html:root .dp.k-tool .dp-main { min-height: 0; overflow: hidden; padding: 16px 3
 .xt-figure p { margin: 0; color: var(--muted); font: 400 14px/20px var(--sans); }
 @media (max-width: 1024px) { html:root .dp.k-tool .dp-main { padding: 16px; } }
 @media (max-width: 720px) { html:root .dp.k-tool .dp-main { padding: 8px; } .xt-figure { padding: 16px; } }
+/* A phone's bar: Comments is its icon, and what still doesn't fit goes on a line of its own, never off the screen. */
+@media (max-width: 640px) {
+  html:root .dp.k-tool > .dp-bar > .dp-acts { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  html:root .dp.k-tool > .dp-bar .tbar-label { display: none; }
+  html:root .dp.k-tool > .dp-bar .fcm-toggle { min-width: 36px; padding: 0 8px; justify-content: center; }
+}
 
 /* A conversation's and a writing task's page: two halves */
 .xt-two { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }

@@ -374,6 +374,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { requested: true } };
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'askSchwa') {
+    // A stand-in for the model: it knows one more way to ask, and nothing else.
+    localStorage.setItem('mockSchwa', JSON.stringify(d));
+    return { data: /limit/.test(String(d.question)) ? { kind: 'limit' } : /register/.test(String(d.question)) ? { kind: 'answer', id: 'attendance' } : { kind: 'none' } };
+  }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
     localStorage.setItem('mockPaperInstruction', JSON.stringify(d));
@@ -671,10 +676,18 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
     if (d.text.includes('FAIL_TEST')) throw Error('Test voice unavailable.');
-    const bytes=new Uint8Array(48000), view=new DataView(bytes.buffer);
-    for(let i=0;i<24000;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
+    // One second a line, or as long as the words take when a test needs people over each other.
+    const n=localStorage.getItem('mockVoiceByLength')?Math.round(24000*Math.max(0.4,d.text.length/14)):24000,bytes=new Uint8Array(n*2), view=new DataView(bytes.buffer);
+    for(let i=0;i<n;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
     let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
     return {data:{pcm:btoa(binary),rate:24000,transcript:model.startsWith('gemini-')?'':d.text}};
+  }
+  // The same talk made messy. The stand-in uses the version made in code.
+  if (name === 'recordingDialogue' && d.rewrite) {
+    if (localStorage.getItem('mockRewriteFail')) { localStorage.removeItem('mockRewriteFail'); throw Error('No answer.'); }
+    localStorage.setItem('mockRewrite', JSON.stringify(d.rewrite));
+    const {messyScript}=await import('../../functions/speech/messy.js');
+    return {data:{lines:messyScript(d.rewrite.lines,d.rewrite.keep),by:'ai'}};
   }
   if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'}))}};
   if (name === 'convertVideo') {

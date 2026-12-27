@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
-import { isHubCollection, type HubCollection } from './catalog';
+import { HUB_COLLECTIONS, isHubCollection, type HubCollection } from './catalog';
 
 export type PublishedCollectionOverride = Pick<HubCollection, 'id' | 'title' | 'promise' | 'cover' | 'accent'> & {
   paperAccent: string;
@@ -10,6 +10,19 @@ export type PublishedCollectionOverride = Pick<HubCollection, 'id' | 'title' | '
   visible?: boolean;
   edition: number;
 };
+
+/** The collections teachers see, as they were published. */
+export const shownCollections = (published: PublishedCollectionOverride[] | null): HubCollection[] => HUB_COLLECTIONS.map(collection => {
+  const over = published?.find(item => item.id === collection.id);
+  // The published identity can rename a collection and change its promise; the artwork stays the collection's own.
+  return { ...collection, ...(over ? { title: over.title, promise: over.promise, accent: over.accent, paperAccent: over.paperAccent, headerImage: over.headerImage, visible: over.visible } : {}) };
+}).filter(collection => collection.visible !== false);
+
+const readCollections = (rows: PublishedCollectionOverride[]) => rows.filter(item =>
+  isHubCollection(item.id) && !!item.title?.trim() && !!item.promise?.trim() && !!item.cover?.trim() && /^#[0-9a-fA-F]{6}$/.test(item.accent)
+);
+/** The same, asked once. */
+export const getShownCollections = async () => shownCollections(readCollections((await getDocs(collection(db, 'resourceHubCollectionsPublished'))).docs.map(item => item.data() as PublishedCollectionOverride)));
 
 /** Public editions only. The working collection identity is never read here. */
 export function usePublishedHubCollections(): { items: PublishedCollectionOverride[] | null; error?: string } {
@@ -20,9 +33,7 @@ export function usePublishedHubCollections(): { items: PublishedCollectionOverri
     setItems(null); setError(undefined);
     if (!user) { setItems([]); return; }
     return onSnapshot(collection(db, 'resourceHubCollectionsPublished'), snapshot => {
-      setItems(snapshot.docs.map(item => item.data() as PublishedCollectionOverride).filter(item =>
-        isHubCollection(item.id) && !!item.title?.trim() && !!item.promise?.trim() && !!item.cover?.trim() && /^#[0-9a-fA-F]{6}$/.test(item.accent)
-      ));
+      setItems(readCollections(snapshot.docs.map(item => item.data() as PublishedCollectionOverride)));
       setError(undefined);
     }, cause => { setItems([]); setError(cause.message || 'Published collections could not be loaded.'); });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps

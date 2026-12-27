@@ -216,7 +216,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
   const found = editing && boxes.find(b => isSpot(editing, b));
   const last = editing && editing.i !== undefined && !found ? boxes.filter(b => b.row === editing.row && b.key === editing.key && b.i !== undefined).sort((x, y) => (y.i ?? 0) - (x.i ?? 0))[0] : null;
   const at: Box | null = found || (last ? { ...last, i: editing!.i, top: last.top + last.height, room: { ...last.room, top: last.room.top + last.height } } : null);
-  useEffect(() => { if (editing && at) requestAnimationFrame(() => { const f = field.current; if (f && document.activeElement !== f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, [editing?.row, editing?.key, editing?.i, !!at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const f = editing && at ? field.current : null; if (f && document.activeElement !== f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }, [editing?.row, editing?.key, editing?.i, !!at]); // eslint-disable-line react-hooks/exhaustive-deps
   // Words typed after others on their line: the ones before them stay in sight, so only the words themselves give way.
   const after = !!at?.indent && !!editing && !!c.items[editing.row];
   useLayoutEffect(() => {

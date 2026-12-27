@@ -1,11 +1,12 @@
-import { collection, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
 import { useEffect, useMemo, useState } from 'react';
-import { dayDiff } from './days';
+import { dayAndTime, time } from './days';
 import { db } from './firebase';
 import { firstTime } from './series';
 import { localZone, validZone } from './tz';
-import { eachTime, isSeries, type Repeat } from './repeat';
+import { eachTime, isSeries, repeatOf, type Repeat } from './repeat';
+import type { Item, Topic } from './classes';
 
 // Timetable: the classes, meetings and one-to-ones a teacher has, with their times. A class
 // session uses the class's own video room, so its link is there from the start; a meeting gets
@@ -55,21 +56,72 @@ type Doc = Record<string, unknown>;
 /** Puts everything a change wrote back as it was: the sessions, and the dates of their lessons. */
 export type Undo = () => Promise<void>;
 
-// A lesson in a session shows the session's first time, on the class page and the learners' home too.
-// Changes keep that date right: the lesson it was moved from loses it, a time taken out is no longer it.
-// A date the teacher set another way is left alone, and so is everything else about the lesson.
+// A lesson and its time go together: when a time moves, the lesson dated to it moves too, and when it goes, the date goes.
+// Every time of a series has its own lesson (lessonOf, below). A date the teacher set to another moment is left alone, and
+// so is everything else about the lesson.
+const HOUR = 3600e3, DAY = 864e5;
+const minute = (t: number) => Math.floor(t / 60000);
+/** Where the times of a class went: from each minute that moved to its new time, or null when it is gone. */
+type Moves = { classId: string; to: Map<number, number | null> };
+const timesOf = (s: New) => {
+  const out = new Map<number, number>();
+  eachTime(s, zoneOf(s), (i, t) => void (s.skip?.includes(i) || out.set(i, t)));
+  return out;
+};
+const ruleOf = (s: New) => { const r = repeatOf(s); return r ? [r.freq, r.every, r.days?.length ?? 1, !!r.weekdays, r.by].join() : ''; };
+/** What a change to a session does to its times. In a series, the times that are over stay as they were taught. */
+export function movedTimes(from: New, to: New | null, now = Date.now()): Map<number, number | null> {
+  const out = new Map<number, number | null>();
+  if (from.kind !== 'class' || !from.classId) return out;
+  const next = to && to.kind === 'class' && to.classId === from.classId ? timesOf(to) : new Map<number, number>();
+  const same = !!to && ruleOf(from) === ruleOf(to), kept = new Set([...next.values()].map(minute)), used = new Set<number>();
+  for (const [i, t] of timesOf(from)) {
+    if (isSeries(from) && t < now - 2 * HOUR) continue;
+    // The same rule: the third time is still the third time. Another rule: the nearest new time that week.
+    let at = same ? next.get(i) ?? null : kept.has(minute(t)) ? t : null;
+    if (at === null && !same) for (const n of next.values()) if (!used.has(n) && Math.abs(n - t) < 3.5 * DAY && (at === null || Math.abs(n - t) < Math.abs(at - t))) at = n;
+    if (at !== null) used.add(at);
+    if (at === null || minute(at) !== minute(t)) out.set(minute(t), at);
+  }
+  return out;
+}
+type Dates = {
+  set?: boolean | 'new'; // the teacher gave the session its time, so its lesson takes it whatever date it had; 'new': only a lesson just chosen does
+  moves?: Moves; // the times that moved
+  own?: { id: string; next: number | null }; // a time taken out: the series' own lesson goes to the next one
+  instead?: { o: Occurrence; id: string | null }; // another lesson (or none) was chosen for this time: the one it had loses its date
+};
 const lessonKey = (s?: Partial<Session> | null) => (s?.classId && s.itemId ? `${s.classId}/${s.itemId}` : '');
-async function lessonDates(was: New[], now: New[], set: boolean | 'new') {
+async function lessonDates(was: New[], now: New[], { set = false, moves, own, instead }: Dates) {
   const out: { ref: DocumentReference; from: unknown; to: unknown }[] = [];
+  const done = new Set<string>();
+  const classId = moves?.classId ?? instead?.o.s.classId;
+  if (classId && (moves?.to.size || instead)) {
+    const list = await getDocs(collection(db, 'classes', classId, 'items')).then((s) => s.docs.map((d) => ({ ...(d.data() as Item), id: d.id })), () => [] as Item[]);
+    const shown = instead && lessonOf(instead.o, list);
+    for (const i of list) {
+      if (!isLesson(i) || !i.schedule?.at) continue;
+      let to = moves?.to.get(minute(i.schedule.at));
+      if (own && to === null && i.id === own.id && own.next !== null && !list.some((x) => x.id !== i.id && isAt(x, own.next!))) to = own.next;
+      if (shown?.id === i.id && instead!.id !== i.id) to = null;
+      if (to === undefined) continue;
+      done.add(`${classId}/${i.id}`);
+      out.push({ ref: doc(db, 'classes', classId, 'items', i.id), from: i.schedule, to: to === null ? null : { ...i.schedule, at: to } });
+    }
+  }
   for (const key of new Set([...was, ...now].map(lessonKey).filter(Boolean))) {
-    const [classId, itemId] = key.split('/');
-    const ref = doc(db, 'classes', classId, 'items', itemId);
+    if (done.has(key)) continue;
+    const before = was.filter((s) => lessonKey(s) === key), after = now.filter((s) => lessonKey(s) === key);
+    // A series keeps its lesson where it is; only one just chosen takes a time: the first still to come.
+    if (before.length && after.some(isSeries)) continue;
+    const [inClass, itemId] = key.split('/');
+    const ref = doc(db, 'classes', inClass, 'items', itemId);
     const item = (await getDoc(ref).catch(() => null))?.data();
     if (!item) continue;
     const from = (item.schedule ?? null) as { at?: number } | null;
-    const before = was.filter((s) => lessonKey(s) === key), after = now.filter((s) => lessonKey(s) === key);
     const first = (list: New[]) => { const ts = list.map(firstTime).filter((t): t is number => t !== null); return ts.length ? Math.min(...ts) : null; };
-    const at = first(after), had = first(before);
+    const coming = after.flatMap((s) => [...timesOf(s).values()]).filter((t) => t > Date.now() - 2 * HOUR);
+    const at = coming.length ? Math.min(...coming) : first(after), had = first(before);
     const ours = from?.at != null && (from.at === had || before.some((s) => s.start === from.at));
     if (at === (from?.at ?? null) || !(ours || ((set === 'new' ? !before.length : set) && at !== null && at !== had))) continue;
     out.push({ ref, from, to: at === null ? null : { ...from, at } });
@@ -92,10 +144,9 @@ function put(batch: WriteBatch, { id, from, to }: Step) {
 }
 // The sessions and their lessons' dates change in one write. A teacher who may change the session but not
 // the lesson still changes the session.
-// set: the teacher gave the session its time, so its lesson takes it whatever date it had; 'new': only a lesson just chosen does.
-async function change(steps: Step[], set: boolean | 'new' = false): Promise<Undo> {
+async function change(steps: Step[], how: Dates = {}, more?: () => Promise<{ ref: DocumentReference; from: unknown; to: unknown }[]>): Promise<Undo> {
   const some = (k: 'from' | 'to') => steps.flatMap((s) => (s[k] ? [s[k] as Session] : []));
-  const dates = await lessonDates(some('from'), some('to'), set);
+  const dates = [...(await lessonDates(some('from'), some('to'), how)), ...((await more?.()) ?? [])];
   const go = async (list: Step[], back: boolean) => {
     const write = (withLessons: boolean) => {
       const batch = writeBatch(db);
@@ -104,7 +155,7 @@ async function change(steps: Step[], set: boolean | 'new' = false): Promise<Undo
       return batch.commit();
     };
     await write(dates.length > 0).catch((e) => {
-      if (!dates.length || (e as { code?: string })?.code !== 'permission-denied') throw e;
+      if (!dates.length || !list.length || (e as { code?: string })?.code !== 'permission-denied') throw e;
       return write(false);
     });
   };
@@ -114,29 +165,47 @@ async function change(steps: Step[], set: boolean | 'new' = false): Promise<Undo
 
 export async function addSession(s: New) {
   const ref = doc(col);
-  await change([{ id: ref.id, from: null, to: { tz: localZone(), ...s, at: Date.now(), id: ref.id } }], true);
+  await change([{ id: ref.id, from: null, to: { tz: localZone(), ...s, at: Date.now(), id: ref.id } }], { set: true });
   return ref.id;
 }
-export async function saveSession(s: Session): Promise<Undo> {
-  const now = await getDoc(doc(col, s.id));
-  return change([{ id: s.id, from: now.exists() ? ({ ...(now.data() as New), id: s.id } as Session) : s, to: s }], true);
+/** chose: the teacher saw this time's lesson and said which it is now, also none (the form, the card's Choose). */
+export async function saveSession(s: Session, chose = false): Promise<Undo> {
+  const now = await getDoc(doc(col, s.id)), from = now.exists() ? ({ ...(now.data() as New), id: s.id } as Session) : s;
+  const instead = chose && !isSeries(from) && !isSeries(s) && from.classId && from.classId === s.classId ? { o: timeNo(from, 0), id: s.itemId ?? null } : undefined;
+  return change([{ id: s.id, from, to: s }], { set: true, moves: moves(from, movedTimes(from, s)), instead });
 }
 // The lesson's date goes too, otherwise the timetable reconstructs a deleted session.
-// A moved occurrence does not own the series' original lesson date.
-export const removeSession = (s: Session): Promise<Undo> => change([{ id: s.id, from: s, to: null }]);
+export const removeSession = (s: Session): Promise<Undo> => change([{ id: s.id, from: s, to: null }], { moves: moves(s, movedTimes(s, null)) });
 // A session made before time zones were kept gets its owner's, once.
 export const setSessionZone = (s: Session, tz: string) => updateDoc(doc(col, s.id), { tz });
 const without = (s: Session, week: number): Session => ({ ...s, skip: [...new Set([...(s.skip ?? []), week])] });
-export const skipWeek = (s: Session, week: number): Promise<Undo> => change([{ id: s.id, from: s, to: without(s, week) }]);
+const moves = (s: Session, to: Moves['to']): Moves | undefined => (s.classId ? { classId: s.classId, to } : undefined);
+const timeNo = (s: Session, week: number): Occurrence => { const start = timesOf({ ...s, skip: [] }).get(week) ?? s.start; return { s, start, end: start + s.mins * 60000, week }; };
+export function skipWeek(s: Session, week: number): Promise<Undo> {
+  const { start } = timeNo(s, week), to = without(s, week), next = [...timesOf(to).values()].find((t) => t > start) ?? null;
+  return change([{ id: s.id, from: s, to }], { moves: moves(s, new Map([[minute(start), null]])), own: s.itemId ? { id: s.itemId, next } : undefined });
+}
 // One occurrence moves atomically with its replacement. If the new event cannot be saved,
-// the old week is still present in the original series.
+// the old week is still present in the original series. The replacement says which lesson it has now.
 export async function replaceOccurrence(series: Session, week: number, replacement: New) {
-  const ref = doc(col);
+  const ref = doc(col), o = timeNo(series, week), stays = replacement.kind === 'class' && replacement.classId === series.classId;
   const undo = await change([
     { id: ref.id, from: null, to: { tz: localZone(), ...replacement, at: Date.now(), id: ref.id } },
     { id: series.id, from: series, to: without(series, week) },
-  ], 'new');
+  ], {
+    set: 'new',
+    moves: moves(series, new Map(stays && minute(replacement.start) === minute(o.start) ? [] : [[minute(o.start), stays ? replacement.start : null]])),
+    instead: series.kind === 'class' && series.classId ? { o, id: stays ? replacement.itemId ?? null : null } : undefined,
+  });
   return { id: ref.id, undo };
+}
+/** Gives one time of a class its lesson: the lesson takes that date, and the one it had before loses it. */
+export function giveLesson(o: Occurrence, item: Pick<Item, 'id'>): Promise<Undo> {
+  const ref = doc(db, 'classes', o.s.classId!, 'items', item.id);
+  return change([], { instead: { o, id: item.id } }, async () => {
+    const from = ((await getDoc(ref)).data()?.schedule ?? null) as object | null;
+    return [{ ref, from, to: { ...from, at: o.start } }];
+  });
 }
 export const setSessionLive = (s: Session, live: Session['live']) => updateDoc(doc(col, s.id), { live });
 
@@ -162,11 +231,77 @@ export function occurrences(list: Session[], from: number, to: number): Occurren
   }
   return out.sort((a, b) => a.start - b.start);
 }
+// ------------------------------------------------------------------ which lesson a time is for
+// One answer for Home, Classes, a class's page, Calendar, the learner's Home and Start teaching. Nothing is saved: it is
+// worked out from the sessions and the lessons' own dates.
+type Dated = Pick<Item, 'id' | 'type' | 'schedule' | 'order'>;
+const isLesson = (i: Partial<Item>) => (i.type ?? 'lesson') === 'lesson'; // the oldest have no kind
+const isAt = (i: Pick<Item, 'type' | 'schedule'>, t: number) => isLesson(i) && !!i.schedule?.at && minute(i.schedule.at) === minute(t);
+const inOrder = (a: Pick<Item, 'id' | 'order'>, b: Pick<Item, 'id' | 'order'>) => a.order - b.order || (a.id < b.id ? -1 : 1);
+const mondayOf = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+/** The lesson of one time of a class: the one dated to it (the first in the list, unless the session names one of them), or
+ *  the one the session names. A repeating session's is for one time only, in the week of that lesson's own date.
+ *  None: no lesson yet. */
+export function lessonOf<T extends Dated>(o: Pick<Occurrence, 's' | 'start'>, items: T[] | undefined): T | undefined {
+  const { s, start } = o;
+  if (s.kind !== 'class' || !items) return undefined;
+  const own = s.itemId ? items.find((i) => i.id === s.itemId) : undefined;
+  if (own && isAt(own, start)) return own;
+  const dated = items.filter((i) => isAt(i, start)).sort(inOrder)[0];
+  if (dated || !own || !isSeries(s)) return dated ?? own;
+  const at = own.schedule?.at, week = at ? mondayOf(at) : 0;
+  if (!at || week !== mondayOf(start)) return undefined;
+  const far = (t: number) => Math.abs(t - at);
+  const near = occurrences([s], week, week + 8 * DAY).filter((x) => mondayOf(x.start) === week).sort((a, b) => far(a.start) - far(b.start))[0];
+  return near?.start === start ? own : undefined;
+}
+/** Lessons with a date that no time of their class shows, between two moments. They are times of their own. */
+export function loneLessons<T extends Dated>(sessions: Session[], items: T[] | undefined, classId: string, from: number, to: number): T[] {
+  const list = (items ?? []).filter((i) => isLesson(i) && i.schedule?.at && i.schedule.at >= from && i.schedule.at < to);
+  if (!list.length) return list;
+  const mine = sessions.filter((s) => s.classId === classId && s.kind === 'class' && !s.cancelled), dates = list.map((i) => i.schedule!.at);
+  const times = [...occurrences(mine, Math.min(...dates) - 8 * DAY, Math.max(...dates) + 8 * DAY), ...mine.filter((s) => s.itemId && !isSeries(s))].map((x) => ('s' in x ? x : { s: x, start: x.start }));
+  const shown = new Set(times.map((o) => lessonOf(o, items)?.id));
+  return list.filter((i) => !shown.has(i.id));
+}
+/** The time a lesson is taught at, if its class has one for it. */
+export function timeOf(item: Dated, sessions: Session[]): Occurrence | undefined {
+  const at = item.schedule?.at, ones = sessions.filter((s) => s.itemId === item.id && !isSeries(s) && !s.cancelled);
+  const times = [...(at ? occurrences(sessions, at - 8 * DAY, at + 8 * DAY) : []), ...ones.map((s) => ({ s, start: s.start, end: s.start + s.mins * 60000, week: 0 }))];
+  return times.find((o) => isAt(item, o.start) && lessonOf(o, [item])) ?? times.find((o) => lessonOf(o, [item]));
+}
+/** A session's name for one of its times. One named after its own lesson has the class's name in the other weeks. */
+export function titleOf(o: Occurrence, items: Pick<Item, 'id' | 'type' | 'schedule' | 'order' | 'title'>[] | undefined, className?: string): string {
+  const own = o.s.kind === 'class' && o.s.itemId ? items?.find((i) => i.id === o.s.itemId) : undefined;
+  return own && className && own.title === o.s.title && lessonOf(o, items)?.id !== own.id ? className : o.s.title;
+}
+export type Coming<T extends Dated = Item> = { key: string; at: number; end: number; classId?: string; item?: T; o?: Occurrence };
+/** What comes next, soonest first: the times in the calendar with their lessons, and lessons with a time of their own (two hours each). */
+export function comingUp<T extends Dated>(sessions: Session[], items: Record<string, T[]>, now = Date.now(), ahead = 60 * DAY): Coming<T>[] {
+  const times: Coming<T>[] = occurrences(sessions, now, now + ahead).filter((o) => o.end > now)
+    .map((o) => ({ key: 's' + o.s.id + o.start, at: o.start, end: o.end, classId: o.s.classId ?? undefined, item: lessonOf(o, items[o.s.classId ?? '']), o }));
+  const lone: Coming<T>[] = Object.entries(items).flatMap(([classId, list]) => loneLessons(sessions, list, classId, now - 2 * HOUR, Infinity)
+    .map((item) => ({ key: 'l' + classId + item.id, at: item.schedule!.at, end: item.schedule!.at + 2 * HOUR, classId, item })));
+  return [...times, ...lone].sort((a, b) => a.at - b.at || Number(!a.item) - Number(!b.item));
+}
+/** “Next · Today, 18:00”, or “Now · 18:00” while it is on: the same words everywhere. */
+export const whenNext = (x: Pick<Coming, 'at' | 'o'>, next = 'Next') => ((x.o ? isNow(x.o) : x.at <= Date.now()) ? `Now · ${time(x.at)}` : `${next} · ${dayAndTime(x.at)}`);
+export const FROM_LIST = 'the next lesson in your list';
+/** Only a suggestion, for a time without a lesson: the next one in the list that has no date yet, after the last one taught. */
+export function suggested<T extends Dated & Pick<Item, 'topicId'>>(items: T[] | undefined, topics: Pick<Topic, 'id' | 'order'>[], now = Date.now()): T | undefined {
+  const place = new Map([...topics].sort((a, b) => a.order - b.order).map((t, i) => [t.id, i]));
+  const of = (i: T) => (i.topicId ? place.get(i.topicId) : undefined) ?? place.size;
+  const list = (items ?? []).filter((i) => isLesson(i)).sort((a, b) => of(a) - of(b) || inOrder(a, b));
+  const last = list.map((i) => !!i.schedule?.at && i.schedule.at < now).lastIndexOf(true);
+  return list.slice(last + 1).find((i) => !i.schedule?.at) ?? list.find((i) => !i.schedule?.at);
+}
 // On now, or starting within the next minutes: the time to start or join.
 export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - early * 60000 && Date.now() <= o.end;
 
 // A teacher's sessions: their own, their classes', and meetings they were invited to.
-export function useTeacherSessions(uid?: string, classIds: string[] = []) {
+export const useTeacherSessions = (uid?: string, classIds: string[] = []) => useTeacherSessionsState(uid, classIds).sessions;
+/** The same, with whether every part has answered (one that can't be read counts as empty). */
+export function useTeacherSessionsState(uid?: string, classIds: string[] = []) {
   const [parts, setParts] = useState<Record<string, Session[]>>({});
   const key = classIds.slice().sort().join(',');
   useEffect(() => {
@@ -182,18 +317,25 @@ export function useTeacherSessions(uid?: string, classIds: string[] = []) {
     for (const id of ids) on('c:' + id, query(col, where('classId', '==', id)));
     return () => offs.forEach((o) => o());
   }, [uid, key]);
-  return useMemo(() => {
+  const sessions = useMemo(() => {
     if (!uid) return [];
     const allowed = new Set(['own', 'invited', ...classIds.map((id) => 'c:' + id)]);
     const m = new Map<string, Session>();
     Object.entries(parts).filter(([name]) => allowed.has(name)).flatMap(([, list]) => list).forEach((s) => m.set(s.id, s));
     return [...m.values()].filter((s) => !s.cancelled);
   }, [parts, uid, key]);
+  return { sessions, loaded: ['own', 'invited', ...classIds.map((id) => 'c:' + id)].every((k) => parts[k]) };
 }
 // A learner's: their class's sessions.
 export function useClassSessions(classId?: string) {
-  const [list, setList] = useState<Session[]>([]);
+  return useClassSessionsState(classId) ?? NONE;
+}
+const NONE: Session[] = [];
+/** The same, null until they are in (none, when they can't be read). */
+export function useClassSessionsState(classId?: string) {
+  const [list, setList] = useState<Session[] | null>(null);
   useEffect(() => {
+    setList(null);
     if (!classId) return;
     return onSnapshot(
       query(col, where('classId', '==', classId)),
@@ -204,13 +346,24 @@ export function useClassSessions(classId?: string) {
   return list;
 }
 
+/** A class's topics, for the order of its lessons; null until they are in. */
+export function useClassTopics(classId?: string) {
+  const [of, setOf] = useState<{ id: string; list: Topic[] } | null>(null);
+  useEffect(() => {
+    if (!classId) return;
+    return onSnapshot(collection(db, 'classes', classId, 'topics'), (s) => setOf({ id: classId, list: s.docs.map((d) => ({ ...(d.data() as Topic), id: d.id })) }), () => setOf({ id: classId, list: [] }));
+  }, [classId]);
+  return classId && of?.id === classId ? of.list : null;
+}
+/** A lesson was given another date, or none: a single session it was chosen for lets it go, so it is in one place. */
+export async function letGo(sessions: Session[], itemId: string, at: number | null) {
+  const from = sessions.filter((s) => s.itemId === itemId && !isSeries(s) && (at === null || minute(s.start) !== minute(at)));
+  await Promise.all(from.map((s) => updateDoc(doc(col, s.id), { itemId: null }).catch(() => {})));
+}
+
 export const dayKey = (t: number) => new Date(t).toDateString();
 export const timeText = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
-export function whenText(t: number) {
-  const away = dayDiff(Date.now(), t);
-  const day = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `${day}, ${timeText(t)}`;
-}
+export const whenText = (t: number) => dayAndTime(t);
 
 // Each teacher's time zone, kept on their profile and in zones/{uid}, which colleagues can read
 // (so a meeting can show "12:00 PM for Sam, London"). Written only when it changes.

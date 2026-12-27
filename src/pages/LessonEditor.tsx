@@ -45,12 +45,13 @@ import { ask, askChoice, tell } from '../lib/ask';
 import { mayCloseTasks } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
-import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
+import { PresenterNotes, useFoldEmpty, usePresenterNotes } from '../components/PresenterNotes';
 import { headingKeys } from '../editor/headingKeys';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
+import { Opening } from '../components/Opening';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -99,7 +100,7 @@ import {
 } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
+import { isLive, liveRef, revealable, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
@@ -184,6 +185,9 @@ import type { Zoom } from '../lessons/SheetView';
 import { PaperSettings } from '../components/PaperSettings';
 import { fewerQuestions, wantsWordBox } from '../lib/easier';
 import { wordBoxForGaps } from '../editor/gapQuick';
+import { SchwaSpot } from '../schwa/SchwaSpot';
+import { useSchwaLesson } from '../schwa/hooks';
+import { notice } from '../schwa/store';
 import { PaperPane } from '../lessons/PaperPane';
 import { LessonPlanView } from '../lessonPlan/LessonPlan';
 import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
@@ -592,8 +596,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [teachingHere, selected]);
 
   const [params, setParams] = useSearchParams();
-  // Home shows the next lesson's pages: this one may change now.
-  useEffect(() => lessonOpened(itemId), [itemId]);
+  // Home and the lesson's card show its pages: this one may change until the teacher leaves it.
+  useEffect(() => {
+    const say = () => lessonOpened(itemId), away = () => { if (document.hidden) say(); };
+    say();
+    document.addEventListener('visibilitychange', away);
+    return () => { document.removeEventListener('visibilitychange', away); say(); };
+  }, [itemId]);
   useEffect(() => {
     const t = params.get('task');
     if (t && tasks.some((x) => x.id === t)) {
@@ -616,7 +625,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [selected, item]);
 
   // Sync and reveal while teaching.
-  const qCount = useMemo(() => (draft ? questionIds(splitKey(draft.content).content).filter((q) => q.type !== 'writing' && q.type !== 'reflect').length : 0), [draft]);
+  const qCount = useMemo(() => { if (!draft) return 0; const { content, key } = splitKey(draft.content); return revealable(key, questionIds(content)).length; }, [draft]);
   const revealN = task ? revealedCount(live, itemId, task.id) : 0;
   const setReveal = (n: number) => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: n } });
   const revealNext = () => setReveal(revealN < 0 ? -1 : Math.min(qCount, revealN + 1));
@@ -628,7 +637,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [timerMenu, setTimerMenu] = useState(false);
   const [picking, setPicking] = useState('');
   const [announcing, setAnnouncing] = useState(false);
-  const signals = useSignals(teachingHere ? classId : '');
+  const sent = useSignals(teachingHere ? classId : '');
+  const hereNow = inLesson.map((p) => p.id).join(' ');
+  const signals = useMemo(() => Object.fromEntries(Object.entries(sent).filter(([id]) => hereNow.split(' ').includes(id))), [sent, hereNow]); // only those who are here
   const signalUids = Object.keys(signals);
   const hands = Object.values(signals).filter((x) => x.hand).sort((a, b) => (a.handAt ?? 0) - (b.handAt ?? 0));
   // People: hands first, in the order they went up, then who is stuck, then everyone else by name.
@@ -771,6 +782,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
+  useSchwaLesson({ path: isFile ? `/doc/${classId.slice(5)}` : `/class/${classId}/lesson/${itemId}`, canPrint: canPrint(lessonMode), canSend: canSendPdf(lessonMode), own: !viewer && !phone, words: () => draftsFromLesson(tasks.filter((t) => t.kind !== 'section' && !isVariant(t) && t.content).map((t) => ({ title: t.title, content: t.content }))).length });
   // Flashcards from the lesson: every task's gap answers, word bank, glossary and definitions, with the
   // open task as it is now (saved or not). Answers are kept apart from a task's words, so each task's
   // key is read first: without it a gap has no answer to make a card from.
@@ -782,6 +794,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const key = await loadKey(classId, itemId, t.id).catch(() => ({} as AnswerKey));
       return { title: t.title, content: mergeKey(t.content, key) };
     }));
+    notice(['lesson-cards']);
     setCardDrafts({ heading: 'Make flashcards from this lesson', drafts: draftsFromLesson(whole) });
   };
   const exportRef = useRef<HTMLDivElement>(null), exportMenu = useRef<HTMLDivElement>(null);
@@ -926,7 +939,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The teacher can open them; their choice for ordinary tasks is kept apart.
   const activityNotes = usePresenterNotes('ll.notesPane.activity', 150, false);
   const runsActivity = useMemo(() => teachingHere && JSON.stringify(draft?.content ?? '').includes('"communicativeActivity"'), [teachingHere, draft?.content]);
-  const notesPane = runsActivity ? activityNotes : ordinaryNotes;
+  const notesPane = useFoldEmpty(runsActivity ? activityNotes : ordinaryNotes, notesFor === task?.id ? !notes.trim() : null, teachingHere ? task?.id ?? '' : '');
   const notesTimer = useRef<number>();
   // A note typed just before moving to another task (or leaving) is saved then, not dropped.
   const notesPending = useRef<(() => void) | null>(null);
@@ -1062,6 +1075,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [!!session?.endedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   async function endTeaching() {
     setPresent(false);
+    if (teachingHere) notice(['lesson-ended'], { cls: classId, item: itemId });
     if (teachingHere) await toggleTeaching();
   }
   const notSavedYet = () => setCopyMsg('We couldn’t save your last change just now, so this can’t start yet. Check your connection and try again. Your work is still here.');
@@ -1823,10 +1837,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return step < 0 ? above && (() => to(above)) : below && (() => to(after));
   }
   function moveRows(list: Task[]): MenuItem[] {
-    const up = stepOf(list, -1), down = stepOf(list, 1);
+    const up = stepOf(list, -1), down = stepOf(list, 1), told = () => { if (list.length === 1) notice(['task-stepped', { id: list[0].id, mouse: !document.activeElement?.matches('.ctx-item:focus-visible') }]); };
     return [
-      { label: 'Move up', icon: 'moveUp', disabled: !up, onClick: () => up?.() },
-      { label: 'Move down', icon: 'moveDown', disabled: !down, onClick: () => down?.() },
+      { label: 'Move up', icon: 'moveUp', disabled: !up, onClick: () => (told(), up?.()) },
+      { label: 'Move down', icon: 'moveDown', disabled: !down, onClick: () => (told(), down?.()) },
     ];
   }
   function sectionMenu(t: Task): MenuItem[] {
@@ -2548,6 +2562,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>}
         </span>
         <span className="topbar-right">
+          {!viewer && !teachingHere && !teachScreen && !phone && <SchwaSpot />}
           {/* Beside the menus it would take their room; with them it goes to the right, with “As a learner”. */}
           {menuBar && notebookBtn}
           {offlineBusy && <span role="status">Making the offline lesson…</span>}
@@ -2616,7 +2631,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           onClose={() => { setGroupsOpen(false); setGroupsStart(undefined); }}
         />
       )}
-      {(item === undefined || ending) && <Loader full label={ending ? 'Ending the lesson' : 'Opening the lesson'} />}
+      {ending ? <Loader full label="Ending the lesson" /> : item === undefined && <Opening kind="lesson" sub={file ? file.mode ?? file.ltype : undefined} />}
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
@@ -2655,7 +2670,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (drag.length && dropAt !== null) void reorder(drag, dropAt);
+                  if (drag.length && dropAt !== null) (notice(['task-dragged']), void reorder(drag, dropAt));
                   setDrag([]);
                   setDropAt(null);
                 }}
@@ -2812,7 +2827,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
-                <Loader label="Opening the task" />
+                <Loader after label="Opening the task" />
               </div>
             )}
             {boardView && !(teachingHere && !editWhileTeaching) && item && user ? (
@@ -2838,7 +2853,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </div>
                 ) : tasks.length || (!viewer && item?.type === 'lesson' && mode === 'edit') ? (
                   <div className="frame-loading">
-                    <Loader label="Opening the task" />
+                    <Loader after label="Opening the task" />
                   </div>
                 ) : (
                   <h2>{phone && !viewer ? 'Nothing here yet' : 'Add the first task'}</h2>
@@ -3050,7 +3065,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {fix && <FixSheet at={fixAt ?? fix.at} was={fix.was} text={fix.text} gone={!fixAt} onText={(text) => setFix((f) => f && { ...f, text })} onSave={saveFix} onClose={closeFix} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
-      {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={showToast} />}
+      {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}

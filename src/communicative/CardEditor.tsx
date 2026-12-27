@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { InstrEditor } from '../editor/InstrEditor';
+import { cursorIn } from '../editor/cursorIn';
 import { PictureDialog } from '../editor/Picture';
 import { uploadActivityPicture, useImageSrc } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
@@ -114,20 +115,18 @@ export function CardField({ tools, doc, text, onChange, label, placeholder, name
     const over = bar.getBoundingClientRect().right - Math.min(frame.getBoundingClientRect().right, window.innerWidth - 8);
     if (over > 0) bar.style.left = `${-Math.ceil(over)}px`;
   });
-  // Woken by a click or the keyboard: the new editor takes the focus at once. From the keyboard its words are
-  // chosen, so typing goes straight in; from a click the caret goes to the end.
-  useLayoutEffect(() => {
+  // Woken by a click or the keyboard: the new editor takes the cursor at once (InstrEditor's autoFocus). From the
+  // keyboard its words are chosen, so typing goes straight in; from a click the caret goes to the end.
+  // React's development checks set the editor up twice; if the focus is lost, take it back; never from another field,
+  // where somebody may already be typing, and never with words typed since then chosen.
+  useEffect(() => {
     if (!near || !focusNow) return;
-    const take = () => {
-      const field = box.current?.querySelector<HTMLElement>('.ProseMirror[contenteditable=true]'); if (!field) return;
-      field.focus();
-      const range = document.createRange(); range.selectNodeContents(field);
-      if (focusNow === 'end') range.collapse(false);
-      const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
-    };
-    if (focusNow === 'all') take();
-    // React's development checks set the editor up twice; if the focus is lost, take it back; never from another field, where somebody may already be typing.
-    for (const wait of [0, 60]) setTimeout(() => { const at = document.activeElement; if (!at || at === document.body) take(); }, wait);
+    const waits = [0, 60].map((wait) => window.setTimeout(() => {
+      const at = document.activeElement; if (at && at !== document.body) return;
+      const editor = (box.current?.querySelector('.ProseMirror[contenteditable=true]') as (HTMLElement & { editor?: Editor }) | null)?.editor;
+      if (editor) cursorIn(editor, focusNow === 'all' && editor.getText().trim() === text.trim() ? 'all' : 'end');
+    }, wait));
+    return () => waits.forEach((t) => window.clearTimeout(t));
   }, [near]); // eslint-disable-line react-hooks/exhaustive-deps
   const words = !near ? <StillWords doc={doc} text={text} label={label} placeholder={placeholder ?? ''} fieldAttrs={fieldAttrs} classId={classId} boxRef={nearRef} wake={wake} wakeFocused={wakeFocused} /> : <InstrEditor tools={tools} ownUndo={ownUndo} bar="above" autoFocus={focusNow} label={label} doc={doc} text={text} placeholder={placeholder ?? ''} className="cf-words"
     onChange={onChange} fieldAttrs={fieldAttrs} onKey={onKey} onFocus={() => { keepBarInView(); onFocus?.(); }}

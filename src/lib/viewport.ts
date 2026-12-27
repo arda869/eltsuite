@@ -1,7 +1,13 @@
+import { PHONE } from './useMedia';
+
 // The part of the screen you can see, kept in CSS variables: when the on-screen keyboard opens on a
 // phone, the visible area shrinks (and on iPhones, moves), but the page does not. Full-screen views
 // such as an open chat use --vv-h and --vv-top, so what you type stays just above the keyboard.
+// html[data-phone] is a phone (PHONE in useMedia.ts), html[data-keyboard] one with its keyboard open.
 export function startViewport() {
+  const m = window.matchMedia(PHONE), phone = () => document.documentElement.toggleAttribute('data-phone', m.matches);
+  phone();
+  m.addEventListener('change', phone);
   const vv = window.visualViewport;
   if (!vv) return;
   const h = document.documentElement;
@@ -24,7 +30,8 @@ export function startViewport() {
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null;
     if (!el || window.innerWidth > 820 || !el.matches('input, textarea, [contenteditable="true"], .ProseMirror')) return;
-    window.setTimeout(() => el.scrollIntoView({ block: 'nearest' }), 280);
+    // A page of writing is taller than the screen: the browser brings its cursor into view, not its edge.
+    window.setTimeout(() => { if (el.offsetHeight < (vv.height || window.innerHeight)) el.scrollIntoView({ block: 'nearest' }); }, 280);
   });
 }
 

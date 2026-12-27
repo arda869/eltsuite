@@ -5,6 +5,7 @@ import { NSelect } from '../components/Select';
 import { AiButton } from '../components/AiMark';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AiActions, AiExamples } from '../ai/kit';
 import { AiLive, AiLiveLine } from '../ai/live/AiLive';
 import { useLiveAi, wasStopped } from '../ai/live/run';
@@ -18,12 +19,12 @@ import { AddWhere, useAddWhere, type Where } from './AddWhere';
 import { performanceText, spokenText } from '../lib/performanceText';
 import { DEFAULT_WAY, type Way } from '../lib/listeningWays';
 import { WayChoice } from './WayChoice';
-import { roomSound, turnGaps } from '../../functions/speech/ways.js';
+import { NOISE_GAIN, roomSound, turnPlan, type Begins } from '../../functions/speech/ways.js';
 import type { SpeechInsertion } from '../lib/speechTimeline';
 import { DialogueAudience, type DialogueContext } from './DialogueAudience';
 
 type Speaker = { id: string; name: string; voice: string; accent: string };
-type Utterance = { id: string; speaker: string; text: string; direction: string; /** None: as long as this way of speaking has it. */ gap?: number; take?: SpeechTake; signature?: string };
+type Utterance = { id: string; speaker: string; text: string; direction: string; /** None: as long as this way of speaking has it. */ gap?: number; /** How a Fast and messy draft says it starts. */ begins?: Begins; take?: SpeechTake; signature?: string };
 const signature = (line: Utterance, speaker: Speaker, way: Way) => JSON.stringify([way, line.text, line.direction, speaker.voice, speaker.accent]);
 const presets = ['Natural', 'Loud', 'Whisper', 'Hesitant', 'Excited', 'Self-correction'];
 const directions: Record<string, string> = { Natural: '', Loud: 'Speak loudly, projecting to someone across the room, without clipping.', Whisper: 'Whisper confidentially but intelligibly.', Hesitant: 'Sound unsure; preserve the scripted fillers and pauses.', Excited: 'Sound animated and excited, with natural changes of pitch.', 'Self-correction': 'Cut yourself off at the dash, pause briefly, then naturally repair what you just said.' };
@@ -92,18 +93,23 @@ function SpeechComposerPanel({ open, head, onInsert, onClose }: { open: boolean;
   // Fast and messy is listened to before it goes in: nobody can tell from the words how it will sound.
   const [heard, setHeard] = useState('');
   // The pause before each line: the one chosen for it, or this way’s own.
-  const gapsOf = (rows: Utterance[]) => { const own = turnGaps(rows.map((l) => ({ who: l.speaker, text: plain(l.text), seconds: l.take && l.take.samples.length / l.take.rate })), way); return rows.map((l, i) => l.gap ?? own[i]); };
+  const planOf = (rows: Utterance[]) => turnPlan(rows.map((l) => ({ who: l.speaker, text: plain(l.text), seconds: l.take && l.take.samples.length / l.take.rate, ...(l.begins ? { begins: l.begins } : {}) })), way).map((t, i) => (rows[i].gap === undefined ? t : { gap: rows[i].gap!, how: 'after' as Begins, fade: 0 }));
   const play = async (rows: Utterance[]) => {
     stop();
-    const gaps = gapsOf(rows);
+    const plan = planOf(rows);
     const c = ctx.current ??= new AudioContext(); await c.resume();
     let at = c.currentTime + 0.05, previousStart = at, latestEnd = at;
-    let last: AudioBufferSourceNode | undefined;
+    let last: AudioBufferSourceNode | undefined, host: { gain: GainNode; end: number } | undefined;
     rows.forEach((l, i) => {
       if (!l.take) return;
-      if (i) at = Math.max(previousStart, at + gaps[i]);
+      if (i) at = Math.max(previousStart, at + plan[i].gap);
       previousStart = at;
-      const n = c.createBufferSource(); n.buffer = bufferOf(l.take.samples, l.take.rate); n.connect(c.destination); n.start(at); at += n.buffer.duration; nodes.current.push(n); if (at > latestEnd) { latestEnd = at; last = n; }
+      const n = c.createBufferSource(); n.buffer = bufferOf(l.take.samples, l.take.rate); n.start(at); nodes.current.push(n);
+      // As it will be in the recording: a listener’s noise is quieter, and whoever is cut off drops away.
+      const gain = c.createGain(), end = at + n.buffer.duration; n.connect(gain).connect(c.destination);
+      if (plan[i].how === 'over') gain.gain.value = NOISE_GAIN;
+      else { if (plan[i].fade && host) { host.gain.gain.setValueAtTime(1, at); host.gain.gain.linearRampToValueAtTime(0, host.end); } host = { gain, end }; }
+      at = Math.max(at, end); if (at > latestEnd) { latestEnd = at; last = n; }
     });
     if (way === 'messy' && rows === writtenLines) {
       try { const room = c.createBufferSource(); room.buffer = bufferOf(roomSound(24000), 24000); room.loop = true; room.connect(c.destination); room.start(); room.stop(latestEnd); nodes.current.push(room); }
@@ -169,8 +175,9 @@ function SpeechComposerPanel({ open, head, onInsert, onClose }: { open: boolean;
     if(lines.length>=40){setError('Use up to 40 lines in one dialogue.');return;}
     const current=lines[index],at=selection?.start??current.text.length;
     const row:Utterance={id:newId(),speaker:speakers[(speakers.findIndex(s=>s.id===current.speaker)+1)%speakers.length].id,text:current.text.slice(selection?.end??at),direction:''};
-    setLines([...lines.slice(0,index),{...current,text:current.text.slice(0,at)},row,...lines.slice(index+1)]);
-    requestAnimationFrame(()=>{const el=textAreas.current[row.id];el?.focus();el?.setSelectionRange(0,0);});
+    // The line is drawn at once and takes the cursor, so the next letter goes in it.
+    flushSync(()=>setLines([...lines.slice(0,index),{...current,text:current.text.slice(0,at)},row,...lines.slice(index+1)]));
+    const el=textAreas.current[row.id];el?.focus();el?.setSelectionRange(0,0);
   };
   const makeDialogue = async () => {
     if(lock.current || aiBusy)return;
@@ -186,13 +193,13 @@ function SpeechComposerPanel({ open, head, onInsert, onClose }: { open: boolean;
   const allReady = writtenLines.length > 0 && writtenLines.every(ready);
   // Why the dialogue can't be listened to yet: beside the buttons, and on the button itself.
   const notYet = !writtenLines.length ? 'Write a line first' : allReady ? '' : 'Make the audio, then you can listen';
-  const gapsNow = gapsOf(writtenLines);
+  const planNow = planOf(writtenLines), gapsNow = planNow.map((t) => t.gap);
   const sounds = JSON.stringify(writtenLines.map((l, i) => [l.signature, gapsNow[i], l.take?.samples.length])), unheard = way === 'messy' && allReady && heard !== sounds;
-  const totalSeconds = writtenLines.reduce((t, l, i) => t + (l.take ? l.take.samples.length / l.take.rate : 0) + (i ? gapsNow[i] : 0), 0);
+  const totalSeconds = writtenLines.reduce((end, l, i) => Math.max(end, end + (i ? gapsNow[i] : 0) + (l.take ? l.take.samples.length / l.take.rate : 0)), 0);
   return <Window title="Make speech" sub="Choose the voices, write or draft the lines, listen, then add them to your recording. Each speaker gets their own track." steady className="speech-dialog" bodyClassName="speech-body speech-panes" hidden={!open||activity.minimised} contained="keys" outsideCloses={false} onClose={close} closeDisabled={!!busy || aiBusy}
     headActions={<button type="button" className="win-btn ai-minimise" onClick={activity.minimise} aria-label="Minimise" title="Minimise: keep it running in the corner while you work"><WinMinimiseIcon/></button>}
     note={<div className="speech-feedback"><span>{writtenLines.length ? `${writtenLines.filter(ready).length} of ${writtenLines.length} ${writtenLines.length === 1 ? 'line' : 'lines'} ready${totalSeconds ? ` · about ${Math.floor(totalSeconds / 60)}:${String(Math.round(totalSeconds % 60)).padStart(2, '0')}` : ''}` : ''}{writtenLines.length > 0 && notYet ? ' · ' : ''}{notYet}{unheard ? ' · Listen to it before you add it' : ''}{notYet || writtenLines.length ? ' · ' : ''}AI voices</span>{error && <p role="alert">{error}</p>}{busy && <AiLiveLine>{busy.startsWith('preview:')?'Getting the voice sample…':`Recording line ${lines.findIndex(l => l.id === busy) + 1} of ${lines.length}… Finished lines stay here.`}</AiLiveLine>}</div>}
-    actions={<><AddWhere where={where} onChange={setWhere} head={head} disabled={!!busy || aiBusy} />{busy ? <button type="button" className="btn" onClick={() => { cancel.current = true; setError('We’ll stop after this line.'); }}>{busy.startsWith('preview:')?'Getting the sample…':'Stop after this line'}</button> : <><AiButton type="button" className="btn" disabled={aiBusy || voiceUnavailable || allReady || !writtenLines.length} onClick={() => void generate()}>Make the audio</AiButton><button type="button" className="btn" disabled={aiBusy || !allReady} data-tip={notYet || undefined} aria-description={notYet || undefined} onClick={() => playing ? stop() : void play(writtenLines)}>{playing ? 'Stop playback' : 'Listen to dialogue'}</button><button type="button" className="btn primary" aria-description={unheard ? 'Listen to it before you add it' : undefined} disabled={aiBusy || !allReady || unheard || speakers.some(s => !s.name.trim())} onClick={() => { stop(); onInsert(writtenLines.map((l, i) => ({ speakerId: l.speaker, speaker: speakerOf(l).name.trim(), text: plain(l.text) || l.text, gap: gapsNow[i], take: l.take!, ai: { voice: speakerOf(l).voice, accent: speakerOf(l).accent, direction: l.direction, words: l.text, way } })), where, way); setLines([{ id: newId(), speaker: speakers[0].id, text: '', direction: '' }]); }}>Add to timeline</button></>}</>}>
+    actions={<><AddWhere where={where} onChange={setWhere} head={head} disabled={!!busy || aiBusy} />{busy ? <button type="button" className="btn" onClick={() => { cancel.current = true; setError('We’ll stop after this line.'); }}>{busy.startsWith('preview:')?'Getting the sample…':'Stop after this line'}</button> : <><AiButton type="button" className="btn" disabled={aiBusy || voiceUnavailable || allReady || !writtenLines.length} onClick={() => void generate()}>Make the audio</AiButton><button type="button" className="btn" disabled={aiBusy || !allReady} data-tip={notYet || undefined} aria-description={notYet || undefined} onClick={() => playing ? stop() : void play(writtenLines)}>{playing ? 'Stop playback' : 'Listen to dialogue'}</button><button type="button" className="btn primary" aria-description={unheard ? 'Listen to it before you add it' : undefined} disabled={aiBusy || !allReady || unheard || speakers.some(s => !s.name.trim())} onClick={() => { stop(); onInsert(writtenLines.map((l, i) => ({ speakerId: l.speaker, speaker: speakerOf(l).name.trim(), text: plain(l.text) || l.text, gap: gapsNow[i], take: l.take!, ai: { voice: speakerOf(l).voice, accent: speakerOf(l).accent, direction: l.direction, words: l.text, way, ...(way === 'messy' && l.begins ? { begins: planNow[i].how === 'after' ? 'after' as Begins : l.begins } : {}) } })), where, way); setLines([{ id: newId(), speaker: speakers[0].id, text: '', direction: '' }]); }}>Add to timeline</button></>}</>}>
       <section className="speech-cast" aria-label="Speakers"><div className="speech-section"><h3>Voices</h3><span className="speech-count">{speakers.length} of 8</span></div>
         {voicesLoading && <p className="speech-preview-note" role="status">Getting the voices…</p>}{voiceError && <div><p className="speech-preview-note" role="alert">{voiceError}</p><button type="button" className="btn" disabled={voicesLoading} onClick={()=>void refreshVoiceOptions()}>Try again</button></div>}
         <div className="speech-speakers">{speakers.map((s, i) => <fieldset className={'speech-cast-card cast-'+i%4} key={s.id} disabled={!!busy || aiBusy || voiceUnavailable}><legend className="speech-sr">Speaker {i + 1}</legend><span className="speech-avatar" aria-hidden="true">{(/^speaker\b/i.test(s.name.trim()) || !s.name.trim() ? String.fromCharCode(65+i) : s.name.trim()[0]).toUpperCase()}</span><label>Name<input aria-label={"Speaker "+(i+1)+" name"} value={s.name} maxLength={40} onChange={e => setSpeakers(speakers.map(x => x.id === s.id ? { ...x, name: e.target.value } : x))} /></label><label>Voice<NSelect aria-label={"Speaker "+(i+1)+" voice"} value={s.voice} onChange={e => setSpeakers(speakers.map(x => x.id === s.id ? { ...x, voice: e.target.value } : x))}>{voices.map(voice => <option key={voice.id} value={voice.id}>{voice.label}{VOICE_ABOUT[voice.id] ? ` · ${VOICE_ABOUT[voice.id]}` : ''}</option>)}</NSelect></label>{voiceOptions?.supportsAccent ? <label>Accent<NSelect aria-label={"Speaker "+(i+1)+" accent"} value={s.accent} onChange={e => setSpeakers(speakers.map(x => x.id === s.id ? { ...x, accent: e.target.value } : x))}>{[...new Set([...ACCENTS, s.accent])].map(a => <option key={a} value={a}>{accentLabel(a)}</option>)}</NSelect></label> : <label>Native accent<input aria-label={"Speaker "+(i+1)+" native accent"} readOnly value={voices.find(voice=>voice.id===s.voice)?.nativeAccent || 'Voice’s natural accent'}/></label>}<button type="button" className="btn speech-voice-preview" disabled={!!busy||aiBusy||voiceUnavailable||!hasVoicePreview(s.voice,voices.find(voice=>voice.id===s.voice)?.previewURL)} onClick={()=>void previewVoice(s)} title={hasVoicePreview(s.voice,voices.find(voice=>voice.id===s.voice)?.previewURL)?undefined:"This voice has no sample yet. Make one line to hear it."} aria-label={"Preview voice for "+s.name}>{busy==='preview:'+s.id?'Loading…':playing==='preview:'+s.id?'■ Stop':'▷ Preview'}</button>{speakers.length > 1 && <button type="button" className="btn speech-remove" aria-label={'Remove '+(s.name||'this speaker')} title="Remove speaker" disabled={lines.some(l => l.speaker === s.id && l.text.trim())} onClick={() => { const rest = speakers.filter(x => x.id !== s.id); setSpeakers(rest); setLines(lines.map(l => l.speaker === s.id ? { ...l, speaker: rest[0].id } : l)); }}>×</button>}</fieldset>)}</div>

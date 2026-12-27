@@ -2,6 +2,7 @@ import type { AnswerKey } from './questions';
 import { deleteField, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { serverNow } from './serverTime';
+import { clearSignals } from './session';
 
 // Where the teacher is in a lesson. One document per class.
 export type LiveState = {
@@ -48,6 +49,8 @@ const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotli
 
 export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;
+  // A hand up, or “I’m stuck”, was for that lesson: it goes when the lesson ends, and before the next one starts.
+  if (starts || patch.teaching === false) void clearSignals(classId);
   await setDoc(liveRef(classId), { ...(starts ? Object.fromEntries(LEFT_OVER.map((k) => [k, deleteField()])) : {}), ...patch, ...(starts ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true });
 }
 
@@ -64,9 +67,12 @@ export const isSynced = (s: LiveState | null | undefined, itemId: string) => isL
 export const revealedCount = (s: LiveState | null | undefined, itemId: string, taskId: string) =>
   isLive(s) && s!.itemId === itemId ? s!.revealed?.[taskId] ?? 0 : 0;
 
+/** The questions with an answer to show. The teacher's “one at a time” counts these, so every press shows one. */
+export const revealable = (key: AnswerKey, qs: { id: string }[]) => qs.map((q) => q.id).filter((id) => key[id] && !key[id].ungraded && key[id].kind !== 'writing');
+
 // The part of the answer key the teacher has revealed: the first n questions, or all (-1).
 export function revealedSubset(key: AnswerKey, qs: { id: string }[], n: number, extra: string[] = []): AnswerKey {
-  const all = qs.map((q) => q.id).filter((id) => key[id] && !key[id].ungraded && key[id].kind !== 'writing');
+  const all = revealable(key, qs);
   const ids = [...(n < 0 ? all : all.slice(0, n)), ...extra.filter((id) => all.includes(id))];
   return Object.fromEntries(ids.filter((id) => key[id]).map((id) => [id, key[id]]));
 }

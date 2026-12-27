@@ -1,3 +1,4 @@
+import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
@@ -77,7 +78,7 @@ const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
-  : /^(Messages|Home)/.test(title) ? 'messages'
+  : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
   : /^Pictures/.test(title) ? 'storage'
@@ -285,6 +286,7 @@ export function SettingsPage() {
           </Row>
         </Section>}
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
+        {teacher && user && <SchwaSettings uid={user.uid} Section={Section} Row={Row} Toggle={Toggle} />}
         <Section icon="message" title="Messages">
           <PushRow push={push} more={() => setAppOpen(true)} />
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">
