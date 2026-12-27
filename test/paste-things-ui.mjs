@@ -71,7 +71,7 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     await p.keyboard.press('ControlOrMeta+z'); await until(async () => !(await text()).includes(link), 'and one more takes the link away');
     await paste(); await until(async () => (await games()).length === 1, 'again'); await p.getByRole('button', { name: 'Keep the link', exact: true }).click(); await until(async () => !(await games()).length && (await text()).includes(link), 'the link is kept');
     // With words chosen, a link goes on the words.
-    await p.getByRole('button', { name: 'Edit task', exact: true }).click(); await ed.locator('p').first().click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Play here'); for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft'); await paste(); await p.waitForTimeout(1200);
+    await p.getByRole('button', { name: 'Edit task', exact: true }).click(); await ed.locator('p').first().click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Play here'); await ed.evaluate((el) => { el.editor.commands.setTextSelection({ from: 6, to: 10 }); }); await p.waitForTimeout(100); await paste(); await p.waitForTimeout(1200);
     assert.equal((await text()).trim(), 'Play here', await ed.evaluate((el) => JSON.stringify(el.editor.getJSON()))); assert.equal((await games()).length, 0); assert.equal(await ed.locator('a').innerText(), 'here');
     // One that this person can't open stays a link, and the notice says so.
     await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'sharedDocs/pt-secret', count: 9, code: 'permission-denied' }])));

@@ -16,8 +16,8 @@ export const clipRowJourneys = ({ session, BASE, axe }) => ({
     };
     const close = async () => { await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); };
     const look = () => row.evaluate((r) => {
-      const m = r.closest('.ctx-menu'), mb = m.getBoundingClientRect(), cells = [...r.children].map((c) => c.getBoundingClientRect());
-      return { first: m.firstElementChild === r, width: Math.round(m.offsetWidth), cells: cells.map((c) => Math.round(c.width)), tops: new Set(cells.map((c) => Math.round(c.top))).size, x: cells.map((c) => Math.round(c.left - mb.left)), words: [...r.querySelectorAll('.ctx-l')].map((w) => w.getClientRects().length > 0), line: parseFloat(getComputedStyle(r).borderBottomWidth) > 0 };
+      const m = r.closest('.ctx-menu'), cells = [...r.children].map((c) => c.getBoundingClientRect());
+      return { first: m.firstElementChild === r, width: Math.round(m.offsetWidth), cells: [...r.children].map((c) => c.offsetWidth), tops: new Set(cells.map((c) => Math.round(c.top))).size, x: [...r.children].map((c) => c.offsetLeft), words: [...r.querySelectorAll('.ctx-l')].map((w) => w.getClientRects().length > 0), line: parseFloat(getComputedStyle(r).borderBottomWidth) > 0 };
     });
     await p.goto(url); await field.waitFor(); await p.waitForTimeout(800);
 

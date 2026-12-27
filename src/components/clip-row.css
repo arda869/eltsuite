@@ -14,7 +14,7 @@
 /* Windows contrast themes draw no pill, so the cell in use has a line around it, and one that can’t be used is grey. */
 @media (forced-colors: active) {
   .clip-row { border-bottom-color: CanvasText; }
-  .clip-row > .ctx-item.clip-cell:is(:hover, :focus):not(:disabled) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .clip-row > .ctx-item.clip-cell:is(:hover, :focus):not(:disabled) { outline: 2px solid Highlight !important; outline-offset: -2px !important; }
   .clip-row > .ctx-item.clip-cell:disabled { opacity: 1; color: GrayText; }
   .clip-row > .clip-cell:disabled > .ctx-ic { color: GrayText; }
 }
