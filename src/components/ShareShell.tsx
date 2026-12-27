@@ -6,7 +6,7 @@ import { copyText } from '../lib/copyText';
 import './share.css';
 
 // One share window for everything in ELT Suite (board 08, row 54), on the shared window: the kicker
-// “Share”, the title “Share ‘name’”, one search for the people and classes to add (chips for the
+// “Share”, the title “Share ‘name’”, one search for the people to add (chips for the
 // chosen), the people with access and what each can do, general access, then Copy link and Done.
 
 export function ShareShell({ name, onClose, link, linkNote, actions, children }: {

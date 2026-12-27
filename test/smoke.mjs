@@ -5625,6 +5625,119 @@ const J = {
     await foot.getByText('Your trainer has your answers.').waitFor();
     return s;
   },
+  'Teacher training: a form nobody filled in is never closed': async (b) => {
+    const s = await session(b), { classId, itemId } = s.demo;
+    const at = await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, updateDoc, collection, getDocs } = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { newTT } = await import('/src/training/Training.tsx');
+      await updateDoc(doc({}, 'classes', classId), { kind: 'training' });
+      const plan = newTT('plan'); plan.attrs.mode = 'complete';
+      for (const [title, node] of [['My plan', plan], ['My feedback', newTT('reflection')], ['My notes', newTT('reflection')]]) await addTask(classId, itemId, 90, 'task', { title, instructions: '', content: { type: 'doc', content: [node, { type: 'paragraph' }] } });
+      const tasks = await getDocs(collection({}, 'classes', classId, 'items', itemId, 'tasks'));
+      return Object.fromEntries(tasks.docs.map((t) => [t.data().title, t.id]));
+    }, { classId, itemId });
+    const m = await s.p.context().newPage();
+    await m.goto(`${BASE}/dev.html?as=Mia`);
+    await m.goto(`${BASE}/learn/${itemId}?as=Mia&task=${at['My feedback']}`);
+    const hand = m.locator('.frame-foot').last().getByRole('button', { name: 'Hand in' }), boxes = m.locator('.tt textarea');
+    const open = (title) => m.getByRole('button', { name: new RegExp(title) }).first().click();
+    const answer = (title) => m.evaluate((id) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.includes('/answers/' + id + '_'))?.[1] ?? null, at[title]);
+    await boxes.first().fill('It went well.');
+    // Handed in on a slow connection, and the trainee goes to the plan before the answer is back.
+    await m.evaluate(() => sessionStorage.setItem('mockAssessMs', '1500'));
+    await hand.click();
+    await open('My plan');
+    await m.locator('.tt').getByText('Stage', { exact: false }).first().waitFor();
+    await m.waitForTimeout(2500);
+    if (await m.getByText('Your trainer has your answers.').count()) throw Error('Handing in one form closed another');
+    await boxes.first().fill('Learners read for gist.');
+    await m.waitForFunction((id) => JSON.stringify(Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.includes('/answers/' + id + '_'))?.[1] ?? '').includes('Learners read for gist.'), at['My plan']);
+    await m.evaluate(() => sessionStorage.removeItem('mockAssessMs'));
+    if (!(await answer('My feedback'))?.checked) throw Error('The form was not handed in');
+    if ((await answer('My plan')).checked) throw Error('The plan was handed in with the form');
+    // One that was closed with nothing in it opens again, and what is written in it is kept and can be handed in.
+    await m.evaluate(async ({ classId, itemId, id }) => {
+      const { doc, setDoc, getDoc } = await import('/test/mock/firestore.ts'), uid = sessionStorage.getItem('mockuid');
+      const learnerId = (await getDoc(doc({}, 'classes', classId, 'members', uid))).data().learnerId;
+      await setDoc(doc({}, 'classes', classId, 'answers', `${id}_${uid}`), { learnerUid: uid, learnerId, itemId, taskId: id, responses: {}, checked: true, submittedAt: 1, attempts: 1, score: 0, total: 0 });
+    }, { classId, itemId, id: at['My notes'] });
+    await open('My notes');
+    await hand.waitFor();
+    await boxes.first().fill('I will wait longer.');
+    await hand.click();
+    await m.getByText('Your trainer has your answers.').waitFor();
+    const kept = await answer('My notes');
+    if (!kept.checked || !JSON.stringify(kept.responses).includes('I will wait longer.')) throw Error('What was written in the opened form was not handed in');
+    return s;
+  },
+  'A learner’s page in a class with no discussion posts loads all of it': async (b) => {
+    const s = await session(b), { classId } = s.demo;
+    await s.p.goto(`${BASE}/class/${classId}?tab=learners`);
+    await s.p.getByRole('button', { name: /Mia/ }).or(s.p.getByRole('link', { name: /Mia/ })).first().click();
+    await s.p.locator('.eyebrow', { hasText: /^Activity$/ }).waitFor();
+    await s.p.getByText(/Gathering .* activity/).waitFor({ state: 'detached' });
+    const missing = s.p.getByText('We couldn’t load', { exact: false });
+    if (await missing.count()) throw Error(await missing.first().innerText());
+    return s;
+  },
+  'Teacher training: a class that changes kind has no course yet, and who to ask for one': async (b) => {
+    const s = await session(b), { classId } = s.demo;
+    await s.p.evaluate(async ({ classId }) => {
+      const { doc, updateDoc, setDoc } = await import('/test/mock/firestore.ts');
+      await updateDoc(doc({}, 'classes', classId), { level: 'C1' });
+      await setDoc(doc({}, 'accounts', 'teacher1'), { teacherTrainer: true }, { merge: true });
+    }, { classId });
+    const settings = s.p.getByRole('dialog', { name: 'Class settings' }), course = settings.getByRole('textbox', { name: 'Course', exact: true }), focus = settings.getByRole('textbox', { name: /^Module/ });
+    const open = async () => {
+      await s.p.goto(`${BASE}/class/${classId}`);
+      await s.p.getByRole('button', { name: 'Class actions' }).click();
+      await s.p.getByRole('menuitem', { name: 'Class settings' }).click();
+      await settings.waitFor();
+    };
+    const saved = () => s.p.evaluate((id) => { const c = JSON.parse(localStorage.mockfs)['classes/' + id]; return [c.level, c.trainingProfile?.focus]; }, classId);
+    await open();
+    await settings.getByRole('radio', { name: /^Teacher training/ }).click();
+    if (await course.inputValue() || await focus.inputValue()) throw Error(`The level went into the course: “${await course.inputValue()}”, “${await focus.inputValue()}”`);
+    await focus.fill('Teaching reading');
+    await course.fill('Harbour Certificate');
+    if (await focus.inputValue() !== 'Teaching reading') throw Error('Typing the course changed the module');
+    await settings.getByRole('button', { name: 'Save' }).click();
+    await settings.waitFor({ state: 'detached' });
+    if (JSON.stringify(await saved()) !== '["Harbour Certificate","Teaching reading"]') throw Error('Saved ' + JSON.stringify(await saved()));
+    await open();
+    if (await course.inputValue() !== 'Harbour Certificate' || await focus.inputValue() !== 'Teaching reading') throw Error('What the teacher typed was not kept');
+    // The organisation has no training classes: the choice says who can turn them on.
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['accounts/teacher1'].org = 'o1'; fs['orgs/o1'] = { ...fs['orgs/o1'], allow: { ...(fs['orgs/o1']?.allow ?? {}), trainers: false } }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await s.p.goto(`${BASE}/classes`);
+    await s.p.getByRole('button', { name: 'Make a class' }).first().click();
+    await s.p.getByRole('button', { name: /^More details/ }).click();
+    await s.p.getByText('Ask one of its admins to write to ELT Suite support, who can turn them on.', { exact: false }).waitFor();
+    return s;
+  },
+  'A new task’s name is typed over, and an AI conversation starts at the class’s level': async (b) => {
+    const s = await session(b), { classId, itemId } = s.demo;
+    await s.p.evaluate(async (id) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'classes', id), { level: 'C1' }); }, classId);
+    await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await see(s.p, '.ProseMirror', 'the lesson editor');
+    await blankTask(s.p);
+    const title = s.p.getByRole('textbox', { name: 'Task title' });
+    await s.p.waitForFunction(() => { const e = document.querySelector('input.task-title'); return e?.value === 'New task' && document.activeElement === e; });
+    await title.click({ position: { x: 40, y: 12 } });
+    await s.p.keyboard.type('Peer notes');
+    if (await title.inputValue() !== 'Peer notes') throw Error('The first click let go of the name: ' + await title.inputValue());
+    // A name the teacher wrote is ordinary text.
+    await title.click({ position: { x: 40, y: 12 } });
+    await s.p.keyboard.type('!');
+    if (await title.inputValue() === '!' || (await title.inputValue()).length !== 11) throw Error('A click took the teacher’s own name');
+    await s.p.locator('.task-editor .editor-host .ProseMirror').first().click(); await s.p.keyboard.press('ControlOrMeta+End'); await slash(s.p, 'AI conversation');
+    const level = s.p.locator('[aria-label="Speaking level"]').first();
+    await level.waitFor();
+    await s.p.waitForFunction(() => /C1/.test(document.querySelector('[aria-label="Speaking level"]')?.textContent ?? ''), null, { timeout: 5000 }).catch(async () => { throw Error('The conversation starts at ' + await level.innerText()); });
+    // Still the teacher's choice.
+    await level.click(); await s.p.getByRole('option', { name: 'B2', exact: true }).click();
+    await s.p.waitForTimeout(600);
+    if (!/B2/.test(await level.innerText())) throw Error('The level the teacher chose was not kept');
+    return s;
+  },
   'Speech: teacher setup, script writing, preview and speaker tracks': async (b) => {
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -6857,6 +6970,10 @@ const J = {
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
     await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
     if (await s.p.locator('.lr-list li').count() !== 6) throw new Error('Duplicate submission added learners');
+    await field.press('End');
+    await s.p.locator('.lr-adding [role=alert]').waitFor();
+    await field.fill('Audit Name\naudit name two');
+    if (await s.p.locator('.lr-adding [role=alert]').count()) throw new Error('The warning about repeated names stayed after the names were changed');
     // The live pane has a list of learners of its own. Its styles, once loaded, must leave this one alone.
     await s.p.evaluate(() => import('/src/communicative/ProgressPanel.tsx'));
     const apart = await s.p.locator('ul.lr-list li').first().evaluate(li => li.querySelector('.lr-who').getBoundingClientRect().left - li.querySelector('.lr-face').getBoundingClientRect().right);

@@ -32,3 +32,11 @@ test('learner discussion timeline queries the selected learner and class with te
   await assert.rejects(learnerDiscussionTimelineFor(db, { uid: 'teacher', token: { proxyBy: 'owner' } }, data), error => error.code === 'permission-denied');
   await assert.rejects(learnerDiscussionTimelineFor(db, { uid: 'teacher' }, { ...data, learnerUid: 'uid2' }), error => error.code === 'not-found');
 });
+
+test('a class with no discussion posts gives an empty timeline, not a failure', async () => {
+  const quiet = `quiet-${Date.now()}`;
+  await db.doc(`classes/${quiet}`).set({ teacherId: 'teacher' });
+  await db.doc(`classes/${quiet}/learners/L9`).set({ authUid: 'uid9', displayName: 'Learner Nine' });
+  const result = await learnerDiscussionTimelineFor(db, { uid: 'teacher' }, { classId: quiet, learnerId: 'L9', learnerUid: 'uid9' });
+  assert.deepEqual(result.entries, []);
+});

@@ -162,7 +162,7 @@ import { DOTS } from '../editor/nodes';
 import { OPEN_TASK, setLessonTask } from '../comments/LessonNotes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../components/Identity';
-import { titleFromActivity } from '../lib/taskName';
+import { titleFromActivity, untouchedTitle } from '../lib/taskName';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { leaveUndo, showUndo } from '../components/UndoToast';
@@ -1556,7 +1556,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     nameTask.current = id;
     await finishInserted([id]);
   }
-  // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it.
+  const titleClicked = useRef('');
+  // A new task opens with the cursor in its title, and its stand-in name selected, so typing names it. The first
+  // click on the stand-in name leaves it selected.
   const nameTask = useRef<string | null>(null);
   useEffect(() => {
     if (!nameTask.current || task?.id !== nameTask.current || !editorKey.startsWith(task.id + ':')) return;
@@ -1828,7 +1830,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {/* The title's box is as wide as its words: a click in the empty part of its line puts the cursor in it too. */}
                   <div className="task-title-row" onMouseDown={e => { if (e.button || e.target !== e.currentTarget) return; e.preventDefault(); const input = e.currentTarget.querySelector<HTMLInputElement>('.task-title'); input?.focus(); input?.setSelectionRange(input.value.length, input.value.length); }}>
                     {lessonStyleOf(c) === 'young' && taskNo > 0 && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}
-                    <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
+                    <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onMouseDown={(e) => { const el = e.currentTarget; if (e.button || !el.value || !untouchedTitle(el.value) || titleClicked.current === selected) return; titleClicked.current = selected; e.preventDefault(); el.focus(); el.select(); }} onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
