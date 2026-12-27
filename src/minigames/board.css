@@ -72,6 +72,7 @@
 .mini[data-look='adult'] :is(.mini-name, .is-board) :is(h3, h4) { color: #fbf6ea; }
 .mini[data-look='adult'] :is(.mini-name p, .is-board p, .is-board .mini-again li span) { color: #dccfb6; }
 .mini[data-look='adult'] .mini-tells { background: #14242ed9; border-radius: 12px; }
+.mini[data-look='adult'] .mini-foot .mini-tells p { color: #f7ecd6; }
 .mini[data-look='adult'] .mini-foot .mini-go { border-radius: 16px; font-size: 22px; height: 56px; }
 .mini[data-look='adult'] .mini-switch { border-radius: 12px; box-shadow: none; }
 .mini[data-look='adult'] .mini-socket { fill: #2f4652; stroke: #dcb87c; stroke-width: 0.7; }

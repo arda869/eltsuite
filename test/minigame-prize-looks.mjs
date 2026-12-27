@@ -28,6 +28,9 @@ const checks = {};
 checks['the time bar is as wide as the card and starts where the card starts'] = async () => {
   for (const game of GAMES) for (const look of LOOKS) await open({ game, look }, async (p) => { const t = await box(p, '.mini-time'), c = await box(p, '.mini-quiz-card'); assert.ok(Math.abs(t.x - c.x) < 2 && Math.abs(t.w - c.w) < 2, `${game}, ${look}: the bar is ${Math.round(t.x)} to ${Math.round(t.r)}, the card ${Math.round(c.x)} to ${Math.round(c.r)}`); });
 };
+checks['the words under Play can be read'] = async () => {
+  for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.mini-how', 'color'), await style(p, '.mini-tells', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
+};
 
 for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
   try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }
