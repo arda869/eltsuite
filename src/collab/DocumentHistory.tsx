@@ -64,6 +64,8 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     await set(push(collabRef(docKey, 'versions')), { name: label.slice(0, 100) || AUTO, by: uid, author, at: serverTimestamp(), content: kept, layout: JSON.stringify(live.current.layout), tab: id, tabTitle: title });
     if (JSON.stringify(textOf(id)) === content) dirty.current.delete(id);
   };
+  /** Whether a version of this tab can be kept now. */
+  const canKeep = (id: string) => live.current.canEdit && live.current.synced && packVersion(JSON.stringify(textOf(id))) !== null;
   useEffect(() => { dirty.current.add(live.current.tab); }, [layout]);
   useEffect(() => {
     if (!editor || !enabled) return;
@@ -157,6 +159,8 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   return {
     open: () => setOpen(true),
     close,
+    canKeep,
+    keep: save,
     isOpen: open,
     shown: open ? shown : null,
     /** No version of what is open can be kept: the page says so. */

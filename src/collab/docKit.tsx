@@ -54,6 +54,8 @@ import { ElementRichWords } from '../editor/richWords';
 import { Reflect } from '../editor/Reflect';
 import { RemovedStoryboard } from '../editor/RemovedNode';
 import { imageToData } from '../lib/flash';
+import { addJobs, setJob, type Job } from '../lib/fileJobs';
+import { holdPlace, placeNow } from './heldPlace';
 import { EXTRA_NODES } from './docExtras';
 import { WORD_EXTENSIONS } from './wordFeatures';
 import { withPaperFace } from './paperFace';
@@ -159,21 +161,39 @@ export function pickPictureFiles(editor: Editor) {
   inp.onchange = () => void addPictures(editor, Array.from(inp.files ?? []));
   inp.click();
 }
+// They go where they were pasted or dropped, wherever the teacher is writing by then, and writing goes on. One that takes
+// a moment shows in the panel at the bottom right (lib/fileJobs.ts), as does one that can’t be read; the others still go in.
 export async function addPictures(editor: Editor, files: File[], at?: number) {
-  const nodes = [];
-  const u = auth.currentUser;
-  for (const f of files.filter((x) => x.type.startsWith('image/'))) {
+  const list = files.filter((x) => x.type.startsWith('image/')), u = auth.currentUser;
+  if (!list.length) return;
+  const start = at ?? editor.state.selection.from, held = holdPlace(editor, start), here = editor.state.selection;
+  let jobs: number[] = [];
+  const show = (state: Partial<Job>[]) => { jobs = addJobs(list.map((f, i) => ({ way: 'up' as const, name: f.name || 'Picture', state: 'waiting' as const, ...state[i] }))); };
+  const slow = window.setTimeout(() => show(list.map((_, i) => ({ state: i in done ? done[i].state : 'going', says: 'Adding…' }))), 400);
+  const done: { state: 'done' | 'failed'; why?: string }[] = [], nodes: object[] = [];
+  for (const [i, f] of list.entries()) {
+    const src = await imageToData(f, 1100).catch(() => '');
+    done[i] = src ? { state: 'done' } : { state: 'failed', why: 'We couldn’t read this picture. Save it as a JPG or PNG, then add it again.' };
+    if (jobs[i]) setJob(jobs[i], { says: undefined, ...done[i] });
+    if (!src) continue;
     // A copy goes into My files, to use again.
     if (u && !isLearnerEmail(u.email)) void uploadPicture('user:' + u.uid, f).catch(() => {});
-    nodes.push({ type: 'picture', attrs: { src: await imageToData(f, 1100), alt: f.name.replace(/\.[a-z0-9]+$/i, ''), size: files.length > 1 ? 'm' : 'l' } });
+    nodes.push({ type: 'picture', attrs: { src, alt: f.name.replace(/\.[a-z0-9]+$/i, ''), size: list.length > 1 ? 'm' : 'l' } });
   }
+  window.clearTimeout(slow);
+  if (nodes.length && (editor.isDestroyed || !editor.isEditable)) { nodes.length = 0; done.forEach((d) => { if (d.state === 'done') Object.assign(d, { state: 'failed', why: 'The page it was going on was closed. Open it and add the picture again.' }); }); if (jobs.length) done.forEach((d, i) => setJob(jobs[i], d)); }
+  if (!jobs.length && done.some((d) => d.state === 'failed')) show(done);
   if (!nodes.length) return;
-  const c = editor.chain().focus();
+  const place = at ?? 0, now = placeNow(editor, held) ?? Math.min(start, editor.state.doc.content.size), sel = editor.state.selection;
+  // Still where it was pasted: the cursor goes on after the picture. Writing somewhere else by now: it stays there.
+  const still = at != null || (sel.eq(here) && place === 0) || sel.from === now;
   // Several pictures at once sit side by side. One added straight after a picture joins its line.
-  const $at = editor.state.doc.resolve(at ?? editor.state.selection.from);
+  const $at = editor.state.doc.resolve(now);
   const nextTo = $at.parent.type.name === 'paragraph' && ($at.nodeBefore?.type.name === 'picture' || $at.nodeAfter?.type.name === 'picture');
   const content = nextTo ? nodes : [{ type: 'paragraph', content: nodes }];
-  (at != null ? c.insertContentAt(at, content) : c.insertContent(content)).run();
+  const over = at == null && !sel.empty && still ? { from: sel.from, to: sel.to } : now;
+  if (still) editor.chain().focus().insertContentAt(over, content).run();
+  else editor.commands.insertContentAt(over, content, { updateSelection: false });
 }
 
 const from = (key: string, group: Cmd['group'], over: Partial<Cmd> = {}): Cmd | null => {
