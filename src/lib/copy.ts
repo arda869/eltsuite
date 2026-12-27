@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { deleteTaskIn, notesRef, tasksCol, writeShares, type Task } from './tasks';
+import { deleteTaskIn, fileLessonOf, notesRef, tasksCol, writeShares, type Task } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
@@ -32,9 +32,15 @@ async function rewriteCollab<T>(content: T, mode: CollabCopy): Promise<T> {
   return (await walk(content as Node)) as T;
 }
 
+/** Where a lesson keeps its pictures and sounds: its class, or for a lesson file its owner's files. */
+export async function spaceOf(classId: string): Promise<string> {
+  const file = fileLessonOf(classId);
+  return file ? 'user:' + (await getDoc(doc(db, 'sharedDocs', file))).get('owner') : classId;
+}
+
 // Pictures and sounds belong to a class, so a copy into another class takes copies of them.
 async function partsOf(fromClass: string, itemId: string, taskId: string, saved: DocumentData, toClass: string): Promise<TaskParts> {
-  const { data, key, ...more } = await readTaskParts(fromClass, itemId, taskId, saved), map = await carryMedia(fromClass, toClass, [data.content, key]);
+  const { data, key, ...more } = await readTaskParts(fromClass, itemId, taskId, saved), map = await carryMedia(await spaceOf(fromClass), await spaceOf(toClass), [data.content, key]);
   return partsFor(toClass, { ...more, data: { ...(fromClass === toClass ? data : forAnyone(data)), content: remap(data.content, map) }, key: remap(key, map) as DocumentData });
 }
 

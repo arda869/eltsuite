@@ -73,6 +73,7 @@ import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { stockJourneys } from './stock-pictures.mjs';
 import { clipRowJourneys } from './clip-row-ui.mjs';
+import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -308,6 +309,7 @@ const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;

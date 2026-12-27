@@ -160,6 +160,7 @@ import { wordCount } from '../collab/export';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { showToast } from '../components/Window';
+import { useLessonPaste } from '../things/paste';
 import { EditingNow } from '../components/EditingNow';
 import { editingSaid, useEditingNow } from '../lib/editingNow';
 import { listenForRemarks } from '../lib/remarked';
@@ -1545,16 +1546,24 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     let put: Put;
     if (send === 'task' && task) put = await changeTasks(l, read, read.tasks.some((t) => t.version) ? familyOf(tasks, task) : [task]);
     else if (send === 'lesson') put = await changeTasks(l, read, tasks);
-    else {
-      const blank = isBlankContent && draft ? { ...task!, title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc } : null;
-      const after = task ? Math.max(...familyOf(tasks, task).map((f) => tasks.indexOf(f))) : tasks.length;
-      put = await addTasks(l, read, { before: tasks.slice(after + 1).find((t) => !isVariant(t))?.id ?? null, blank });
-    }
+    else put = await addTasks(l, read, nextPlace());
+    tasksPut(put);
+    showPasteNotes(put.notes, (typed) => taskApiRef.current && finder(taskApiRef.current.editor)(typed));
+  };
+  // New tasks go after the open one, or in its place while there is nothing in it.
+  const nextPlace = () => {
+    const blank = isBlankContent && draft ? { ...task!, title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc } : null;
+    const after = task ? Math.max(...familyOf(tasks, task).map((f) => tasks.indexOf(f))) : tasks.length;
+    return { before: tasks.slice(after + 1).find((t) => !isVariant(t))?.id ?? null, blank };
+  };
+  const tasksPut = (put: Put) => {
     const open = put.ids.includes(selected) ? selected : put.ids[0], back = task?.id;
     if (open === selected) setTaskTry((n) => n + 1); else if (open) setSelected(open);
     showUndo(put.said, async () => { await put.back(); if (back) setSelected(back); setTaskTry((n) => n + 1); });
-    showPasteNotes(put.notes, (typed) => taskApiRef.current && finder(taskApiRef.current.editor)(typed));
   };
+  // Something copied with “Copy to paste later”, or a link to it, pasted anywhere in the lesson.
+  useLessonPaste(() => ({ can: canPutText, uid: user?.uid ?? '', lesson: lessonNow, done: tasksPut, open: () => task?.id ?? '',
+    place: async () => { if (!(await flush())) throw new Error('unsaved'); return nextPlace(); } }));
   // Pasted text with whole tasks in it: true when the lesson takes it.
   const takeTasks = (text: string, html: string, list = false): boolean => {
     if (!canPutText()) return false;

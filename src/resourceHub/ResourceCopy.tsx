@@ -10,6 +10,7 @@ import { tasksCol } from '../lib/tasks';
 import { updateItem, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { allTaught, nextLesson, topicForNew } from '../lib/classList';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount, withOwnDocuments } from '../lib/transfer';
+import { CopyLater } from '../things/CopyLater';
 import { Select } from '../components/Select';
 import { TopicChoice } from '../components/TopicChoice';
 import { useSearchParams } from 'react-router-dom';
@@ -142,7 +143,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
               {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
             </div>
           </div>
-          <WinActions note={<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>}>
+          <WinActions note={<CopyLater thing={{ kind: 'activity', name: activity.title, from: { at: 'hub', id: activity.id, ...(selectedCount < availableParts.length ? { parts: [...parts] } : {}) } }} disabled={busy || !selectedCount} onCopied={onClose} error={error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')} />}>
             <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="button" className="btn primary" disabled={!classId || !selectedCount || busy || lessons === null} onClick={() => void copy()}>{busy ? 'Adding…' : `Add to ${into}`}</button>
           </WinActions>
         </>}

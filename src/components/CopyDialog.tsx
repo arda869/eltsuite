@@ -1,5 +1,6 @@
 import { DestinationPicker } from './WorkWindows';
 import { Window } from './Window';
+import { CopyLater } from '../things/CopyLater';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -71,6 +72,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, 
 
   return (
     <Window title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} closeDisabled={busy} size="md" steady className="wn-dest"
+      note={kind === 'task' && taskId ? <CopyLater thing={{ kind: 'task', name: title, from: { at: 'task', classId: fromClass, itemId, taskId } }} disabled={busy} onCopied={onClose} /> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !toClass || (kind === 'task' && !toItem)} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>

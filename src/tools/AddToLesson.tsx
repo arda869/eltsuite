@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { showDone } from '../components/UndoToast';
+import { CopyLater } from '../things/CopyLater';
+import type { Thing } from '../things/thing';
 import { UiIcon } from '../components/UiIcon';
 import { NSelect } from '../components/Select';
 import { Window } from '../components/Window';
@@ -12,9 +14,10 @@ import { db } from '../lib/firebase';
 import { kindLabel } from '../lib/itemKind';
 import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { mapOf, chartOf, shownName, toolMissing, type ToolContent, type ToolKind } from './model';
+import { isTool, mapOf, chartOf, shownName, toolMissing, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
 import { addToLesson } from './toLesson';
+import type { ArchiveItem } from '../lib/archive';
 import '../feedback/feedback.css';
 import './tools.css';
 
@@ -28,13 +31,13 @@ const day = (at: number) => {
 };
 type Rows = { items: Item[]; topics: Record<string, string>; when: Record<string, number> };
 
-export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; onClose: () => void }) {
+export function AddToLesson({ d: file, tool = file?.tool, media, onClose }: { d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; onClose: () => void }) {
   const { user } = useAuth();
   // A file nobody has named goes in under its own title, not as “Untitled chart”.
-  const d = file.kind === 'flash' ? file : { ...file, title: shownName(file.title, file.kind as ToolKind, tool) };
+  const kind = media ? 'media' as const : file!.kind as ToolKind | 'flash' | 'minigame';
+  const d = media ? { id: media.id, title: media.name } : isTool(kind) ? { ...file!, title: shownName(file!.title, kind, tool) } : file!;
   // “Open the lesson” is chosen after this window has gone, so it goes there itself.
   const navigate = useNavigate(), here = placeOf(useLocation(), d.title);
-  const kind = d.kind as ToolKind | 'flash';
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [classId, setClassId] = useState('');
   const [rows, setRows] = useState<Rows | null>(null);
@@ -73,11 +76,13 @@ export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedD
     ['questions', 'With questions', map ? (letters ? 'Learners label the letters on the map' : 'Put letters on the map first') : asks ? 'Learners answer questions about it' : 'Add more figures first', map ? letters > 0 : asks > 0],
     ['write', 'With writing', `Learners describe the ${thing}`, true],
   ] : [];
-  const lack = kind === 'flash' ? '' : toolMissing(kind, tool);
+  const lack = isTool(kind) ? toolMissing(kind, tool) : '';
   const picked = classes?.find((c) => c.id === classId);
   const note = kind === 'write' ? 'It goes in as a writing task. When learners hand in, their texts wait for you here and in the lesson.'
     : kind === 'say' ? 'Your examples go in with it. When learners send their recordings, they wait for you here and in the lesson.'
     : kind === 'flash' ? 'The lesson gets a copy of the cards. You choose how learners practise them there.'
+    : kind === 'minigame' ? 'The lesson gets a copy of the game, with the pictures and sounds.'
+    : media ? `The lesson gets the ${media.kind === 'video' ? 'video' : 'recording'}, with the script.`
     : kind === 'talk' ? 'Learners can start talking as soon as they can open the lesson.'
     : way === 'questions' ? (map ? 'The letters go in as questions. Write the answers in the lesson, so they can be checked.' : 'We make the questions from your figures. You can change them in the lesson.') : '';
   const go = async () => {
@@ -85,7 +90,7 @@ export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedD
     setBusy(true); setError('');
     try {
       const item = rows?.items.find((x) => x.id === to);
-      const { itemId, ready } = await addToLesson(d, kind, tool, { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null }, way);
+      const { itemId, ready } = await addToLesson(media ? { media, uid: user!.uid } : file!.kind === 'flash' || kind === 'minigame' ? file! : { ...file!, title: d.title }, kind, tool, { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null }, way);
       try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
       onClose();
       const name = item?.title ?? d.title;
@@ -96,10 +101,11 @@ export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedD
       setBusy(false);
     }
   };
+  const copied: Thing = { kind: media ? (media.kind === 'video' ? 'video' : 'recording') : kind as Exclude<typeof kind, 'media'>, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
     <Window title="Add to a lesson" sub={d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
-      note={error ? <span className="xt-err" role="alert">{error}</span> : undefined}
+      note={lack ? undefined : <CopyLater thing={copied} disabled={busy} error={error} onCopied={onClose} />}
       actions={<button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>
       {lack ? <p className="xt-lack">{lack}</p> : classes && !classes.length && !error ? <p className="xt-lack">No classes yet. Make a class in Classes, then add this to one of its lessons.</p> : <>
         <label className="field"><span>Class</span>

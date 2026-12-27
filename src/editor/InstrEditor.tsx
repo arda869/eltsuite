@@ -21,6 +21,7 @@ import { cursorIn } from './cursorIn';
 import { keyFor } from '../lib/shortcuts';
 import { NO_WORD, takeWord } from './fromWords';
 import { showToast } from '../components/Window';
+import { pasteThingFrom } from '../things/listen';
 import { openMenu } from '../components/ContextMenu';
 import { captureFieldSelection, editFieldClipboard } from '../lib/fieldClipboard';
 import StarterKit from '@tiptap/starter-kit';
@@ -355,7 +356,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     openMenu(event, [
       { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
       { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
-      { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); if (!onTasks(value, '') && !pastePlain(editor, value, '', { space: givenClass || ctx.classId, field: true })) document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
+      { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => { void pasteThingFrom(field).catch(() => false).then(async taken => { if (!taken) await navigator.clipboard.readText().then(value => { field.focus(); if (!onTasks(value, '') && !pastePlain(editor, value, '', { space: givenClass || ctx.classId, field: true })) document.execCommand('insertText', false, value); }); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
       { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       // In a lesson the instruction's own bar is the lesson's row; a video in its line is added from here.
       ...(inRow && all ? ['sep' as const, { label: 'Embed a video', icon: 'video', onClick: () => editor.chain().focus().insertContent(newInlineMedia()).run() }] : []),
