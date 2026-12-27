@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
 import { useLeaving } from '../lib/leaving';
+import { useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
 
 // ELT Suite's windows (board 08). Every window is one of six patterns, built once here:
 //   Picker window   – AddWindow.tsx: where it comes from on the left, what you choose on the right.
@@ -47,6 +49,8 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
 export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
   const close = useRef(onClose);
   close.current = onClose;
+  // A phone's Back closes the window, as its Close does.
+  useBackCloses(usePhone() && enabled, onClose);
   // What had focus before the window opened, read while it is first drawn (a field inside with
   // autoFocus takes focus before effects run).
   const before = useRef<HTMLElement | null>(null);

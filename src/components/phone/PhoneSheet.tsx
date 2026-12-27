@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLeaving } from '../../lib/leaving';
-import { glide, swipe, useBackCloses } from '../../lib/touch';
+import { glide, swipe } from '../../lib/touch';
 import { UiIcon } from '../UiIcon';
 import { useWindowKeys, WinCloseIcon } from '../Window';
 import './phone.css';
@@ -14,7 +14,6 @@ export function PhoneSheet({ title, sub, onClose, children, className = '', styl
   const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), now = useRef(onClose), id = useId();
   now.current = onClose;
   const keys = useWindowKeys(box, onClose, { initial: 'window' });
-  useBackCloses(true, onClose);
   useLeaving(all, true);
   useEffect(() => {
     const el = box.current!, was = document.body.style.overflow;

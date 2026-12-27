@@ -79,6 +79,10 @@ import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
 import { useZoom } from './screen/useZoom';
+import { PageChip, usePhoneTouch } from './screen/PhonePdf';
+import { usePhone } from '../lib/useMedia';
+import { useBackCloses } from '../lib/touch';
+import '../collab/phone-file.css';
 import { Ic, Panel, toView, useWide } from './screen/ui';
 import './edit/edit.css';
 import './screen/screen.css';
@@ -104,10 +108,13 @@ export function PdfFile({ canComment, ...p }: Props) {
 type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
 function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
-  const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
+  const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), hand = usePhone(), phone = useWide('(max-width: 700px)') || hand;
+  // A phone opens it to be read. The pen (Edit) brings the tools; Done, or Back, puts it down.
+  const [pen, setPen] = useState(false), justRead = hand && !pen;
   // The tool from the list that is open, and what the panel shows when none is.
   const [open, setOpen] = useState<Open>(null), [tab, setTab] = useState<'pages' | 'comments'>('pages'), [drawer, setDrawer] = useState(false);
   const [picked, setPicked] = useState<number[]>([]), [adding, setAdding] = useState(true), [showing, setShowing] = useState(false), [art, setArt] = useState<'pic' | 'qr' | null>(null), [showAnswers, setShowAnswers] = useState(true), [noOcr, setNoOcr] = useState(false);
+  useBackCloses(hand && pen, () => { setPen(false); if (editor) { setPlacingComment(false); setPdfTool(editor, 'select'); editor.commands.blur(); } });
   const saved = useCollabSaveStatus(session.provider);
   const [placingComment, setPlacingComment] = useState(false);
   const [region, setRegion] = useState<{ page: number; x: number; y: number; w: number; h: number } | null>(null), [regionEx, setRegionEx] = useState<Exercise | undefined>();
@@ -270,6 +277,8 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const comments = useFileComments(d.id), [openComment, setOpenComment] = useState<string | null>(null), talk: FileTalk = { d, list: comments, me, canWrite: canComment, canResolve: canEdit, known, onNamed }, trail = useMemo(() => trailOf(session.doc), [session, revNow]);
   const pagesNow = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? NONE);
   const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
+  usePhoneTouch(hand, stage, zoom, toolNow === 'select' && !placingComment);
+  useEffect(() => { editor?.setEditable(canEdit && !justRead); }, [editor, canEdit, justRead]);
   const isFile = srcNow === 'file:' + d.id;
   const scanned = scans?.rev === revNow ? scans.pages : null;
   const toRead = useMemo(() => (scanned ?? []).filter((n) => !ocr[n]), [scanned, ocr]);
@@ -478,10 +487,11 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     setOpen(k); setPicked([]); setAdding(true); setDrawer(k !== null && k !== 'task');
   };
   // A picture or a QR code goes on the page that is on the screen, chosen and ready to drag.
-  const addArt = (k: 'pic' | 'qr') => void openTool(null).then(() => setArt(k));
+  const addArt = (k: 'pic' | 'qr') => void openTool(null).then(() => { if (hand) setPen(true); setArt(k); });
   const pick: Pick = (t, more) => {
     void te.close().then((ok) => {
       if (!ok) return;
+      if (hand && canEdit && t !== 'select' && t !== 'comment') { setPen(true); editor.setEditable(true); }
       setOpen(null); gaps.setChosen(null); setDrawer(t === 'edit');
       setPlacingComment(t === 'comment');
       setPdfTool(editor, t === 'comment' ? 'select' : t, undefined, more?.question ?? null);
@@ -489,6 +499,8 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   };
   pickRef.current = pick;
   escape.current = () => { if (showing || region || document.querySelector('.wn-back')) return false; if (gaps.chosen) { gaps.setChosen(null); return true; } if (placingComment) { setPlacingComment(false); return true; } if (open) { void openTool(null); return true; } if (drawer) { setDrawer(false); return true; } if (inBox && !document.querySelector('.ctx, [role=menu], [role=listbox]')) { leaveBox(); return true; } return false; };
+  useBackCloses(hand && (open !== null || drawer), () => { if (open) void openTool(null); else setDrawer(false); });
+  useBackCloses(hand && findOpen, () => setFindOpen(false));
   const rest = () => pick('select'), st = pdfStore(editor);
   const undo = { can: !!te.draft || editor.can().undo(), run: () => void undoAll(true) }, redo = { can: !!te.draft || editor.can().redo(), run: () => void undoAll(false) };
   const find = () => { setFindOpen((v) => !v); window.setTimeout(() => findInput.current?.focus(), 0); };
@@ -498,9 +510,9 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const T = (k: string, label: string, icon: Group['icon'], run: () => void, disabled = false) => ({ k, label, icon, run, disabled });
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
   const groups: Group[] = [
-    ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
+    ...(hand ? (canEdit ? [{ k: 'pen', label: 'Edit', icon: 'draw' as const, tools: [], run: () => { void openTool(null).then(() => setPen(true)); } }] : []) : canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
     ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps')), T('words', 'Explain words', 'words', toggle('words'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
-    { k: 'share', label: 'Print and copies', icon: 'print' as const, tools: [
+    { k: 'share', label: hand ? 'Print' : 'Print and copies', icon: 'print' as const, tools: [
       T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src),
       ...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies')), ...(canEdit && !phone ? [T('ab', 'Learner A and B', 'ab', toggle('ab'))] : []), T('savers', 'Save paper and ink', 'savers', toggle('savers')), T('larger', 'Larger print', 'larger', toggle('larger')), ...(canEdit ? [T('smaller', 'Smaller file', 'smaller', toggle('smaller'))] : [])] : []),
     ] },
@@ -555,9 +567,9 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); } }} />;
   const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' || saved === 'refused' || saved === 'closed' ? 'problem' : saved;
   return (
-    <div className={'pdff pds' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '') + (wide ? '' : ' small')}>
+    <div className={'pdff pds' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '') + (wide ? '' : ' small') + (hand ? ' is-phone' : '') + (hand && pen ? ' is-pen' : '')}>
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
-      {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
+      {toolSlot && createPortal(hand && pen ? <button type="button" className="cd-done" onClick={() => { rest(); editor.commands.blur(); setPen(false); }}>Done</button> : <PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
       <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} asks={sees} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
@@ -585,6 +597,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
           {open === 'savers' && <SheetsView s={savers} />}
           {open === 'larger' && <SheetsView s={larger} one="Page" />}
           {open === 'ab' && ab.see && <CopiesView c={ab.copies} show={AB_COPIES} />}
+          {hand && !open && !findOpen && <PageChip cur={cur} count={pages.length} go={goPage} find={find} pages={() => { setTab('pages'); setDrawer(true); }} />}
           {findOpen && (
             <div className="pdff-find" role="search">
               <input ref={findInput} className="pdff-find-in" type="search" aria-label="Search the PDF" placeholder="Search the PDF" value={query} autoFocus onChange={(e) => setQuery(e.target.value)}
@@ -598,10 +611,10 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
               {toRead.length > 0 && <span className="pdff-find-note">{reading.on !== null ? 'Scanned pages are still being read. More matches may come.' : 'Scanned pages are searched once their text has been read.'}</span>}
             </div>
           )}
-          {!wide && canEdit && !open && <Palette editor={editor} />}
+          {!wide && canEdit && !open && !justRead && <Palette editor={editor} />}
           <div className="pds-foot">
             {!ready && <span className="pdff-wait" role="status"><span className="pdff-spin" aria-hidden="true" />Opening the pages…</span>}
-            {!side && (toolOn || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? 'Click an exercise, or drag round the part you want.' : placingComment ? 'Click on the page where the comment goes.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
+            {!side && ((toolOn && !hand) || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? hand ? 'Tap an exercise, or draw round the part you want.' : 'Click an exercise, or drag round the part you want.' : placingComment ? hand ? 'Tap the page where the comment goes.' : 'Click on the page where the comment goes.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
             {exportError && <p className="pds-say bad" role="alert"><span>{exportError}</span><button type="button" onClick={() => setExportError('')}>Close</button></p>}
             {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page, then your download starts…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download with the pages read so far. The rest can’t be searched in this copy." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
             {busy && open !== 'arrange' && <p className="pds-say pdff-busy" role="status">{busy}</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { PHONE } from '../../lib/useMedia';
 import type { PageSize } from '../pdfData';
 
 // How big the pages are: the whole page, the page's width, or a size where 100% is as big as on paper.
@@ -6,8 +7,11 @@ import type { PageSize } from '../pdfData';
 export type Zoom = 'page' | 'width' | number;
 export const SIZES = [50, 75, 80, 100, 125, 150, 200];
 const PX = 96 / 72, SIDE = 24, TOP = 20;
-const kept = (): Zoom => { try { const v = localStorage.getItem('pdf.zoom'); return v === 'page' || v === 'width' ? v : Number(v) >= 25 ? Number(v) : 80; } catch { return 80; } };
+// A phone starts each PDF at its own width, and keeps no size: two fingers change it.
+const phone = () => window.matchMedia(PHONE).matches;
+const kept = (): Zoom => { if (phone()) return 'width'; try { const v = localStorage.getItem('pdf.zoom'); return v === 'page' || v === 'width' ? v : Number(v) >= 25 ? Number(v) : 80; } catch { return 80; } };
 
+type Held = { x: number; y: number; sx?: number; sy?: number };
 export function useZoom(el: HTMLElement | null, page: PageSize | undefined, spread: boolean) {
   const [zoom, setRaw] = useState<Zoom>(kept);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -21,10 +25,10 @@ export function useZoom(el: HTMLElement | null, page: PageSize | undefined, spre
   }, [el]);
   const { w: pw, h: ph } = page ?? { w: 595, h: 842 }, small = box.w < 600, room = Math.max(200, box.w - (small ? 24 : 2 * SIDE + 12)), cols = spread ? 1 / 0.49 : 1;
   // A PDF is never wider than the window until a teacher makes it so.
-  const first = (() => { try { return localStorage.getItem('pdf.zoom') === null; } catch { return true; } })();
+  const first = (() => { try { return !phone() && localStorage.getItem('pdf.zoom') === null; } catch { return true; } })();
   const width = !box.w ? 0 : zoom === 'width' ? room : zoom === 'page' ? Math.min(room, Math.max(120, ((box.h - 2 * TOP) * pw) / ph) * cols) : ((first ? Math.min((zoom / 100) * pw * PX * cols, room) : (zoom / 100) * pw * PX * cols));
   const percent = Math.round((width / cols / (pw * PX)) * 100) || 80;
-  const mid = useRef<{ x: number; y: number } | null>(null);
+  const mid = useRef<Held | null>(null);
   const block = () => el?.querySelector<HTMLElement>('.pdf-block') ?? null;
   useEffect(() => {
     if (!el) return;
@@ -36,10 +40,10 @@ export function useZoom(el: HTMLElement | null, page: PageSize | undefined, spre
     const b = block()?.getBoundingClientRect(), m = mid.current;
     if (!el || !b || !m) return;
     const r = el.getBoundingClientRect();
-    el.scrollTop += b.top + m.y * b.height - (r.top + r.height / 2);
-    el.scrollLeft += b.left + m.x * b.width - (r.left + r.width / 2);
+    el.scrollTop += b.top + m.y * b.height - (m.sy ?? r.top + r.height / 2);
+    el.scrollLeft += b.left + m.x * b.width - (m.sx ?? r.left + r.width / 2);
   }, [width]); // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (z: Zoom) => { const v = typeof z === 'number' ? Math.round(Math.max(25, Math.min(400, z))) : z; try { localStorage.setItem('pdf.zoom', String(v)); } catch { /* the size still changes */ } setRaw(v); };
+  const set = (z: Zoom) => { const v = typeof z === 'number' ? Math.round(Math.max(25, Math.min(400, z))) : z; if (!phone()) try { localStorage.setItem('pdf.zoom', String(v)); } catch { /* the size still changes */ } setRaw(v); };
   const step = (up: boolean) => { const next = up ? SIZES.concat(300, 400).find((s) => s > percent + 1) : [25, ...SIZES, 300].reverse().find((s) => s < percent - 1); if (next) set(next); };
   const now = useRef({ percent, set });
   now.current = { percent, set };
@@ -50,5 +54,5 @@ export function useZoom(el: HTMLElement | null, page: PageSize | undefined, spre
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   }, [el]);
-  return { zoom, width, percent, set, step };
+  return { zoom, width, percent, set, step, /** Before `set`: this point of the pages stays here on the screen. */ hold: (m: Held) => { mid.current = m; } };
 }
