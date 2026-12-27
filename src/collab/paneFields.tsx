@@ -3,7 +3,7 @@ import { NSelect } from '../components/Select';
 import type { Mixed } from './textLook';
 
 // The fields of a document's pane: a choice, and an amount in points or centimetres.
-export const TEXT_ALIGN = [['left', 'Left', 'alignLeft', 'L'], ['center', 'Centre', 'alignCentre', 'E'], ['right', 'Right', 'alignRight', 'R'], ['justify', 'Justify', 'alignJustify', 'J']] as const;
+export const TEXT_ALIGN = [['left', 'Left', 'alignLeft'], ['center', 'Centre', 'alignCentre'], ['right', 'Right', 'alignRight'], ['justify', 'Justify', 'alignJustify']] as const;
 export function Pick({ label, aria = label, value, options, set }: { label: string; aria?: string; value: Mixed<string>; options: readonly (readonly [string, string])[]; set: (v: string) => void }) {
   return (
     <span className="el-field"><span className="el-label">{label}</span>

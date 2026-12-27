@@ -123,7 +123,8 @@ import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { kindOfItem } from '../lib/itemKind';
 import type { FoundTask } from '../components/TaskFinder';
-import { isMac as isMacKeys } from '../lib/keys';
+import { lockWhileTeaching, typingIn } from '../lib/keys';
+import { covered, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { copyLesson, copyTask as copyTaskIn, duplicateTask } from '../lib/copy';
 import { copyBeside } from '../lib/copyFile';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
@@ -483,11 +484,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A lesson file taught live, in its hidden class (lib/lessonSession.ts): the same screen, with a code for
   // learners to join, no video call, and an end that closes the code.
   const session = c?.session;
-  // The shortcuts panel (? or Ctrl+/) opens on the teaching keys while teaching.
-  useEffect(() => {
-    document.documentElement.dataset.keys = teachingHere ? 'teaching' : 'writing';
-    return () => void delete document.documentElement.dataset.keys;
-  }, [teachingHere]);
+  useShortcutPlace(teachingHere ? ['teaching', 'calls'] : ['lesson', 'writing', 'paper']);
+  useEffect(() => { if (!teachingHere) return; lockWhileTeaching(true); return () => lockWhileTeaching(false); }, [teachingHere]);
   // Colleagues see that this teacher is in class while the lesson is live.
   useEffect(() => {
     if (!teachingHere || !c?.name) return;
@@ -909,38 +907,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     task && notesFor === task.id ? <NotesEditor key={task.id} className={cls} doc={notesDoc} text={notes} onChange={changeNotes} placeholder={placeholder} /> : <span className="hint">Loading…</span>;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'p' || e.key === 'P')) {
-        if (e.defaultPrevented) return;
-        e.preventDefault();
-        void flush().then(ok => { if (ok) setPreview(v => !v); });
-        return;
-      }
-      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(planShown || !(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
       if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.wn-back:not(.wn-hidden), [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
-      if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
-      // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
-      if (e.key === '?') return;
+      if (e.defaultPrevented || typingIn(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') return (present && changeMode('teach'), setInkMode('off'));
-      if (!teachingHere || (nb.open && !/^[stacn]$/i.test(e.key))) return; // the task's own keys wait while the notebook is open
-      if ((e.key === 'f' || e.key === 'F') && !editWhileTeaching) return (e.preventDefault(), changeMode(present ? 'teach' : 'present'));
+      if (!teachingHere || nb.open || covered()) return; // the task's own keys wait while the notebook is open
+      if (pressed(e, 'fullScreen') && !editWhileTeaching) return (e.preventDefault(), changeMode(present ? 'teach' : 'present'));
       const list = tasks.filter((x) => x.kind !== 'section');
       const i = list.findIndex((x) => x.id === selected);
-      if (e.key === 'ArrowRight' && i < list.length - 1) select(list[i + 1].id, true);
-      else if (e.key === 'ArrowLeft' && i > 0) select(list[i - 1].id, true);
-      else if (e.key === 's' || e.key === 'S') toggleSync();
-      else if (e.key === 'R') (revealN < 0 ? hideAnswers() : revealAll());
-      else if (e.key === 'r') (revealN < 0 || revealN >= qCount ? hideAnswers() : revealNext());
-      else if ((e.key === 'h' || e.key === 'H') && task) {
-        if (e.shiftKey) void closeTask(task, { hidden: !task.hidden });
-        else hideAnswers();
-      }
-      else if (e.key === 'c' || e.key === 'C') panels.toggleRight();
-      else if ((e.key === 'l' || e.key === 'L') && task) void closeTask(task, { locked: !task.locked });
-      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > serverNow()) ? stopTimer() : timerByKey());
-      else if (e.key === 'a' || e.key === 'A') setAnnouncing(true);
-      else if (e.key === 'n' || e.key === 'N') notesPane.toggle();
+      // Nothing here shows the class more by one plain key: the next answer is Shift+R, and the rest are buttons.
+      if (pressed(e, 'next')) { if (i < list.length - 1) select(list[i + 1].id, true); }
+      else if (pressed(e, 'previous')) { if (i > 0) select(list[i - 1].id, true); }
+      else if (pressed(e, 'nextAnswer')) { if (!e.repeat && revealN >= 0 && revealN < qCount) revealNext(); }
+      else if (pressed(e, 'hideAnswers')) { if (task) hideAnswers(); }
       else return;
       e.preventDefault();
     };
@@ -1531,24 +1510,36 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   async function newTask() {
     await insertAt(null, 'blank');
   }
-  // Ctrl+Alt+N (⌘⌥N on a Mac): an empty task straight after the one being edited, even while typing in it.
-  const addAfterRef = useRef<() => void>(() => {});
-  addAfterRef.current = () => {
-    if (viewer || preview || teachingHere || mode !== 'edit') return;
+  // N with the keyboard in the task list: what can go into the lesson, straight after the task being edited.
+  const inTasks = (e: KeyboardEvent) => (e.target as Element | null)?.closest?.('.task-row, .lesson-tasks, .tasks-pane') ?? null;
+  const canAddHere = !viewer && !preview && !teachingHere && mode === 'edit';
+  const addAfter = (kind: InsertKind) => {
     const fam = task ? familyOf(tasks, task) : [];
     const last = fam.length ? Math.max(...fam.map(f => tasks.indexOf(f))) : tasks.length - 1;
-    const next = tasks.slice(last + 1).find(t => !isVariant(t));
-    void insertAt(next?.id ?? null, 'blank');
+    void insertAt(tasks.slice(last + 1).find(t => !isVariant(t))?.id ?? null, kind);
   };
+  useNewHere([
+    { label: 'Task', letter: 'T', icon: 'task', run: () => addAfter('blank') },
+    ...(canMakeHere ? [{ label: 'Task with AI', letter: 'A', icon: 'sparkle', run: () => addAfter('ai') }] : []),
+    { label: 'Section heading', letter: 'S', icon: 'heading', run: () => addAfter('section') },
+  ], (e) => canAddHere && !!inTasks(e));
+  // In the task list, the keys that move a paragraph move the task.
+  const listKeys = useRef<(e: KeyboardEvent) => void>(() => {});
+  listKeys.current = (e) => {
+    const step = pressed(e, 'moveUp') ? -1 : pressed(e, 'moveDown') ? 1 : 0, row = step && canAddHere && !e.defaultPrevented ? (e.target as Element).closest?.('.task-row') : null;
+    if (!step || !row) return;
+    const at = document.activeElement as HTMLElement | null, t = tasks[[...document.querySelectorAll('.task-row')].indexOf(row)];
+    e.preventDefault();
+    if (t && !isVariant(t)) { moveRow(t, step); window.setTimeout(() => at?.isConnected && at.focus(), 0); }
+  };
+  // Ctrl+S: everything is saved already, or on its way. This sends the last words now.
+  const saveNow = useRef(() => {});
+  saveNow.current = () => void flush();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyN' || !e.altKey || e.shiftKey || !(isMacKeys ? e.metaKey : e.ctrlKey)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      addAfterRef.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    const onKey = (e: KeyboardEvent) => listKeys.current(e), save = () => saveNow.current();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('elt:save-now', save);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('elt:save-now', save); };
   }, []);
   // A task found in Add a task (Search or From another lesson): copied in at the place chosen.
   async function addFound(found: FoundTask, before: string | null) {
@@ -1808,12 +1799,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // keep doing what they do there.
   const paperKeys = useRef<(e: KeyboardEvent) => void>(() => {});
   paperKeys.current = (e) => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+    const kind: PaperBreak | null = e.defaultPrevented ? null : pressed(e, 'columnBreak') ? 'column' : pressed(e, 'pageBreak') ? 'page' : null;
+    if (!kind) return;
     if (!sheet || mode !== 'edit' || !sheetData || !task || task.kind === 'section' || viewer) return;
     const at = e.target as HTMLElement | null;
     if (at?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], .ProseMirror')) return;
     e.preventDefault();
-    const kind: PaperBreak = e.shiftKey ? 'column' : 'page';
     setPaperBreak(task.id, task.print?.breakBefore === kind ? null : kind);
   };
   useEffect(() => {
@@ -1944,7 +1935,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           Groups
         </button>
       )}
-      <button role={role} className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
+      <button role={role} className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts())}>
         Keyboard shortcuts
       </button>
       {!viewer && mode === 'edit' && (
@@ -1997,13 +1988,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <ClassTools
       rootRef={toolsInPane ? toolsRef : undefined}
       tools={[
-        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
+        { id: 'timer', icon: 'timer', label: 'Timer', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
         { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
         { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow || pollOpen, opens: pollOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setPollOpen((v) => !v); } },
         { id: 'race', icon: 'cards', label: 'Flashcards race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
         ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
         ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
-        ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : 'Full screen (F)', on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
+        ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : tipOf('Full screen', 'fullScreen'), on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
         ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void flush().then((ok) => { if (ok) nb.toggle(); })) }] : []),
       ]}
       inPane={toolsInPane}

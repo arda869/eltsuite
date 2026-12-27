@@ -18,14 +18,12 @@ export const Superscript = Mark.create({
   excludes: 'subscript',
   parseHTML: () => [{ tag: 'sup' }, { style: 'vertical-align=super' }],
   renderHTML: ({ HTMLAttributes }) => ['sup', HTMLAttributes, 0],
-  addKeyboardShortcuts() { return { 'Mod-.': () => this.editor.commands.toggleMark(this.name) }; },
 });
 export const Subscript = Mark.create({
   name: 'subscript',
   excludes: 'superscript',
   parseHTML: () => [{ tag: 'sub' }, { style: 'vertical-align=sub' }],
   renderHTML: ({ HTMLAttributes }) => ['sub', HTMLAttributes, 0],
-  addKeyboardShortcuts() { return { 'Mod-,': () => this.editor.commands.toggleMark(this.name) }; },
 });
 
 // ---------------------------------------------------------------------------------- footnotes
@@ -89,10 +87,6 @@ export const Footnote = Node.create({
   renderText: () => '',
   addNodeView: () => ReactNodeViewRenderer(FootnoteView),
   // After the words that are chosen, never in their place.
-  addKeyboardShortcuts() {
-    const add = (attrs: object) => this.editor.chain().setTextSelection(this.editor.state.selection.to).insertContent({ type: this.name, attrs: { text: '', ...attrs } }).run();
-    return { 'Mod-Alt-f': () => add({}), 'Mod-Alt-d': () => add({ kind: 'end' }) };
-  },
 });
 
 // ---------------------------------------------------------------------------------- table of contents

@@ -8,7 +8,6 @@ import { Swatches } from '../editor/Highlight';
 import { ColorSwatches } from '../editor/TextColor';
 import { clearTextFormatting } from '../editor/formatKeys';
 import { EDITOR_COMMANDS, commandName, commandTip, type EditorCommandId } from '../lib/editorCommands';
-import { keyLabel } from '../lib/keys';
 import { PX_PER_CM, type Layout } from './documentLayout';
 import { changeIndent, indentsOf, sectionColumns, setIndents, type Indents } from './DocumentStructure';
 import { PageTools } from './pages';
@@ -58,8 +57,8 @@ export function TextPane({ editor, layout, setLayout, canEdit, running, paged, s
         </PSection>
         <PSection title="Paragraph">
           <div className="text-tools text-align" role="radiogroup" aria-label="Alignment">
-            {TEXT_ALIGN.map(([a, label, icon, key]) => (
-              <button key={a} type="button" role="radio" aria-checked={now.align === a} aria-label={label} data-tip={`${label} (${keyLabel(`Mod+Shift+${key}`)})`} className={'tool' + (now.align === a ? ' on' : '')} onClick={() => editor.chain().focus().setTextAlign(a).run()}><Glyph icon={icon} /></button>
+            {TEXT_ALIGN.map(([a, label, icon]) => (
+              <button key={a} type="button" role="radio" aria-checked={now.align === a} aria-label={label} data-tip={label} className={'tool' + (now.align === a ? ' on' : '')} onClick={() => editor.chain().focus().setTextAlign(a).run()}><Glyph icon={icon} /></button>
             ))}
           </div>
           <div className="text-tools" role="group" aria-label="Lists and indents">

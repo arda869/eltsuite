@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { UiIcon } from '../components/UiIcon';
 import { DOTS } from '../editor/nodes';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
-import { keyHint } from '../lib/keys';
+import { hintOf } from '../lib/shortcuts';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
 import { fitActivity, foldColumns } from '../lib/activityFit';
 import { SHARES, TIGHT, planDense, planPages, type PlanUnit, type Split } from '../lib/densePlan';
@@ -489,8 +489,8 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
     if (!b || b.heading || !b.onClick) return;
     const now = b.breakBefore ?? null;
     openMenu(e, [
-      { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: keyHint('Mod+Shift+Enter'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
-      { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: keyHint('Mod+Enter'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
+      { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: hintOf('columnBreak'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
+      { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: hintOf('pageBreak'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
       ...(now ? (['sep', { label: 'Remove break', icon: 'trash', onClick: () => onBreak(b.id, null) }] as MenuItem[]) : []),
       ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: b.place.on === 'sheet' ? 'back' : 'page', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
       ...(onPrint ? (['sep', { label: 'Print…', icon: 'print', onClick: onPrint }] as MenuItem[]) : []),

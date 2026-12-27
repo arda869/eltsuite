@@ -4,7 +4,7 @@ import { flatCommands, type DocumentMenuItem, type DocumentMenuCommand } from '.
 type Menu = { label: string; items: DocumentMenuItem[] };
 type Hit = { path: string; item: DocumentMenuCommand };
 
-// Every command in the menus, by name: type a few letters, then Enter. Opened from Help or Alt+/.
+// Every command in the menus, by name: type a few letters, then Enter. Opened from its row in the menus.
 export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
@@ -42,7 +42,6 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
             else if (e.key === 'Enter') { e.preventDefault(); run(hits[at]); }
           }}
         />
-        <kbd className="ms-kbd">Alt+/</kbd>
       </div>
       <ul id={listId} className="ms-list" role="listbox" aria-label="Menu commands">
         {hits.map((h, i) => (

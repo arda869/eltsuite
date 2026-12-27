@@ -10,7 +10,7 @@ import { EmojiText } from '../emoji/EmojiText';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
 import { dropRowField, rowOwner, setRowField, useRowVersion, useToolRow } from './toolRow';
-import { FormatKeys, HeadingSigns } from './formatKeys';
+import { HeadingSigns } from './formatKeys';
 import { TextColor, TextColorTool } from './TextColor';
 import { LinkPop } from './LessonLink';
 import { useEditorKeys } from './editorKeys';
@@ -21,7 +21,7 @@ export const textToDoc = (text: string): JSONContent => ({ type: 'doc', content:
 
 export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string }) {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, FormatKeys, HeadingSigns, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
+    extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, HeadingSigns, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),

@@ -35,10 +35,6 @@ export const Highlight = Mark.create({
   }),
   parseHTML: () => [{ tag: 'mark' }],
   renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes, { class: 'hl' }), 0],
-  // Ctrl+Shift+H (⌘⇧H): highlight in yellow, or take the highlight off (the same in every editor).
-  addKeyboardShortcuts() {
-    return { 'Mod-Shift-h': () => (this.editor.isActive('highlight') ? this.editor.commands.unsetMark('highlight') : this.editor.commands.setMark('highlight', { color: 'yellow' })) };
-  },
 });
 
 export function Swatches({ editor, onDone, compact, mixed }: { editor: Editor; onDone?: () => void; compact?: boolean; /** The selection has several: none is marked. */ mixed?: boolean }) {

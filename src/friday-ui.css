@@ -435,6 +435,7 @@ body .dp .cd-main.has-nav .dn { top: 160px; max-height: calc(100dvh - 220px); }
 .kys-keys { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .kys-keys kbd, .kys-row kbd { display: inline-flex; align-items: center; min-width: 24px; height: 26px; padding: 0 8px; justify-content: center; border-radius: 6px; background: var(--paper); box-shadow: inset 0 -1px 0 var(--hair-strong), 0 0 0 1px var(--hair-strong); font: 600 12.5px var(--sans); color: var(--ink); }
 .kys-then { margin: 0 6px 0 0; color: var(--muted); font-size: 12px; }
+.kys-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .kys-wait { color: var(--accent-text); font-weight: 600; }
 .kys-mine { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent-text) 12%, transparent); color: var(--accent-text); font: 600 12px var(--sans); }
 .kys-btns { display: inline-flex; gap: 6px; }

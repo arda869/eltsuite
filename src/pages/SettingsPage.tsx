@@ -325,7 +325,7 @@ export function SettingsPage() {
 
         {teacher && (
           <Section icon="settings" title="Keyboard shortcuts">
-            <ShortcutSettings />
+            <ShortcutSettings Row={Row} Toggle={Toggle} />
           </Section>
         )}
         {teacher && user && (

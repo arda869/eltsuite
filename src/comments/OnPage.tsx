@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
+import { typingIn } from '../lib/keys';
+import { hintOf, tipOf } from '../lib/shortcuts';
 import { usePhone } from '../lib/useMedia';
 import { Draft, Talk, Tick } from './Talk';
 import { askedComment, level, paperOf, type Box, type Ground, type Note, type Place } from './model';
@@ -102,7 +104,7 @@ export function OnPage({ place, host, scroller }: Props) {
     window.setTimeout(() => { const { place } = now.current; place.done?.(n.id); place.setOpen(null); setFin(null); if (place.reopen) showUndo('Marked as done.', () => now.current.place.reopen?.(n.id)); place.back(); }, calm() ? 250 : 720);
   };
   const keys = (e: React.KeyboardEvent) => {
-    if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && order.length && !writing) { e.preventDefault(); const i = order.findIndex((n) => n.id === (place.open ?? hover)); place.setOpen(order[(i + (e.key === 'ArrowDown' ? 1 : order.length - 1) + order.length) % order.length].id); }
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && order.length && !writing && !typingIn(e.target) && !(e.target as HTMLElement).closest('[role=menu]')) { e.preventDefault(); const i = order.findIndex((n) => n.id === (place.open ?? hover)); place.setOpen(order[(i + (e.key === 'ArrowDown' ? 1 : order.length - 1) + order.length) % order.length].id); }
   };
   if (!seen) return null;
   const { at, ground: g } = seen, waiting = place.draft && !writing && at.draft ? place.draft : null;
@@ -124,7 +126,7 @@ export function OnPage({ place, host, scroller }: Props) {
     </button>); })}
     {waiting && <button type="button" className="cx-dot waiting" style={{ left, top: 0, width: s, height: s, transform: `translateY(${y.draft}px)`, ...colour(paperOf(place.me.id)), ...inPhone }} aria-label="Your comment, not sent yet" data-tip="Your comment, not sent yet" onClick={() => { place.setOpen(null); setAside(0); }}><UiIcon name="edit" size={slim ? small : 16} /></button>}
   </>;
-  const add = place.chosen && !writing && at.chosen && <button type="button" className="cx-add" style={{ left: phone ? g.limit - 48 : Math.min(g.sheet.right - 42, g.limit - 44), top: (at.chosen[0].top + at.chosen[0].bottom) / 2 - 18 }} aria-label="Add a comment (Ctrl+Alt+M)" data-tip="Add a comment · Ctrl+Alt+M" onMouseDown={(e) => e.preventDefault()} onClick={place.begin}><AddIcon /></button>;
+  const add = place.chosen && !writing && at.chosen && <button type="button" className="cx-add" style={{ left: phone ? g.limit - 48 : Math.min(g.sheet.right - 42, g.limit - 44), top: (at.chosen[0].top + at.chosen[0].bottom) / 2 - 18 }} aria-label="Add a comment" aria-keyshortcuts={place.beginKey ? hintOf(place.beginKey) : undefined} data-tip={place.beginKey ? tipOf('Add a comment', place.beginKey) : 'Add a comment'} onMouseDown={(e) => e.preventDefault()} onClick={place.begin}><AddIcon /></button>;
 
   // The open conversation.
   const opened = !writing ? place.notes.find((n) => n.id === place.open) ?? null : null;

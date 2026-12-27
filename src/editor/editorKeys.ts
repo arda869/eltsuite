@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { Selection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { inField } from '../lib/keys';
+import { pressed } from '../lib/shortcuts';
 
 // The editor shortcuts every rich editor shares (lessons, shared documents, PD notes, messages):
-// Mod+K links the selected words, Alt+↑/↓ moves the paragraph or box the cursor is in.
+// Ctrl+K links the selected words, Alt+↑/↓ (⌃⌘↑/↓ on a Mac) moves the paragraph or box the cursor is in.
 // Keys typed in a question's own fields (an answer box, a title) are left alone.
 export function useEditorKeys(editor: Editor | null, onLink?: () => boolean, move = true) {
   const link = useRef(onLink);
@@ -14,21 +15,20 @@ export function useEditorKeys(editor: Editor | null, onLink?: () => boolean, mov
     const dom = editor.view.dom;
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || inField(e)) return;
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+      if (pressed(e, 'link')) {
         // With words selected (or the cursor in a link), Ctrl/⌘K means a link. Otherwise it opens Search, as everywhere.
         if (link.current?.()) e.preventDefault();
         return;
       }
-      if (move && e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        if (moveBlock(editor, e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
-      }
+      const dir = !move ? 0 : pressed(e, 'moveUp') ? -1 : pressed(e, 'moveDown') ? 1 : 0;
+      if (dir && moveBlock(editor, dir)) e.preventDefault();
     };
     dom.addEventListener('keydown', key);
     return () => dom.removeEventListener('keydown', key);
   }, [editor, move]);
 }
 
-// Move the paragraph or box the cursor is in up (-1) or down (1): Alt+↑/↓ and Edit › Move up/down.
+// Move the paragraph or box the cursor is in up (-1) or down (1): its keys and Edit › Move up/down.
 export function moveBlock(editor: Editor, dir: -1 | 1): boolean {
   if (!editor.isEditable) return false;
   const { state } = editor;

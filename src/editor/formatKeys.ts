@@ -2,21 +2,13 @@ import { Extension, textblockTypeInputRule, type Editor } from '@tiptap/core';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { textColorsOf } from './TextColor';
 
-// Keys every rich editor shares that no extension of its own gives (Clear text formatting, Ctrl+\),
-// and the commands the menus and these keys run, so both do the same thing.
+// Clear text formatting, the same from every menu.
 const TEXT_MARKS = ['bold', 'italic', 'underline', 'strike', 'superscript', 'subscript', 'textColor', 'highlight', 'fontStyle'];
 export function clearTextFormatting(editor: Editor) {
   const chain = editor.chain().focus();
   TEXT_MARKS.filter((name) => editor.schema.marks[name]).forEach((name) => chain.unsetMark(name));
   return chain.run();
 }
-export const FormatKeys = Extension.create({
-  name: 'formatKeys',
-  addKeyboardShortcuts() {
-    return { 'Mod-\\': () => clearTextFormatting(this.editor) };
-  },
-});
-
 // “# ” and “## ” at the start of a line. Where the only heading offered is Heading 3 (a lesson, its notes) they
 // make that one, as “### ” does; without this the signs stayed in the text.
 export const HeadingSigns = Extension.create({
