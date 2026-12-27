@@ -1027,7 +1027,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // Sound or video, as with pictures and PDFs: choose it first, then the player goes in.
   const [mediaOpen, setMediaOpen] = useState<MediaTab | null>(null);
   // One made with AI (Make a listening, Make a song) can take a while: it goes where the cursor is when it is added.
-  const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'lesson';
+  const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'task';
   const putMedia = (p: Picked) => {
     const editor = editorRef.current; // the one there is now: a listening can take minutes to make
     if (!editor || editor.isDestroyed) return;

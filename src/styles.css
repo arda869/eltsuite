@@ -3275,8 +3275,11 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
   .topbar { gap: 8px 8px; }
   .topbar .desktop-only, .topbar .save-state { display: none; }
   .topbar-right { gap: 6px; }
-  :is(.mode-btn, .mode-go) .mode-label { display: none; }
-  .mode-btn, .mode-go { padding: 0 8px; gap: 4px; }
+  .mode-btn:not(.is-primary) .mode-label { display: none; }
+  /* The lesson's main action says its name: the words, not the picture. */
+  .mode-go > .ui-icon, .mode-btn.is-primary:has(.mode-label) > .ui-icon { display: none; }
+  .mode-btn, .mode-go { padding: 0 8px; gap: 4px; white-space: nowrap; }
+  .topbar.is-file .vc-join { justify-content: center; gap: 0; width: 36px; padding: 0; font-size: 0; }
   .mode-btn.mode-more { width: 30px; padding: 0; }
   .topbar .right .avatar { width: 32px; height: 32px; }
 }
@@ -5260,7 +5263,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ctx-letters .ctx-l { flex: 1; }
 .ctx-letter { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; box-sizing: border-box; border: 1px solid var(--hair); border-radius: 6px; background: var(--surface); color: var(--ink); font: 600 12px var(--sans); }
 /* Held on a touch screen for its menu: no link preview and no chosen words in its place. */
-@media (pointer: coarse) { [data-hold], [data-hold] a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+@media (pointer: coarse) { [data-hold], [data-menu-row], :is([data-hold], [data-menu-row]) a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .ctx-item .ui-chevron { flex: none; margin-left: auto; color: var(--soft); }
 .ctx-ic { width: 18px; display: grid; place-items: center; color: var(--muted); flex: none; }
 .ctx-item.danger .ctx-ic { color: var(--ink); }
@@ -9375,7 +9378,7 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
   .pt-task > svg { flex: none; }
 }
 /* A lesson's bar on a phone has room for its name, not the way to it. */
-@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path:not(:has(.pt-live)) { display: none; } }
+@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark:not(:has(> .pho-back)) .suite-path:not(:has(.pt-live)) { display: none; } }
 .mode-btn { white-space: nowrap; }
 
 .commons-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

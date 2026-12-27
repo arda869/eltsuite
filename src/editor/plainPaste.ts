@@ -108,7 +108,7 @@ function fitting(schema: Schema, content: JSONContent[], { message, field }: { m
     return text.split('\n').map((line) => schema.nodeFromJSON({ type: 'paragraph', ...(line ? { content: [{ type: 'text', text: line }] } : {}) }));
   };
   for (const n of content) {
-    const no = message && ['communicativeActivity', 'miniGame'].includes(n.type ?? '');
+    const no = message && n.type === 'communicativeActivity';
     const flat = field && n.type === 'heading' ? { type: 'paragraph', content: n.content } : n;
     if (no || (field && flat.type !== 'paragraph')) { nodes.push(...asText(n)); continue; }
     try { const made = schema.nodeFromJSON(flat); made.check(); nodes.push(made); } catch { nodes.push(...asText(n)); }

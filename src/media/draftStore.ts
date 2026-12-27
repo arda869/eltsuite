@@ -15,7 +15,7 @@ export type Draft = { id: string; uid: string; rec: string; at: number; title: s
 // make: the listening or song it came from, which is done with once it is up.
 export type Going = { classId: string; folder: string; archiveId: string; way?: Way; make?: { kind: string; id: string } };
 // A voice that is recorded but not sent yet (keptTakes.tsx), in the same place and for as long.
-export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number };
+export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number; more?: Blob /* a voice note: what was being said when the page closed, after `blob` */ };
 // A listening or a song being made with AI (make/), in the same place and for as long: its words and choices, and beside
 // it each sound that was paid for, written once under what it was made from.
 export type KeptMake = { id: string; uid: string; kind: string; at: number; title: string; state: unknown };
@@ -191,6 +191,15 @@ export async function freeMakes(uid: string, kind: string): Promise<KeptMake[]> 
   if (!all.length || !navigator.locks) return all;
   const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
   return all.filter((m) => !held.has('elt-' + makeKey(m)));
+}
+// A voice note somebody is recording in another tab isn't offered here.
+const takeLock = (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => 'elt-' + takeKey(t);
+export const holdTake = (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => hold(takeLock(t));
+export async function freeTakes(uid: string, where: string): Promise<KeptTake[]> {
+  const all = await drafts.takes(uid, where);
+  if (!all.length || !navigator.locks) return all;
+  const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
+  return all.filter((t) => !held.has(takeLock(t)));
 }
 function hold(name: string): () => void {
   let freed = false, free = () => {};

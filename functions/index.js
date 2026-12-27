@@ -16,6 +16,7 @@ export { checkSubTask } from './learning/check-subtask.js';
 export { submitAnonymousSurvey } from './learning/survey.js';
 export { deleteConversation } from './messaging/delete.js';
 export { startChat } from './messaging/start.js';
+export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
 export { givePdfToClass } from './learning/give-pdf.js';

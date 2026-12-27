@@ -50,7 +50,7 @@ const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ lab
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: hintOf(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false }: { oneButton?: boolean; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
+export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false, first = [] }: { oneButton?: boolean; /** On a phone: what its bar has no room for, above the menus. */ first?: DocumentMenuItem[]; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
   // At the end of Tools (View or Edit where there is no Tools): search every command by name, and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
@@ -128,17 +128,21 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
   if (oneButton) {
     const show = (el: HTMLElement, items: DocumentMenuItem[], back?: { label: string; go: () => void }) => openMenuAt(el, [
       ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
-      ...items.map((item): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
-        ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: () => show(el, items, back) }) }
-        : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run }),
+      ...items.map((item) => row(el, item, () => show(el, items, back))),
     ]);
-    const all = (el: HTMLElement) => openMenuAt(el, menus.map((m): MenuItem => ({ label: m.label, onClick: () => show(el, m.items, { label: 'All menus', go: () => all(el) }) })));
+    const row = (el: HTMLElement, item: DocumentMenuItem, again: () => void): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
+      ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: again }) }
+      : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run };
+    const all = (el: HTMLElement) => openMenuAt(el, [
+      ...tidy(first).map((item) => row(el, item, () => all(el))), ...(first.length ? ['sep' as const] : []),
+      ...menus.map((m): MenuItem => ({ label: m.label, onClick: () => show(el, m.items, { label: 'All menus', go: () => all(el) }) })),
+    ]);
     return <div className={'document-menubar is-one' + (className ? ' ' + className : '')} ref={root}>
-      <button type="button" className="btn document-menu-one" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => {
+      <button type="button" className="btn document-menu-one" aria-label="Menu" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => {
         // The keyboard on the screen would cover the sheet. The place in the text is kept.
         editor?.commands.blur();
         all(e.currentTarget);
-      }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.2" /></svg> Menu</button>
+      }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.2" /></svg><span>Menu</span></button>
       {search && <MenuSearch menus={menus} onClose={() => setSearch(false)} />}
     </div>;
   }

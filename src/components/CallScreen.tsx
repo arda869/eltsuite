@@ -1,4 +1,6 @@
 import { copyText } from '../lib/copyText';
+import { useBackCloses } from '../lib/touch';
+import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';
 import { createPortal } from 'react-dom';
@@ -557,6 +559,9 @@ export function CallScreen({ page }: { page?: boolean }) {
   ownerNow = !!s.tiles.find((t) => t.local)?.owner;
   const [mode, setMode] = useState<Mode>(() => (phoneNow() ? 'full' : 'float'));
   const [rect, setRect] = useState<Rect>(savedRect);
+  // Back never ends a call. Over the app it makes it small; on a page of its own it asks for a second press.
+  useBackCloses(!!call && !page && mode === 'full', () => setMode('mini'));
+  useBackCloses(!!call && !!page, () => showToast('Press Back again to leave this page.'), 3000);
   // A teacher opening a class's room sees who is not there yet, to call them in.
   const [people, setPeople] = useState(() => teacher && !!call?.classId && !phoneNow());
   const [now, setNow] = useState(Date.now());

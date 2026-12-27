@@ -23,8 +23,10 @@ import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
 import { joinClassVideo } from '../components/VideoCall';
 import { useOpenCall } from '../lib/calls';
-import { openSearch } from '../search/SearchLauncher';
 import { usePhone } from '../lib/useMedia';
+import { useBackCloses } from '../lib/backStep';
+import type { Inside } from '../components/PhoneClass';
+import { UiIcon } from '../components/UiIcon';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
@@ -84,6 +86,11 @@ export function ClassPage() {
   const [resultsItem, setResultsItem] = useState<Item | null>(null);
   const [inviting, setInviting] = useState(false);
   const phone = usePhone();
+  // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
+  const [inside, setInside] = useState<Inside | null>(null), over = phone ? inside : null;
+  const [cameFrom, setCameFrom] = useState<'learners' | 'reports'>('learners');
+  useBackCloses(!!over, () => over?.close());
+  useEffect(() => { if (over) document.querySelector('.page-frame')?.scrollTo(0, 0), window.scrollTo(0, 0); }, [over?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = useOpenCall();
   const [settings, setSettings] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -130,7 +137,7 @@ export function ClassPage() {
   useEffect(() => {
     const row = tabRow.current, on = row?.querySelector('.on');
     if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.clientWidth) / 2;
-  }, [tab, contentReady]);
+  }, [tab, contentReady, !!over]);
   const contentError = topicState.error || itemState.error || learnerState.error || (tab === 'learners' && secretState.error);
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const ownSecret = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
@@ -146,11 +153,12 @@ export function ClassPage() {
   }
 
   const appOn = useAppOn();
-  const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
+  const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setCameFrom('learners'); setTab('learners'); };
+  const openLearner = (id: string) => { setLearnerOpen(id); if (!id && phone && cameFrom === 'reports') setTab('reports'); if (id) setCameFrom('learners'); };
   // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
-  // holds Invite learners and Search too, so the class's name has room.
+  // holds Invite learners too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
-    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, 'sep' as const] : []),
+    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k, learners).then((to) => to && navigate(to))) }] : []),
     k.video?.url
@@ -167,8 +175,8 @@ export function ClassPage() {
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
-      <TopBar title={c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }]}>
-        {c && !asked && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
+      <TopBar title={over?.title ?? c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }, ...(over ? [{ label: over.under, to: `/class/${classId}` }] : [])]} onUp={over?.close} kicker={over ? <span className="suite-k">{c?.name} · {over.under}</span> : undefined}>
+        {c && !asked && phone && (!over || over.more) && <span className="cw-bar-more">{over ? <button type="button" className="icon-btn cw-more" aria-label={`More for ${over.title}`} aria-haspopup="dialog" onClick={over.more}><UiIcon name="more" size={18} /></button> : <MoreButton label="Class actions" items={() => actions(c)} />}</span>}
       </TopBar>
 
       {c === null && (
@@ -204,12 +212,12 @@ export function ClassPage() {
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
-          <h1 className="sr-only">{c.name}</h1>
-          <div className="cw-top">
+          <h1 className="sr-only">{over ? `${over.title}, ${c.name}` : c.name}</h1>
+          <div className="cw-top" hidden={!!over}>
             <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
-              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
+              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', phone ? 'Notebook' : 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
-                  <span className="tab-w" data-w={label}>{label}</span>{k === 'learners' && <> <span className="count">{learners.length}</span></>}
+                  <span className="tab-w" data-w={label}>{label}</span>{k === 'learners' && !phone && <> <span className="count">{learners.length}</span></>}
                 </button>
               ))}
             </nav>
@@ -234,11 +242,11 @@ export function ClassPage() {
           {tab === 'lessons' ? (
             <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => { setResultsItem(i); setTab('reports'); window.scrollTo(0, 0); }} />
           ) : tab === 'learners' ? (
-            <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
+            <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={openLearner} from={cameFrom === 'reports' ? 'Reports' : tr('Learners')} onInside={phone ? setInside : undefined} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id))} />
-              <ClassRecordings classId={c.id} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
+              {!over && <ClassRecordings classId={c.id} />}
             </>
           ) : tab === 'discussion' ? (
             user && (

@@ -32,6 +32,10 @@ export function piecesToMark(answers: AnswerDoc[], items: Item[], learners: Lear
   }).sort((a, b) => a.item.order - b.item.order || a.taskId.localeCompare(b.taskId) || pieceName(a).localeCompare(pieceName(b), undefined, { numeric: true }));
 }
 
+/** What a learner has handed in or written in one lesson, to read: the oldest first. */
+export const answersToRead = (answers: AnswerDoc[], item: Item, learner: Learner): Piece[] =>
+  answers.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0))
+    .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
 export const pieceId = (p: Pick<Piece, 'learner' | 'taskId'>) => `${p.taskId}_${p.learner.authUid}`;
 /** Pieces in the order of the lesson's tasks. One whose task isn't in the lesson any more comes last. */
 export function inOrder<T extends Pick<Piece, 'taskId'>>(list: T[], taskIds: string[]): T[] {

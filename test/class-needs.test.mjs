@@ -79,10 +79,10 @@ test('a class adds up its waiting work, and a lesson names the first task to ope
     answer({ itemId: 'gone' }),
     { itemId: 'ex', taskId: '__exam__', learnerId: 'one', checked: false, examSubmittedMs: 5 },
   ];
-  assert.deepEqual(classNeeds(answers, [lesson, exam]), { mark: 3, corrections: 1 });
+  assert.deepEqual(classNeeds(answers, [lesson, exam]), { mark: 2, corrections: 1, exams: 1 }, 'a handed-in exam with nothing to mark is not an answer to mark');
   assert.deepEqual(classNeeds(answers, { i1: lesson }), { mark: 2, corrections: 1 }, 'items can come as a map');
   assert.deepEqual(itemNeeds(answers, lesson), { mark: 2, corrections: 1, taskId: 't1' });
-  assert.deepEqual(itemNeeds(answers, exam), { mark: 1, corrections: 0, taskId: null });
+  assert.deepEqual(itemNeeds(answers, exam), { mark: 0, corrections: 0, exams: 1, taskId: null });
   assert.deepEqual(classNeeds([], [lesson]), { mark: 0, corrections: 0 });
 });
 
@@ -90,8 +90,8 @@ test('a handed-in exam with writing to mark is the writing, and it opens there',
   const marker = (learnerId) => ({ itemId: 'ex', taskId: '__exam__', learnerId, checked: false, examSubmittedMs: 5 });
   const essay = (learnerId, over = {}) => answer({ itemId: 'ex', taskId: 'essay', learnerId, ...over });
   const answers = [marker('one'), essay('one'), marker('two'), essay('two', { marks: { w1: { score: 9, comment: '' } } })];
-  assert.deepEqual(itemNeeds(answers, exam), { mark: 2, corrections: 0, taskId: 'essay' }, 'one piece each, not two for the first learner');
-  assert.deepEqual(classNeeds(answers, [exam]), { mark: 2, corrections: 0 });
+  assert.deepEqual(itemNeeds(answers, exam), { mark: 1, corrections: 0, exams: 1, taskId: 'essay' }, 'one piece each, not two for the first learner');
+  assert.deepEqual(classNeeds(answers, [exam]), { mark: 1, corrections: 0, exams: 1 });
 });
 
 test('the scores of a handed-in exam are put on the answers, empty parts too', () => {

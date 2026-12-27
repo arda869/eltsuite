@@ -23,7 +23,9 @@ export function groupWork<T extends NeedsAnswer>(answers: T[], a: T): T[] {
 }
 const oncePerGroup = () => { const seen = new Set<string>(); return (a: NeedsAnswer) => { const k = groupKey(a); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }; };
 export type NeedsItem = Pick<Item, 'id' | 'type'> & { examReleased?: boolean };
-export type Needs = { mark: number; corrections: number };
+/** `mark`: work to read and mark, the same pieces as Reports → To mark. `exams`: handed-in exams with nothing to mark by hand,
+ * whose results aren’t released yet. One count, for Home, Classes, a class and its lessons. */
+export type Needs = { mark: number; corrections: number; exams?: number };
 
 export const EXAM_MARKER = '__exam__';
 
@@ -80,6 +82,13 @@ export function waitingChange(a: NeedsAnswer, item: NeedsItem | null | undefined
 const withWriting = (answers: NeedsAnswer[], itemOf: (id: string) => NeedsItem | undefined) =>
   new Set(answers.filter((a) => a.taskId !== EXAM_MARKER && answerNeeds(a, itemOf(a.itemId)).mark).map((a) => `${a.itemId}_${a.learnerId}`));
 
+/** Adds one answer’s needs up. */
+function addUp(out: Needs, a: NeedsAnswer, n: { mark: boolean; corrections: number }, writing: Set<string>, once: (a: NeedsAnswer) => boolean) {
+  if (n.mark && a.taskId === EXAM_MARKER) { if (!writing.has(`${a.itemId}_${a.learnerId}`)) out.exams = (out.exams ?? 0) + 1; }
+  else if (n.mark && once(a)) out.mark++;
+  out.corrections += n.corrections;
+}
+
 const byId = (items: NeedsItem[] | Record<string, NeedsItem>) =>
   Array.isArray(items) ? Object.fromEntries(items.map((i) => [i.id, i])) as Record<string, NeedsItem> : items;
 
@@ -87,11 +96,7 @@ const byId = (items: NeedsItem[] | Record<string, NeedsItem>) =>
 export function classNeeds(answers: NeedsAnswer[], items: NeedsItem[] | Record<string, NeedsItem>): Needs {
   const all = byId(items);
   const out: Needs = { mark: 0, corrections: 0 }, once = oncePerGroup(), writing = withWriting(answers, (id) => all[id]);
-  for (const a of answers) {
-    const n = answerNeeds(a, all[a.itemId]);
-    if (n.mark && !(a.taskId === EXAM_MARKER && writing.has(`${a.itemId}_${a.learnerId}`)) && once(a)) out.mark++;
-    out.corrections += n.corrections;
-  }
+  for (const a of answers) addUp(out, a, answerNeeds(a, all[a.itemId]), writing, once);
   return out;
 }
 
@@ -101,15 +106,14 @@ export function itemNeeds(answers: NeedsAnswer[], item: NeedsItem): Needs & { ta
   const mine = answers.filter((a) => a.itemId === item.id), writing = withWriting(mine, () => item), once = oncePerGroup();
   for (const a of mine) {
     const n = answerNeeds(a, item);
-    if (n.mark && !(a.taskId === EXAM_MARKER && writing.has(`${a.itemId}_${a.learnerId}`)) && once(a)) out.mark++;
-    out.corrections += n.corrections;
+    addUp(out, a, n, writing, once);
     if ((n.mark || n.corrections) && !out.taskId && a.taskId !== EXAM_MARKER) out.taskId = a.taskId;
   }
   return out;
 }
 
-// "2 to mark", "1 correction". Nothing when nothing waits. `label` is the words after the number.
-export type NeedLabel = { kind: 'mark' | 'corrections' | 'join'; n: number; label: string; text: string };
+// "2 to mark", "1 correction", "3 exams to release". Nothing when nothing waits. `label` is the words after the number.
+export type NeedLabel = { kind: 'mark' | 'corrections' | 'exams' | 'join'; n: number; label: string; text: string };
 export function needsLabels(n: Partial<Needs> & { join?: number }): NeedLabel[] {
   const out: NeedLabel[] = [];
   const add = (kind: NeedLabel['kind'], count: number | undefined, label: string) => {
@@ -117,6 +121,7 @@ export function needsLabels(n: Partial<Needs> & { join?: number }): NeedLabel[] 
   };
   add('mark', n.mark, 'to mark');
   add('corrections', n.corrections, n.corrections === 1 ? 'correction' : 'corrections');
+  add('exams', n.exams, n.exams === 1 ? 'exam to release' : 'exams to release');
   add('join', n.join, n.join === 1 ? 'request to join' : 'requests to join');
   return out;
 }

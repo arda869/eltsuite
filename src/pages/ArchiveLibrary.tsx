@@ -120,6 +120,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
             <div
               key={t.classId + t.id}
               className="al-row"
+              data-hold=""
               style={{ ['--cc' as string]: color(t.classId) }}
               onContextMenu={(e) =>
                 openMenu(e, [

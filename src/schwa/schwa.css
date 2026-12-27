@@ -56,3 +56,14 @@
 @media print { .sw-spot, .sw-layer { display: none; } }
 .bar-search:has(~ .right .sw-line) { box-sizing: border-box; }
 .sw-line .btn { height: 30px; min-height: 30px; }
+
+/* On a phone (phone.ts): what it says is a sheet, and Show me's line is at the foot of the screen. */
+.sw-sheet .sw-top { margin: 0; gap: 8px; }
+.sw-sheet .sw-ask { height: 48px; margin-top: 4px; } .sw-sheet .sw-ask input { height: 46px; font-size: 16px; } .sw-sheet .sw-ask button { width: 44px; height: 44px; margin-right: -4px; border-radius: 10px; }
+.sw-sheet .sw-list { margin-top: 12px; } .sw-sheet .sw-list button { min-height: 52px; padding: 0 4px; font-size: 16px; }
+.sw-sheet .sw-away { min-height: 52px; border-top: 0; padding: 12px 4px; font-size: 14px; }
+.sw-sheet .sw-reply { margin-block: 8px 16px; font: 16px/1.5 var(--sans); } .sw-sheet .sw-a .btn { min-height: 44px; } .sw-sheet .sw-near { min-height: 44px; font-size: 16px; }
+.sw-sheet .sw-only { min-height: 44px; margin-top: 16px; }
+.sw-line.is-phone { position: fixed; transform: none; z-index: 5501; inset: auto 8px var(--pho-foot); height: auto; min-height: 56px; justify-content: space-between; white-space: normal; }
+.sw-line.is-phone.is-high { inset: calc(64px + env(safe-area-inset-top)) 8px auto; }
+.sw-line.is-phone .sw-says { flex: 1; padding-block: 8px; } .sw-line.is-phone .sw-lost { width: auto; font-size: 14px; } .sw-line.is-phone :is(.btn, .sw-no) { flex: none; height: 44px; min-height: 44px; }

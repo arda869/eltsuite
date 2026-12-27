@@ -1,4 +1,5 @@
 import { UiIcon } from './UiIcon';
+import { useBackCloses } from '../lib/touch';
 import { Chevron } from './Chevron';
 import { useHeldHeight } from './heldHeight';
 import { useLeaving } from '../lib/leaving';
@@ -41,6 +42,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
   }, [open]);
   useHeldHeight(list, open && at.width);
   useLeaving(list, open);
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return setQ('');
     setHi(Math.max(0, options.findIndex((o) => o.v === value)));
@@ -193,6 +195,7 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
   }, [open]);
   useHeldHeight(list, open && at.width);
   useLeaving(list, open);
+  useBackCloses(open, () => setOpen(false));
   // Keys: ↑ ↓ Home End move between the choices, Space or Enter ticks, Escape or Tab closes.
   const opts = () => Array.from(list.current?.querySelectorAll<HTMLElement>('.sel-o') ?? []);
   const openWith = (i: number) => (setOpen(true), window.setTimeout(() => opts().at(i)?.focus(), 0));

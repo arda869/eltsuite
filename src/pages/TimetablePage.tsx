@@ -1,4 +1,5 @@
 import { setDoc } from 'firebase/firestore';
+import { useBackCloses, usePageSwipe, byTouch } from '../lib/touch';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -20,11 +21,12 @@ import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
+import { PhoneMain, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
-import { TimeGrid, type GridEv } from './timetable/TimeGrid';
+import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
@@ -63,7 +65,7 @@ const store = {
     }
   },
 };
-const NARROW = '(max-width: 700px)';
+const NARROW = '(max-width: 700px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)'; // a phone on its side too
 const narrowNow = () => window.matchMedia(NARROW).matches;
 function useNarrow() {
   const [n, setN] = useState(narrowNow);
@@ -107,12 +109,16 @@ function Week() {
   const [view, setViewNow] = useState<View>(() => {
     if (linked) return 'day';
     const saved = VIEWS.find((v) => v.k === store.get('view'))?.k;
-    return narrowNow() ? (saved === 'schedule' || saved === 'three-days' ? saved : 'day') : saved ?? 'week';
+    // A phone starts with what is coming up; an empty day says nothing. After that, the view chosen last.
+    return narrowNow() ? (saved && saved !== 'week' && saved !== 'month' ? saved : 'schedule') : saved ?? 'week';
   });
   const [anchor, setAnchor] = useState(() => linked ?? startOfDay(Date.now()));
   const [dir, setDir] = useState(0);
+  const [hour, setHourNow] = useState(() => hourFits(Number(store.get('hour')) || HOUR));
+  const setHour = (px: number) => (setHourNow(px), store.set('hour', String(px)));
   const [side, setSide] = useState(() => store.get('side') !== '0');
   const [drawer, setDrawer] = useState(false);
+  useBackCloses(drawer, () => setDrawer(false));
   const [hidden, setHidden] = useState<string[]>(() => (store.get('hidden') ?? '').split(',').filter(Boolean));
   const [lastClass, setLastClass] = useState(() => store.get('class'));
   const [pending, setPending] = useState<{ start: number; end: number; at: Anchor; title?: string } | null>(null);
@@ -127,7 +133,7 @@ function Week() {
   const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const narrow = useNarrow();
+  const narrow = useNarrow(), phone = usePhone();
   // Phones show a day, three days or the schedule; weeks and months need a bigger screen.
   useEffect(() => {
     if (narrow && (view === 'week' || view === 'month')) setViewNow('day');
@@ -215,6 +221,8 @@ function Week() {
 
   const closeAll = () => (setPending(null), setPicked(null), setMore(null), setPhoning(null));
   const go = (d: number) => (closeAll(), setDir(d), setAnchor((a) => step(view, a, d)));
+  const page = useRef<HTMLDivElement>(null);
+  usePageSwipe(page, true, { can: () => true, go, arrives: true }, view);
   const jump = (d: number) => (closeAll(), setDir(d === anchor ? 0 : d > anchor ? 1 : -1), setAnchor(startOfDay(d)), narrowNow() && setDrawer(false));
   const setView = (v: View) => (closeAll(), setDir(0), setViewNow(v), store.set('view', v));
   const toggleSide = () => (narrowNow() ? setDrawer((x) => !x) : setSide((x) => (store.set('side', x ? '0' : '1'), !x)));
@@ -455,6 +463,13 @@ function Week() {
               <span>Meetings</span>
             </label>
           </div>
+          {/* What two fingers on the hours do. */}
+          {byTouch() && view !== 'month' && view !== 'schedule' && (
+            <div className="ttb-hourset" role="group" aria-label="How tall the hours are">
+              <button type="button" className="btn small-btn" disabled={hour <= HOURS_FROM} onClick={() => setHour(hourFits(hour - 16))}>Shorter hours</button>
+              <button type="button" className="btn small-btn" disabled={hour >= HOURS_TO} onClick={() => setHour(hourFits(hour + 16))}>Taller hours</button>
+            </div>
+          )}
           <GcalStatus sync={sync} />
         </aside>
         {drawer && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
@@ -487,10 +502,10 @@ function Week() {
               <IconBtn icon="keyboard" label={tipOf('Keyboard shortcuts', 'shortcuts')} onClick={() => openShortcuts()} className="ttb-keysbtn" />
             </span>
           </header>
-          <div className="ttb-view" data-hold key={view}>
+          <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
             {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
-              <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
+              <TimeGrid days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (
               <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = offered(d, newFor()); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = offered(d, newFor()); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : (
@@ -498,9 +513,9 @@ function Week() {
             )}
           </div>
         </section>
-        <button type="button" className="ttb-fab" aria-label="New" onClick={addNew}>
+        {phone ? <PhoneMain label="Add" onClick={addNew} /> : <button type="button" className="ttb-fab" aria-label="New" onClick={addNew}>
           <UiIcon name="plus" size={24} />
-        </button>
+        </button>}
       </main>
       {pending && (
         <Pop key={pending.start + ':' + pending.end} at={pending.at} label="Add to the calendar" onClose={() => setPending(null)} width={340} className="ttb-pop-quick">

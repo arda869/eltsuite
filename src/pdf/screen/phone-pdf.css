@@ -1,0 +1,23 @@
+/* A PDF on a phone (PhonePdf.tsx): the pages over the whole screen, what to do at the foot, and where you are on the page. */
+html[data-phone] .pds.is-phone { gap: 0; padding: 0; }
+html[data-phone] .pds.is-phone .pds-stage { border-radius: 0; }
+html[data-phone] .pds.is-phone .pdff-page { padding: 12px; touch-action: pan-x pan-y; }
+html[data-phone] .pds.is-phone:not(.is-pen) > .pds-quick { display: none; }
+/* The tools, once Edit is pressed, are where Edit was. */
+html[data-phone] .pds.is-phone.is-pen > .pds-quick { order: 3; box-sizing: border-box; height: calc(60px + env(safe-area-inset-bottom)); margin: 0; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-radius: 0; background: var(--paper); box-shadow: 0 -1px 0 var(--hair); }
+html[data-phone] .pds.is-phone.is-pen .pds-rail, html[data-phone] .pds.is-phone .top-fold { display: none; }
+html[data-phone] .pds.is-phone .qb-grow, html[data-phone] .pds.is-phone .qb-grow ~ * { display: none; }
+html[data-phone] .pds.is-phone .pds-rail { padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+html[data-phone] .pds.is-phone .pds-rail button { font: 500 14px/1.2 var(--sans); }
+.ppdf-chip { position: absolute; z-index: 12; top: 2px; right: 14px; display: grid; place-items: center; min-width: 61px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ppdf-chip > span { padding: 0 14px; border-radius: 17px; background: rgba(38, 36, 32, .84); color: #fff; font: 600 14px/34px var(--sans); }
+.ppdf-chip:focus-visible { outline: none; } .ppdf-chip:focus-visible > span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (orientation: landscape) and (max-height: 500px) { html[data-phone] .pds.is-phone .pds-rail button { height: 44px; grid-auto-flow: column; gap: 8px; } }
+/* One finger with a tool marks the page. Two move it. */
+html[data-phone] .pdf-stack:is(.tool-draw, .tool-mark, .tool-shape, .tool-erase) { touch-action: none; }
+/* Every tool in sight on a narrow phone: pictures only, no lines between them. */
+html[data-phone] .pds.is-phone > .pds-quick { justify-content: space-between; }
+html[data-phone] .pds.is-phone .qb-sep { display: none; }
+html[data-phone] .pds.is-phone .qb-t.on { width: 44px; padding: 0; } html[data-phone] .pds.is-phone .qb-t.on span { display: none; }
+@media (max-width: 379px) { html[data-phone] .pds.is-phone.is-pen > .pds-quick { padding-inline: 2px; } }
+html[data-phone] .pds.is-phone :is(.pds-quick, .qb-tools) { gap: 0; } html[data-phone] .pds.is-phone .qb-add { width: 44px; height: 44px; margin: 0; padding: 0; justify-content: center; background: none; box-shadow: none; }

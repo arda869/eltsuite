@@ -127,7 +127,11 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     media.oncanplay = () => setReady(true);
     // A page in the background gets no animation frames, but the sound plays on.
     media.ontimeupdate = () => { if (document.hidden && !media.paused) setTime(media.currentTime); };
+    // A voice note in a chat and this never play at once.
+    const other = (e: Event) => { if ((e as CustomEvent).detail === 'voice') media.pause(); };
+    window.addEventListener('elt:sound', other);
     media.onplay = () => {
+      window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'player' }));
       setPlaying(true);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
@@ -149,6 +153,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     );
     return () => {
       cancelled = true;
+      window.removeEventListener('elt:sound', other);
       cancelAnimationFrame(raf);
       media.pause();
       media.removeAttribute('src');
