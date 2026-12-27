@@ -240,6 +240,7 @@ export async function keysKeepPages(s, base) {
     await p.keyboard.press(key); await p.waitForTimeout(120);
     assert.equal(await pages(), 2, `“${key}” leaves the pages where they are`);
     assert.equal(await boxes(), 0, `“${key}” leaves no text box behind`);
+    assert.equal(await p.evaluate(() => document.querySelector('.pdff-page').scrollTop), 0, `“${key}” leaves the reader where they are`);
   }
   await p.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Pasted words'); document.querySelector('.pdf-doc').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.equal(await pages(), 2, 'pasting leaves the pages where they are');

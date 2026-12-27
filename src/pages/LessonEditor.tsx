@@ -2463,7 +2463,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copyAsText={copyAsText}
     copyTask={!isFile && !session ? () => { if (task) setCopyTask(task); } : undefined}
     edit={() => (setPlanOpen(false), void changeMode('edit'))}
-    asLearner={() => void changeMode('preview')}
+    asLearner={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')}
     paper={showPaper}
     toggleTaskList={panels.toggleLeft}
     toggleSettings={panels.toggleRight}

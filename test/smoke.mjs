@@ -261,7 +261,7 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 14, y: 14 } });
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 70, y: 14 } });
     await p.locator('.lesson-task-surface__preview').or(node).first().waitFor();
     if (!await node.count()) await p.locator('.lesson-task-surface__preview').click();
   }
@@ -412,7 +412,9 @@ const J = {
     for (const density of ['cozy', 'dense']) {
       await setDensity(density);
       await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
-      await s.p.locator('.task-row').filter({ hasText: 'Practice' }).first().click();
+      // It opens on the task it was left on; one click more there would show its answers.
+      const row = s.p.locator('.task-row').filter({ hasText: 'Practice' }).first(); await row.waitFor();
+      if (!/(^| )on( |$)/.test(await row.getAttribute('class'))) await row.click();
       await s.p.locator('.frame-body .ProseMirror .ar-rest').first().waitFor();
       await s.p.mouse.move(700, 880);
       await s.p.waitForTimeout(600);
@@ -2014,7 +2016,7 @@ const J = {
     // The task pane has nothing to say about a timer: no Interaction and no version choice.
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
-    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').first().waitFor();
+    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').filter({ visible: true }).first().waitFor();
     for (const word of ['Interaction', 'Different versions', 'Same version']) if (await s.p.locator('.task-pane').getByText(word, { exact: false }).count()) throw Error(`A task with only a timer should not show “${word}”.`);
     // Live: just the timer and its own controls. No game box, players row or progress list, and no run on the server.
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);

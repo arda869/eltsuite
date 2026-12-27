@@ -85,7 +85,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
   },
   'Dense on screen: everything in a task sits closer, chosen in the View menu, and Cozy stays as it was': async (b) => {
     const s = await session(b), { p } = s, only = ['d1', 'd3', 'd6', 'd7'];
-    const open = async (id) => { await p.locator('.task-list .task-row').nth(only.indexOf(id)).click(); await p.locator('.frame-body .ProseMirror > *, .frame-body .task-body > *').filter({ visible: true }).first().waitFor(); await p.mouse.move(2, 2); await p.waitForTimeout(400); };
+    const open = async (id) => { const row = p.locator('.task-list .task-row').nth(only.indexOf(id)); if (!/(^| )on( |$)/.test(await row.getAttribute('class'))) await row.click(); /* a lesson opens on the task it was left on */ await p.locator('.frame-body .ProseMirror > *, .frame-body .task-body > *').filter({ visible: true }).first().waitFor(); await p.mouse.move(2, 2); await p.waitForTimeout(400); };
     // Where each thing in the task sits, its text size and the space it carries.
     const look = () => p.evaluate(() => {
       for (const x of document.getAnimations()) try { x.finish(); } catch { x.cancel(); } // things that come in with a bounce have landed
