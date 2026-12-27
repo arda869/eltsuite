@@ -9,7 +9,7 @@ import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } f
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';

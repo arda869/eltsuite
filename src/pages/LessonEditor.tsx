@@ -1073,10 +1073,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => {
     if (session?.endedAt && !ending) navigate(`/lesson-file/${encodeURIComponent(session.fileId)}/history?lesson=${encodeURIComponent(classId)}`, { replace: true });
   }, [!!session?.endedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recapHere = !isFile && !session && item?.type === 'lesson' && !!c && hasReports(lessonMode);
   async function endTeaching() {
     setPresent(false);
     if (teachingHere) notice(['lesson-ended'], { cls: classId, item: itemId });
-    if (teachingHere) await toggleTeaching();
+    if (!teachingHere) return;
+    await toggleTeaching();
+    // What was done is fresh now: the recap is one press away.
+    if (recapHere) showDone('The lesson is over.', 'Open the lesson recap', () => setRecapOpen(true));
   }
   const notSavedYet = () => setCopyMsg('We couldn’t save your last change just now, so this can’t start yet. Check your connection and try again. Your work is still here.');
   // Printing, the notebook and the like start from what is saved. A wait that shows says so, and one that can't end says why.
@@ -2250,7 +2254,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { navigate('/people'); }); }}>Messages</button>
       </>}
       <span className="menu-label">Print and download</span>
-      {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
+      {recapHere && (
         <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>
           Lesson recap…
           <span className="hint" style={{ display: 'block' }}>
@@ -2458,7 +2462,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     worksheet={() => void whenSaved(() => { setWorksheet(true); })}
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
-    recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
+    recap={recapHere ? () => setRecapOpen(true) : undefined}
     duplicateTask={() => { if (task) void duplicate([task]); }}
     copyAsText={copyAsText}
     copyTask={!isFile && !session ? () => { if (task) setCopyTask(task); } : undefined}

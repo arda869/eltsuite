@@ -75,6 +75,7 @@ import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
+import { endingJourneys } from './endings.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
@@ -1607,7 +1608,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...endingJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -11043,6 +11044,7 @@ const J = {
     await p.getByRole('button', { name: 'Hand in the exam' }).click(); await p.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
     await until(async () => (await record()).tasks?.['open-t']?.score === 1, 'the new answers marked');
     if ((await answer()).checked || !(await run()).held) throw Error('Her result waits until it is released once more.');
+    await p.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
     await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
     // Released once more, with the mark given before.
     await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });
