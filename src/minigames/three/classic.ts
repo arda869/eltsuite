@@ -6,18 +6,18 @@ import type { Stage } from './stage';
 // lamps), and surfaces with a grain.
 
 /** A thing's face, `w` wide and `h` high: its word, or its picture once that has come. */
-export type Face = T.Group & { set: (t: { w: string; p?: string }, ink?: string) => void; dim: (by: number) => void };
+export type Face = T.Group & { set: (t: { w: string; p?: string }, ink?: string, /** One size for all that stand together (Kit.oneSize). */ most?: number) => void; dim: (by: number) => void };
 export function face(stage: Stage, w: number, h: number, ink: string): Face {
   const { kit, api } = stage, words: Words = kit.words('', w / h, ink), m = kit.keep(new T.MeshBasicMaterial({ transparent: true, toneMapped: false, fog: false })), pic = new T.Mesh(kit.keep(new T.PlaneGeometry(1, 1)), m), g = group(words, pic) as Face;
   words.scale.setScalar(w); pic.visible = false; pic.position.z = 0.002;
   let latest = 0;
-  g.set = (t, i) => {
-    const n = ++latest; pic.visible = false; words.visible = true; words.set(t.w, i ?? ink);
+  g.set = (t, i, most) => {
+    const n = ++latest; pic.visible = false; words.visible = true; words.set(t.w, i ?? ink, null, most);
     if (!t.p) return; const d = kit.dress?.look.any(t.w), both = d && !d.only;
     void api.picture(t.p).then((url) => (url ? load(url) : null)).then((img) => {
       if (!img || n !== latest) return;
       // The teacher wants its word with it.
-      if (both) { words.set(t.w, i ?? ink, img); return; }
+      if (both) { words.set(t.w, i ?? ink, img, most); return; }
       // As large as fits, all of it.
       const k = Math.min(w / img.width, h / img.height), s = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s)); c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);

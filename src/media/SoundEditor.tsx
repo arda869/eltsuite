@@ -12,7 +12,7 @@ import { SidePaneLayout, usePanels } from '../components/SidePane';
 import { NSelect } from '../components/Select';
 import { RecordingTranscript } from './RecordingTranscript';
 import { effectCaption, recordingEditorUrl, recordingScript } from '../lib/recordingScript';
-import { expandSavedSongScript, songScriptLines } from '../lib/songScript';
+import { expandSavedSongScript } from '../lib/songScript';
 import { transcribeRecording, type SpeechTake } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
 import { askDiscard, askLeave, useUnloadWarning } from './unsavedWork';
@@ -20,12 +20,11 @@ import { useNavigate } from 'react-router-dom';
 import { openInVideo } from '../video/openHere';
 import { drafts, flagDrafts, freeDrafts, holdDraft, whenKept, type Draft } from './draftStore';
 import { AiMark } from '../components/AiMark';
-import { SpeechComposer } from './SpeechComposer';
+import { useMaker, useMakerShown, type SongMade } from './make/maker';
 import { MakeAgain, WayNow } from './MakeAgain';
 import { freshAgain, overlaps, ROOM_GAINS, roomTrack, setOverlap, voicedLines, wayOf, wholeAgain, type AgainLine } from '../lib/remake';
 import type { Way } from '../lib/listeningWays';
-import { SongComposer } from './SongComposer';
-import type { Where } from './AddWhere';
+import { songTimeline } from '../lib/songTimeline';
 import { useEditorLeft } from './returnFocus';
 import { EffectMenu } from './EffectMenu';
 import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prompter, useCountChoice, useCountIn, useMicCheck, type Mic } from './TakeCheck';
@@ -46,8 +45,9 @@ import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, 
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
+import { KeepEditing, keptOrAsk, makeFiles as filesOf, storeNew, type Made } from './newRecording';
 import { lostTracks, parseProject, saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { archiveAdd, archiveGet, ChangedElsewhere, dropMedia, dropStems, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, resourceFolderForClass, saveSound, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
@@ -77,7 +77,6 @@ export type Use = { cls: string; lesson: string; task: string };
 export type ReplaceTarget = { name: string; /** Its file in My Files, with the version that is open: it keeps itself. None: it is only in a lesson, and changes there when the teacher says so. */ file?: { archiveId: string; v: number }; uses: () => Promise<Use[]>; /** Whether a newer version has been saved since this one was opened. */ changed?: () => Promise<boolean>; /** Gives the name it has now. */ run: (blob: Blob, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; way?: Way }, onProgress: (p: number) => void) => Promise<string | void> };
 const OVERLAPS = ['full', 'less', 'off'] as const;
 const PLAIN = ' We couldn’t put the voices over each other, so people take turns and there is no room sound.';
-class KeepEditing extends Error {} // the teacher chose to stay: not a fault
 
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
@@ -87,7 +86,7 @@ type Picked = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
 // rec: which recording this is, for its draft: its media id, or 'new'.
-type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean, /** The teacher is on the way somewhere else: go nowhere. */ going?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** Opens Make speech or Make song at once. */ start?: 'speech' | 'song'; /** What puts it where it was made for (“Add”): it is kept in My Files either way. */ add?: string; /** It has been put in My Files. */ onKept?: () => void; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
+type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean, /** The teacher is on the way somewhere else: go nowhere. */ going?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** What puts it where it was made for (“Add”): it is kept in My Files either way. */ add?: string; /** It has been put in My Files. */ onKept?: () => void; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
 
 const lengthOf = (p: Project) => { const t = Math.round(projectLen(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
@@ -102,6 +101,7 @@ export function SoundEditor(props: EditorProps) {
     if (!uid || looked.current) return;
     looked.current = true;
     const plain = () => setReady({ source: props.source });
+    if (rec === 'new' && props.source.opened) return plain(); // made elsewhere and handed over: this is what to work on
     void (async () => {
       const [d] = await freeDrafts(uid, rec);
       const kept = d && (await drafts.open(d));
@@ -114,16 +114,15 @@ export function SoundEditor(props: EditorProps) {
     })().catch(plain); // no drafts in this browser: the editor works as it does without them
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <div className="daw sx" data-own-keys="" />;
-  return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} start={ready.draft ? undefined : props.start} />;
+  return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} />;
 }
 
-function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, start, onOpenVideo, add, onKept }: EditorProps & { rec: string; draft?: Draft }) {
+function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, onOpenVideo, add, onKept }: EditorProps & { rec: string; draft?: Draft }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
-  const [speechOpen, setSpeechOpen] = useState(start === 'speech');
+  const making = useMakerShown();
   const [together, setTogether] = useState(false);
-  const [songOpen, setSongOpen] = useState(start === 'song');
 
   // ------------------------------------------------------------ sources (the raw sounds)
   const sources = useRef<Record<string, Float32Array>>({});
@@ -1069,7 +1068,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const clipBoard = useRef<{ clip: Clip; kind: Track['kind'] } | null>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (speechOpen || songOpen || together) return;
+      if (making || together) return;
       const el = e.target as HTMLElement;
       // A question or a menu on top has the keys.
       if ([...document.querySelectorAll('.wn-back:not(.wn-hidden)')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
@@ -1200,34 +1199,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const [saving, setSaving] = useState<Progress | null>(null);
   const usedSounds = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && sources.current[s]);
   // The files of a recording: the sound learners hear, a song’s vocals and backing, and each raw sound, side by side.
-  type Made = { way?: Way; blob: Blob; stems?: SongStemBlobs; vocalsOff: boolean; duration: number; sc: ScriptLine[]; pauses: PausePoint[]; project: Promise<string | undefined> };
-  const makeFiles = async (o: { p: Project; heard: typeof heard; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef> }, step: (q: number) => void): Promise<Made> => {
-    const hasStems=o.p.tracks.some(t=>t.songRole==='vocals'),solo=o.p.tracks.some(t=>t.solo);
-    const vocalsOff=hasStems&&!o.p.tracks.some(t=>t.songRole==='vocals'&&!t.mute&&(!solo||t.solo));
-    // Keep the full master; the saved player opens with the teacher's vocals setting.
-    const master=hasStems?{...o.heard.project,tracks:o.heard.project.tracks.map(t=>({...t,solo:false,...(t.songRole==='vocals'?{mute:false}:{})}))}:o.heard.project;
-    const out = hasStems || !o.mix ? await o.mixer.once(master, o.heard.sources) : await o.mix();
-    step(0);
-    const project = saveTracks(classId, o.p, o.sources, o.names, rate, o.saved).catch((e) => { console.warn('The separate tracks were not kept', e); return undefined; });
-    const version=(vocals:boolean)=>({...o.heard.project,tracks:o.heard.project.tracks.map(t=>({...t,solo:false,mute:vocals?t.songRole!=='vocals':t.songRole==='vocals'||t.mute}))});
-    const [blob, stems] = await Promise.all([
-      encodeMp3(out, rate, quality, step),
-      // Keep vocal audio even if the teacher muted its track for this saved mix.
-      hasStems ? (async (): Promise<SongStemBlobs> => {
-        const [vocals, instrumental] = await Promise.all([true, false].map(async (v) => encodeMp3(await o.mixer.once(version(v), o.heard.sources), rate, quality)));
-        return { vocals, instrumental };
-      })() : undefined,
-    ]);
-    return { way: wayOf(o.p, source.way), blob, stems, vocalsOff, duration: +(out.length / rate).toFixed(2), sc: recordingScript(o.p), pauses: savedPoints(o.p), project };
-  };
-  // The separate tracks couldn’t be kept: the teacher decides, before anything is saved over.
-  const keptOrAsk = async (project: Promise<string | undefined>) => {
-    const text = await project;
-    if (text) return text;
-    const a = await askChoice('We couldn’t keep the separate tracks just now. You can save it as one track: it sounds the same, but later you can’t change each voice on its own. Or keep editing, and save again in a moment.', { ok: 'Save as one track', cancel: 'Keep editing' });
-    if (a !== 'ok') throw new KeepEditing();
-    return undefined;
-  };
+  const makeFiles = (o: { p: Project; heard: typeof heard; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef> }, step: (q: number) => void) => filesOf({ classId, rate, quality, way: source.way, ...o }, step);
   const produce = async () => {
     setSaving({ stage: 'Putting it together', p: 0.05 });
     const now = await soundReady(); // any cleaning or measuring still going on
@@ -1235,16 +1207,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     return { ...made, name: title.trim() || 'Recording', base: 0.7 };
   };
   // A new recording in the same class and folder, with its place in My Files.
-  const store = async (made: Made, name: string, step: (stage: string, q: number) => void, more: { kept?: boolean; tracks?: { classId: string; mediaId: string }[] } = { kept: true }) => {
-    const { way, blob, stems, vocalsOff, duration, sc, pauses, project } = made;
-    if (stems) await project;
-    const stemSource=stems?await saveStems(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
-    step('Uploading', 0);
-    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
-    step('Adding it to My Files', 0.93);
-    const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way, ...more }).catch(async (e) => { void dropMedia(classId, mediaId).catch(() => {}); if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
-    return { mediaId, archiveId };
-  };
+  const store = (made: Made, name: string, step: (stage: string, q: number) => void, more?: Parameters<typeof storeNew>[6]) => storeNew(user!.uid, classId, folder, made, name, step, more);
   // Without a connection a save would wait and never say so.
   const online = () => { if (navigator.onLine === false) throw Error('No connection'); };
   const busySaving = useRef(false);
@@ -2099,7 +2062,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <span className="hint">{t.kind === 'sfx' ? 'For a background sound, such as café chatter.' : 'Goes down just before someone speaks, and comes back after.'}</span>
     </>
   );
-  const insertSpeech = (rows: SpeechInsertion[], where: Where, spoken: Way) => {
+  const insertSpeech = (rows: SpeechInsertion[], where: 'head' | 'end', spoken: Way) => {
     stop();
     const add = (lines: SpeechInsertion[], way?: Way) => speechTimeline(p, lines, rate, newId, where === 'head' ? head : undefined, way);
     let result: ReturnType<typeof add>;
@@ -2112,9 +2075,22 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     }
     for (const src of result.sources) addSource(src.id, src.samples, src.name);
     edit(() => result.project);
-    setSpeechOpen(false);
     setHead(Math.min(...result.project.lines.slice(-rows.length).map(l => l.a)));
   };
+  const insertSong = (song: SongMade, where: 'head' | 'end') => {
+    stop();
+    // The empty track a new recording starts with goes: a song brings its own.
+    const inUse = (x: Project): Project => ({ ...x, tracks: x.tracks.filter((t) => !(/^Speaker \d+$/.test(t.name) && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? firstVoice) === t.id))) });
+    if (source.blank && !p.tracks.some((t) => t.clips.length)) setTitle((current) => (current === source.name ? song.title : current));
+    const result = songTimeline(inUse(p), song, where === 'end' ? projectLen(p) : head, rate, newId);
+    for (const src of result.sources) addSource(src.id, src.samples, src.name);
+    edit(() => result.project);
+  };
+  // Make a listening and Make a song open over the page (make/MakeHost.tsx) and can work on while this changes, so
+  // they are given what is here at the moment they add something.
+  const adding = useRef({ insertSpeech, insertSong, head, any: hasSound });
+  adding.current = { insertSpeech, insertSong, head, any: hasSound };
+  const maker = useMaker({ into: 'recording', classId, head: () => (adding.current.any ? adding.current.head : null), onSpeech: (rows, where, spoken) => adding.current.insertSpeech(rows, where, spoken), onSong: (song, where) => adding.current.insertSong(song, where) });
   const off = !!rec || !!count.left || !!saving, noSound = off || !hasSound;
   const row = (label: string, value: string, input: ReactNode) => <Row label={label} value={value}>{input}</Row>;
   const seg = (label: string, names: string[], value: number, set: (i: number) => void) => <Choice label={label} names={names} value={value} onPick={set} />;
@@ -2218,8 +2194,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const adds: DocumentMenuItem[] = [
     { label: 'Sounds from this device…', icon: 'upload', disabled: off, run: pickFile },
     { label: 'Sound effect…', icon: 'bell', disabled: off, run: () => window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-sfx .sx-sfxmenu > button')?.click(), 0) },
-    { label: 'Speech…', icon: 'discuss', disabled: off, run: () => { stop(); setSpeechOpen(true); } },
-    { label: 'Song…', icon: 'music', disabled: off, run: () => { stop(); setSongOpen(true); } },
+    { label: 'Make a listening…', icon: 'announce', disabled: off, run: () => { stop(); maker('listening'); } },
+    { label: 'Make a song…', icon: 'music', disabled: off, run: () => { stop(); maker('song'); } },
     'sep',
     { label: 'Recording on a new track', icon: 'mic', disabled: off || transcribing, run: () => addVoiceTrack() },
     { label: 'Recording from a script', icon: 'script', disabled: off || transcribing, run: readFromScript },
@@ -2276,31 +2252,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         const box = el instanceof HTMLLabelElement ? el.control : el;
         if (box instanceof HTMLInputElement && ['checkbox', 'radio', 'range'].includes(box.type)) window.setTimeout(() => box.blur(), 0);
       }}>
-      <SpeechComposer open={speechOpen} head={head} onInsert={insertSpeech} onClose={() => setSpeechOpen(false)} />
-      <SongComposer open={songOpen} head={head} onClose={() => setSongOpen(false)} onInsert={(buffer, title, lyrics, stems, where) => {
-        const at = where === 'end' ? projectLen(p) : head;
-        // The empty track a new recording starts with goes: a song brings its own.
-        const inUse = (x: Project) => x.tracks.filter((t) => !(/^Speaker \d+$/.test(t.name) && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? firstVoice) === t.id)));
-        if(source.blank&&!p.tracks.some(t=>t.clips.length))setTitle(current=>current===source.name?title:current);
-        if(stems){
-          const roleTracks:Track[]=[],plain=!p.tracks.some(t=>['Vocals','Backing'].includes(t.name));
-          for(const role of ['vocals','instrumental'] as const){
-            const b=stems[role],id=newId(),name=title+(role==='vocals'?' · Vocals':' · Backing');let data=toMono(b);
-            if(b.sampleRate!==rate){const length=Math.round(data.length*rate/b.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*b.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
-            addSource(id,data,name);roleTracks.push({...newTrack(plain?(role==='vocals'?'Vocals':'Backing'):name),songRole:role,clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]});
-          }
-          const script=songScriptLines(lyrics,at,buffer.duration).map(line=>({id:newId(),...line,track:roleTracks[0].id}));
-          edit(x=>({...x,tracks:[...inUse(x),...roleTracks],lines:[...x.lines,...script]}));
-        }else{
-          const id=newId(),name=title;let data=toMono(buffer);
-          if(buffer.sampleRate!==rate){const length=Math.round(data.length*rate/buffer.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*buffer.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
-          addSource(id,data,name);
-          const track:Track={...newTrack(name),clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]};
-          const script=songScriptLines(lyrics,at,data.length/rate).map(line=>({id:newId(),...line,track:track.id}));
-          edit(x=>({...x,tracks:[...inUse(x),track],lines:[...x.lines,...script]}));
-        }
-        setSongOpen(false);
-      }} />
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
         mark={{ kind: 'audio', where: place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
@@ -2320,8 +2271,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           onRecord={() => void startRec()} onStop={stopRec} onMic={() => setMicOpen(true)} onDropRead={() => { setScriptText(''); takeScript(''); }}
           ways={[
             { label: 'Upload a sound', art: <UploadArt />, onClick: pickFile },
-            { label: 'Make speech', art: <SpeechArt />, onClick: () => setSpeechOpen(true) },
-            { label: 'Make a song', art: <SongArt />, onClick: () => setSongOpen(true) },
+            { label: 'Make a listening', art: <SpeechArt />, onClick: () => maker('listening') },
+            { label: 'Make a song', art: <SongArt />, onClick: () => maker('song') },
             { label: 'Read from a script', art: <ReadArt />, onClick: () => setReadOpen(true) },
           ]}
         />

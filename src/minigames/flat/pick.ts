@@ -1,6 +1,6 @@
 import { kindOf } from '../kinds';
-import { FIELD, PICKS, SIGN, type Place } from '../more';
-import { choicesFor, wordsOf, type MiniMark } from '../rules';
+import { FIELD, pickPace, PICKS, SIGN, type Place } from '../more';
+import { choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { clamp, type How, type Sheet } from './sheet';
 
@@ -25,7 +25,7 @@ export function hitOn(p: Place): Pick<Hit, 'x' | 'y' | 'w' | 'h'> | null {
 export function teller(say: (list: Hit[]) => void) { let told = ''; return (list: Hit[]) => { const k = JSON.stringify(list.map((o) => [o.id, o.label, ...[o.x, o.y, o.w, o.h].map((v) => Math.round(v * 500))])); if (k !== told) { told = k; say(list); } }; }
 
 export type PickDress = {
-  at: (t: number, i: number, calm: boolean) => Place | null; gone: (from: Place, q: number) => Place;
+  at: (t: number, i: number, calm: boolean) => Place | null; gone: (from: Place, q: number, i: number, wrong: boolean) => Place;
   /** One choice at its place, with its word. shown: 1 whole, 0 gone. */
   draw: (i: number, word: string, p: Place, how: How, shown: number) => void;
   /** The right one, q seconds after the word was over; it stood at `from`. right: it was picked, not given away. */
@@ -36,11 +36,11 @@ export type PickDress = {
 };
 export function picking(s: Sheet, dress: PickDress): World {
   const { api } = s, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(api.hits);
-  let index = -1, list: string[] = [], since = 0, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null, sent = '', wait = 0, sad = 9;
+  let index = -1, list: string[] = [], since = 0, pace = 1, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null, sent = '', wait = 0, sad = 9;
   const answer = () => kind.answer(words[index]), over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
   const press = (i: number) => { const w = list[i]; if (!w || end || gone.has(w) || (sent === w && wait > 0)) return; sent = w; wait = 1.5; if (w === answer()) api.right(); else api.wrong(w); };
   return {
-    load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
+    load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(i), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
     change: (mark, before) => {
       (mark.w ?? []).forEach((w) => { if (!gone.has(w) && list.includes(w)) gone.set(w, 0); });
       if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); sad = 0; }
@@ -62,9 +62,9 @@ export function picking(s: Sheet, dress: PickDress): World {
           const t = q ?? end!.q; if (!here || t >= 1.2) return;
           // A wrong one says so for a moment before it goes.
           const hold = q !== undefined ? 0.35 : 0, k = Math.max(0, t - hold), how: How = q !== undefined ? 'wrong' : 'faint';
-          if (api.calm) dress.draw(i, w, here, how, Math.max(0, 1 - k * 2.5)); else dress.draw(i, w, dress.gone(here, k), how, Math.max(0, 1 - k * 1.4)); return;
+          if (api.calm) dress.draw(i, w, here, how, Math.max(0, 1 - k * 2.5)); else dress.draw(i, w, dress.gone(here, k, i, q !== undefined), how, Math.max(0, 1 - k * 1.4)); return;
         }
-        const p = last[i] = dress.at(Math.max(0, now - since), i, api.calm); if (!p) return;
+        const p = last[i] = dress.at(Math.max(0, now - since) * pace, i, api.calm); if (!p) return;
         dress.draw(i, w, p, 'plain', 1); const at = hitOn(p); if (at) hits.push({ id: 'pick' + i, label: w, key: String(i + 1), ...at });
       });
       if (end) { const i = list.indexOf(answer()); if (i >= 0) dress.won(i, list[i], last[i] ?? { ...dress.at(0, i, true)!, y: 0 }, end.right ? end.q : Math.max(0, end.q - 0.6), end.right); }

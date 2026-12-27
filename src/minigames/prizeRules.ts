@@ -77,6 +77,16 @@ export function climbOf(game: MiniGame, play: MiniPlay): Climb {
   const steps = linesOf(game, play).length, marks = Object.values(play.a), done = marks.filter((m) => m.r).length, out = marks.some((m) => m.x), prizes = prizesFor(steps), safeAt = Math.max(-1, ...safeFor(steps).filter((i) => i < done)), safe = safeAt < 0 ? 0 : prizes[safeAt];
   return { steps, done, safe, safeAt, out, top: done >= steps, money: out ? safe : done ? prizes[done - 1] : 0 };
 }
+/** Top prize holds its breath: seconds between an answer and what came of it. A little longer from the first safe step up. */
+export const breathOf = (game: MiniGame, play: MiniPlay, i: number) => { if (game.game !== 'ladder') return 0; const at = orderOf(game, play).indexOf(i); return at >= (safeFor(linesOf(game, play).length)[0] ?? 99) ? 1.4 : 1; };
+/** What is shown while it does: the play as it was before that answer, and the answer. The play itself, its score and what
+ * is saved have it at once; only what is seen waits, for as long on every screen. */
+export function heldBack(game: MiniGame, play: MiniPlay, g: number): { play: MiniPlay; said: string } | null {
+  if (game.game !== 'ladder') return null;
+  const last = Object.entries(play.a).filter(([, m]) => m.r || m.x).sort(([, a], [, b]) => (b.t ?? 0) - (a.t ?? 0))[0]; if (!last) return null;
+  const [k, m] = last, i = Number(k); if (g - (m.t ?? 0) >= breathOf(game, play, i)) return null;
+  const { r, x: _x, t: _t, n: _n, w, y: _y, ...rest } = m, { d: _d, ...open } = play; return { play: { ...open, a: { ...play.a, [i]: rest } }, said: r ? rightOf(linesOf(game, play)[i]) : w?.at(-1) ?? '' };
+}
 /** The step this moment's question stands on. */
 export const stepOf = (c: Ctx) => Math.max(0, orderOf(c.game, c.play).indexOf(c.i));
 

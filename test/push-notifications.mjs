@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { sendDevices, webpushFor } from '../functions/push-delivery.js';
+import * as preview from '../functions/messaging/preview.js';
 
 const data = { title: 'Test', body: 'Test notification', link: '/messages?c=test', tag: 'test' };
 const devices = [{ id: 'a', token: 'private-token-a', origin: 'https://learn.eltsuite.com' }, { id: 'b', token: 'private-token-b' }];
@@ -129,6 +130,7 @@ for (const fails of [true, false]) {
     if (name === 'firebase-admin/app') return { initializeApp() {} };
     if (name === 'firebase-admin/firestore') return { getFirestore: () => db };
     if (name === 'firebase-admin/messaging') return { getMessaging: () => fcm };
+    if (name === './messaging/preview.js') return preview;
     if (name === './push-delivery.js') return { sendDevices: (a,b,c,d) => sendDevices(a,b,c,{ ...d, log() {} }) };
     return {};
   } });

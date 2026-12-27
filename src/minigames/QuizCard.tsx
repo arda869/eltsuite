@@ -2,7 +2,8 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import { askedOf } from './dress';
 import type { Ctx } from './kinds';
 import { noteOf } from './prizeKinds';
-import { choicesNow, climbOf, FIRST, full, handsOf, helpsFor, helpUsed, mayKeep, pileOf, prizesFor, quizNow, safeFor, stepOf, type Help } from './prizeRules';
+import { breathOf, choicesNow, climbOf, FIRST, full, handsOf, helpsFor, helpUsed, mayKeep, pileOf, prizesFor, quizNow, safeFor, stepOf, type Help } from './prizeRules';
+import { CLIMB } from './prizeScene';
 import type { Shape } from './shape';
 import type { Sound } from './sound';
 import { Dressed, MiniCloset, Worn } from './Worn';
@@ -16,15 +17,15 @@ import './quiz-card.css';
 const LETTERS = 'ABCD';
 type Props = {
   ctx: Ctx; shape: Shape; running: boolean; /** Nothing is drawn: the prizes stand here in words. */ plain: boolean; /** There are people to ask. */ aloud: boolean;
-  reply: (v: string) => void; sound: (n: Sound) => void; say: (words: string) => void; onLook: (url: string, alt: string) => void;
+  reply: (v: string) => void; sound: (n: Sound) => void; /** The note of a step they have climbed to. */ note: (step: number) => void; say: (words: string) => void; onLook: (url: string, alt: string) => void;
 };
 /** The marks the words of a question make: a line for what is left out. */
 const gaps = (t: string) => t.split(/_{2,}|…(?=$|[\s.,?!;:’”)])|\.{3,}/).flatMap((x, i) => (i ? [<span key={i} className="mini-gap"><b className="mini-said">gap</b></span>, x] : [x]));
 
-export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, say, onLook }: Props) {
+export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, note: ring, say, onLook }: Props) {
   const q = quizNow(c), closet = useContext(MiniCloset), card = shape.card!, note = noteOf(c), bits = q.k.s ?? 0, tall = shape.how === 'tall', tallness = card.h - (tall ? 60 : 0), votes = choicesNow(c), hands = handsOf(q.k, q.options.length), counted = hands.some(Boolean);
   const [counting, setCounting] = useState(false), root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
-  const on = running && !c.ended, rows = tall ? q.options.length : Math.ceil(q.options.length / 2), high = Math.floor(Math.max(44, Math.min(tall ? 76 : 116, (tallness * (tall ? 0.52 : 0.46)) / Math.max(rows, 2))));
+  const held = c.held, on = running && !c.ended && held === undefined, rows = tall ? q.options.length : Math.ceil(q.options.length / 2), high = Math.floor(Math.max(44, Math.min(tall ? 76 : 116, (tallness * (tall ? 0.52 : 0.46)) / Math.max(rows, 2))));
   const first = () => root.current?.querySelector<HTMLElement>('.mini-quiz-answers button')?.focus({ preventScroll: true });
 
   // Its sounds, and what is read out once: what a help says. The question and what came of an answer are read out by the player.
@@ -40,6 +41,14 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, s
     if (c.ended && !b.ended) { setCounting(false); if (!q.got) sound('lost'); else if (c.game.game === 'double') { sound('coin'); sound('word'); } else sound(safeFor(climbOf(c.game, c.play).steps).includes(stepOf(c)) || climbOf(c.game, c.play).top ? 'word' : 'place'); }
     else if (bits !== b.bits) { sound(c.game.game === 'double' ? 'coin' : 'pop'); if (!(bits & 2) || b.bits & 2) say(note); }
   });
+
+  // A held breath: the light goes down, the heart beats, and then what came of it.
+  useEffect(() => {
+    if (held === undefined) return; setCounting(false); sound('breath'); const long = breathOf(c.game, c.play, c.i) > 1.2;
+    const t = [280, ...(long ? [820] : [])].map((ms) => window.setTimeout(() => sound('heart'), ms)); return () => t.forEach((x) => window.clearTimeout(x));
+  }, [held !== undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  const won = c.game.game === 'ladder' && c.ended && q.got, step = c.game.game === 'ladder' ? stepOf(c) : 0;
+  useEffect(() => { if (!won) return; const t = window.setTimeout(() => { sound('land'); ring(step); }, CLIMB * 1000); return () => window.clearTimeout(t); }, [won]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The question and the answers are each as large as their place holds.
   const look = [q.i, c.from, q.ask, q.options.map((o) => o.w).join('|'), card.w, card.h, high, note ? 1 : 0, counted, votes.length].join();
@@ -64,7 +73,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, s
   const done = () => { setCounting(false); if (counted) say('Hands: ' + q.options.map((_, i) => `${LETTERS[i]}, ${hands[i]}`).join('. ') + '.'); first(); };
   const place = (r: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
   return (
-    <div ref={root} className={'mini-quiz' + (c.ended ? (q.got ? ' is-got' : ' is-missed') : '')} style={{ '--row': high + 'px', '--pic': Math.round(Math.max(56, tallness * (tall ? 0.2 : 0.26))) + 'px' } as CSSProperties}>
+    <div ref={root} className={'mini-quiz' + (c.ended ? (q.got ? ' is-got' : ' is-missed') : held !== undefined ? ' is-held' : '')} style={{ '--row': high + 'px', '--pic': Math.round(Math.max(56, tallness * (tall ? 0.2 : 0.26))) + 'px' } as CSSProperties}>
       <section className="mini-quiz-card" style={place(card)} aria-label="Question and answers">
         <div className={'mini-quiz-ask' + (asked?.pic ? ' has-pic' : '')} data-long={q.ask.length > 70 || undefined}><div>{asked ? <Dressed text={q.ask} d={asked} plain={<span>{gaps(q.ask)}</span>} pale={closet?.pale} onLook={onLook} /> : gaps(q.ask)}</div></div>
         <p className="mini-quiz-note" data-how={c.ended ? (q.got ? 'got' : 'missed') : undefined}>{c.ended && <Mark ok={q.got} />}<span>{counting && shape.how === 'tall' ? 'Put your hands up. Count them for each answer.' : note}</span></p>
@@ -72,7 +81,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, s
           {q.options.map((o, i) => {
             const gone = q.gone.includes(o.w), right = c.ended && o.w === q.right, bad = c.ended && o.w === q.wrong, off = !on || gone || counting, by = votes.filter((v) => v.c === 'a:' + o.w);
             return (
-              <button key={i} type="button" data-point={'a' + i} data-key={counting ? undefined : `${i + 1} ${LETTERS[i].toLowerCase()}`} aria-disabled={off || undefined} className={(right ? 'is-right' : bad ? 'is-wrong' : c.ended ? 'is-rest' : gone ? 'is-gone' : '') + (by.length ? ' has-votes' : '')}
+              <button key={i} type="button" data-point={'a' + i} data-key={counting ? undefined : `${i + 1} ${LETTERS[i].toLowerCase()}`} aria-disabled={off || undefined} className={(held !== undefined ? (o.w === held ? 'is-chosen' : gone ? 'is-gone' : 'is-waiting') : right ? 'is-right' : bad ? 'is-wrong' : c.ended ? 'is-rest' : gone ? 'is-gone' : '') + (by.length ? ' has-votes' : '')}
                 aria-label={`${LETTERS[i]}. ${o.w}${right ? '. This is the right answer' : bad ? '. Not right' : gone ? '. Taken away' : counted ? `. Hands: ${hands[i]}` : ''}`} onClick={() => { if (!off) reply('a:' + o.w); }}>
                 <i className="mini-quiz-chip" aria-hidden="true">{right ? <Mark ok /> : bad ? <Mark /> : LETTERS[i].toLowerCase()}</i>
                 <span className="mini-quiz-word"><span><Worn text={o.w} side="w" given={{ pic: o.p }} /></span></span>

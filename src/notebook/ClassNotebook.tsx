@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { SettingsPane } from '../components/SettingsPane';
 import { Bin } from './Bin';
 import type { MediaTab } from '../media/MediaDialog';
+import { useMaker } from '../media/make/maker';
 import { Find } from './Find';
 import type { PrintScope } from './PrintNotebook';
 import { PageSettings } from './PageSettings';
@@ -154,6 +155,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   const [history, setHistory] = useState(false);
   const [picture, setPicture] = useState(false);
   const [sound, setSound] = useState<{ from: MediaTab; file?: File } | null>(null), fileInput = useRef<HTMLInputElement>(null);
+  const make = useMaker({ classId, into: 'page', onPick: (p) => canvas.current?.addSound(p) });
   const [link, setLink] = useState(false);
   const [define, setDefine] = useState(false);
   const [uploading, setUploading] = useState(0);
@@ -317,7 +319,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
         {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
         {history && page && meta && <Suspense fallback={null}><History classId={classId} page={page} meta={meta} me={me} onClose={() => setHistory(false)} /></Suspense>}
         {teacher && <input ref={fileInput} type="file" multiple hidden aria-label="Files for this page" onChange={(e) => { [...(e.target.files ?? [])].forEach((f) => void canvas.current?.addFile(f)); e.target.value = ''; }} />}
-        {sound && <Suspense fallback={null}><MediaDialog into="page" classId={classId} tab={sound.from} file={sound.file} onClose={() => setSound(null)} onPick={(p) => { setSound(null); canvas.current?.addSound(p); }} /></Suspense>}
+        {sound && <Suspense fallback={null}><MediaDialog into="page" classId={classId} tab={sound.from} file={sound.file} onClose={() => setSound(null)} onPick={(p) => { setSound(null); canvas.current?.addSound(p); }} onMake={teacher ? make : undefined} /></Suspense>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}
         {editor && !editor.isDestroyed && <>
           <DefinitionPop editor={editor} open={define} onClose={() => setDefine(false)} />

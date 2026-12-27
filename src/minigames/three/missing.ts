@@ -90,7 +90,7 @@ const TIED = 0.55;
 /** A small stage: a rabbit in a top hat behind a stepped table, and a cloth of stars. */
 export function magicTableWorld(stage: Stage): World {
   const { scene, kit } = stage, F = -4.6;
-  scene.background = new T.Color('#3a1b57'); scene.fog = new T.Fog('#3a1b57', 26, 60);
+  scene.background = new T.Color('#174450'); scene.fog = new T.Fog('#174450', 26, 60);
   stage.light('#fff0d8', 2.3, [-4, 9, 11], '#e9d7ff', '#7a4a8a', 1.15, 13); stage.aim(new T.Vector3(0, 0, 0), [0, 0.16, 1], 13.9);
   const red = kit.mat('#d8324a', { rough: 0.85, coat: 0, sheen: '#ffb0a8', double: true }), deepRed = kit.mat('#a81f3c', { rough: 0.9, coat: 0, sheen: '#ff9a9a', double: true }), gold = kit.toy('#ffc53d'), satin = kit.mat('#ffc53d', { rough: 0.8, coat: 0 }), set = new T.Group();
   // The stage: boards, a night backcloth, curtains drawn to the sides and a short one across the top.
@@ -106,9 +106,9 @@ export function magicTableWorld(stage: Stage): World {
   });
   function place(r: number, n: number) { return n > 2 ? { y: [1.05, -1.2, -3.4][r], z: [-1.6, 0, 1.6][r] } : { y: [0.15, -2.75][r], z: [-1.1, 1][r] }; }
   // The rabbit, its hat and its wand.
-  const pal = kit.pal({ body: '#ffffff', belly: '#fff1f4', ears: 'bunny' }), hat = group(mesh(kit.cyl(0.52, 0.52, 0.06, 40), kit.toy('#2a1840'), 0, 0, 0), mesh(turned(kit, [[0, 0.62], [0.36, 0.62], [0.39, 0.58], [0.33, 0.02], [0, 0.02]], 40), kit.toy('#2a1840')), mesh(kit.cyl(0.345, 0.338, 0.12, 40), kit.mat('#d8324a', { rough: 0.6 }), 0, 0.09, 0)); hat.position.set(0.02, 1.21, 0.08); hat.scale.setScalar(0.62); hat.rotation.set(0.1, 0, -0.12); pal.add(hat); pal.traverse((o) => { o.receiveShadow = false; });
+  const pal = kit.pal({ body: '#ffffff', belly: '#fff1f4', ears: 'bunny' }), hat = group(mesh(kit.cyl(0.52, 0.52, 0.06, 40), kit.toy('#1c2a33'), 0, 0, 0), mesh(turned(kit, [[0, 0.62], [0.36, 0.62], [0.39, 0.58], [0.33, 0.02], [0, 0.02]], 40), kit.toy('#1c2a33')), mesh(kit.cyl(0.345, 0.338, 0.12, 40), kit.mat('#d8324a', { rough: 0.6 }), 0, 0.09, 0)); hat.position.set(0.02, 1.21, 0.08); hat.scale.setScalar(0.62); hat.rotation.set(0.1, 0, -0.12); pal.add(hat); pal.traverse((o) => { o.receiveShadow = false; });
   const bow = group(...[-1, 1].map((s) => { const o = mesh(kit.cone(0.1, 0.2, 18), kit.toy('#d8324a'), s * 0.1, 0, 0); o.rotation.z = s * Math.PI / 2; return o; }), mesh(kit.ball, kit.toy('#d8324a'), 0, 0, 0, 0.05)); bow.position.set(0, 0.62, 0.42); pal.add(bow);
-  const wand = group(mesh(kit.cap(0.03, 0.6, 10), kit.toy('#2a1840')), mesh(kit.cap(0.033, 0.1, 10), kit.toy('#ffffff'), 0, 0.34, 0)); wand.position.set(0.64, 1.12, 0.12); wand.rotation.z = -0.5; pal.add(wand); pal.scale.setScalar(1.75); pal.arms('cheer'); scene.add(pal);
+  const wand = group(mesh(kit.cap(0.03, 0.6, 10), kit.toy('#1c2a33')), mesh(kit.cap(0.033, 0.1, 10), kit.toy('#ffffff'), 0, 0.34, 0)); wand.position.set(0.64, 1.12, 0.12); wand.rotation.z = -0.5; pal.add(wand); pal.scale.setScalar(1.75); pal.arms('cheer'); scene.add(pal);
   // The things: a toy board each, on two feet.
   const W = 2.6, H = 1.5, frame = kit.mat('#ffb53d', { rough: 0.45, coat: 0.6 }), lit = kit.toy('#35c26b', { glow: '#35c26b', glowBy: 0.35 }), cards = Array.from({ length: MOST }, (): Card => {
     const f = face(stage, W * 0.88, H * 0.76, '#43264a'), body = mesh(kit.box(W, H, 0.2, 0.1), frame, 0, H / 2, 0), g = group(body, mesh(kit.box(W - 0.18, H - 0.18, 0.2, 0.09), kit.mat('#fff0d4', { rough: 0.75, coat: 0.1 }), 0, H / 2, 0.03), f), mat = mesh(kit.cyl(0.62, 0.62, 0.04, 40), deepViolet, 0, 0.0, 0); f.position.set(0, H / 2, 0.14);

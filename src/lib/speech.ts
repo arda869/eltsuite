@@ -2,7 +2,7 @@ import { spoken } from '../../functions/emoji/teaching.js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 import { liveCallable } from '../ai/live/run';
-import type { Begins, Way } from '../../functions/speech/ways.js';
+import type { Way } from '../../functions/speech/ways.js';
 import type { CalmLine, MessyLine } from '../../functions/speech/messy.js';
 export const SPEECH_VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse', 'alloy', 'ballad', 'echo', 'shimmer'];
 export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string; way?: Way };
@@ -36,7 +36,9 @@ export async function transcribeRecording(samples: Float32Array, rate: number) {
   return response.data.segments;
 }
 
-type DialogueBrief = {situation:string;focus:string;level:string;turns:number;way:Way;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext};
-export const draftDialogue = liveCallable<DialogueBrief,{lines:{speaker:string;text:string;direction:string;begins?:Begins}[]}>('recordingDialogue',{timeout:240000});
+/** Who a drafted dialogue is for. */
+export type DialogueContext = { courseType: string; ageGroup: string; className?: string; lessonTitle?: string; goals?: string; needs?: string };
+type DialogueBrief = {situation:string;focus:string;level:string;turns:number;way:Way;speakers:{id:string;name:string}[];/** The people it should name, and give a voice to: those still called “Speaker A”. */name?:string[];context?:DialogueContext};
+export const draftDialogue = liveCallable<DialogueBrief,import('./makeSound').Drafted>('recordingDialogue',{timeout:240000});
 /** The same talk as a Fast and messy script. by code: AI couldn’t write one, so simple changes were made instead. */
 export const messyRewrite = async (lines: CalmLine[], keep: string[] = []) => (await httpsCallable<{ rewrite: { lines: CalmLine[]; keep: string[] } }, { lines: MessyLine[]; by: 'ai' | 'code' }>(getFunctions(app, 'us-central1'), 'recordingDialogue', { timeout: 240000 })({ rewrite: { lines, keep } })).data;

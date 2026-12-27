@@ -55,6 +55,8 @@ import './identity.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
+import { MakeHost } from './media/make/MakeHost';
+import { StartMaker } from './media/make/StartMaker';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
@@ -365,6 +367,7 @@ createRoot(document.getElementById('root')!).render(
         <PopupGuard />
         <ConnectionBanner />
         <AiActivityDock />
+        <MakeHost />
         <FilePictureViewer />
         <ProxyGate>
         <PausedGate>
@@ -447,7 +450,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/games" element={<Gone to="/minigames" says="Games aren’t part of ELT Suite any more. You can make a minigame here." />} />
           <Route path="/design" element={<Gone to="/my-files" says="Design isn’t part of ELT Suite any more. Your files are here." />} />
           <Route path="/media" element={<TeacherOnly><AppGate app="media"><AppFiles app="media" /></AppGate></TeacherOnly>} />
-          <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><StartMaker><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></StartMaker></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
           <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
