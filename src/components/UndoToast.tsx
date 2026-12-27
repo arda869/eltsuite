@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLeaving } from '../lib/leaving';
+import { rowsWillMove } from '../lib/rowMotion';
 import './undo-toast.css';
 
 // One Undo notice for the whole app: after something is deleted, say what went and offer it back.
@@ -46,6 +47,7 @@ export function UndoHost() {
   const run = async () => {
     if (!u || busy) return;
     setBusy(true);
+    if (!u.act) rowsWillMove('[data-sel], .cw-row');
     try {
       await u.undo();
       setU(null);

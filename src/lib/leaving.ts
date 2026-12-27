@@ -38,12 +38,20 @@ function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: 
 /** Call just before `el` is taken away among other things that will close up behind it: it fades where it stood. */
 export function leaveHere(el: HTMLElement | null, host = el?.parentElement) {
   if (!el || !host) return;
-  const at = el.getBoundingClientRect(), scrolled: At = new Map();
+  const scrolled: At = new Map();
   for (const a of [el, ...el.querySelectorAll('*')]) if (a.scrollTop || a.scrollLeft) scrolled.set(a, [a.scrollTop, a.scrollLeft]);
+  leaveFrom(el, el.getBoundingClientRect(), host, scrolled);
+}
+/** The same for one already gone, from the place it had. */
+export function leaveFrom(el: HTMLElement, at: DOMRect, host: Element, scrolled: At = new Map()) {
   const picture = pictureOf(el, scrolled);
   if (!picture) return;
-  Object.assign(picture.copy.style, { position: 'fixed', inset: 'auto', left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px', margin: '0' });
+  const { style } = picture.copy;
+  Object.assign(style, { position: 'fixed', inset: 'auto', left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px', margin: '0', boxSizing: 'border-box' });
   put(picture, host);
+  // Inside something that has moved, “fixed” counts from there.
+  const is = picture.copy.getBoundingClientRect();
+  if (Math.abs(is.left - at.left) + Math.abs(is.top - at.top) > 1) Object.assign(style, { left: 2 * at.left - is.left + 'px', top: 2 * at.top - is.top + 'px' });
 }
 function put({ copy, settle }: { copy: HTMLElement; settle: () => void }, host: Element) {
   host.append(copy);

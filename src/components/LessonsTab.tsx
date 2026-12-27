@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
@@ -42,6 +43,8 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 
 type RowData = { edits: boolean; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+// What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
+const LIST = '.cw-row, .cw-topic-head';
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
 // A choice in a ⋯ that opens a second list in the same place.
@@ -67,10 +70,12 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const move = (d: number) => {
     const other = list[at + d];
     if (!other) return;
+    rowsWillMove(LIST);
     void Promise.all([updateItem(c.id, item.id, { order: other.order }), updateItem(c.id, other.id, { order: item.order === other.order ? item.order + d : item.order })]).catch(() => failed('move it'));
   };
   const toTopic = (id: string | null) => {
     const there = items.filter((i) => (i.topicId ?? null) === id);
+    rowsWillMove(LIST);
     save({ topicId: id, order: there.length ? Math.max(...there.map((i) => i.order)) + 1 : 0 }, 'move it');
   };
   // A copy is never an exam: an old exam's copy is self-practice.
@@ -89,7 +94,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     }
   };
   const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards goes too.' : 'Its tasks and your learners’ answers to it go too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
-    .then((ok) => { if (ok) void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
+    .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [
@@ -211,7 +216,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const folded = (t: Topic) => folds.isFolded(t.id, allTaught(byTopic(t.id)) > 0);
   const moveTopic = (t: Topic, d: number) => {
     const other = sortedTopics[sortedTopics.findIndex((x) => x.id === t.id) + d];
-    if (other) void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
+    if (other) rowsWillMove(LIST), void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
   };
   // Learners' answers and who is here now, for each row and the line that says what waits.
   const { user } = useAuth();
@@ -241,6 +246,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const added = (id: string, topicId: string | null, opens: boolean) => {
     setAdding(null);
     if (opens) return navigate(`/class/${c.id}/lesson/${id}`);
+    rowsWillMove(LIST);
     if (topicId) folds.set(topicId, false);
     // Once it is in the list, bring it into view.
     window.setTimeout(() => document.getElementById('item-' + id)?.scrollIntoView({ block: 'nearest' }), 400);
@@ -283,7 +289,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             const list = byTopic(t.id), shut = folded(t);
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
-                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => folds.set(t.id, !shut)} menu={teaches ? topicMenu(t, list) : undefined} />
+                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
                 {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );

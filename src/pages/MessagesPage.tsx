@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { useLeaving } from '../lib/leaving';
 import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
@@ -780,6 +781,7 @@ export async function renameTheGroup(c: Chat) {
 }
 export async function leaveTheGroup(c: Chat, me: string) {
   if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. ${leavingMeans(c, me)}`, { ok: 'Leave the group' }))) return false;
+  rowsWillMove('.pp-row');
   await leaveGroup(c, me);
   return true;
 }

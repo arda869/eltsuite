@@ -1,0 +1,50 @@
+import { E, T, lessMotion } from './motion';
+import { leaveFrom } from './leaving';
+
+// When someone deletes, moves, renames or adds something in a list, the rows left slide to their new places
+// and what is new fades in. Nothing waits for it: the list is already as it will be, and the next press or key
+// puts every row there at once. Only that person's own change moves: a list that loads, loads again, is
+// filtered or hears from someone else is simply there.
+
+const WAIT = 1500; // the longest a change takes to reach the list
+const MOST = 60; // rows moved at once; no screen shows more
+let stop = () => {};
+if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'wheel'] as const) window.addEventListener(type, () => stop(), { capture: true, passive: true });
+
+/** Call just before the change. `rows` finds the rows of the list. */
+export function rowsWillMove(rows: string) {
+  if (typeof document === 'undefined') return;
+  stop();
+  const all = () => [...document.querySelectorAll<HTMLElement>(rows)].filter((r) => !r.closest('[data-leaving]'));
+  const before = all();
+  const root = before[0]?.closest<HTMLElement>('main, .pp-list') ?? before[0]?.parentElement;
+  if (!root || lessMotion()) return;
+  const home = root.getBoundingClientRect(), was = new Map(before.map((r) => [r, { at: r.getBoundingClientRect(), host: r.parentElement }]));
+  const seen = (top: number, bottom: number) => bottom > 0 && top < window.innerHeight;
+  const moving: Animation[] = [];
+  const watch = new MutationObserver(() => {
+    const now = all();
+    if (now.length === before.length && now.every((r, i) => r === before[i])) return;
+    stop();
+    // Another list altogether: a folder opened, or another part of the app.
+    if (!now.some((r) => was.has(r)) && now.length) return;
+    const { left, top } = root.getBoundingClientRect(), dx = left - home.left, dy = top - home.top;
+    const places = now.map((r) => r.getBoundingClientRect());
+    let n = 0;
+    now.forEach((r, i) => {
+      if (n >= MOST) return;
+      const to = places[i], from = was.get(r)?.at;
+      if (!from) { if (seen(to.top, to.bottom)) n++, moving.push(r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.show, easing: E.out })); return; }
+      const x = from.left + dx - to.left, y = from.top + dy - to.top;
+      if (Math.abs(x) + Math.abs(y) < 1 || !(seen(to.top, to.bottom) || seen(from.top + dy, from.bottom + dy))) return;
+      n++;
+      moving.push(r.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move }));
+    });
+    let gone = 0;
+    for (const [r, { at, host }] of was) if (!r.isConnected && host?.isConnected && seen(at.top, at.bottom) && gone++ < 12) leaveFrom(r, at, host);
+    stop = () => { moving.forEach((a) => a.cancel()); stop = () => {}; };
+  });
+  watch.observe(root, { childList: true, subtree: true });
+  const late = window.setTimeout(() => stop(), WAIT);
+  stop = () => { watch.disconnect(); window.clearTimeout(late); stop = () => {}; };
+}
