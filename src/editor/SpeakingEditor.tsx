@@ -13,6 +13,7 @@ import { SavedFiles } from '../tools/SavedFiles';
 import { AREAS, talkOf } from '../tools/model';
 import { talkFocus, talkNode } from '../tools/nodes';
 import { PFold, PHint, PRich, PRow, PRows, PSelect } from './ElementPanel';
+import { useJustAdded } from './AtRest';
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList, withRichWords } from './richWords';
 
@@ -20,19 +21,22 @@ const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const inClass = (classId?: string) => !!classId && !classId.includes(':');
 
 /** A new AI conversation starts from what is around it: the task's words, the class's level and the lesson's own
- * focus for feedback. A teacher's change ends that (contextSeeded). It works on the item that is chosen. */
-export function useSpeakingStart({ node, selected, updateAttributes }: NodeViewProps) {
+ * focus for feedback. A teacher's change ends that (contextSeeded). It works on the item that is chosen; the level also
+ * on one just added, whose settings are open before it is chosen. */
+export function useSpeakingStart(p: NodeViewProps) {
+  const { node, selected, updateAttributes } = p, added = useJustAdded(p, !!node.attrs.contextSeeded);
   const { classId, lessonId, taskContext, taskTitle } = useEditorClass(), a = node.attrs as SpeakingConfig;
   const on = selected && inClass(classId), shared = useRef<string | null>(null);
   const now = useRef(node.attrs); now.current = node.attrs;
+  const levelOn = (selected || added) && inClass(classId);
   useEffect(() => {
-    if (!on) return;
+    if (!levelOn) return;
     return onSnapshot(doc(db, 'classes', classId!), (s) => {
       const level = s.data()?.level, at = now.current as SpeakingConfig;
       if (at.contextSeeded && LEVELS.includes(level) && !at.lessonId) updateAttributes({ level, lessonId: lessonId || '' });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, classId, lessonId]);
+  }, [levelOn, classId, lessonId]);
   useEffect(() => {
     if (!on || !lessonId) return;
     return onSnapshot(doc(db, 'classes', classId!, 'items', lessonId), (s) => {

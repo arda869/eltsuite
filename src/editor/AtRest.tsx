@@ -87,7 +87,7 @@ function screenView() {
 // A part added while the teacher is working (not one that was there when the editor opened) stays
 // open until they click or type somewhere else, so it doesn't fold away as soon as it appears.
 const firstSeen = new WeakMap<object, number>();
-function useJustAdded(p: NodeViewProps, on: boolean) {
+export function useJustAdded(p: NodeViewProps, on: boolean) {
   const [added] = useState(() => {
     const now = Date.now();
     const seen = firstSeen.get(p.editor) ?? (firstSeen.set(p.editor, now), now);
