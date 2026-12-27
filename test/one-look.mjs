@@ -1,4 +1,5 @@
-// The same thing looks the same in every app: main buttons, “you are here” and “Which class?”. Journeys of test/smoke.mjs.
+// The same thing looks the same in every app: main buttons, “you are here”, “Which class?” and the settings on the
+// right of Writing feedback, Pronunciation and AI conversation. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
@@ -40,7 +41,35 @@ async function whichClass({ p, demo }, BASE, axe) {
   await options.filter({ hasText: 'Marta' }).click(); await p.getByRole('button', { name: 'For Marta. Change class' }).waitFor();
 }
 
+async function settingsOnTheRight({ p }, BASE, axe) {
+  for (const [at, label, fields, modes] of [
+    ['/writing-feedback', 'task settings', ['Name', 'What learners read', 'At least how many words'], ['They write', 'They get back']],
+    ['/pronunciation', 'practice settings', ['Name', 'Learners’ first language', 'Level', 'What learners record', 'Then they talk about'], ['They practise', 'They get back']],
+    ['/ai-conversation', 'conversation settings', ['Name', 'The situation', 'The learner is', 'The AI partner is', 'Level', 'How long'], ['They talk', 'They get back']],
+  ]) {
+    await p.setViewportSize({ width: 1300, height: 900 });
+    await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
+    const pane = p.getByRole('complementary', { name: label[0].toUpperCase() + label.slice(1) }), see = p.getByRole('region', { name: 'As a learner' }); await pane.waitFor();
+    for (const f of fields) await pane.getByText(f, { exact: true }).first().waitFor();
+    const kinds = pane.getByRole('radiogroup', { name: 'What learners get back' }).getByRole('radio'); assert.ok(await kinds.count() >= 3, `${at}: what learners get back`);
+    const card = see.locator('.xt-task, .speak-card, .sy').first(); await card.waitFor();
+    const [a, b] = [await card.boundingBox(), await pane.boundingBox()];
+    assert.ok(a.width >= 600 && a.width <= 864, `${at}: the learner’s view is ${a.width} px wide`); assert.ok(b.x >= a.x + a.width && b.x + b.width <= 1301, `${at}: the settings are on the right`);
+    await axe(p, `Settings on the right: ${at}`); await pic(p, 'pane' + at.replace('/', '-'));
+    // Choosing what they get back shows it, and the switch goes back.
+    await kinds.nth(0).click(); await see.getByRole('radio', { name: modes[1], checked: true }).waitFor(); await see.getByRole('radio', { name: modes[0] }).click(); await see.getByRole('radio', { name: modes[0], checked: true }).waitFor();
+    // The same fold as a lesson’s, remembered for this app.
+    await p.getByRole('button', { name: `Hide the ${label}` }).click(); await pane.waitFor({ state: 'hidden' }); await p.reload(); await p.getByRole('button', { name: `Show the ${label}` }).waitFor(); assert.ok(!await pane.isVisible(), `${at}: folded, and still folded after a reload`);
+    await p.getByRole('button', { name: `Show the ${label}` }).click(); await pane.waitFor();
+    // A phone: one under the other, nothing wider than the screen.
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${at} is wider than a phone`);
+    const form = p.locator('.xt-form'), [f, s] = [await form.boundingBox(), await see.boundingBox()]; assert.ok(s.y >= f.y + f.height - 1, `${at}: on a phone the learner’s view is under the form`); await axe(p, `On a phone: ${at}`); await pic(p, 'phone' + at.replace('/', '-'));
+  }
+}
+
 export const oneLookJourneys = {
   'One look: main buttons are 36 px high with 10 px corners, and where you are is a pale tint, in every app': buttonsAndPlaces,
   'Which class is asked one way: the class’s cover, name, level and learners, in windows and drop-downs': whichClass,
+  'Writing feedback, Pronunciation and AI conversation: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
 };

@@ -19,7 +19,7 @@ import { figureNode, writingNode } from './nodes';
 import type { HalfProps } from './TalkFile';
 import { NameField } from './TalkFile';
 import { SavedFigures } from './SavedFiles';
-import { TwoHalves } from './TwoHalves';
+import { ToolPage } from './ToolPage';
 
 // A writing task: what learners read, how much they write, and what they get back.
 
@@ -55,7 +55,7 @@ export default function WriteFile({ d, title, tool, canEdit, onChange, onTitle, 
   const anns = one ? one.good.map((q) => note(eg.text, q, '✓')) : f.kind === 'mark' ? [...slips, note(eg.text, best, '✓')] : [note(eg.text, good, '✓'), note(eg.text, best, '✓'), ...slips];
   return (
     <>
-      <TwoHalves title="The task" form={form} modes={['They write', 'They get back']} back={back} setBack={setBack}>
+      <ToolPage app="write" label="Task settings" title="The task" form={form} modes={['They write', 'They get back']} back={back} setBack={setBack}>
         <article className="xt-task"><h3>{title}</h3>
           {back ? <><TaskRenderer content={read} responses={{}} disabled classId={space} />
             <div className="gfb"><p className="xt-eg">An example, not a real learner’s text.</p>
@@ -66,7 +66,7 @@ export default function WriteFile({ d, title, tool, canEdit, onChange, onTitle, 
             </div></>
             : <LocalActivityMode.Provider value={true}><TaskRenderer content={writing} responses={{ w: answer }} onChange={(_, v) => setAnswer(String(v ?? ''))} classId={space} /></LocalActivityMode.Provider>}
         </article>
-      </TwoHalves>
+      </ToolPage>
       {picking && <PictureDialog classId={space} onClose={() => setPicking(false)} pick={{ title: 'A picture for this task', options: null, task: true, onPick: (src, about) => { set({ picture: src, pictureAlt: about.alt, pictureCredit: about.credit }); setPicking(false); } }} />}
       {drawing && w.figure?.kind === 'chart' && <ChartEditor figure={w.figure} onSave={(figure) => set({ figure })} onClose={() => setDrawing(false)} />}
       {drawing && w.figure?.kind === 'map' && <MapEditor figure={w.figure} onSave={(figure) => set({ figure })} onClose={() => setDrawing(false)} />}
