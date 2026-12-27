@@ -9,7 +9,7 @@ import './file-jobs.css';
 const SAYS: Record<Job['state'], (j: Job) => string> = {
   waiting: () => 'Waiting',
   going: (j) => j.says ?? (j.part ? `${Math.round(j.part * 100)}%` : j.way === 'up' ? 'Uploading…' : j.way === 'copy' ? 'Making a copy…' : 'Getting it ready…'),
-  done: (j) => ({ up: 'Added', down: 'Downloaded', copy: 'Copy made' })[j.way],
+  done: (j) => (j.way === 'copy' && j.says) || ({ up: 'Added', down: 'Downloaded', copy: 'Copy made' })[j.way],
   failed: (j) => j.why ?? '',
   stopped: () => 'Cancelled',
 };

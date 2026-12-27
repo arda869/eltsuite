@@ -1,3 +1,4 @@
+import { atOnce } from './atOnce';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { densityOf } from './density';
 import type { Density } from './worksheet';
@@ -5,27 +6,23 @@ import {ownClassIds} from './clip';
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNoteDoc, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
+import { activityContentRef, allOrNone, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNoteDoc, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
 import { ownDocuments } from './ownDocuments';
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
 export async function gatherLesson(classId: string, itemId: string): Promise<{ title: string; tasks: ExportTask[]; density: Density }> {
   const file = fileLessonOf(classId);
-  const item = await getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId, 'items', itemId));
-  const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
-  const tasks: ExportTask[] = [];
-  for (const d of snap.docs) {
+  const [item, snap] = await Promise.all([getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId, 'items', itemId)), getDocs(query(tasksCol(classId, itemId), orderBy('order')))]);
+  const tasks = await atOnce(snap.docs, async (d): Promise<ExportTask> => {
     const t = { id: d.id, ...(d.data() as Omit<Task, 'id'>) };
-    const [key, { text: notes, doc: notesDoc }] = await Promise.all([loadKey(classId, itemId, t.id), loadNoteDoc(classId, itemId, t.id).catch(() => ({ text: '', doc: null }))]);
-    const body = t.restricted
-      ? (await getDoc(doc(d.ref, 'private', 'body'))).data()?.content
-      : t.content;
+    const [key, { text: notes, doc: notesDoc }, kept] = await Promise.all([loadKey(classId, itemId, t.id), loadNoteDoc(classId, itemId, t.id).catch(() => ({ text: '', doc: null })), t.restricted ? getDoc(doc(d.ref, 'private', 'body')) : null]);
+    const body = t.restricted ? kept?.data()?.content : t.content;
     if (t.restricted && !body) throw new Error('The saved activity content could not be loaded.');
     const content=mergeKey(body ?? {type:'doc'},key);
     if(hasUnresolvedActivities(content)) throw new Error('The saved activity cards could not be loaded. Reopen the lesson and try again.');
-    tasks.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content });
-  }
+    return { id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content };
+  });
   return { title: (item.data()?.title as string) ?? 'Lesson', tasks, density: densityOf(item.data()) };
 }
 
@@ -36,8 +33,7 @@ export async function lessonText(classId: string, itemId: string, withNotes: boo
 
 export async function classText(classId: string, className: string, withNotes: boolean) {
   const items = await getDocs(collection(db, 'classes', classId, 'items'));
-  const parts: string[] = [];
-  for (const it of items.docs.sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0))) parts.push((await lessonText(classId, it.id, withNotes)).text);
+  const parts = await atOnce(items.docs.sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0)), async (it) => (await lessonText(classId, it.id, withNotes)).text, 4);
   return `<!-- ${className} -->\n\n` + parts.join('\n\n');
 }
 
@@ -55,10 +51,12 @@ export async function createLessonFromImport(classId: string, topicId: string | 
   const items = await getDocs(collection(db, 'classes', classId, 'items'));
   const order = items.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const itemRef = doc(collection(db, 'classes', classId, 'items'));
+  const own = await withOwnDocuments(tasks);
+  // The lesson itself is written last: until every task is in, it isn't in the class at all.
+  const ids = await appendTasksFromImport(classId, itemRef.id, own, 0);
   const b0 = writeBatch(db);
   b0.set(itemRef, { topicId, type: 'lesson', title: title || 'Imported lesson', order, hidden: true, locked: false, taskCount: visibleTaskCount(tasks), createdAt: serverTimestamp() });
-  await b0.commit();
-  await appendTasksFromImport(classId, itemRef.id, await withOwnDocuments(tasks), 0);
+  await allOrNone(classId, itemRef.id, ids, () => b0.commit());
   return itemRef.id;
 }
 
@@ -74,8 +72,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
   const refs = tasks.map(() => doc(tasksCol(classId, itemId)));
   const grouped = new Map<string, number[]>();
   tasks.forEach((task, index) => { if (task.family) grouped.set(task.family, [...(grouped.get(task.family) ?? []), index]); });
-  let i = startOrder;
-  for (const [index, t] of tasks.entries()) {
+  await allOrNone(classId, itemId, refs.map((r) => r.id), () => atOnce(tasks, async (t, index) => {
     const ref = refs[index];
     const family = t.family ? grouped.get(t.family) ?? [] : [];
     const mainIndex = family[0];
@@ -90,7 +87,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       ...(t.instrDoc ? { instrDoc: t.instrDoc } : {}),
       ...(t.print ? { print: t.print } : {}),
       content: isOtherVersion && !file ? null : content,
-      order: i++,
+      order: startOrder + index,
       hidden: !!t.hidden,
       locked: !!t.locked,
       ...(isVersion ? { family: refs[mainIndex].id, variant: t.variant || String.fromCharCode(65 + family.indexOf(index)) } : {}),
@@ -110,7 +107,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
     }
     if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, ...(t.notesDoc ? { doc: t.notesDoc } : {}), updatedAt: serverTimestamp() });
     await b.commit();
-  }
+  }));
   return refs.map(ref => ref.id);
 }
 

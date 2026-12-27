@@ -1,3 +1,4 @@
+import { atOnce, ifLetIn } from './atOnce';
 import { copySoundStems, pieceIds, loadTeacherManifestStrict, setManifestScript } from './archive';
 import { addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { get, ref, set } from 'firebase/database';
@@ -55,22 +56,22 @@ export async function carryMedia(fromClass: string, toClass: string, values: unk
   if (fromClass === toClass) return map;
   const ids = new Set<string>();
   values.forEach((v) => mediaIds(v, ids));
-  for (const id of ids) {
-    const m = await getDoc(mediaDoc(fromClass, id)).catch(() => null);
-    if (!m?.exists()) continue;
+  await atOnce([...ids], async (id) => {
+    const m = await ifLetIn(getDoc(mediaDoc(fromClass, id)));
+    if (!m?.exists()) return;
     const d = (await loadTeacherManifestStrict(fromClass,id)) ?? m.data();
     const r = doc(mediaCol(toClass));
     const into = pieceIds(r.id, d);
-    if (d.kind === 'audio' || d.kind === 'pdf') for (const [k, piece] of pieceIds(id, d).entries()) {
-      const p = await getDoc(mediaDoc(fromClass, piece)).catch(() => null);
+    if (d.kind === 'audio' || d.kind === 'pdf') await atOnce(pieceIds(id, d), async (piece, k) => {
+      const p = await ifLetIn(getDoc(mediaDoc(fromClass, piece)));
       if (p?.exists()) await setDoc(mediaDoc(toClass, into[k]), p.data());
-    }
+    }, 4);
     const stems=d.stems?await copySoundStems({classId:fromClass,stems:d.stems},toClass):undefined;
     const {script,...publicManifest}=d;
     await setDoc(r, {...publicManifest,...(stems?{stems}:{})});
     if(Array.isArray(script))await setManifestScript(toClass,r.id,script);
     map[id] = r.id;
-  }
+  });
   return map;
 }
 

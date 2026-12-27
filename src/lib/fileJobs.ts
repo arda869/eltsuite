@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { NotCopied } from './atOnce';
 import { CantDownload, Stopped } from './uploadPlan';
 
 // Files on their way in (uploads) and out (downloads), and copies being made, for the panel at the bottom right
@@ -64,19 +65,21 @@ export function download(name: string, run: (at: (part?: number, says?: string) 
   return go(id);
 }
 
+/** A lesson or task that couldn't be copied: nothing of it is left where it was going. */
+export const NOT_COPIED = 'We couldn’t copy it, so there is no copy yet. The original hasn’t changed. Check your connection and try again.';
 /** One copy with its place in the panel. It says which file was made, or null when it couldn't be (the panel says so, with
  *  Try again, which does what `then` does once it works). */
-export function copying(name: string, run: () => Promise<string>, then: (id: string, job: number) => void) {
+export function copying(name: string, run: (at: (part: number) => void) => Promise<string>, then: (id: string, job: number) => void, whyNot = 'We couldn’t make the copy. The file itself is as it was. Check your connection and your space, then try again.') {
   const go = async (id: number): Promise<string | null> => {
-    setJob(id, { state: 'going', why: undefined, again: undefined });
+    setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined });
     try {
-      const made = await run();
+      const made = await run((part) => setJob(id, { part }));
       setJob(id, { state: 'done', part: 1 });
       then(made, id);
       return made;
     } catch (e) {
       console.error('A copy was not made', e);
-      setJob(id, { state: 'failed', why: 'We couldn’t make the copy. The file itself is as it was. Check your connection and your space, then try again.', again: () => void go(id) });
+      setJob(id, { state: 'failed', why: e instanceof NotCopied ? e.message : whyNot, again: () => void go(id) });
       return null;
     }
   };
