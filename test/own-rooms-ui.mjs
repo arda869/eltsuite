@@ -26,6 +26,8 @@ const till = async (p, what, f, ms = 60000) => { const end = Date.now() + ms; le
 // What has come from each person so far: packets of sound, pictures and their height.
 const heard = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), out = {}; const by = {}; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') for (const r of (await pc.getStats()).values()) if (r.type === 'inbound-rtp') by[r.trackIdentifier] = r; for (const t of engineState().tiles) if (!t.local) out[t.name] = { sound: by[t.audioTrack?.id]?.packetsReceived ?? 0, pictures: by[t.videoTrack?.id]?.framesDecoded ?? 0, height: by[t.videoTrack?.id]?.frameHeight ?? 0, shown: by[t.screenTrack?.id]?.framesDecoded ?? 0 }; return out; });
 const flows = async (p, names, k = 'sound', ms = 60000) => { const end = Date.now() + ms; let a = await heard(p), b; while (Date.now() < end) { await wait(900); b = await heard(p); if (names.every((n) => (b[n]?.[k] ?? 0) > (a[n]?.[k] ?? 0))) return b; a = b; } assert.fail(`No ${k} from everyone: ${JSON.stringify(b)}`); };
+// The sizes a page makes of its camera: which are switched on, and what the browser says holds each back.
+const sizesOf = async () => { const l = []; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') { const all = [...(await pc.getStats()).values()]; for (const t of pc.getTransceivers()) if (t.sender.track?.kind === 'video') for (const e of t.sender.getParameters().encodings) { const r = all.find((x) => x.type === 'outbound-rtp' && x.rid === e.rid && x.mid === t.mid); l.push({ rid: e.rid, active: e.active, lines: r?.frameHeight, fps: r?.framesPerSecond, target: r?.targetBitrate, reason: r?.qualityLimitationReason, seconds: r?.qualityLimitationDurations }); } } return l; }, made = (l) => l.filter((e) => e.active).map((e) => e.rid);
 const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
 const on = (p, f, arg) => p.evaluate(async ([f, arg]) => { const e = await import('/src/lib/callEngine.ts'), c = await import('/src/lib/calls.ts'), o = await import('/src/lib/ownCall.ts'); return new Function('e', 'c', 'o', 'arg', `return (${f})(e, c, o, arg)`)(e, c, o, arg); }, [f.toString(), arg]);
 
@@ -155,7 +157,16 @@ try {
     for (let i = 0; i < 2; i++) { await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia']); }
     await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await wait(2500);
     // Only the small size is made, because nobody has asked for a larger one.
-    const made = await x.l.Mia.evaluate(async () => { const l = []; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') for (const t of pc.getTransceivers()) if (t.sender.track?.kind === 'video') l.push(...t.sender.getParameters().encodings.filter((e) => e.active).map((e) => e.rid)); return l; }); assert.deepEqual(made, ['q']);
+    assert.deepEqual(made(await x.l.Mia.evaluate(sizesOf)), ['q']);
+    // The teacher makes Mia larger, and draws her large: that size is switched on at Mia's, asked for, and is what comes.
+    await x.p.locator('.rm-tile', { hasText: 'Mia' }).last().hover(); await x.p.getByRole('button', { name: 'Make Mia larger' }).click();
+    const tall = (h) => x.p.evaluate((h) => { for (const t of document.querySelectorAll('.rm-tile.large')) Object.assign(t.style, { height: h, maxHeight: h, aspectRatio: h ? 'auto' : '' }); }, h);
+    await tall('520px'); const by = Date.now() + 40000; while (Date.now() < by && (await heard(x.p)).Mia.height <= 360) await wait(500);
+    const now = await x.l.Mia.evaluate(sizesOf), f = now.find((e) => e.rid === 'f'); assert.deepEqual(made(now), ['q', 'h', 'f'], 'Mia sends the large size now');
+    assert.ok(sfu.asked.some((a) => (a.tracks ?? []).some((t) => t.simulcast?.preferredRid === 'f')), 'and it was asked for');
+    const high = (await heard(x.p)).Mia.height; assert.ok(high === 720 || ((f.reason !== 'none' || f.seconds.cpu + f.seconds.bandwidth + f.seconds.other > 0) && high >= 360 && Math.abs(high - f.lines) <= 2), `${high} lines come, and Mia’s browser sends ${JSON.stringify(f)}`);
+    await tall(''); await x.p.getByRole('button', { name: 'Make Mia smaller' }).click(); for (let i = 0; i < 40 && made(await x.l.Mia.evaluate(sizesOf)).length > 1; i++) await wait(500);
+    assert.deepEqual(made(await x.l.Mia.evaluate(sizesOf)), ['q'], 'Only the small one again');
     await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); });
     await on(x.l.Mia, (e) => e.setMic(false)); await wait(15000); // nobody sends a sound or a picture, and nothing is wrong
     await on(x.l.Mia, (e) => e.setMic(true)); await flows(x.p, ['Mia'], 'sound', 5000);
@@ -166,7 +177,7 @@ try {
   });
   await part('one learner’s network is cut, and the others go on: the words of today, and back by itself', async () => {
     const x = await classCall(['Mia', 'Leo'], { strict: ['Mia'] }); await everyone(x, 3); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']);
-    net.cut = true; await till(x.l.Mia, 'Mia is told', (s) => s.lost, 25000); await x.l.Mia.getByText('Your connection has gone. Wait here…').waitFor(); await shot(x.l.Mia, 'small class lost');
+    net.cut = true; await till(x.l.Mia, 'Mia is told', (s) => s.lost, 25000); await x.l.Mia.getByText('You’ve lost your connection. Wait here…').waitFor(); await shot(x.l.Mia, 'small class lost');
     await flows(x.p, ['Leo']); assert.equal((await state(x.p)).lost, false); assert.equal((await state(x.l.Leo)).lost, false);
     await wait(12000); net.cut = false; await till(x.l.Mia, 'Mia is back', (s) => !s.lost, 50000); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']); await flows(x.l.Leo, ['Mia']);
     assert.equal((await state(x.p)).tiles.length, 3);
