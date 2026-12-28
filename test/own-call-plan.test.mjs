@@ -91,3 +91,15 @@ test('silence is asked for on our microphone’s line only', () => {
   assert.equal(out, 'v=0\r\n' + line('0').replace('useinbandfec=1', 'useinbandfec=1;usedtx=1') + line('3')); assert.equal(P.quietWhenSilent(out, '0'), out);
   assert.match(P.quietWhenSilent('v=0\r\n' + line('0').replace(/a=fmtp:111.*\r\n/, ''), '0'), /opus\/48000\/2\r\na=fmtp:111 usedtx=1\r\n/);
 });
+test('a connection of a class call: silence is not a fault, and a dead one is noticed', () => {
+  // Every two seconds the call looks at each connection, as ownRoom.ts does. `says(second)`: what the browser counts then.
+  const watch = (says, { from = 0, step = 2, seconds = 60 } = {}) => { let was = { answers: 0, bytes: 0 }, looks = 0, moved = from; for (let t = from + step; t <= seconds; t += step) { const now = says(t); if (P.signOfLife(was, now)) { looks = 0; moved = t; } else looks++; was = now; if (P.isDead({ up: true, ever: true, quietFor: (t - moved) * 1000, quietLooks: looks, downFor: 0 })) return t; } return null; };
+  assert.equal(watch((t) => ({ answers: Math.floor(t / 4), bytes: 500 })), null); // microphones silent, cameras off: only the checks are answered
+  assert.equal(watch((t) => ({ answers: 40 - Math.floor(t / 4), bytes: 500 })), null); // an old way through is forgotten, and the count goes down
+  assert.equal(watch((t) => ({ answers: 3, bytes: t * 100 })), null);
+  const at = watch((t) => ({ answers: Math.min(5, Math.floor(t / 4)), bytes: 500 })); assert.ok(at > 20 && at <= 32, `cut after 20 s, noticed at ${at}`);
+  // A page that couldn't look for a long time hasn't seen that nothing came; it finds out if that goes on.
+  const busy = { up: true, ever: true, downFor: 0 }; assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 1 }), false); assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 4 }), true);
+  // The browser itself says it is down.
+  const down = { up: false, quietFor: 0, quietLooks: 2 }; assert.equal(P.isDead({ ...down, quietLooks: 1, ever: true, downFor: 9000 }), false); assert.deepEqual([3000, 5000].map((downFor) => P.isDead({ ...down, ever: true, downFor })), [false, true]); assert.deepEqual([5000, 13000].map((downFor) => P.isDead({ ...down, ever: false, downFor })), [false, true]);
+});
