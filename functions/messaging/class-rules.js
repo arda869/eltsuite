@@ -38,6 +38,19 @@ export function discussionRules(c, org) {
   return { on: d.on !== false && org?.discussions?.on !== false, starts: d.learnersStart !== false, approval: d.approval === true, replies: d.replies !== false, no: POST_KINDS.filter((k) => d.no?.includes?.(k)), hours: [d.hours].filter(isHours) };
 }
 
+// ---- How a new class starts. Its teacher says how old the learners are, and can change every setting afterwards.
+export const AGES = ['under13', 'teens', 'adults'];
+const STARTS = {
+  under13: { messaging: { mode: 'teacher', chat: true, write: 'teachers', lesson: 'teachers', calls: 'teachers', no: ['pictures', 'gifs', 'voice', 'questions', 'files'] }, discussion: { on: true, learnersStart: false, replies: true, no: ['pictures'] } },
+  teens: { messaging: { mode: 'groups', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },
+  adults: { messaging: { mode: 'free', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },
+};
+/** The settings a class for these ages starts with, never more than its organisation allows. */
+export function startFor(ages, org) {
+  const { messaging: m, discussion } = STARTS[ages], r = messageRules({ messaging: m }, org);
+  return { messaging: { ...m, mode: r.who, calls: least(CALLS, m.calls, org?.messages?.calls), no: r.no, learnerElements: !r.no.includes('questions') }, discussion };
+}
+
 // ---- Times. A class's times are in the time zone of whoever chose them. The clock goes with them: for each year, how
 // many minutes ahead of UTC that place is, and when that changes. So the rules, our server and every page agree.
 const MIN = 60_000, DAY = 1440;

@@ -1,3 +1,4 @@
+import './pane-tabs.css';
 import { WinCloseIcon } from './Window';
 import type { ReactNode } from 'react';
 import './rooms/rooms.css';

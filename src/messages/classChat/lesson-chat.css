@@ -13,4 +13,16 @@
 .live-panel[data-tab='chat'] { display: flex; flex-direction: column; }
 .live-panel[data-tab='chat'] > :not(.rm-tabs, .lp-video, .lc-chat, .lp-popout-control) { display: none !important; }
 .live-panel[data-tab='chat'] > .lc-chat, .rm-body > .lc-chat { flex: 1 1 320px; min-height: 280px; }
-.rm-tablist .lc-n { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; border-radius: 99px; background: var(--track); font: 600 10.5px/1 var(--sans); color: var(--muted); }
+/* While the chat is open the pictures are smaller, so the messages have the room. */
+.rm-pane[data-tab='chat'] .cv-body { max-height: 128px; }
+.rm-pane[data-tab='chat'] .cv-body :is(.rm-grid, .rm-grid.few) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.rm-pane[data-tab='chat'] .cv-body .rm-name { font-size: 12px; }
+.rm-pane[data-tab='chat'] .cv-body .rm-off { place-items: start center; padding-top: 5px; }
+.rm-pane[data-tab='chat'] .cv-body .rm-off > * { scale: 0.8; transform-origin: top; }
+/* Beside a lesson there is little room: messages sit closer than in Messages. */
+.lc-chat.lc-chat .chat-body { padding: 8px 12px; }
+.lc-chat.lc-chat .bub { max-width: 94%; }
+.lc-chat.lc-chat .bub .bub-box { padding: 7px 12px; }
+.lc-chat.lc-chat .chat-compose { padding: 4px 8px 8px; }
+.lc-chat .lc-top { padding: 6px 0; }
+@media (max-height: 760px) { .rm-pane[data-tab='chat'] .cv-body { max-height: 66px; } }

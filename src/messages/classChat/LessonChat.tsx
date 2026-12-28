@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../../lib/auth';
 import { db } from '../../lib/firebase';
@@ -19,6 +19,7 @@ import { Select } from '../../components/Select';
 import { WinCloseIcon } from '../../components/Window';
 import { besideLesson } from './beside';
 import { useClassChats } from './useClassChats';
+import '../../pages/people/people.css';
 import './lesson-chat.css';
 
 // The class chat beside an online lesson: a tab in the teacher's pane, a pane for learners on a computer and a sheet on
@@ -47,7 +48,7 @@ function useLessonChatNow(classId: string, live: LiveState | null | undefined, h
 
 function Inside({ chat, top }: { chat?: Chat; top: ReactNode }) {
   const dir = useDirectory();
-  return <div className="lc-chat pp-mini pp dock-chat">{chat && dir ? <ChatView key={chat.id} c={chat} me={dir.me} dir={dir} teacher={dir.me.role === 'teacher'} onBack={() => {}} lesson={{ top }} /> : <>{top}<Loader label="Opening the chat" /></>}</div>;
+  return <div className={'lc-chat pp-mini pp dock-chat' + (dir?.me.role === 'learner' ? ' is-learner' : '')}>{chat && dir ? <ChatView key={chat.id} c={chat} me={dir.me} dir={dir} teacher={dir.me.role === 'teacher'} onBack={() => {}} lesson={{ top }} /> : <>{top}<Loader label="Opening the chat" /></>}</div>;
 }
 
 /** The teacher's tab: what is in it, and the count beside its name. */
@@ -64,11 +65,12 @@ export function useTeacherLessonChat(classId: string, live: LiveState | null | u
 export function useLearnerLessonChat(classId: string, live: LiveState | null | undefined, here: boolean) {
   const now = useLessonChatNow(classId, live, here), [open, setOpen] = useState(false), narrow = useMedia('(max-width: 900px)');
   useEffect(() => { if (!now) setOpen(false); }, [!now]);
-  if (!now) return { bar: undefined, side: null, sheet: null };
+  if (!now) return { bar: undefined, side: null, sheet: () => null };
   const close = () => setOpen(false), title = tr('Class chat');
   return {
     bar: { open, count: open ? 0 : now.count, toggle: () => setOpen((o) => !o) },
     side: open && !narrow ? <aside className="lc-side" aria-label={title}><Inside chat={now.chat} top={<header className="lc-top"><b>{title}</b><button type="button" className="lc-x" aria-label="Close the class chat" onClick={close}><WinCloseIcon /></button></header>} /></aside> : null,
-    sheet: open && narrow ? <PhoneSheet title={title} className="lc-sheet" onClose={close}><Inside chat={now.chat} top={null} /></PhoneSheet> : null,
+    /** `look`: the class's colours, because a sheet is drawn outside the page. */
+    sheet: (look: CSSProperties) => open && narrow ? <PhoneSheet title={title} className="lc-sheet" style={look} onClose={close}><Inside chat={now.chat} top={null} /></PhoneSheet> : null,
   };
 }

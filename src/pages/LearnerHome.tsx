@@ -22,7 +22,7 @@ import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
 import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion';
-import { useOrgShown } from '../lib/classRules';
+import { messageRules, useOrgShown } from '../lib/classRules';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';

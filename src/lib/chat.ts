@@ -11,7 +11,7 @@ import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupName } from '../../functions/messaging/group-name.js';
 import { isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
-import { groupWithout, managesGroup } from './groupMembers';
+import { groupWithout } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { miniName } from '../minigames/model';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';

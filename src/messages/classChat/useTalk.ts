@@ -7,14 +7,20 @@ import type { ClassDoc } from '../../lib/classes';
 import type { Chat } from '../../lib/chat';
 import { isClassChat, mayCall, messageRules, useOrgShown, useWhyNot, type Kind, type MessageRules } from '../../lib/classRules';
 
-/** What a learner's class allows in messages, as it is now. Null for a teacher, and until it is known. */
-export function useMyMessageRules(): MessageRules | null {
+/** A learner's own class, as it is now. Null for a teacher, and until it is known. */
+export function useMyClass(): ClassDoc | null {
   const { profile } = useAuth(), classId = profile?.role === 'learner' ? profile.classId : '';
-  const [c, setC] = useState<ClassDoc | null>(null), org = useOrgShown(c?.org);
+  const [c, setC] = useState<ClassDoc | null>(null);
   useEffect(() => {
     setC(null);
     if (classId) return onSnapshot(doc(db, 'classes', classId), (s) => setC(s.exists() ? ({ id: s.id, ...s.data() } as ClassDoc) : null), () => {});
   }, [classId]);
+  return c;
+}
+
+/** What a learner's class allows in messages, as it is now. Null for a teacher, and until it is known. */
+export function useMyMessageRules(): MessageRules | null {
+  const c = useMyClass(), org = useOrgShown(c?.org);
   return !c || (c.org && !org) ? null : messageRules(c, org);
 }
 

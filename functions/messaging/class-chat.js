@@ -19,8 +19,8 @@ function teachersOf(c, was = []) {
 }
 const chatOfClass = (db, classId) => db.collection('chats').where('classId', '==', classId).where('createdBy', '==', CLASS_CHAT).limit(1);
 const orgPolicy = async (tx, db, c) => (validId(c.org) ? (await tx.get(db.doc(`orgs/${c.org}`))).data()?.policy : null) ?? null;
-// The name follows the class until somebody gives the chat one of their own.
-const named = (chat, c) => (chat.className === c.name ? {} : { className: c.name, ...(chat.title === chat.className || !chat.title ? { title: c.name } : {}) });
+// The chat always has the class's name.
+const named = (chat, c) => (chat.className === c.name && chat.title === c.name ? {} : { className: c.name, title: c.name });
 
 /** The class's chat with exactly the people it should have. `make`: also when it has none yet. Says its id, or ''. */
 export async function classChatFor(db, classId, { make = false, now = Date.now() } = {}) {

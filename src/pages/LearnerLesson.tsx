@@ -1336,7 +1336,7 @@ export function LearnerLesson() {
         </div>
         {lessonChat.side}
       </div>
-      {lessonChat.sheet}
+      {lessonChat.sheet({ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) })}
       {printOpen && printing.print && <WorksheetDialog classId={classId} itemId={itemId} learner={printCopy} onClose={() => setPrintOpen(false)} />}
     </div>
     </RefsContext.Provider>

@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { fillNewClass } from './make-class.mjs';
 import { chatGames } from './chat-games.mjs';
 import { gameShare } from './game-share.mjs';
 import { peoplePanes } from './people-panes.mjs';
@@ -9048,7 +9049,7 @@ const J = {
     await s.p.goto(`${BASE}/dev.html?as=teacher`); await s.p.waitForFunction(() => window.__mockDone);
     await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); fs['classes/' + classId].status = 'archived'; localStorage.mockfs = JSON.stringify(fs); }, demo);
     await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('button', { name: 'Make a class' }).click();
-    const make = s.p.getByRole('dialog'); await make.locator('input').first().fill('Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
+    const make = s.p.getByRole('dialog'); await fillNewClass(make, 'Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
     await s.p.waitForURL('**/class/**');
     const named = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).find((x) => x?.name === 'Morning group' && x.classCode)?.teacherName);
     if (named !== 'Arda') throw Error('A class made from Home should have its teacher’s name: ' + named);
@@ -9780,7 +9781,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
     await s.p.goto(`${BASE}/messages`);
     await s.p.getByRole('heading', { level: 1, name: 'Messages' }).waitFor();
-    await s.p.getByRole('option', { name: /Arda/ }).click();
+    await s.p.getByRole('option', { name: /^Arda/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.miaChat);
     await see(s.p, '.bub-doc:has-text("Your survey questions are clear")', 'the teacher’s message');
     if (await s.p.locator('.pp-chips, .pp-pan, .chat-about, .pp-home').count()) throw Error('A learner sees the teacher’s parts');
@@ -10033,7 +10034,7 @@ const J = {
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
     await s.p.click('.hq-head button:has-text("Make a class")');
-    await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
+    await fillNewClass(s.p.locator('.hq-sheet'), 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
     await s.p.click('.hq-sheet button:has-text("Make the class")');

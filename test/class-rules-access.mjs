@@ -119,7 +119,7 @@ try {
   await is(false, () => updateDoc(room('u-mia'), { members: arrayRemove('mia') }), 'a learner leaving'); await is(false, () => updateDoc(room('ben'), { members: arrayRemove('ben') }), 'a teacher leaving');
   await is(false, () => updateDoc(room('ana'), { members: arrayRemove('mia') }), 'taking a learner out'); await is(false, () => deleteDoc(room('ana')), 'deleting'); await is(false, () => updateDoc(room('ana'), { createdBy: 'ana' }), 'taking the chat over');
   for (const u of ['ana', 'u-mia']) await is(false, () => setDoc(doc(as(u), 'chats/new-' + u), { ...CHATS.room, at: 1 }), 'making a class chat from a page');
-  await is(true, () => updateDoc(room('ana'), { title: 'The B1 crowd' }), 'a teacher’s own name for it'); await is(false, () => updateDoc(room('u-mia'), { title: 'x' }), 'a learner’s name for it');
+  await is(false, () => updateDoc(room('ana'), { title: 'The B1 crowd' }), 'a teacher’s own name for it'); await is(false, () => updateDoc(room('u-mia'), { title: 'x' }), 'a learner’s name for it');
   await is(false, () => getDoc(room('u-zoe')), 'reading another class’s chat');
   // ---- starting a chat
   const start = (id, other) => setDoc(doc(as('u-mia'), 'chats/' + id), { ...chat('mia', 'dm', 'mia', other), at: 1 });
@@ -130,6 +130,16 @@ try {
   // ---- discussion
   const topic = (uid, by, more = {}) => ({ title: 'Films', body: 'My favourite film', tag: '', by: uid, name: names[by], learnerId: role(by) === 'learner' ? by : null, teacher: role(by) === 'teacher', at: Timestamp.now(), lastAt: Timestamp.now(), replyCount: 0, approved: true, hidden: false, pinned: false, locked: false, ...more });
   const post = (uid, by, more = {}) => { const { title: _t, tag: _g, pinned: _p, locked: _l, replyCount: _r, lastAt: _a, ...p } = topic(uid, by, more); return p; };
+  // ---- a large class: sending, reading and answering in a chat of 200 stay inside what one rule may work through
+  const many = Array.from({ length: 200 }, (_, i) => 'l' + i), big = { ...CHATS.room, members: [...CHATS.room.members, ...many], names: { ...CHATS.room.names, ...Object.fromEntries(many.map((k) => [k, 'Learner'])) }, roles: { ...CHATS.room.roles, ...Object.fromEntries(many.map((k) => [k, 'learner'])) }, seen: Object.fromEntries(many.map((k) => [k, 1])) };
+  await server(async (db) => { await setDoc(doc(db, 'classes/c1'), { name: 'B1', teacherId: 'ana' }); await setDoc(doc(db, 'chats/room'), big); });
+  for (const [uid, by] of [['u-mia', 'mia'], ['ana', 'ana']]) { await is(true, () => send(uid, by, 'room'), `${by} writing to a class of 200`); await is(true, () => updateDoc(room(uid), { [`seen.${by}`]: Date.now() }), `${by} reading in a class of 200`); }
+
+  // ---- how old the learners are: the class's teachers say so, and only as one of the three
+  await server(async (db) => { await setDoc(doc(db, 'classes/c9'), { name: 'B1', teacherId: 'ana', classCode: 'AAA-222', status: 'active' }); await setDoc(doc(db, 'classes/c9/members/u-mia'), { learnerId: 'mia' }); });
+  const ages = (u, v, id = 'classes/c9') => updateDoc(doc(as(u), id), { ages: v });
+  await is(true, () => ages('ana', 'under13'), 'the teacher saying the ages'); await is(false, () => ages('ana', '9'), 'another answer'); await is(false, () => ages('u-mia', 'adults'), 'a learner changing the ages');
+  await is(true, () => updateDoc(doc(as('ana'), 'classes/c9'), { name: 'B2' }), 'a class with ages changing its name');
   const threads = (u) => collection(as(u), 'classes/c1/threads');
   async function talk(what, discussion, org = null) {
     await server(async (db) => {

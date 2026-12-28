@@ -14,7 +14,7 @@ export const CALL_NAMES: Record<Calls, string> = { off: 'Nobody', teachers: 'Onl
 export const KIND_NAMES: Record<Kind, string> = { pictures: 'Pictures', gifs: 'GIFs', voice: 'Voice notes', questions: 'Questions', files: 'Files', links: 'Links' };
 const LESSON_NAMES: Record<LessonChat, string> = { all: 'Teachers and learners', teachers: 'Only teachers', off: 'Off' };
 
-function Row({ title, about, org, children }: { title: string; about?: string; org?: string; children: React.ReactNode }) {
+export function Row({ title, about, org, children }: { title: string; about?: string; org?: string; children: React.ReactNode }) {
   return <div className="cs-row talk-row"><span>{title}{about && <span className="hint">{about}</span>}{org && <span className="hint cs-org">{org}</span>}</span>{children}</div>;
 }
 function OnOff({ title, about, org, on, disabled, onChange }: { title: string; about?: string; org?: string; on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
@@ -86,7 +86,7 @@ export function MessageFields({ value, org, onChange }: { value: ClassMessaging;
   );
 }
 
-const POST_NAMES: Record<PostKind, string> = { pictures: 'Pictures', links: 'Links' };
+export const POST_NAMES: Record<PostKind, string> = { pictures: 'Pictures', links: 'Links' };
 /** `nameOf`: where the names of the people who can't post are known. */
 export function DiscussionFields({ value, org, onChange, nameOf }: { value: ClassDiscussion; org: Shown | null; onChange: (patch: Partial<ClassDiscussion>) => void; nameOf?: (learnerId: string) => string }) {
   const r = discussionRules({ discussion: value }, org), shut = org?.discussions?.on === false, muted = value.muted ?? [];

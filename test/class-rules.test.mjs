@@ -1,7 +1,7 @@
 // What a class allows in messages and discussions, from its own settings inside its organisation's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discussionRules, hoursIn, isOpen, kindsIn, kindsInPost, mayCall, messageRules, opensAt, whyNot } from '../functions/messaging/class-rules.js';
+import { discussionRules, hoursIn, isOpen, kindsIn, kindsInPost, mayCall, messageRules, opensAt, startFor, whyNot } from '../functions/messaging/class-rules.js';
 
 const at = (s) => Date.parse(s), dm = (...roles) => ({ kind: 'dm', createdBy: 'x', members: roles.map((_, i) => 'k' + i), roles: Object.fromEntries(roles.map((r, i) => ['k' + i, r])) });
 const group = { ...dm('teacher', 'learner', 'learner'), kind: 'group' }, room = { ...group, createdBy: 'class' }, withTeacher = dm('teacher', 'learner'), mates = dm('learner', 'learner');
@@ -62,4 +62,18 @@ test('what is in a message', () => {
   assert.deepEqual(kindsIn({ text: '', blocks: 1, voice: {}, att: {} }), ['voice', 'questions', 'files']);
   assert.deepEqual(kindsInPost('Look https://a.b/c.png'), ['pictures']);
   assert.deepEqual(kindsInPost('Look https://a.b/c.png and https://a.b'), ['pictures', 'links']);
+});
+
+test('a class starts as its learners’ ages say, never past what the organisation allows', () => {
+  const start = (ages, org) => { const c = startFor(ages, org); return { m: messageRules(c, org), d: discussionRules(c, org), c }; };
+  const young = start('under13'), teens = start('teens'), adults = start('adults');
+  assert.deepEqual([young.m.on, young.m.chat, young.m.who, young.m.write, young.m.lesson, young.m.no], [true, true, 'teacher', 'teachers', 'teachers', ['pictures', 'gifs', 'voice', 'questions', 'files']]);
+  assert.deepEqual([young.d.on, young.d.starts, young.d.replies, young.d.no], [true, false, true, ['pictures']]);
+  assert.deepEqual([teens.m.who, teens.m.write, teens.m.no, teens.d.starts], ['groups', 'all', ['files'], true]);
+  assert.deepEqual([adults.m, adults.d], [messageRules({}, null), discussionRules({}, null)], 'adults start as an older class is');
+  // Learners of 13 to 17 with no groups yet: their teachers, and nobody else.
+  assert.equal(whyNot(teens.m, withTeacher, { now: 0 }), ''); assert.equal(whyNot(teens.m, mates, { now: 0 }), 'who');
+  const school = { messages: { who: 'teacher', calls: 'off', no: ['gifs'] }, voiceNotes: false }, limited = start('adults', school);
+  assert.deepEqual([limited.c.messaging.mode, limited.c.messaging.calls, limited.c.messaging.no, limited.m.who], ['teacher', 'off', ['gifs', 'voice', 'files'], 'teacher']);
+  assert.equal(start('under13', { messages: { who: 'free' } }).m.who, 'teacher', 'a limit never adds anything'); assert.equal(start('adults', { messages: { chats: false } }).m.chat, false);
 });

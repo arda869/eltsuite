@@ -757,12 +757,12 @@ export function LessonCall(p: Props) {
         </div>
       )}
       {!seats && s.tiles.length > 11 && <span className="rm-soft cv-more">And {s.tiles.length - 11} more, listed in People</span>}
-      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
+      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && tab !== 'chat' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
     </ClassVideo>
   );
 
   const pane = (
-    <div className="rm-pane">
+    <div className="rm-pane" data-tab={tab}>
       {!p.strip && <RecordingNotice call={open} />}
       <PaneTabs tabs={['people', ...(p.chat ? ['chat' as const] : []), 'groups', 'task', ...(p.tools ? ['tools' as const] : [])]} count={p.chat?.count} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={handIds.length + stuckIds.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
       {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>You’ve lost your connection.</b> We’re trying to reconnect you. The lesson and the answers are safe.</span></span></div>}

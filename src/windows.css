@@ -240,7 +240,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
   .wn:not(:has(> .wn-foot, > .wn-slot > .wn-foot)) > .wn-body { margin-bottom: calc(8px + env(safe-area-inset-bottom)); }
   .wn-foot { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
   .wn-body.wn-split, .wn-body.wn-assist { flex-direction: column; overflow-y: auto; }
-  .wn-rail { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 20px; scroll-padding-inline: 20px; border-right: 0; border-bottom: 1px solid var(--hair); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+  .wn-rail { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 20px; scroll-padding-inline: 64px; border-right: 0; border-bottom: 1px solid var(--hair); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
   .wn-ri { flex: none; align-items: center; }
   .wn-ri-t small { display: none; }
   .wn-pages { overflow: visible; scrollbar-gutter: auto; }

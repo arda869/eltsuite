@@ -1,11 +1,11 @@
 // Messages and Discussion in Class settings and in an organisation's rules, the chat every class has, and that chat
 // beside an online lesson.
+import { fillNewClass } from './make-class.mjs';
 import { call, here, learner, lesson, teach } from './rooms-journeys.mjs';
 
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 const fsOf = (p) => p.evaluate(() => JSON.parse(localStorage.mockfs));
 const classChats = async (p) => Object.entries(await fsOf(p)).filter(([k, v]) => /^chats\/[^/]+$/.test(k) && v.createdBy === 'class');
-const waitClass = (p, C, f, arg) => p.waitForFunction(([C, f, arg]) => new Function('c', 'arg', `return (${f})(c, arg)`)(JSON.parse(localStorage.mockfs)[C], arg), [C, String(f), arg]);
 const pick = async (p, box, label, choice) => { await box.getByRole('button', { name: label }).or(box.getByRole('combobox', { name: label })).first().click(); await p.getByRole('option', { name: choice, exact: true }).click(); };
 async function settings(p, section) {
   await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: 'Class settings', exact: true }).click();
@@ -39,6 +39,28 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await box.getByRole('tab', { name: 'Discussion', exact: true }).click(); need(await box.getByRole('checkbox', { name: /^Discussion in this class/ }).isDisabled(), 'A class can turn on what its organisation turned off.');
     return s;
   },
+  'Make a class: how old the learners are sets what messages start with, an organisation’s limits win, and an older class is as it was': async (b) => {
+    const s = await session(b), { p } = s, d = await p.evaluate(() => JSON.parse(localStorage.mockdemo));
+    const made = async (name) => { await p.waitForFunction((n) => Object.values(JSON.parse(localStorage.mockfs)).some((v) => v?.name === n && v.classCode), name); return Object.values(await fsOf(p)).find((v) => v?.name === name && v.classCode); };
+    const make = async (name, ages) => {
+      await p.goto(`${BASE}/classes`); await p.getByRole('button', { name: 'Make a class', exact: true }).first().click(); const w = p.getByRole('dialog', { name: 'Make a class', exact: true }); await w.waitFor();
+      await w.getByText('Still needed: a class name and how old your learners are').waitFor(); need(!await w.getByRole('radiogroup', { name: /^How old/ }).getByRole('radio', { checked: true }).count(), 'An age is chosen before the teacher chooses.');
+      const high = () => w.evaluate((e) => e.offsetHeight), size = await high(); await w.getByLabel('Class name', { exact: true }).fill(name); need(await w.getByRole('button', { name: 'Make the class' }).isDisabled(), 'A class can be made without saying how old the learners are.');
+      await fillNewClass(w, name, ages); need(size === await high(), 'The window changed size.'); if (axe && ages === 'Under 13') await axe(p, 'Make a class, ages', out);
+      await w.getByRole('button', { name: 'Make the class' }).click(); await p.waitForURL('**/class/**'); return made(name);
+    };
+    let c = await make('Tuesday club', 'Under 13'); need(c.ages === 'under13' && c.messaging.mode === 'teacher' && c.messaging.write === 'teachers' && c.messaging.no.includes('voice') && c.discussion.learnersStart === false, 'A class for under 13s starts differently: ' + JSON.stringify(c.messaging));
+    // Another answer later changes nothing by itself; the starting settings are offered, with what they change.
+    let box = await settings(p, 'Messages'); await pick(p, box, 'Learners’ ages', '13 to 17'); await box.getByText('Your settings haven’t changed.', { exact: false }).waitFor(); await box.getByText('Learners can message: teachers, and groups I make').waitFor();
+    await box.getByRole('button', { name: 'Use the starting settings for 13 to 17s' }).click(); await box.locator('.ca-offer').waitFor({ state: 'detached' }); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
+    c = await made('Tuesday club'); need(c.ages === 'teens' && c.messaging.mode === 'groups' && c.messaging.no.join() === 'files' && c.discussion.learnersStart === true, 'The starting settings weren’t used.');
+    // An older class: no answer, and nothing about it changes.
+    await p.goto(`${BASE}/class/${d.classId}`); box = await settings(p, 'Messages'); await box.getByText('Not chosen').waitFor(); need(!await box.locator('.ca-offer').count(), 'An older class is asked for the ages.'); await p.keyboard.press('Escape');
+    // The organisation's limit wins over the start.
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['orgs/rec-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } }, policy: { messages: { who: 'teacher', no: ['gifs'] } } }; fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'rec-org' }; localStorage.mockfs = JSON.stringify(fs); });
+    c = await make('Grown-ups', 'Adults'); need(c.messaging.mode === 'teacher' && c.messaging.no.includes('gifs'), 'A class starts past what its organisation allows: ' + JSON.stringify(c.messaging));
+    return s;
+  },
   'Organisation admin: Messages and discussions are the most a teacher can choose, and learners’ pages know': async (b) => {
     const s = await session(b), { p } = s;
     await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['orgs/rec-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } }, policy: {} }; fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'rec-org' }; localStorage.mockfs = JSON.stringify(fs); });
@@ -53,10 +75,14 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await p.goto(`${BASE}/class/${d.classId}`); await p.waitForFunction(() => Object.values(JSON.parse(localStorage.mockfs)).some((v) => v?.createdBy === 'class'));
     const [[key, c], ...more] = await classChats(p); need(!more.length && c.title === 'A1 Evening' && c.members.length === 8 && Object.values(c.roles).filter((r) => r === 'learner').length === 7, 'The class chat isn’t the class: ' + JSON.stringify(c).slice(0, 300));
     await p.goto(`${BASE}/people?c=${key.split('/')[1]}`); const main = p.locator('.pp-main'); await write(p, main, 'Welcome, everyone.');
-    await main.getByRole('button', { name: 'More', exact: true }).last().click(); need(!await p.getByRole('menuitem', { name: /Leave the group|Delete/ }).count(), 'Somebody can leave the class chat by themselves.'); await p.keyboard.press('Escape');
+    await main.locator('.chat-acts').getByRole('button', { name: 'More', exact: true }).click(); need(!await p.getByRole('menuitem', { name: /Leave the group|Delete/ }).count(), 'Somebody can leave the class chat by themselves.'); await p.keyboard.press('Escape');
     const l = await learner(s, BASE, 'Mia', false); await l.goto(`${BASE}/people?c=${key.split('/')[1]}`); const theirs = l.locator('.pp-main');
     await theirs.getByText('Welcome, everyone.').waitFor(); await write(l, theirs, 'Hello'); need(!await theirs.getByRole('button', { name: /^(Audio|Video) call/ }).count(), 'A learner can ring the whole class.');
     const say = (patch) => p.evaluate(async ([C, patch]) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await updateDoc(doc(db, C), patch); }, [C, patch]);
+    // The chat has the class's name: nobody names it apart, and a new name for the class is the chat's too. One tile for both sides.
+    need(!await p.getByRole('button', { name: 'Rename the group' }).count(), 'The class chat can be given a name of its own.');
+    const tile = (q) => q.locator('.pp-group-face').first().evaluate((e) => e.textContent + getComputedStyle(e).backgroundColor); need(await tile(p) === await tile(l), 'The class chat’s tile isn’t the same for a teacher and a learner.');
+    await say({ name: 'A1 Saturday' }); await p.waitForFunction((key) => JSON.parse(localStorage.mockfs)[key].title === 'A1 Saturday', key, { polling: 300 });
     await say({ messaging: { write: 'teachers' } }); await theirs.getByText('Only teachers can write here now.').waitFor(); need(!await theirs.locator('.ProseMirror').count(), 'The writing box is still there.');
     // Outside the times: when they can write again, in plain words.
     const min = new Date().getUTCHours() * 60 + new Date().getUTCMinutes(), later = min < 1300 ? [min + 60, min + 120] : [60, 120], y = Object.fromEntries([0, 1].map((i) => [new Date().getUTCFullYear() + i, [0, 4e12, 0, 4e12, 0]]));
@@ -77,7 +103,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await pick(p, pane, 'Who can write in this lesson', 'Only teachers can write'); await sheet.getByText('Only teachers can write here now.').waitFor(); await sheet.getByText('Write the whole sentence, please.').waitFor();
     await pick(p, pane, 'Who can write in this lesson', 'Everyone can write'); await sheet.locator('.ProseMirror').waitFor();
     // Back to the lesson, and as it was: the class's own setting didn't change.
-    await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); await waitClass(p, d.C, (c) => !c.messaging?.write);
+    await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); need(!(await fsOf(p))[d.C].messaging?.write, 'The lesson’s choice changed the class’s own setting.');
     return s;
   },
   'Classroom lesson: no class chat beside it, and Messages is where it was': async (b) => {

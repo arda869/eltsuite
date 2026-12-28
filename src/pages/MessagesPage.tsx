@@ -283,6 +283,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     }
     previousMessages.current = { chatId: c.id };
   }, [c.id, msgs, hasOlder, away]);
+  // Less room (a smaller window, the video opened above): whoever was at the newest message stays there.
+  useEffect(() => {
+    const scroller = end.current?.closest<HTMLElement>('.chat-body');
+    if (!scroller || away) return;
+    const o = new ResizeObserver(() => { if (nearBottom.current) scroller.scrollTop = scroller.scrollHeight; });
+    o.observe(scroller);
+    return () => o.disconnect();
+  }, [c.id, away]);
   const showOlder = () => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
     if (scroller) historyRestore.current = { height: scroller.scrollHeight, top: scroller.scrollTop, count: msgs?.length ?? 0 };
@@ -401,7 +409,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const hint = isSelf(c) ? 'Write a note…' : ofClass ? 'Write to the class…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
   const groupRows: MenuItem[] = [
-    ...(me.role === 'teacher' ? [{ label: 'Rename the group', icon: 'rename', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
+    ...(me.role === 'teacher' && !ofClass ? [{ label: 'Rename the group', icon: 'rename', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
     ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
     ...(ofClass ? [] : [{ label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) }] satisfies MenuItem[]),
   ];
@@ -472,7 +480,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {msgs && msgs.length === 0 && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
-            <span className="chat-day-h">{d}</span>
+            {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}
             {list.map((m, i) => (
               <Fragment key={m.id}>
               {m.id === firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}

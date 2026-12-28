@@ -3,6 +3,7 @@ import type {Spelling} from '../spelling/model';
 import { changedSettings } from '../lib/classSettings';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
+import { AgesRow } from './ClassAges';
 import { DiscussionFields, MessageFields } from './ClassTalk';
 import { useOrgShown, type ClassDiscussion, type ClassMessaging } from '../lib/classRules';
 import './class-windows.css';
@@ -58,6 +59,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const [cover, setCover] = useState<string>(c.cover ?? 'preset:waves');
   const [showMarker, setShowMarker] = useState(c.teaching?.showMarker !== false);
   const [seeLearners, setSeeLearners] = useState(c.teaching?.seeLearners !== false);
+  const [ages, setAges] = useState(c.ages);
   const [messaging, setMessaging] = useState<ClassMessaging>(c.messaging ?? {});
   const [discussion, setDiscussion] = useState<ClassDiscussion>(c.discussion ?? {});
   const [photos, setPhotos] = useState(c.profile?.photos === true);
@@ -102,6 +104,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     lessonStyle,
     cover,
     teaching: { showMarker, seeLearners },
+    ages,
     messaging,
     discussion,
     profile: { photos, names },
@@ -278,7 +281,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-messages" aria-labelledby="cs-nav-messages" hidden={section !== 'messages'}>
         <h3 className="cs-sec">Messages</h3>
-        <div className="talk-list"><MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
+        <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={setAges} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
+        <MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
         </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-discussion" aria-labelledby="cs-nav-discussion" hidden={section !== 'discussion'}>
         <h3 className="cs-sec">Discussion</h3>

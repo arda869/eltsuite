@@ -1,4 +1,5 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
+import { fillNewClass } from './make-class.mjs';
 import { ANSWERS } from '../functions/schwa/answers.js';
 import { device } from './phone-teacher.mjs';
 
@@ -231,7 +232,7 @@ async function moments({ p, demo }, BASE) {
   // Learners added one at a time to a new class.
   await fresh(`${BASE}/classes`);
   await p.getByRole('button', { name: 'Make a class', exact: true }).first().click();
-  await p.locator('.wn-back input[type=text], .wn-back input:not([type])').first().fill('New one');
+  await fillNewClass(p.locator('.wn-back'), 'New one');
   await p.locator('.wn-back .btn.primary, .wn-back button.is-primary, .wn-back [type=submit]').last().click();
   await wait(p, async () => /\/class\//.test(p.url()), 15_000);
   await p.getByRole('button', { name: /^Learners/ }).or(p.getByRole('tab', { name: /^Learners/ })).first().click();

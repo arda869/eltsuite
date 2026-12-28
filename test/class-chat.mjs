@@ -44,7 +44,7 @@ await db.doc('classes/c1').update({ teacherId: 'dee', teacherName: 'Dee' }); awa
 
 // ---- its name follows the class, until somebody gives it one of its own
 await db.doc('classes/c1').update({ name: 'B2 Evening' }); await classChatFor(db, 'c1'); assert.equal((await chat.get()).get('title'), 'B2 Evening');
-await chat.update({ title: 'The night owls' }); await db.doc('classes/c1').update({ name: 'C1' }); await classChatFor(db, 'c1'); assert.equal((await chat.get()).get('title'), 'The night owls');
+await chat.update({ title: 'The night owls' }); await db.doc('classes/c1').update({ name: 'C1' }); await classChatFor(db, 'c1'); assert.equal((await chat.get()).get('title'), 'C1');
 
 // ---- off and on again: the messages stay, and learners get the chat back
 await db.doc('classes/c1').update({ messaging: { chat: false } }); await classChatFor(db, 'c1'); assert.equal(await who('c1'), 'cem,dee');

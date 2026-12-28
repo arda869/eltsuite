@@ -396,6 +396,7 @@ service cloud.firestore {
         && ((isTeacher() && request.resource.data.teacherId == request.auth.uid) || orgAdminFor(request.resource.data.get('org', null), request.resource.data.teacherId))
         && canStartTraining(request.resource.data)
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
+        && request.resource.data.get('ages', 'adults') in ['under13', 'teens', 'adults']
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -406,6 +407,7 @@ service cloud.firestore {
         && (!isSession(resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'session', 'learnerCount', 'org', 'coTeachers', 'teacherIds', 'invites', 'inviteEmails', 'lessonEditorIds', 'messaging', 'discussion']))
         && (resource.data.get('kind', 'language') == 'training' || canStartTraining(request.resource.data))
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
+        && request.resource.data.get('ages', 'adults') in ['under13', 'teens', 'adults']
         && request.resource.data.teacherId == resource.data.teacherId
         && request.resource.data.classCode == resource.data.classCode
         // a class stays in the organisation it was made in
@@ -1404,7 +1406,7 @@ service cloud.firestore {
         && (!changed.hasAny(['call']) || !learnerAccount() || request.resource.data.get('call', {}).get('by', '') != chatKey()
           || request.resource.data.call.get('at', 0) == resource.data.get('call', {}).get('at', 0) || learnerMayCall(resource.data))
         && (!changed.hasAny(['last']) || request.resource.data.get('last', {}).get('by', '') == chatKey())
-        && (!changed.hasAny(['title']) || (isTeacher() && resource.data.kind == 'group'));
+        && (!changed.hasAny(['title']) || (isTeacher() && resource.data.kind == 'group' && resource.data.createdBy != 'class'));
     }
     function teacherGroupMembershipChange() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
