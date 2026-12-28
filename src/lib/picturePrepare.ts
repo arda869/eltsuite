@@ -4,7 +4,7 @@ export type PicQuality = 'high' | 'standard' | 'small';
 export const PIC_QUALITY: { k: PicQuality; label: string; about: string; max: [number, number]; q: number; limit: number }[] = [
   { k: 'high', label: 'High', about: 'Sharp on a big screen', max: [2000, 1500], q: 0.88, limit: 560 },
   { k: 'standard', label: 'Standard', about: 'Good for most tasks', max: [1400, 1000], q: 0.82, limit: 500 },
-  { k: 'small', label: 'Small', about: 'Saves the most space', max: [900, 700], q: 0.7, limit: 220 },
+  { k: 'small', label: 'Small', about: 'Uses the least space', max: [900, 700], q: 0.7, limit: 220 },
 ];
 
 export const shrinkPicture = async (bmp: ImageBitmap, maxW: number, maxH: number, q0: number, limitKB: number) => {

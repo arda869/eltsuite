@@ -46,9 +46,9 @@ export async function generateElevenSong(key, brief, { model, fetchImpl = tracke
     body: JSON.stringify({ model_id: model, composition_plan, store_for_inpainting: false }),
   });
   if (!response.ok) throw Error([401, 403, 404].includes(response.status)
-    ? 'ElevenLabs music needs an administrator to check model access, key permissions and billing. Your lyrics are kept.'
-    : response.status === 429 ? 'ElevenLabs music is busy or its allowance has been reached. Your lyrics are kept.'
-    : 'ElevenLabs could not create this song. Review the original lyrics and try again. Your lyrics are kept.');
+    ? 'An administrator needs to check the music service: model access, key permissions and billing. Your lyrics are still here.'
+    : response.status === 429 ? 'The music service is busy, or its allowance has been used up. Your lyrics are still here.'
+    : 'We couldn’t make this song. Your lyrics are still here. Check them and try again.');
   const contentLength = Number(response.headers?.get?.('content-length'));
   if (Number.isFinite(contentLength) && contentLength > 12_000_000) throw Error('The music service returned an audio file that is too large.');
   const bytes = Buffer.from(await response.arrayBuffer());

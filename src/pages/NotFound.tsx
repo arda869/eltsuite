@@ -9,7 +9,7 @@ export function NotFound() {
       <TopBar app="home" title="Page not found" />
       <PageFrame className="nf-page">
         <h1>We couldn’t find that page.</h1>
-        <p>It may have moved, or the link may be an old one.</p>
+        <p>The page may have moved, or the link may be old.</p>
         <Link className="btn primary" to="/">Go to Home</Link>
       </PageFrame>
     </div>

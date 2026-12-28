@@ -163,7 +163,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
             <span className="se-tools">
               {tap === null ? (
                 <button type="button" className="btn small-btn primary" disabled={!L.length || (!e.ready && !e.video)} onClick={startTap}>
-                  Time it by tapping
+                  Tap to set the times
                 </button>
               ) : (
                 <button type="button" className="btn small-btn primary se-tap" onClick={tapNext}>
@@ -217,7 +217,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                 </span>
               )}
             </div>
-            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Esc stops.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
+            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Press Escape to stop.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
             <div className="se-rows" ref={rows}>
               {L.map((l, i) => (
                 <div key={i} className={'se-row' + (tap === i ? ' tapping' : '')}>

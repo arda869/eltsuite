@@ -90,7 +90,7 @@ export function PrintNotebook({ classId, tabs, pages, page, tab, open, first, on
         <fieldset className="ws-group">
           <legend>Look</legend>
           <PrintChoice name="Colour" said="Print in colour or black and white" value={mono} set={setMono} all={[[false, 'Colour'], [true, 'Black and white']]} />
-          <PrintChoice name="Paper" said="Which way up the paper is" value={wide} set={setWide} all={[[false, 'Upright'], [true, 'Sideways']]} />
+          <PrintChoice name="Paper" said="Paper direction" value={wide} set={setWide} all={[[false, 'Upright'], [true, 'Sideways']]} />
         </fieldset>
         <fieldset className="ws-group">
           <legend>Include</legend>

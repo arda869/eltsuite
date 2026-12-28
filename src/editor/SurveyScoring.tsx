@@ -52,7 +52,7 @@ export function ScoreRanges({ questions, profiles, onChange }: { questions: Surv
           Spread the ranges evenly
         </button>
       </div>
-      {!profiles.length && <p className="hint sv-ranges-empty">No score ranges yet. Add one for each result, for example 5 to 8: The free spirit. Learners see the name and description of the range their score is in.</p>}
+      {!profiles.length && <p className="hint sv-ranges-empty">No score ranges yet. Add one for each result, for example 5 to 8: The free spirit. Learners see the name and description for their score.</p>}
       {profiles.map((p, i) => (
         <div key={p.id} className="sv-range" data-row>
           <div className="sv-range-row">

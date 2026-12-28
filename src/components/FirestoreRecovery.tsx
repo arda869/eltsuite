@@ -23,9 +23,9 @@ export function FirestoreRecovery() {
       <section className="wn wn-sm firestore-recovery" role="alertdialog" aria-modal="true" aria-labelledby="firestore-recovery-title" aria-describedby="firestore-recovery-description">
         <WinHead id="firestore-recovery-title" title="We couldn’t open your work" />
         <div className="wn-body">
-        <p id="firestore-recovery-description">Something went wrong in this browser. Nothing is lost.</p>
-        <p>Try again first. If it doesn’t open, continue online: you’ll have everything that has reached ELT Suite. Anything you wrote offline stays in this browser and comes back later. Until then, stay online while you work.</p>
-        {storageError && <p role="alert">This browser won’t let us do that. Keep this tab open and use another browser for now. Your work stays here.</p>}
+        <p id="firestore-recovery-description">Something went wrong in this browser. Your work is safe.</p>
+        <p>Try again first. If you still see this message, continue online. You’ll see everything saved in ELT Suite. Anything you wrote offline is still in this browser and will be added later. Until then, stay online while you work.</p>
+        {storageError && <p role="alert">This browser can’t continue online. Keep this tab open so you don’t lose your work, and use another browser for now.</p>}
         </div>
         <WinFoot>
           <button type="button" className="btn" onClick={() => setStorageError(!openTemporaryFirestore())}>Continue online</button>

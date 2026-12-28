@@ -35,7 +35,7 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await snap(T, 'dress-fields');
   // A picture for the question, from the one picture window, with what it shows.
   await side.getByRole('button', { name: 'Add a picture of question or clue 2', exact: true }).click();
-  const win = T.getByRole('dialog', { name: 'Picture of question or clue 2' }); await win.waitFor(); await win.getByLabel('What it shows').fill('A small house with a red roof');
+  const win = T.getByRole('dialog', { name: 'Picture of question or clue 2' }); await win.waitFor(); await win.getByLabel('Describe the picture').fill('A small house with a red roof');
   await win.getByRole('tab', { name: 'Upload' }).or(win.getByRole('button', { name: 'Upload', exact: true })).first().click();
   await win.locator('input[type=file]').setInputFiles({ name: 'house.png', mimeType: 'image/png', buffer: await house(T) }); await win.waitFor({ state: 'detached' });
   await until(T, 'the picture is not kept', async () => { const i = (await ATTRS(T)).items[1]; return /^media:/.test(i.cp?.[0] ?? '') && i.about?.c0?.alt === 'A small house with a red roof' && i.rich?.c; });

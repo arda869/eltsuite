@@ -11,13 +11,13 @@ export const table = (head: string[], rows: string[][]): JSONContent => ({ type:
 export const checks = (items: string[]): JSONContent => ({ type: 'taskList', content: items.map((t) => ({ type: 'taskItem', attrs: { checked: false }, content: [p(t)] })) });
 
 export const BUILDING_BLOCKS: { key: string; label: string; about: string; content: () => JSONContent[] }[] = [
-  { key: 'plan', label: 'Lesson plan', about: 'Aims, stages with timings, materials and what to do next', content: () => [
+  { key: 'plan', label: 'Lesson plan', about: 'Aims, stages with timings, materials and next steps', content: () => [
     h(2, 'Lesson plan'), lab('Class'), lab('Level'), lab('Date', ''), lab('Length', '60 minutes'),
     h(3, 'Aims'), p('By the end of the lesson, learners can …'),
     h(3, 'Stages'), table(['Time', 'Stage', 'What happens', 'Interaction'], [['5 min', 'Warmer', '', 'Whole class'], ['10 min', 'Lead-in', '', 'Pairs'], ['15 min', 'Presentation', '', 'Whole class'], ['15 min', 'Practice', '', 'Pairs'], ['10 min', 'Production', '', 'Groups'], ['5 min', 'Review', '', 'Whole class']]),
     h(3, 'Materials'), checks(['Worksheet', 'Recording', 'Pictures']),
     h(3, 'Possible problems and solutions'), p(),
-    h(3, 'After the lesson'), p('What worked, what to change, what to revisit.'),
+    h(3, 'After the lesson'), p('What worked, what to change and what to teach again.'),
   ] },
   { key: 'observation', label: 'Observation notes', about: 'Focus, timed notes, strengths and next steps', content: () => [
     h(2, 'Observation notes'), lab('Teacher'), lab('Observer'), lab('Date', ''), lab('Focus'),

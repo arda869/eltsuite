@@ -53,11 +53,11 @@ export async function suggestFor({ audio, practice, feedback, service, word }) {
 }
 
 async function audioOf(cls, file) {
-  if (!valid(file?.id)) throw new HttpsError('not-found', 'This recording has gone.');
+  if (!valid(file?.id)) throw new HttpsError('not-found', 'We couldn’t find this recording. It may have been deleted.');
   const rec = await cls.collection('files').doc(file.id).get(), parts = Number(rec.get('parts')) || 0;
-  if (!rec.exists || parts < 1 || parts > 6) throw new HttpsError('not-found', 'This recording has gone.');
+  if (!rec.exists || parts < 1 || parts > 6) throw new HttpsError('not-found', 'We couldn’t find this recording. It may have been deleted.');
   const all = await Promise.all(Array.from({ length: parts }, (_, k) => cls.collection('files').doc(`${file.id}_p${k}`).get()));
-  if (all.some(p => p.get('owner') !== rec.get('owner'))) throw new HttpsError('not-found', 'This recording has gone.');
+  if (all.some(p => p.get('owner') !== rec.get('owner'))) throw new HttpsError('not-found', 'We couldn’t find this recording. It may have been deleted.');
   return { owner: rec.get('owner'), bytes: new Uint8Array(Buffer.concat(all.map(p => Buffer.from(String(p.get('data') ?? ''), 'base64')))) };
 }
 
@@ -76,7 +76,7 @@ export async function suggestForTeacher(db, auth, data, { service, word, charge,
   // How it sounded, as the teacher wrote it. It is kept with the suggestions, where no learner can read it, and needs no AI.
   if (data.action === 'heard') {
     const answer = await cls.collection('answers').doc(`${taskId}_${learnerUid}`).get();
-    if (!answer.exists || !filesOf(answer, nodeId).some(f => f.id === fileId)) throw new HttpsError('not-found', 'This recording has gone.');
+    if (!answer.exists || !filesOf(answer, nodeId).some(f => f.id === fileId)) throw new HttpsError('not-found', 'We couldn’t find this recording. It may have been deleted.');
     const written = cleanWritten(data.written);
     await cls.collection('sayChecks').doc(checkId(taskId, learnerUid, nodeId)).set({ taskId, learnerUid, nodeId, itemId: answer.get('itemId'), written: { [fileId]: written } }, { merge: true });
     return { written };
@@ -86,12 +86,12 @@ export async function suggestForTeacher(db, auth, data, { service, word, charge,
   if (account.get('suspended') === true || account.get('over') === true) throw no('This class can’t use AI right now.');
   const answer = await cls.collection('answers').doc(`${taskId}_${learnerUid}`).get();
   const file = answer.exists ? filesOf(answer, nodeId).find(f => f.id === fileId) : null;
-  if (!file) throw new HttpsError('not-found', 'This recording has gone.');
+  if (!file) throw new HttpsError('not-found', 'We couldn’t find this recording. It may have been deleted.');
   const taskRef = cls.collection('items').doc(String(answer.get('itemId'))).collection('tasks').doc(taskId), task = await taskRef.get();
-  if (!task.exists) throw new HttpsError('not-found', 'This task has gone.');
+  if (!task.exists) throw new HttpsError('not-found', 'We couldn’t find this task. It may have been deleted.');
   const node = nodeIn((await readTask(cls, taskRef, task.data())).content, nodeId);
   const practice = cleanPractice(node?.attrs), ref = cls.collection('sayChecks').doc(checkId(taskId, learnerUid, nodeId));
-  if (!practice.text) throw new HttpsError('failed-precondition', 'This practice has no sentence to compare with.');
+  if (!practice.text) throw new HttpsError('failed-precondition', 'This practice has no sentence, so we can’t compare the recording.');
 
   const audio = await audioOf(cls, file);
   if (audio.owner !== learnerUid) throw no('This recording belongs to someone else.');
@@ -120,6 +120,6 @@ export async function suggestForTeacher(db, auth, data, { service, word, charge,
     await ref.set({ tries: { [fileId]: { status: 'failed', at: now() } } }, { merge: true });
     if (e instanceof HttpsError) throw e;
     console.error('pronunciation_check_failed', e?.name);
-    throw new HttpsError('unavailable', 'We couldn’t listen to this one just now. Please listen to it yourself, or try again.');
+    throw new HttpsError('unavailable', 'We couldn’t check this recording. Listen to it yourself, or try again.');
   }
 }

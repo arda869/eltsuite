@@ -7,9 +7,9 @@ import { GAME_ABOUT, gamePreviews } from './teamGameGallery';
 export const PAIR_GALLERY_KEYS = PAIR_KINDS.map(kind => `activity-${kind}`);
 
 export const PAIR_ABOUT: Record<string, string> = {
-  'activity-sealedBids': 'Teams bid in secret on sentences they think are correct. You close bidding and reveal every bid at once. The highest bid buys the sentence, a tie goes to the team that bid first, and each correct sentence bought earns a star.',
-  'activity-compareAccounts': 'Partners answer the same questions on their own. When both have handed in, they see their accounts side by side, with the differences marked.',
-  'activity-findPartner': 'Each learner gets half of a pair on their own screen and walks around to find the other half. A match counts when both choose each other, and a wrong match can be opened again. Best in a classroom, where learners can move around.',
+  'activity-sealedBids': 'Teams bid in secret for sentences they think are correct. You close the bidding and show every bid at once. The highest bid buys the sentence. If two teams bid the same, the first bid wins. Each correct sentence earns a star.',
+  'activity-compareAccounts': 'Partners answer the same questions separately. When they’ve both handed in, they see their accounts side by side, with the differences marked.',
+  'activity-findPartner': 'Each learner gets half of a pair on their own screen and walks around to find the other half. Both learners have to choose each other. They can cancel a wrong match. This activity works best in a classroom with space to move around.',
   ...GAME_ABOUT,
 };
 

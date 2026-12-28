@@ -242,7 +242,7 @@ function Week() {
     store.set('hidden', n.join(','));
     return n;
   });
-  const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), Promise.resolve(undo()).catch((e) => (console.error(e), tell('We couldn’t put it back just now. Check your connection and try again.'))))) });
+  const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), Promise.resolve(undo()).catch((e) => (console.error(e), tell('We couldn’t undo the change. Check your connection and try again.'))))) });
   // The time offered for a new session on a day, from when its class usually meets.
   const offered = (day: number, classId?: string | null) => {
     const starts = classId ? [...occurrences(sessions, day - 90 * 864e5, day + 90 * 864e5), ...loneIn(day - 90 * 864e5, day + 90 * 864e5)].filter((o) => o.s.classId === classId).map((o) => o.start) : [];
@@ -331,7 +331,7 @@ function Week() {
       say(`Lesson for ${shortDay(start)}: “${item.title}”`, async () => (setPicked(null), await undo()));
     } catch (e) {
       console.error(e);
-      void tell('We couldn’t save that just now. Check your connection and try again.');
+      void tell('We couldn’t save your changes. Check your connection and try again.');
     }
   };
   const chooseLesson = (el: HTMLElement, ev: GridEv, at: Anchor) => {
@@ -346,18 +346,18 @@ function Week() {
     closeAll();
     try {
       if (isSeries(s)) {
-        const r = await askScope('Take out', ev);
+        const r = await askScope('Remove', ev);
         if (!r) return;
         if (r === 'one') {
           const undo = await skipWeek(s, ev.o.week);
-          return say(`Took out ${shortDay(ev.o.start)}`, undo);
+          return say(`Removed ${shortDay(ev.o.start)}`, undo);
         }
       }
       const undo = await removeSession(s);
-      say(`Took out “${s.title}”`, undo);
+      say(`Removed “${s.title}”`, undo);
     } catch (e) {
       console.error(e);
-      void tell('We couldn’t take it out. Try again.');
+      void tell('We couldn’t remove the session. Try again.');
     }
   };
 
@@ -402,7 +402,7 @@ function Week() {
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
       'sep',
-      ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Take out', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void takeOut(ev) }] : []),
+      ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Remove', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void takeOut(ev) }] : []),
     ];
   };
   const onMenu = (e: React.MouseEvent) => {
@@ -441,7 +441,7 @@ function Week() {
             {calls.link && (
               <div className="ttb-calllink" role="status">
                 <b>Your call’s link</b>
-                <span className="hint">Anyone with it can join, for the next few hours.</span>
+                <span className="hint">Anyone with the link can join for the next few hours.</span>
                 <code>{calls.link.replace(/^https?:\/\//, '')}</code>
                 <span className="ttb-calllink-acts">
                   <button type="button" className="btn small-btn" onClick={calls.copy}>
@@ -627,7 +627,7 @@ function Week() {
 // record also says when the teacher last checked in, and choosing groups must not start a lesson.
 function SessionGroups({ classId, roster, activeId, onClose }: { classId: string; roster: { id: string; name: string }[]; activeId: string | null; onClose: () => void }) {
   const sets = useGroupSets(classId);
-  return <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={activeId} onActivate={(id) => void setDoc(liveRef(classId), { groupSetId: id }, { merge: true }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'))} onClose={onClose} />;
+  return <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={activeId} onActivate={(id) => void setDoc(liveRef(classId), { groupSetId: id }, { merge: true }).catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} onClose={onClose} />;
 }
 
 // Where Google Calendar stands, at the foot of the side.

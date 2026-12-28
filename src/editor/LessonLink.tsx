@@ -151,9 +151,9 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
         )}
         {tab === 'task' && (
           <>
-            <span className="hint">{own ? 'Adds the task’s number at your cursor. Learners tap it to go there.' : 'Learners tap your words to go to the task.'}</span>
+            <span className="hint">{own ? 'Adds the task’s number at your cursor. Learners can tap it to open the task.' : 'Learners can tap your words to open the task.'}</span>
             <div className="link-list">
-              {list.length === 0 && <span className="hint">{find ? 'No task has that in its title.' : 'No other tasks in this lesson yet.'}</span>}
+              {list.length === 0 && <span className="hint">{find ? 'No tasks match your search.' : 'No other tasks in this lesson yet.'}</span>}
               {list.map((p) => {
                 const r = refOf(p.id);
                 return (
@@ -180,7 +180,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
         )}
         {tab === 'web' && (
           <>
-            {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Words to show, if you like" onChange={(e) => setWords(e.target.value)} />}
+            {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Link text (optional)" onChange={(e) => setWords(e.target.value)} />}
             {/^http:/i.test(q.trim()) && <span className="error">Use an address that starts with https://</span>}
             <span className="link-acts">
               <button type="submit" className="btn small-btn primary" disabled={!url}>Add link</button>
@@ -190,7 +190,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
         )}
         {tab === 'notebook' && (
           <div className="link-list">
-            {found.length === 0 && <span className="hint">{pages.length ? 'No page has that in its title.' : 'No grammar or vocabulary pages yet. Add them in the class Notebook.'}</span>}
+            {found.length === 0 && <span className="hint">{pages.length ? 'No pages match your search.' : 'No grammar or vocabulary pages yet. Add them in the class Notebook.'}</span>}
             {found.map((p) => (
               <button key={p.id} type="button" className={'link-item' + (editor.getAttributes('lessonLink').entryId === p.id ? ' on' : '')} onClick={() => pickPage(p)}>
                 <span className="n">{p.bank === 'vocab' ? 'V' : 'G'}</span>

@@ -34,10 +34,10 @@ type Rows = { items: Item[]; topics: Record<string, string>; when: Record<string
 
 type Kind = ToolKind | 'flash' | 'minigame' | 'pdf' | 'recording' | 'video';
 const NOTE: Partial<Record<Kind, string>> = {
-  write: 'The lesson gets a writing task. When learners hand in, their texts wait for you here and in the lesson.',
-  say: 'The lesson gets the practice, with your examples. When learners send their recordings, the recordings wait for you here and in the lesson.',
+  write: 'You get a writing task in the lesson. When learners hand in, you’ll find their texts here and in the lesson.',
+  say: 'The lesson gets the practice, with your examples. When learners send their recordings, you’ll find them here and in the lesson.',
   flash: 'The lesson gets a copy of the cards. You choose in the lesson how learners practise the cards.',
-  talk: 'Learners can start talking as soon as they can open the lesson.',
+  talk: 'Learners can start talking when they open the lesson.',
   minigame: 'The lesson gets a copy of the game, with the pictures and sounds. When you change the game here later, the lesson stays as it was.',
   pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
   recording: 'The lesson gets the recording, with the script. When you change the recording later, the lesson changes only when you choose Update lessons.',
@@ -64,7 +64,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
       const live = l.filter((c) => c.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
       setClasses(live);
       setClassId(live.find((c) => c.id === localStorage.getItem(LAST))?.id ?? live[0]?.id ?? '');
-    }, () => { setClasses([]); setError('We couldn’t open your classes just now. Check your connection and try again.'); });
+    }, () => { setClasses([]); setError('We couldn’t open your classes. Check your connection and try again.'); });
   }, [user]);
   useEffect(() => {
     if (!classId) return;
@@ -79,7 +79,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
       list.sort((a, b) => next(a) - next(b) || (b.order ?? 0) - (a.order ?? 0));
       setRows({ items: list, topics: Object.fromEntries((topics?.docs ?? []).map((t) => [t.id, (t.data() as Topic).name ?? ''])), when });
       setTo(list[0]?.id ?? 'new');
-    }, () => { if (on) { setRows({ items: [], topics: {}, when: {} }); setTo('new'); setError('We couldn’t open this class’s lessons just now. You can still make a new lesson.'); } });
+    }, () => { if (on) { setRows({ items: [], topics: {}, when: {} }); setTo('new'); setError('We couldn’t open this class’s lessons. You can still make a new lesson.'); } });
     return () => void (on = false);
   }, [classId]);
 
@@ -92,7 +92,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
   ] : [];
   const lack = missing || (isTool(kind) ? toolMissing(kind, tool) : '');
   const picked = classes?.find((c) => c.id === classId);
-  const note = NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters go in as questions. Write the answers in the lesson, so the answers can be checked.' : 'We make the questions from your figures. You can change the questions in the lesson.') : '');
+  const note = NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters are added as questions. Write the answers in the lesson, so learners’ work can be checked.' : 'We make the questions from your figures. You can change the questions in the lesson.') : '');
   const go = async () => {
     if (!picked || !to || busy) return;
     setBusy(true); setError('');
@@ -103,10 +103,10 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
       try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
       onClose();
       const name = item?.title ?? d.title;
-      showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet: open the lesson and choose “Let learners start”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
+      showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet. Open the lesson and choose “Let learners start”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
     } catch (e) {
       console.error(e);
-      setError((e as { said?: string }).said || `We couldn’t add “${d.title}” just now. Check your connection and try again. Your work here is safe.`);
+      setError((e as { said?: string }).said || `We couldn’t add “${d.title}”. Check your connection and try again. Your work here is safe.`);
       setBusy(false);
     }
   };

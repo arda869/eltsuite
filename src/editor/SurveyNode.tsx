@@ -28,7 +28,7 @@ function SurveySettings({ attrs, update }: { attrs: Record<string, unknown>; upd
             return (
               <>
                 <PRich label="Question" field={`prompt.${q.id}`} text={q.prompt} attrs={attrs} update={update} placeholder="How useful was it for you?" set={(words, richWords) => update({ questions: qs.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
-                <PSelect label="They answer with" value={q.type} options={(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => [t, TYPE_LABELS[t]] as const)} set={(t) => setQ(i, { ...newQ(t, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(t) ? { options: q.options } : {}) })} />
+                <PSelect label="How learners answer" value={q.type} options={(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => [t, TYPE_LABELS[t]] as const)} set={(t) => setQ(i, { ...newQ(t, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(t) ? { options: q.options } : {}) })} />
                 {q.type === 'scale' && <>
                   <PSeg label="From" value={String(q.max ?? 5)} options={[['5', '1 to 5'], ['10', '1 to 10']]} set={(v) => setQ(i, { max: Number(v) })} />
                   <PField label="1 means" value={q.low ?? ''} set={(v) => setQ(i, { low: v })} />
@@ -48,7 +48,7 @@ function SurveySettings({ attrs, update }: { attrs: Record<string, unknown>; upd
       </div></section>
       <section className="el-sec"><div className="el-sec-body">
         <PSeg label="Their names" value={attrs.anonymous ? 'hidden' : 'shown'} options={[['shown', 'You see them'], ['hidden', 'Hidden']]} set={(v) => update({ anonymous: v === 'hidden' })} />
-        {!!attrs.anonymous && <PHint>You see the answers, not who gave them. You can’t change this once someone has answered.</PHint>}
+        {!!attrs.anonymous && <PHint>You see the answers, but not who gave them. You can’t change this setting once someone has answered.</PHint>}
         <PCheck on={scored} set={(v) => update({ mode: v ? 'scored' : 'survey' })}>Add up a score and say what it means</PCheck>
         {scored && <ScoreRanges questions={qs} profiles={profiles} onChange={(next) => update({ profiles: next })} />}
       </div></section>
@@ -94,7 +94,7 @@ registerElement('survey', {
         options: [{ value: '', label: 'Templates…' }, ...TEMPLATES.map((t) => ({ value: t.key, label: t.label }))],
         set: async (v) => {
           const t = TEMPLATES.find((x) => x.key === v);
-          if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template? The questions you have now go. You can’t undo this.', { ok: 'Use the template' })))) update({ title: t.title, questions: t.questions(), ...(t.profiles ? { mode: 'scored', profiles: t.profiles() } : {}) });
+          if (t && (!qs.some((q) => q.prompt) || (await ask('Replace the questions with the template? Your questions will be deleted. You can’t undo this.', { ok: 'Use the template' })))) update({ title: t.title, questions: t.questions(), ...(t.profiles ? { mode: 'scored', profiles: t.profiles() } : {}) });
         },
       },
     ];

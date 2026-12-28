@@ -26,8 +26,8 @@ const PART = 450 * 1024; // the size of one part of a library file (src/video/li
 
 // details.reason tells the screen which of its own lines to show.
 const problem = (code, reason, message) => new HttpsError(code, message, { reason });
-const busy = () => problem('resource-exhausted', 'busy', 'Stock search is busy just now. Try again in a few minutes. Your own files are still here.');
-const unreachable = () => problem('unavailable', 'unreachable', 'We couldn’t reach the stock library just now. Check your connection and try again.');
+const busy = () => problem('resource-exhausted', 'busy', 'Stock search is busy. Try again in a few minutes. Your own files are still here.');
+const unreachable = () => problem('unavailable', 'unreachable', 'We couldn’t reach the stock library. Check your connection and try again.');
 const noCopy = () => problem('unavailable', 'copy', 'We couldn’t add this picture. Try another one.');
 const read = async (db, path) => (await db.doc(path).get()).data();
 
@@ -100,7 +100,7 @@ export async function stockPictures(db, auth, data, deps = {}) {
   if (words.length < 2 || words.length > WORDS_MAX) throw problem('invalid-argument', 'words', 'Type a word or two to search for.');
   if (!KINDS.includes(kind) || !Number.isInteger(page) || page < 1 || page > PAGES_MAX) throw new HttpsError('invalid-argument', 'Choose what to search for.');
   const on = await servicesOn(db, deps.services || STOCK_SERVICES);
-  if (!on.length) throw problem('failed-precondition', 'off', 'Stock pictures aren’t set up just now.');
+  if (!on.length) throw problem('failed-precondition', 'off', 'Stock pictures aren’t set up yet.');
   if (!await countUse(db, 'stockTeacherUse/' + uid, [TEACHER_LIMIT], now)) throw busy();
   const answers = await Promise.all(on.map((one) => searchOne(db, one, { words, kind, page }, deps, now).then(
     (found) => ({ service: one.service, ...found }),
@@ -238,7 +238,7 @@ export async function stockPictureCopy(db, auth, data, deps = {}) {
   const now = deps.now ?? Date.now();
   const { uid, account } = await teacherOf(db, auth);
   if (typeof data?.from !== 'string' || !/^[0-9a-f]{64}$/.test(data.from) || typeof data.id !== 'string' || !/^\d{1,20}$/.test(data.id)) throw new HttpsError('invalid-argument', 'Choose a picture to add.');
-  if (account?.over === true) throw problem('resource-exhausted', 'space', 'We couldn’t add this. There may not be enough space left for it. Delete something you don’t need, then add it again.');
+  if (account?.over === true) throw problem('resource-exhausted', 'space', 'We couldn’t add this picture. You may not have enough space left. Delete something you don’t need, then add it again.');
   const kept = await read(db, 'stockSearches/' + data.from);
   const service = (await servicesOn(db, deps.services || STOCK_SERVICES)).map((one) => one.service).find((one) => one.id === kept?.service);
   const picture = service && kept.at + service.keepMs > now ? kept.pictures.find((one) => one.id === data.id) : undefined;

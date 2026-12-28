@@ -134,7 +134,7 @@ export async function assetBlob(id: string) {
   const ref = doc(assets, id),
     s = await getDoc(ref);
   if (!s.exists() || !s.data().ready)
-    throw Error("This media is no longer available.");
+    throw Error("We couldn’t find this file. It may have been deleted.");
   const a = s.data() as VideoAsset,
     chunks: Uint8Array[] = [];
   if(!Number.isSafeInteger(a.parts)||a.parts<1||a.parts>228)throw Error('This media file is incomplete.');
@@ -218,7 +218,7 @@ export async function mediaInfo(
         finished = true;
         clearTimeout(timer);
         reject(
-          Error("This file could not be opened. Try MP4, WebM, MP3 or WAV."),
+          Error("We couldn’t open this file. Try MP4, WebM, MP3 or WAV."),
         );
       };
       const finish = () => {
@@ -228,7 +228,7 @@ export async function mediaInfo(
         clearTimeout(timer);
         el.duration <= 3600
           ? resolve({ duration: el.duration, kind })
-          : reject(Error("Choose media up to one hour."));
+          : reject(Error("Choose a file up to one hour long."));
       };
       const timer = setTimeout(fail, 15000);
       el.onloadedmetadata = () => {

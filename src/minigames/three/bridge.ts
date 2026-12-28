@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
 import type { Hit, World } from '../world';
+import { trayCells } from '../playPlan';
 import { car, DEEP, river } from './grown';
 import { at, clamp, COLOURS, ease, group, mesh, onIsland, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -9,8 +10,6 @@ import type { Stage } from './stage';
 // order flies into the next place, and our fox walks as far as the bridge goes.
 
 const STEP = 1.24, FOX = 1.9, ROW = 2.35; // one block to the next; room over a row for the fox; one row to the next
-const LOW = 0.955; // how far down the frame the loose letters may come: all of each one is seen, its lower edge too
-const TILE = 0.1385; // the smallest loose letter, across the frame: 44 px when it is 320 wide
 
 type Tile = { ch: string; g: T.Group; block: T.Group; cloud: T.Object3D; home: T.Vector3; size: number; hit: Hit; used: boolean; shake: number; held: T.Vector3 | null };
 type Fly = { g: T.Group; from: T.Vector3; to: T.Vector3; size: number; q: number; long: number; spin: boolean };
@@ -58,72 +57,66 @@ export function bridgeWorld(stage: Stage): World {
   const { near, far, gate, star, low, high, base, rack, cable } = grown ? river(stage) : islands(stage);
   const fox = grown ? car(kit) : kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f7dff' }), confetti = kit.confetti(api.calm ? 0 : 34);
   scene.add(fox, confetti);
-  // An empty place: the edges of a block, and the same in gold for the next one.
-  const bars = (() => { const g = new T.Group(), s = 1.06, bar = kit.cap(grown ? 0.035 : 0.05, s - 0.1, 8), m = kit.mat('#ffffff'); for (const a of [-1, 1]) for (const b of [-1, 1]) { const v = mesh(bar, m, (a * s) / 2, 0, (b * s) / 2), h = mesh(bar, m, 0, (a * s) / 2, (b * s) / 2), d = mesh(bar, m, (a * s) / 2, (b * s) / 2, 0); h.rotation.z = Math.PI / 2; d.rotation.x = Math.PI / 2; g.add(v, h, d); } return (kit.bake(g).children[0] as T.Mesh).geometry; })();
-  // White and gold by night; by day, against the clouds, blue and orange.
-  const empty = grown ? kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.35, opacity: 0.75 }) : kit.mat('#2f78d8', { rough: 0.5, glow: '#2f78d8', glowBy: 0.25 });
-  const gold = grown ? kit.mat('#fff2b0', { rough: 1, coat: 0, glow: '#ffd44a', glowBy: 2.2 }) : kit.mat('#ff9a1f', { rough: 0.5, glow: '#ff8a00', glowBy: 0.6 });
-
-  let item = words[0], word = new T.Group(), slots: Slot[] = [], trays: string[][] = [], places: (T.Vector3 | null)[] = [], frames: (T.Mesh | null)[] = [], tiles: Tile[] = [], racks: T.Object3D[] = [], flying: Fly[] = [];
+  // An empty place is a solid pale card, so nothing behind it can be taken for one. The next one is gold.
+  const empty = (() => {
+    const s = 1.02, plate = kit.box(s, s, 0.36, grown ? 0.07 : 0.18), rim = kit.box(s + 0.12, s + 0.12, 0.3, grown ? 0.09 : 0.22);
+    const of = (edge: string, fill: string, glow: number) => kit.bake(group(mesh(rim, kit.mat(edge, { rough: 0.6, coat: 0, glow: edge, glowBy: 0.35 }), 0, 0, -0.06), mesh(plate, kit.mat(fill, { rough: 0.8, coat: 0, glow: fill, glowBy: glow }))));
+    return grown ? { later: of('#8f8778', '#e9dfca', 0.3), next: of('#ffb52e', '#fff3cf', 0.55) } : { later: of('#2f78d8', '#fffaf0', 0.3), next: of('#ff8a1f', '#fff0c2', 0.55) };
+  })();
+  let item = words[0], word = new T.Group(), slots: Slot[] = [], trays: string[][] = [], places: (T.Vector3 | null)[] = [], frames: (T.Object3D | null)[] = [], tiles: Tile[] = [], racks: T.Object3D[] = [], flying: Fly[] = [];
   // What has been built, by place, and how far it has fallen away behind the fox.
   let built = new Map<number, T.Object3D>(), rush = false, began = 0, fell = -1, warned = false;
-  let placed = 0, part = 0, over: '' | 'right' | 'missed' = '', size = 1, now = 0, colour = 0, topOfTray = 0.6;
+  let placed = 0, part = 0, over: '' | 'right' | 'missed' = '', size = 1, now = 0, colour = 0, laid = '';
   // Where the fox can stand: the near shore, over each place, the gate.
   let path: { at: V3; row: number }[] = [], foxAt = 0, foxGoal = 0, foxPace = 3.4, sad = 0;
   const partStart = (n: number) => trays.slice(0, n).reduce((s, t) => s + t.length, 0);
   scene.add(word);
 
   const say = () => api.hits(over ? [] : tiles.filter((t) => !t.used).map((t) => t.hit));
-  const show = (i: number) => { const s = nextSlot(slots, i); frames.forEach((f, k) => { if (f) f.material = k === s ? gold : empty; }); };
+  const show = (i: number) => { const s = nextSlot(slots, i); frames.forEach((f, k) => f?.children.forEach((c, n) => { c.visible = (n === 1) === (k === s); })); };
   const block = (slot: number, ch: string, pale = false) => {
     const b = kit.letterBlock(ch, pale ? (grown ? '#4d5468' : '#647aa5') : TINT[(slot * 3 + colour) % TINT.length]);
     word.add(b); built.set(slot, b); return b;
   };
   const drop = (slot: number) => { const f = frames[slot]; if (f) { word.remove(f); frames[slot] = null; } };
 
-  /** The loose letters of this part, in one or two rows at the foot of the frame, each on its own little cloud. */
+  /** The loose letters of this part, in rows at the foot of the screen, each on its own little cloud. */
   const layTray = () => {
     tiles.forEach((t) => word.remove(t.g)); tiles = []; racks.forEach((r) => word.remove(r)); racks = [];
     const tray = trays[part] ?? [], n = tray.length;
     if (!n || over) return say();
-    const rows = n > 7 ? 2 : 1, most = Math.ceil(n / rows), w = clamp(0.94 / most, TILE, rows > 1 ? TILE : 0.17), h = w * (4 / 3), used = usedTiles(tray, slots.filter((s) => !s.given).slice(partStart(part)), placed - partStart(part));
+    const z = api.zones(), c = trayCells(n, z), used = usedTiles(tray, slots.filter((s) => !s.given).slice(partStart(part)), placed - partStart(part));
     tray.forEach((ch, i) => {
-      const row = Math.floor(i / most), inRow = row ? n - most : most, x = 0.5 + ((i % most) - (inRow - 1) / 2) * w, y = LOW - h * (rows - row - 0.5);
-      const home = stage.point(x, y, { z: 2.4 }), next = stage.point(x + w, y, { z: 2.4 }), wide = next.x - home.x, k = (wide * 0.8) / 1.12;
-      const b = kit.letterBlock(ch, TINT[(i * 2 + colour + 1) % TINT.length]), cloud = base?.(i) ?? new T.Group();
-      cloud.position.set(0, -0.86, 0.05);
-      const g = group(b, cloud); g.position.copy(home); g.scale.setScalar(k); g.rotation.y = (0.5 - x) * 0.35; g.visible = !used.has(i); word.add(g);
-      if (rack && i % most === 0) { const r = rack(wide * (inRow + 0.35), k); r.position.set(stage.point(0.5, y, { z: 2.4 }).x, home.y, 2.4); word.add(r); racks.push(r); }
-      tiles.push({ ch, g, block: b, cloud, home, size: k, used: used.has(i), shake: 9, held: null, hit: { id: 't' + i, label: ch, x, y, w, h, drag: true, body: g } });
+      const p = c.at(i), home = stage.point(p.x, p.y, { z: 2.4 }), next = stage.point(p.x + c.size, p.y, { z: 2.4 }), k = (next.x - home.x) / 1.12, b = kit.letterBlock(ch, TINT[(i * 2 + colour + 1) % TINT.length]), cloud = base?.(i) ?? new T.Group(); cloud.position.set(0, -0.86, 0.05);
+      const g = group(b, cloud); g.position.copy(home); g.scale.setScalar(k); g.rotation.y = (0.5 - p.x) * 0.25; g.visible = !used.has(i); word.add(g);
+      if (rack && i % c.cols === 0) { const here = Math.min(c.cols, n - i), r = rack(((next.x - home.x) / c.size) * c.cell.w * (here + 0.3), k); r.position.set(stage.point(z.tray.x + z.tray.w / 2, p.y, { z: 2.4 }).x, home.y, 2.4); word.add(r); racks.push(r); }
+      tiles.push({ ch, g, block: b, cloud, home, size: k, used: used.has(i), shake: 9, held: null, hit: { id: 't' + i, label: ch, x: p.x, y: p.y, w: c.cell.w, h: c.cell.h, drag: true, body: g } });
     });
     say();
   };
-  const topOf = () => { const n = trays[part]?.length ?? 0; return LOW - (n > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, n), TILE, 0.17)) * (4 / 3); };
 
+  /** Where the bridge and its letters stand. When that changes, as on a phone that is turned, the word is laid out again. */
+  const ground = () => { const z = api.zones(); return JSON.stringify([z.how, z.px, z.high, z.field, z.tray]); };
   const load = (index: number, from: number, mark: MiniMark) => {
     scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; racks = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[index];
-    const w = words[index].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; over = mark.r ? 'right' : mark.x ? 'missed' : '';
+    const w = words[index].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; laid = ground(); over = mark.r ? 'right' : mark.x ? 'missed' : '';
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
-    // The most room is kept for the bridge whichever part of the letters is showing.
-    const most = Math.max(0, ...trays.map((t) => t.length)), foot = LOW - (most > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, most), TILE, 0.17)) * (4 / 3) - 0.02;
-    topOfTray = foot;
     // One row while its letters are easy to read on a small phone, then as few rows as make them so.
-    let best: number[][] = [], pitch = 0;
+    const { field, how } = api.zones(), line = how === 'tall' ? 0.034 : 0.05; let best: number[][] = [], pitch = 0;
     for (let n = slots.length; n >= Math.min(4, slots.length); n--) {
-      const rows = rowsOfSlots(slots, n), wide = Math.max(...rows.map((r) => r.length)), high = FOX + 1.15 + (rows.length - 1) * ROW;
-      const p = Math.min(0.8 / wide, ((foot * 0.75) / high) * STEP, 0.118);
-      if (Math.min(p, 0.078) > Math.min(pitch, 0.078) * 1.04) { pitch = p; best = rows; }
+      const rows = rowsOfSlots(slots, n), wide = Math.max(...rows.map((r) => r.length)), high = FOX + 1.05 + (rows.length - 1) * ROW, p = Math.min(field.w / (wide + 2.3), ((field.h * 0.75) / high) * STEP, 0.12);
+      if (Math.min(p, line) > Math.min(pitch, line) * 1.04) { pitch = p; best = rows; }
     }
     // The camera stands where one place of the bridge is `pitch` of the frame wide.
     const wideWorld = STEP / pitch, highWorld = wideWorld * 0.75, d = highWorld / 2 / Math.tan((18 * Math.PI) / 180), down = (best.length - 1) * ROW;
-    const topRow = highWorld / 2 - (foot * highWorld - (FOX + 1.15 + down)) / 2 - FOX - 0.55;
-    stage.aim(new T.Vector3(0, -topRow, 0), [0, 0.15, 1], d);
+    const topRow = (0.5 - field.y) * highWorld - Math.max(0, field.h * highWorld - (FOX + 1.05 + down)) / 2 - FOX - 0.55;
+    stage.aim(new T.Vector3((0.5 - field.x - field.w / 2) * wideWorld, -topRow, 0), [0, 0.15, 1], d);
     size = d / 17;
     // The river is as high as the foot of the frame, where the letters are; the clouds lie a little under the bridge.
     low.position.y = grown ? stage.point(0.5, 1, { z: 2.4 }).y : -topRow - highWorld * 0.42; low.scale.setScalar(Math.max(1, size)); high.scale.setScalar(Math.max(1, size)); high.position.y = -topRow * 0.6;
     places = slots.map(() => null); frames = slots.map(() => null); path = [];
     const widest = Math.max(...best.map((r) => r.length)), edge = (best[0].length / 2) * STEP, endRow = best[best.length - 1], endY = -(best.length - 1) * ROW;
-    near.position.set(-edge - 2.75, 0, -0.5); far.position.set(Math.max((endRow.length / 2) * STEP, best.length > 1 ? (widest / 2) * STEP : 0) + 2.95, endY, -0.6);
+    near.position.set(-edge - 2.95, 0, -0.5); far.position.set((grown ? 0.15 : 0.5) + Math.max((endRow.length / 2) * STEP, best.length > 1 ? (widest / 2) * STEP : 0) + 2.95, endY, -0.6);
     if (cable) { near.userData.wall(best.length > 1 ? 1.7 : 16); far.userData.wall(16); best.forEach((row, r) => { const c = cable(row.length, STEP); c.position.y = -r * ROW; word.add(c); }); }
     path.push({ at: [-edge - 0.75, onIsland(2, 3.1) + 0.02, 0.25], row: 0 });
     best.forEach((row, r) => row.forEach((s, i) => { const v = new T.Vector3((i - (row.length - 1) / 2) * STEP, -r * ROW, 0); places[s] = v; path.push({ at: [v.x, v.y + 0.56, 0], row: r }); }));
@@ -137,12 +130,11 @@ export function bridgeWorld(stage: Stage): World {
         const plank = mesh(kit.box(1.1, 0.16, 0.9, 0.06), kit.mat(grown ? '#7a5a40' : '#d9a066', { rough: 0.8 }), p.x, p.y + 0.46, 0); word.add(plank); built.set(i, plank);
         if (s.ch !== ' ') { const t = kit.words(s.ch, 1, '#ffffff'); t.scale.setScalar(1); t.position.set(p.x, p.y - 0.05, 0.5); word.add(t); }
       } else if (have.has(i) || over) { const b = block(i, s.ch, !have.has(i)); b.position.copy(p); }
-      else { const f = new T.Mesh(bars, empty); f.position.copy(p); word.add(f); frames[i] = f; }
+      else { const f = group(empty.later.clone(), empty.next.clone()); f.position.copy(p); word.add(f); frames[i] = f; }
     });
     show(placed); foxGoal = foxAt = over ? path.length - 1 : reached(); foxPace = 3.4; sad = 0; if (over === 'missed') foxAt = foxGoal = reached();
     fox.arms('cheer'); fox.look(1, 0); moveFox(0);
     layTray();
-    topOfTray = topOf();
   };
   /** How far along the path the fox can go: as far as the letters do. */
   const reached = () => { const s = nextSlot(slots, placed), stops = slots.map((_, i) => i).filter((i) => places[i]); if (s < 0) return stops.length; let n = 0; for (const i of stops) { if (i >= s) break; n++; } return placed ? n : 0; };
@@ -166,7 +158,7 @@ export function bridgeWorld(stage: Stage): World {
       slots.forEach((s, i) => { const to = places[i]; if (s.given || !to || !frames[i]) return; drop(i); const b = block(i, s.ch, true); b.position.set(to.x, to.y - 0.25, 0); b.scale.setScalar(0.85); flying.push({ g: b, from: b.position.clone(), to, size: 0.85, q: 0, long: api.calm ? 0.2 : 0.35, spin: false }); });
       tiles.forEach((t) => { t.g.visible = false; });
     }
-    if (!over && part < trays.length - 1 && placed >= partStart(part + 1)) { part++; layTray(); topOfTray = topOf(); } else say();
+    if (!over && part < trays.length - 1 && placed >= partStart(part + 1)) { part++; layTray(); } else say();
   };
 
   const moveFox = (dt: number) => {
@@ -211,11 +203,13 @@ export function bridgeWorld(stage: Stage): World {
     if (nextSlot(slots, placed) < 0 && !over) api.right();
   };
   return {
-    load, change, press,
+    load,
+    resize: () => { if (!laid || laid === ground()) return; const c = api.now(); if (c) load(c.i, c.from, c.play.a[c.i] ?? {}); },
+    change, press,
     drag: (id, x, y, done) => {
       const t = tiles.find((q) => q.hit.id === id); if (!t || t.used || over) return;
       t.held = done ? null : stage.point(x, y, { z: 2.4 });
-      if (done && y < topOfTray) press(id);
+      if (done && y < api.zones().tray.y) press(id);
     },
     key: (key) => {
       if ([...key].length !== 1 || over || !/[\p{L}\p{N}]/u.test(key)) return false;

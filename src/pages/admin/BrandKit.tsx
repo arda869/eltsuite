@@ -25,7 +25,7 @@ const SOCIAL: Logo[] = [
 const COLOURS = [
   { name: 'Terracotta', hex: '#d98f63', use: 'The brand colour. Logo, main buttons, rules. Use sparingly.' },
   { name: 'Terracotta text', hex: '#975f40', use: 'Links and small coloured text on white.' },
-  { name: 'Ink', hex: '#262420', use: 'Text. Never pure black.' },
+  { name: 'Ink', hex: '#262420', use: 'Text. Never use pure black.' },
   { name: 'Grey', hex: '#66615b', use: 'Secondary text, captions, footers.' },
   { name: 'Surface', hex: '#f4f4f3', use: 'Quiet panels and email backgrounds.' },
   { name: 'Hairline', hex: '#e4e2df', use: 'Borders and dividers.' },
@@ -106,14 +106,14 @@ export function BrandKit() {
           <div className="bk-fonts">
             <div className="bk-font">
               <p style={{ fontFamily: 'var(--serif)', fontSize: 34, margin: 0 }}>Fraunces</p>
-              <p className="hint">For everything people read: headings, lessons, worksheets.</p>
+              <p className="hint">Text people read: headings, lessons, worksheets.</p>
               <a href={B + 'Fraunces.ttf'} download>
                 Download Fraunces
               </a>
             </div>
             <div className="bk-font">
               <p style={{ fontFamily: 'var(--sans)', fontSize: 34, fontWeight: 800, margin: 0 }}>Karla</p>
-              <p className="hint">For everything people press or scan: buttons, labels, menus.</p>
+              <p className="hint">Text people press or scan: buttons, labels, menus.</p>
               <a href={B + 'Karla.ttf'} download>
                 Download Karla
               </a>

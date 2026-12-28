@@ -147,7 +147,7 @@ export function ClassPage() {
 
   async function archive() {
     if (!c) return;
-    if (!(await ask(`Archive ${c.name}? Everything is kept and you can restore it later.`))) return;
+    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore it later.`))) return;
     await updateClass(c, { status: 'archived' });
     navigate('/classes');
   }
@@ -186,7 +186,7 @@ export function ClassPage() {
             {why.code === 'deleted'
               ? 'It may have been deleted, or the link may be wrong.'
               : why.code === 'permission-denied'
-                ? tr('Your account doesn’t have access to it. This happens when a co-teacher removes you, or when the class belongs to another of your accounts.')
+                ? tr('Your account doesn’t have access to this class. A co-teacher may have removed you, or the class may belong to another of your accounts.')
                 : why.code === 'unavailable'
                   ? 'Check your connection and try again.'
                   : 'We couldn’t open it. Try again in a moment.'}
@@ -206,7 +206,7 @@ export function ClassPage() {
       )}
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
-      {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept, and it opens here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
+      {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
       {c && !asked && !contentReady && !contentError && <Loader full label="Loading class content" />}
       {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
@@ -229,7 +229,7 @@ export function ClassPage() {
             )}
           </div>
           {c.status === 'deleted' && (
-            <p className="cw-archived">This class was deleted. Its learners can’t open it, and it goes for good after {DELETE_AFTER_DAYS} days. {c.teacherId === user?.uid && <button type="button" className="btn link" onClick={() => void restoreClass(c)}>Restore class</button>}</p>
+            <p className="cw-archived">This class was deleted, so learners can’t open it. We’ll delete it for good after {DELETE_AFTER_DAYS} days. {c.teacherId === user?.uid && <button type="button" className="btn link" onClick={() => void restoreClass(c)}>Restore class</button>}</p>
           )}
           {c.status === 'archived' && (
             <p className="cw-archived">This class is archived. {edits && <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button>}</p>

@@ -52,7 +52,7 @@ async function record(s, BASE, axe) {
     assert.doesNotMatch(await d.locator('.pm').innerText(), /\bsav(e|ed|ing)\b/i);
     // Its own name, and 5 seconds on and back.
     await name.fill('At the café: ordering lunch'); await name.press('Enter'); await until(d, 'the name isn’t kept', async () => (await kept(d))[0].name === 'At the café: ordering lunch'); assert.equal((await kept(d)).length, 1);
-    const place = d.getByRole('slider', { name: 'Place in the recording' }); await button(d, 'Play').tap(); await button(d, 'Pause').tap(); await button(d, 'On 5 seconds').tap(); assert.ok(+(await place.inputValue()) > 3); await button(d, 'Back 5 seconds').tap(); assert.ok(+(await place.inputValue()) < 2);
+    const place = d.getByRole('slider', { name: 'Place in the recording' }); await button(d, 'Play').tap(); await button(d, 'Pause').tap(); await button(d, 'Forward 5 seconds').tap(); assert.ok(+(await place.inputValue()) > 3); await button(d, 'Back 5 seconds').tap(); assert.ok(+(await place.inputValue()) < 2);
     // Into a lesson, at its end.
     if (w === 390) {
       await button(d, 'Add to a lesson').tap(); const add = d.getByRole('dialog', { name: 'Add to a lesson' }); await add.waitFor(); await add.getByRole('radio').nth(1).tap(); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to lesson').tap(); await add.waitFor({ state: 'detached' });
@@ -77,7 +77,7 @@ async function cutShort(s, BASE) {
   // The microphone blocked: it says so, and Record is still there.
   await d.evaluate(() => { window.mic.blocked = true; }); await button(d, 'Record').tap(); await d.getByRole('alert').getByText(/microphone is blocked/).waitFor(); await d.evaluate(() => { window.mic.blocked = false; }); await button(d, 'Record').tap(); await button(d, 'Stop').waitFor(); await say(d, 2);
   // A call takes the microphone for a while: it waits, says why, and goes on.
-  await d.evaluate(() => window.mic.now.dispatchEvent(new Event('mute'))); await d.getByText('Paused. Something else needed the microphone. What you’ve said is kept.').waitFor(); assert.equal(await takes(d), 1); await pic(d, 'call'); await button(d, 'Carry on').tap(); await say(d, (await secs(d)) + 1);
+  await d.evaluate(() => window.mic.now.dispatchEvent(new Event('mute'))); await d.getByText('Paused. Something else needed the microphone. What you’ve said is saved.').waitFor(); assert.equal(await takes(d), 1); await pic(d, 'call'); await button(d, 'Carry on').tap(); await say(d, (await secs(d)) + 1);
   // It is taken for good: what there is becomes the recording.
   await d.evaluate(() => window.mic.now.dispatchEvent(new Event('ended'))); await name.waitFor({ timeout: 30000 }); await until(d, 'one cut short isn’t in My Files', async () => (await kept(d)).length === 1, 30000);
   // The page closed in the middle: the next time, it is put in My Files by itself, once.

@@ -17,7 +17,7 @@ export const TRACK: Partial<KindRules> = {
   letters: (g) => Math.max(34, ...g.items.map((i) => questionOf(i).ask.length)),
   plate: (c) => {
     const it = linesIn(c.game, seedOf(c.play))[c.i], m = markOf(c.play, c.i), q = questionOf(it);
-    if (c.ended) return m.r ? `“${q.right}” is right.` : m.q ? 'That track is closed. This one comes back soon.' : `The answer is “${q.right}”.`;
+    if (c.ended) return m.r ? `“${q.right}” is right.` : m.q ? 'That track is closed. This question will come up again soon.' : `The answer is “${q.right}”.`;
     return c.still || c.g - c.from >= legOf(c.game, c.play, it, c.i, c.from).ask ? q.ask : 'Jump over, slide under or go round.';
   },
   // g: the track the runner was on at the gates, and the stars it had. a: an answer chosen with nothing moving.

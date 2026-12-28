@@ -17,8 +17,8 @@ export type Said = 'said' | 'stopped' | 'failed';
 type Why = 'wrong' | 'unavailable' | 'limit';
 type Got = { bytes: Uint8Array } | { why: Why };
 
-export const NO_SOUND = 'We couldn’t get the sound just now. Try again.';
-export const TODAY = 'That’s all the new sounds for today. Try again tomorrow.';
+export const NO_SOUND = 'We couldn’t get the sound. Try again.';
+export const TODAY = 'You’ve reached today’s limit for new sounds. Try again tomorrow.';
 const whyNot = (why: Why) => (why === 'limit' ? TODAY : NO_SOUND);
 
 // ------------------------------------------------------------------ getting them

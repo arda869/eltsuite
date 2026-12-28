@@ -38,12 +38,12 @@ const note = (uid: string, step: Stage, code = '') => {
 export function pushErrorText(error: unknown): string {
   const step = error instanceof PushSetupError ? error.step : lastPushDiagnostic()?.step;
   const code = error instanceof PushSetupError ? error.code : safeCode(error);
-  if (code === 'push/install-first') return 'Open ELT Suite from its home-screen icon, then turn on notifications here.';
-  if (code === 'push/unsupported') return 'This browser cannot receive notifications. On an iPhone or iPad, use iOS 16.4 or later and open ELT Suite from its home-screen icon.';
-  if (step === 'permission') return 'Notifications are not allowed for this app. Allow them in your device’s notification settings, then try again.';
-  if (step === 'service worker') return 'The notification service could not start. Check your connection, close and reopen this app, then try again.';
-  if (step === 'save') return code === 'permission-denied' ? 'We could not register this device with your account. Sign in again, then choose Repair notifications. Your work is safe.' : 'We could not save this device’s notification settings. Check your connection and try again.';
-  return 'We could not connect this device to the notification service. Check your connection and try again. If it still fails, share the setup code below with support.';
+  if (code === 'push/install-first') return 'Open ELT Suite from your home screen, then turn on notifications here.';
+  if (code === 'push/unsupported') return 'This browser can’t show notifications. On an iPhone or iPad, use iOS 16.4 or later and open ELT Suite from your home screen.';
+  if (step === 'permission') return 'Notifications are turned off for this app. Allow them in your device’s settings, then try again.';
+  if (step === 'service worker') return 'We couldn’t start notifications. Check your connection, close this app and open it again, then try again.';
+  if (step === 'save') return code === 'permission-denied' ? 'We couldn’t set up notifications on this device. Sign in again, then choose Repair notifications. Your work is safe.' : 'We couldn’t save this device’s notification settings. Check your connection and try again.';
+  return 'We couldn’t set up notifications on this device. Check your connection and try again. If it still fails, send the setup code below to support.';
 }
 class PushSetupError extends Error {
   constructor(readonly step: Stage, readonly code: string) { super(`Notification setup: ${step} (${code})`); }

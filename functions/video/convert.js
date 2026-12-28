@@ -37,9 +37,9 @@ const refuse = (code, message) => Object.assign(Error(message), { code });
 // The whole job, with what it needs passed in, so it can be tested without a cloud.
 export async function convertAsset({ db, uid, assetId, run = convert, begin, settle, now = Date.now }) {
   const ref = db.doc(`videoAssets/${assetId}`), a = (await ref.get()).data();
-  if (!a || a.owner !== uid || a.temp !== true) throw refuse('permission-denied', 'That video is not available to you.');
-  if (a.type !== 'video/webm' || !(a.size > 0) || a.size > LIMIT || !Number.isInteger(a.parts) || a.parts < 1 || a.parts > 228) throw refuse('invalid-argument', 'This video can’t be converted. Download it as a WebM instead.');
-  if (!(a.duration > 0) || a.duration > LONGEST) throw refuse('invalid-argument', `We can convert videos up to ${LONGEST / 60} minutes. Download it as a WebM instead.`);
+  if (!a || a.owner !== uid || a.temp !== true) throw refuse('permission-denied', 'You don’t have access to that video.');
+  if (a.type !== 'video/webm' || !(a.size > 0) || a.size > LIMIT || !Number.isInteger(a.parts) || a.parts < 1 || a.parts > 228) throw refuse('invalid-argument', 'We can’t convert this video. Download it as a WebM.');
+  if (!(a.duration > 0) || a.duration > LONGEST) throw refuse('invalid-argument', `We can convert videos up to ${LONGEST / 60} minutes. Download it as a WebM.`);
   const usage = db.doc(`videoUsage/${new Date(now()).toISOString().slice(0, 10)}/teachers/${uid}`);
   await db.runTransaction(async (tx) => {
     const n = (await tx.get(usage)).get('conversions') || 0;
@@ -50,10 +50,10 @@ export async function convertAsset({ db, uid, assetId, run = convert, begin, set
   let size = 0;
   for (let i = 0; i < a.parts; i++) {
     const p = await ref.collection('parts').doc(String(i)).get();
-    if (!p.exists) throw refuse('not-found', 'A part of the video did not arrive. Try again.');
+    if (!p.exists) throw refuse('not-found', 'Part of the video didn’t arrive. Try again.');
     const part = Buffer.from(p.get('data'), 'base64');
     size += part.length;
-    if (size > LIMIT) throw refuse('invalid-argument', 'This video is over 100 MB.');
+    if (size > LIMIT) throw refuse('invalid-argument', 'This video is larger than 100 MB.');
     chunks.push(part);
   }
   const attempt = await begin();

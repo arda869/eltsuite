@@ -78,7 +78,7 @@ function blocksOf(content: JSONContent, gapChars: number): Block[] {
 
 const fontData = async (path: string) => {
   const response = await fetch(path);
-  if (!response.ok) throw new Error('The print font could not be loaded.');
+  if (!response.ok) throw new Error('We couldn’t load the print font.');
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = '';
   for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
@@ -94,17 +94,17 @@ async function printableHeader(source: string, mono: boolean): Promise<{ data: s
   image.crossOrigin = 'anonymous';
   await new Promise<void>((resolve, reject) => {
     image.onload = () => resolve();
-    image.onerror = () => reject(new Error('The collection header image could not be loaded for print.'));
+    image.onerror = () => reject(new Error('We couldn’t load the collection’s header picture for printing.'));
     image.src = source;
   });
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('The collection header image could not be prepared for print.');
+  if (!context) throw new Error('We couldn’t prepare the collection’s header picture for printing.');
   context.drawImage(image, 0, 0);
   if (mono) monoContours(context, canvas.width, canvas.height);
   try { return { data: canvas.toDataURL(mono ? 'image/png' : 'image/jpeg', .86), width: canvas.width, height: canvas.height }; }
-  catch { throw new Error('The collection header image cannot be printed from its current URL.'); }
+  catch { throw new Error('We can’t print the collection’s header picture from its link.'); }
 }
 
 /** Builds a real PDF from editor sections; learner copies are grouped first and private teacher sections last. */

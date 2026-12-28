@@ -53,7 +53,7 @@ export function UndoHost() {
       await u.undo();
       setU(null);
     } catch {
-      setFailed('We couldn’t bring it back just now. Check your connection and try Undo again.');
+      setFailed('We couldn’t undo the change. Check your connection and try Undo again.');
     } finally {
       setBusy(false);
     }

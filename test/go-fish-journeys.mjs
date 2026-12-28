@@ -98,7 +98,7 @@ async function group(s, BASE, axe) {
   await press(P[winner], 'button', 'Deal again'); await until(s.p, 'a new round', x => x.round === 2 && x.step === 'ask');
   await s.p.bringToFront(); await pane.locator('.gf-wins').first().waitFor();
   // Somebody has gone: the teacher takes them out, and the others are dealt new cards.
-  await pane.locator('.gf-pane-seats > li').filter({ hasText: 'Sara' }).getByRole('button', { name: 'Take out' }).click();
+  await pane.locator('.gf-pane-seats > li').filter({ hasText: 'Sara' }).getByRole('button', { name: 'Remove' }).click();
   await until(s.p, 'two at the table', x => x.seats.length === 2); await pane.getByRole('button', { name: 'Bring back' }).click(); await until(s.p, 'three again', x => x.seats.length === 3);
   return s;
 }
@@ -173,7 +173,7 @@ async function editing(s, BASE, axe) {
   // The word is typed on in its place, and the picture stays in sight above it.
   const [pic, box] = [await t.locator('[data-fish-card]').nth(1).locator('.gfc-pic').boundingBox(), await t.locator('.ca-part-edit').boundingBox()]; assert.ok(box.y >= pic.y + pic.height - 2, JSON.stringify([pic, box]));
   await axe(t, 'Go fish: editing a card');
-  await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Name of its family'); await name.fill('Things from trees'); await name.press('Tab');
+  await t.locator('.ca-part[data-part="0:match"]').click(); const name = t.getByLabel('Family name'); await name.fill('Things from trees'); await name.press('Tab');
   await t.locator('.gf-set-name', { hasText: 'Things from trees' }).waitFor(); assert.equal(await t.locator('.gf-set-name').count(), 5, 'all four cards changed together');
   await t.getByRole('button', { name: 'Add a family' }).first().click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 24);
   await t.getByRole('button', { name: 'Remove this family' }).click(); await t.waitForFunction(() => document.querySelectorAll('[data-fish-card]').length === 20);

@@ -127,7 +127,7 @@ export function calendarKeyText(a: CalAttrs, k: CalKey): string {
   const parts = Object.entries(k.slots).filter(([id, v]) => !off.has(id) && v.some(x => x.trim())).map(([id, v]) => { const s = a.slots.find(x => x.id === id); return `${s ? slotLabel(a, s.day, s.time) : 'Slot'}: ${v.filter(x => x.trim()).join(' / ')}`; });
   for (const ex of k.expect) if (!off.has(ex.id)) parts.push(`${ex.at.filter(at => onCalendar(a, at, true)).map(at => slotLabel(a, at.day, at.time)).join(' or ')}${ex.answers.some(x => x.trim()) ? `: ${ex.answers.filter(x => x.trim()).join(' / ')}` : ''}`);
   if (k.pair) return '';
-  return k.review ? 'Open: review what learners agree.' : parts.join('; ');
+  return k.review ? 'No fixed answer: read what learners agree.' : parts.join('; ');
 }
 export function calendarResponseText(a: CalAttrs, r: unknown): string {
   const v = calResponse(r);

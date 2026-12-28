@@ -32,7 +32,7 @@ export const CARDS = [
   { id: 'ends', name: 'Sounds at the end of words', about: 'asked or ask, months or month', level: 'A2–B1', title: 'To the end of the word',
     pairs: [['ask', 'asked'], ['month', 'months'], ['seat', 'seats'], ['lie', 'life']], text: 'We asked about our seats three months ago.', main: '', stress: {}, say: {},
     talk: 'Talk about the last few months', questions: ['What have you asked about this week?', 'Which months do you like best?', 'What has changed in your life?'] },
-  { id: 'groups', name: 'Sounds in a group', about: 'plan or pan, bread or bed', level: 'A2–B1', title: 'Every sound that matters',
+  { id: 'groups', name: 'Sounds in a group', about: 'plan or pan, bread or bed', level: 'A2–B1', title: 'All the important sounds',
     pairs: [['pan', 'plan'], ['bed', 'bread'], ['soon', 'spoon'], ['pay', 'play']], text: 'The plan is to bring bread and a spoon.', main: '', stress: {}, say: {},
     talk: 'Plan a picnic with your partner', questions: ['Who will bring bread?', 'What else do you need?', 'What will you play there?'] },
   { id: 'main', name: 'The word that matters', about: 'Make one word stand out', level: 'B1', title: 'Two tickets, please',

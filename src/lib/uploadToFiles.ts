@@ -11,7 +11,7 @@ import { CantAdd, type UploadKind } from './uploadPlan';
 export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A file waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown>; make?: InLine['make'] };
 export const MOST_VIDEO = 100 * 1024 * 1024, MOST_MINUTES = 20;
 const bare = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').trim();
-const big = (n: number) => new CantAdd(`it’s over ${n} MB, the most one file here can be. Make it smaller, then add it again.`);
+const big = (n: number) => new CantAdd(`it’s larger than ${n} MB, which is the limit for one file. Make it smaller, then add it again.`);
 
 export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Promise<string | void> {
   const space = 'user:' + o.me.uid;
@@ -27,17 +27,17 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
     if (f.size > MAX_FILE) throw big(30);
     return await saveAnyFile(o.me, f, o.folder, o.at, o);
   } catch (e) {
-    if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd('there may not be enough space left for it. Delete something you don’t need, then add it again.');
+    if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd('you may not have enough space left. Delete something you don’t need, then add it again.');
     throw e;
   }
 }
 
 async function savePdf(f: File, o: SaveOptions) {
   const [{ MAX_PDF, openPdf }, { newPdf }] = await Promise.all([import('../pdf/pdfData'), import('../pdf/pageTools')]);
-  if (f.size > MAX_PDF) throw new CantAdd('it’s over 30 MB, the most a PDF here can be. Make it smaller first, for example by saving it with smaller pictures.');
+  if (f.size > MAX_PDF) throw new CantAdd('it’s larger than 30 MB, which is the limit for a PDF. Make it smaller first, for example by saving it with smaller pictures.');
   const bytes = new Uint8Array(await f.arrayBuffer());
   await openPdf(bytes).then((p) => p.destroy?.()).catch((e: Error) => {
-    throw new CantAdd(e?.name === 'PasswordException' ? 'it opens only with a password. Save a copy without the password, then add that.' : 'we couldn’t open it as a PDF. Check that it opens on your device, then add it again.');
+    throw new CantAdd(e?.name === 'PasswordException' ? 'it has a password. Save a copy without the password, then add the copy.' : 'we couldn’t open it as a PDF. Check that it opens on your device, then add it again.');
   });
   return newPdf(o.me, bare(f.name) || 'PDF', bytes, o.folder, o.at, o);
 }
@@ -68,7 +68,7 @@ function videoLength(f: File) {
     const t = window.setTimeout(() => done(() => reject(new Error('The video did not open'))), 30000);
     v.preload = 'metadata';
     v.onloadedmetadata = () => { const s = v.duration, seen = v.videoWidth > 0; done(() => (seen ? resolve(Number.isFinite(s) ? s : 0) : reject(new Error('No picture')))); };
-    v.onerror = () => done(() => reject(new Error('Not a video this browser plays')));
+    v.onerror = () => done(() => reject(new Error('This browser can’t play this video')));
     v.src = url;
   });
 }

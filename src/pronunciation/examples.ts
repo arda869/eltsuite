@@ -28,7 +28,7 @@ export async function makeExample(a: SayAttrs, space: string, word: string, n: n
   let options: SpeechVoiceOptions;
   try { options = await voices; } catch (e) { voices = null; throw e; }
   const some = options.voices.filter(usable).slice(0, 3), v = some[n % Math.max(1, some.length)];
-  if (!v) throw new Error('No voice can say these words.');
+  if (!v) throw new Error('We can’t make these words with an AI voice. Record your own.');
   const take = await createSpeech({ text: word || a.text, voice: v.id, accent: '', direction: options.supportsDirections ? directionFor(a, word) : '', expectedModel: options.model });
   return { word, media: await saveAudio(space, new Blob([wavOf(take.samples, take.rate)], { type: 'audio/wav' })), voice: nameOf(v), ...(v.nativeAccent ? { from: place(v.nativeAccent) } : {}) };
 }

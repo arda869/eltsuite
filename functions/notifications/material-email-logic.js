@@ -56,9 +56,9 @@ export function checkFiles(files) {
   const out = [];
   for (const f of files) {
     const data = f?.data;
-    if (typeof data !== 'string' || !data.length || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) refuse('invalid-argument', 'The copy didn’t arrive whole. Try again.');
+    if (typeof data !== 'string' || !data.length || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) refuse('invalid-argument', 'We didn’t get the whole copy. Try again.');
     size += (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
-    if (size > MOST_BYTES) refuse('invalid-argument', 'The copy is too big to email. The most is 10 MB. Send a link instead.');
+    if (size > MOST_BYTES) refuse('invalid-argument', 'The copy is too large to email. The limit is 10 MB. Send a link instead.');
     const whole = line(f.name, 200).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').trim(), ext = (/\.([a-z0-9]{1,5})$/i.exec(whole)?.[1] ?? '').toLowerCase();
     const kind = Object.hasOwn(KINDS, ext) ? KINDS[ext] : null;
     if (!kind || !kind[1](atob(data))) refuse('invalid-argument', 'This kind of file can’t be emailed. Send a link instead.');
@@ -109,7 +109,7 @@ async function materialOf(db, uid, m, me) {
 
 const named = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
 async function peopleOf({ db, auth, uid, token, to, me }) {
-  if (!Array.isArray(to) || !to.length) refuse('invalid-argument', 'Add someone to send it to.');
+  if (!Array.isArray(to) || !to.length) refuse('invalid-argument', 'Add at least one person.');
   if (to.length > MOST_PEOPLE) refuse('invalid-argument', `You can send one email to up to ${MOST_PEOPLE} people.`);
   const asked = to.map((x) => (isId(x?.key) ? { key: x.key, name: line(x.name, 120), classId: isId(x.classId) ? x.classId : null } : { email: line(x?.email, 300).toLowerCase() }));
   for (const x of asked) if (!x.key && (!isAddress(x.email) || madeUp(x.email))) refuse('invalid-argument', `“${x.email || 'That'}” doesn’t look like an email address. Check it and try again.`);
@@ -155,8 +155,8 @@ export function materialEmail({ by, reply, subject, message, title, what, link, 
   const note = message ? callout(esc(message).replace(/\n/g, '<br>')) : '';
   const name = `<b>${esc(title)}</b>`;
   const open = `Open the ${what}`;
-  const after = link ? (to?.key ? 'Sign in to ELT Suite to open it.' : 'You need to sign in to ELT Suite to open it.') : files.length > 1 ? 'The files are attached to this email.' : 'The file is attached to this email.';
-  const foot = `${by} (${reply}) sent you this from ELT Suite. If you reply, your email goes to ${by}. If you don’t know ${by}, you can ignore this email.`;
+  const after = link ? (to?.key ? 'Sign in to ELT Suite to open the link.' : 'You need to sign in to ELT Suite to open the link.') : files.length > 1 ? 'The files are attached to this email.' : 'The file is attached to this email.';
+  const foot = `${by} (${reply}) sent you this email from ELT Suite. If you reply, your email goes to ${by}. If you don’t know ${by}, you can ignore this email.`;
   return {
     subject: inWords(subject),
     html: frame({ title: subject, preview: message ? message.replace(/\s+/g, ' ').slice(0, 140) : title, body: pad(h1(top) + note + p(name) + (link ? button(link, open) : '') + small(esc(after))), footer: esc(foot) }),
@@ -181,14 +181,14 @@ export async function emailMaterialFor({ db, auth, caller, data, send, from, lea
   const [profile, account] = await db.getAll(db.doc(`users/${uid}`), db.doc(`accounts/${uid}`));
   if (profile.get('role') !== 'teacher') refuse('permission-denied', 'Only teachers can send email from ELT Suite.');
   if (account.get('suspended') === true) refuse('permission-denied', 'This account is paused, so it can’t send email.');
-  if (token.email_verified !== true || !isAddress(reply)) refuse('failed-precondition', 'We need to know your email address is yours before you can send email. Sign out, then sign in with Google or an email link.', 'verify');
-  if (!isId(data?.id) || data.id.length < 16) refuse('invalid-argument', 'We couldn’t send that. Try again.');
+  if (token.email_verified !== true || !isAddress(reply)) refuse('failed-precondition', 'Confirm your email address before you send email. Sign out, then sign in with Google or an email link.', 'verify');
+  if (!isId(data?.id) || data.id.length < 16) refuse('invalid-argument', 'We couldn’t send your email. Try again.');
   const subject = line(data.subject, 200), message = lines(data.message, 5000), copy = data.as === 'copy';
   if (!subject) refuse('invalid-argument', 'Add a subject.');
   const orgId = account.get('org'), me = { orgId: isId(orgId) ? orgId : null, org: null };
   if (me.orgId) { const o = await db.doc(`orgs/${me.orgId}`).get(); me.org = o.exists && o.get('teachers')?.[uid] ? o.data() : null; }
   const thing = await materialOf(db, uid, data.material, me);
-  if (copy ? thing.noCopy : thing.noLink) refuse('invalid-argument', copy ? 'Only a link to this can be sent.' : 'Only a copy of this can be sent.');
+  if (copy ? thing.noCopy : thing.noLink) refuse('invalid-argument', copy ? 'You can only send a link to this file.' : 'You can only send a copy of this file.');
   const files = copy ? checkFiles(data.files) : [];
   const people = await peopleOf({ db, auth, uid, token, to: data.to, me });
   if (thing.doc && documentLinkPolicy(me.org) === 'org' && people.some((x) => (x.key ? x.role === 'teacher' && !me.org.teachers?.[x.key] : !Object.values(me.org.teachers ?? {}).some((t) => String(t?.email ?? '').toLowerCase() === x.address)))) refuse('permission-denied', `${me.org.name || 'Your organisation'} only allows sharing this document with its own teachers and learners.`);
@@ -211,7 +211,7 @@ export async function emailMaterialFor({ db, auth, caller, data, send, from, lea
     mine = [...first.values()].filter((k) => !states[k] || states[k] === 'failed');
     if (!mine.length) return;
     const left = MOST_A_DAY - Number(count.get('count') ?? 0);
-    if (mine.length > left) refuse('resource-exhausted', left > 0 ? `You can email ${MOST_A_DAY} people a day, and have ${left} left today. Take some people out, or send the rest tomorrow.` : `You can email ${MOST_A_DAY} people a day, and that’s today’s. Try again tomorrow.`);
+    if (mine.length > left) refuse('resource-exhausted', left > 0 ? `You can email ${MOST_A_DAY} people a day, and have ${left} left today. Remove some people, or send the rest tomorrow.` : `You’ve emailed ${MOST_A_DAY} people today, which is the limit. Try again tomorrow.`);
     for (const k of mine) states[k] = 'sending';
     tx.set(ref, { by: uid, to: states, expiresAt });
     tx.set(dayRef, { by: uid, count: MOST_A_DAY - left + mine.length, expiresAt });

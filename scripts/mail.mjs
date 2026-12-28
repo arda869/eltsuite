@@ -304,11 +304,11 @@ if (R) {
         const body = L.pad(
           L.kicker(cancel ? 'Cancelled' : g.h ? 'Changed' : 'You’re invited') +
             L.h1(s.title || 'Meeting') +
-            L.p(cancel ? `${L.esc(owner)} has cancelled this meeting${repeats ? ', every time it was going to happen' : ''}. Your calendar takes it out when you open the attachment.` : g.h ? `${L.esc(owner)} has changed this meeting. The details below are the new ones, and the attachment updates your calendar.` : `${L.esc(owner)} has invited you to a meeting.`) +
+            L.p(cancel ? `${L.esc(owner)} has cancelled this meeting${repeats ? ', including every repeat' : ''}. Open the attachment to remove it from your calendar.` : g.h ? `${L.esc(owner)} has changed this meeting. The new details are below. Open the attachment to update your calendar.` : `${L.esc(owner)} has invited you to a meeting.`) +
             L.callout(facts.join('<br>')) +
             (!cancel && s.online && joinUrl ? L.button(joinUrl, 'Join the meeting') + L.small(`Or open this link: ${L.esc(joinUrl)}`) : '') +
             (!cancel && s.notes ? L.p(L.esc(s.notes).replace(/\n/g, '<br>')) : '') +
-            L.small(cancel ? 'Nothing else to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.'),
+            L.small(cancel ? 'There’s nothing else you need to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.'),
         );
         await mail.sendMail({
           from: FROM,

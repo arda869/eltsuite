@@ -35,7 +35,7 @@ try {
   await page.getByRole('menuitemradio', { name: /Teaching/ }).click();
   // The class code, large with its QR code, is among the class's tools in the right-hand pane.
   await page.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click();
-  await page.getByRole('region', { name: 'Class tools' }).getByRole('button', { name: /with its QR code$/ }).click();
+  await page.getByRole('region', { name: 'Class tools' }).getByRole('button', { name: /and its QR code$/ }).click();
   await page.getByRole('dialog', { name: /Invite learners/ }).locator('img').waitFor();
   await page.waitForFunction(() => document.fullscreenElement?.classList.contains('join-projector'), null, { timeout: 5000 });
   if (process.env.FRIDAY_SCREENSHOTS) await page.screenshot({ path: 'outputs/friday-live-invite/lesson-qr.png' });

@@ -164,7 +164,7 @@ try {
   const before = await page1.innerText();
   await paste(page1, '\nChoose a {gap: penthouse}. It is on floor {choose: 14 / 40; correct: 40}.');
   await page1.locator('.gap-node').first().waitFor();
-  await note.getByText(/the right answers were left out/).waitFor();
+  await note.getByText(/the right answers are left out/).waitFor();
   assert.doesNotMatch(await page1.evaluate((el) => JSON.stringify(el.editor.getJSON())), /penthouse|"correct":1/);
   await page.keyboard.press('Control+Z');
   await page.waitForFunction((was) => document.querySelector('.ProseMirror').innerText === was, before);

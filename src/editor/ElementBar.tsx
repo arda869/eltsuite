@@ -658,7 +658,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
   const buttons = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type === 'button');
   const flags = [
     kindFlag(kind.example, node) && <PCheck key="example" on={!!node.attrs.example} tip="Learners see the answer, and it isn’t marked" set={(v) => update({ example: v })}>Example</PCheck>,
-    kindFlag(kind.noAnswer, node) && <PCheck key="none" on={!!node.attrs.noCorrectAnswer} tip="Collect answers without marking them right or wrong" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>,
+    kindFlag(kind.noAnswer, node) && <PCheck key="none" on={!!node.attrs.noCorrectAnswer} tip="Collect answers without marking them" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>,
   ].filter(Boolean);
   const lead = buttons.filter(([c]) => c.first && !c.inPanel);
   const row = [

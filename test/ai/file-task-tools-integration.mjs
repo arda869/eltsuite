@@ -95,7 +95,7 @@ const failed = await fileTaskTools({ auth: { uid, token: {} }, data: { action: '
   }
 });
 assert.equal(failed.status, 'failed');
-assert.match(failed.error, /completeness/);
+assert.match(failed.error, /wasn’t complete/);
 assert.deepEqual(seen, ['activities', 'review', 'editorial_repair', 'review']);
 assert.equal((await file.collection('tasks').get()).size, beforeTasks);
 assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
@@ -226,9 +226,9 @@ const budgetAfterFirst = (await budget.get()).get('committedMicroUsd');
 assert.deepEqual(await fileTaskTools(duplicateRequest, { ...duplicateDeps, generateFn: async () => { throw Error('Cached result must not call provider'); } }), firstResult);
 assert.equal((await budget.get()).get('committedMicroUsd'), budgetAfterFirst);
 assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeDuplicate + 1);
-await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, direction: 'A different task.' } }, duplicateDeps), /changed brief/);
+await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, direction: 'A different task.' } }, duplicateDeps), /brief has changed/);
 await db.doc('sharedDocs/another-owned-file').set({ owner: uid, kind: 'lesson', title: 'Other file' });
-await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, fileId: 'another-owned-file' } }, duplicateDeps), /changed brief/);
+await assert.rejects(fileTaskTools({ ...duplicateRequest, data: { ...duplicateRequest.data, fileId: 'another-owned-file' } }, duplicateDeps), /brief has changed/);
 
 // Simulate Firestore losing the commit acknowledgement and rerunning the same
 // reservation callback after it has already committed. The owning invocation

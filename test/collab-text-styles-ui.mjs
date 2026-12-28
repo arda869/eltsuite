@@ -37,7 +37,7 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
   await at('stall:', 5); await d.keyboard.press('Control+b'); await at('stall:');
   await text.getByRole('button', { name: 'Make a new style…' }).click();
   const box = d.getByRole('dialog').last(); await box.getByRole('textbox').fill('Title');
-  await box.getByText('This document has a style with that name').waitFor().catch(async () => { await box.getByRole('button', { name: 'Make style' }).click(); await box.getByText('This document has a style with that name').waitFor(); });
+  await box.getByText('This document already has a style with that name').waitFor().catch(async () => { await box.getByRole('button', { name: 'Make style' }).click(); await box.getByText('This document already has a style with that name').waitFor(); });
   await box.getByRole('textbox').fill('New word'); await box.getByRole('button', { name: 'Make style' }).click();
   await radio('New word').waitFor(); await until(async () => (await radio('New word').getAttribute('aria-checked')) === 'true', 'the paragraph has it');
   await at('bargain:'); await menu('Format', 'Paragraph styles', 'New word');

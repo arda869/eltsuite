@@ -5,7 +5,7 @@ import { bend, going, HELD, type Struck } from '../impact';
 // Draws a world of the simple look on a 2D canvas, behind the same interface as the 3D ones (three/open.ts): the size, and when
 // to draw at all. Nothing here needs graphics hardware, and nothing large is fetched.
 
-export type FlatWorld = { tick: (dt: number, now: number) => void; shape?: () => void; dispose?: () => void };
+export type FlatWorld = { tick: (dt: number, now: number) => void; shape?: () => void; resize?: (r: Room) => void; dispose?: () => void };
 
 export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>(canvas: HTMLCanvasElement, make: (sheet: Sheet<A>) => W, api: A, room: Room, now: () => number, /** Laid out in the room's own pixels, as the card and grid games are, and not in a frame of 1000 by 750. */ own = false): Promise<Engine<W>> {
   await fonts();
@@ -27,7 +27,7 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   const setRoom = (r: Room) => {
     if (r.w < 2 || r.h < 2 || r.frame.w < 2) return;
     const turned = upright(r) !== s.tall, same = sized && !turned && r.w === at.w && r.h === at.h; at = r;
-    if (turned || own) { frame(r); if (turned) world.shape?.(); }
+    if (turned || own) { frame(r); if (turned) world.shape?.(); } world.resize?.(r);
     if (same) { if (!on || api.calm) box = { ...r.frame }; return; }
     box = { ...r.frame }; sized = true; ratio = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.round(at.w * ratio); canvas.height = Math.round(at.h * ratio);
   };

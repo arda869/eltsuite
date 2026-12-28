@@ -49,7 +49,7 @@ export function PageSettings({ page, meta, teacher, sectionHidden, onSet, onHist
           </section>
           <section className="lesson-setting">
             <h3>Version history</h3>
-            <p className="hint">See the page as it was in the last {HISTORY_DAYS} days, or go back to it.</p>
+            <p className="hint">See or restore versions of the page from the last {HISTORY_DAYS} days.</p>
             <button type="button" className="btn small-btn" onClick={onHistory}><UiIcon name="history" size={16} /> See earlier versions</button>
           </section>
         </>}

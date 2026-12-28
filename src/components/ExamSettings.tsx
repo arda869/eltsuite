@@ -36,14 +36,14 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
   // on the learners' answers. Taking them back keeps those marks from the learners again.
   const release = async (v: boolean) => {
     await (whole ? updateItem(classId, item.id, { examReleased: v }) : setTaskFlags(classId, item.id, task.id, { examReleased: v }));
-    if (scope) await settleExam(classId, scope.id, item.id, v).catch((error) => console.error('Could not mark the exam', error));
+    if (scope) await settleExam(classId, scope.id, item.id, v).catch((error) => console.error('We couldn’t mark the exam', error));
   };
   // A task keeps exam mode until the teacher takes it off. It can't be put on a task any more.
   const stop = async () => {
-    if (!(await ask('Take exam mode off this task? Learners can then check their answers and see the right ones. You can’t undo this.', { ok: 'Take it off' }))) return;
+    if (!(await ask('Turn off exam mode for this task? Learners can then check their answers and see the right ones. You can’t undo this.', { ok: 'Turn off' }))) return;
     await setTaskFlags(classId, item.id, task.id, { exam: null, examReleased: false });
     // Marks kept for its results go to the learners now.
-    if (scope) await settleExam(classId, scope.id, item.id, true).catch((error) => console.error('Could not share the marks', error));
+    if (scope) await settleExam(classId, scope.id, item.id, true).catch((error) => console.error('We couldn’t share the marks', error));
   };
   return (
     <div className="exam-set">
@@ -54,7 +54,7 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
         <label className="switch-row">
           <span>
             Exam mode for this task
-            <span className="hint">A Start button and a timer. No checking, and answers lock once they’re handed in</span>
+            <span className="hint">Learners press Start and see a timer. They can’t check answers, or change their answers after they hand in</span>
           </span>
           <input type="checkbox" checked={!!task.exam} onChange={() => void stop()} />
         </label>
@@ -67,13 +67,13 @@ export function ExamSettings({ classId, item, task }: { classId: string; item: I
             minutes
           </label>
           <span className="hint">
-            {runs.length} started · {done} handed in. Each learner has one go.
+            {runs.length} started · {done} handed in. Each learner can take the exam once.
           </span>
           {released && again > 0 && <button type="button" className="btn small-btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => void release(true)}>
             Release {again === 1 ? '1 more result' : `${again} more results`}
           </button>}
           <button type="button" className={'btn small-btn' + (released ? '' : ' primary')} style={{ alignSelf: 'flex-start' }} onClick={() => void release(!released)}>
-            {released ? 'Results released · take back' : 'Release the results'}
+            {released ? 'Results released · hide again' : 'Release the results'}
           </button>
         </>
       )}

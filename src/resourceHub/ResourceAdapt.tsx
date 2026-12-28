@@ -49,7 +49,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     if (!user) return;
     let active = true;
     allTeacherClasses(user.uid).then(rows => { if (active) { const available = rows.filter(row => row.status === 'active' && canEdit(row, user.uid)); setClasses(available); const preferred = available.find(row => row.id === preferredClassId); if (preferred) { setClassId(current => current || preferred.id); if (levelChangeSuggested(activity.level, preferred.level)) setChanges(current => current.length ? current : ['level']); } } })
-      .catch(() => { if (active) { setClasses([]); setError('We couldn’t load your Classes. Check your connection and try again.'); } });
+      .catch(() => { if (active) { setClasses([]); setError('We couldn’t load your classes. Check your connection and try again.'); } });
     return () => { active = false; };
   }, [user, preferredClassId]);
 
@@ -60,7 +60,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     setLessons(null);
     getDocs(collection(db, 'classes', classId, 'items')).then(snapshot => {
       if (active) setLessons(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as Item)).filter(item => item.type === 'lesson').sort((a, b) => a.order - b.order));
-    }).catch(() => { if (active) { setLessons([]); setError('We couldn’t load this Class’s lessons. You can still use the Class context.'); } });
+    }).catch(() => { if (active) { setLessons([]); setError('We couldn’t load this class’s lessons. You can still use the class details.'); } });
     return () => { active = false; };
   }, [classId]);
 
@@ -77,7 +77,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
 
   const selectedClass = classes?.find(row => row.id === classId);
   const changeRequest = (next: string[], custom: string, classChoice = classId) => {
-    if (draftItemId) { setError('Finish adding the saved draft to its Class before changing this request.'); return; }
+    if (draftItemId) { setError('Finish adding the saved draft to its class before you change your request.'); return; }
     // A new class with a different level starts with “Make it B1” chosen; its own level is in the chip.
     const chosen = classes?.find(row => row.id === classChoice);
     const levelled = classChoice !== classId ? (levelChangeSuggested(activity.level, chosen?.level) ? [...new Set(['level', ...next])] : next.filter(id => id !== 'level')) : next;
@@ -97,7 +97,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
     } catch (cause) {
       if (wasStopped(cause)) { setRequestId(''); return; }
       const failure = cause as { message?: string; code?: string };
-      setError(failure.message || 'We couldn’t prepare the adaptation. Your original activity is unchanged.');
+      setError(failure.message || 'We couldn’t adapt the activity. The original is still here.');
       // A completed request may have lost its response; reuse the same ID on retry.
       const recoverable = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal'].includes(failure.code ?? '') || failure.message?.includes('still being prepared');
       if (!recoverable) setRequestId('');
@@ -130,36 +130,36 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
       recordAddedToClass(user?.uid, activity.id);
     } catch (cause) {
       console.error('Resource Hub adaptation copy failed', cause);
-      setError('We couldn’t confirm that the adapted lesson was added. Check your Class before trying again to avoid a duplicate.');
+      setError('We don’t know whether the adapted lesson was added. Look in your class before you try again, or you may add it twice.');
     } finally { setBusy(false); }
   };
 
-  return <Window steady className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make an editable copy that fits your class. You see it before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
-      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div><h3>It’s in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is a new lesson, and your learners can see it now.`} The Resource Hub’s activity stays as it is. The answers and your notes are in the lesson, where only teachers see them.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
+  return <Window steady className="rh-dialog rh-adapt" size="xl" title="Adapt for my class" kicker={activity.title} sub="We’ll make a copy that fits your class. You check it, and edit it if you like, before it’s added. The original stays as it is." onClose={onClose} closeDisabled={busy}>
+      {saved ? <div className="rh-copy-success"><div className="rh-success-mark" aria-hidden="true"><UiIcon name="check" size={26} /></div><h3>It’s in {selectedClass?.name}</h3><p>{where === 'existing' ? `The adapted tasks are at the end of “${saved.title}”.` : `“${saved.title}” is a new lesson, and your learners can see it now.`} The original is still in the Resource Hub. Only teachers can see the answers and your notes.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button><a className="btn primary" href={`/class/${saved.classId}/lesson/${saved.itemId}`}>Open the lesson</a></WinActions></div> : <>
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">
             <h3>1 · Which class?</h3>
-            {classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to adapt this activity.</p> : <div className="rh-adapt-classes"><ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => changeRequest(changes, instruction, id)} disabled={busy} /></div>}
+            {classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then adapt this activity.</p> : <div className="rh-adapt-classes"><ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => changeRequest(changes, instruction, id)} disabled={busy} /></div>}
             {selectedClass && <>
               <h3>2 · Where should it go?</h3>
               <div className="rh-adapt-where" role="radiogroup" aria-label="Where should it go?">
-                <button type="button" role="radio" aria-checked={where === 'new'} className={where === 'new' ? 'on' : ''} disabled={busy || !!draftItemId} onClick={() => { setWhere('new'); setLessonId(''); setReview(null); setRequestId(''); }}><b>A new lesson</b><small>Named after the activity. It appears in {selectedClass.name} straight away.</small></button>
-                <button type="button" role="radio" aria-checked={where === 'existing'} className={where === 'existing' ? 'on' : ''} disabled={busy || !!draftItemId || !lessons?.some(item => item.type === 'lesson')} onClick={() => { setWhere('existing'); setReview(null); setRequestId(''); }}><b>A lesson you already have</b><small>The tasks go at the end. The copy uses the lesson’s words and topic.</small></button>
+                <button type="button" role="radio" aria-checked={where === 'new'} className={where === 'new' ? 'on' : ''} disabled={busy || !!draftItemId} onClick={() => { setWhere('new'); setLessonId(''); setReview(null); setRequestId(''); }}><b>A new lesson</b><small>Named after the activity. Learners in {selectedClass.name} can see the lesson straight away.</small></button>
+                <button type="button" role="radio" aria-checked={where === 'existing'} className={where === 'existing' ? 'on' : ''} disabled={busy || !!draftItemId || !lessons?.some(item => item.type === 'lesson')} onClick={() => { setWhere('existing'); setReview(null); setRequestId(''); }}><b>A lesson you already have</b><small>The tasks are added at the end, and use the lesson’s words and topic.</small></button>
               </div>
               {where === 'existing' && <label className="rh-field"><span>Lesson</span><Select value={lessonId} options={[{ v: '', label: 'Choose a lesson' }, ...(lessons ?? []).filter(item => item.type === 'lesson').map(item => ({ v: item.id, label: item.title }))]} onChange={value => { if (draftItemId) return; setLessonId(value); setReview(null); setRequestId(''); setError(''); }} disabled={busy || lessons === null || !!draftItemId} label="Lesson" /></label>}
-              <p className="rh-muted">{selectedClass.name} · {selectedClass.level || 'Level not set'} · {selectedClass.learnerCount ?? 0} {(selectedClass.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}. The adaptation reads the class{lessonId ? ` and “${lessons?.find(item => item.id === lessonId)?.title ?? 'the lesson'}”` : ''}.</p>
+              <p className="rh-muted">{selectedClass.name} · {selectedClass.level || 'Level not set'} · {selectedClass.learnerCount ?? 0} {(selectedClass.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}. The new version will suit the class{lessonId ? ` and “${lessons?.find(item => item.id === lessonId)?.title ?? 'the lesson'}”` : ''}.</p>
             </>}
             <h3>{selectedClass ? '3' : '2'} · What should change?</h3>
             <div className="rh-adapt-chips" role="group" aria-label="Quick changes">{choices.map(choice => <button type="button" key={choice.id} aria-pressed={changes.includes(choice.id)} onClick={() => changeRequest(changes.includes(choice.id) ? changes.filter(id => id !== choice.id) : [...changes, choice.id], instruction)} disabled={busy}><b>{choice.label}</b><small>{choice.detail}</small></button>)}</div>
             <label className="rh-field">Your instructions (optional)<textarea maxLength={1000} rows={3} value={instruction} onChange={event => changeRequest(changes, event.target.value)} placeholder="For example: use work situations, and keep every item short." disabled={busy} /></label>
-            <p className="rh-muted">The Resource Hub’s activity stays as it is. Only its words change: the tasks, pictures and how it works stay the same. The suggestion waits here until you add it to the class.</p>
+            <p className="rh-muted">Only the words change. The tasks, the pictures and how the activity works stay the same, and so does the original in the Resource Hub. You check the new version before you add it to the class.</p>
           </div>
           {review ? <div className="rh-adapt-review" ref={reviewBox}>
             <div className="rh-adapt-review-head"><span className="rh-eyebrow">Before and after</span><h3>{review.title || activity.title}</h3><p>{review.changeSummary || 'Check each change. Untick any you don’t want.'}</p></div>
             <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy || !!draftItemId} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
-          </div> : live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={classId} className="rh-adapt-live" /> : <div className="rh-adapt-placeholder"><span aria-hidden="true"><UiIcon name="ai" size={22} /></span><h3>Your original stays safe</h3><p>Choose a class and a change. We’ll suggest an editable version for you to check, one change at a time. Nothing is added to the class yet.</p><ul className="rh-adapt-parts">{sections.filter(section => section.audience === 'learner').map((section, index) => <li key={section.id ?? index}>{section.title || `Task ${index + 1}`}</li>)}</ul></div>}
+          </div> : live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={classId} className="rh-adapt-live" /> : <div className="rh-adapt-placeholder"><span aria-hidden="true"><UiIcon name="ai" size={22} /></span><h3>Your original stays safe</h3><p>Choose a class and a change. We’ll suggest a new version for you to check, one change at a time. Nothing is added to the class yet.</p><ul className="rh-adapt-parts">{sections.filter(section => section.audience === 'learner').map((section, index) => <li key={section.id ?? index}>{section.title || `Task ${index + 1}`}</li>)}</ul></div>}
         </div>
-          <WinActions note={<>{!review && <span className="rh-adapt-cost">Uses 1 AI credit. Nothing runs until you press Suggest adaptation.</span>}<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : where === 'existing' && !lessonId ? 'Choose the lesson it goes into.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span></>}><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>{review ? <><button type="button" className="btn" onClick={() => { setReview(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="btn primary" onClick={() => void save()} disabled={busy || !kept.size}>{busy ? 'Adding…' : draftItemId ? 'Finish adding it to the class' : 'Add it to the class'}</button></> : <AiButton type="button" credits={1} className="btn primary" onClick={() => void suggest()} disabled={busy || !classId || (where === 'existing' && !lessonId) || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</WinActions>
+          <WinActions note={<>{!review && <span className="rh-adapt-cost">Uses 1 AI credit, but only when you press Suggest adaptation.</span>}<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : where === 'existing' && !lessonId ? 'Choose a lesson.' : !changes.length && !instruction.trim() ? 'Choose a change or add an instruction.' : '')}</span></>}><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>{review ? <><button type="button" className="btn" onClick={() => { setReview(null); setRequestId(''); }} disabled={busy || !!draftItemId}>Try another version</button><button type="button" className="btn primary" onClick={() => void save()} disabled={busy || !kept.size}>{busy ? 'Adding…' : draftItemId ? 'Finish adding it to the class' : 'Add it to the class'}</button></> : <AiButton type="button" credits={1} className="btn primary" onClick={() => void suggest()} disabled={busy || !classId || (where === 'existing' && !lessonId) || (!changes.length && !instruction.trim())}>{busy ? 'Preparing…' : 'Suggest adaptation'}</AiButton>}</WinActions>
       </>}
   </Window>;
 }

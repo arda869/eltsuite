@@ -16,7 +16,7 @@ test('one copy: the request first, then the guide, then the task', () => {
   assert.ok(request >= 0 && guide > request && task > guide, 'request, guide, task in that order');
   assert.match(whole, /THE TASK TO CHANGE \(“Room problem”\)/);
   assert.match(whole, /Then give me the whole task again, in the same form, in one code block\./);
-  assert.equal(ownAiCopyLabel('task'), 'Your request, the guide and this task');
+  assert.equal(ownAiCopyLabel('task'), 'Your request, our instructions and this task');
 });
 
 test('two parts: the guide first, then the request and the lesson', () => {
@@ -33,7 +33,7 @@ test('no request and nothing sent: the AI waits, then makes a new task', () => {
   const { whole } = ownAiCopy({ request: '  ', guide: GUIDE, send: 'nothing' });
   assert.match(whole, /^MY REQUEST\n\nI’ll say what I want in my next message/);
   assert.match(whole, /There is no task yet\. Make a new one, in the form in the guide\.$/);
-  assert.equal(ownAiCopyLabel('nothing'), 'Your request and the guide');
+  assert.equal(ownAiCopyLabel('nothing'), 'Your request and our instructions');
 });
 
 test('a whole chat answer: chatter, a code block and a question after it', () => {
@@ -60,11 +60,11 @@ test('a lesson’s answer is counted and named', () => {
 test('text for one field has no title, and an answer in the older form is still used', () => {
   const text = readOwnAiAnswer('Listen for the {gap: room number}.');
   assert.equal(text.status, 'found');
-  assert.equal(ownAiFoundText(text, 'text'), 'Found something we can use.');
+  assert.equal(ownAiFoundText(text, 'text'), 'We found something you can use.');
   assert.equal(ownAiUseLabel(text, 'text'), 'Use this text');
   const old = readOwnAiAnswer('SuiteScript v1\nListen for the @bold("room number").');
   assert.equal(old.old, true);
-  assert.equal(ownAiFoundText(old, 'text'), 'Found something we can use.');
+  assert.equal(ownAiFoundText(old, 'text'), 'We found something you can use.');
 });
 
 test('something in brackets we don’t know is noted with its line, and the rest still comes in', () => {
@@ -84,7 +84,7 @@ test('nothing to use: say why, and tell questions apart', () => {
   assert.match(none.reason, /^We couldn’t find a task in this answer\./);
   const asked = readOwnAiAnswer('Before I start:\n1. What level are your learners?\n2. How long is the lesson?');
   assert.equal(asked.asked, true);
-  assert.match(asked.reason, /^That’s expected\. Answer them in the chat/);
+  assert.match(asked.reason, /^This is normal\. Answer the questions in the chat/);
   assert.match(ownAiFixRequest('task'), /^Write the whole task again in one code block\. Start it with #/);
   assert.match(ownAiFixRequest('lesson'), /Start each task with #/);
   assert.doesNotMatch(ownAiFixRequest('text'), /#/);

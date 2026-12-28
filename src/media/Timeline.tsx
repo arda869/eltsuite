@@ -98,13 +98,13 @@ export function Transport({ head, total, playing, stopWord = 'Stop', disabled, o
         <button type="button" className="daw-b" onClick={zoom.onOut} disabled={!zoom.canOut} aria-label="Zoom out" data-tip="Zoom out (−)">
           −
         </button>
-        <button type="button" className="daw-zoom-n" onClick={zoom.onAll} data-tip="Show it all">
+        <button type="button" className="daw-zoom-n" onClick={zoom.onAll} data-tip="Show the whole timeline">
           {zoom.label}
         </button>
         <button type="button" className="daw-b" onClick={zoom.onIn} aria-label="Zoom in" data-tip="Zoom in (+)">
           +
         </button>
-        <button type="button" className="daw-b" aria-disabled={zoom.fit.off} onClick={() => zoom.fit.off || zoom.fit.onClick()} aria-label="Zoom to selection" data-tip={zoom.fit.off ? zoom.fit.tip ?? 'Select a stretch first' : 'Zoom to selection'}>
+        <button type="button" className="daw-b" aria-disabled={zoom.fit.off} onClick={() => zoom.fit.off || zoom.fit.onClick()} aria-label="Zoom to selection" data-tip={zoom.fit.off ? zoom.fit.tip ?? 'Select a part first' : 'Zoom to selection'}>
           <Line d={['M4 5v14', 'M20 5v14', 'M8 12h8', 'M10.5 9.5 8 12l2.5 2.5', 'M13.5 9.5 16 12l-2.5 2.5']} />
         </button>
       </span>

@@ -106,7 +106,7 @@ function TablePanel({ editor, node }: ElementProps) {
         <PColour label="Text colour" value={value('ink')} rows={inkRows(textColorsOf(editor))} set={(k) => setCells(editor, { ink: k || null })} none="Usual colour" />
         <PSeg label="Across the cell" value={across as 'left'} options={ACROSS} set={(v) => setCells(editor, { align: v })} />
         <PSeg label="Up and down the cell" value={down as 'top'} options={DOWN} set={(v) => setCells(editor, { valign: v })} />
-        <PSeg label="Room around the words" value={pad as 'normal'} options={[['tight', 'Tight'], ['normal', 'Normal'], ['roomy', 'Roomy']] as never} set={(v) => setTable(editor, (v as string) === 'tight' ? { padY: 3, padX: 6 } : (v as string) === 'roomy' ? { padY: 14, padX: 18 } : { padY: null, padX: null })} />
+        <PSeg label="Space around the words" value={pad as 'normal'} options={[['tight', 'Tight'], ['normal', 'Normal'], ['roomy', 'Roomy']] as never} set={(v) => setTable(editor, (v as string) === 'tight' ? { padY: 3, padX: 6 } : (v as string) === 'roomy' ? { padY: 14, padX: 18 } : { padY: null, padX: null })} />
         <div className="tp-two">
           <Cm label="Above and below" px={(a.padY as number | null) ?? 7} least={0} set={(px) => setTable(editor, { padY: Math.round(px), padX: a.padX ?? 10 })} />
           <Cm label="Left and right" px={(a.padX as number | null) ?? 10} least={0} set={(px) => setTable(editor, { padX: Math.round(px), padY: a.padY ?? 7 })} />
@@ -119,8 +119,8 @@ function TablePanel({ editor, node }: ElementProps) {
           <PCheck on={!!a.bandCols} set={(v) => setTable(editor, { bandCols: v || null })}>Banded columns</PCheck>
         </div>
         <div className="el-field">
-          <span className="el-label">Draw a line on</span>
-          <div className="tp-borders" role="group" aria-label="Draw a line on">
+          <span className="el-label">Borders</span>
+          <div className="tp-borders" role="group" aria-label="Borders">
             {BORDERS.map(([k, label, d]) => <button key={k} type="button" aria-label={label} data-tip={label} onClick={() => setBorders(editor, k, line)}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 3h14v14H3zM10 3v14M3 10h14" strokeWidth="1" strokeDasharray="1 2" opacity=".55" /><path d={d} strokeWidth="2" strokeLinecap="square" /></svg></button>)}
           </div>
         </div>
@@ -136,7 +136,7 @@ function TablePanel({ editor, node }: ElementProps) {
         <PSeg label="Place on the page" value={place} options={PLACES} set={(v) => setTable(editor, { tableAlign: v === 'left' ? null : v, ...(fit === 'page' && v !== 'left' ? { fit: 'content' } : {}) })} />
         <div className="tp-two">
           <Cm label="Column width" px={columnWidthNow(editor)} set={(px) => setColumnWidth(editor, px)} />
-          <Cm label="Width of the table" px={tableWidthNow(editor)} set={(px) => setTableWidth(editor, px)} />
+          <Cm label="Table width" px={tableWidthNow(editor)} set={(px) => setTableWidth(editor, px)} />
           <Cm label="Row height" px={rowHeightNow(editor)} set={(px) => setRowHeight(editor, px)} />
           <span className="el-field"><span className="el-label" aria-hidden="true">&nbsp;</span>{B('Fit the words', () => setRowHeight(editor, null))}</span>
           {B('Even out columns', () => evenColumns(editor))}{B('Even out rows', () => evenRows(editor))}

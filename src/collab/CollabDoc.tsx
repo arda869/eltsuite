@@ -173,8 +173,8 @@ export { colorOf };
 export const MODE_LABEL: Record<CollabMode, { label: string; about: string; icon: string }> = {
   edit: { label: 'Editing', about: 'Change the text directly', icon: 'edit' },
   suggest: { label: 'Suggesting', about: 'Suggest changes and add comments. Others accept or reject them.', icon: 'discuss' },
-  comment: { label: 'Commenting', about: 'Add comments. The text stays as it is.', icon: 'discuss' },
-  view: { label: 'Viewing', about: 'See it as learners do when you present it', icon: 'revealAll' },
+  comment: { label: 'Commenting', about: 'Add comments without changing the text', icon: 'discuss' },
+  view: { label: 'Viewing', about: 'See the document as learners will when you present', icon: 'revealAll' },
 };
 // What Aa offers on a phone; the rest are in the menus.
 const PHONE_STYLES = [{ k: 'title', label: 'Title', heading: true }, { k: 'h1', label: 'Heading', heading: true }, { k: 'p', label: 'Text' }];
@@ -276,7 +276,7 @@ export function CollabDoc({ docKey, title, template, modes, teacher, me, classId
   if (session && shown.current !== session) { shown.current = session; opened.current++; }
   const notSaved = refused || kept.any;
   const note = notSaved ? <NotSaved words={kept.words} closed={closed} stopped={stopped} onDone={() => { kept.forget(); setRefused(false); }} /> : null;
-  if (closed) return <>{note}<CantOpen part title="You can’t open this document any more">{classId ? 'You may not be in this class any more. Ask the teacher to help.' : 'It isn’t shared with you any more. If you still need it, ask the person who shared it.'}</CantOpen></>;
+  if (closed) return <>{note}<CantOpen part title="You can’t open this document any more">{classId ? 'You may not be in this class any more. Ask your teacher.' : 'This document isn’t shared with you any more. If you still need it, ask the person who shared it.'}</CantOpen></>;
   if (!session) return <>{note}<div className="cd cd-wait" /></>;
   return <>{note}<CollabInner key={again} {...{ docKey, title, template, modes: stopped ? ['view'] : modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, known, onNamed, suggests: suggests && !stopped, notSaved, quiet: quiet || opened.current > 1 }} session={session} /></>;
 }
@@ -536,7 +536,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const nodes = editor!.state.selection.empty ? editor!.getJSON().content ?? [] : editor!.state.selection.content().content.toJSON() as JSONContent[];
     return asText(nodes.map(withoutSuggestions), mediaSpace || classId);
   };
-  const copyAsText = () => { if (editor) void navigator.clipboard.writeText(plainText()).then(() => setCopyToast('Copied as text.'), () => void tell('We couldn’t copy that just now. Allow clipboard access for this site and try again.')); };
+  const copyAsText = () => { if (editor) void navigator.clipboard.writeText(plainText()).then(() => setCopyToast('Copied as text.'), () => void tell('We couldn’t copy the text. Allow clipboard access for this site and try again.')); };
   useEffect(() => {
     if (!editor) return;
     const copy = () => { if (teacher && editor.isFocused) copyAsText(); };
@@ -659,7 +659,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Headers and footers, written on the page itself (RunningHeads.tsx). While one is open the toolbar and menus work on it.
   const hf = useRunningHeads({
     session, layout, setLayout, body: editor, canEdit: !!page && eff === 'edit' && !locked, title, author: author0 ?? '', me, color: author.color, space: mediaSpace || classId, paged, phone,
-    denied: !page || viewing0 || locked ? '' : allowed.includes('edit') ? 'Headers and footers don’t take suggestions or comments. Change to Editing to write them.' : 'Only people who can edit this document can change its header and footer.',
+    denied: !page || viewing0 || locked ? '' : allowed.includes('edit') ? 'To write in headers and footers, switch to Editing. You can’t suggest changes or add comments there.' : 'Only people who can edit this document can change its header and footer.',
   });
   const fullLayout = useMemo(() => ({ ...layout, running: hf.running }), [layout, hf.running]);
   const documentTools = useDocumentTools(editor, eff === 'edit' || eff === 'suggest', eff === 'edit', !!page && eff !== 'view', layout.font);
@@ -669,12 +669,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const i = tabs.findIndex((x) => x.id === t.id), beside = tabs[i === 0 ? 1 : i - 1];
     if (i < 0 || !beside) return;
     const words = JSON.stringify(yXmlFragmentToProsemirrorJSON(session.doc.getXmlFragment(fieldOf(t.id)))).replace(/"(type|attrs)":/g, '').length > 60;
-    if (words && !history.canKeep(t.id) && !(await ask(`Delete the tab “${t.title}”? Its text goes too, and it’s too long to keep in the version history.`, { ok: 'Delete tab', danger: true }))) return;
+    if (words && !history.canKeep(t.id) && !(await ask(`Delete the tab “${t.title}”? The text inside will be deleted too, and it’s too long to keep in the version history.`, { ok: 'Delete tab', danger: true }))) return;
     if (words) void history.keep(`Before “${t.title}” was deleted`, t.id).catch(() => {});
     if (t.id === tabId) openTab(beside.id, true);
     tabHeld.current.at.delete(t.id);
     const back = removeTab(session.doc, t.id);
-    showUndo(`Deleted the tab “${t.title}”.`, () => { if (!back()) throw new Error('The tab can’t come back'); openTab(t.id, true); });
+    showUndo(`Deleted the tab “${t.title}”.`, () => { if (!back()) throw new Error('We couldn’t restore the tab'); openTab(t.id, true); });
   };
   const [longSeen, setLongSeen] = useState(false);
   // Tools → Check accessibility: everyone can look; only editors can fix, checked when they do.
@@ -785,7 +785,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const mayReview = allowed.some((m) => m !== 'view');
   const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
   const wordFile = async (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => (await import('./export')).downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
-  const wordNow = (...a: Parameters<typeof wordFile>) => void download((a[1] || 'Document') + '.docx', () => wordFile(...a), 'We couldn’t make the file just now. Your document is still here.');
+  const wordNow = (...a: Parameters<typeof wordFile>) => void download((a[1] || 'Document') + '.docx', () => wordFile(...a), 'We couldn’t make the file. Your document is still here.');
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else wordNow(json, name, false); };
   const startComment = () => {
     const whole = wholeChosen(editor);
@@ -807,10 +807,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const tool = (label: string) => go(() => document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
     const rows: { id: string; run: () => void }[] = [
       { id: 'page-break', run: go(() => { insertPageBreak(editor); }) },
-      { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); }) },
+      { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Put the cursor in a paragraph outside any list, table or box to start a new section.'); }) },
       { id: 'footnote', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
       { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
-      { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words to link first.'); else setLinkOpen(true); }) },
+      { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words you want to link first.'); else setLinkOpen(true); }) },
       { id: 'bookmark', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
       { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
       { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
@@ -820,7 +820,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => void hf.write('header')) }, { id: 'page-numbers', run: go(() => void hf.write('footer', true)) });
     if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId), true); setNavCollapsed(false); }) });
-    if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text to comment on it.'); }) });
+    if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text first, then add your comment.'); }) });
     return rows;
   })();
   /** People named with @ hear of it: the ones added, when a comment is changed. */
@@ -841,7 +841,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       if (canMark) unmarkComment(session.doc, id);
       if (wasDenied(e)) return keepRefused(docKey, me.uid, text);
       setDraft(was); setDraftText(text);
-      void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.');
+      void tell('We couldn’t save your comment. Check your connection and try again. Your words are still here.');
     });
     tellNamed(text, id);
     setDraft(null);
@@ -852,11 +852,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   half.current = draft ? draftText : '';
   useEffect(() => { if (canComment || locked || waiting || !half.current.trim()) return; keepRefused(docKey, me.uid, half.current); setDraft(null); setDraftText(''); }, [canComment]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const here = location.pathname, text = half.current; if (page && text.trim()) window.setTimeout(() => { if (location.pathname === here && !document.querySelector('.cd-host')) keepRefused(docKey, me.uid, text); }, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const kept = (job: Promise<unknown>, text: string) => job.then(() => true, (e) => { if (wasDenied(e)) keepRefused(docKey, me.uid, text); else void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
+  const kept = (job: Promise<unknown>, text: string) => job.then(() => true, (e) => { if (wasDenied(e)) keepRefused(docKey, me.uid, text); else void tell('We couldn’t save your comment. Check your connection and try again. Your words are still here.'); return false; });
   const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }), text).then((ok) => { if (ok) tellNamed(text, id); return ok; });
   const unmark = (id: string) => (teacher || modes.includes('edit') ? unmarkComment(session.doc, id) : () => {});
   // Not saved after all: it is back as it was, on its words.
-  const notDone = (what: string) => void tell(`${what} just now. It’s still here. Check your connection and try again.`);
+  const notDone = (what: string) => void tell(`${what}. It’s still here. Check your connection and try again.`);
   const markAgain = (id: string, spot?: Spot | null) => {
     const e = edRef.current, at = spot && spot.tab === tabId && e && !e.isDestroyed && (teacher || modes.includes('edit')) ? [placeNow(e, relOf(spot.a)), placeNow(e, relOf(spot.b))] : [];
     if (e && at[0] != null && at[1] != null && at[1] > at[0]) e.view.dispatch(e.state.tr.addMark(at[0], at[1], e.schema.marks.comment.create({ id })).setMeta('collab-ok', true).setMeta('addToHistory', false));
@@ -891,7 +891,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const readRow: DocumentMenuItem = { label: aloud ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => {
     if (aloud) return setAloud(null);
     const parts = partsToRead(editor);
-    if (!parts.length) return void tell('Select some text, or put the cursor where reading should start.');
+    if (!parts.length) return void tell('Select some text, or put the cursor where you want to start.');
     wakeVoice(); setAloud(parts);
   } };
   // While you only comment, Edit has what can be done without changing the text. While you only look there is no Edit:
@@ -927,7 +927,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <span className="cd-wc-row small"><span>Characters</span><span>{counted.characters}</span></span>
       <span className="cd-wc-row small"><span>Without spaces</span><span>{counted.charactersNoSpaces}</span></span>
       <span className="cd-wc-row small"><span>Paragraphs</span><span>{counted.paragraphs}</span></span>
-      <span className="hint">About {counted.readingMinutes} {counted.readingMinutes === 1 ? 'minute' : 'minutes'} to read. Words are counted without the reference list, as assignments count them.</span>
+      <span className="hint">About {counted.readingMinutes} {counted.readingMinutes === 1 ? 'minute' : 'minutes'} to read. The word count doesn’t include the reference list.</span>
     </span>
   );
   const showSide = side !== 'none' || (!page && (sugg.length > 0 || open.length > 0));
@@ -1019,7 +1019,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     ...(gate('definition') !== 'hide' ? [{ label: 'Definition…', icon: 'definition', disabled: !writing, run: () => { if (editor.state.selection.empty && !editor.isActive('definition')) return void tell('Select a word or phrase first, then add its definition.'); setDefOpen(true); } }] : []),
   ];
   const whole = !!wholeChosen(editor);
-  const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? 'Comment on the selection' : 'Select some text to comment on it'} disabled={!quote && !whole} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
+  const commentTool = canComment && <ToolButton label="Comment on the selection" tip={quote ? 'Comment on the selection' : 'Select some text first, then add your comment'} disabled={!quote && !whole} onClick={startComment}><Glyph icon="comment" /></ToolButton>;
   const addTool = (
     <button type="button" className="tb-box tb-add" aria-haspopup="dialog" onMouseDown={(e) => e.preventDefault()} onClick={() => setGallery({})} data-tip={ADD_TIP}>
       <Glyph icon="add" size={14} /> Add
@@ -1132,7 +1132,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 </span>
               )}
               <CommentList notes={notes} open={activeComment} onOpen={(id) => (id ? openComment(id) : setActiveComment(null))} onHover={setPointed} placeKey={docKey} typing={writingNow} accept={acceptChange}
-                empty={eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : canComment ? 'No comments yet. Choose some words, a picture or a table, and press the button beside it.' : 'Suggestions and comments show here.'} />
+                empty={eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : canComment ? 'No comments yet. Select some words, a picture or a table, then press the button beside your selection.' : 'Suggestions and comments will appear here.'} />
             </>
           )}
   </>;
@@ -1177,7 +1177,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           )}
         </span>
         {teacher && classId && (
-          <button type="button" className={'btn small-btn cd-lock' + (flags.lock ? ' on' : '')} onClick={() => setLock(classId, docKey, !flags.lock)} data-tip={flags.lock ? 'Let learners change it again' : 'Stop learners changing it'}>
+          <button type="button" className={'btn small-btn cd-lock' + (flags.lock ? ' on' : '')} onClick={() => setLock(classId, docKey, !flags.lock)} data-tip={flags.lock ? 'Let learners edit again' : 'Stop learners editing'}>
             <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
           </button>
         )}
@@ -1272,8 +1272,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           { label: 'Break', icon: 'breaks', disabled: inRunning, items: [
             command('pageBreak', () => { insertPageBreak(editor); }),
-            { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
-            { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
+            { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Put the cursor in a paragraph outside any list, table or box to start a new section.'); } },
+            { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Put the cursor in a paragraph outside any list, table or box to start a landscape section.'); } },
           ] },
           { label: 'Header and footer', icon: 'headerFooter', disabled: viewing || locked || !page, items: [
             { label: 'Header', icon: 'headerFooter', keys: ['running head', 'top of every page'], run: () => void hf.write('header') },
@@ -1402,13 +1402,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {ownAi && editor && <OwnAiWindow
         title={title}
         options={[
-          { send: 'text', label: editor.state.selection.empty ? tabs.length > 1 ? 'This tab' : 'This document' : 'The selected text', detail: 'Your AI changes it and gives it all back.' },
+          { send: 'text', label: editor.state.selection.empty ? tabs.length > 1 ? 'This tab' : 'This document' : 'The selected text', detail: 'Your AI changes the text and gives you the full version back.' },
           { send: 'nothing', label: 'Nothing', detail: 'Make something new.' },
         ]}
         load={async () => plainText()}
-        about={(_, send) => `${send === 'text' ? 'It takes the place of what you sent.' : 'It goes where your cursor is.'} Learners may be able to open this document, so right answers are left out. You can take it back with Undo.`}
+        about={(_, send) => `${send === 'text' ? 'The answer replaces the text you sent.' : 'The answer is added at your cursor.'} Learners may be able to open this document, so we leave out the correct answers. You can undo this.`}
         onUse={(answer, send) => {
-          if (send === 'text' && !editor.state.doc.eq(ownAi)) throw new Error('Someone changed this document while this was open, so we didn’t replace it. Close this window and send the text again. Your answer is still here.');
+          if (send === 'text' && !editor.state.doc.eq(ownAi)) throw new Error('Someone changed the document while this window was open, so we didn’t replace the text. Close the window and send the text again. Your answer is still here.');
           return pasteAnswer(editor, answer.text, { space: mediaSpace || classId, types: SUITE_TYPES, replace: send === 'text' && editor.state.selection.empty, shared: true, step: () => undoOf(editor)?.stopCapturing() });
         }}
         onClose={() => { setOwnAi(null); window.requestAnimationFrame(() => editor.commands.focus()); }}
@@ -1479,16 +1479,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             </span>
           ) : (
             <span>
-              <b>Your teacher has locked this document.</b> You can read it, but not change it for now.
+              <b>Your teacher has locked this document.</b> You can read it, but you can’t change it for now.
             </span>
           )}
         </div>
       )}
-      {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
-        : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
-      {suggests && waiting && synced && !locked && <div className="cd-save-status left-out" role="status">Nothing is here yet. You can suggest changes once somebody who can edit has opened it.</div>}
-      {history.tooLong && !longSeen && <div className="cd-save-status left-out" role="status">This tab is too long to keep earlier versions of. Your words are saved. <button type="button" className="btn small-btn" onClick={() => setLongSeen(true)}>Got it</button></div>}
-      {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so only changes to the words count. {allowed.includes('edit') ? 'Change to Editing for the page, tables and how things look.' : 'The page, tables and how things look are for people who can edit.'}</div>}
+      {saveStatus === 'error' ? <div className="cd-save-status error" role="status">We couldn’t save your changes online yet. They’re still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Try again</button></div>
+        : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device, and we’ll save them when you’re back online.</div>}
+      {suggests && waiting && synced && !locked && <div className="cd-save-status left-out" role="status">Nothing here yet. Someone who can edit has to open the document before you can suggest changes.</div>}
+      {history.tooLong && !longSeen && <div className="cd-save-status left-out" role="status">This tab is too long, so we can’t keep earlier versions. Your words are saved. <button type="button" className="btn small-btn" onClick={() => setLongSeen(true)}>Got it</button></div>}
+      {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so you can only change the words. {allowed.includes('edit') ? 'To change the page, tables or styles, switch to Editing.' : 'Only people who can edit can change the page, tables and styles.'}</div>}
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id, true), setNavOver(false))} onDelete={(t) => void deleteTab(t)} onWrite={() => edRef.current?.view.focus()} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
@@ -1599,7 +1599,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           commands={docCmds}
           host="document"
           query={gallery.query}
-          where="It goes where your cursor is."
+          where="The answer is added at your cursor."
           goto={docGoTo}
           suggest={(() => { const nodes = new Set<string>(); editor.state.doc.descendants((n) => { nodes.add(n.type.name); }); return suggestFor({ nodes, paper: page }, (k) => docCmds.some((c) => c.key === k)); })()}
           onClose={() => setGallery(null)}
@@ -1620,7 +1620,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         </span>
         <span className="cd-open-text">
           <strong>{title || 'Shared document'}</strong>
-          <span className="hint">{people.length > 1 ? `${people.length} people in it now` : 'Open the document'}</span>
+          <span className="hint">{people.length > 1 ? `${people.length} people are here now` : 'Open the document'}</span>
         </span>
         <UiIcon name="fullscreen" size={18} />
       </button>
@@ -1707,7 +1707,7 @@ function DownloadMenu({ onExport, teacher, size, review }: { size?: number; onEx
             </NSelect>
           </label>
           <label className="check-row">
-            <input type="checkbox" checked={o.title} onChange={(e) => setO({ ...o, title: e.target.checked })} /> The title at the top
+            <input type="checkbox" checked={o.title} onChange={(e) => setO({ ...o, title: e.target.checked })} /> Title at the top
           </label>
           <label className="check-row">
             <input type="checkbox" checked={o.pageNumbers} onChange={(e) => setO({ ...o, pageNumbers: e.target.checked })} /> Page numbers
@@ -1716,7 +1716,7 @@ function DownloadMenu({ onExport, teacher, size, review }: { size?: number; onEx
             <input type="checkbox" checked={o.wordCount} onChange={(e) => setO({ ...o, wordCount: e.target.checked })} /> Word count at the end
           </label>
           {teacher && <label className="check-row">
-            <input type="checkbox" checked={o.answerKey !== false} onChange={(e) => setO({ ...o, answerKey: e.target.checked })} /> Answer key at the end, when there are questions
+            <input type="checkbox" checked={o.answerKey !== false} onChange={(e) => setO({ ...o, answerKey: e.target.checked })} /> Answer key at the end, if there are questions
           </label>}
           {open === 'word' && kept && <label className="check-row">
             <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Keep comments and suggestions ({reviewWords(kept)})

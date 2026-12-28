@@ -23,7 +23,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
   const panels = usePanels('ll.deckPane', 1100);
   const [learner, setLearner] = useState(false);
   const [error, setError] = useState('');
-  const save = (patch: Partial<Item>) => updateItem(c?.id ?? '', item.id, patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.'));
+  const save = (patch: Partial<Item>) => updateItem(c?.id ?? '', item.id, patch).catch(() => setError('We couldn’t save your changes. Check your connection and try again.'));
   const note = [item.due ? `Practise by ${day(item.due)}` : '', item.hidden ? 'Hidden from learners' : item.locked ? 'Locked' : ''].filter(Boolean).join('. ');
   return (
     <div className="shell deck-shell deck-file side-pane-shell" style={colour}>
@@ -37,8 +37,8 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
         <main className="deck-page">
           {error && <p className="error" role="alert">{error}</p>}
           {note && !learner && <p className="deck-when">{note}</p>}
-          {!item.deck ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set at the right to bring its cards in.</span></div>
-            : c && <DeckPlayer deck={item.deck} use={use} deckKey={'i_' + item.id} classId={c.id} teacher title={item.title} view={learner ? 'learner' : 'progress'} closed={item.hidden ? 'These cards are hidden from learners. Show them first, then send a reminder.' : item.locked ? 'These cards are locked. Unlock them first, then send a reminder.' : ''} />}
+          {!item.deck ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set on the right to add its cards.</span></div>
+            : c && <DeckPlayer deck={item.deck} use={use} deckKey={'i_' + item.id} classId={c.id} teacher title={item.title} view={learner ? 'learner' : 'progress'} closed={item.hidden ? 'Learners can’t see these cards. Show them first, then send a reminder.' : item.locked ? 'These cards are locked. Unlock them first, then send a reminder.' : ''} />}
         </main>
       </SidePaneLayout>
     </div>
@@ -52,7 +52,7 @@ export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }
       <main className="deck-page">
         <h1 className="sr-only">{item.title}</h1>
         {item.locked
-          ? <div className="ma-empty"><strong>These cards are closed for now</strong><span className="hint">You can go on when your teacher opens them again. What you practised is kept.</span></div>
+          ? <div className="ma-empty"><strong>These cards are closed for now</strong><span className="hint">You can continue when your teacher opens the cards again. Your practice is saved.</span></div>
           : <>
             {item.due && <p className="deck-when">Practise by {day(item.due)}</p>}
             <DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} />

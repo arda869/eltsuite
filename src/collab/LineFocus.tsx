@@ -181,7 +181,7 @@ function FocusOverlay({ size, rootOf, onSize, onClose }: { size: FocusSize; root
       <span className="seg lfo-seg" role="radiogroup" aria-label="Lines to show">
         {([1, 3, 5] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={size === n} className={size === n ? 'on' : ''} onClick={() => onSize(n)}>{n === 1 ? 'One line' : n === 3 ? 'Three lines' : 'Five lines'}</button>)}
       </span>
-      <span className="lfo-hint" aria-live="polite">{ok && range ? `${range.to - range.from === 1 ? `Line ${range.from + 1}` : `Lines ${range.from + 1}–${range.to}`} of ${lines.length}. ↑ and ↓ move it. Esc leaves.` : 'No text to read yet.'}</span>
+      <span className="lfo-hint" aria-live="polite">{ok && range ? `${range.to - range.from === 1 ? `Line ${range.from + 1}` : `Lines ${range.from + 1}–${range.to}`} of ${lines.length}. Press ↑ or ↓ to move, or Esc to leave.` : 'No text to read yet.'}</span>
       <button type="button" className="btn small-btn" onClick={onClose}>Leave line focus</button>
     </div>
   </>;

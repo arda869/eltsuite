@@ -162,7 +162,7 @@ async function discussionCards(s, BASE) {
   await s.p.evaluate((C) => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`${C}/threads/`)) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, C);
   const M = await asLearner(ctx, BASE, 'Mia'); await M.goto(`${BASE}/discuss`);
   const empty = M.locator('.disc .af-empty'); await empty.waitFor(); await M.getByRole('button', { name: 'Start a discussion' }).waitFor();
-  assert.equal((await empty.innerText()).replace(/\s+/g, ' ').trim(), 'No discussions yet Start one, or wait for your teacher to start one.');
+  assert.equal((await empty.innerText()).replace(/\s+/g, ' ').trim(), 'No discussions yet Start a discussion, or wait for your teacher to start one.');
   assert.equal(await empty.evaluate((e) => getComputedStyle(e).paddingTop), '32px');
   await M.getByRole('button', { name: 'Start a discussion' }).click(); const win = M.getByRole('dialog', { name: 'Start a discussion' });
   await win.getByRole('textbox').first().fill('Trips'); await win.getByRole('textbox').nth(1).fill('Where did you go?'); await win.getByRole('button', { name: 'Post' }).click();

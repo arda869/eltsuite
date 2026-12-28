@@ -22,7 +22,7 @@ import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, typ
 export async function pictureInto(space: string, from: string, src?: string): Promise<string | undefined> {
   if (!src?.startsWith('media:')) return src;
   const was = (await getDoc(mediaDoc(from, src.slice(6)))).data();
-  if (!was?.data) throw new Error('The picture could not be read.');
+  if (!was?.data) throw new Error('We couldn’t read the picture.');
   const to = doc(mediaCol(space));
   await setDoc(to, { data: was.data, type: was.type ?? 'image/jpeg', size: was.size ?? 0, createdAt: serverTimestamp() });
   return `media:${to.id}`;

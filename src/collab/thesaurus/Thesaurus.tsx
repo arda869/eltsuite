@@ -82,18 +82,18 @@ function ThesaurusPane({ editor, first, canWrite, onClose }: { editor: Editor; f
     <section ref={box} className="document-find th-pane" role="dialog" aria-label="Synonyms" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
       <div className="document-find-heading"><strong>Synonyms</strong><button type="button" className="win-x" aria-label="Close synonyms" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
       <form className="th-find" onSubmit={(e) => { e.preventDefault(); look(typed.trim()); }}><input aria-label="Word" value={typed} maxLength={60} placeholder="Type a word" onChange={(e) => setTyped(e.target.value)} /><button type="submit" className="btn">Find</button></form>
-      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms just now. Check your connection and try again.' : !word.trim() ? 'Type a word, or click one in the document and open this again.' : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose one to use it in place of “${at.word}”.` : ''}</p>
+      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms. Check your connection and try again.' : !word.trim() ? 'Type a word, or click one in the document and open this again.' : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose a word to replace “${at.word}”.` : ''}</p>
       {found === 'failed' && <button type="button" className="btn" onClick={() => setAgain((n) => n + 1)}>Try again</button>}
       <div className="th-list" ref={list}>
         {Array.isArray(found) && found.map((m, i) => (
           <section className="th-meaning" key={i} aria-label={m.gloss}>
             <h3><span>{KIND[m.pos]}</span>{m.gloss}</h3>
             {chips('The same', m.same)}
-            {chips(m.pos === 'a' || m.pos === 'r' ? 'Close to it' : 'More exact', m.near)}
+            {chips(m.pos === 'a' || m.pos === 'r' ? 'Similar words' : 'More exact', m.near)}
             {chips('Opposite', m.opposite)}
           </section>
         ))}
-        <p className="th-credit">Words from <a href="https://wordnet.princeton.edu/" target="_blank" rel="noreferrer">WordNet 3.1</a>, © 2011 Princeton University (<a href="/thesaurus/wordnet-license" target="_blank" rel="noreferrer">licence</a>). Check a word means what you want before you teach it.</p>
+        <p className="th-credit">Words from <a href="https://wordnet.princeton.edu/" target="_blank" rel="noreferrer">WordNet 3.1</a>, © 2011 Princeton University (<a href="/thesaurus/wordnet-license" target="_blank" rel="noreferrer">licence</a>). Check the meaning of a word before you teach it.</p>
       </div>
     </section>
   );

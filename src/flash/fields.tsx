@@ -21,7 +21,7 @@ export async function mediaValue(type: FieldType, f: File): Promise<string | nul
   try {
     return type === 'image' ? await imageToData(f) : await fileToData(f);
   } catch {
-    void tell(type === 'image' ? 'We couldn’t use that picture. Try another one.' : 'That recording is too big. Keep it under 650 KB.');
+    void tell(type === 'image' ? 'We couldn’t use that picture. Try another one.' : 'That recording is too large. Keep it under 650 KB.');
     return null;
   }
 }
@@ -201,7 +201,7 @@ export function GapPicker({ set, cfg, card }: { set: string; cfg: FlashConfig; c
             <button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={pick}>Hide the selected words</button>
             {g && <button type="button" className="btn link small" onClick={() => void setGap(set, card.id, null)}>Remove the gap</button>}
           </span>
-          {!g && <span className="hint">Select words in the example, then hide them. Learners asked for the expression see the sentence with that gap.</span>}
+          {!g && <span className="hint">Select words in the example, then hide them. When learners need to give the expression, they see the sentence with that gap.</span>}
         </>
       )}
     </div>
@@ -239,15 +239,15 @@ export function Asks({ cfg, onChange, cards }: { cfg: FlashConfig; onChange: (c:
     onChange({ ...cfg, fields: [...cfg.fields, { id, name: 'Example', type: 'text' }], back: [...cfg.back, id], roles: { ...(cfg.roles ?? {}), example: id } });
   };
   return (
-    <section className="fs-asks" aria-label="What learners are asked">
-      <div className="fs-panel-head"><b>What learners are asked</b></div>
+    <section className="fs-asks" aria-label="Expression, meaning and example">
+      <div className="fs-panel-head"><b>Expression, meaning and example</b></div>
       {texts.length ? pick('target', 'The expression learners write') : <span className="hint">Add a text field for the words learners write.</span>}
       {texts.length > 1 && pick('meaning', 'Its meaning')}
       {texts.length > 1 ? pick('example', 'Example sentence', 'No example') : null}
       {cfg.fields.length < 12 && !r.example && <button type="button" className="btn small-btn" onClick={addExample}>+ Add an example field</button>}
       <ul className="fs-ask-notes">
-        <li>{r.example ? 'When the expression is the answer, learners see the example with a gap. Choose the words to hide on each card.' : 'With an example sentence, learners can see the expression in use and fill a gap.'}</li>
-        <li>{ipa ? <><b>{ipa.name}</b> shows the IPA beside the expression. It’s never the answer to write.</> : 'Add a Phonemic script field to show IPA. It’s never the answer to write.'}</li>
+        <li>{r.example ? 'When the expression is the answer, learners see the example with a gap. Choose the words to hide on each card.' : 'Add an example sentence so learners see the expression in use. The sentence can have a gap for learners to fill.'}</li>
+        <li>{ipa ? <><b>{ipa.name}</b> shows the IPA beside the expression. Learners never have to write it.</> : 'Add a Phonemic script field to show IPA. Learners never have to write it.'}</li>
         <li>{audio ? <><b>{audio.name}</b>: {heard.recorded === 1 ? '1 card has' : `${heard.recorded} cards have`} a recording. </> : 'No recording field. '}
           Cards without a recording are read by our AI voice.</li>
       </ul>
@@ -276,7 +276,7 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
   return (
     <aside className="fs-panel fs-design" aria-label="Design the cards">
       <div className="fs-panel-head">
-        <b>What each card holds</b>
+        <b>Fields on each card</b>
       </div>
       {cfg.fields.map((f) => (
         <div key={f.id} className="fs-def">
@@ -288,7 +288,7 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
               </option>
             ))}
           </NSelect>
-          <span className="seg small-seg fs-sides" role="radiogroup" aria-label="Where it shows">
+          <span className="seg small-seg fs-sides" role="radiogroup" aria-label="Side of the card">
             {(['front', 'back', 'none'] as const).map((s) => {
               const on = s === 'none' ? !cfg.front.includes(f.id) && !cfg.back.includes(f.id) : cfg[s].includes(f.id);
               return (
@@ -311,7 +311,7 @@ export function Design({ cfg, onChange, sample, cards = [] }: { cfg: FlashConfig
       <span className="hint">Hidden fields stay in the set, but don’t show on the cards.</span>
       <Asks cfg={cfg} onChange={onChange} cards={cards} />
       <div className="fs-panel-head">
-        <b>How the cards look</b>
+        <b>Card style</b>
       </div>
       <div className="fs-styles" role="radiogroup" aria-label="Card style">
         {STYLES.map((s) => (

@@ -62,7 +62,7 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Retu
 export function PageChip({ cur, count, go, find, pages }: { cur: number; count: number; go: (i: number) => void; find: () => void; pages: () => void }) {
   if (!count) return null;
   const items: MenuItem[] = [
-    { label: 'Next page', icon: 'moveDown', disabled: cur >= count - 1, onClick: () => go(cur + 1) }, { label: 'Page before', icon: 'moveUp', disabled: cur <= 0, onClick: () => go(cur - 1) },
+    { label: 'Next page', icon: 'moveDown', disabled: cur >= count - 1, onClick: () => go(cur + 1) }, { label: 'Previous page', icon: 'moveUp', disabled: cur <= 0, onClick: () => go(cur - 1) },
     { label: 'All the pages', drawn: <Ic n="pages" size={18} />, onClick: pages }, { label: 'Search the PDF', drawn: <Ic n="search" size={18} />, onClick: find },
   ];
   return <button type="button" className="ppdf-chip" aria-haspopup="menu" aria-label={`Page ${cur + 1} of ${count}. Go to a page or search`} onClick={(e) => openMenuAt(e.currentTarget, items)}><span>{cur + 1} of {count}</span></button>;

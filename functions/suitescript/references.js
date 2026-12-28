@@ -4,8 +4,8 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { suiteScriptId, validSuiteScriptId } from './id.js';
 
 const safeKey = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value);
-const denied = () => new HttpsError('permission-denied', 'This item is unavailable here. Reselect it from My Files.');
-const missing = () => new HttpsError('not-found', 'This item is unavailable here. Reselect it from My Files.');
+const denied = () => new HttpsError('permission-denied', 'This item isn’t available here. Choose it again from My Files.');
+const missing = () => new HttpsError('not-found', 'This item isn’t available here. Choose it again from My Files.');
 
 function itemRef(db, uid, kind, id) {
   if (!safeKey(id) || !['archive', 'sharedDoc'].includes(kind)) throw new HttpsError('invalid-argument', 'Choose an item from My Files.');

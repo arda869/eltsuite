@@ -61,7 +61,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.action === 'ensure' && d.kind === 'sharedDoc') {
       const ref = doc(db, 'sharedDocs', d.id);
       const file = (await getDoc(ref)).data();
-      if (!file || file.deletedAt || file.owner !== uid && !file.memberIds?.includes(uid)) throw Error('This item is unavailable here.');
+      if (!file || file.deletedAt || file.owner !== uid && !file.memberIds?.includes(uid)) throw Error('This item isn’t available here.');
       const id = 'ELTSUITE-0001-0002-0003-0786';
       await updateDoc(ref, { suiteScriptRef: id });
       return { data: { id } };
@@ -69,13 +69,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.action === 'resolve') {
       const files = JSON.parse(localStorage.getItem('mockfs') || '{}');
       const entry = Object.entries(files).find(([path, value]) => path.startsWith('sharedDocs/') && (value as { suiteScriptRef?: string }).suiteScriptRef === d.id);
-      if (!entry) throw Error('This item is unavailable here.');
+      if (!entry) throw Error('This item isn’t available here.');
       const [path, file] = entry as [string, any];
       const classId = d.destination?.classId;
       const room = classId ? (await getDoc(doc(db, 'classes', classId))).data() : null;
       const copyable = d.destination?.mediaCopy === true && file.kind === 'file' && file.uploadStatus === 'ready'
         && /^(image\/(png|jpeg|webp|gif)|audio\/(mpeg|mp4|wav|x-wav|ogg)|video\/(mp4|webm)|application\/pdf)$/.test(file.file?.type ?? '');
-      if (d.destination?.mode !== 'class' || room?.teacherId !== uid || (!file.classes?.[classId]?.role && !copyable) || (file.owner !== uid && !file.memberIds?.includes(uid))) throw Error('This item is unavailable here.');
+      if (d.destination?.mode !== 'class' || room?.teacherId !== uid || (!file.classes?.[classId]?.role && !copyable) || (file.owner !== uid && !file.memberIds?.includes(uid))) throw Error('This item isn’t available here.');
       return { data: { id: d.id, kind: 'sharedDoc', sourceId: path.slice('sharedDocs/'.length), owner: file.owner, itemType: file.kind, mime: file.file?.type ?? '', classRole: file.classes?.[classId]?.role ?? null } };
     }
     throw Error('Choose a reference action.');
@@ -119,7 +119,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       ],
     } };
     if (d.action === 'saveRoutes') {
-      if (d.version !== state.version) throw Object.assign(Error('The AI settings changed in another session. Reload the current settings before saving.'), { code: 'functions/aborted' });
+      if (d.version !== state.version) throw Object.assign(Error('The AI settings changed in another session. Reload them before you save.'), { code: 'functions/aborted' });
       for (const [id, model] of Object.entries(d.routes || {})) {
         if (!AI_ACTIONS.find(item => item.id === id)?.models.includes(model as string)) throw Error('Choose a supported model for every AI action.');
         if ((models as any)[model as string].ready === false) throw Error('Check the Google Cloud model connection before selecting it.');
@@ -203,7 +203,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!service) throw problem('invalid-argument', 'invalid', 'Choose one of the stock services.');
     await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockStockDelay') || 400)));
     if (d.action === 'remove') {
-      if (store !== 'ready' || localStorage.getItem('mockStockRemoveFails') === 'yes') throw problem('unavailable', 'store', 'We couldn’t remove this key just now. Try again in a few minutes.');
+      if (store !== 'ready' || localStorage.getItem('mockStockRemoveFails') === 'yes') throw problem('unavailable', 'store', 'We couldn’t remove this key. Try again in a few minutes.');
       if (byHand === service.id) localStorage.removeItem('mockStockByHand');
       state[service.id] = { set: false, last4: '', checkedAt: null };
       await publish();
@@ -213,10 +213,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const key = typeof d.key === 'string' ? d.key.trim() : '';
     if (!key) throw problem('invalid-argument', 'empty', 'Paste the key first.');
     if (key.length < 16 || key.length > 200 || !/^[\x21-\x7e]+$/.test(key)) throw problem('invalid-argument', 'invalid', 'That doesn’t look like a whole key. Copy it again and paste all of it.');
-    if (key.startsWith('fixture-offline')) throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`);
+    if (key.startsWith('fixture-offline')) throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so it isn’t saved. Try again in a few minutes.`);
     if (!key.startsWith('fixture-good')) throw problem('failed-precondition', 'refused', 'This key couldn’t search the stock library. Check it and try again.');
     if (store === 'unavailable') throw problem('failed-precondition', 'store', 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.');
-    if (store === 'unreachable') throw problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.');
+    if (store === 'unreachable') throw problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store, so the key may not be saved. Try again in a few minutes.');
     if (byHand === service.id) localStorage.removeItem('mockStockByHand');
     state[service.id] = { set: true, last4: key.slice(-4), checkedAt: Number(localStorage.getItem('mockStockNow')) || Date.now() };
     await publish();
@@ -255,7 +255,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'lessonCode') {
     const saved = (await getDoc(doc(db, 'lessonCodes', d.code))).data();
-    if (!saved) throw Object.assign(Error('This page isn’t here any more.'), { code: 'functions/not-found' });
+    if (!saved) throw Object.assign(Error('We couldn’t find this page. It may have been deleted.'), { code: 'functions/not-found' });
     const item = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId))).data();
     const items = await Promise.all(saved.entries.map(async (e: any) => {
       const said = { label: e.label, video: e.video, ...(e.gameId ? { game: true } : {}) };
@@ -293,7 +293,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const file = s?.docId && await at('sharedDocs', s.docId), cls = s?.classId && await at('classes', s.classId);
     const task = s?.taskId && await (cls ? at('classes', s.classId, 'items', s.itemId, 'tasks', s.taskId) : at('sharedDocs', s.docId, 'tasks', s.taskId));
     const mini: any = task ? gameIn(task.content, s.gameId) : file?.deletedAt ? null : file?.mini;
-    if (!mini) throw refuse('not-found', 'This game isn’t here any more. Ask your teacher.');
+    if (!mini) throw refuse('not-found', 'We couldn’t find this game. Ask your teacher for a new link.');
     if (d.action === 'open') return { data: forGuest(mini, mini.title || task?.title || file?.title, cls ? (cls.lessonStyle === 'young' ? 'young' : 'adult') : undefined) };
     if (d.action === 'sound') return { data: { data: (await at(...(cls ? ['classes', s.classId] : s.taskId ? ['users', s.owner] : ['sharedDocs', s.docId]), 'media', d.id))?.data } };
     if (d.action === 'finish') await setDoc(doc(db, 'miniPlays', `${share.id}_${d.play}`), { share: share.id, owner: s.owner, name: d.name, ...d.result, at: Date.now(), deleteAt: Date.now() + 30 * 864e5 });
@@ -339,8 +339,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       await updateDoc(ref, { members, memberIds, link });
       return { data: { link } };
     }
-    if (!item.link || item.link.token !== d.token) throw Error('This document link is no longer available.');
-    if (item.link.mode === 'anyone' && audience === 'org') throw Error('This document link is limited by its organisation.');
+    if (!item.link || item.link.token !== d.token) throw Error('This link doesn’t work any more. Ask the document’s owner for a new one.');
+    if (item.link.mode === 'anyone' && audience === 'org') throw Error('This organisation limits who can use its document links.');
     if (item.link.mode === 'org') {
       const visitorAccount = (await getDoc(doc(db, 'accounts', uid))).data();
       if (visitorAccount?.org !== orgId || !org?.teachers?.[uid]) throw Error(`Only teachers in ${org?.name ?? 'this organisation'} can open this link.`);
@@ -362,7 +362,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
     const whats: string[] = d.forWhats ?? [d.forWhat], free = rooms.docs.filter(room => room.data().state === 'free').slice(0, whats.length);
-    if (!uid || free.length < whats.length) throw Error('No call room is free right now.');
+    if (!uid || free.length < whats.length) throw Error('All the call rooms are busy.');
     for (const [i, room] of free.entries()) await updateDoc(room.ref, { state: 'used', by: uid, usedAt: Date.now(), for: whats[i] });
     const got = free.map(room => ({ url: room.data().url, name: room.id }));
     return { data: d.forWhats ? { rooms: got } : got[0] };
@@ -396,7 +396,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const core = await import('../../functions/ai/lesson-plan-core.js');
     const input = core.lessonPlanInput(d);
     localStorage.setItem('mockLessonPlanDraft', JSON.stringify(input));
-    if (sessionStorage.getItem('mockLessonPlanFails')) throw new Error('We couldn’t fill in the plan just now. Try again in a moment. Your plan hasn’t changed.');
+    if (sessionStorage.getItem('mockLessonPlanFails')) throw new Error('We couldn’t fill in the plan. Try again in a moment. Your plan hasn’t changed.');
     const pair = (p: string, s: string) => ({ p, s });
     return { data: core.checkLessonPlan({
       aim: 'talk about their experiences with the present perfect', subaims: 'Write a short text about an experience', assumptions: 'Learners know the past simple',
@@ -461,7 +461,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
     const match = learnerNamed(record?.roster ?? [], d.name);
-    if (!match) throw Object.assign(Error('We couldn’t match that class code and name.'), { code: 'functions/not-found' });
+    if (!match) throw Object.assign(Error('We couldn’t find that class code and name.'), { code: 'functions/not-found' });
     return { data: { learnerId: match.id } };
   }
   // Who is in the class, for its notebook (functions/collab/notebook.js).
@@ -595,8 +595,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const taskPath = `classes/${d.classId}/items/${d.itemId}/tasks/${d.taskId}`;
     const answer = (await getDoc(doc(db, answerPath))).data();
     const task = (await getDoc(doc(db, taskPath))).data();
-    if (!answer || !task || answer.learnerUid !== uid) throw Error('This task is not available to you.');
-    if (d.action === 'check' && answer.checked) throw Error('This task has already been checked.');
+    if (!answer || !task || answer.learnerUid !== uid) throw Error('You don’t have access to this task.');
+    if (d.action === 'check' && answer.checked) throw Error('You’ve already checked this task.');
     const content = task.restricted ? (await getDoc(doc(db, `${taskPath}/private/body`))).data()?.content : task.content;
     const parts: any[] = [];
     const walk = (node: any) => { if (node?.type === 'subTask') parts.push(node); node?.content?.forEach(walk); };
@@ -610,7 +610,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     await Promise.all(sharedPicks.map(async (id) => { const pick = (await getDoc(doc(db, `classes/${d.classId}/picks/${d.taskId}_${id}`))).data(); if (pick) questionResponses[id] = { h: pick.h ?? [], b: pick.b ?? [] }; }));
     const groups = parts.map((node, i) => ({ id: String(node.attrs?.id || `st${i}`), qs: questionIds(node, questionResponses) }));
     const all = questionIds(content, questionResponses);
-    if (!groups.length || !all.length || all.some((q: any) => !groups.some((g) => g.qs.some((p: any) => p.id === q.id)))) throw Error('This task uses whole-task checking.');
+    if (!groups.length || !all.length || all.some((q: any) => !groups.some((g) => g.qs.some((p: any) => p.id === q.id)))) throw Error('This task checks all your answers together.');
     const target = groups.find((g) => g.id === d.partId);
     if (d.action === 'check' && (!target || !target.qs.some((q: any) => isAnswered(answer.responses?.[q.id])))) throw Error('Answer at least one question in this part first.');
     const checkedParts = d.action === 'check' && !answer.checkedParts?.includes(d.partId) ? [...(answer.checkedParts ?? []), d.partId] : answer.checkedParts ?? [];
@@ -738,7 +738,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (localStorage.getItem('mockVoiceDelayMs')) await new Promise(r => setTimeout(r, Number(localStorage.getItem('mockVoiceDelayMs'))));
     localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
-    if (d.text.includes('FAIL_TEST') || d.text === localStorage.getItem('mockVoiceFailOn')) throw Object.assign(Error('We couldn’t make this voice just now.'), { details: { charged: false } });
+    if (d.text.includes('FAIL_TEST') || d.text === localStorage.getItem('mockVoiceFailOn')) throw Object.assign(Error('We couldn’t make this voice.'), { details: { charged: false } });
     // One second a line, or as long as the words take when a test needs people over each other.
     const n=localStorage.getItem('mockVoiceByLength')?Math.round(24000*Math.max(0.4,d.text.length/14)):24000,bytes=new Uint8Array(n*2), view=new DataView(bytes.buffer);
     for(let i=0;i<n;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
@@ -786,9 +786,9 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     }
   }
   if(name==='recordingSongLesson'){
-    if(sessionStorage.getItem('mockSongLessonFailure')){sessionStorage.removeItem('mockSongLessonFailure');throw Error('This lesson is no longer available. Choose another lesson.');}
+    if(sessionStorage.getItem('mockSongLessonFailure')){sessionStorage.removeItem('mockSongLessonFailure');throw Error('We couldn’t find this lesson. Choose another one.');}
     const data=JSON.parse(localStorage.getItem('mockfs')||'{}'),c=data['classes/'+d.lesson.classId],l=data['classes/'+d.lesson.classId+'/items/'+d.lesson.itemId];
-    if(!c||!l)throw Error('This lesson is no longer available.');
+    if(!c||!l)throw Error('We couldn’t find this lesson. It may have been deleted.');
     return {data:{reference:d.lesson,title:l.title,className:c.name,level:c.level,audience:c.learningProfile?.ageGroup||'',focus:l.speakingFocus||'Practise the language from this lesson.',tasks:[{title:'Lesson vocabulary',instructions:'Use target words.',text:'Morning routines and daily activities.'}]}};
   }
   if(name==='recordingSongStems'){
@@ -927,7 +927,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!sections) throw Error('We couldn’t find that activity in the Resource Hub.');
     await new Promise(resolve => setTimeout(resolve, 250));
     const fixture = JSON.parse(localStorage.getItem('mockHubAdapt') || 'null');
-    if (!fixture) throw Error('The adaptation could not be prepared. Your original activity is unchanged. Start a new request to try again.');
+    if (!fixture) throw Error('We couldn’t adapt this activity. The original is still here. Start again.');
     const checked = checkHubAdaptation(sections, fixture);
     localStorage.setItem('mockHubAdaptCalls', String(Number(localStorage.getItem('mockHubAdaptCalls') || '0') + 1));
     return { data: { status: 'completed', adaptation: { kind: 'edition', title: checked.title || edition?.title || '', changeSummary: checked.changeSummary, changes: checked.changes.map(({ path, before, after }) => ({ path, before, after })) } } };

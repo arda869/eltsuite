@@ -16,7 +16,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
   useEffect(() => onSnapshot(collection(db, 'aiPilot'), snapshot => {
     setGrants(Object.fromEntries(snapshot.docs.map(d => [d.id, d.data().enabled === true])));
     setError('');
-  }, () => { setGrants(null); setError('Access settings could not be loaded. Refresh to try again.'); }), []);
+  }, () => { setGrants(null); setError('We couldn’t load the access settings. Refresh the page to try again.'); }), []);
   async function toggle(teacher: Teacher) {
     if (!user || busy || !grants) return;
     const enabled = grants[teacher.uid] !== true;
@@ -24,7 +24,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
     try {
       await setDoc(doc(db, 'aiPilot', teacher.uid), { enabled, updatedBy: user.uid, updatedAt: serverTimestamp() });
       setNote(`AI access turned ${enabled ? 'on' : 'off'} for ${teacher.name || teacher.email}.`);
-    } catch { setError('We couldn’t change that just now. Check your connection and try again.'); }
+    } catch { setError('We couldn’t change this setting. Check your connection and try again.'); }
     finally { setBusy(null); }
   }
   const visible = teachers.filter(t => `${t.name} ${t.email}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -32,8 +32,8 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
     <PageHead title="AI usage and access" lede="Set each teacher’s AI allowances and choose who can use the lesson assistant." />
     <AiUsage />
     <Panel title="Lesson assistant access and budget">
-      <p>Enabled teachers share the US$20 monthly API allowance. Super admins are exempt from application usage and monthly budget caps; their usage is accounted for separately. For other teachers, generation stops when the shared budget cannot cover a request. Saved plans remain available.</p>
-      <p className="hint">Turning access off blocks subsequent assistant requests. A generation already in progress may finish.</p>
+      <p>Teachers with access share a US$20 monthly budget. When it’s used up, the assistant stops until next month, but they can still open saved plans. Super admins have no limit, and their use is counted separately.</p>
+      <p className="hint">If you turn access off, teachers can’t ask for anything new. A request that has already started may finish.</p>
     </Panel>
     <Panel title="Teacher access">
       <input className="hq-in" type="search" aria-label="Find a teacher" placeholder="Search by name or email" value={search} onChange={e => setSearch(e.target.value)} />

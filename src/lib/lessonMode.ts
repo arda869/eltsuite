@@ -16,9 +16,9 @@ export const MODES: LessonMode[] = ['online', 'devices', 'printouts'];
 export const MODE_LABEL: Record<LessonMode, string> = { online: 'Online lesson', devices: 'Face-to-face, with devices', printouts: 'Face-to-face, with printouts' };
 // What each type is for, in a few words: tooltips and the choices when adding a lesson.
 export const MODE_ABOUT: Record<LessonMode, string> = {
-  online: 'Everyone joins from their own place, by video',
-  devices: 'Everyone is in the room, with a phone, tablet or laptop',
-  printouts: 'Everyone is in the room, with paper',
+  online: 'Everyone joins by video, from wherever they are',
+  devices: 'Everyone is in the room with a phone, tablet or laptop',
+  printouts: 'Everyone is in the room with paper',
 };
 // The lesson's icon in every list and in search (UiIcon).
 export const MODE_ICON: Record<LessonMode, string> = { online: 'lessonOnline', devices: 'lessonDevices', printouts: 'lessonF2f' };

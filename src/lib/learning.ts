@@ -139,5 +139,5 @@ export function nextInClass(c: LearningClass, now = Date.now()): { when: string;
 export async function takeOffMyPage(c: Pick<LearningClass, 'id' | 'name' | 'teacherName'>): Promise<boolean> {
   if (!(await ask(`Take ${c.name} off your page? Your work stays with ${c.teacherName || 'your teacher'}. To come back, join again with the class code and your PIN.`, { ok: 'Take off my page' }))) return false;
   try { await call({ action: 'leave', classId: c.id }); return true; }
-  catch (e) { console.error(e); await tell(`We couldn’t take ${c.name} off your page just now. Check your connection and try again.`); return false; }
+  catch (e) { console.error(e); await tell(`We couldn’t take ${c.name} off your page. Check your connection and try again.`); return false; }
 }

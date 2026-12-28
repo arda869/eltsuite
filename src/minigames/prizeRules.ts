@@ -180,3 +180,6 @@ export function quizAuto(c: Ctx): MiniPlay {
   return settle(c);
 }
 export const choicesNow = (c: Ctx) => (chooseTogether(c) && !c.ended ? votesOf(markOf(c.play, c.i), choosers(c.people)) : []);
+
+/** One question of the go. */
+export const quizAt = (game: MiniGame, play: MiniPlay, i: number) => linesOf(game, play)[i];

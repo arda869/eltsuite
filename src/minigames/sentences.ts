@@ -186,7 +186,7 @@ export function wordsNow(hunt: Hunt, mended: number): Word[] {
 }
 export const allMended = (hunt: Hunt, mended: number) => hunt.bugs.length > 0 && hunt.bugs.every((_, k) => mended & (1 << k));
 
-export const TAKE_OUT = 'Take it out';
+export const TAKE_OUT = 'Remove the word';
 /** What can be chosen for a mistake: the right one and others like it, mixed. For a missing word, with its neighbour:
  * “to school”. The first is never always the right one, and what stands there now is not offered again. */
 export function mends(hunt: Hunt, k: number, seed: string, most = 4): { text: string; ok: boolean }[] {
@@ -328,7 +328,7 @@ export const isSentenceGame = (k: string) => (SENTENCE_KINDS as readonly string[
 export function lineProblem(game: string, item: MiniItem): string {
   const w = item.w.trim(), c = item.c.trim();
   if (!isSentenceGame(game) || (!w && !(game === 'bugs' && c))) return '';
-  const words = tokensOf(sentenceOf(w)), long = (n: number) => `This sentence has ${n} words. Use up to ${MOST_WORDS}, so each word is large enough to read and tap on a phone.`;
+  const words = tokensOf(sentenceOf(w)), long = (n: number) => `This sentence has ${n} words. Use up to ${MOST_WORDS}, so the words are large enough to read and tap on a phone.`;
   if (game === 'bugs') {
     if (!c) return 'Write the sentence with the mistake.';
     if (!w) return 'Write the correct sentence.';

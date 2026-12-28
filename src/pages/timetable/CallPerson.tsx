@@ -86,16 +86,16 @@ export function CallPerson({ calls, onClose }: { calls: Calls; onClose: () => vo
           })}
         </ul>
       ) : term ? (
-        <p className="ttc-none">No one called “{q.trim()}” in your classes or colleagues.</p>
+        <p className="ttc-none">We couldn’t find “{q.trim()}” in your classes or colleagues.</p>
       ) : !dir ? (
         <p className="ttc-none">Finding the people you work with…</p>
       ) : (
         <p className="ttc-none">
-          No one to call yet. Add learners to a class, or <Link to="/people?show=colleagues">invite a colleague</Link>.
+          Nobody to call yet. Add learners to a class, or <Link to="/people?show=colleagues">invite a colleague</Link>.
         </p>
       )}
       <div className="ttc-callfoot">
-        <button type="button" className="btn small-btn" disabled={calls.making} onClick={() => void calls.makeLink().then((ok) => ok && onClose())} data-tip="Starts a video call now. Anyone you send the link to can join.">
+        <button type="button" className="btn small-btn" disabled={calls.making} onClick={() => void calls.makeLink().then((ok) => ok && onClose())} data-tip="Start a video call now. Anyone with the link can join.">
           <UiIcon name="link" size={14} /> {calls.making ? 'Starting…' : 'Start a call with a link'}
         </button>
         <Link className="btn small-btn" to="/timetable?history" onClick={onClose}>

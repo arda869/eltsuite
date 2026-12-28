@@ -49,7 +49,7 @@ export function SayActivity({ attrs, classId, space, itemId = '', taskId = '', v
         onSend={async (t) => { const sent = await send(classId, itemId, taskId, t); if (!checked) { onChange?.({ files: [...files, sent] }); return; } await httpsCallable(getFunctions(app, 'us-central1'), 'pronunciationTry')({ classId, taskId, nodeId: a.id, fileId: sent.id }); }} />}
       {step === 'talk' && <Talk a={a} />}
       {step === 'record' && !exam && !teacher && files.length > 0 && <footer className="sy-foot"><span>You don’t have to wait for your teacher.</span><button type="button" className="btn primary" onClick={() => setAt('again')}>Listen and record again</button></footer>}
-      {!exam && next && next !== 'again' && (step === 'listen' || step === 'pair') && <footer className="sy-foot"><button type="button" className="btn primary" onClick={() => setAt(next)}>Go on to {STEP_NAME[next]}</button></footer>}
+      {!exam && next && next !== 'again' && (step === 'listen' || step === 'pair') && <footer className="sy-foot"><button type="button" className="btn primary" onClick={() => setAt(next)}>Go to {STEP_NAME[next]}</button></footer>}
     </section>
   );
 }
@@ -97,7 +97,7 @@ const clock = (n: number) => `0:${String(Math.min(59, Math.floor(n))).padStart(2
 function RecordButton({ rec, name = 'Record', note }: { rec: ReturnType<typeof useRecorder>; name?: string; note?: string }) {
   const on = rec.state === 'on', wait = rec.state === 'asking' || rec.state === 'working';
   return <div className="sy-rec"><button type="button" aria-label={on ? 'Stop' : name} className={on ? 'on' : ''} disabled={wait} style={on ? { boxShadow: `0 0 0 ${2 + Math.round(rec.level * 12)}px color-mix(in srgb, #b93a30 25%, transparent)` } : undefined} onClick={() => (on ? rec.stop() : void rec.start())}><UiIcon name={on ? 'videoStop' : 'mic'} size={32} /></button>
-    <span><b>{on ? `Recording ${clock(rec.secs)}` : wait ? 'One moment…' : name}</b><small>{on ? `Press again to stop. It stops by itself at ${LONGEST} seconds.` : note}</small></span>
+    <span><b>{on ? `Recording ${clock(rec.secs)}` : wait ? 'One moment…' : name}</b><small>{on ? `Press again to stop. Recording stops by itself after ${LONGEST} seconds.` : note}</small></span>
     <span className="sr-only" role="status">{on ? 'Recording' : ''}</span>{rec.error && <p role="alert" className="sy-poor">{rec.error}</p>}</div>;
 }
 
@@ -110,11 +110,11 @@ function Tries({ a, words, disabled, note, onSend, sentLine, ex }: { a: SayAttrs
   useCloseGuard(busy || (tries.length > 0 && !sent && !disabled));
   if (disabled) return null;
   const last = tries.at(-1);
-  const go = async (x: { n: number; t: Take }) => { setBusy(true); setError(''); try { await onSend(x.t); setSent(x.n); } catch (e) { console.error(e); setError('We couldn’t send that just now. Check your connection and try again. Your recording is still here.'); } setBusy(false); };
+  const go = async (x: { n: number; t: Take }) => { setBusy(true); setError(''); try { await onSend(x.t); setSent(x.n); } catch (e) { console.error(e); setError('We couldn’t send your recording. Check your connection and try again. It’s still here.'); } setBusy(false); };
   return <>
     <RecordButton rec={rec} note={note} />
     {last && !last.t.quality.ok && last.t.quality.problem && <p className="sy-poor" role="status">{POOR[last.t.quality.problem]}</p>}
-    {tries.length > 0 && <ul className="sy-tries" aria-label="Your tries">{tries.map((x) => <li key={x.n} className={x.n === pick ? 'on' : ''}><PlayButton from={{ url: x.t.url }} name={`try ${x.n}`} onPlayed={() => setPick(x.n)} /><b>Try {x.n}</b><small>{lengthOf(x.t.secs)}</small>
+    {tries.length > 0 && <ul className="sy-tries" aria-label="Your recordings">{tries.map((x) => <li key={x.n} className={x.n === pick ? 'on' : ''}><PlayButton from={{ url: x.t.url }} name={`try ${x.n}`} onPlayed={() => setPick(x.n)} /><b>Try {x.n}</b><small>{lengthOf(x.t.secs)}</small>
       {x.n === sent ? <span className="sy-sent"><UiIcon name="check" size={16} /> Sent</span> : <button type="button" className={'btn' + (x.n === pick ? ' primary' : '')} disabled={busy || rec.state !== 'idle' || x.t.quality.problem === 'empty'} aria-label={`Send try ${x.n}`} onClick={() => void go(x)}>{busy && x.n === pick ? 'Sending…' : 'Send this one'}</button>}</li>)}</ul>}
     {(() => { const x = tries.find((t) => t.n === pick); return x && ex && <div className="sy-row"><Sound from={{ url: x.t.url }} samples={x.t.samples} who={`You, try ${x.n}`} when={lengthOf(x.t.secs)} /></div>; })()}
     <p className="sr-only" role="status">{last ? `Try ${last.n} is ready. ${lengthOf(last.t.secs)}.` : ''}</p>
@@ -130,19 +130,19 @@ function Record({ a, space, chosen, classId, files, disabled, checked, teacher, 
     <h4>Record this sentence</h4><Say text={a.text} chosen={exam ? [] : chosen} />
     {ex && <Sound from={ex.from} who="An example" when={ex.line} chosen={chosen} example />}
     {last && <Sound from={{ classId, file: last }} who="The one you sent" when={day(last.at)} chosen={chosen} />}
-    {last && checked && !teacher && <p className="sy-note">Your teacher will listen to it. Their feedback comes later, in “Record again”.</p>}
-    {!disabled && <Tries a={a} ex={!!ex} words={wordCount(a.text)} note={exam ? 'Try again if you need to. Then choose the one to send.' : 'Try as often as you like. Then choose the one to send.'} onSend={onSend} sentLine={exam ? 'Saved with your exam. You can send another one until you hand it in.' : waits ? 'Saved with this task. Your teacher gets it when you hand in the task.' : 'Your teacher will listen to it.'} />}
+    {last && checked && !teacher && <p className="sy-note">Your teacher will listen to your recording. You’ll see their feedback later, in “Record again”.</p>}
+    {!disabled && <Tries a={a} ex={!!ex} words={wordCount(a.text)} note={exam ? 'You can record again. Then choose one recording to send.' : 'Try as many times as you like. Then choose one recording to send.'} onSend={onSend} sentLine={exam ? 'Saved with your exam. You can send another one until you hand it in.' : waits ? 'Saved with this task. Your teacher gets it when you hand in the task.' : 'Your teacher will listen to it.'} />}
     {disabled && !last && !teacher && <p className="sy-note">You didn’t send a recording.</p>}
     {teacher && disabled && !last && <RecordStill />}
   </>;
 }
-const RecordStill = () => <div className="sy-rec"><button type="button" disabled aria-label="Record"><UiIcon name="mic" size={32} /></button><span><b>Record</b><small>Learners try as often as they like. Then they choose the one to send.</small></span></div>;
+const RecordStill = () => <div className="sy-rec"><button type="button" disabled aria-label="Record"><UiIcon name="mic" size={32} /></button><span><b>Record</b><small>Learners try as many times as they like. Then they choose one recording to send.</small></span></div>;
 
 /** Both tries and the example side by side, and another go whenever they like. Only what the teacher sends says how it went. */
 function Again({ a, space, chosen, classId, files, backs, can, sentAgain, teacher, onSend }: { a: SayAttrs; space: string; chosen: string[]; classId: string; files: SentTry[]; backs: SayBack[]; can: boolean; sentAgain: boolean; teacher?: boolean; onSend: (t: Take) => Promise<void> }) {
   const [going, setGoing] = useState(false), back = backs.at(-1), count = files.length, ex = exampleOf(a, space, '');
   useEffect(() => setGoing(false), [count]);
-  if (!count) return <p className="sy-note">{teacher ? 'Learners hear their recording beside the example here, and record again when they like. Your feedback shows here too.' : 'Send a recording first. Then you can listen, compare and record again.'}</p>;
+  if (!count) return <p className="sy-note">{teacher ? 'Learners hear their recording beside the example here, and can record again. Your feedback shows here too.' : 'Send a recording first. Then you can listen, compare and record again.'}</p>;
   const marked = back?.work.flatMap((w) => w.words) ?? [], of = files.find((f) => f.id === back?.file) ?? files.at(-1), newest = files.at(-1)!, first = files[0];
   const timesOf = (f?: SentTry) => backs.find((b) => b.file === f?.id)?.times;
   return <>
@@ -151,9 +151,9 @@ function Again({ a, space, chosen, classId, files, backs, can, sentAgain, teache
     <Sound from={{ classId, file: newest }} who={count > 1 ? 'Your new try' : 'You'} when={day(newest.at)} times={timesOf(newest)} chosen={chosen} mark={newest === of ? marked : []} />
     {ex && <Sound from={ex.from} who="An example" when={ex.line} chosen={chosen} example />}
     {back && <><BackWords back={back} /><BackWork a={a} back={back} /></>}
-    {back && sentAgain && <p className="sy-note">Your teacher will listen to your new try. This feedback is about the one before.</p>}
-    {!going && <footer className="sy-foot"><span>{back ? 'Checked by your teacher' : 'Your teacher’s feedback comes here later.'}</span>{can && <button type="button" className="btn primary" onClick={() => setGoing(true)}>Record again</button>}</footer>}
-    {going && can && <><Say text={a.text} chosen={chosen} /><Tries a={a} words={wordCount(a.text)} note="Try as often as you like. Then choose the one to send." onSend={onSend} sentLine="Your teacher will listen to it." /></>}
+    {back && sentAgain && <p className="sy-note">Your teacher will listen to your new recording. This feedback is about the last one.</p>}
+    {!going && <footer className="sy-foot"><span>{back ? 'Checked by your teacher' : 'Your teacher’s feedback will be here later.'}</span>{can && <button type="button" className="btn primary" onClick={() => setGoing(true)}>Record again</button>}</footer>}
+    {going && can && <><Say text={a.text} chosen={chosen} /><Tries a={a} words={wordCount(a.text)} note="Try as many times as you like. Then choose one recording to send." onSend={onSend} sentLine="Your teacher will listen to it." /></>}
   </>;
 }
 

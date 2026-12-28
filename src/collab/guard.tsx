@@ -111,7 +111,7 @@ export function OlderCopyBanner({ editor, aw }: { editor: Editor | null; aw: Awa
       <span>
         {older ? (
           <>
-            <b>This document is also open in an older version of ELT Suite</b>, in another tab or on another device. Reload that tab, or it may remove diagrams and other new elements.
+            <b>This document is also open in an older version of ELT Suite</b>, in another tab or on another device. Reload that tab, or it may remove diagrams and other new items.
           </>
         ) : (
           <>
@@ -121,7 +121,7 @@ export function OlderCopyBanner({ editor, aw }: { editor: Editor | null; aw: Awa
       </span>
       {removed.length > 0 && editor && (
         <button type="button" className="btn small-btn primary" onClick={() => putBack(editor)} disabled={older > 0} data-tip={older ? 'Reload or close the older tab first' : undefined}>
-          Put {removed.length === 1 ? 'it' : 'them'} back
+          Restore {removed.length === 1 ? 'the item' : 'the items'}
         </button>
       )}
     </div>

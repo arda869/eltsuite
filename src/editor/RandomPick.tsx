@@ -26,7 +26,7 @@ import { useTaskHasWay } from '../lib/followWay';
 // The name uses the card editor too (words and marks): the card shows them once it's drawn; the wheel
 // and the boxes draw its plain words.
 const PICK_COLUMNS = (mode: PickMode): GridColumn[] => [
-  { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown after it’s drawn', rich: 'words', get: (i) => i.title ?? '', doc: (i) => fieldDoc(i, 'title') },
+  { key: 'title', label: mode === 'wheel' ? 'Label on the wheel' : 'Card name', width: '1fr', placeholder: mode === 'wheel' ? 'Optional' : 'Optional, shown with the card', rich: 'words', get: (i) => i.title ?? '', doc: (i) => fieldDoc(i, 'title') },
   { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What learners read', rich: 'words', get: (i) => mainWords(i, true).text, doc: (i) => mainWords(i, true).doc },
 ];
 // The card's words go where its first words were; a picture or question it holds stays where it is.
@@ -93,13 +93,13 @@ export function RandomPickPanel({ editor, node, pos, update }: ElementProps) {
   const hasWay = useTaskHasWay();
   return (
     <div className="pick-panel">
-      <section className="el-sec" aria-label="How it’s played">
-        <h4 className="el-sec-title">How it’s played</h4>
+      <section className="el-sec" aria-label="Drawing cards">
+        <h4 className="el-sec-title">Drawing cards</h4>
         <PSeg label="Cards" value={node.attrs.repeat ? 'repeat' : 'once'} options={[['once', 'Each card once'], ['repeat', 'Cards can repeat']] as const} set={(v) => update({ repeat: v === 'repeat' })} />
         {/* In a lesson taught live, who plays and who can draw are under Teach live, with every task's Interaction. */}
         {!hasWay && <>
           <PSeg label="Who plays" value={play} options={[['own', INTERACTION_NAME.own], ['class', INTERACTION_NAME.class]] as const} set={(v) => update({ play: v })} />
-          <PHint>{play === 'class' ? 'One pile for the class. Every draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
+          <PHint>{play === 'class' ? 'One pile for the class. Every card you draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
           {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
         </>}
       </section>
@@ -172,7 +172,7 @@ function RandomPickView(props: NodeViewProps) {
         <button type="button" className="btn small-btn dashed" onClick={addCard}>
           Add a card
         </button>
-        <span className="hint">Cards can hold text, pictures and questions. Questions only count once their card is drawn.</span>
+        <span className="hint">Cards can have text, pictures and questions. Questions only count once their card is drawn.</span>
       </div>}
     </NodeViewWrapper>
   );
@@ -184,7 +184,7 @@ function PickCardView({ node, updateAttributes, deleteNode, editor, getPos }: No
   const only = parent?.type.name === 'randomPick' && parent.childCount <= 1;
   const mode = parent?.attrs.mode ?? 'cards';
   const activity = parent?.type.name === 'communicativeActivity';
-  const titleLabel = activity ? (parent?.attrs.kind === 'spot' ? 'Text with the picture (optional)' : 'Item text (optional with a picture)') : mode === 'wheel' ? 'Label on the wheel (optional)' : 'Card name (optional, shown after it’s drawn)';
+  const titleLabel = activity ? (parent?.attrs.kind === 'spot' ? 'Text with the picture (optional)' : 'Item text (optional with a picture)') : mode === 'wheel' ? 'Label on the wheel (optional)' : 'Card name (optional, shown with the card)';
   return (
     <NodeViewWrapper className="pick-card-node">
       <div className="pick-card-head" contentEditable={false}>

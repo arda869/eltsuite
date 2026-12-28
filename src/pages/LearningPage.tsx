@@ -75,7 +75,7 @@ export function LearningPage() {
       ) : (
         <div className="card">
           <h1>{at === 'retry' ? 'We couldn’t open your class' : at === 'gone' ? `You’re not in ${c?.name ?? 'this class'} any more` : 'This class isn’t on your page'}</h1>
-          <p>{at === 'retry' ? 'Check your connection and try again. Your work in the class is safe.' : at === 'gone' ? `The class has closed, or you were taken out of it. Ask ${teacher}. If you get a new class code and PIN, join again from Classes.` : 'To join a class as a learner, open Classes and choose “Join a class”.'}</p>
+          <p>{at === 'retry' ? 'Check your connection and try again. Your work in the class is safe.' : at === 'gone' ? `The class has closed, or you were taken out of the class. Ask ${teacher}. If you get a new class code and PIN, join again from Classes.` : 'To join a class as a learner, open Classes and choose “Join a class”.'}</p>
           {at === 'retry' && <button type="button" className="btn primary tall block" onClick={() => void start()}>Try again</button>}
           {at === 'gone' && c && <button type="button" className="btn tall block" onClick={() => void takeOffMyPage(c).then((off) => off && navigate('/classes'))}>Take off my page</button>}
           {back}

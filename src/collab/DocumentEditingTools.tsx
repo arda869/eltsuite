@@ -80,8 +80,8 @@ const CODES: { code: string; label: string; where: 'both' | 'find' | 'replace' |
   { code: '^?', label: 'Any character', where: 'find' }, { code: '^#', label: 'Any digit', where: 'find' }, { code: '^$', label: 'Any letter', where: 'find' }, { code: '^w', label: 'White space', where: 'find' },
   { code: '^&', label: 'What was found', where: 'replace' }, { code: '^^', label: 'Caret ^', where: 'both' },
   { code: '?', label: 'Any one character', where: 'wild' }, { code: '*', label: 'Any characters', where: 'wild' }, { code: '[abc]', label: 'One of these', where: 'wild' }, { code: '[a-z]', label: 'One in this range', where: 'wild' },
-  { code: '[!abc]', label: 'Any but these', where: 'wild' }, { code: '<', label: 'Start of a word', where: 'wild' }, { code: '>', label: 'End of a word', where: 'wild' }, { code: '{2,3}', label: 'Two or three of the one before', where: 'wild' },
-  { code: '@', label: 'One or more of the one before', where: 'wild' }, { code: '( )', label: 'A group', where: 'wild' }, { code: '\\1', label: 'Group 1 again (Replace with)', where: 'wild' },
+  { code: '[!abc]', label: 'Any but these', where: 'wild' }, { code: '<', label: 'Start of a word', where: 'wild' }, { code: '>', label: 'End of a word', where: 'wild' }, { code: '{2,3}', label: 'Two or three of the previous character', where: 'wild' },
+  { code: '@', label: 'One or more of the previous character', where: 'wild' }, { code: '( )', label: 'A group', where: 'wild' }, { code: '\\1', label: 'Group 1 again (Replace with)', where: 'wild' },
 ];
 
 function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { editor: Editor; canReplace: boolean; onClose: () => void; defaultFont: string; start: 'find' | 'replace' }) {
@@ -143,7 +143,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     [...selected].reverse().forEach((m) => replaceRange(tr as never, editor.schema as never, m.from, m.to, replacementFor(replacement, m, wildcards)));
     editor.view.dispatch(tr);
     undoManager?.stopCapturing();
-    setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced.${all && selected.length > 1 ? ' Undo puts them all back.' : ''}`);
+    setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced.${all && selected.length > 1 ? ' You can undo this.' : ''}`);
   };
   const replaceFont = () => {
     if (!canReplace || !editor.isEditable || !newFont || !matches.length) return;
@@ -173,7 +173,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
   const formatOn = hasFilter(filter);
   // The window keeps its size: a part that opens comes up into it, and the rest scrolls.
   const showPart = (e: { currentTarget: HTMLDetailsElement }) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'start' }); };
-  const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Type what you’re looking for';
+  const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Type the words to find';
   // One small switch in the find row: a real checkbox under a 30 px tile, named by its label.
   const toggle = (label: string, mark: ReactNode, on: boolean, set: (v: boolean) => void, off = false) => <label className="document-find-toggle" data-tip={label}>
     <input type="checkbox" aria-label={label} checked={on} disabled={off} onChange={(e) => { set(e.target.checked); reset(); }} />
@@ -201,7 +201,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     <div className="document-find-navigation">
       <span role={error ? 'alert' : 'status'} className={error ? 'document-find-error' : undefined}>{status}</span>
       {!canReplace && <span className="document-find-preview">Switch to Editing to replace text.</span>}
-      {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo it in one step.</span>}
+      {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo this.</span>}
     </div>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
     <div className="document-find-format" role="group" aria-label="Only text that is">
@@ -212,14 +212,14 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     <button type="button" disabled={!canReplace || !newFont || !matches.length} onClick={replaceFont}>Change font for all matches</button>
     </details>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Special characters and wildcards</summary>
-      <p className="document-find-note">Choose one to put it where the cursor was, in Find or in Replace with.{wildcards ? '' : ' Turn on Use wildcards for the second list.'}</p>
+      <p className="document-find-note">Choose a character to add it at your cursor, in Find or in Replace with.{wildcards ? '' : ' Turn on Use wildcards to see the second list.'}</p>
       <div className="document-find-codes" role="group" aria-label="Special characters">
         {CODES.filter((c) => c.where !== 'wild').map((c) => <button key={c.code} type="button" onClick={() => putCode(c.code)}><code>{c.code}</code><span>{c.label}</span></button>)}
       </div>
       {wildcards && <div className="document-find-codes" role="group" aria-label="Wildcards">
         {CODES.filter((c) => c.where === 'wild').map((c) => <button key={c.code} type="button" onClick={() => putCode(c.code)}><code>{c.code}</code><span>{c.label}</span></button>)}
       </div>}
-      {wildcards && <p className="document-find-note">A backslash finds the next character as it is: \? finds a question mark.</p>}
+      {wildcards && <p className="document-find-note">Put a backslash before a character to find that character: \? finds a question mark.</p>}
     </details>
     {message && <p role="status">{message}</p>}
   </section>;

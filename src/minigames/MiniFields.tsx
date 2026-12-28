@@ -43,7 +43,7 @@ function SampleNote({ game, onChange }: Fields) {
   const clear = () => { const was = game; onChange(cleared(game)); showUndo('Cleared the samples.', () => onChange({ ...now.current, items: was.items, sample: was.sample })); };
   return (
     <div className="mini-sample">
-      <p>{all ? 'These are samples, so you can try the game. Type over them, or clear them and start your own list.' : left === 1 ? 'One of these is still a sample.' : `${left} of these are still samples.`}</p>
+      <p>{all ? 'These words are samples, so you can try the game. Type over them, or clear them and start your own list.' : left === 1 ? 'One item is still a sample.' : `${left} items are still samples.`}</p>
       <span><button type="button" className="btn small-btn" onClick={clear}>Clear the samples</button><button type="button" className="btn small-btn" onClick={() => onChange(theirs(game))}>Keep them</button></span>
     </div>
   );
@@ -136,9 +136,9 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
     <div className="mini-words" data-rows="" onKeyDownCapture={once.onKeyDownCapture}>
       <ReadySets game={game} onChange={onChange} />
       <p className="hint">{one ? 'Type the things, one on each line. You can also paste a list.'
-        : odd ? 'Type three to five things with commas between them. Then choose the odd one, and give a reason. You can also paste two columns from a spreadsheet.'
-          : prompts ? 'Type a prompt, then its answer. Two right answers: went / had gone. Choices, the right one first: went | goed | gone. No answer: learners say it. You can also paste two columns from a spreadsheet.'
-            : track ? 'Type the right answer, then its question or clue. Add wrong answers after it: went | goed | gone. Without them, answers from your other lines are used. You can also paste two columns from a spreadsheet.'
+        : odd ? 'Type three to five things with commas between them. Then choose the odd one out and give a reason. You can also paste two columns from a spreadsheet.'
+          : prompts ? 'Type a prompt, then its answer. For two right answers, write: went / had gone. For choices, write the right one first: went | goed | gone. If you leave the answer empty, learners say it. You can also paste two columns from a spreadsheet.'
+            : track ? 'Type the right answer, then its question or clue. Add wrong answers after it: went | goed | gone. If you leave them out, the game uses answers from your other lines. You can also paste two columns from a spreadsheet.'
             : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : clue === 'Similar words' ? 'words that sound like it, with commas between them' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
       <ol ref={list}>
         {items.map((x, i) => (
@@ -156,14 +156,14 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
       </ol>
       <MiniSentenceNotes game={game} />
       <button type="button" className="btn small-btn" data-row-add="" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add {/^[aeiou]/.test(low) ? 'an' : 'a'} {low}</button>
-      {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
+      {items.length >= MOST_WORDS && <p className="hint">A game can have {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
       {leftOut(game) && <p className="hint mini-left">{leftOut(game)}</p>}
     </div>
   );
 }
 
 const TIMES: [number, string][] = [[0, 'No time limit'], [60, '1 minute'], [120, '2 minutes'], [180, '3 minutes'], [300, '5 minutes'], [600, '10 minutes']];
-const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']];
+const LIVES: [number, string][] = [[0, 'Unlimited tries'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']];
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {

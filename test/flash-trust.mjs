@@ -228,8 +228,8 @@ const cases = {
     const dlg = s.p.getByRole('dialog', { name: 'Check answers with more than one part' });
     await dlg.waitFor();
     // The first guess: a slash lists other ways to say it; “or” is part of one phrase.
-    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “big / large”' }).getByRole('radio', { name: 'Any part is right' }).getAttribute('aria-checked'), 'true');
-    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “now or never”' }).getByRole('radio', { name: 'Only the whole answer' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'Accepted answers for “big / large”' }).getByRole('radio', { name: 'Any part is right' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'Accepted answers for “now or never”' }).getByRole('radio', { name: 'Only the whole answer' }).getAttribute('aria-checked'), 'true');
     await dlg.getByRole('button', { name: 'Use these answers', exact: true }).click();
     await notice.waitFor({ state: 'detached' });
     const fs = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs') || '{}'), id);
@@ -389,7 +389,7 @@ const cases = {
       await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
       assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'the card rated Again came back');
       await s.p.locator('.st-rate-b.good').click();
-      await s.p.getByText('That’s today’s review done').waitFor();
+      await s.p.getByText('You’ve finished today’s review').waitFor();
       assert.equal(await s.p.getByRole('button', { name: /new card/ }).count(), 0, 'no starred card is new, so no new cards are offered');
       await s.p.getByRole('button', { name: 'All ways to study' }).click();
       // Again then Good starts the card over in the first box, so it comes back tomorrow.
@@ -426,7 +426,7 @@ const cases = {
     assert.deepEqual(await tiles(own), ['Flashcards', 'Review']);
     await mia.locator('.st-mode:has(strong:text-is("Review"))').click();
     await mia.getByText('Nothing to review now').waitFor();
-    await mia.getByText('Cards come back here when they’re due.').waitFor();
+    await mia.getByText('Cards are here when it’s time to review them.').waitFor();
     await mia.getByRole('button', { name: 'Start 3 new cards', exact: true }).click();
     await mia.getByRole('button', { name: 'Show the answer', exact: true }).waitFor();
     await mia.close();

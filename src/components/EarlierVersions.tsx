@@ -26,7 +26,7 @@ function One({ of, v, codes, classId, files, mark, form }: { of: string; v: Show
       {open && <div className="ver-old-body">
         {form ? form(v) : files && v.response ? <UploadBox classId={classId} a={{ ...files, note: '' }} value={v.response as unknown as UploadAnswer} disabled />
           : (before || v.notes.length > 0) && <><AnswerMarkup of={of} text={before} anns={v.notes} codes={codes} />{before !== text && text && <><span className="mk-k">Corrected</span><div className="am-text after">{text}</div></>}{v.notes.some((n) => n.kind === 'code') && <CodeKey codes={codes} />}</>}
-        {v.response === null && <p className="hint">The words of this version weren’t kept.</p>}
+        {v.response === null && <p className="hint">The text of this version wasn’t saved.</p>}
         {v.mark && mark(v.mark)}
       </div>}
     </section>

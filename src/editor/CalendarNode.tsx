@@ -147,7 +147,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
           <label>Every<NSelect value={String(a.step)} onChange={e => set({ step: Number(e.target.value) })}><option value="60">Hour</option><option value="30">Half hour</option></NSelect></label>
         </>}
         {a.mode === 'create' && <label className="check-row"><input type="checkbox" checked={a.shared} onChange={e => set({ shared: e.target.checked })} /> Shared group calendar</label>}
-        {a.mode === 'create' && <label className="check-row"><input type="checkbox" checked={a.review} onChange={e => set({ review: e.target.checked })} /> Open-ended: review, don’t mark</label>}
+        {a.mode === 'create' && <label className="check-row"><input type="checkbox" checked={a.review} onChange={e => set({ review: e.target.checked })} /> No right answer: you read the answers yourself</label>}
       </div>
       {a.mode === 'create' && !a.review && (
         <span className="seg small-seg cal-tabs" role="tablist">
@@ -158,7 +158,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
       {pair ? <PairSetup a={a} onChange={free => set({ pair: { free } })} /> : <>
       <Grid a={a} renderCell={cell} className="cal-editing" />
       {hidden.length > 0 && tab === 'setup' && <div className="cal-hidden" role="status">
-        <span className="hint">{hidden.length === 1 ? 'This isn’t on the calendar now, so learners don’t see it. Choose it to move or delete it.' : 'These aren’t on the calendar now, so learners don’t see them. Choose one to move or delete it.'}</span>
+        <span className="hint">{hidden.length === 1 ? 'This event isn’t on the calendar, so learners don’t see it. Choose the event to move or delete it.' : 'These events aren’t on the calendar, so learners don’t see them. Choose an event to move or delete it.'}</span>
         {hidden.map(s => <button key={s.id} type="button" className={'cal-ev cal-edit-ev' + (s.blank ? ' blank' : '') + (sel === s.id ? ' on' : '')} onClick={() => setSel(s.id)}>{(s.blank ? s.answers?.find(x => x.trim()) || 'Blank' : s.text || 'Event')}<small>{slotLabel(a, s.day, s.time)}</small></button>)}
       </div>}
       {slot && tab === 'setup' ? (
@@ -183,7 +183,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
           {a.expect.length ? a.expect.map((ex, n) => (
             <div key={ex.id} className="cal-expect">
               <b>{n + 1}</b>
-              <span>{ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}{!ex.at.some(at => onCalendar(a, at, true)) && <small className="hint"> Not on the calendar now, so it isn’t marked.</small>}</span>
+              <span>{ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}{!ex.at.some(at => onCalendar(a, at, true)) && <small className="hint"> Not on the calendar, so not marked.</small>}</span>
               <Several value={ex.answers} placeholder="What it says (optional), for example: Rehearsal" label="Accepted event names" split={COMMAS} set={answers => set({ expect: a.expect.map(x => x.id === ex.id ? { ...x, answers } : x) })} onKeyDown={stop} />
               <button type="button" className="btn link small" aria-pressed={orAt === ex.id} onClick={() => setOrAt(orAt === ex.id ? null : ex.id)}>Or another time</button>
               <button type="button" className="btn link small" onClick={() => set({ expect: a.expect.filter(x => x.id !== ex.id) })}>Delete</button>
@@ -192,7 +192,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
           <span className="hint" role="status">{orAt ? 'Now click + at the other time. Learners can agree on either one.' : 'Click + at each time learners should agree on. To accept one of two times, press “Or another time”, then + at the other one.'}</span>
         </div>
       ) : (
-        <span className="hint cal-hint">{a.mode === 'read' ? 'Click + to add an event. Learners see the calendar as it is.' : a.mode === 'slots' ? 'Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.' : 'Click + to add a locked example. Learners add their own events at any time.'}</span>
+        <span className="hint cal-hint">{a.mode === 'read' ? 'Click + to add an event. Learners can see the calendar but not change it.' : a.mode === 'slots' ? 'Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.' : 'Click + to add a locked example. Learners add their own events at any time.'}</span>
       )}
       </>}
     </NodeViewWrapper>
@@ -204,9 +204,9 @@ function PairSetup({ a, onChange }: { a: CalAttrs; onChange: (free: { A: string[
   const free = pairFree(a), issues = pairIssues(a, free), shared = pairShared(free);
   return (
     <>
-      <span className="hint cal-hint">Click a time to make it free or busy for each learner. Leave exactly one time when both are free. Each learner sees only their own week, and the pair is done when both confirm the same time.</span>
+      <span className="hint cal-hint">Click a time to make it free or busy for each learner. Leave exactly one time when both are free. Each learner sees only their own week. They’ve finished when both confirm the same time.</span>
       <PairWeeks a={a} onChange={onChange} />
-      <p className={'cal-pair-check' + (issues.length ? ' issue' : '')} role="status">{issues.length ? issues[0] : `Both learners are free on ${pairSlotLabel(a, shared[0])}. That’s the time they should agree.`}</p>
+      <p className={'cal-pair-check' + (issues.length ? ' issue' : '')} role="status">{issues.length ? issues[0] : `Both learners are free on ${pairSlotLabel(a, shared[0])}. This time is the answer.`}</p>
     </>
   );
 }

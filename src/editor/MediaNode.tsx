@@ -89,7 +89,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           <button type="button" onClick={() => setDialog('video')} disabled={!space}><UiIcon name="video" size={16} />A video</button>
         </span>
       </span>
-      {!space && <span className="hint">Sounds and videos can be added inside a class.</span>}
+      {!space && <span className="hint">You can add sounds and videos inside a class.</span>}
     </div>
   );
   return (
@@ -141,7 +141,7 @@ function MediaPanel({ node, update }: ElementProps) {
             </NSelect>
           </label>
           <label className="el-field">
-            <span className="el-label">Learners can play it</span>
+            <span className="el-label">Number of plays</span>
             <NSelect value={a.plays} onChange={(e) => update({ plays: Number(e.target.value) })}>
               <option value={0}>As often as they like</option>
               <option value={1}>Once</option>
@@ -151,7 +151,7 @@ function MediaPanel({ node, update }: ElementProps) {
           </label>
         </>
       }
-      more={<PCheck on={!!a.notes} set={(on) => update({ notes: on })}>Comments at moments in it for feedback</PCheck>}
+      more={<PCheck on={!!a.notes} set={(on) => update({ notes: on })}>Allow comments at a moment in the sound or video, for feedback</PCheck>}
     />
   );
 }
@@ -161,7 +161,7 @@ function mediaChoices({ node, pos, space, editor }: ElementProps): BarChoice[] {
   if (!a.media) return [];
   return [
     // Play: the player's own button, so it plays and stops as it does for learners.
-    { type: 'button', label: 'Play', quick: true, tip: 'Play it here, or stop it', run: () => {
+    { type: 'button', label: 'Play', quick: true, tip: 'Play or stop', run: () => {
       const dom = editor.view.nodeDOM(pos) as HTMLElement | null;
       const button = dom?.querySelector<HTMLElement>('button[aria-label^="Play"], button[aria-label^="Pause"], button[aria-label^="Stop"]');
       const media = dom?.querySelector<HTMLMediaElement>('audio, video');

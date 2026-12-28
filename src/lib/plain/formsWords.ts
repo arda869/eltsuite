@@ -54,6 +54,6 @@ export const wordForms: Form[] = [
   // Anything with no words of its own to write: a link to another task, a drawing, something from an older lesson.
   {
     n: 'element', type: 'element', inline: true, base: () => ({ type: 'paragraph' }), eg: '{element: Class game}', main: { n: 'name', p: '__name', t: 'text' },
-    read: (it, node, r) => { delete node.attrs!.__name; if (it.kept) return; r.note(it.line, 'This element isn’t in this lesson, so it stayed as text. Copy it from its own lesson, or add it again.'); return {}; },
+    read: (it, node, r) => { delete node.attrs!.__name; if (it.kept) return; r.note(it.line, 'This item isn’t in this lesson, so it stays as text. Copy it from its own lesson, or add it again.'); return {}; },
   },
 ];

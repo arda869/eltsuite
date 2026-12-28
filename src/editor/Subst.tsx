@@ -65,7 +65,7 @@ function SubstView(p: NodeViewProps) {
           <textarea
             ref={inputRef}
             className="subs-in"
-            aria-label="The words that can go here, one on each line"
+            aria-label="Possible words, one on each line"
             rows={rows}
             value={text}
             placeholder={'Lisbon\nIstanbul\nHong Kong'}
@@ -89,7 +89,7 @@ function SubstPanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PField label="The words" area rows={4} value={((node.attrs.options ?? []) as string[]).join('\n')} placeholder={'Lisbon\nIstanbul\nHong Kong'} aria="The words that can go here, one on each line" set={(v) => update({ options: v.split('\n').map((x) => x.trim()).filter(Boolean) })} />
+          <PField label="The words" area rows={4} value={((node.attrs.options ?? []) as string[]).join('\n')} placeholder={'Lisbon\nIstanbul\nHong Kong'} aria="Possible words, one on each line" set={(v) => update({ options: v.split('\n').map((x) => x.trim()).filter(Boolean) })} />
           <PHint>One on each line.</PHint>
         </>
       }

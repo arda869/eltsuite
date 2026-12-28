@@ -31,14 +31,14 @@ export function StartScreen({ recording, busy, seconds, peaks, reading, cue, err
           <>
             <strong>{busy ? 'One moment…' : reading.length ? 'Press record, then read aloud' : 'Press record and start talking'}</strong>
             {error ? <span className="rs-err" role="alert">{error}</span> : reading.length > 0
-              ? <span className="rs-note">{reading.length === 1 ? 'Your line shows' : `Your ${reading.length} lines show`} large while you record. <button type="button" className="sx-link" onClick={onDropRead}>Don’t use a script</button></span>
+              ? <span className="rs-note">{reading.length === 1 ? 'You’ll see your line' : `You’ll see your ${reading.length} lines`} in large text while you record. <button type="button" className="sx-link" onClick={onDropRead}>Don’t use a script</button></span>
               : <button type="button" className="rs-mic" onClick={onMic}><UiIcon name="mic" size={16} />{mic}</button>}
           </>
         )}
       </div>
       {recording && reading.length > 0 && <Prompter lines={reading} now={Math.max(0, cue - 1)} note={cue >= reading.length ? 'Last line. Press the red button to stop.' : cue ? 'Space for the next line' : 'Press Space as you start the first line'} />}
       {!recording && (
-        <ul className="rs-ways" aria-label="Other ways to start">
+        <ul className="rs-ways" aria-label="More options">
           {ways.map((w) => (
             <li key={w.label}><button type="button" onClick={w.onClick}><span className="rs-art">{w.art}</span>{w.label}</button></li>
           ))}

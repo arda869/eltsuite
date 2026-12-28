@@ -6,8 +6,8 @@ export const GROUP_DATA: AddGroupData[] = [
  {
   "id": "questions",
   "name": "Questions",
-  "rail": "The app checks the answers",
-  "line": "Learners answer. The app checks.",
+  "rail": "Questions that are checked automatically",
+  "line": "Learners answer, and their answers are checked straight away.",
   "see": "To label a diagram instead, see Pictures and diagrams.",
   "seeGroup": "pictures",
   "icon": "check",
@@ -17,7 +17,7 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "texts",
   "name": "Texts, sound and video",
   "rail": "Listen, watch and follow",
-  "line": "Things for learners to listen to, watch and follow.",
+  "line": "Texts, sounds and videos for learners.",
   "see": "Questions about a text or a recording are in Questions.",
   "seeGroup": "questions",
   "icon": "script",
@@ -36,7 +36,7 @@ export const GROUP_DATA: AddGroupData[] = [
  {
   "id": "speaking",
   "name": "Speaking and writing",
-  "rail": "Answers you hear or read",
+  "rail": "Answers you check yourself",
   "line": "Open answers. You listen, read or mark.",
   "see": "Pair and group activities are in Communicative activities.",
   "seeGroup": "communicative",
@@ -47,7 +47,7 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "communicative",
   "name": "Communicative activities",
   "rail": "Pairs, groups, the whole class",
-  "line": "Pairs, groups and the whole class talk and find out.",
+  "line": "Speaking activities for pairs, groups and the whole class.",
   "see": "Games such as Taboo and Bingo are in Games and puzzles.",
   "seeGroup": "games",
   "icon": "groups",
@@ -67,8 +67,8 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "minigames",
   "name": "Minigames",
   "rail": "Quick games on screen",
-  "line": "Short games learners play on screen, from your words.",
-  "see": "Games to play and talk through are in Games and puzzles.",
+  "line": "Short games learners play on screen, with your own words.",
+  "see": "Looking for games with speaking? They’re in Games and puzzles.",
   "seeGroup": "games",
   "icon": "minigames",
   "only": ""
@@ -87,7 +87,7 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "pictures",
   "name": "Pictures and diagrams",
   "rail": "Also charts, maps, calendars",
-  "line": "Things to look at, label and talk about.",
+  "line": "Pictures and diagrams to look at, label and discuss.",
   "see": "Sound and video are in Texts, sound and video.",
   "seeGroup": "texts",
   "icon": "picture",
@@ -97,7 +97,7 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "boxes",
   "name": "Boxes and layout",
   "rail": "Headings, tables, boxes",
-  "line": "Rules, tips, tables and the shape of the page.",
+  "line": "Rules, tips, tables and page layout.",
   "see": "A box of words for the task is Word box, in Words and pronunciation.",
   "seeGroup": "words",
   "icon": "table",
@@ -107,7 +107,7 @@ export const GROUP_DATA: AddGroupData[] = [
   "id": "teacher",
   "name": "Teacher development",
   "rail": "For training courses",
-  "line": "Plans, analysis and reflection, for training courses and for you.",
+  "line": "Plans, analysis and reflection, for training courses and for your own development.",
   "see": "",
   "seeGroup": "",
   "icon": "classes",
@@ -123,7 +123,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners fill the gaps, by typing or from a word bank.",
   "who": "",
   "paper": "",
-  "onPaper": "Gaps print as lines, the word bank as pills.",
+  "onPaper": "Gaps print as lines, and the word bank prints as boxes.",
   "words": [
    "blank",
    "cloze",
@@ -156,8 +156,8 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "bank",
-    "name": "The word bank itself",
-    "line": "Comes with the first word-bank gap. Searching “word bank” jumps to the one in the task.",
+    "name": "Only the word bank",
+    "line": "The word bank is added with your first word-bank gap.",
     "partOf": "drop"
    },
    {
@@ -318,7 +318,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "odd-one-out",
   "group": "questions",
   "name": "Odd one out",
-  "line": "Learners pick the word that doesn’t belong and can say why.",
+  "line": "Learners choose the odd one out and say why.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -332,7 +332,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-odd",
     "name": "Odd one out",
-    "line": "Learners pick the word that doesn’t belong and can say why."
+    "line": "Learners choose the odd one out and say why."
    }
   ]
  },
@@ -386,7 +386,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "highlight",
   "group": "questions",
   "name": "Highlight",
-  "line": "Learners highlight the words you ask for in a text.",
+  "line": "Learners highlight words in a text.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -402,7 +402,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-highlight",
     "name": "Highlight",
-    "line": "Learners highlight the words you ask for in a text."
+    "line": "Learners highlight words in a text."
    }
   ]
  },
@@ -564,12 +564,12 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "info",
     "name": "With your own label",
-    "line": "A box with a label and a symbol you choose."
+    "line": "A box with your own label and symbol."
    },
    {
     "key": "b-useful",
     "name": "Useful language",
-    "line": "Phrases grouped by what they do.",
+    "line": "Phrases grouped by function.",
     "startAs": "info"
    },
    {
@@ -593,7 +593,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "b-aims",
     "name": "Lesson aims",
-    "line": "Learners see what they will do in this lesson.",
+    "line": "Learners see what they’ll do in this lesson.",
     "startAs": "info"
    },
    {
@@ -868,7 +868,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "dialogue",
   "group": "texts",
   "name": "Dialogue",
-  "line": "Learners read or practise a conversation. Gaps work in it.",
+  "line": "Learners read or practise a conversation. It can have gaps.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -935,7 +935,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "dictation",
   "group": "texts",
   "name": "Dictation",
-  "line": "Learners listen and type what they hear. The app marks it.",
+  "line": "Learners type what they hear. Answers are marked for you.",
   "who": "",
   "paper": "",
   "onPaper": "A line saying you read the sentence, and lines to write on.",
@@ -949,7 +949,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-dictation",
     "name": "Dictation",
-    "line": "Learners listen and type what they hear. The app marks it."
+    "line": "Learners type what they hear. Answers are marked for you."
    }
   ]
  },
@@ -1058,7 +1058,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "b-discuss",
     "name": "Discussion questions",
-    "line": "Questions for pairs or groups to talk about."
+    "line": "Discussion questions for pairs or groups."
    }
   ]
  },
@@ -1145,7 +1145,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners draw and write on a shared board, live.",
   "who": "",
   "paper": "Paper: a note",
-  "onPaper": "A box to draw in.",
+  "onPaper": "A box for a drawing.",
   "words": [
    "board",
    "whiteboard",
@@ -1249,7 +1249,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "survey-scored",
     "name": "Scored questionnaire",
-    "line": "Answers carry points and give each learner a result."
+    "line": "Answers have points and each learner gets a result."
    }
   ]
  },
@@ -1273,12 +1273,12 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "reflect",
     "name": "Self-reflection",
-    "line": "Learners rate how they did with stars, faces or a scale."
+    "line": "Learners rate their own work with stars, faces or a scale."
    },
    {
     "key": "b-cando",
     "name": "Can-do checklist",
-    "line": "Learners tick what they can do now. Answers come to you."
+    "line": "Learners tick what they can do now, and you see their answers."
    },
    {
     "key": "peer",
@@ -1345,7 +1345,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "role-cards",
   "group": "communicative",
   "name": "Cue cards",
-  "line": "A card to talk about: a role, facts or a goal.",
+  "line": "A speaking card with a role, facts or a goal.",
   "who": "In groups",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1369,19 +1369,19 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-cue",
     "name": "Cue cards",
-    "line": "One card, the same for everyone. Add a version and each learner in a group gets a different card."
+    "line": "One card, the same for everyone. If you add a version, each learner in a group gets a different one."
    },
    {
     "key": "activity-cue-pair",
     "name": "Information gap",
-    "line": "Two cards: Learner A and Learner B each have facts the other needs.",
+    "line": "Two cards. Learner A and Learner B each have facts the other needs.",
     "startAs": "activity-cue",
     "words": ["information gap", "info gap", "pair work", "different information", "learner A and learner B", "A and B cards"]
    },
    {
     "key": "activity-compareAccounts",
     "name": "Compare two accounts",
-    "line": "Pairs agree a story, then are asked about it apart."
+    "line": "Pairs agree on a story, then answer questions about it separately."
    }
   ]
  },
@@ -1443,7 +1443,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "order-and-rank",
   "group": "communicative",
   "name": "Order and rank",
-  "line": "Learners agree a ranking, or put a story in order.",
+  "line": "Learners agree on a ranking, or put a story in order.",
   "who": "In groups",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1464,7 +1464,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-ranking",
     "name": "Rank by opinion",
-    "line": "A group agrees an order, as a list or a Diamond 9."
+    "line": "A group agrees on an order, as a list or a Diamond 9."
    },
    {
     "key": "activity-strips",
@@ -1477,7 +1477,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "spot-the-difference",
   "group": "communicative",
   "name": "Spot the difference",
-  "line": "Partners describe their pictures to find what is different.",
+  "line": "Partners describe their pictures to find the differences.",
   "who": "In groups",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1494,7 +1494,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-spot",
     "name": "Spot the difference",
-    "line": "Partners describe their pictures to find what is different."
+    "line": "Partners describe their pictures to find the differences."
    }
   ]
  },
@@ -1554,7 +1554,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "find-your-partner",
   "group": "communicative",
   "name": "Find your partner",
-  "line": "Everyone gets a card and finds the classmate it fits.",
+  "line": "Everyone gets a card and finds the matching classmate.",
   "who": "Whole class",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1570,7 +1570,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-findPartner",
     "name": "Find your partner",
-    "line": "Everyone gets a card and finds the classmate it fits."
+    "line": "Everyone gets a card and finds the matching classmate."
    }
   ]
  },
@@ -1673,7 +1673,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-dominoes",
     "name": "Dominoes",
-    "line": "Each tile matches the next tile’s half."
+    "line": "Each tile matches half of the next one."
    },
    {
     "key": "activity-tiles",
@@ -1883,7 +1883,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "logic-grid",
   "group": "communicative",
   "name": "Logic grid",
-  "line": "Learners use clues to work out which things go together.",
+  "line": "Learners use clues to work out which things belong together.",
   "who": "On their own",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1899,7 +1899,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-logicGrid",
     "name": "Logic grid",
-    "line": "Learners use clues to work out which things go together."
+    "line": "Learners use clues to work out which things belong together."
    }
   ]
  },
@@ -1907,7 +1907,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "crossword",
   "group": "games",
   "name": "Crossword",
-  "line": "Learners solve a crossword made from your words and clues.",
+  "line": "Learners do a crossword with your words and clues.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1922,7 +1922,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "pq-crossword",
     "name": "Crossword",
-    "line": "Learners solve a crossword made from your words and clues."
+    "line": "Learners do a crossword with your words and clues."
    },
    {
     "key": "activity-pairedCrossword",
@@ -2089,7 +2089,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "flash-learn",
     "name": "Learn",
-    "line": "Choice first, then writing. Hard cards come back sooner.",
+    "line": "Learners choose first, then write. Hard cards come up again sooner.",
     "startAs": "flashdeck"
    },
    {
@@ -2119,7 +2119,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "",
     "name": "Review",
-    "line": "Learners go back over the cards they found hard.",
+    "line": "Learners practise the cards they found hard.",
     "coming": "SOW-003 3.03"
    },
    {
@@ -2465,7 +2465,7 @@ export const CARD_DATA: AddCardData[] = [
   "kinds": [
    {
     "key": "calendar",
-    "name": "To read and talk about",
+    "name": "For reading and discussion",
     "line": "Events for learners to read and compare."
    },
    {
@@ -2480,7 +2480,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "calendar-pair",
     "name": "Find a time together",
-    "line": "Two learners each see their own week and agree a time.",
+    "line": "Two learners each see their own week and agree on a time.",
     "words": [
      "find a time",
      "free time",
@@ -2592,7 +2592,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "dg-quad",
     "name": "Four squares",
-    "line": "Two lines across each other, with a box in each square."
+    "line": "Two lines that cross, with a box in each square."
    }
   ]
  },
@@ -2631,7 +2631,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "dg-cycle",
     "name": "Cycle",
-    "line": "Steps that come round again."
+    "line": "Steps in a circle."
    }
   ]
  },
@@ -2683,7 +2683,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "clock-show",
     "name": "Show a time",
-    "line": "A clock face showing a time, to read and talk about."
+    "line": "A clock face showing a time, to read and discuss."
    },
    {
     "key": "clock",
@@ -2723,7 +2723,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "substitution-slot",
   "group": "boxes",
   "name": "Substitution slot",
-  "line": "Learners see which words can fill one place in a sentence.",
+  "line": "Learners see which words fit the same place in a sentence.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -2738,7 +2738,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "subst",
     "name": "Substitution slot",
-    "line": "Learners see which words can fill one place in a sentence."
+    "line": "Learners see which words fit the same place in a sentence."
    }
   ]
  },
@@ -2868,7 +2868,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "sub-task-a-b-c",
   "group": "boxes",
   "name": "Sub-task (a, b, c)",
-  "line": "Learners do the task in parts and open each in turn.",
+  "line": "Learners do the task in parts and open each part in turn.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -2883,7 +2883,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "subtask",
     "name": "Sub-task (a, b, c)",
-    "line": "Learners do the task in parts and open each in turn."
+    "line": "Learners do the task in parts and open each part in turn."
    }
   ]
  },
@@ -2891,7 +2891,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "breaks",
   "group": "boxes",
   "name": "Breaks",
-  "line": "What comes next starts a new column or a new page.",
+  "line": "Start the next item in a new column or on a new page.",
   "who": "",
   "paper": "",
   "onPaper": "Next column: as on screen. Page break: a new page.",
@@ -2910,12 +2910,12 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "column",
     "name": "Next column",
-    "line": "What comes next starts the second column."
+    "line": "The next item starts the second column."
    },
    {
     "key": "pagebreak",
     "name": "Page break",
-    "line": "On paper, what comes next starts a new page.",
+    "line": "On paper, the next item starts a new page.",
     "paper": "Paper only"
    }
   ]
@@ -2947,7 +2947,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "lesson-plan",
   "group": "teacher",
   "name": "Lesson plan",
-  "line": "To write or study. A lesson’s own plan is in its View menu.",
+  "line": "To write or study. A lesson’s own plan is in the View menu.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -2973,7 +2973,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "block-plan",
     "name": "Plain outline",
-    "line": "Headings to write under."
+    "line": "Headings with space for notes."
    }
   ]
  },
@@ -3033,7 +3033,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "microteaching-rehearsal",
   "group": "teacher",
   "name": "Microteaching rehearsal",
-  "line": "Trainees plan a teaching move, rehearse it and try again.",
+  "line": "Trainees plan a technique, rehearse it and try again.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3047,7 +3047,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "tt-rehearsal",
     "name": "Microteaching rehearsal",
-    "line": "Trainees plan a teaching move, rehearse it and try again."
+    "line": "Trainees plan a technique, rehearse it and try again."
    }
   ]
  },
@@ -3079,7 +3079,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "observation-form",
   "group": "teacher",
   "name": "Observation form",
-  "line": "Criteria and evidence for a lesson you watch.",
+  "line": "Criteria and evidence for observing a lesson.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3097,7 +3097,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "tt-observe",
     "name": "Observation form",
-    "line": "Criteria and evidence for a lesson you watch."
+    "line": "Criteria and evidence for observing a lesson."
    }
   ]
  },
@@ -3105,7 +3105,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "reflective-inquiry",
   "group": "teacher",
   "name": "Reflective inquiry",
-  "line": "Trainees study one classroom question and plan what next.",
+  "line": "Trainees study one class question and plan the next step.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3121,7 +3121,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "tt-reflection",
     "name": "Reflective inquiry",
-    "line": "Trainees study one classroom question and plan what next."
+    "line": "Trainees study one class question and plan the next step."
    }
   ]
  },
@@ -3151,7 +3151,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "reflective-journal",
   "group": "teacher",
   "name": "Reflective journal",
-  "line": "A page to look back on a lesson.",
+  "line": "A page for looking back on a lesson.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3172,7 +3172,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "block-reflection",
     "name": "Lesson reflection",
-    "line": "Headings to write under."
+    "line": "Headings with space for notes."
    }
   ]
  },
@@ -3180,7 +3180,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "reading-log",
   "group": "teacher",
   "name": "Reading log",
-  "line": "Notes on something you read for your teaching.",
+  "line": "Notes on your reading about teaching.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3201,7 +3201,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "block-reading",
     "name": "Plain outline",
-    "line": "Headings to write under."
+    "line": "Headings with space for notes."
    }
   ]
  },
@@ -3209,7 +3209,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "research-inquiry",
   "group": "teacher",
   "name": "Research inquiry",
-  "line": "A question about your teaching and what you found.",
+  "line": "Research on your own teaching: a question and your findings.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3225,7 +3225,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-research",
     "name": "Research inquiry",
-    "line": "A question about your teaching and what you found."
+    "line": "Research on your own teaching: a question and your findings."
    }
   ]
  },
@@ -3257,7 +3257,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "spoken-discourse",
   "group": "teacher",
   "name": "Spoken discourse",
-  "line": "A close look at a stretch of talk.",
+  "line": "Close analysis of a conversation.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3273,7 +3273,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "studio-discourse",
     "name": "Spoken discourse",
-    "line": "A close look at a stretch of talk."
+    "line": "Close analysis of a conversation."
    }
   ]
  },
@@ -3305,7 +3305,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "meeting-notes",
   "group": "teacher",
   "name": "Meeting notes",
-  "line": "Headings for a meeting: who, what was agreed, what next.",
+  "line": "Headings for a meeting: who came, decisions and next steps.",
   "who": "",
   "paper": "",
   "onPaper": "As on screen.",
@@ -3321,7 +3321,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "block-meeting",
     "name": "Meeting notes",
-    "line": "Headings for a meeting: who, what was agreed, what next."
+    "line": "Headings for a meeting: who came, decisions and next steps."
    }
   ]
  }
@@ -3332,7 +3332,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "teacher-s-notes",
   "host": "lesson",
   "name": "Teacher’s notes",
-  "line": "Only you see them. Opens the Notes pane under this task.",
+  "line": "Only you see teacher’s notes. They open in the Notes pane under the task.",
   "words": [
    "note",
    "notes",
@@ -3442,7 +3442,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "page-break",
   "host": "document",
   "name": "Page break",
-  "line": "What comes next starts a new page.",
+  "line": "The next item starts a new page.",
   "words": [
    "page break",
    "new page",
@@ -3490,7 +3490,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "comment",
   "host": "document",
   "name": "Comment",
-  "line": "A comment on what you selected.",
+  "line": "A comment on the selected words.",
   "words": [
    "comment",
    "note",
@@ -3502,7 +3502,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "link",
   "host": "document",
   "name": "Link",
-  "line": "A link on the words you selected.",
+  "line": "A link on the selected words.",
   "words": [
    "link",
    "hyperlink",
@@ -3514,7 +3514,7 @@ export const GOTO_DATA: AddGoToData[] = [
   "id": "bookmark",
   "host": "document",
   "name": "Bookmark",
-  "line": "A place in the document to link to.",
+  "line": "A place in the document that a link can open.",
   "words": [
    "bookmark",
    "anchor"

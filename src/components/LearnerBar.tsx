@@ -159,7 +159,7 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
           {reading && <TextSizePanel inline />}
           <ThemeChoice inMenu />
           {guest
-            ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your answers stay with your teacher. To come back, you join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
+            ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your teacher keeps your answers. To come back, join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
             : learning ? row('classes', 'Back to my classes', () => { setOpen(false); void backToMyClasses(); })
             : row('signOut', 'Sign out', () => void signOutNow())}
         </div>

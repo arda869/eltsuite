@@ -22,14 +22,14 @@ export function AiHeader({ kicker = 'With AI', title, lede, children, onClose, o
       {children}
     </div>
     {(onClose || onMinimise) && <div className="aik-window-actions">
-      {onMinimise && <button type="button" className="btn aik-minimise" aria-label="Minimise" title="Minimise: keep it running in the corner while you work" onClick={onMinimise}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>}
+      {onMinimise && <button type="button" className="btn aik-minimise" aria-label="Minimise" title="Minimise and carry on working" onClick={onMinimise}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>}
       {onClose && <button type="button" className="btn aik-close" aria-label="Close" title="Close" disabled={closeDisabled} onClick={onClose}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>}
     </div>}
   </header>;
 }
 
 /** What the AI will read for this request, so teachers never type what ELT Suite already knows. */
-export function AiUses({ items, label = 'Looks at' }: { items: (string | false | null | undefined)[]; label?: string }) {
+export function AiUses({ items, label = 'What AI uses' }: { items: (string | false | null | undefined)[]; label?: string }) {
   const shown = items.filter(Boolean) as string[];
   if (!shown.length) return null;
   return <p className="aik-uses"><span className="aik-uses-label">{label}</span>{shown.map(i => <span className="aik-chip" key={i}>{i}</span>)}</p>;

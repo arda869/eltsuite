@@ -37,7 +37,7 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
         <FolderIcon size={64} locked={locked} />
         <b>{name}</b>
         <span className="hint">{!path ? 'Everything you keep' : path.includes('/') ? 'My Files › ' + path.split('/').slice(0, -1).join(' › ') : 'In My Files'}</span>
-        {locked && <span className="hint">This folder follows your class. To move or rename a lesson, do it in the class itself.</span>}
+        {locked && <span className="hint">This folder follows your class. To move or rename a lesson, do it in the class.</span>}
       </div>
       <span className="ma-detail-acts">
         {!here && (

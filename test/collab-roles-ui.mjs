@@ -135,8 +135,8 @@ const cases = {
       await mia.go(`/doc/k/${key}?t=Trip&c=c1&cn=B1&m=edit`); const page = mia.p.locator('.cd-host .ProseMirror'); await page.waitFor({ timeout: 90000 }); await wait(2500);
       await page.click(); await type(mia.p, 'I will bring water.'); await until('Mia’s words', async () => (await typedAs(key, 'bring water')) !== 'nowhere');
       await member.delete(); await until('Mia’s access to go', async () => (await access(key, 'mia')) === 'none'); await type(mia.p, ' And a hat.');
-      await mia.p.getByText('You can’t open this document any more').waitFor(); await mia.p.getByText('You may not be in this class any more. Ask the teacher to help.').waitFor();
-      await mia.p.locator('.cd-not-saved').getByText('And a hat.').waitFor(); assert.equal(await mia.p.getByRole('button', { name: 'Retry save' }).count(), 0);
+      await mia.p.getByText('You can’t open this document any more').waitFor(); await mia.p.getByText('You may not be in this class any more. Ask your teacher.').waitFor();
+      await mia.p.locator('.cd-not-saved').getByText('And a hat.').waitFor(); assert.equal(await mia.p.getByRole('button', { name: 'Try again' }).count(), 0);
       await member.set({ learnerId: 'mia', name: 'Mia Reed' }); await until('the words to arrive', async () => (await typedAs(key, 'And a hat')) !== 'nowhere', 40000);
       await until('the page to be back', async () => (await text(mia.p))?.join(' ').includes('And a hat.')); assert.equal(await mia.p.locator('.cd-not-saved').count(), 0);
     } finally { await mia.close(); await member.set({ learnerId: 'mia', name: 'Mia Reed' }); }

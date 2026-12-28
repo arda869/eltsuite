@@ -344,7 +344,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
                 <span className="pro-ic">æ</span> Sound card
               </button>
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent(newPhonCard('how')).run())}>
-                <span className="pro-ic">◐</span> How it is made
+                <span className="pro-ic">◐</span> How to make the sound
               </button>
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run())}>
                 <span className="pro-ic">▦</span> Phonemic chart
@@ -436,7 +436,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
             </span>
             {seg('drop', [{ k: 'cross', label: 'Crossed out' }, { k: 'bracket', label: 'In brackets' }], 'Dropped sounds')}
           </span>
-          <span className="hint">Each kind of mark looks the same everywhere in this task, so learners always read it the same way.</span>
+          <span className="hint">Use the same mark for the same thing all through this task, so learners know what it means.</span>
         </span>
       )}
     </span>

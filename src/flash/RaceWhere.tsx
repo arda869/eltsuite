@@ -43,10 +43,10 @@ export function RaceWhere({ d, onAdd, onClose }: { d: SharedDoc; onAdd: () => vo
         {u && <button type="button" className="btn primary" onClick={() => { onClose(); navigate(`/class/${u.classId}/lesson/${u.itemId}?task=${u.taskId}&teach=1&race=1`, { state: { from: here } }); }}>Teach live</button>}
       </>}>
       {!list ? <p className="xt-wait" role="status">One moment…</p> : !list.length ? <>
-        <p className="xt-note">A race runs while you teach a lesson live, so the cards need to be in a lesson. Add them to one, then choose Race in class again.</p>
+        <p className="xt-note">You can only race while you teach a lesson live. Add the cards to a lesson, then choose Race in class again.</p>
         <p className="xt-note">Are they in a lesson already? Open it, teach live, then choose Flashcards race in Tools.</p>
       </> : <>
-        <p className="xt-note">A race runs while you teach a lesson live. The lesson opens live for your learners, then you set up the teams.</p>
+        <p className="xt-note">You can only race while you teach a lesson live. We’ll open the lesson live for your learners, then you set up the teams.</p>
         <div className="field"><span id="race-lessons">Lesson</span>
           <div className="xt-lessons" role="radiogroup" aria-labelledby="race-lessons">
             {list.map((x) => <button key={x.itemId} type="button" role="radio" aria-checked={to === x.itemId} onClick={() => setTo(x.itemId)}><span><b>{x.lesson}</b><small>{x.className}</small></span>{to === x.itemId && <UiIcon name="check" size={18} />}</button>)}

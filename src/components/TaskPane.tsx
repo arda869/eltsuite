@@ -117,14 +117,14 @@ export function ChoicePicker<T extends string>({ label, value, options, onChange
 
 const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
   { v: 'reveal', name: 'Show answers', what: 'Learners see the correct answers after they check.', icon: ICON.show },
-  { v: 'retry', name: 'Try again', what: 'Learners see which answers are wrong, then try those again.', icon: ICON.retry },
-  { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check.', icon: ICON.none },
+  { v: 'retry', name: 'Try again', what: 'Learners see which answers are wrong and try those again.', icon: ICON.retry },
+  { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check them.', icon: ICON.none },
 ];
 
 /** The three ways to do a task, for its picker here and at the task's top right while teaching. */
 export const wayChoices = (content: JSONContent | null): Choice<Interaction>[] => {
   const rule = interactionRule(content);
-  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(rule.what?.[w] ?? INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This task can’t be done this way.') }));
+  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(rule.what?.[w] ?? INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This setting doesn’t work with this task.') }));
 };
 
 export type TaskPaneProps = {
@@ -173,7 +173,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const saved = sets.find((s) => s.id === main.grouping) ?? (d.mode === 'role' || d.mode === 'room' ? sets.find((s) => s.id === d.groupSetId) : undefined);
   // The same order the server uses: the task's own grouping, then the one chosen in the Teach live bar.
   const set = file ? undefined : saved ?? sets.find((s) => s.id === liveGrouping) ?? sets[0];
-  const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
+  const failed = () => void tell('We couldn’t save your changes. Check your connection and try again.');
   const setDist = (next: Dist) => setTaskFlags(classId, itemId, main.id, { dist: definedFields(next) }).catch(failed);
 
   // One grouping a task: the teacher choosing it also moves who sees the task and its versions to the same
@@ -214,10 +214,10 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   // “The same version” is one for each pair when the task is done in pairs, else one for everyone.
   const perPair = !file && (d.mode === 'room' || (parts.interaction && way === 'groups' && !!set));
   const versionChoices: Choice<VersionWay>[] = [
-    { v: 'role', name: 'Different versions', what: lettered ? `Partners get ${namesLine(fam.map((f) => letters[f.id]))}, so they have to talk to finish.` : 'Partners get different versions, so they have to talk to finish.', icon: ICON.different },
+    { v: 'role', name: 'Different versions', what: lettered ? `Partners get ${namesLine(fam.map((f) => letters[f.id]))} and have to talk to complete the task.` : 'Partners get different versions and have to talk to complete the task.', icon: ICON.different },
     { v: 'same', name: 'The same version', what: perPair ? (pairs ? 'Each pair works on one version.' : 'Each group works on one version.') : tr('Everyone works on one version.'), icon: ICON.same },
-    { v: 'pick', name: 'You choose', what: tr('You give each learner the version that suits them.'), icon: ICON.pick },
-    { v: 'choose', name: tr('Learners choose'), what: tr('Each learner picks a version when they open the task.'), icon: ICON.own },
+    { v: 'pick', name: 'You choose', what: tr('You choose the version that suits each learner.'), icon: ICON.pick },
+    { v: 'choose', name: tr('Learners choose'), what: tr('Each learner chooses a version when they open the task.'), icon: ICON.own },
     { v: 'random', name: 'Mixed at random', what: tr('Each learner gets one version. The class is split evenly.'), icon: ICON.random },
   ];
   const pickShare = (to: VersionWay) => {
@@ -257,7 +257,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
         if (v === 'class' && changed) onContent(typed.reduce((c, q) => withQuestionSpellingOverride(c, q.id, false), content));
       }} options={[
         { v: 'class', name: classChecksSpelling ? 'Spelling is checked' : 'Spelling isn’t checked', what: 'The same as the rest of your class.' },
-        { v: 'own', name: 'Its own spelling', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Choose question by question.' },
+        { v: 'own', name: 'Its own spelling', what: changed ? `${changed === typed.length ? (typed.length === 1 ? 'This task’s question' : 'All the questions here') : `${changed} of ${typed.length} questions here`} ${classChecksSpelling ? (changed === 1 && typed.length === 1 ? 'doesn’t' : 'don’t') : (changed === 1 && typed.length === 1 ? 'does' : 'do')} check spelling.` : 'Choose for each question.' },
       ]} />
       {spellOwn && (
         <div className="tp-spell">
@@ -279,8 +279,8 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
       {live && parts.any && <h2 className="tp-title"><i aria-hidden="true" />Teach live</h2>}
       {!parts.any && !paper && (
         <div className="tp-empty">
-          <h3>Nothing to set yet</h3>
-          <p>{live ? 'Add a question or an activity to this task. How learners do it and how it is checked appear here.' : 'Add a question with a correct answer to this task. How it is checked appears here.'}</p>
+          <h3>No settings yet</h3>
+          <p>{live ? 'Add a question or an activity to this task to see its settings here.' : 'Add a question with a correct answer to see its settings here.'}</p>
         </div>
       )}
       <div className="lesson-settings__panel">
@@ -289,7 +289,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             <h3>{parts.interaction ? 'Interaction' : 'Versions'}</h3>
             {parts.interaction && (
               <ChoicePicker label="Interaction" value={way} onChange={setInteraction}
-                fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task is always done this way.' : undefined}
+                fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task always works this way.' : undefined}
                 options={wayChoices(content)} />
             )}
             {says && <p className="tp-note tp-says">Your instruction says {says}.<button type="button" className="tp-btn" onClick={doAsSaid}>Change to {says}</button></p>}
@@ -300,7 +300,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />
             )}
             {parts.versions && (file ? (
-              <ChoicePicker label="Versions" value="same" onChange={() => {}} fixed={tr('Everyone works on one version. In a class, partners can get different versions.')} options={versionChoices.filter((c) => c.v === 'same')} />
+              <ChoicePicker label="Versions" value="same" onChange={() => {}} fixed={tr('Everyone works on one version. In a class, partners can have different versions.')} options={versionChoices.filter((c) => c.v === 'same')} />
             ) : (
               <ChoicePicker label="Versions" value={share} onChange={(v) => void pickShare(v)} options={versionChoices} />
             ))}
@@ -336,10 +336,10 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                   {set && <ChoicePicker small label={tr('Who works together')} value={set.id} onChange={(id) => void pickGrouping(id)} options={sets.map((s) => ({ v: s.id, name: s.name, what: `${s.groups.length} ${isPairs(s) ? (s.groups.length === 1 ? 'pair' : 'pairs') : s.groups.length === 1 ? 'group' : 'groups'}`, icon: ICON.groups }))} />}
                 </div>
                 {file ? (
-                  <p className="tp-note">Groups are chosen when you add this lesson to a class.</p>
+                  <p className="tp-note">You choose groups after you add this lesson to a class.</p>
                 ) : !set ? (
                   <>
-                    <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code and they’ll appear here as they join.') : tr('No learners to pair yet. Share your class code and they’ll appear here as they join.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
+                    <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code to add them.') : tr('No learners to pair yet. Share your class code to add them.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
                     <div className="tp-acts">
                       <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
                     </div>
@@ -368,7 +368,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                       const left = roster.filter((r) => !placed.has(r.id));
                       return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
                     })()}
-                    {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so a version is used twice there.')}</p>}
+                    {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so two learners get the same one.')}</p>}
                     {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : ' yet. Click a letter to change it.'}</p>}
                     <div className="tp-acts">
                       <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
@@ -421,7 +421,7 @@ function PickChip({ name, fam, gets, onClick }: { name: string; fam: Task[]; get
  *  In the task pane and in “Who sees this”. */
 export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[]; roster: Person[]; onChange: (next: Dist) => void }) {
   const id = useId();
-  if (!roster.length) return <p className="tp-note">{tr('No learners yet. Share your class code and they’ll appear here as they join.')}</p>;
+  if (!roster.length) return <p className="tp-note">{tr('No learners yet. Share your class code to add them.')}</p>;
   const people = [...roster].sort((x, y) => x.name.localeCompare(y.name)), none = unpicked(d, fam, roster.map((r) => r.id));
   const gets = groupVersions(d, fam, { id: '', name: '', members: roster.map((r) => r.id) });
   const names = none.map((v) => versionName(fam.find((f) => f.id === v)!));

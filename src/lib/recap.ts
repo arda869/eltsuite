@@ -137,7 +137,7 @@ export async function shareRecap(classId: string, r: Recap, share: boolean) {
 }
 
 /** What a parent’s link does now: it opens only while the recap is shared with the learner. */
-export const parentLinkSays = (shared: boolean, first: string) => (shared ? 'Anyone who has it can read this recap.' : `It opens once you share this recap with ${first}.`);
+export const parentLinkSays = (shared: boolean, first: string) => (shared ? 'Anyone who has it can read this recap.' : `The link opens after you share this recap with ${first}.`);
 
 // A parent link: an unguessable token that opens a read-only copy without signing in.
 export async function parentLink(classId: string, r: Recap): Promise<string> {

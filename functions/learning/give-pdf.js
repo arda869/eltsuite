@@ -12,6 +12,6 @@ export const givePdfToClass = onCall({ region: 'us-central1', maxInstances: 10, 
   } catch (e) {
     if (e instanceof GiveError) throw new HttpsError(e.code, e.message, e.reason ? { reason: e.reason } : undefined);
     console.error('givePdfToClass failed', String(e?.message ?? e));
-    throw new HttpsError('internal', 'We couldn’t give the PDF to the class just now. Your PDF is safe. Try again.');
+    throw new HttpsError('internal', 'We couldn’t give the PDF to the class. Your PDF is safe. Try again.');
   }
 });

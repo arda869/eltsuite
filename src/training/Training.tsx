@@ -43,7 +43,7 @@ const RichForm = createContext<TTRich | null>(null);
 type Side = 'open' | 'read' | 'closed';
 const Sides = createContext<{ of: (k: string) => Side; says: string } | null>(null);
 const useSide = (ro?: boolean) => { const sides = useContext(Sides); return (k?: string): Side => (sides && k ? sides.of(k) : ro ? 'read' : 'open'); };
-const THEIRS = 'Your trainer fills this in';
+const THEIRS = 'Your trainer fills in this part';
 /** In place of a box, a table or a list the trainer has not filled in. */
 const Closed = ({ label }: { label?: string }) => { const says = useContext(Sides)?.says ?? THEIRS; return <input className="tt-in tt-closed" aria-label={label} value="" placeholder={says} disabled readOnly />; };
 /** Beside a tick box or a rating, which say nothing by themselves. */
@@ -200,7 +200,7 @@ function Plan({ v, set, ro, stagesFrom }: { v: Data; set: (k: string, x: string)
       </div>
       {stages === 'open' && stagesFrom && (
         <span className="tt-frames">
-          <span className="hint">Start the stages from</span>
+          <span className="hint">Lesson framework</span>
           {FRAMEWORKS.map((f) => (
             <button key={f.k} type="button" className="ap-chip" onClick={() => stagesFrom(f.k)}>
               {f.label}
@@ -452,7 +452,7 @@ function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewPr
       onMouseDownCapture={(e: MouseEvent<HTMLElement>) => { swallow.current = firstClick(e); if (swallow.current) { e.preventDefault(); e.stopPropagation(); choose(); } }}
       onClickCapture={(e: MouseEvent<HTMLElement>) => { if (swallow.current) { swallow.current = false; e.preventDefault(); e.stopPropagation(); } }}>
       <RichAttrField className="tt-title" attrs={node.attrs} field="title" update={updateAttributes} label="Title (optional)" placeholder="Title (optional)" />
-      {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box; they open it after you model the technique.' : a.mode === 'model' ? 'Fill it in: trainees read it.' : theirs.length ? 'Each trainee completes their part. You fill in yours when you open their work.' : a.kind === 'observe' ? 'Each trainee completes their own, about a lesson they watch. To write about one trainee, add this form to a Collab document and share it with them.' : 'Fill in what trainees start with, or leave it empty: each trainee completes their own.'}</span>}
+      {!shared && <span className="hint">{a.kind === 'loop' ? 'Trainees see a closed box, and open it after you model the technique.' : a.mode === 'model' ? 'Fill in the form for trainees to read.' : theirs.length ? 'Each trainee completes their part. You fill in yours when you open their work.' : a.kind === 'observe' ? 'Each trainee fills in their own form about a lesson they watch. To write about one trainee, add this form to a Collab document and share it with them.' : 'Fill in the parts trainees start with, or leave the form empty. Each trainee fills in their own.'}</span>}
       {/* A click on a field's name goes to its words, never to a button in the field's bar. */}
       <div className={'tt k-' + a.kind} onClickCapture={(e) => {
         const t = e.target as HTMLElement, name = t.closest('label.tt-f');
@@ -460,7 +460,7 @@ function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewPr
         const words = name.querySelector<HTMLElement>('.cf [role="textbox"]');
         if (words) { e.preventDefault(); words.focus(); }
       }}>
-        <Sides.Provider value={theirs.length ? { says: 'The trainer fills this in', of: (k) => (theirs.includes(questionOfField(a.kind, k)) ? 'closed' : 'open') } : null}><RichForm.Provider value={{ attrs: node.attrs, set: (k, words, richWords) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: words }, richWords }) }}>
+        <Sides.Provider value={theirs.length ? { says: 'The trainer fills in this part', of: (k) => (theirs.includes(questionOfField(a.kind, k)) ? 'closed' : 'open') } : null}><RichForm.Provider value={{ attrs: node.attrs, set: (k, words, richWords) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: words }, richWords }) }}>
           <Form kind={a.kind} def={a.def} v={theirs.length ? fieldsOf(a, a.data, 'trainee') : a.data ?? {}} set={(k, x) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: x } })}
 setMany={fill} />
         </RichForm.Provider></Sides.Provider>
@@ -516,7 +516,7 @@ function WhoFills({ node, update }: ElementProps) {
   const a = node.attrs as FormAttrs, all = formQuestions(a), theirs = trainerQuestions(a);
   const put = (ids: string[]) => update({ trainer: ids.length ? all.filter((id) => ids.includes(id)) : null });
   return (
-    <PSection title="Who fills this in">
+    <PSection title="Who fills in this part">
       {all.length > 1 && <PSeg label="All the questions" value={(!theirs.length ? 'trainee' : theirs.length === all.length ? 'trainer' : '') as 'trainee' | 'trainer'} options={WHO} set={(v) => put(v === 'trainer' ? all : [])} />}
       {!asksTrainee(a) && <PHint>Leave at least one question for the trainee. You fill in your part on the work they hand in.</PHint>}
       {all.map((id) => <PSeg key={id} label={labelOf(a, id)} value={theirs.includes(id) ? 'trainer' : 'trainee'} options={WHO} set={(v) => put(v === 'trainer' ? [...theirs, id] : theirs.filter((x) => x !== id))} />)}

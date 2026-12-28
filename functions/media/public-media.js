@@ -25,7 +25,7 @@ export async function creditOf(db, uid) {
 /** A code for one recording (a Collab document's or a PDF's): is it still there, and whose is it. */
 export async function openMediaPage(db, input) {
   const { classId, mediaId } = input || {};
-  const gone = () => new HttpsError('not-found', 'This sound or video isn’t here any more.');
+  const gone = () => new HttpsError('not-found', 'We couldn’t find this sound or video. It may have been deleted.');
   if (!id(classId) || !id(mediaId)) throw gone();
   const cls = db.doc(`classes/${classId}`);
   const [classSnap, media] = await Promise.all([cls.get(), cls.collection('media').doc(mediaId).get()]);

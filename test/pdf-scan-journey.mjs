@@ -172,8 +172,8 @@ export async function scanEdges(s, base) {
   await editTool(p).click();
   await p.locator('.pte-block.locked').first().waitFor({ timeout: 90000 });
   await p.locator('.pte-block.locked').first().click();
-  await p.getByRole('alertdialog').getByText('These words are too crooked to change here.').waitFor();
-  await p.getByRole('alertdialog').getByText('Clean up a scan can straighten the page first.').waitFor();
+  await p.getByRole('alertdialog').getByText('These words are too crooked to change.').waitFor();
+  await p.getByRole('alertdialog').getByText('Use Clean up a scan first.').waitFor();
   await p.getByRole('button', { name: 'Got it' }).click();
   assert.equal(await p.locator('.pte-block:not(.locked)').count(), 0, 'short lines lean as the rest do');
 
@@ -181,7 +181,7 @@ export async function scanEdges(s, base) {
   await editTool(p).click();
   await p.locator('.pte-panel').getByText('We couldn’t read this page well.').waitFor({ timeout: 90000 });
   await p.locator('.pte-block').last().click();
-  await p.getByRole('alertdialog').getByText('These words are on a photo or a pattern, so covering the words would show.').waitFor({ timeout: 20000 });
+  await p.getByRole('alertdialog').getByText('These words are on a photo or a pattern, so covering them would show.').waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: 'Got it' }).click();
   return known(s);
 }

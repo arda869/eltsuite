@@ -92,7 +92,7 @@ export class PlainReader implements Reader {
     const near = far <= 0.4;
     if (sign !== ':' && !near) return;
     this.unknownNames.push({ name: signs(name).trim(), near });
-    this.note(line, near ? `We don’t know “${signs(name).trim()}”, so it stayed as you typed it. Try ${shortly(best)}` : `We don’t know “${signs(name).trim()}”, so it stayed as you typed it. Copy for your AI has every name we know.`, as);
+    this.note(line, near ? `We don’t know “${signs(name).trim()}”, so it’s still as you typed it. Try ${shortly(best)}` : `We don’t know “${signs(name).trim()}”, so it’s still as you typed it. “Copy for your AI” has all the names you can use.`, as);
   }
 
   settings = (line: string, settings: Setting[], attrs: Attrs, set?: Set<string>): string => {
@@ -108,7 +108,7 @@ export class PlainReader implements Reader {
       }
       const value = hit ? valueOf(hit, text ?? (typeof hit.t === 'object' && 'yes' in hit.t ? 'yes' : ''), attrs) : undefined;
       if (hit && value !== undefined) { put(attrs, hit.p, value); set?.add(hit.p); continue; }
-      if (m[2] !== undefined && key && key.split(' ').length <= 3) this.note(this.now, hit ? `We don’t know “${field(m[2])}” for “${signs(m[1]).trim()}”, so it stayed in the words.` : `We don’t know the setting “${signs(m[1]).trim()}” here, so it stayed in the words.`);
+      if (m[2] !== undefined && key && key.split(' ').length <= 3) this.note(this.now, hit ? `We don’t know “${field(m[2])}” for “${signs(m[1]).trim()}”, so it’s still in the text.` : `We don’t know the setting “${signs(m[1]).trim()}” here, so it’s still in the text.`);
       main += ';' + part;
     }
     return main.trim();
@@ -158,8 +158,8 @@ export class PlainReader implements Reader {
     let nodes = made ? (Array.isArray(made) ? made : [made]) : [node];
     if (code) {
       if (old) nodes = [merged(old, nodes)];
-      else if (/^(picture|media|inlineMedia|mediaBrief|pdfBlock)$/.test(form.type)) this.note(line, `This ${form.n} isn’t in this lesson, so an empty one is in its place. Add it again.`);
-      else if (form.type !== 'element' && form.type !== 'pdfBlock') this.note(line, `Some of this {${form.n}} couldn’t come with the text: its pictures, sizes or extra settings. Its words are here.`);
+      else if (/^(picture|media|inlineMedia|mediaBrief|pdfBlock)$/.test(form.type)) this.note(line, `This ${form.n} isn’t in this lesson, so there’s an empty one in its place. Add it again.`);
+      else if (form.type !== 'element' && form.type !== 'pdfBlock') this.note(line, `The words of this {${form.n}} are here, but not its pictures, sizes or extra settings. Add those again.`);
     }
     if (nodes[0]?.type === INFO) nodes = [{ ...nodes[0], attrs: { ...nodes[0].attrs, as: this.items[n].as, line } }];
     // An element with nothing behind it (a PDF, a form that is gone) has to stay as it was typed.
@@ -338,7 +338,7 @@ export function settled(content: Node[]): Node[] {
 export function readBlocks(text: string, opts: ReadOptions = {}): { content: Node[]; notes: Note[]; made: number; near: boolean } {
   const r = new PlainReader(opts), content = r.blocks(r.hide(protect(text)).split('\n')).map((n) => {
     if (n.type !== INFO) return n;
-    r.note(n.attrs!.line, 'Labels, versions, settings and teacher’s notes go with a whole task, under its # title. This stayed as you typed it.');
+    r.note(n.attrs!.line, 'Labels, versions, settings and teacher’s notes go with a whole task, so put them under its # title. This line is still as you typed it.');
     return paragraph([{ type: 'text', text: n.attrs!.as }]);
   });
   return { content: withIds(settled(content), r.id), notes: r.notes, made: r.made, near: r.unknownNames.some((x) => x.near) };

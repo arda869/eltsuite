@@ -130,7 +130,7 @@ try {
     }, throwDraft);
     await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
     // One AI progress card (December): a failed draft turns the card into the alert, with the problem in it.
-    await reviewDialog.getByRole('alert').filter({ hasText: 'This draft didn’t finish' }).waitFor();
+    await reviewDialog.getByRole('alert').filter({ hasText: 'We couldn’t finish this draft' }).waitFor();
     assert.equal(await reviewDialog.getByText(/Making your task…|It can take a few minutes/).count(), 0, 'a failed draft never says it is still being prepared');
     assert.equal(await reviewDialog.getByRole('alert').count(), 1, 'the failure is shown once');
     assert.equal(await reviewDialog.getByRole('alert').locator('.ai-steps-error').innerText(), 'The model returned an incomplete draft.');

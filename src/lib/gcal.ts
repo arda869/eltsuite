@@ -67,7 +67,7 @@ function loadGis() {
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
     s.onload = () => res();
-    s.onerror = () => ((loading = null), rej(new Error('Google sign-in didn’t load. Check your connection and try again.')));
+    s.onerror = () => ((loading = null), rej(new Error('We couldn’t load the Google sign-in. Check your connection and try again.')));
     document.head.appendChild(s);
   });
   return loading;
@@ -87,7 +87,7 @@ const settle = (r: TokenResponse) => {
     w.forEach((x) => x.res(r.access_token!));
   } else {
     const denied = r.error === 'access_denied';
-    const e = new GcalError(denied ? 'Google didn’t let ELT Suite in. While Google is still checking the app, only people added as test users can connect.' : r.error === 'popup_closed' ? 'The Google window was closed before it finished.' : 'We couldn’t connect Google Calendar. Try again.');
+    const e = new GcalError(denied ? 'Google didn’t allow ELT Suite to connect. While Google is still checking the app, only test users can connect.' : r.error === 'popup_closed' ? 'The Google window closed before you finished. Try again.' : 'We couldn’t connect Google Calendar. Try again.');
     w.forEach((x) => x.rej(e));
   }
   ping();
@@ -194,7 +194,7 @@ export async function putEvent(s: Session, uid: string, body: ReturnType<typeof 
   let r = mark?.id ? await call('PUT', `${API}/${id}${q}`, { ...body, id }) : await call('POST', `${API}${q}`, { ...body, id });
   if (r.status === 404) r = await call('POST', `${API}${q}`, { ...body, id });
   if (r.status === 409) r = await call('PUT', `${API}/${id}${q}`, { ...body, id });
-  if (r.status >= 300) throw new GcalError(String((r.data.error as { message?: string } | undefined)?.message ?? 'Google Calendar said no.'));
+  if (r.status >= 300) throw new GcalError(String((r.data.error as { message?: string } | undefined)?.message ?? 'Google Calendar didn’t accept the change.'));
   return { id, event: r.data };
 }
 export async function deleteEvent(id: string) {

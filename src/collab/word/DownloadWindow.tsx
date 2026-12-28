@@ -32,7 +32,7 @@ export function DownloadWindow({ start, review, keepFirst, onDownload, onClose }
     if (password !== again) return setError('The two passwords aren’t the same. Type them again.');
     setError(''); setBusy(true);
     try { await onDownload({ kind, keep: keep && kind === 'word' && !!review, password }); onClose(); }
-    catch { setError('We couldn’t make the file just now. Try again. Your document is still here.'); setBusy(false); }
+    catch { setError('We couldn’t make the file. Try again. Your document is still here.'); setBusy(false); }
   };
   const pick = (name: string, on: boolean, set: () => void, title: string, about?: string, disabled?: boolean) => (
     <label className={'cc-opt' + (on ? ' on' : '')}>
@@ -48,13 +48,13 @@ export function DownloadWindow({ start, review, keepFirst, onDownload, onClose }
         {pick('wf-kind', kind === 'pdf', () => setKind('pdf'), 'PDF')}
       </fieldset>
       {review && <fieldset className="cc"><legend>Comments and suggestions</legend>
-        {pick('wf-keep', keep && kind === 'word', () => setKeep(true), 'Keep them', kind === 'pdf' ? 'Only a Word document can keep them.' : `${reviewWords(review)}. Anyone who opens the file can read them.`, kind === 'pdf')}
-        {pick('wf-keep', !keep || kind === 'pdf', () => setKeep(false), 'A clean copy', 'No comments, and the text as it is with every suggestion accepted.')}
+        {pick('wf-keep', keep && kind === 'word', () => setKeep(true), 'Keep them', kind === 'pdf' ? 'Only a Word document can keep comments and suggestions.' : `${reviewWords(review)}. Anyone who opens the file can read them.`, kind === 'pdf')}
+        {pick('wf-keep', !keep || kind === 'pdf', () => setKeep(false), 'A clean copy', 'No comments, and every suggestion accepted.')}
       </fieldset>}
-      <fieldset className="wf-lock"><legend>Password (if you want one)</legend>
+      <fieldset className="wf-lock"><legend>Password (optional)</legend>
         <label className="field"><span>Password</span><input type="password" value={password} autoComplete="new-password" maxLength={120} onChange={(e) => { setPassword(e.target.value); setError(''); }} /></label>
         <label className="field"><span>The same again</span><input type="password" value={again} autoComplete="new-password" maxLength={120} aria-invalid={!!error && password !== again} onChange={(e) => { setAgain(e.target.value); setError(''); }} /></label>
-        <p className={error ? 'wf-wrong' : 'hint'} role={error ? 'alert' : undefined}>{error || 'The file won’t open without it. We don’t keep it, so we can’t find it for you later.'}</p>
+        <p className={error ? 'wf-wrong' : 'hint'} role={error ? 'alert' : undefined}>{error || 'No one can open the file without the password. We don’t keep it, so we can’t find it for you later.'}</p>
       </fieldset>
     </Window>
   );

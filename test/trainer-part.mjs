@@ -7,7 +7,7 @@ const store = (p, path) => p.evaluate((k) => Object.entries(JSON.parse(localStor
 const shot = async (p, name, of) => { if (process.env.SMOKE_SHOT) await (of ?? p).screenshot({ path: `${process.env.SMOKE_SHOT}${name}.png` }); };
 
 async function trainerPart(s, BASE) {
-  const { p: T, ctx, demo } = s, { classId } = demo, itemId = 'home', SAID = 'Your trainer fills this in';
+  const { p: T, ctx, demo } = s, { classId } = demo, itemId = 'home', SAID = 'Your trainer fills in this part';
   const id = await T.evaluate(async ({ classId, itemId, from }) => {
     const { doc, updateDoc, setDoc, getDoc } = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts');
     await updateDoc(doc({}, 'classes', classId), { kind: 'training', printing: { learners: true, key: false } });

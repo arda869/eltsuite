@@ -26,7 +26,7 @@ export async function startSession(o: Occurrence, item: Item | undefined, c: Cla
     if (s.kind === 'class' && s.classId) go(classPlan(s, item).to);
     return;
   }
-  if (external(s) && !inPerson) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
+  if (external(s) && !inPerson) return void tell('The link for this session isn’t ready yet. Save the session first. For Google Meet, connect Google Calendar too.');
   if (s.kind === 'class' && s.classId) {
     const plan = classPlan(s, item);
     if (plan.video && c && !inPerson) await joinClassVideo(c, true);

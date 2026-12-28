@@ -1,6 +1,7 @@
 import type { Dresser } from './dressDraw';
 import type { MiniGame } from './model';
 import type { Ctx } from './kinds';
+import type { Zones } from './playPlan';
 import type { MiniMark, MiniSteer } from './rules';
 import type { Sound } from './sound';
 
@@ -70,6 +71,8 @@ export type WorldApi = {
   people: () => { id: string; name: string }[]; me: string;
   /** Whose turn it is, in a game that has turns (kinds.ts). null: anyone's. What somebody else does then is let go. */
   turn: () => string | null;
+  /** Where the parts of the game stand on the screen now (playPlan.ts). They change with its shape: `resize` says so. */
+  zones: () => Zones;
   /** Plays the sound of the item being asked. */
   listen: () => void;
   /** Points gathered since the last answer, shown with the score until they are in it. */
@@ -84,6 +87,8 @@ export type WorldApi = {
 export type Move = 'up' | 'down' | 'left' | 'right';
 
 export type World = {
+  /** Told where it stands now, and what else the shape of the screen says. */
+  resize?: (room: unknown) => void;
   /** The frame changed between 4 by 3 and 3 by 4 (stage.tall), as when a phone is turned: stand everything anew. */
   shape?: () => void;
   /** Show this word (its place in wordsOf(game)), which began at game second `from`, with what is already done to it. */

@@ -28,7 +28,7 @@ export function VoiceNote({ m, chatId, me }: { m: Msg; chatId: string; me: strin
         </span>
         <button type="button" className="vn-rate" onClick={nextRate} aria-label={`Speed: ${rate}. Change it`} data-tip="Speed">{rate}×</button>
       </div>
-      {p.error && <span className="vn-off" role="alert">We couldn’t play this. Check your connection and try again.</span>}
+      {p.error && <span className="vn-off" role="alert">We couldn’t play this voice note. Check your connection and try again.</span>}
       <Words said={said} chatId={chatId} m={m} />
     </div>
   );
@@ -39,14 +39,14 @@ function Words({ said, chatId, m }: { said: Said | null; chatId: string; m: Msg 
   const [asking, setAsking] = useState(false), [err, setErr] = useState(false);
   if (said?.state === 'ready' && said.w?.length && said.t?.length === said.w.length * 2) return <Lit w={said.w} t={said.t} chatId={chatId} m={m} />;
   if (asking || said?.state === 'writing') return <span className="vn-off vn-writing" role="status">Writing the words…</span>;
-  if (said?.state === 'none') return <span className="vn-off">We couldn’t hear any words in this one.</span>;
+  if (said?.state === 'none') return <span className="vn-off">We couldn’t hear any words in this voice note.</span>;
   if (said?.state !== 'failed' && said?.state !== 'limit') return null;
   const again = async () => { setErr(false); setAsking(true); try { await askAgain(chatId, m.id); } catch (e) { console.error(e); setErr(true); } finally { setAsking(false); } };
   // Tomorrow there is room again; a note that failed too often is left as it is.
   const can = said.state === 'failed' ? (said.tries ?? 0) < 5 : !today(said.at);
   return (
     <span className="vn-off">
-      {err ? 'That didn’t work. You can still listen.' : said.state === 'limit' ? 'No more words can be written down today. You can still listen.' : 'We couldn’t write the words down. You can still listen.'}
+      {err ? 'We couldn’t write the words down. You can still listen.' : said.state === 'limit' ? 'We can’t write down any more voice notes today. You can still listen.' : 'We couldn’t write the words down. You can still listen.'}
       {can && <button type="button" className="btn link small" onClick={() => void again()}>Try again</button>}
     </span>
   );

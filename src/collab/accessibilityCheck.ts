@@ -30,7 +30,7 @@ export function reviewBlocks(blocks: readonly CheckBlock[]): Issue[] {
       level = b.level;
     }
     if (b.kind === 'table' && b.dataTable && !b.headerRow && !b.headerColumn) issues.push({ ...at, rule: 'table', title: 'A table has no headings', fix: 'Identify the row or column headings.' });
-    if (b.kind === 'link' && (UNCLEAR_LINK.test(b.text.trim()) || BARE_ADDRESS.test(b.text.trim()))) issues.push({ ...at, rule: 'link', title: b.text.trim() ? `The link “${b.text.trim()}” doesn’t say where it goes` : 'A link has no words', fix: 'Describe where this link goes.', text: b.text });
+    if (b.kind === 'link' && (UNCLEAR_LINK.test(b.text.trim()) || BARE_ADDRESS.test(b.text.trim()))) issues.push({ ...at, rule: 'link', title: b.text.trim() ? `The link “${b.text.trim()}” doesn’t say what it opens` : 'A link has no text', fix: 'Say what this link opens.', text: b.text });
     if (b.kind === 'text') {
       const ratio = contrastRatio(b.colour, b.background);
       if (ratio !== null && ratio < (b.large ? 3 : 4.5)) issues.push({ ...at, rule: 'contrast', title: 'Text is hard to read against its background', fix: `Use a darker colour. These colours have a contrast of ${ratio.toFixed(1)} to 1; ${b.large ? 'large text needs 3' : 'text needs 4.5'} to 1.`, ratio, text: b.text });

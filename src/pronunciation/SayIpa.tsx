@@ -42,16 +42,16 @@ export function HowItSounded({ a, where, fileId, from, sounds, written, about }:
   const pick = (i: number) => setOwn((was) => (was === i ? null : i));
   const start = () => { setText(written || (any ? phrases.map((p) => (p.heard ? lineText(p.heard) : '')).join(' | ') : '')); window.setTimeout(() => input.current?.focus(), 0); };
   const add = (sym: string) => { const el = input.current, now = text ?? '', x = el?.selectionStart ?? now.length, y = el?.selectionEnd ?? x; setText(now.slice(0, x) + sym + now.slice(y)); window.setTimeout(() => { el?.focus(); el?.setSelectionRange(x + sym.length, x + sym.length); }, 0); };
-  const save = async (v: string) => { setBusy(true); setError(''); try { await keepWritten(where, fileId, cleanWritten(v)); setText(null); } catch (e) { console.error(e); setError('We couldn’t save that just now. Check your connection and try again. Your symbols are still here.'); } setBusy(false); };
+  const save = async (v: string) => { setBusy(true); setError(''); try { await keepWritten(where, fileId, cleanWritten(v)); setText(null); } catch (e) { console.error(e); setError('We couldn’t save your symbols. Check your connection and try again. They’re still here.'); } setBusy(false); };
   const rows = written ? typedLines(phrases, written) : null;
-  return <section className="sy-ipa" aria-label="How it sounded">
-    <header><h3>How it sounded</h3><small>Only you see this</small>{text === null && <button type="button" className="btn small-btn" onClick={start}>{written || any ? 'Change the symbols' : 'Type what you hear'}</button>}</header>
+  return <section className="sy-ipa" aria-label="What we heard">
+    <header><h3>What we heard</h3><small>Only you see this</small>{text === null && <button type="button" className="btn small-btn" onClick={start}>{written || any ? 'Change the symbols' : 'Type what you hear'}</button>}</header>
     <ul>{rows ? rows.map((r, i) => <Row key={i} phrases={r.phrases} usual={r.usual} typed={r.heard} {...{ picked, from, pick }} />) : phrases.map((p) => <Row key={p.from} phrases={[p]} usual={p.usual} heard={p.heard} {...{ picked, from, pick }} />)}</ul>
     {text !== null && <div className="sy-ipa-edit"><label>What you hear<input ref={input} lang="en-fonipa" value={text} spellCheck={false} maxLength={600} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void save(text); }} /></label>
       <div onMouseDown={(e) => e.preventDefault()}><Chart accent="RP" onPick={add} marks={[['|', 'pause']]} /></div>
       <footer><button type="button" className="btn primary small-btn" disabled={busy} onClick={() => void save(text)}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn small-btn" onClick={() => setText(null)}>Cancel</button>{written && any && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void save('')}>Use what we heard</button>}</footer></div>}
     {error && <p className="sy-poor" role="alert">{error}</p>}
-    <p className="sy-hint">{written ? 'You wrote this one. ' : any ? 'This is approximate. We only know English sounds, so a sound from another language shows as the nearest English one. ' : ''}Careful speech is as usual as joined-up speech.</p>
+    <p className="sy-hint">{written ? 'You wrote these symbols. ' : any ? 'The symbols are approximate. We only know English sounds, so a sound from another language shows as the nearest English one. ' : ''}Careful speech and natural linked speech are both correct.</p>
   </section>;
 }
 

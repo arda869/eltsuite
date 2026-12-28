@@ -108,7 +108,7 @@ function Waiting({ code, title, by, onReady }: { code: string; title: string; by
     <div className="kp-card">
       <h1>{title}</h1>
       <p>The meeting hasn’t started yet.</p>
-      <p className="hint">Keep this page open: it lets you in as soon as {by.split(' ')[0] || 'the organiser'} starts it. You don’t need an ELT Suite account.</p>
+      <p className="hint">Keep this page open. You’ll join when {by.split(' ')[0] || 'the organiser'} starts the meeting. You don’t need an ELT Suite account.</p>
     </div>
   );
 }
@@ -138,7 +138,7 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
         if (video.current) video.current.srcObject = s;
         setErr('');
       })
-      .catch(() => (setErr('Your camera is blocked or in use. You can still join, and turn it on later.'), setCam(false)));
+      .catch(() => (setErr('Your camera is blocked or in use. You can still join and turn it on later.'), setCam(false)));
     return () => {
       dead = true;
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -186,14 +186,14 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
         ) : (
           <label className="field">
             <span>Your name</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="As the others should see it" autoComplete="name" />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="The name others will see" autoComplete="name" />
           </label>
         )}
         {err && <p className="hint">{err}</p>}
         <button type="submit" className="btn primary kp-go" disabled={!name.trim()}>
           Join the call
         </button>
-        <p className="kp-rec">This call keeps an attendance record.</p>
+        <p className="kp-rec">This call keeps a record of who was there.</p>
       </form>
     </div>
   );

@@ -28,6 +28,6 @@ export async function documentClipboard(editor: Editor, action: 'copy' | 'cut' |
       if (text) editor.view.pasteText(text);
     }
   } catch {
-    await tell('Your browser could not access the clipboard. Use the keyboard shortcut for copy, cut or paste. Paste without formatting uses Ctrl+Shift+V (⌘⇧V on Mac).');
+    await tell('Your browser couldn’t use the clipboard. Use the keyboard shortcut to copy, cut or paste. To paste without formatting, press Ctrl+Shift+V (⌘⇧V on Mac).');
   }
 }

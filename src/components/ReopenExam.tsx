@@ -11,7 +11,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
   const left = run && scope.minutes ? minutesLeftOf(run, scope.minutes) : 0;
   const start = async () => {
     const now = await loadMyRun(classId, scope.id, uid).catch(() => undefined);
-    if (!now) return void tell('We couldn’t open this exam just now. Check your connection and try again.');
+    if (!now) return void tell('We couldn’t open this exam. Check your connection and try again.');
     if (!now.submittedMs) return void tell(`${name}’s exam is already open again.`);
     setError(''); setWhy(''); setMinutes(String((scope.minutes && minutesLeftOf(now, scope.minutes)) || 10)); setRun(now);
   };
@@ -25,7 +25,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
       onOpened?.();
     } catch (e) {
       console.error(e);
-      setError((e as { code?: string }).code === 'functions/failed-precondition' ? `${name} has handed it in again since you looked. Close this and open the exam once more.` : 'We couldn’t open the exam just now. Check your connection and try again. Nothing has changed.');
+      setError((e as { code?: string }).code === 'functions/failed-precondition' ? `${name} has handed in the exam again. Close this window, then open the exam again.` : 'We couldn’t open the exam. Check your connection and try again. It’s still handed in.');
     } finally { setBusy(false); }
   };
   return <>
@@ -35,14 +35,14 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
       <button type="submit" className="btn primary" disabled={busy}>{busy ? 'Opening…' : 'Open the exam again'}</button>
     </>}>
       <ul>
-        <li>{name}’s answers come back, and {name} can change them.</li>
-        <li>Marks and comments you’ve given stay. Only the class’s teachers can see them. The rest is marked again when {name} hands in.</li>
-        {scope.released && <li>{name}’s result is hidden again until you release it. {name} may have seen the right answers already.</li>}
+        <li>{name} can see and change their answers.</li>
+        <li>Marks and comments you’ve given stay, and only the class’s teachers can see them. The rest is marked again when {name} hands in.</li>
+        {scope.released && <li>{name}’s result is hidden until you release it again. {name} may already have seen the right answers.</li>}
       </ul>
       {scope.minutes && <label className="field"><span>Minutes to finish</span>
         <input inputMode="numeric" value={minutes} onChange={(e) => { setMinutes(e.target.value); setError(''); }} />
         <small className="hint">{left ? `${name} had ${left} ${left === 1 ? 'minute' : 'minutes'} left.` : `${name} had no time left.`} The time starts when you open the exam.</small></label>}
-      <label className="field"><span>Why, if you like. {name} sees this</span>
+      <label className="field"><span>The reason {name} sees (optional)</span>
         <input value={why} maxLength={300} onChange={(e) => setWhy(e.target.value)} /></label>
       <p className="hint">You can’t undo this.</p>
       {error && <p className="error" role="alert">{error}</p>}

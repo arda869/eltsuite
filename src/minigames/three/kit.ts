@@ -209,7 +209,7 @@ export class Kit {
   sign({ w = 1.95, h = 0.66, wood = '#f3c98b', edge = '#b87a45', ink = '#4a2c1a' } = {}): Sign {
     const face = this.words('', w / h, ink), g = group(mesh(this.box(w + 0.12, h + 0.12, 0.12, 0.05), this.mat(edge)), mesh(this.box(w, h, 0.16, 0.07), this.mat(wood, { rough: 0.75 }), 0, 0, 0.02), face) as Sign;
     face.scale.setScalar(w); face.position.z = 0.112; face.renderOrder = 2;
-    g.say = (s, i) => face.set(s, i); g.size = [w, h];
+    g.say = (s, i, most) => face.set(s, i, undefined, most); g.size = [w, h];
     return g;
   }
   confetti(n = 34, colours = this.look === 'adult' ? GOLD : COLOURS): Burst {
@@ -224,7 +224,7 @@ export class Kit {
 export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'lop' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
 export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold' | 'hide') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
 export type Words = T.Group & { set: (text: string, ink?: string, /** Its picture, where the game says when it is seen. */ pic?: HTMLImageElement | null, /** No larger than this (oneSize). */ most?: number) => void };
-export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };
+export type Sign = T.Group & { say: (text: string, ink?: string, most?: number) => void; size: [number, number] };
 export type Burst = T.Group & { at: (x: number, y: number, z: number, size?: number) => void; tick: (dt: number) => void };
 const GOLD = ['#f0c27c', '#fff1d6', '#d98f63', '#c9ccd4', '#e0ab57'];
 export const COLOURS = ['#ff5f6d', '#ffa62b', '#35c26b', '#2f9bff', '#a066ff', '#ff6fb5', '#16c2c2'];
@@ -254,9 +254,13 @@ function fitted(x: CanvasRenderingContext2D, text: string, aspect: number, font:
   const board = aspect > 1.5;
   const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * (board ? 0.85 : 0.93)) / wide) * 100, (h * (board ? 0.72 : 0.78)) / lines.length); };
   let best = [text], size = fit(best);
-  // Three lines only where the face is nearly as high as it is wide.
-  if (aspect < 2.4 && parts.length > 2 && parts.length < 14) for (let i = 1; i < parts.length - 1; i++) for (let k = i + 1; k < parts.length; k++) { const three = [parts.slice(0, i).join(' '), parts.slice(i, k).join(' '), parts.slice(k).join(' ')], s = fit(three); if (s > size * 1.12) { best = three; size = s; } }
-  for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
+  // Of the breaks that are written nearly as large as each other, the most even one: “waiting for / a late bus”.
+  const broken = (all: string[][]) => { let most: string[] = [], good = 0; for (const l of all) { const n = l.map((q) => q.length), v = fit(l) - (Math.max(...n) - Math.min(...n)) * 0.4; if (v > good) { most = l; good = v; } } return most; };
+  const cut = (...at: number[]) => [0, ...at].map((a, i) => parts.slice(a, at[i]).join(' '));
+  const wider = (lines: string[]) => { const s = lines.length ? fit(lines) : 0; if (s > size * 1.12) { best = lines; size = s; } };
+  if (parts.length < 24) wider(broken(parts.slice(1).map((_, i) => cut(i + 1))));
+  // Three lines only where the face is not much wider than it is high.
+  if (aspect < 2.8 && parts.length > 2 && parts.length < 16) wider(broken(parts.slice(2).flatMap((_, k) => parts.slice(1, k + 2).map((_, i) => cut(i + 1, k + 2)))));
   return { best, size, w, h, board };
 }
 function paint(text: string, aspect: number, ink: string, font: (n: number) => string, most = Infinity) {

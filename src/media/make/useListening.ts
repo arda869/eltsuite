@@ -61,7 +61,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       setVoiceState('ready');
       const suits = (people: Person[]) => people.map((p, i) => ({ ...p, voice: next.voices.some((v) => v.id === p.voice) ? p.voice : next.voices[i % next.voices.length].id, accent: next.supportsAccent ? p.accent : '' }));
       setWork((w) => { const people = suits(w.people); return people.every((p, i) => p.voice === w.people[i].voice && p.accent === w.people[i].accent) ? w : { ...w, people, back: undefined }; });
-    } catch (e) { if (mounted.current && request === asked.current) setVoiceState((e as Error).message || 'We couldn’t get the voices just now.'); }
+    } catch (e) { if (mounted.current && request === asked.current) setVoiceState((e as Error).message || 'We couldn’t get the voices.'); }
   }, []);
   useEffect(() => {
     mounted.current = true;
@@ -91,7 +91,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       n.buffer = bufferOf(take.samples, take.rate); n.connect(c.destination); n.start();
       n.onended = () => { if (node.current === n) stop(); };
       node.current = n;
-    } catch (e) { stop(); if (mounted.current) setError((e as Error).message || 'We couldn’t play that just now. Try again.'); }
+    } catch (e) { stop(); if (mounted.current) setError((e as Error).message || 'We couldn’t play the voice. Try again.'); }
   };
   const playLine = (l: SpokenLine) => { const t = all.current.get(keyOf(l, now.current)); if (t) void sound(l.id, () => t); };
   const sampleOf = (voice: string) => voices.find((v) => v.id === voice)?.previewURL;
@@ -113,7 +113,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       patch({ ...made, title: data.title?.trim() || nameFrom(w.topic, 'Listening'), own: null, back: undefined, before });
       setFailed({});
       step(1);
-    } catch (e) { if (!wasStopped(e) && mounted.current) setError(failedWords(e, 'We couldn’t write the script just now. Try again.')); }
+    } catch (e) { if (!wasStopped(e) && mounted.current) setError(failedWords(e, 'We couldn’t write the script. Try again.')); }
     finally { lock.current = false; if (mounted.current) setDrafting(''); }
   };
   const useOwn = () => {
@@ -137,7 +137,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
       const made = await messyRewrite(calm).catch((e) => { console.error(e); return { lines: messyScript(calm), by: 'code' as const }; });
       if (!mounted.current) return;
       patch({ lines: made.lines.map((l) => ({ id: newId(), speaker: w.people.find((p) => p.name.trim() === l.speaker)?.id ?? w.people[0].id, text: l.text, direction: '', begins: l.begins })), back: undefined, before: { title: w.title, people: w.people, lines: w.lines, way: w.back?.way ?? w.way } });
-      if (made.by === 'code') setNote('We couldn’t write it with AI just now, so we made some simple changes. You can still use this one.');
+      if (made.by === 'code') setNote('We couldn’t use AI for the new script, so we made some simple changes. You can still use this script.');
     } finally { lock.current = false; if (mounted.current) setDrafting(''); }
   };
   const setLines = (lines: SpokenLine[]) => patch({ lines });
@@ -181,7 +181,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
         } catch (e) {
           if (!mounted.current) return false;
           const n = now.current.lines.findIndex((x) => x.id === l.id) + 1;
-          setFailed((f) => ({ ...f, [l.id]: failedWords(e, 'We couldn’t make this voice just now.') }));
+          setFailed((f) => ({ ...f, [l.id]: failedWords(e, 'We couldn’t make this voice.') }));
           moved = codeOf(e) === 'failed-precondition';
           // Two in a row, or something no other line would get past: the rest would only fail too.
           if (++inARow > 1 || moved || ['resource-exhausted', 'permission-denied', 'unauthenticated', 'invalid-argument'].includes(codeOf(e))) { setError(`We stopped at line ${n}. ${done ? 'The voices that are ready are kept.' : 'Your words are still here.'}`); break; }

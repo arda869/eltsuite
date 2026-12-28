@@ -39,7 +39,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
    if(!retryPicture)request.current=input;
    const result=(await live.run(call,input)).data;
    if(alive.current&&run.current===ticket)setDraft(result);
-  }catch(e){if(alive.current&&run.current===ticket&&!wasStopped(e))setError((e as Error).message||'The definition could not be drafted. Your fields are kept.');}
+  }catch(e){if(alive.current&&run.current===ticket&&!wasStopped(e))setError((e as Error).message||'We couldn’t write the definition. What you typed is still here.');}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusyChange?.(false);}}
  }
  const without=(old:DefData):DefData=>{
@@ -55,7 +55,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
     const id='definition_'+from.requestId;
     await setDoc(mediaDoc(editorClassId||'user:'+user.uid,id),{data:from.picture.data,type:'image/jpeg',size:Math.floor(from.picture.data.length*3/4),aiGenerated:true,visualStyle:from.picture.style,createdAt:serverTimestamp()});image='media:'+id;
    }
-  }catch{setError('We couldn’t keep the picture. The words are filled in.');}
+  }catch{setError('The words are filled in, but we couldn’t save the picture.');}
   if(!alive.current)return;
   onUse(old=>{
    const next=without(old),mine:DefData={},trans={...next.trans},mineTrans:Record<string,string>={};
@@ -86,7 +86,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
     <AiButton type="submit" className="btn small-btn" credits={1}>Suggest again</AiButton>
    </form>}
    {picture?.status==='failed'&&<p>{picture.error||'The picture didn’t finish.'} <button type="button" onClick={()=>void suggest(true)}>Try the picture again</button></p>}
-   {['running','pending'].includes(picture?.status||'')&&<p>The picture is still being made. <button type="button" onClick={()=>void suggest(true)}>Check now</button></p>}
+   {['running','pending'].includes(picture?.status||'')&&<p>The picture isn’t ready yet. <button type="button" onClick={()=>void suggest(true)}>Check now</button></p>}
   </div>}
  </>;
 }

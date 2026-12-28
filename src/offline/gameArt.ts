@@ -1,6 +1,5 @@
 import type { MiniGame, MiniLook } from '../minigames/model';
-import { kindOf } from '../minigames/kinds';
-import { SCENE_FOOT } from '../minigames/shape';
+import { filled } from '../minigames/playPlan';
 import '../minigames/minigames.css';
 import type { WorldApi } from '../minigames/world';
 import { fetched } from './pack';
@@ -23,7 +22,7 @@ export const shippedArt = async (url: string): Promise<GameArt> => finish(await 
 const canvasOf = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => Promise<string>) {
   const { canDraw } = await import('../lib/canDraw');
-  if (!canDraw(look === 'simple')) throw Error('It can’t be drawn on this device.');
+  if (!canDraw(look === 'simple')) throw Error('We couldn’t draw this game on this device.');
   const [{ ctxOf, newPlay, momentOf }, simple, world] = await Promise.all([import('../minigames/rules'), look === 'simple' ? import('../minigames/flat/engine') : null, look === 'simple' ? null : import('../minigames/three/engine')]);
   const dress = await import('../minigames/dressDraw').then((m) => m.dressFor(game, look, picture)).catch(() => null);
   // The letters its signs are written in. A letter that comes later would be missing from the picture.
@@ -32,7 +31,7 @@ async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => P
   let at = 0;
   const api: WorldApi = {
     game, seed: 'cover:1', calm: true, me: '', people: () => [{ id: '', name: '' }], hits: off, sound: off, right: off, wrong: off, placed: off, mended: off, keyed: off, caught: off, steer: off, reply: off, listen: off, tally: off, say: off,
-    read: async () => false, now: () => ctxOf(game, play, at, '', [], true), picture, dress, face: () => ({ img: null }), mine: () => true, turn: () => null,
+    read: async () => false, now: () => ctxOf(game, play, at, '', [], true), picture, dress, face: () => ({ img: null }), mine: () => true, turn: () => null, zones: () => filled(game.game),
   };
   const made = simple ? await simple.startFlat(canvas, game.game, api, room, () => at) : await world!.startEngine(canvas, game.game, look, api, room, () => at, off);
   try {
@@ -42,8 +41,7 @@ async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => P
     for (; at < 1.6; at += 1 / 30) made.world.tick(1 / 30, at);
     made.resize(room);
     // Read at once: a 3D picture is gone from its canvas when the browser has shown it.
-    // A game whose question is on a card has nothing in the foot of its frame, where the card stands.
-    const high = kindOf(game.game).card ? Math.round(H * SCENE_FOOT) : H, out = canvasOf(W, high); out.getContext('2d')!.drawImage(canvas, 0, 0);
+    const out = canvasOf(); out.getContext('2d')!.drawImage(canvas, 0, 0);
     return out;
   } finally { made.dispose(); }
 }

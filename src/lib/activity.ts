@@ -82,7 +82,7 @@ export function useLearnerTimeline(classId: string, uid: string, learnerId: stri
       const out: Activity[] = [], lost: string[] = [];
       got.forEach((r, i) => {
         if (r.status === 'fulfilled') return void out.push(...r.value);
-        console.error(`Could not load a learner’s ${read[i][0]}`, r.reason);
+        console.error(`Couldn’t load a learner’s ${read[i][0]}`, r.reason);
         lost.push(read[i][0]);
       });
       setMissing(lost);

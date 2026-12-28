@@ -142,7 +142,7 @@ export async function notKept(s, base, axe, out) {
   assert(await p.evaluate(() => { const b = document.querySelector('.conn-banner'); return !b || document.querySelector('.ed-note').getBoundingClientRect().bottom <= b.getBoundingClientRect().top; }), 'the two notes stand clear of each other');
   await axe(p, 'Recording editor: offline', out);
   await mark(p).click(); await ask(p).waitFor();
-  assert.match(await ask(p).innerText(), /Leave before this is in My Files\?[\s\S]*It stays in this browser on this computer for 30 days\./);
+  assert.match(await ask(p).innerText(), /Leave before your work is in My Files\?[\s\S]*Your work stays in this browser on this computer for 30 days\./);
   await axe(p, 'Recording editor: leaving before it is kept', out);
   await button(p, 'Stay here').click(); assert.equal((await kept(p)).length, 0);
   // Connected again: there, by itself, and the words go.
@@ -157,7 +157,7 @@ export async function notKept(s, base, axe, out) {
   // The connection goes half-way through sending: nothing half-made is in My Files, and one is there in the end.
   await fresh(p, base);
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/teacher1/media/', count: 99, delay: 400, code: 'unavailable' }])));
-  await upload(p, 'Ferry', 3); await editor(p); await says(p, /We couldn’t put this in My Files just now\. Your work is in this browser, and we’ll keep trying\./);
+  await upload(p, 'Ferry', 3); await editor(p); await says(p, /We couldn’t save your work in My Files\. It’s in this browser, and we’ll keep trying\./);
   assert.equal((await kept(p, /Ferry/)).length, 0);
   await p.evaluate(() => sessionStorage.removeItem('mockfs-faults')); await line(p, true); await until(p, (l) => l.some((x) => x.row.name === 'Ferry'), 'the second try');
   await p.waitForTimeout(500); assert.equal((await kept(p, /Ferry/)).length, 1);
@@ -165,7 +165,7 @@ export async function notKept(s, base, axe, out) {
   // No space left: what to do about it. The sound is safe here.
   await fresh(p, base);
   await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts', 'teacher1'), { over: true }, { merge: true }); sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/teacher1/media/', count: 99, code: 'permission-denied' }])); });
-  await upload(p, 'Station'); await editor(p); await says(p, /Your space is full, so this is only in this browser for now\. Delete something in My Files, and we’ll put it there\./);
+  await upload(p, 'Station'); await editor(p); await says(p, /Your space is full, so your work is only in this browser for now\. Delete something in My Files, and we’ll save your work there\./);
   await p.evaluate(async () => { sessionStorage.removeItem('mockfs-faults'); const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts', 'teacher1'), { over: false }, { merge: true }); });
   await line(p, true); await until(p, (l) => l.some((x) => x.row.name === 'Station'), 'room again');
 }
@@ -181,7 +181,7 @@ export async function twoPlaces(s, base, axe, out) {
   await split(p); const [mine] = await until(p, ([x]) => (x.m.v ?? 0) !== (w.m.v ?? 0), 'the first tab’s change');
   await split(q); await says(q, /This recording was changed somewhere else\. What you’ve done here is only in this browser\./);
   assert.equal((await kept(p))[0].m.v, mine.m.v); await axe(q, 'Recording editor: changed in another tab', out);
-  await button(q, 'Keep it as a new recording').click(); const both = await until(p, (l) => l.length === 2, 'the second tab’s own');
+  await button(q, 'Save as a new recording').click(); const both = await until(p, (l) => l.length === 2, 'the second tab’s own');
   assert.deepEqual(both.map((x) => x.row.name).sort(), ['Weather', 'Weather (2)']); assert.equal(both.find((x) => x.id === w.id).m.v, mine.m.v);
   await q.close();
 
@@ -210,11 +210,11 @@ export async function twoPlaces(s, base, axe, out) {
   await fresh(p, base); await upload(p, 'Old tram'); await editor(p); const [tram] = (await until(p, (l) => l.some((x) => x.row.name === 'Old tram'), 'Old tram')).filter((x) => x.row.name === 'Old tram');
   await p.evaluate(async (id) => (await import('/src/lib/archive.ts')).archiveRemove('teacher1', id), tram.id);
   await split(p); await says(p, /This recording was deleted somewhere else\. What you’ve done here is only in this browser\./);
-  assert.equal((await kept(p, /Old tram/)).length, 0); await button(p, 'Keep it as a new recording').click(); await until(p, (l) => l.some((x) => x.row.name === 'Old tram'), 'kept again');
+  assert.equal((await kept(p, /Old tram/)).length, 0); await button(p, 'Save as a new recording').click(); await until(p, (l) => l.some((x) => x.row.name === 'Old tram'), 'kept again');
 
   // Go back to how it was when it was opened, and Undo.
   await p.goto(`${base}/media/recording/${(await kept(p, /Old tram/))[0].id}?as=teacher`); await editor(p); const n = await p.locator('.sx-clip:not(.sfx)').count();
-  await split(p); await p.waitForFunction((k) => document.querySelectorAll('.sx-clip:not(.sfx)').length > k, n); await choose(p, 'File', 'Go back to how it was when you opened it');
+  await split(p); await p.waitForFunction((k) => document.querySelectorAll('.sx-clip:not(.sfx)').length > k, n); await choose(p, 'File', 'Go back to the version you opened');
   await p.waitForFunction((k) => document.querySelectorAll('.sx-clip:not(.sfx)').length === k, n);
 }
 
@@ -226,7 +226,7 @@ export async function fromTask(s, base, axe, out) {
   const words = p.locator('.ProseMirror', { hasText: 'Listen to this.' }).first(); await words.waitFor({ timeout: 30000 });
   const open = async () => {
     await words.click(); await p.keyboard.press('End'); await p.keyboard.type('/sound'); await p.waitForTimeout(400); await p.keyboard.press('Enter');
-    await p.getByText('Record your voice here and tidy it up.').or(p.getByRole('tab', { name: 'Record' })).or(p.getByRole('button', { name: /^Record/ })).first().click({ timeout: 15000 });
+    await p.getByText('Record your voice here and edit it.').or(p.getByRole('tab', { name: 'Record' })).or(p.getByRole('button', { name: /^Record/ })).first().click({ timeout: 15000 });
     const ed = p.getByRole('dialog', { name: 'Recording editor' }); await ed.waitFor(); return ed;
   };
   const inTask = async () => JSON.stringify((await fs(p))[`classes/${demo.classId}/items/${demo.itemId}/tasks/with-sound`].content);

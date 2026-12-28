@@ -48,7 +48,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
       if (mine === run.current) setStatus('problem');
     }
   }, [d.id]);
-  const unname = async () => { for (let n = 1; onRename && n < 100; n++) { try { return await onRename('Untitled minigame' + (n > 1 ? ` (${n})` : '')); } catch (e) { if (!/already called/.test((e as Error).message)) return; } } };
+  const unname = async () => { for (let n = 1; onRename && n < 100; n++) { try { return await onRename('Untitled minigame' + (n > 1 ? ` (${n})` : '')); } catch (e) { if (!/already a file called/.test((e as Error).message)) return; } } };
   const change = (g: MiniGame) => {
     // The name came with the sample words. When the last of them has gone, so has it, unless the teacher gave it one.
     if (samplesLeft(game) && !samplesLeft(g) && g.items !== game.items && namedBySamples(game, title)) void unname();
@@ -106,14 +106,14 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
 
   const stage = (
     <div className="mini-room">
-      {canEdit && <SaveState className="mini-unsaved" status={status}>We couldn’t save that just now. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
+      {canEdit && <SaveState className="mini-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
       {offline.making && <p className="mini-making" role="status">{MAKING_GAME}</p>}
       <div className="mini-stage" role="region" aria-label="The game">
         {needs ? (
           <div className="mini-still"><img src={pictureOf(play.game, lookOf(play))} alt="" />
             <div className="mini-needs">
-              <strong>{canEdit ? 'Add your words to play' : 'No game here yet'}</strong>
-              <span>{canEdit ? needs : 'It will appear here when its owner adds the words.'}</span>
+              <strong>{canEdit ? 'Add your words to play' : 'This game has no words yet'}</strong>
+              <span>{canEdit ? needs : 'You can play when the owner adds some words.'}</span>
               {canEdit && <button type="button" className="btn primary" onClick={() => toWords()}>Add words</button>}
             </div>
           </div>

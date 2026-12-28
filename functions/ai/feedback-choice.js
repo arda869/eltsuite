@@ -23,7 +23,7 @@ export const newFeedback = () => ({ kind: 'general', areas: [], guide: null });
 export const givesMark = f => f?.kind === 'mark';
 /** What is still to choose, in words; '' when it is ready. */
 export function feedbackMissing(f) {
-  if (f?.kind === 'areas') return cleanAreas(f.areas).length ? '' : 'Choose what to comment on first.';
+  if (f?.kind === 'areas') return cleanAreas(f.areas).length ? '' : 'Choose an area for the feedback first.';
   if (f?.kind === 'mark') return f.guide?.criteria?.length ? '' : 'Choose how you mark it first.';
   return '';
 }

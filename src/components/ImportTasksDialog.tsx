@@ -71,7 +71,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: 
 
   return (
     <Window steady title="From another lesson" label="From another lesson" size="md" className="it-dialog" onClose={onClose} contained>
-      <span className="hint">From any lesson or self-practice in your classes. Pictures, sounds and answer keys come with them.</span>
+      <span className="hint">Copy tasks from any lesson or self-practice in your classes. Their pictures, sounds and answer keys come too.</span>
         <div className="it-pick">
           <label className="field">
             Class
@@ -122,7 +122,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: 
             Cancel
           </button>
           <button className="btn primary" disabled={!chosen.length} onClick={go}>
-            {chosen.length > 1 ? `Copy ${chosen.length} tasks in` : 'Copy in'}
+            {chosen.length > 1 ? `Copy ${chosen.length} tasks` : 'Copy'}
           </button>
         </WinActions>
     </Window>

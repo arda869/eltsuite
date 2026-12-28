@@ -37,7 +37,7 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
     const j=await job.get();if(!j.exists||!place.holds(j)||j.get('action')!=='rebuild')bad('That import is not available.');
     // A quick look while the import runs: which step it is on, for the progress line.
     if(d.light===true)return {status:j.get('status'),phase:j.get('phase')??''};
-    if(j.get('expiresAt')?.toMillis()<Date.now()&&!j.get('createdItemId'))throw new HttpsError('failed-precondition','This temporary import has expired. Start a new import from the original.');
+    if(j.get('expiresAt')?.toMillis()<Date.now()&&!j.get('createdItemId'))throw new HttpsError('failed-precondition','This import has expired. Start again from the original source.');
     const original=j.get('createdItemId')?null:await readImportSource(job);
     return {sourcePreviews:original?.images??[],status:j.get('status'),...(j.get('status')==='completed'?readGenerationResult(j.data()):{}),createdItemId:j.get('createdItemId')??'',taskId:j.get('taskId')??''};
   }
@@ -46,20 +46,20 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
     let rebuilt;try{rebuilt=checkRebuild(d.rebuilt,d.scope,{training:place.training});}catch(e){bad(e.message);}
     const plans=importPicturePlans(rebuilt);if(plans.some(p=>p.asset&&pictureRecipe(p).id!==p.asset))bad('The illustration settings changed. Recreate it from the updated source crop before saving.');
     const before=await job.get();
-    if(before.get('expiresAt')?.toMillis()<Date.now())throw new HttpsError('failed-precondition','This temporary import has expired. Start a new import from the original.');
+    if(before.get('expiresAt')?.toMillis()<Date.now())throw new HttpsError('failed-precondition','This import has expired. Start again from the original source.');
     if(before.get('status')!=='completed'||!place.holds(before)||before.get('scope')!==d.scope)bad('Rebuild the materials before adding them.');
     let trusted=readGenerationResult(before.data());
     const matches=result=>result?.checks?.length===rebuilt.tasks.length&&rebuilt.tasks.every(t=>result.checks.some(c=>c.stageId===t.stageId&&c.hash===importTaskHash(t)));
     if(!before.get('createdItemId')&&!matches(trusted)){
       const original=await readImportSource(job);
-      if(!original)throw new HttpsError('failed-precondition','This older import has no source available for the new sense check. Start a new import from the original.');
+      if(!original)throw new HttpsError('failed-precondition','This import is too old for the new check. Start again from the original source.');
       const lock=createHash('sha256').update(JSON.stringify(rebuilt)+Date.now()).digest('hex');
-      await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.get('createdItemId'))throw new HttpsError('failed-precondition','This import was already added. Check its saved destination.');if((j.get('reviewLockedUntil')??0)>Date.now())throw new HttpsError('failed-precondition','A source check is already running. Check the saved import shortly.');tx.update(job,{reviewLock:lock,reviewLockedUntil:Date.now()+390000});});
+      await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.get('createdItemId'))throw new HttpsError('failed-precondition','You’ve already added this import. Look where you saved the task.');if((j.get('reviewLockedUntil')??0)>Date.now())throw new HttpsError('failed-precondition','We’re already checking the source. Look at the saved import again in a moment.');tx.update(job,{reviewLock:lock,reviewLockedUntil:Date.now()+390000});});
       try{
         const policy=await usageContext(db,req.auth),month=new Date().toISOString().slice(0,7),budget=db.doc((policy.isAdmin?'aiAdminBudgets/':'aiBudgets/')+month);
         showImported(rebuilt,{lesson:d.scope!=='task'});
         trusted=await senseCheckImport({rebuilt,source:original,training:place.training,deadline,watch:watchCheck(d.scope),run:meteredImportReview({db,budget,job,isAdmin:policy.isAdmin,apiKey,model})});
-        await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.get('reviewLock')!==lock||j.get('createdItemId'))throw new HttpsError('aborted','The saved import changed. Check it again.');tx.update(job,{...encodeGenerationResult(trusted),reviewLockedUntil:0});});
+        await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.get('reviewLock')!==lock||j.get('createdItemId'))throw new HttpsError('aborted','The saved import has changed. Check it again.');tx.update(job,{...encodeGenerationResult(trusted),reviewLockedUntil:0});});
         return {...trusted,needsReview:true};
       }catch(e){await job.update({reviewLockedUntil:0});throw e;}
     }
@@ -75,8 +75,8 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
       if(!await place.open(tx,uid,p.data(),a.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
       if(j.get('status')!=='completed'||!place.holds(j)||j.get('action')!=='rebuild'||j.get('scope')!==d.scope)bad('Rebuild the materials before adding them.');
       if(j.get('createdItemId')){if(j.get('createdItemId')!==targetId)bad('This import was already added elsewhere.');return;}
-      if(!matches(readGenerationResult(j.data())))throw new HttpsError('failed-precondition','These edits need a fresh source check. Check the saved import and try again.');
-      if(d.scope==='task'&&!old.exists)bad('That lesson no longer exists.');
+      if(!matches(readGenerationResult(j.data())))throw new HttpsError('failed-precondition','We need to check the source again after these changes. Open the saved import and try again.');
+      if(d.scope==='task'&&!old.exists)bad('We couldn’t find that lesson. It may have been deleted.');
       if(d.scope!=='task')tx.create(item,{type:creationTypeOf(j.get('creationType')),title:rebuilt.title,topicId:null,order:(last.docs[0]?.get('order')??-1)+1,hidden:true,locked:false,taskCount:rebuilt.tasks.length,createdAt:Timestamp.now()});
       for(const id of pictureIds){const mediaId=mediaByAsset[id].slice(6),jpeg=pictureData[id].jpeg;tx.create(place.media.doc(mediaId),{data:jpeg,type:'image/jpeg',size:Buffer.from(jpeg.split(',')[1],'base64').length,public:false,aiGenerated:true});}
       rebuilt.tasks.forEach((task,i)=>{const native=nativeTask(task,i,taskId),ref=item.collection('tasks').doc(taskId+'_'+i),content=resolveImportPictures(native.content,plans,mediaByAsset),nodes=Object.fromEntries(Object.entries(native.activities??{}).map(([id,node])=>[id,resolveImportPictures(node,plans,mediaByAsset)]));
@@ -94,7 +94,7 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
   const fingerprint=createHash('sha256').update(JSON.stringify({...place.of,source})).digest('hex');
   const usagePolicy=await usageContext(db,req.auth);
   const day=new Date().toISOString().slice(0,10),month=day.slice(0,7),quota=db.doc(`aiPrivate/${uid}/usage/${day}`),global=db.doc(`aiUsage/${day}`),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`),admin=usagePolicy.isAdmin;
-  const existing=await db.runTransaction(async tx=>{const [j,q,g,b]=await Promise.all([tx.get(job),tx.get(quota),tx.get(global),tx.get(budget)]);if(j.exists){if(j.get('fingerprint')!==fingerprint)bad('Start a new import for changed materials.');if(j.get('status')==='completed')return readGenerationResult(j.data());throw new HttpsError('failed-precondition',j.get('status')==='running'?'This import is still running. Check its status shortly.':'The import did not finish. Start a new import.');}
+  const existing=await db.runTransaction(async tx=>{const [j,q,g,b]=await Promise.all([tx.get(job),tx.get(quota),tx.get(global),tx.get(budget)]);if(j.exists){if(j.get('fingerprint')!==fingerprint)bad('Start a new import for changed materials.');if(j.get('status')==='completed')return readGenerationResult(j.data());throw new HttpsError('failed-precondition',j.get('status')==='running'?'We’re still working on this import. Look again in a moment.':'We couldn’t finish the import. Start a new one.');}
     await chargeFeature(tx,db,usagePolicy,'materialImport');let reservation;try{reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin);}catch(e){throw new HttpsError('resource-exhausted',e.message);}
     tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.set(quota,{calls:(q.get('calls')??0)+1});tx.set(global,dailyGlobalUsage(g.data(),1,admin),{merge:true});tx.create(job,{action:'rebuild',...place.of,status:'running',fingerprint,scope:source.scope,creationType:source.creationType,sourceName:source.name,rightsVersion:RIGHTS_VERSION,rightsAcceptedAt:Timestamp.now(),reservedMicroUsd:reservation.reserved,createdAt:Timestamp.now(),expiresAt:Timestamp.fromMillis(Date.now()+86400000)});tx.create(job.collection('source').doc('original'),{sourceJson:JSON.stringify({...source,images:[]})});images.forEach((jpeg,i)=>tx.create(job.collection('sourceImages').doc(String(i)),{jpeg}));return null;});
   if(existing)return existing;
@@ -147,5 +147,5 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
     const result=await senseCheckImport({rebuilt:r.value,source,training:place.training,deadline,watch:watchCheck(source.scope),run:meteredImportReview({db,budget,job,isAdmin:admin,apiKey,model})});
     mark('storage');
     await db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(j.get('status')!=='running')throw Error('Import was already settled.');const settled=settleBudget(b.get('committedMicroUsd'),j.get('reservedMicroUsd'),[r.usage]);tx.update(budget,{committedMicroUsd:settled.balance});tx.update(job,{status:'completed',...encodeGenerationResult(result),costMicroUsd:settled.cost,timings:[...timings,{step:'storage',ms:Date.now()-stepAt}],totalMs:Date.now()-started});});info('Material import timings',{scope:source.scope,images:images.length,totalMs:Date.now()-started,timings});return result;
-  }catch(e){const reason=e instanceof GenerationError?e.reason:phase==='storage'?'storage':'content';warn('Material import failed',{phase,reason});await job.update({status:'failed',failure:{phase,reason}});const detail=e instanceof GenerationError?e.message:'The rebuilt activity could not be saved in the required format.';throw new HttpsError('unavailable',detail+' Your original and existing work are unchanged. Check the saved import before trying again.',{phase,reason});}
+  }catch(e){const reason=e instanceof GenerationError?e.reason:phase==='storage'?'storage':'content';warn('Material import failed',{phase,reason});await job.update({status:'failed',failure:{phase,reason}});const detail=e instanceof GenerationError?e.message:'The rebuilt activity could not be saved in the required format.';throw new HttpsError('unavailable',detail+' Your original and your other work are still here. Check the saved import before you try again.',{phase,reason});}
 }

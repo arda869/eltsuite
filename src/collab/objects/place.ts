@@ -23,11 +23,11 @@ export type Place = {
   w?: number;
 };
 export const WRAPS: { value: Wrap | 'line'; label: string; tip: string }[] = [
-  { value: 'line', label: 'In line', tip: 'It stands in the words, like a big letter' },
-  { value: 'square', label: 'Square', tip: 'Words go round it' },
-  { value: 'tb', label: 'Top and bottom', tip: 'Words stop above it and go on below it' },
-  { value: 'behind', label: 'Behind text', tip: 'Words are written over it' },
-  { value: 'front', label: 'In front of text', tip: 'It covers the words under it' },
+  { value: 'line', label: 'In line', tip: 'The item sits in the line, like a big letter' },
+  { value: 'square', label: 'Square', tip: 'Text wraps around the item' },
+  { value: 'tb', label: 'Top and bottom', tip: 'Text above and below the item only' },
+  { value: 'behind', label: 'Behind text', tip: 'The item is behind the text' },
+  { value: 'front', label: 'In front of text', tip: 'The item covers the text' },
 ];
 export const PLACEABLE = ['picture', 'textBox', 'chart', 'map', 'docShape'] as const;
 /** Things with no width of their own: it is kept in the place. */

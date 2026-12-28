@@ -128,7 +128,7 @@ try {
   await dialog.getByRole('button', { name: /^A2 Teens/ }).click();
   // A class below the activity's level starts with “Make it A2” chosen, and the cost shows before anything runs.
   assert.equal(await dialog.getByRole('button', { name: /^Make it A2/ }).getAttribute('aria-pressed'), 'true');
-  assert.match(await dialog.locator('.rh-adapt-cost').innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);
+  assert.match(await dialog.locator('.rh-adapt-cost').innerText(), /Uses 1 AI credit, but only when you press Suggest adaptation\./);
   const suggest = dialog.getByRole('button', { name: /Suggest adaptation/ });
   assert.match(await suggest.innerText(), /1/);
   await shot(dialog, '3.07-adapt-cost-before');
@@ -242,7 +242,7 @@ try {
   await drawer.getByRole('button', { name: 'Adapt for my class' }).click();
   await drawer.getByRole('button', { name: 'All ideas' }).waitFor();
   assert.match(await drawer.locator('.hub-ideas-adapt').innerText(), /For B1 Tuesday · B1\. Only the words change: the prompts and how it works stay the same\./);
-  assert.equal(await drawer.locator('.hub-ideas-cost').innerText(), 'Uses 1 AI credit. Nothing changes until you choose what to keep.');
+  assert.equal(await drawer.locator('.hub-ideas-cost').innerText(), 'Uses 1 AI credit. You choose which changes to keep.');
   const suggestChanges = drawer.getByRole('button', { name: /Suggest changes/ });
   assert.match(await suggestChanges.innerText(), /1/);
   assert.equal(await suggestChanges.isDisabled(), true, 'nothing runs until the teacher says what to change');
@@ -304,12 +304,12 @@ try {
   const stripDrawer = t.getByRole('dialog', { name: 'Strip story · from the Hub' });
   await stripDrawer.waitFor();
   assert.equal(await stripDrawer.getByRole('button', { name: 'Use this', exact: true }).count(), 0);
-  assert.equal(await stripDrawer.locator('.hub-ideas-foot').innerText(), 'The items here work as a set, so the Hub’s take the place of yours. Everything stays editable, and Undo puts yours back.');
+  assert.equal(await stripDrawer.locator('.hub-ideas-foot').innerText(), 'The items here are a set, so they’ll replace yours. You can edit everything, or undo this.');
   await shot(stripDrawer, '4.03-drawer-replaces');
   await stripDrawer.getByRole('button', { name: 'Replace mine with this' }).click();
   await stripDrawer.waitFor({ state: 'detached' });
   const stripUsed = strips.locator('.ca-hub-used');
-  assert.equal(await stripUsed.locator('span').innerText(), 'Added 4 items from “At the hotel desk”. They took the place of your 2 items. Undo puts them back.');
+  assert.equal(await stripUsed.locator('span').innerText(), 'Added 4 items from “At the hotel desk”. They replaced your 2 items. You can undo this.');
   assert.deepEqual(await promptRows(strips), ['A guest arrived at the hotel late at night.', 'The receptionist could not find the booking.', 'The guest showed an email on her phone.', 'In the end she got the best room in the hotel.']);
   await stripUsed.getByRole('button', { name: 'Undo' }).click();
   await stripUsed.waitFor({ state: 'detached' });
@@ -342,7 +342,7 @@ try {
   await phoneDialog.getByRole('button', { name: /^A2 Teens/ }).click();
   const phoneCost = phoneDialog.locator('.rh-adapt-cost');
   await phoneCost.scrollIntoViewIfNeeded();
-  assert.match(await phoneCost.innerText(), /Uses 1 AI credit\. Nothing runs until you press Suggest adaptation\./);
+  assert.match(await phoneCost.innerText(), /Uses 1 AI credit, but only when you press Suggest adaptation\./);
   await noSpill('Adapt for my class');
   await shot(pp, '3.07-adapt-cost-before-phone');
   await pp.evaluate(() => localStorage.setItem('mockHubAdapt', JSON.stringify({
@@ -395,7 +395,7 @@ try {
   assert.deepEqual(saved, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
   // Publish copies it to the copy teachers see, and their activity page reads it: a one-to-one class is ruled out.
   await editor.p.getByRole('button', { name: 'Publish', exact: true }).click();
-  await editor.p.getByText(/Published\. Teachers see this copy/).waitFor({ timeout: 30000 }).catch(async () => { throw Error(`Publishing failed: ${(await editor.p.locator('.rhe-error').allInnerTexts()).join(' ')}`); });
+  await editor.p.getByText(/Published\. Teachers now see this copy/).waitFor({ timeout: 30000 }).catch(async () => { throw Error(`Publishing failed: ${(await editor.p.locator('.rhe-error').allInnerTexts()).join(' ')}`); });
   const live = await editor.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))['resourceHubPublished/fitd'].suits);
   assert.deepEqual(live, { learners: ['adults', 'teens'], sizes: ['small', 'large'] });
   await editor.p.goto(`${base}/resource-hub?activity=otg-070`);

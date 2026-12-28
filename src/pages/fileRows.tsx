@@ -42,7 +42,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     go(leaveTo);
     showUndo(`Moved “${d.title}” to the recycle bin.`, () => gone.then(() => restoreSharedDoc(d)));
     await gone.catch((e) => { dismissUndo(); throw e; });
-  }, `We couldn’t move “${d.title}” to the recycle bin just now. Check your connection and try again.`);
+  }, `We couldn’t move “${d.title}” to the recycle bin. Check your connection and try again.`);
   const move = (to: string) => {
     setMoving(false);
     const from = d.path ?? '';
@@ -51,7 +51,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
       const moved = setDocPath(d.id, to);
       showUndo(`Moved “${d.title}” to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, () => moved.then(() => setDocPath(d.id, from)));
       await moved.catch((e) => { dismissUndo(); throw e; });
-    }, `We couldn’t move “${d.title}” just now. Check your connection and try again. It is where it was.`);
+    }, `We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`);
   };
   // The name is changed where it shows: in the bar.
   const rename = () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.dp-bar .file-name')?.focus(), 0);

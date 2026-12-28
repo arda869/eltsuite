@@ -12,7 +12,7 @@ import './dictation.css';
 // Tools → Dictate: what the teacher says goes in at the cursor. Our own transcription writes it down (the one the
 // Recording editor uses, with its daily limit); the browser's speech service would send the voice to another company.
 const SEEN = 'll.dictateSeen';
-const why = (e: unknown) => { const m = (e as Error)?.message ?? ''; return (e as { name?: string })?.name === 'NotAllowedError' ? 'We can’t hear you. Let this site use your microphone, in the address bar, then try again.' : (e as { name?: string })?.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : m && /[.!?]$/.test(m) && !/firebase|internal/i.test(m) ? m : 'We couldn’t write that down just now. Check your connection and try again.'; };
+const why = (e: unknown) => { const m = (e as Error)?.message ?? ''; return (e as { name?: string })?.name === 'NotAllowedError' ? 'We can’t use your microphone. Allow it for this site in the address bar, then try again.' : (e as { name?: string })?.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : m && /[.!?]$/.test(m) && !/firebase|internal/i.test(m) ? m : 'We couldn’t turn your speech into text. Check your connection and try again.'; };
 
 /** Puts words in at the cursor, as typing would: a suggestion while suggesting, and one step to undo. */
 function write(editor: Editor, said: string) {
@@ -49,7 +49,7 @@ export function DictationBar({ editor, onClose }: { editor: Editor; onClose: () 
       const m = await listen({
         onLevel: (level, quiet) => {
           if (meter.current) meter.current.style.setProperty('--level', String(level));
-          if (quiet >= FORGOTTEN) void stopNow.current(quiet === Infinity ? 'Your microphone stopped, so dictation is off.' : 'We heard nothing for a while, so the microphone is off.');
+          if (quiet >= FORGOTTEN) void stopNow.current(quiet === Infinity ? 'Your microphone stopped, so dictation is off.' : 'We didn’t hear anything for a while, so the microphone is off.');
         },
         // One at a time, so the words come out in the order they were said.
         onPiece: (samples, rate) => { setBusy((n) => n + 1); queue.current = queue.current.then(async () => {
@@ -75,13 +75,13 @@ export function DictationBar({ editor, onClose }: { editor: Editor; onClose: () 
   if (!told) return (
     <Window title="Dictate" className="dic-win" onClose={onClose} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" onClick={() => { try { localStorage.setItem(SEEN, '1'); } catch { /* asked again next time */ } setTold(true); }}>Turn on the microphone</button></>}>
       <div className="dic-about">
-        <p>Speak, and your words go in where the cursor is, with punctuation. They come in a little after you pause.</p>
-        <ul><li>Say “new line” or “new paragraph” on its own to start one.</li><li>Click somewhere else to carry on there.</li><li>Each part of what you say counts towards your transcriptions for the day.</li></ul>
-        <p className="hint">Your voice goes to our transcription service and comes back as words. We don’t keep the sound. Dictate on your own, not while learners are talking.</p>
+        <p>Speak, and your words are added at the cursor, with punctuation. They appear a moment after you pause.</p>
+        <ul><li>To start a new line or paragraph, pause and say “new line” or “new paragraph”.</li><li>Click somewhere else to continue there.</li><li>Dictation counts towards your transcriptions for the day.</li></ul>
+        <p className="hint">Your voice goes to our transcription service, which turns it into text. We don’t keep the sound. Dictate on your own, not while learners are talking.</p>
       </div>
     </Window>
   );
-  const text = problem || (state === 'on' ? (busy ? 'Listening, and writing what you said…' : 'Listening. Speak now.') : state === 'ending' ? 'Writing the last of it…' : 'One moment…');
+  const text = problem || (state === 'on' ? (busy ? 'Listening, and writing what you said…' : 'Listening. Speak now.') : state === 'ending' ? 'Finishing the text…' : 'One moment…');
   return (
     <div className={'dic-bar is-' + state} role="region" aria-label="Dictation" onMouseDown={(e) => e.preventDefault()}>
       <span className="dic-mic" aria-hidden="true" ref={meter}><UiIcon name="mic" size={18} /></span>

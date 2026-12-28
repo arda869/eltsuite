@@ -81,7 +81,7 @@ function oneTask(r: PlainReader, title: string, given: string[], last: boolean):
   cut();
   if (last) {
     const end = rows.map((l, i) => (!l.trim() || LINE.test(l) ? i : -1)).filter((i) => i >= 0).pop() ?? -1;
-    if (end >= 0 && BYE.test(rows[end + 1] ?? '')) { r.note(1, 'The last lines are words for you, so they aren’t in the task.'); rows = rows.slice(0, end); cut(); }
+    if (end >= 0 && BYE.test(rows[end + 1] ?? '')) { r.note(1, 'The last lines are for you, so they aren’t in the task.'); rows = rows.slice(0, end); cut(); }
   }
   if (title && !none) {
     const plain = (l: string) => !!l.trim() && !LISTED.test(l) && !LINE.test(l) && !hasQuestion(r, l);

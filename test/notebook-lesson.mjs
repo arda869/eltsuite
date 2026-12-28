@@ -193,7 +193,7 @@ try {
   await t.getByRole('heading', { name: 'Notebook bin' }).waitFor();
   assert.equal(await t.locator('.file-bin-list li').count(), 1);
   await shot(t, 'lesson-bin');
-  await t.getByRole('button', { name: /^Put back/ }).click();
+  await t.getByRole('button', { name: /^Restore/ }).click();
   await t.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
 
   // The lesson copied to another class, by the app's own copying: its section there starts empty.

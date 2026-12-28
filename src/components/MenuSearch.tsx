@@ -33,7 +33,7 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
           aria-expanded={hits.length > 0}
           aria-controls={listId}
           aria-activedescendant={hits[at] ? `${listId}-${at}` : undefined}
-          placeholder="Search the menus, for example margins or bold"
+          placeholder="Search the menus, such as “margins” or “bold”"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -53,7 +53,7 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
         ))}
       </ul>
       {words.length > 0 && !hits.length && <p className="ms-empty">Nothing in the menus matches “{q}”. Try another word.</p>}
-      {!words.length && <p className="ms-empty">Type what you want to do. Enter runs the first match.</p>}
+      {!words.length && <p className="ms-empty">Type what you want to do. Enter chooses the first match.</p>}
     </dialog>
   );
 }

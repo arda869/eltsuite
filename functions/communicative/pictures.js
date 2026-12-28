@@ -1,7 +1,7 @@
 const sha256=async value=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),byte=>byte.toString(16).padStart(2,'0')).join('');
 import {HttpsError} from 'firebase-functions/v2/https';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(id);
-const denied=()=>new HttpsError('permission-denied','This picture is not available to you.');
+const denied=()=>new HttpsError('permission-denied','You don’t have access to this picture.');
 // Only actual picture properties and rich-text image nodes carry asset references.
 // Text, captions and arbitrary metadata cannot grant access to bytes.
 export function mapPictureSources(value,map,parentKey=''){
@@ -28,11 +28,11 @@ export async function rehomePictures(db,a,value){
   const replacements=new Map();
   for(const src of sources){
     const {sourceClass,assetId}=privateAsset(src,a.context.classId),personal=sourceClass.startsWith('user~'),source=db.doc(personal?`users/${sourceClass.slice(5)}`:`classes/${sourceClass}`),owner=personal?null:await source.get();
-    if(!a.teacher||!(personal?sourceClass.slice(5)===a.uid:owner.get('teacherId')===a.uid||owner.get('coTeachers')?.[a.uid]?.role==='co'))throw new HttpsError('failed-precondition','Upload this private picture again in this class. Its original is not available to you.');
+    if(!a.teacher||!(personal?sourceClass.slice(5)===a.uid:owner.get('teacherId')===a.uid||owner.get('coTeachers')?.[a.uid]?.role==='co'))throw new HttpsError('failed-precondition','This picture is private, so you can’t use it here. Upload it again in this class.');
     const destinationId=/^copy_[a-f0-9]{64}$/.test(assetId)?assetId:'copy_'+await sha256(`${sourceClass}:${assetId}`),target=a.root.collection('activityMedia').doc(destinationId),existing=await target.get();
     if(existing.exists){replacements.set(src,`private-activity:${a.context.classId}:${target.id}`);continue;}
     const original=source.collection('activityMedia').doc(assetId),manifest=await original.get(),count=manifest.get('chunks');
-    if(!Number.isInteger(count)||count<1||count>4)throw new HttpsError('failed-precondition','Upload this private picture again. Its original is no longer available.');
+    if(!Number.isInteger(count)||count<1||count>4)throw new HttpsError('failed-precondition','We couldn’t find the original picture. Upload it again.');
     const chunks=await db.getAll(...Array.from({length:count},(_,n)=>original.collection('chunks').doc(String(n))));
     if(chunks.some(chunk=>!chunk.exists))throw denied();
     const batch=db.batch();batch.set(target,manifest.data());for(let n=0;n<count;n++)batch.set(target.collection('chunks').doc(String(n)),{...chunks[n].data(),bytes:String(chunks[n].get('data')??'').length});await batch.commit();
