@@ -19,46 +19,61 @@ type T = { id: string; title: string; instructions: string; kind?: string; conte
 
 // "+ From another lesson": copy tasks in from any lesson in any of your classes. The window closes at once and the copying goes
 // on in the panel. `onStart` keeps the place the tasks are for, and gives what puts them there.
-export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: { classId: string; itemId: string; /** The lesson they go into. */ title: string; onClose: () => void; onStart: () => (ids: string[]) => Promise<void> }) {
+export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, take }: { classId: string; itemId: string; /** The lesson they go into. */ title: string; onClose: () => void; onStart: () => (ids: string[]) => Promise<void>;
+  /** They go somewhere else than a lesson (a message): what it says, which tasks fit there, and what takes them. The window waits for it. */
+  take?: { hint: string; empty: string; fits: (content: unknown) => boolean; use: (fromClass: string, fromItem: string, ids: string[]) => Promise<void> } }) {
+  const [taking, setTaking] = useState(false);
   const { user } = useAuth(), navigate = useNavigate();
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [fromClass, setFromClass] = useState(classId);
   const [lessons, setLessons] = useState<{ id: string; title: string; type: string }[]>([]);
+  const [looked, setLooked] = useState(false); // the class's lessons have come
   const [fromItem, setFromItem] = useState('');
   const [tasks, setTasks] = useState<T[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [collab, setCollab] = useState<CollabCopy>('copy');
   const [err, setErr] = useState('');
 
+  // From a message there is no class to start in: the first one.
+  const show = (all: ClassDoc[]) => { setClasses(all); setFromClass((c) => c || (all[0]?.id ?? '')); if (!all.length) setLooked(true); };
   useEffect(() => {
     if (!user) return;
-    allTeacherClasses(user.uid).then((all) => setClasses(all.filter((c) => c.status !== 'deleted').sort((a, b) => (a.id === classId ? -1 : b.id === classId ? 1 : a.name.localeCompare(b.name)))));
-  }, [user, classId]);
+    allTeacherClasses(user.uid).then((all) => show(all.filter((c) => c.status !== 'deleted').sort((a, b) => (a.id === classId ? -1 : b.id === classId ? 1 : a.name.localeCompare(b.name)))));
+  }, [user, classId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setLessons([]);
+    setLooked(false);
     setFromItem('');
+    if (!fromClass) return;
     getDocs(collection(db, 'classes', fromClass, 'items'))
       .then((s) => {
         const list = s.docs.map((d) => ({ id: d.id, title: String(d.data().title ?? 'Untitled'), type: String(d.data().type ?? 'lesson'), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order);
         setLessons(list);
+        setLooked(true);
         setFromItem(list.find((l) => l.id !== itemId)?.id ?? list[0]?.id ?? '');
       })
-      .catch(() => setErr('We couldn’t open the lessons in that class.'));
+      .catch(() => { setLooked(true); setErr('We couldn’t open the lessons in that class.'); });
   }, [fromClass, itemId]);
   useEffect(() => {
     setTasks(null);
     setPicked([]);
     if (!fromItem) return;
     getDocs(query(tasksCol(fromClass, fromItem), orderBy('order')))
-      .then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<T, 'id'>) })).filter((t) => t.kind !== 'section')))
+      .then((s) => setTasks(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<T, 'id'>) })).filter((t) => t.kind !== 'section' && (!take || take.fits(t.content)))))
       .catch(() => setTasks([]));
-  }, [fromClass, fromItem]);
+  }, [fromClass, fromItem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chosen = useMemo(() => (tasks ?? []).filter((t) => picked.includes(t.id)), [tasks, picked]);
   const withCollab = chosen.some((t) => hasCollab(t.content));
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
+  async function use() {
+    setTaking(true); setErr('');
+    try { await take!.use(fromClass, fromItem, chosen.map((t) => t.id)); onClose(); }
+    catch (e) { console.error(e); setTaking(false); setErr('We couldn’t copy the tasks just now. Check your connection and try again.'); }
+  }
   function go() {
+    if (take) return void use();
     const put = onStart(), from = lessons.find((l) => l.id === fromItem)?.title ?? 'another lesson';
     let made: string[] = [];
     void copying(chosen.length === 1 ? chosen[0].title || 'Untitled task' : `${chosen.length} tasks from “${from}”`, async (at) => {
@@ -71,7 +86,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: 
 
   return (
     <Window steady title="From another lesson" label="From another lesson" size="md" className="it-dialog" onClose={onClose} contained>
-      <span className="hint">Copy tasks from any lesson or self-practice in your classes. Their pictures, sounds and answer keys come too.</span>
+      <span className="hint">{take?.hint ?? 'Copy tasks from any lesson or self-practice in your classes. Their pictures, sounds and answer keys come too.'}</span>
         <div className="it-pick">
           <label className="field">
             Class
@@ -91,9 +106,9 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: 
         </div>
         <div className="it-list" style={{ ['--accent' as string]: theme(classes.find((c) => c.id === fromClass)?.themeColor).accent }}>
           {tasks === null ? (
-            <span className="hint">{lessons.length || !fromItem ? 'Reading the tasks…' : 'No lessons in this class.'}</span>
+            <span className="hint">{lessons.length || !looked ? 'Reading the tasks…' : 'No lessons in this class.'}</span>
           ) : tasks.length === 0 ? (
-            <span className="hint">This lesson has no tasks yet.</span>
+            <span className="hint">{take?.empty ?? 'This lesson has no tasks yet.'}</span>
           ) : (
             <>
               <label className="it-row it-all">
@@ -115,14 +130,14 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: 
             </>
           )}
         </div>
-        {withCollab && <CollabChoice value={collab} onChange={setCollab} />}
+        {withCollab && !take && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error">{err}</span>}
         <WinActions>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!chosen.length} onClick={go}>
-            {chosen.length > 1 ? `Copy ${chosen.length} tasks` : 'Copy'}
+          <button className="btn primary" disabled={!chosen.length || taking} onClick={go}>
+            {taking ? 'Copying…' : chosen.length > 1 ? `Copy ${chosen.length} tasks` : 'Copy'}
           </button>
         </WinActions>
     </Window>

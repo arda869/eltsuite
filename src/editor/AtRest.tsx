@@ -16,6 +16,7 @@ import './element-tab.css';
 // from a question, it shows as learners see it, with its answers filled in for the teacher. Click it
 // and it is chosen: it keeps that look, and its form is in its settings beside the page (the element's tab).
 // A question just added opens straight into its form.
+// The question window of Messages does the same for the kinds whose settings hold their whole form (.aq-rests, messages/ask).
 
 export type Sheet = { css: string; html: string };
 let cssCache: Promise<string> | null = null;
@@ -65,7 +66,7 @@ if (typeof window !== 'undefined') {
 }
 
 const inCollab = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.cd-host, .pdff-page');
-const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.lesson-task-surface');
+const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.lesson-task-surface, .aq-rests');
 
 // The learner's view of one question, with its answers, drawn by the same renderer learners use.
 // Its number is its number in the whole task (src/editor/questionNumbering.ts), not 1 on its own.
