@@ -16,8 +16,8 @@ const camera = () => {
     return s;
   };
 };
-// Everything pressed on a phone has room for a finger, and nothing is off the screen.
-const fits = (p, root) => p.evaluate((root) => [...document.querySelectorAll(`${root} button`)].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), b.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5 || r.left < 0 || r.right > innerWidth + 0.5).map(([t, r]) => `${t}: ${Math.round(r.width)}×${Math.round(r.height)} at ${Math.round(r.left)}`), root);
+// Everything pressed on a phone has room for a finger, and nothing is off the screen, once a window has finished opening.
+const fits = (p, root) => p.evaluate(async (root) => (await Promise.all(document.getAnimations().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))), [...document.querySelectorAll(`${root} button`)].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), b.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5 || r.left < 0 || r.right > innerWidth + 0.5).map(([t, r]) => `${t}: ${Math.round(r.width)}×${Math.round(r.height)} at ${Math.round(r.left)}`)), root);
 
 export const phoneCameraJourneys = ({ session, BASE, axe }) => {
   const begin = async (b) => {
@@ -93,7 +93,7 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       const fold = d.locator('details').filter({ hasText: 'What to check' }).last();
       assert.equal(await fold.evaluate((e) => e.open), false);
       assert.equal(await d.getByText('Check every question, answer, table and instruction.').isVisible(), false);
-      const top = await d.locator('.mi-main:not([hidden])').evaluate((e) => e.querySelector('.mi-native-preview').getBoundingClientRect().top - e.getBoundingClientRect().top);
+      const top = await d.locator('.mi-main:not([hidden])').evaluate((e) => e.querySelector('.mi-native-preview .task-content, .mi-native-preview .hint').getBoundingClientRect().top - e.getBoundingClientRect().top);
       assert.ok(top < 420, `the task is near the top (${Math.round(top)})`);
       const add = d.getByRole('button', { name: 'Add to the lesson' }), checked = d.getByRole('checkbox', { name: /I’ve checked the content/ });
       assert.equal(await checked.isChecked(), false); assert.equal(await add.isDisabled(), true);
