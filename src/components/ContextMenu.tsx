@@ -155,7 +155,16 @@ export function MenuHost() {
   }, []);
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
-    if (open.sheet) return setPos({ left: 0, top: 0 });
+    if (open.sheet) {
+      // A list longer than the sheet ends in the middle of a row, so it can be seen to go on.
+      ref.current.style.maxHeight = '';
+      const el = ref.current, foot = el.querySelector<HTMLElement>('.ctx-cancel')!, end = el.clientHeight - foot.offsetHeight;
+      if (el.scrollHeight > el.clientHeight + 1) {
+        const middles = [...el.querySelectorAll<HTMLElement>('.ctx-item:not(.ctx-cancel)')].map((x) => x.offsetTop + x.offsetHeight / 2).filter((y) => y <= end);
+        if (middles.length) el.style.maxHeight = `min(72dvh, ${Math.round(el.offsetHeight - end + middles[middles.length - 1])}px)`;
+      }
+      return setPos({ left: 0, top: 0 });
+    }
     const r = menuSize(ref.current);
     // Right-click: 4 px from the pointer, flipping only at the window's edge.
     if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
