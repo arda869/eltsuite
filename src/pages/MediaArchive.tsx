@@ -1251,7 +1251,7 @@ export function MediaArchive() {
               ready={libraryReady}
               empty={filtering
                 ? <div className="ma-empty fh-empty"><strong>Nothing matches</strong><span className="hint">Try another type, person, time or class.</span><button type="button" className="btn" onClick={showEverything}>Show everything</button></div>
-                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">Files you make, add or teach appear here. {touch ? 'Make or add one with + New.' : 'Make one with + New, or drop files here.'}</span></div>}
+                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">Files you make, add or teach appear here. {phone ? 'Make or add one with + New.' : 'Make one with + New, or drop files here to add them.'}</span></div>}
             />
           </main>
         )}
@@ -1315,7 +1315,7 @@ export function MediaArchive() {
                 <div className="ma-empty">
                   <UiIcon name="archive" size={28} />
                   <strong>{starredView && !filtering ? 'Nothing starred yet' : entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'No files yet'}</strong>
-                  <span className="hint">{starredView && !filtering ? touch ? 'Press ••• beside a file and choose Star. Starred files appear here, wherever they are.' : 'Right-click a file and choose Star. Starred files appear here, wherever they are.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? touch ? 'Make or add something with + New.' : 'Make something with + New, or drop files here.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
+                  <span className="hint">{starredView && !filtering ? phone ? 'Press ••• beside a file and choose Star. Starred files appear here, wherever they are.' : 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? phone ? 'Make or add something with + New.' : 'Make something with + New, or drop files here to add them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
                   {filtering && <button type="button" className="btn" onClick={showEverything}>Show everything</button>}
                 </div>
               ) : view === 'list' ? (<div className="ma-swipes">

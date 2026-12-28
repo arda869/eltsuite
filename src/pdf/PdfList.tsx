@@ -1,4 +1,4 @@
-import { byTouch } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { auth } from '../lib/firebase';
 import { kvGet, kvSet } from '../search/kv';
@@ -22,6 +22,7 @@ const Art = ({ n }: { n: IconName }) => <span className="mk-paper mk-blank" data
 
 export function usePdfMaking(starter: ReturnType<typeof useMake>) {
   const [joining, setJoining] = useState<'' | 'pdfs' | 'photos'>(''), [chosen, setChosen] = useState<File[]>([]);
+  const phone = usePhone();
   const up = useRef<HTMLInputElement>(null), photo = useRef<HTMLInputElement>(null);
   const run = (doing: string, wrong: string, title: string, make: () => Promise<Uint8Array>) => starter.run(doing, wrong, async (me) => {
     const bytes = await make();
@@ -43,7 +44,7 @@ export function usePdfMaking(starter: ReturnType<typeof useMake>) {
   const menu: MenuItem[] = [{ label: 'Upload a PDF', drawn: <Ic n="upload" />, onClick: () => up.current?.click() }, { label: 'Make one from photos', drawn: <Ic n="photo" />, onClick: () => photo.current?.click() }, { label: 'Join PDFs', drawn: <Ic n="copy" />, onClick: joinPick }, 'sep', ...paper('page')];
   // Four ways to start, then pages ready to write on.
   const cards: MakeCard[] = [
-    { id: 'new', name: 'Upload a PDF', about: byTouch() ? 'From this device' : 'Or drop the PDF anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
+    { id: 'new', name: 'Upload a PDF', about: phone ? 'From this device' : 'Or drop the PDF anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
     { id: 'photos', name: 'Make one from photos', about: 'Worksheets, the board, learners’ work', art: <Art n="photo" />, onPick: () => photo.current?.click() },
     { id: 'join', name: 'Join PDFs', about: 'Put two or more together', art: <Art n="copy" />, onPick: joinPick },
     { id: 'blank', name: 'Blank page', about: 'Plain, lined, squared or dotted', art: <BlankPage />, menu: true, onPick: (el) => openMenuAt(el, paper()) },
