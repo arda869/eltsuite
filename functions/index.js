@@ -5,6 +5,7 @@ export { emailMaterial } from './notifications/material-email.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
+export { learningClass } from './learning/learning.js';
 export { lessonDeleted } from './learning/lesson-deleted.js';
 export { dueDateMoved } from './learning/due-moved.js';
 export { lessonOpenedOrClosed } from './learning/lesson-closed.js';

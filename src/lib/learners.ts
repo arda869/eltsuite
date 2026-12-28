@@ -55,6 +55,11 @@ async function withSecondaryAuth<T>(fn: (auth: ReturnType<typeof getAuth>) => Pr
   }
 }
 
+/** A sign-in made with a class code and a PIN, as proof for our server that they are right (functions/learning/learning-core.js).
+ *  It is made beside the person's own sign-in and is gone straight after `use`. */
+export const learnerProof = <T,>(learnerId: string, classCode: string, secret: string, use: (proof: string) => Promise<T>) =>
+  withSecondaryAuth(async (auth) => use(await (await signInWithEmailAndPassword(auth, learnerEmail(learnerId), learnerPassword(classCode, secret))).user.getIdToken()));
+
 // from: for a teacher training class, the sign-in id of the teacher each name belongs to.
 // added: given by the caller to know who is in the class already when one of the others fails.
 // The sign-in accounts are made a few at a time, and each learner is put in the class only once those before them in the

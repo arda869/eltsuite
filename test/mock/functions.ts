@@ -454,6 +454,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return { saved: true, alreadyDone: false };
     }) };
   }
+  // A teacher who is a learner in another class: the real service, against the mock databases and sign-in accounts.
+  // `mockLearningDown` in sessionStorage: no answer from it.
+  if (name === 'learningClass') {
+    if (sessionStorage.getItem('mockLearningDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ learningClassService }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learning/learning-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
+  }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
     const match = learnerNamed(record?.roster ?? [], d.name);

@@ -17,6 +17,7 @@ import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
+import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
@@ -9807,7 +9808,7 @@ const J = {
     const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
     const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
     await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
-    await drop('set', 'classes/'); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
+    await drop('set', `classes/${s.demo.classId}/secrets/`); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
@@ -12349,6 +12350,7 @@ const J = {
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
+  ...learningClassJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...chatJourneys({ session, BASE }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
