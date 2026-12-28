@@ -354,6 +354,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     const reply = isEmptyContent(content) ? quote() : null, was = askDraft.read() ?? (asked && JSON.stringify(asked));
     try {
       nearBottom.current = true;
+      await voice.flush(); // a voice note let go of a moment ago comes before it
       chime('out');
       await sendMsg(c, me, { ...messageOf(question, share), replyTo: reply }, (e) => {
         // Written without a connection and refused once it was back: the question waits in its window again.
@@ -385,7 +386,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       else reset();
       try {
         if (was.editing) await editMsg(c, was.editing, m);
-        else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
+        else await voice.flush(), chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
           // Written without a connection and refused once it was back: the words return, above anything written since.
           console.error(e);
           const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
