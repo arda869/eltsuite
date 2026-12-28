@@ -1,4 +1,6 @@
+import { PLAY_WAY_NAME, waysOfActivity, waysOfMini, type WhoPlays } from '../lib/playWays';
 import { MINI_GAMES } from '../minigames/model';
+import { TABLE_GAMES } from '../offline/tableGames';
 import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.data';
 
 // The one catalogue of everything the Add window can add (SOW-016): the groups in the rail, the
@@ -23,7 +25,7 @@ export type AddGroupData = { id: string; name: string; rail: string; line: strin
 export type AddGoToData = { id: string; host: string; name: string; line: string; words: string[]; tile: boolean };
 
 export type AddKind = Omit<AddKindData, 'paper'> & { paper?: PaperWord };
-export type AddCard = Omit<AddCardData, 'group' | 'who' | 'paper' | 'kinds'> & { group: AddGroupId; who: Who; paper: PaperWord; kinds: AddKind[] };
+export type AddCard = Omit<AddCardData, 'group' | 'who' | 'paper' | 'kinds'> & { group: AddGroupId; who: Who; paper: PaperWord; kinds: AddKind[]; /** Who takes part, as the card shows it: every way a game can be played, or the one in `who`. */ ways?: readonly WhoPlays[] };
 export type AddGroup = Omit<AddGroupData, 'id' | 'seeGroup'> & { id: AddGroupId; seeGroup: AddGroupId | '' };
 export type AddGoTo = Omit<AddGoToData, 'host'> & { host: 'lesson' | 'document' };
 
@@ -31,9 +33,12 @@ export const ADD_GROUPS = GROUP_DATA as AddGroup[];
 // Minigames: a card for each game there is, so a new game has its place here by itself.
 const MINI_CARDS: AddCard[] = MINI_GAMES.map((g) => ({
   id: 'mini-' + g.k, group: 'minigames', name: g.name, line: g.line, who: '', paper: 'Paper: QR code', onPaper: 'Games don’t print. The worksheet says Game 1, and the lesson’s QR code opens it.',
-  words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }],
+  words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }], ways: waysOfMini(g.k),
 }));
-export const ADD_CARDS = [...(CARD_DATA as AddCard[]), ...MINI_CARDS];
+// The card activities a learner can also play against the computer say it as the minigames do.
+const tableGame = (c: AddCard) => Object.keys(TABLE_GAMES).find((k) => c.kinds[0]?.key === 'activity-' + k);
+const wayNamed = (who: Who) => (Object.keys(PLAY_WAY_NAME) as WhoPlays[]).find((w) => PLAY_WAY_NAME[w] === who)!;
+export const ADD_CARDS = [...(CARD_DATA as AddCard[]).map((c): AddCard => { const k = tableGame(c); return k ? { ...c, ways: waysOfActivity(k) } : c.who ? { ...c, ways: [wayNamed(c.who)] } : c; }), ...MINI_CARDS];
 export const ADD_GOTO = GOTO_DATA as AddGoTo[];
 export const groupOf = (id: string) => ADD_GROUPS.find((g) => g.id === id);
 

@@ -5,6 +5,7 @@ import { favAdds, onFavs, recentAdds, noteAdd, toggleFav } from '../lib/slashUse
 import { Chevron } from '../components/Chevron';
 import { pairPreviews } from '../communicative/pairGallery';
 import { AddWindow } from '../components/AddWindow';
+import { PlayWays } from '../components/PlayWays';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
 import { fishDrawing } from '../communicative/fishPictures';
@@ -1073,8 +1074,8 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   // ---------------------------------------------------------------- parts
 
   const tags = (c: AddCard, key?: string) => {
-    const t = [c.who, paperWord(c, key)].filter(Boolean);
-    return t.length ? <span className="add-tags">{t.map((x) => <span key={x} className="add-tag">{x}</span>)}</span> : null;
+    const paper = paperWord(c, key);
+    return paper ? <span className="add-tags"><span className="add-tag">{paper}</span></span> : null;
   };
 
   /** A card (or a kind, on its card's page). */
@@ -1090,11 +1091,12 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
     const label = kind ? addLabel(`${c.name} · ${name.charAt(0).toLowerCase() + name.slice(1)}`) : addLabel(c.name);
     return (
       <div className={'gallery-cell' + (no ? ' no' : '') + (kinds.length > 1 && !kind ? ' has-kinds' : '')} data-key={key} onMouseEnter={() => setPeek(key)}>
-        <button type="button" className="gallery-card" tabIndex={stop} aria-label={label} aria-describedby={lineId} aria-disabled={no ? true : undefined}
+        <button type="button" className="gallery-card" tabIndex={stop} aria-label={label} aria-describedby={!kind && c.ways && !no ? `${lineId}w ${lineId}` : lineId} aria-disabled={no ? true : undefined}
           onFocus={() => { setFocus(i); setPeek(key); }} onClick={() => (no ? undefined : add(key))}>
           <span className="gallery-pic" data-preview={key} aria-hidden="true">{addPicture(key)}</span>
           {list && <span className="add-row-ic" aria-hidden="true"><UiIcon name={groupOf(c.group)?.icon ?? 'plus'} size={16} /></span>}
           <span className="gallery-title">{name}{usual && <span className="add-usual">Usual</span>}</span>
+          {!kind && c.ways && !no && <span id={lineId + 'w'}><PlayWays ways={c.ways} /></span>}
           <span className="gallery-about" id={lineId}>{no ? no : <>{!kind && tags(c)}{kind && kind.paper && <span className="add-tags"><span className="add-tag">{kind.paper}</span></span>}{line}</>}</span>
           {list && <span className="add-row-sp">{screenAndPaper(c, key)}</span>}
         </button>

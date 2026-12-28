@@ -24,7 +24,7 @@ import './lessonMode.css';
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; /** At the end of its row, and heard after its name. */ about?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
@@ -223,7 +223,8 @@ export function MenuHost() {
             aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
-            aria-label={it.hint ? it.label : undefined}
+            aria-label={it.hint || it.about ? it.label : undefined}
+            aria-describedby={it.about ? `ctx-about-${i}` : undefined}
             aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
@@ -235,6 +236,7 @@ export function MenuHost() {
           >
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
+            {it.about && <span className="ctx-about" id={`ctx-about-${i}`}>{it.about}</span>}
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
             {it.letter && <kbd className="ctx-letter">{it.letter}</kbd>}
             {it.next && <Chevron side size={12} />}

@@ -1718,7 +1718,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Go fish",
   "line": "Learners ask each other for the picture cards they need.",
-  "who": "In groups or against the computer",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1752,7 +1752,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Battleships",
   "line": "Learners say a full sentence to fire at hidden ships.",
-  "who": "In pairs, in teams or against the computer",
+  "who": "",
   "paper": "Paper: two grids for each learner",
   "onPaper": "Two grids for each learner.",
   "words": [
@@ -1790,7 +1790,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Secret picture",
   "line": "Learners say where the points are, and their partner draws.",
-  "who": "In pairs, in teams or against the computer",
+  "who": "",
   "paper": "Paper: one half for each learner",
   "onPaper": "One half for each learner.",
   "words": [

@@ -107,3 +107,4 @@ html:root .mini-quiz-rows .mini-box:not(.is-question) .instr-editor { font-weigh
 .mini-sample p { margin: 0; }
 .mini-sample span { display: flex; flex-wrap: wrap; gap: 8px; }
 html:root .mini-box[data-sample] .instr-editor { color: var(--ink-soft, var(--muted)); font-style: italic; }
+.mini-line { display: grid; gap: 4px; }
