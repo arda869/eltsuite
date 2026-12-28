@@ -119,8 +119,9 @@ async function narrow(s, BASE) {
   for (const view of ['Schedule', '3 days', 'Day']) { await f.getByRole('radio', { name: view, exact: true }).tap(); for (let i = 0; i < 5; i++) { const over = await title.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), b = e.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(); return w.right > bar.right + 0.5 || w.left < b.left - 0.5 ? e.innerText : ''; }); assert.equal(over, '', `${view}: the date has no room`); await f.locator('.ttb-arrow').last().tap(); await f.waitForTimeout(150); } }
   await pic(f, 'calendar-dates');
   // What can be done with a chosen file, all in sight.
-  await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor(); await f.getByRole('button', { name: 'Select', exact: true }).first().tap().catch(() => {});
-  if (!(await f.locator('.pho-picks').count())) await file.tap(); await f.locator('.pho-picks').waitFor(); await f.waitForTimeout(300);
+  await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor(); await file.scrollIntoViewIfNeeded();
+  const box = await file.boundingBox(), cdp = await f.context().newCDPSession(f); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 60, y: box.y + box.height / 2 }] }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await f.locator('.pho-picks').waitFor(); await f.waitForTimeout(300);
   const acts = await f.locator('.pho-picks-acts > button').evaluateAll((l) => l.map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width >= 44, r.left >= 0 && r.right <= innerWidth, b.scrollWidth <= b.clientWidth + 1]; }));
   assert.ok(acts.length >= 5, JSON.stringify(acts)); assert.deepEqual(acts.filter((a) => !a[1] || !a[2] || !a[3]), [], 'an action is cut off'); await pic(f, 'file-actions');
   await f.context().close();
@@ -188,6 +189,8 @@ async function theArrow(s, BASE) {
 async function layers(s, BASE) {
   const { demo: d } = s, url = `/class/${d.classId}/lesson/${d.itemId}`, f = await device(s, 390, 844), plan = f.getByRole('region', { name: 'Lesson plan' });
   await f.goto(`${BASE}/class/${d.classId}`); await f.goto(`${BASE}${url}`); const more = f.locator('.suite-topbar').getByRole('button', { name: /^(More|File)/ }).last(); await more.waitFor({ timeout: 60000 });
+  // Its two menus are sheets, and go first too.
+  for (const [button, name] of [[more, 'More'], [f.getByRole('button', { name: 'Other ways to use this lesson' }), null]]) { const box = f.getByRole('dialog', name ? { name, exact: true } : {}).first(); await button.tap(); await box.waitFor(); await f.waitForTimeout(400); await back(f); await box.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, `Back closes ${name ?? 'the other ways'}`); }
   for (const leave of [() => back(f), () => arrow(f, 'the task')]) { await more.tap(); await f.getByRole('button', { name: /^Lesson plan/ }).or(f.getByRole('menuitem', { name: /^Lesson plan/ })).first().tap(); await plan.waitFor(); await f.waitForTimeout(400); await leave(); await plan.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, 'the lesson stays'); }
   // How a task is done, in a live lesson.
   await f.goto(`${BASE}${url}?teach=1`); const way = f.locator('.tp-pick[aria-haspopup]').first(), list = f.getByRole('listbox', { name: 'Interaction' }); await way.waitFor({ timeout: 60000 }); await f.waitForTimeout(600); await way.tap(); await list.waitFor(); await pic(f, 'live-way');
@@ -200,13 +203,13 @@ async function samePlace(s, BASE) {
   const { demo: d } = s, cls = `/class/${d.classId}`, now = Date.now(), docs = {};
   for (let n = 0; n < 40; n++) {
     docs[`classes/${d.classId}/items/long${n}`] = { type: 'lesson', title: `Long lesson ${n}`, order: 1000 + n, status: 'published', topicId: null, at: now };
-    docs[`resourceHubPublished/long${n}`] = { id: `long${n}`, resourceType: 'lesson', collectionId: 'upr', number: `${n}`, title: `Hub lesson ${n}`, summary: 'Everyday words.', level: 'B1', learningFocus: ['Vocabulary'], topics: ['Work'], preparation: 'none', lessonFormat: 'face-to-face', durationMin: 60, sections: [], status: 'published', version: 1, updatedAt: now, publishedAt: now };
+    docs[`resourceHubPublished/long${n}`] = { id: `long${n}`, resourceType: 'lesson', collectionId: 'upr', number: `${n}`, title: `Hub lesson ${n}`, summary: 'Every learner asks and answers.', focus: 'Present simple', level: 'B1', minutes: 25, interaction: 'Pairs', prep: 'None', energy: 2, mode: 'Face-to-face and online', publishedAt: now - n, edition: 1, sections: [] };
   }
   await put(s.p, docs); await s.p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); for (let n = 0; n < 24; n++) await m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', `Long plan ${n}`); });
   const f = await device(s, 390, 844);
-  for (const [page, row, ways] of [[cls, (n) => f.locator('a').filter({ hasText: `Long lesson ${n}` }), ['back', 'arrow']], ['/my-files?show=files', (n) => f.locator('[data-sel]').filter({ hasText: `Long plan ${n}` }), ['back', 'arrow']], ['/resource-hub', (n) => f.locator('.hb-card').filter({ hasText: `Hub lesson ${n}` }), ['back']]]) for (const way of ways) {
+  for (const [page, row, ways] of [[cls, (n) => f.locator('a').filter({ hasText: `Long lesson ${n}` }), ['back', 'arrow']], ['/my-files?show=files', (n) => f.locator('[data-sel]').filter({ hasText: `Long plan ${n}` }), ['back', 'arrow']], ['/resource-hub?level=B1', (n) => f.locator('.hb-card').filter({ hasText: `Hub lesson ${n}` }), ['back']]]) for (const way of ways) {
     await f.goto(`${BASE}${page}`); const path = page.split('?')[0], card = row(12).first(); await card.waitFor({ timeout: 60000 }); await f.waitForTimeout(500); await card.scrollIntoViewIfNeeded(); await card.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await f.waitForTimeout(300);
-    const top = async () => Math.round((await row(12).first().boundingBox()).y), was = await top(); await card.tap({ position: { x: 60, y: 14 } }); await until(f, `${page}: it opens`, async () => (await where(f)) !== path); await f.waitForTimeout(900);
+    const top = async () => Math.round((await row(12).first().boundingBox()).y), was = await top(); await card.tap({ position: { x: 60, y: 14 } }); await until(f, `${page}: it opens`, async () => (await where(f)) !== path || (await f.getByRole('button', { name: 'Add to a class' }).count()) > 0); await f.waitForTimeout(900);
     if (path === '/my-files') await read(f); if (way === 'back') await back(f); else await f.locator('.pho-back').tap(); await until(f, `${page}, ${way}: the list has moved`, async () => (await where(f)) === path && (Math.abs((await top()) - was) < 4 || [was, await top()]), 10000);
   }
   // A place along the bottom opens where it was, and at its start the second time.
