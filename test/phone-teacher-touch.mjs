@@ -111,6 +111,7 @@ async function work(s, BASE) {
   const f = await device(s, 390, 844);
   await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 15000 }); await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(600);
   const say = f.getByLabel('A comment for the learner'), sub = () => f.locator('.wn').innerText(), first = await sub();
+  await until(f, 'what the learner wrote isn’t where it opens', () => f.locator('.mark-paper').first().evaluate((e) => { const t = e.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2; })); // the sheet has come up
   const seen = await f.locator('.mark-paper').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top, innerHeight, document.activeElement.tagName]; });
   assert.ok(seen[0] >= 0 && seen[0] < seen[1] / 2, `what the learner wrote isn’t where it opens: ${seen}`); assert.ok(!/INPUT|TEXTAREA/.test(seen[2]), 'the keyboard is open');
   for (const field of [say, f.locator('.mark-score input')]) assert.ok((await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))) >= 16, 'a field smaller than 16 px');
@@ -125,7 +126,7 @@ async function work(s, BASE) {
   await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=one`); const title = f.locator('.task-title').first(); await title.waitFor(); await f.waitForTimeout(500);
   const both = async (what) => { await swipe(f, 320, 420, -220, 0); await until(f, `${what}: the next task`, async () => /like to see/.test(await title.innerText())); await swipe(f, 80, 420, 220, 0); await until(f, `${what}: the task before`, async () => /you know/.test(await title.innerText())); };
   await both('Looking through'); await swipe(f, 80, 420, 220, 0); assert.ok(/you know/.test(await title.innerText()), 'there is nothing before the first');
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await both('Teaching');
+  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await f.locator('.pt-bar').waitFor(); await both('Teaching');
   // On its side: the arrows and the answers are on the screen, and the end of the task can be reached.
   await f.setViewportSize({ width: 844, height: 340 }); await f.waitForTimeout(500);
   assert.equal(await f.locator('.pt-bar button:visible').count(), 6); const out = await f.locator('.pt-bar button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'what is pressed is cut off sideways'); await pic(f, 'sideways');
