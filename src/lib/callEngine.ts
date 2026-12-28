@@ -4,6 +4,7 @@ import type { OpenCall } from './calls';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { currentOrg } from './admin';
+import { askFor } from './ownCallPlan';
 
 async function hostKeyFor(url: string): Promise<string | undefined> {
   const room = url.split('/').filter(Boolean).pop() ?? '';
@@ -56,6 +57,7 @@ export type EngineState = {
   mics?: string;
   cams?: string;
   ask?: { what: 'mic' | 'cam'; by: string } | null; // a teacher asked you to turn something on
+  larger?: string; // the one face this person made larger, in a class call on our own tool
   micBlocked?: boolean; // the browser doesn't let this page use the microphone
   lost?: boolean; // our own connection has gone and is being made again
   note?: string | null; // a short note: "Your teacher turned off your microphone"
@@ -127,32 +129,55 @@ const refresh = () => {
 // How big each person's picture is on this screen, so the call sends no more of it than is seen: a small
 // one, a middle one or the full one. Someone sending fewer sizes gives the nearest there is.
 export const layerFor = (pixels: number) => (pixels <= 200 ? 0 : pixels <= 400 ? 1 : 2);
-const shown = new Map<string, Map<Element, number>>();
+type Seen = { high: number; doc?: Document; io?: IntersectionObserver; sight: boolean };
+const shown = new Map<string, Map<Element, Seen>>();
 let asked: Record<string, number> = {};
 let sizing = 0;
 function sizes() {
   sizing = 0;
   if (!co || st.status !== 'joined') return;
+  if (globalThis.document && !looked.has(document)) { looked.add(document); document.addEventListener('visibilitychange', () => sizeSoon()); }
   const want: Record<string, { video: { layer: number } }> = {};
   for (const t of st.tiles) {
     if (t.local) continue;
-    const high = Math.max(0, ...(shown.get(t.id)?.values() ?? []));
-    // Drawn nowhere here: our own class call doesn't send it at all. Daily goes on as it was.
-    if (!high && !isOwnClass(st.call?.url ?? '')) continue;
-    const layer = high ? layerFor(high) : -1;
+    const own = isOwnClass(st.call?.url ?? ''), all = [...(shown.get(t.id) ?? [])];
+    const high = Math.max(0, ...all.map(([el, x]) => (!own || inSight(el, x) ? x.high : 0)));
+    // On our own tool a face that nobody can see here isn't sent at all. Daily goes on as it was.
+    if (!high && !own) continue;
+    const layer = own ? askFor({ high, teacher: !!t.owner || t.role === 'teacher', larger: st.larger === t.id }) : layerFor(high);
     if (asked[t.id] !== layer) want[t.id] = { video: { layer: (asked[t.id] = layer) } };
   }
-  const from = co;
+  const from = co, main = globalThis.document;
+  // Nor is a shared screen, while nobody looks at this page or at the window its pictures moved to.
+  if (main && isOwnClass(st.call?.url ?? '')) (from as unknown as { asleep?: (yes: boolean) => void }).asleep?.(main.visibilityState === 'hidden' && ![...shown.values()].some((m) => [...m.keys()].some((el) => el.ownerDocument !== main && el.ownerDocument?.visibilityState === 'visible')));
   if (Object.keys(want).length) void (async () => from.updateReceiveSettings(want))().catch(() => Object.keys(want).forEach((id) => delete asked[id]));
 }
+// Not in a hidden tab, and not scrolled away. The pictures can move to a window of their own, so this follows them there.
+function inSight(el: Element, x: Seen) {
+  const doc = el.ownerDocument, view = doc?.defaultView;
+  if (!view) return false;
+  if (x.doc !== doc) {
+    x.io?.disconnect();
+    x.doc = doc;
+    x.sight = true;
+    x.io = 'IntersectionObserver' in view ? new (view as Window & typeof globalThis).IntersectionObserver((l) => { x.sight = !!l[l.length - 1]?.isIntersecting; sizeSoon(); }) : undefined;
+    x.io?.observe(el);
+    if (!looked.has(doc)) { looked.add(doc); doc.addEventListener('visibilitychange', () => sizeSoon()); }
+  }
+  return x.sight && doc.visibilityState !== 'hidden';
+}
+const looked = new WeakSet<Document>();
 const sizeSoon = () => { if (!sizing) sizing = window.setTimeout(sizes, 400); };
+/** Makes one face larger here, or small again. Only on this screen. */
+export const makeLarger = (id: string) => { emit({ larger: st.larger === id ? undefined : id }); sizeSoon(); };
 /** A person's picture is drawn here. Returns what to run when it no longer is. */
 export function pictureAt(id: string, el: HTMLElement): () => void {
-  const all = shown.get(id) ?? new Map<Element, number>();
+  const all = shown.get(id) ?? new Map<Element, Seen>();
   shown.set(id, all);
-  const ro = new ResizeObserver(() => { all.set(el, el.clientHeight * Math.min(window.devicePixelRatio || 1, 2)); sizeSoon(); });
+  const x: Seen = { high: 0, sight: true };
+  const ro = new ResizeObserver(() => { x.high = el.clientHeight * Math.min(window.devicePixelRatio || 1, 2); all.set(el, x); sizeSoon(); });
   ro.observe(el);
-  return () => { ro.disconnect(); all.delete(el); if (!all.size) shown.delete(id); sizeSoon(); };
+  return () => { ro.disconnect(); x.io?.disconnect(); all.delete(el); if (!all.size) shown.delete(id); sizeSoon(); };
 }
 
 async function devices() {

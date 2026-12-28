@@ -78,3 +78,7 @@ html:root[data-phone] .dp.k-lesson > .suite-topbar > .suite-mark > .suite-names 
 html:root[data-phone] .dp.k-lesson > .suite-topbar b.suite-title[class] { max-width: 100%; }
 html:root[data-phone] .dp.k-lesson > .suite-topbar .suite-title :is(input.dp-title, .dp-title) { max-width: 100%; text-overflow: ellipsis; }
 html:root[data-phone] .dp.k-lesson > .suite-topbar > :is(.dp-lesson-slot, .lf-topbar-actions) { flex: none; }
+/* Share is the word, as on a document: a padlock looks like a file nobody can open. */
+html:root[data-phone] .dp.k-lesson .lf-topbar-actions > .dp-share.dp-share:not(:disabled) { width: auto; height: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--app-deep, var(--accent-text)); font: 600 16px/1 var(--sans); }
+html:root[data-theme='dark'][data-phone] .dp.k-lesson .lf-topbar-actions > .dp-share.dp-share:not(:disabled) { color: color-mix(in srgb, var(--app-c, var(--accent)) 62%, #fff); }
+html:root[data-phone] .dp.k-lesson .lf-topbar-actions > .dp-share svg { display: none; }

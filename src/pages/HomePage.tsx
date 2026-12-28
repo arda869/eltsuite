@@ -16,7 +16,9 @@ import { useAuth } from '../lib/auth';
 import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
-import { PhoneMain, usePhone } from '../components/phone';
+import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
+import { MoreButton } from '../components/MoreButton';
+import { useHomeRows } from './HomeRows';
 import { UiIcon } from '../components/UiIcon';
 import { openMenuAt } from '../components/ContextMenu';
 import { CoverArt } from '../components/Covers';
@@ -45,6 +47,8 @@ import { LookRound } from './FirstHome';
 import { useDemoClass } from '../lib/useDemoClass';
 import { OverPage } from '../components/AppError';
 import './home.css';
+
+const LearningOnHome = lazy(() => import('./LearningOnHome').then((m) => ({ default: m.LearningOnHome })));
 
 const ReadyToTeach = lazy(() => import('./ReadyToTeach').then((m) => ({ default: m.ReadyToTeach })));
 
@@ -133,13 +137,21 @@ export function HomePage() {
   // and gone with the first one (a demo class being made keeps it until its own page opens).
   const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
   // The calendar too: the desk never shows one lesson and then another.
+  const [drawn, setDrawn] = useState(false);
   const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
+  // The classes they learn in are read once Home is on the screen and the browser has nothing else to do.
+  useEffect(() => {
+    if (!ready || drawn) return;
+    const idle = 'requestIdleCallback' in window, t = idle ? window.requestIdleCallback(() => setDrawn(true), { timeout: 2000 }) : setTimeout(() => setDrawn(true), 300);
+    return () => (idle ? window.cancelIdleCallback(t as number) : clearTimeout(t));
+  }, [ready, drawn]);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
+  const rows = useHomeRows(uid, user?.displayName || 'Teacher');
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
   const make = (k: DocKind, mode?: LessonMode) => {
     if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
@@ -268,26 +280,30 @@ export function HomePage() {
           {look ? <LookRound step={demo.step} error={demoError} onTry={() => void demo.make()} /> : <section className="hm-sheet" aria-labelledby="hm-files">
             {head('hm-files', 'Carry on with', '/my-files', 'My Files', appOn('files'))}
             {docs.mine === null || docs.withMe === null ? <p className="hm-none" role="status">One moment…</p> : recent.length ? (
-              <ul>{recent.map((d) => (
-                <li key={d.id}>
+              <div className="hm-rows">{phone && <RowSwipe />}<ul>{recent.map((d) => (
+                <li key={d.id} data-menu-row={phone || undefined}>
                   <FileLink to={`/doc/${d.id}`} onClick={(e) => openDocPicture(d, recent, e) && e.preventDefault()}>
                     <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={36} />
                     <span className="hm-two"><b>{d.title}</b><small>{KIND_LABEL[d.kind] ?? 'File'}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</small></span>
                   </FileLink>
+                  {phone && <MoreButton label={`More for ${d.title}`} items={() => rows.file(d)} />}
                 </li>
-              ))}</ul>
+              ))}</ul></div>
             ) : lessons.length ? (
-              <ul>{lessons.map(({ c, i, at }) => (
-                <li key={c.id + i.id}>
+              <div className="hm-rows">{phone && <RowSwipe />}<ul>{lessons.map(({ c, i, at }) => (
+                <li key={c.id + i.id} data-menu-row={phone || undefined}>
                   <Link to={lessonAt(c, i)}>
                     <FileIcon kind="lesson" size={36} />
                     <span className="hm-two"><b>{i.title}</b><small>{c.name}{at ? ` · ${ago(at)}` : ''}</small></span>
                   </Link>
+                  {phone && <MoreButton label={`More for ${i.title}`} items={() => rows.lesson(c, i)} />}
                 </li>
-              ))}</ul>
+              ))}</ul></div>
             ) : <p className="hm-none">No recent work yet. The documents, lessons, flashcards and recordings you make or open will be here.</p>}
           </section>}
         </div>
+
+        {rows.windows}
 
         {first && appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>}
 
@@ -322,6 +338,8 @@ export function HomePage() {
             {cardMenu.window}
           </section>
         )}
+
+        {drawn && withClasses && uid && <OverPage><Suspense fallback={null}><LearningOnHome uid={uid} /></Suspense></OverPage>}
 
         {/* The first Home already says the first step: the rest of them follow the first class. */}
         {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{

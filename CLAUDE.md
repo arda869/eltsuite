@@ -331,7 +331,12 @@ Small classes a super admin chooses by class code (`admin/calls.classes`, up to 
 everyone to, and where the class goes by itself when a recording starts, a sixteenth person comes or the key is missing. A
 class changes tool only when nobody is in its rooms. Every step to Cloudflare goes through our function, and no page is ever
 told a session or track name. Groups of such a class each have a call of their own. Check with `test/own-rooms-ui.mjs`,
-which has seven real pages and a stand-in for the SFU (`test/sfu.mjs`).
+which has seven and thirteen real pages and a stand-in for the SFU (`test/sfu.mjs`).
+Everybody sees everybody there, so what costs is the small faces, sent to each person. A face is 180 lines: calm (9 pictures
+a second) while its owner is quiet, smooth while they speak. The teacher is at most 360 lines, and only a face somebody made
+larger is 720. A larger size is made only while a page asks for it. Faces that are folded away, scrolled out of sight or in
+a hidden tab aren't sent; voices always are, and a silent microphone sends almost nothing (`askFor`, `classSizes`,
+`quietWhenSilent` in `src/lib/ownCallPlan.ts`). `test/calls-data.mjs` measures the data; it isn't run at a release.
 
 ## Recording an online lesson
 

@@ -29,19 +29,20 @@ const flows = async (p, names, k = 'sound', ms = 60000) => { const end = Date.no
 const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
 const on = (p, f, arg) => p.evaluate(async ([f, arg]) => { const e = await import('/src/lib/callEngine.ts'), c = await import('/src/lib/calls.ts'), o = await import('/src/lib/ownCall.ts'); return new Function('e', 'c', 'o', 'arg', `return (${f})(e, c, o, arg)`)(e, c, o, arg); }, [f.toString(), arg]);
 
-const LEARNERS = ['Mia', 'Leo', 'Sara', 'Ken', 'Ana', 'Tom'];
+const LEARNERS = ['Mia', 'Leo', 'Sara', 'Ken', 'Ana', 'Tom'], MORE = ['Ada', 'Ben', 'Cem', 'Dora', 'Ege', 'Fay'], ALL = [...LEARNERS, ...MORE];
 // An online lesson being taught, in a class a super admin chose; as many learners as asked for, each in the lesson.
-async function classCall(names, { strict = [], chosen = true } = {}) {
+async function classCall(names, { strict = [], chosen = true, wide = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone', 'camera'] });
   await ctx.addInitScript(() => { const P = window.RTCPeerConnection; window.__pcs = []; window.RTCPeerConnection = class extends P { constructor(c) { super(sessionStorage.strict ? { ...c, iceTransportPolicy: 'relay' } : c); window.__pcs.push(this); } }; });
   ctx.on('page', (p) => { p.setDefaultTimeout(60000); p.on('console', (m) => /made again/.test(m.text()) && again.push(m.text())); p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React|CallError|class call|track could not/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 300))); });
   const p = await ctx.newPage(), s = { p, ctx };
   await p.goto(BASE + '/dev.html?seed'); await p.waitForFunction(() => window.__mockDone && localStorage.getItem('mockdemo'), null, { timeout: 180000 });
-  const d = await lesson(s, BASE);
+  const d = await lesson(s, BASE), LEARNERS = names.length > 6 ? ALL : ALL.slice(0, 6);
+  for (const n of LEARNERS) d.ids[n] ??= 'more-' + n;
   await p.evaluate(([a, b]) => { localStorage.mockrelay = a; localStorage.mocksfu = b; }, [relay.address, sfu.address]);
-  await put(p, Object.fromEntries(LEARNERS.flatMap((n) => [[`users/u-${n}`, { role: 'learner', displayName: n, learnerId: d.ids[n], classId: d.classId }], [`${d.C}/members/u-${n}`, { learnerId: d.ids[n] }], [`${d.C}/learners/${d.ids[n]}`, { uid: `u-${n}`, authUid: `u-${n}` }]])));
+  await put(p, Object.fromEntries(LEARNERS.flatMap((n) => [[`users/u-${n}`, { role: 'learner', displayName: n, learnerId: d.ids[n], classId: d.classId }], [`${d.C}/members/u-${n}`, { learnerId: d.ids[n] }], [`${d.C}/learners/${d.ids[n]}`, { uid: `u-${n}`, authUid: `u-${n}`, displayName: n }]])));
   await p.evaluate((names) => { const a = JSON.parse(localStorage.mockauth); for (const n of names) a[`u-${n}`] = { uid: `u-${n}`, email: '', displayName: n }; localStorage.mockauth = JSON.stringify(a); }, LEARNERS);
-  await put(p, { [`${d.C}/live/state`]: { mics: 'on' }, [d.C]: { learnerCount: 6 } });
+  await put(p, { [`${d.C}/live/state`]: { mics: 'on' }, [d.C]: { learnerCount: LEARNERS.length } });
   const choose = (on) => p.evaluate(async ([id, on]) => { const { adminDb, adminRtdb } = await import('/test/mock/quiz-admin.ts'), { chooseClass } = await import('/functions/calls/classCall.js'); return (await chooseClass({ db: adminDb, rtdb: adminRtdb, sfu: {}, data: { class: id, on } })).now; }, [d.classId, on]);
   if (chosen) assert.equal(await choose(true), 'own');
   if (strict.includes('teacher')) await p.evaluate(() => (sessionStorage.strict = '1'));
@@ -51,7 +52,7 @@ async function classCall(names, { strict = [], chosen = true } = {}) {
   const join1 = async (n) => {
     const [q] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open('about:blank'))]);
     await q.evaluate(([n, strict]) => { sessionStorage.clear(); sessionStorage.mockuid = 'u-' + n; if (strict) sessionStorage.strict = '1'; }, [n, strict.includes(n)]);
-    await q.setViewportSize({ width: 390, height: 844 }); await q.goto(`${BASE}/learn/${d.itemId}`);
+    await q.setViewportSize(wide ? { width: 1280, height: 800 } : { width: 390, height: 844 }); await q.goto(`${BASE}/learn/${d.itemId}`);
     await q.getByRole('button', { name: 'Join the video' }).click();
     // Learners come in with their microphones off while the teacher explains.
     await till(q, `${n} is in`, (x) => x.status === 'joined'); await on(q, (e) => { e.setMic(true); if (e.engineState().cam) e.toggleCam(); });
@@ -60,7 +61,7 @@ async function classCall(names, { strict = [], chosen = true } = {}) {
   for (const n of names) await join1(n);
   return { ctx, p, s, d, l, join: join1, choose, names };
 }
-const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => till(q, 'Everyone is there with sound', (s) => s.status === 'joined' && s.tiles.length === n && s.tiles.every((t) => t.local || t.audio)))).catch(async (e) => {
+const everyone = (x, n, ms = 60000) => Promise.all([x.p, ...Object.values(x.l)].map((q) => till(q, 'Everyone is there with sound', (s) => s.status === 'joined' && s.tiles.length === n && s.tiles.every((t) => t.local || t.audio), ms))).catch(async (e) => {
   // Who is missing, as each page has it and as the server has it.
   for (const [n, q] of [['Arda', x.p], ...Object.entries(x.l)]) { const s = await state(q); console.log(n, s.status, s.lost, s.mic, s.tiles.map((t) => `${t.name}${t.audio ? '+' : '-'}`).join(' ')); }
   for (const [id, c] of Object.entries((await db(x.p)).rt.ownCalls ?? {})) console.log(id, JSON.stringify({ here: Object.fromEntries(Object.entries(c.here ?? {}).map(([k, h]) => [k, [h.sid, h.mic]])), on: c.on }), again.join(' '));
@@ -88,9 +89,11 @@ try {
     // Cameras on for three; the rest are heard only.
     for (const n of ['Mia', 'Leo']) await on(x.l[n], (e) => { if (!e.engineState().cam) e.toggleCam(); });
     await on(x.p, (e) => { if (!e.engineState().cam) e.toggleCam(); });
-    await flows(x.p, ['Mia', 'Leo'], 'pictures'); await flows(x.l.Sara, ['Mia', 'Leo'], 'pictures');
+    // On a phone the strip has one face; the whole class is one button away.
+    for (const q of Object.values(x.l)) await q.getByRole('button', { name: 'See everyone' }).click();
+    for (const [n, q] of Object.entries({ Arda: x.p, ...x.l })) await flows(q, ['Arda', 'Mia', 'Leo'].filter((k) => k !== n), 'pictures');
     await wait(4000); await shot(x.p, 'small class teacher'); await shot(x.l.Mia, 'small class learner');
-    const h = await heard(x.p); assert.ok(h.Mia.height <= 370, 'A small tile gets a small picture: ' + h.Mia.height);
+    const h = await heard(x.p); assert.ok(h.Mia.height > 0 && h.Mia.height <= 190, 'A small tile gets a small picture: ' + h.Mia.height);
     const s = await state(x.p); assert.equal(s.tiles.find((t) => t.local).owner, true); assert.ok(s.tiles.filter((t) => !t.local).every((t) => !t.owner && t.role === 'learner'));
     // Each person sends on one connection, once, whoever watches.
     assert.equal(sfu.asked.filter((a) => a.path.endsWith('/sessions/new') || a.path.includes('/sessions/new')).length, 14 + again.length, 'Two connections for each of seven people: ' + again.join(' '));
@@ -102,6 +105,34 @@ try {
     await on(x.l.Ken, (e) => e.raiseHand(true)); await till(x.p, 'Ken’s hand', (v) => v.hands === 1); await till(x.l.Mia, 'Ken’s hand for Mia', (v) => v.hands === 1);
     // One leaves by closing the page.
     await x.l.Tom.close(); delete x.l.Tom; await till(x.p, 'Tom has gone', (v) => v.tiles.length === 6, 20000);
+  });
+  await part('thirteen people: everybody hears and sees everybody, in small faces, and what it costs', async () => {
+    const x = await classCall(ALL, { wide: true }), all = Object.entries({ Arda: x.p, ...x.l }), names = ['Arda', ...ALL], rest = (n) => names.filter((k) => k !== n);
+    await everyone(x, 13, 120000);
+    for (const [n, q] of all) await flows(q, rest(n), 'sound', 90000);
+    // The teacher explains: the learners’ microphones are off. Every camera is on.
+    await Promise.all(ALL.map((n) => on(x.l[n], (e) => { e.setMic(false); if (!e.engineState().cam) e.toggleCam(); }))); await on(x.p, (e) => { if (!e.engineState().cam) e.toggleCam(); });
+    for (const [n, q] of all) { assert.equal(await q.locator('.rm-tile[data-person]').evaluateAll((l) => new Set(l.filter((t) => t.checkVisibility()).map((t) => t.dataset.person)).size), 13, `${n} has everybody on the screen`); }
+    // The last row can be under the fold of the teacher’s pane: a face out of sight isn’t sent until it is scrolled to.
+    for (const [n, q] of all) await flows(q, n === 'Arda' ? ALL.slice(0, 8) : rest(n), 'pictures', 120000);
+    await wait(5000);
+    for (const [n, q] of all) { const h = await heard(q), big = Object.entries(h).filter(([k, v]) => v.height > (k === 'Arda' ? 370 : 190)); assert.deepEqual(big, [], `${n} is sent small faces`); }
+    await shot(x.p, 'class of 13 teacher'); await shot(x.l.Mia, 'class of 13 learner');
+    // What each person is sent in half a minute, and so in an hour.
+    const from = await sfu.meter(); await wait(30000); const to = await sfu.meter(), time = to.seconds - from.seconds, gb = (id, k) => ((to.sent[id][k] - (from.sent[id]?.[k] ?? 0)) / time) * 3600 / 1e9;
+    const each = Object.keys(to.sent).map((id) => ({ sound: gb(id, 'audio'), pictures: gb(id, 'video') })), sum = each.reduce((n, e) => n + e.sound + e.pictures, 0);
+    console.log(`Sent to 13 people: ${sum.toFixed(2)} GB an hour (simple test pictures). Each: ${each.map((e) => (e.sound + e.pictures).toFixed(2)).sort().join(' ')}`);
+    assert.equal(each.length, 13); assert.ok(sum > 0.2 && sum < 10, `${sum} GB an hour`);
+    // One face made larger: only for that person, and only that one.
+    const tile = x.l.Leo.locator('.rm-tile', { hasText: 'Sara' }).last(); await tile.hover(); await tile.getByRole('button', { name: 'Make Sara larger' }).click();
+    const until = async (q, who, f) => { for (let i = 0; i < 80; i++) { if (f((await heard(q))[who].height)) return; await wait(500); } assert.fail(`${who} is ${(await heard(q))[who].height} high`); };
+    await until(x.l.Leo, 'Sara', (h) => h > 370); assert.ok((await heard(x.l.Mia)).Sara.height <= 190, 'Mia still has the small one'); await shot(x.l.Leo, 'class of 13 one larger');
+    await x.l.Leo.getByRole('button', { name: 'Make Sara smaller' }).click(); await until(x.l.Leo, 'Sara', (h) => h <= 190);
+    // Pictures folded away: only voices go on coming.
+    await x.l.Ken.getByRole('button', { name: 'Hide the pictures' }).click(); await wait(24000); const a = await heard(x.l.Ken); await wait(4000); const b = await heard(x.l.Ken);
+    assert.ok(rest('Ken').every((n) => b[n].pictures === a[n].pictures || !b[n].pictures), 'No pictures for a folded strip'); assert.ok(b.Arda.sound > a.Arda.sound, 'The teacher is still heard');
+    await x.l.Ken.getByRole('button', { name: 'Show the pictures' }).click(); await flows(x.l.Ken, rest('Ken'), 'pictures', 90000);
+    assert.deepEqual(sfu.asked.filter((q) => q.status >= 400), [], 'Every step is taken in its order'); assert.ok(again.length < 7, again.join(' '));
   });
   await part('the teacher turns off everyone’s microphone at the server, and removes one', async () => {
     const x = await classCall(['Mia', 'Leo']); await everyone(x, 3); await flows(x.p, ['Mia', 'Leo']);
@@ -118,6 +149,17 @@ try {
     const mia = (await state(x.p)).tiles.find((t) => t.name === 'Mia').id;
     await on(x.p, (e, c, o, id) => e.removeOther(id), mia); await till(x.p, 'Mia is out', (s) => s.tiles.length === 2, 12000); await till(x.l.Mia, 'on her page too', (s) => s.status === 'idle', 12000);
     await x.l.Mia.getByRole('button', { name: 'Join the video' }).click(); assert.match((await till(x.l.Mia, 'She can’t come back', (s) => s.status === 'error', 15000)).error, /can’t join this call again/);
+  });
+  await part('a camera that goes off before the microphone comes on: the same connection carries the sound', async () => {
+    const x = await classCall(['Mia']); await flows(x.p, ['Mia']);
+    for (let i = 0; i < 2; i++) { await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia']); }
+    await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await wait(2500);
+    // Only the small size is made, because nobody has asked for a larger one.
+    const made = await x.l.Mia.evaluate(async () => { const l = []; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') for (const t of pc.getTransceivers()) if (t.sender.track?.kind === 'video') l.push(...t.sender.getParameters().encodings.filter((e) => e.active).map((e) => e.rid)); return l; }); assert.deepEqual(made, ['q']);
+    await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); });
+    await on(x.l.Mia, (e) => e.setMic(false)); await wait(15000); // nobody sends a sound or a picture, and nothing is wrong
+    await on(x.l.Mia, (e) => e.setMic(true)); await flows(x.p, ['Mia'], 'sound', 5000);
+    assert.deepEqual(again, [], 'No connection was made again');
   });
   await part('one learner’s network is cut, and the others go on: the words of today, and back by itself', async () => {
     const x = await classCall(['Mia', 'Leo'], { strict: ['Mia'] }); await everyone(x, 3); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']);

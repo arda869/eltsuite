@@ -6,12 +6,56 @@ import http from 'node:http';
 
 // Runs in the page.
 function sfuPage() {
-  const all = new Map(), DOWN = { f: 1, h: 2, q: 4 };
+  const all = new Map();
   const no = (status, errorCode, errorDescription) => ({ status, body: { errorCode, errorDescription } });
   const gathered = (pc) => new Promise((yes) => { if (pc.iceGatheringState === 'complete') return yes(); setTimeout(yes, 1500); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && yes()); });
-  // A browser takes one size of a picture sent in three, so this asks for the largest and makes the others itself.
-  const largest = (sdp) => sdp.split(/(?=^m=)/m).map((m) => (/^m=video/.test(m) && m.includes('a=mid:') ? m.replace(/\r\n$/, '\r\na=rid:f recv\r\na=simulcast:recv f\r\n') : m)).join('');
-  const size = async (sub, rid) => { const p = sub.sender.getParameters(); if (!p.encodings?.length) return; p.encodings[0].scaleResolutionDownBy = DOWN[rid] ?? 1; p.encodings[0].maxBitrate = { f: 1_200_000, h: 450_000, q: 160_000 }[rid] ?? 1_200_000; await sub.sender.setParameters(p).catch(() => {}); };
+  // Chromium sends a camera in three sizes on one line but takes only one size on a line. So this page is shown three
+  // lines (q, h, f) in place of that one: the mark each packet carries, saying which size it is, is read as its line.
+  const MID = 'urn:ietf:params:rtp-hdrext:sdes:mid', RID = 'urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id', LAYERS = ['q', 'h', 'f'];
+  const parts = (sdp) => sdp.split(/(?=^m=)/m), midOf = (m) => /^a=mid:(\S+)/m.exec(m)?.[1], off = (m) => /^m=\w+ 0 /.test(m), still = (m) => /^a=inactive\r?$/m.test(m),  drop = (m, re) => m.replace(re, '');
+  const bundle = (head, mids) => head.replace(/^a=group:BUNDLE.*$/m, 'a=group:BUNDLE ' + mids.join(' '));
+  // The offer as this page is shown it. `s.slots` keeps the order of its lines.
+  const spread = (s, sdp) => {
+    const [head, ...lines] = parts(sdp), slots = (s.slots ??= []), sims = (s.sims ??= new Set());
+    lines.forEach((m, i) => { if (m.includes('a=simulcast:send')) sims.add(midOf(m)); const sim = sims.has(midOf(m)); if (sim ? !slots.some((x) => x.cam) : !slots.some((x) => x.i === i)) slots.push(sim ? { cam: true } : { i }); });
+    const cam = lines.filter((m) => sims.has(midOf(m)) && !off(m) && !still(m)).at(-1), out = slots.flatMap((x) => {
+      if (!x.cam) { const m = lines[x.i]; if (!sims.has(midOf(m))) x.last = drop(m, new RegExp(`^a=extmap:\\d+ (${MID}|${RID}|urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id).*\\r\\n`, 'gm')); return [sims.has(midOf(m)) ? x.last.replace(/^(m=\w+) \d+/, '$1 0') : x.last]; }
+      if (cam) x.last = LAYERS.map((l) => cam.replace(new RegExp(`^a=extmap:\\d+ (${MID}|urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id).*\\r\\n`, 'gm'), '').replace(RID, MID).replace(/^a=(rid|simulcast|msid):.*\r\n/gm, '').replace(/^a=mid:.*$/m, `a=mid:${l}`).replace(/^a=sendonly$/m, `a=sendonly\r\na=msid:- camera-${l}`).replace(/\r?\r\n/g, '\r\n'));
+      return cam ? x.last : x.last.map((m) => m.replace(/^a=sendonly$/m, 'a=inactive'));
+    });
+    return bundle(head, out.filter((m) => !off(m)).map(midOf)) + out.join('');
+  };
+  // And its answer, as the browser that sent the offer must see it.
+  const gather = (s, sdp, offer) => {
+    const [head, ...lines] = parts(sdp), theirs = parts(offer).slice(1), out = theirs.map((m) => {
+      const mid = midOf(m);
+      if (off(m)) return `m=${/^m=(\w+)/.exec(m)[1]} 0 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\na=mid:${mid}\r\na=inactive\r\n`;
+      if (!s.sims.has(mid)) return lines.find((x) => midOf(x) === mid);
+      const midExt = new RegExp(`^a=extmap:(\\d+) ${MID}`, 'm').exec(m)?.[1];
+      const m2 = lines.find((x) => midOf(x) === 'q').replace(new RegExp(`^(a=extmap:\\d+) ${MID}(.*)$`, 'm'), `$1 ${RID}$2\r\na=extmap:${midExt} ${MID}`).replace(/^a=mid:.*$/m, `a=mid:${mid}`).replace(/\r?\r\n/g, '\r\n').replace(/(\r\n)?$/, '\r\n');
+      // A camera that is off now: its line stays, and nothing goes on it.
+      return still(m) ? m2.replace(/^a=(recvonly|sendrecv|sendonly)\r?$/m, 'a=inactive\r').replace(/\r+\n/g, '\r\n') : m2 + LAYERS.map((l) => `a=rid:${l} recv\r\n`).join('') + `a=simulcast:recv ${LAYERS.join(';')}\r\n`;
+    });
+    return bundle(head, out.filter((m) => !off(m)).map(midOf)) + out.join('');
+  };
+  const quiet = (sdp) => sdp.replace(/^(a=fmtp:111 [^\r\n]*)/m, '$1;usedtx=1');
+  // The size somebody asked for, or the next one there is.
+  const which = (x) => { const p = x.pub; if (!p.layers) return p.track; const l = [x.rid, 'f', 'h', 'q'].slice(0, 4), from = l.indexOf(x.rid, 1), next = [x.rid, ...(from > 0 ? l.slice(from + 1) : ['q'])].find((k) => p.live?.[k]) ?? x.rid; x.now = next; return p.layers[next]; };
+  const size = async (sub) => { const t = which(sub); if (!sub.pub.closed && sub.sender.track !== t) await sub.sender.replaceTrack(t); const p = sub.sender.getParameters(), most = { f: 1_300_000, h: 550_000, q: 220_000 }[sub.now] ?? 1_500_000; if (!p.encodings?.length || p.encodings[0].maxBitrate === most) return; p.encodings[0].maxBitrate = most; await sub.sender.setParameters(p).catch(() => {}); };
+  // What Cloudflare would have sent on: every packet of the size each person has, as its owner's browser made it.
+  const meter = {}, was = new Map();
+  let at = 0;
+  window.sfuMeter = () => ({ seconds: at, sent: meter });
+  setInterval(async () => {
+    at++;
+    const came = new Map();
+    for (const [id, s] of all) {
+      if (!s.pubs.size || s.pc.connectionState !== 'connected') continue;
+      const by = {}; for (const r of (await s.pc.getStats()).values()) if (r.type === 'inbound-rtp') { const k = id + r.mid, n = (r.bytesReceived || 0) + (r.headerBytesReceived || 0) + 28 * (r.packetsReceived || 0), w = was.get(k) ?? 0; was.set(k, n); by[r.mid] = Math.max(0, n - w); }
+      for (const p of s.pubs.values()) { if (p.closed) continue; if (p.layers) { p.live = Object.fromEntries(LAYERS.map((l) => [l, by[l] > 0])); p.came = { q: by.q ?? 0, h: by.h ?? 0, f: by.f ?? 0 }; } else p.came = by[p.mid] ?? 0; }
+    }
+    for (const [id, s] of all) for (const x of s.subs.values()) { if (x.pub.closed) continue; if (x.rid) await size(x).catch(() => {}); const m = (meter[id] ??= { audio: 0, video: 0, q: 0, h: 0, f: 0 }), n = x.pub.layers ? (x.pub.came?.[x.now] ?? 0) : (x.pub.came || 0); m[x.pub.kind] += n; if (x.pub.layers) m[x.now] += n; }
+  }, 1000);
   window.sfu = async (method, path, body) => {
     const [, id, what, more] = /^\/sessions\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(path) ?? [];
     if (id === 'new') { if (body) return no(400, 'invalid_request', 'No body here'); const h = () => Math.random().toString(16).slice(2, 10).padEnd(8, '0'), s = `${h()}-aaaa-4aaa-8aaa-${h()}aaaa`; all.set(s, { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), pubs: new Map(), subs: new Map(), waits: false }); return { status: 201, body: { sessionId: s } }; }
@@ -21,26 +65,26 @@ function sfuPage() {
     if (s.waits && !(what === 'renegotiate')) return no(406, 'session_error', 'An offer is waiting for its answer');
     if (what === 'renegotiate' && method === 'PUT') {
       if (!s.waits) return no(406, 'session_error', 'Nothing to answer');
-      await s.pc.setRemoteDescription(body.sessionDescription); s.waits = false;
-      for (const x of s.subs.values()) if (x.rid) await size(x, x.rid);
+      await s.pc.setRemoteDescription({ type: 'answer', sdp: quiet(body.sessionDescription.sdp) }); s.waits = false;
+      for (const x of s.subs.values()) if (x.rid) await size(x);
       return { status: 200, body: {} };
     }
     if (what !== 'tracks') return no(404, 'invalid_request', 'No such path');
     if (more === 'new' && method === 'POST') {
       if (body.sessionDescription) {
-        s.busy = true;
-        await s.pc.setRemoteDescription(body.sessionDescription);
+        const offer = body.sessionDescription.sdp;
+        await s.pc.setRemoteDescription({ type: 'offer', sdp: spread(s, offer) });
         await s.pc.setLocalDescription(await s.pc.createAnswer());
         await gathered(s.pc);
         const tracks = body.tracks.map((t) => {
-          const tr = s.pc.getTransceivers().find((x) => x.mid === t.mid);
+          const sim = s.sims.has(t.mid), line = (mid) => s.pc.getTransceivers().find((x) => x.mid === mid), tr = line(sim ? 'q' : t.mid);
           if (t.location !== 'local' || !tr) return { ...t, errorCode: 'invalid_track', errorDescription: 'No such line' };
           // Chromium passes a person's sound on only while something plays it.
           if (tr.receiver.track.kind === 'audio') { const a = new Audio(); a.muted = true; a.srcObject = new MediaStream([tr.receiver.track]); void a.play().catch(() => {}); (s.plays ??= []).push(a); }
-          s.pubs.set(t.trackName, { track: tr.receiver.track, mid: t.mid, kind: tr.receiver.track.kind, simulcast: body.sessionDescription.sdp.includes('a=simulcast:send') });
+          s.pubs.set(t.trackName, { track: tr.receiver.track, mid: t.mid, kind: tr.receiver.track.kind, ...(sim ? { layers: Object.fromEntries(LAYERS.map((l) => [l, line(l).receiver.track])) } : {}) });
           return { mid: t.mid, trackName: t.trackName };
         });
-        const sdp = body.sessionDescription.sdp.includes('a=simulcast:send') ? s.pc.localDescription.sdp.split(/(?=^m=)/m).map((m) => { const mid = /a=mid:(\S+)/.exec(m)?.[1], asked = body.sessionDescription.sdp.split(/(?=^m=)/m).find((x) => new RegExp(`a=mid:${mid}\\r`).test(x)); return asked?.includes('a=simulcast:send') ? largest(m) : m; }).join('') : s.pc.localDescription.sdp;
+        const sdp = gather(s, s.pc.localDescription.sdp, offer);
         return { status: 200, body: { requiresImmediateRenegotiation: false, sessionDescription: { type: 'answer', sdp }, tracks } };
       }
       const tracks = body.tracks.map((t) => {
@@ -53,10 +97,10 @@ function sfuPage() {
       await s.pc.setLocalDescription(await s.pc.createOffer());
       await gathered(s.pc);
       s.waits = true;
-      const out = tracks.map((x) => { if (!x.tr) return x; const rid = x.pub.kind === 'video' && x.pub.simulcast ? x.t.simulcast?.preferredRid ?? 'f' : null; s.subs.set(x.tr.mid, { sender: x.tr.sender, pub: x.pub, rid }); return { sessionId: x.t.sessionId, trackName: x.t.trackName, mid: x.tr.mid }; });
+      const out = tracks.map((x) => { if (!x.tr) return x; const rid = x.pub.layers ? x.t.simulcast?.preferredRid ?? 'f' : null; s.subs.set(x.tr.mid, { sender: x.tr.sender, pub: x.pub, rid }); return { sessionId: x.t.sessionId, trackName: x.t.trackName, mid: x.tr.mid }; });
       return { status: 200, body: { requiresImmediateRenegotiation: true, sessionDescription: { type: 'offer', sdp: s.pc.localDescription.sdp }, tracks: out } };
     }
-    if (more === 'update' && method === 'PUT') { for (const t of body.tracks) { const x = s.subs.get(t.mid); if (x?.rid) await size(x, (x.rid = t.simulcast.preferredRid)); } return { status: 200, body: { tracks: body.tracks.map((t) => (s.subs.has(t.mid) ? { mid: t.mid } : { mid: t.mid, errorCode: 'not_found_track_error' })) } }; }
+    if (more === 'update' && method === 'PUT') { for (const t of body.tracks) { const x = s.subs.get(t.mid); if (x?.rid) { x.rid = t.simulcast.preferredRid; await size(x); } } return { status: 200, body: { tracks: body.tracks.map((t) => (s.subs.has(t.mid) ? { mid: t.mid } : { mid: t.mid, errorCode: 'not_found_track_error' })) } }; }
     if (more === 'close' && method === 'PUT') {
       if (!body.force) return no(400, 'invalid_request', 'Only forced closing here');
       for (const t of body.tracks) {
@@ -88,5 +132,5 @@ export async function startSfu(browser) {
     });
   });
   await new Promise((f) => web.listen(0, '127.0.0.1', f));
-  return { address: `http://127.0.0.1:${web.address().port}/`, asked, close: async () => { web.close(); web.closeAllConnections?.(); await ctx.close(); } };
+  return { meter: () => page.evaluate(() => window.sfuMeter()), address: `http://127.0.0.1:${web.address().port}/`, asked, close: async () => { web.close(); web.closeAllConnections?.(); await ctx.close(); } };
 }

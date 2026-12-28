@@ -108,8 +108,11 @@ try {
   await part('the picture is sent at the size it is drawn', async () => {
     const x = await people(), { t, l } = x;
     await call(x); await flows(t, 'pictures');
-    const size = async (h) => { await t.evaluate(async (h) => { const { engineState, pictureAt } = await import('/src/lib/callEngine.ts'); document.querySelectorAll('.ks-v').forEach((v) => (v.style.maxHeight = h + 'px')); void engineState; void pictureAt; }, h); };
+    const size = async (h) => { await t.evaluate(async (h) => { document.querySelectorAll('.ks-tile').forEach((v) => Object.assign(v.style, { height: h ? h + 'px' : '', minHeight: h ? 0 : '', maxHeight: h ? h + 'px' : '' })); }, h); };
+    // The other's tile is what is measured: its picture fills it.
+    for (const by = Date.now() + 20000; Date.now() < by && (await heard(t)).height <= 200; ) await wait(500); assert.ok((await heard(t)).height > 200, 'large at first: ' + (await heard(t)).height);
     await size(90); let end = Date.now() + 20000; while (Date.now() < end && (await heard(t)).height > 200) await wait(500); assert.ok((await heard(t)).height <= 200, 'small: ' + (await heard(t)).height);
+    await size(0); end = Date.now() + 20000; while (Date.now() < end && (await heard(t)).height <= 200) await wait(500); assert.ok((await heard(t)).height > 200, 'large again: ' + (await heard(t)).height);
     void l;
   });
   await part('the teacher turns off a microphone and removes someone, and the server holds both', async () => {

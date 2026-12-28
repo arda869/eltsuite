@@ -70,3 +70,36 @@ test('class calls stay shut until they are proven, whatever keys there are', () 
 test('nothing in the browser names the keys’ values or Cloudflare’s key address', () => {
   for (const f of ['src/lib/ownCall.ts', 'src/lib/callTools.ts', 'src/lib/studio.ts']) assert.doesNotMatch(readFileSync(f, 'utf8'), /rtc\.live\.cloudflare|Bearer/);
 });
+
+test('a class call: faces are small, the teacher at most middle, and only one made larger is large', () => {
+  const ask = (high, teacher = false, larger = false) => P.askFor({ high, teacher, larger });
+  assert.deepEqual([ask(0), ask(144), ask(600), ask(900)], [-1, 0, 0, 0]);
+  assert.deepEqual([ask(144, true), ask(300, true), ask(900, true)], [0, 1, 1]);
+  assert.deepEqual([ask(150, false, true), ask(380, false, true), ask(800, false, true), ask(0, false, true)], [0, 1, 2, -1]);
+});
+test('a quiet face is calm, a speaker’s smooth, and larger sizes are made only when asked for', () => {
+  const q = P.classSizes({ talking: false, most: 0, short: 720 }), t = P.classSizes({ talking: true, most: 2, short: 720 });
+  assert.deepEqual(q.map((e) => e.active), [true, false, false]); assert.deepEqual(t.map((e) => e.active), [true, true, true]);
+  assert.ok(q[0].maxBitrate <= 90_000 && q[0].maxFramerate >= 8 && q[0].maxFramerate <= 10 && q[0].scaleResolutionDownBy === 4);
+  assert.ok(t[0].maxBitrate === 180_000 && t[0].maxFramerate === 15);
+  assert.equal(P.classSizes({ talking: false, most: 0, short: 120 })[0].scaleResolutionDownBy, 1); // a small camera isn’t made smaller still
+  const now = 100_000, talk = (mine, others, lastAt = 0) => P.isTalking({ mine, others, lastAt, now });
+  assert.deepEqual([talk(0.3, []), talk(0.3, [0.5]), talk(0.3, [0.5, 0.6]), talk(0, []), talk(0, [], now - 3000), talk(0, [], now - 6000)], [true, true, false, false, true, false]);
+});
+test('silence is asked for on our microphone’s line only', () => {
+  const line = (mid) => `m=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\na=mid:${mid}\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\na=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\n`, sdp = 'v=0\r\n' + line('0') + line('3'), out = P.quietWhenSilent(sdp, '0');
+  assert.equal(out, 'v=0\r\n' + line('0').replace('useinbandfec=1', 'useinbandfec=1;usedtx=1') + line('3')); assert.equal(P.quietWhenSilent(out, '0'), out);
+  assert.match(P.quietWhenSilent('v=0\r\n' + line('0').replace(/a=fmtp:111.*\r\n/, ''), '0'), /opus\/48000\/2\r\na=fmtp:111 usedtx=1\r\n/);
+});
+test('a connection of a class call: silence is not a fault, and a dead one is noticed', () => {
+  // Every two seconds the call looks at each connection, as ownRoom.ts does. `says(second)`: what the browser counts then.
+  const watch = (says, { from = 0, step = 2, seconds = 60 } = {}) => { let was = { answers: 0, bytes: 0 }, looks = 0, moved = from; for (let t = from + step; t <= seconds; t += step) { const now = says(t); if (P.signOfLife(was, now)) { looks = 0; moved = t; } else looks++; was = now; if (P.isDead({ up: true, ever: true, quietFor: (t - moved) * 1000, quietLooks: looks, downFor: 0 })) return t; } return null; };
+  assert.equal(watch((t) => ({ answers: Math.floor(t / 4), bytes: 500 })), null); // microphones silent, cameras off: only the checks are answered
+  assert.equal(watch((t) => ({ answers: 40 - Math.floor(t / 4), bytes: 500 })), null); // an old way through is forgotten, and the count goes down
+  assert.equal(watch((t) => ({ answers: 3, bytes: t * 100 })), null);
+  const at = watch((t) => ({ answers: Math.min(5, Math.floor(t / 4)), bytes: 500 })); assert.ok(at > 20 && at <= 32, `cut after 20 s, noticed at ${at}`);
+  // A page that couldn't look for a long time hasn't seen that nothing came; it finds out if that goes on.
+  const busy = { up: true, ever: true, downFor: 0 }; assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 1 }), false); assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 4 }), true);
+  // The browser itself says it is down.
+  const down = { up: false, quietFor: 0, quietLooks: 2 }; assert.equal(P.isDead({ ...down, quietLooks: 1, ever: true, downFor: 9000 }), false); assert.deepEqual([3000, 5000].map((downFor) => P.isDead({ ...down, ever: true, downFor })), [false, true]); assert.deepEqual([5000, 13000].map((downFor) => P.isDead({ ...down, ever: false, downFor })), [false, true]);
+});
