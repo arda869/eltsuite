@@ -7,7 +7,7 @@ import { learnerEmail, learnerPassword } from '../lib/learners';
 import { joinLessonSession, noSuchCode } from '../lib/lessonSession';
 import { quizApi, saveSeat, type Seat } from '../quiz/live';
 import { LEARNER_NAME_MAX } from '../lib/joining';
-import { CodeChip, CodeStep, JoinFrame, NameField, NameStep, codeKind, codeWords, readCode } from './JoinParts';
+import { BAD_CODE, CodeChip, CodeStep, JoinFrame, NO_PIN, NameField, NameStep, PinBoxes, codeKind, codeWords, joinProblem, nameGap, readCode, secretGap } from './JoinParts';
 
 function lastCode() {
   try {
@@ -19,17 +19,13 @@ function lastCode() {
   }
 }
 
-// The code, the name or the PIN was wrong. The learner sees one message for all of them, so nobody can
-// find out from this page which names or codes are real.
-const NO_MATCH = new Set(['functions/not-found', 'functions/invalid-argument', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled']);
-
 // The learners' home page (learn.eltsuite.com): join your class with its code and your PIN.
 export function LearnerJoin(_: { home?: boolean }) {
   const nav = useNavigate();
   const [code, setCode] = useState(lastCode());
   const [open, setOpen] = useState(() => !!codeKind(code));
   const [name, setName] = useState('');
-  const [pin, setPin] = useState(['', '', '', '']);
+  const [pin, setPin] = useState(NO_PIN);
   const [usePassword, setUsePassword] = useState(false);
   const [password, setPassword] = useState('');
   const secret = usePassword ? password : pin.join('');
@@ -40,25 +36,11 @@ export function LearnerJoin(_: { home?: boolean }) {
   // What is still missing, said beside each box once the learner has pressed the button.
   const [tried, setTried] = useState(false);
   const gaps = {
-    name: !name.trim() ? 'Type your name.' : '',
-    secret: usePassword ? (password.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '',
+    name: nameGap(name),
+    secret: secretGap(secret, usePassword),
   };
   const missing = tried ? gaps : { name: '', secret: '' };
   const wrong = (k: keyof typeof gaps, hint = '') => ({ 'aria-invalid': !!missing[k] || undefined, 'aria-describedby': [missing[k] && `lj-${k}`, hint].filter(Boolean).join(' ') || undefined });
-
-  function setDigit(i: number, v: string) {
-    const d = v.replace(/\D/g, '');
-    if (d.length > 1) {
-      const all = d.slice(0, 4).split('');
-      setPin([0, 1, 2, 3].map((k) => all[k] ?? ''));
-      pinRefs.current[Math.min(all.length, 3)]?.focus();
-      return;
-    }
-    const next = [...pin];
-    next[i] = d;
-    setPin(next);
-    if (d && i < 3) pinRefs.current[i + 1]?.focus();
-  }
 
   // Six numbers: the lesson with that code, or the quiz.
   async function byNumber() {
@@ -96,17 +78,8 @@ export function LearnerJoin(_: { home?: boolean }) {
         /* ignore */
       }
     } catch (err) {
-      const c = (err as { code?: string }).code ?? '';
-      setError(
-        c === 'functions/resource-exhausted' || c === 'auth/too-many-requests'
-          ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'
-          : c === 'auth/network-request-failed' || c === 'functions/unavailable'
-            ? 'No connection. Check your internet and try again.'
-            : NO_MATCH.has(c)
-              ? `We couldn’t sign you in. Your teacher needs to add your name first. If they have, check your class code, your name and your ${usePassword ? 'password' : 'PIN'}.`
-              : 'We couldn’t sign you in just now. Try again.',
-      );
-      setPin(['', '', '', '']);
+      setError(joinProblem((err as { code?: string }).code ?? '', usePassword));
+      setPin(NO_PIN);
       setPassword('');
       setTried(false);
       (usePassword ? passwordRef.current : pinRefs.current[0])?.focus();
@@ -114,7 +87,7 @@ export function LearnerJoin(_: { home?: boolean }) {
     }
   }
 
-  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else setError(raw ? 'A code looks like ABC-123 or 123 456. Check it and try again.' : 'Type the code first.'); }} /></JoinFrame>;
+  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else setError(raw ? BAD_CODE : 'Type the code first.'); }} /></JoinFrame>;
   const again = () => { setOpen(false); setCode(''); setError(''); };
   if (codeKind(code) === 'number') return <JoinFrame><NameStep raw={code} onChangeCode={again} name={name} onName={setName} busy={busy} error={error} missing={tried && !name.trim() ? 'Type your name.' : ''} onJoin={() => void byNumber()} /></JoinFrame>;
   return (
@@ -126,12 +99,7 @@ export function LearnerJoin(_: { home?: boolean }) {
         <fieldset className="jn-field">
           <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
           <div className="jn-pin-row">
-            {usePassword ? <input ref={passwordRef} type="password" aria-label="Your password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} /> : <div className="jn-pin">
-              {pin.map((d, i) => (
-                <input key={i} ref={(el) => (pinRefs.current[i] = el)} aria-label={`PIN digit ${i + 1}`} inputMode="numeric" autoComplete="one-time-code" value={d} maxLength={4}
-                  onChange={(e) => setDigit(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && pinRefs.current[i - 1]?.focus()} {...wrong('secret')} />
-              ))}
-            </div>}
+            {usePassword ? <input ref={passwordRef} type="password" aria-label="Your password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} {...wrong('secret')} /> : <PinBoxes value={pin} onChange={setPin} boxes={pinRefs} wrong={wrong('secret')} />}
             <button type="button" className="jn-link" onClick={() => (setUsePassword((v) => !v), setError(''))}>{usePassword ? 'Use my PIN' : 'I use a password'}</button>
           </div>
           {missing.secret ? <p id="lj-secret" className="jn-error">{missing.secret}</p> : <p>Forgot it? Ask your teacher.</p>}

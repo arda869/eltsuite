@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type MutableRefObject, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { live, mainOrigin } from '../lib/site';
@@ -25,18 +25,61 @@ export function JoinFrame({ children, teacher = true }: { children: ReactNode; t
 }
 
 /** Six large boxes with one real field over them. It goes on by itself once six are typed. */
+export function CodeBoxes({ value, onChange, onNext, wrong, about, label = 'Your code' }: { value: string; onChange: (raw: string) => void; onNext: (raw: string) => void; wrong?: boolean; /** The id of what explains it, or of the error. */ about: string; label?: string }) {
+  return (
+    <div className={'jn-code' + (wrong ? ' is-wrong' : '')}>
+      <input autoFocus data-autofocus="" aria-label={label} aria-describedby={about} aria-invalid={wrong || undefined} value={value} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8}
+        onChange={(e) => { const raw = readCode(e.target.value); onChange(raw); if (codeKind(raw) && raw !== value) onNext(raw); }} />
+      <span aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i === Math.min(value.length, 5) ? 'on' : ''}>{value[i] ?? ''}</i>)}</span>
+    </div>
+  );
+}
+
+export const NO_PIN = ['', '', '', ''];
+/** Four boxes, one number in each. A PIN pasted or filled in by the phone fills them all. */
+export function PinBoxes({ value, onChange, boxes, wrong }: { value: string[]; onChange: (v: string[]) => void; boxes: MutableRefObject<(HTMLInputElement | null)[]>; wrong?: object }) {
+  const set = (i: number, v: string) => {
+    const d = v.replace(/\D/g, '');
+    if (d.length > 1) {
+      const all = d.slice(0, 4).split('');
+      onChange(NO_PIN.map((_, k) => all[k] ?? ''));
+      boxes.current[Math.min(all.length, 3)]?.focus();
+      return;
+    }
+    onChange(value.map((x, k) => (k === i ? d : x)));
+    if (d && i < 3) boxes.current[i + 1]?.focus();
+  };
+  return (
+    <div className="jn-pin">
+      {value.map((d, i) => (
+        <input key={i} ref={(el) => (boxes.current[i] = el)} aria-label={`PIN digit ${i + 1}`} inputMode="numeric" autoComplete="one-time-code" value={d} maxLength={4}
+          onChange={(e) => set(i, e.target.value)} onKeyDown={(e) => e.key === 'Backspace' && !d && i > 0 && boxes.current[i - 1]?.focus()} {...wrong} />
+      ))}
+    </div>
+  );
+}
+
+// The code, the name or the PIN was wrong. The learner sees one message for all of them, so nobody can
+// find out from this page which names or codes are real.
+const NO_MATCH = new Set(['functions/not-found', 'functions/invalid-argument', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled']);
+/** Why joining didn't work, wherever someone joins with a class code, a name and a PIN. */
+export const joinProblem = (code: string, usePassword: boolean) =>
+  code === 'functions/resource-exhausted' || code === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'
+    : code === 'auth/network-request-failed' || code === 'functions/unavailable' ? 'No connection. Check your internet and try again.'
+      : NO_MATCH.has(code) ? `We couldn’t sign you in. Your teacher needs to add your name first. If they have, check your class code, your name and your ${usePassword ? 'password' : 'PIN'}.`
+        : 'We couldn’t sign you in just now. Try again.';
+/** What is still missing, in the words beside each box. */
+export const nameGap = (name: string) => (!name.trim() ? 'Type your name.' : '');
+export const secretGap = (secret: string, usePassword: boolean) => (usePassword ? (secret.length < 8 ? 'Type your password. It has 8 letters or numbers, or more.' : '') : secret.length < 4 ? 'Type the 4 numbers of your PIN.' : '');
+export const BAD_CODE = 'A code looks like ABC-123 or 123 456. Check it and try again.';
+
 export function CodeStep({ value, onChange, onNext, error }: { value: string; onChange: (raw: string) => void; onNext: (raw: string) => void; error?: string }) {
-  const box = useRef<HTMLInputElement>(null);
   const submit = (e: FormEvent) => { e.preventDefault(); onNext(value); };
   return (
     <form className="jn-step" onSubmit={submit} noValidate>
       <h1>What’s your code?</h1>
       <p id="jn-code-help">Your teacher gives you this code.</p>
-      <div className={'jn-code' + (error ? ' is-wrong' : '')}>
-        <input ref={box} autoFocus aria-label="Your code" aria-describedby={error ? 'jn-error' : 'jn-code-help'} aria-invalid={!!error || undefined} value={value} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8}
-          onChange={(e) => { const raw = readCode(e.target.value); onChange(raw); if (codeKind(raw) && raw !== value) onNext(raw); }} />
-        <span aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i === Math.min(value.length, 5) ? 'on' : ''}>{value[i] ?? ''}</i>)}</span>
-      </div>
+      <CodeBoxes value={value} onChange={onChange} onNext={onNext} wrong={!!error} about={error ? 'jn-error' : 'jn-code-help'} />
       {error && <p id="jn-error" className="jn-error" role="alert">{error}</p>}
       <button className="btn primary jn-go">Next</button>
     </form>
