@@ -21,3 +21,5 @@ html[data-phone] .pds.is-phone .qb-sep { display: none; }
 html[data-phone] .pds.is-phone .qb-t.on { width: 44px; padding: 0; } html[data-phone] .pds.is-phone .qb-t.on span { display: none; }
 @media (max-width: 379px) { html[data-phone] .pds.is-phone.is-pen > .pds-quick { padding-inline: 2px; } }
 html[data-phone] .pds.is-phone :is(.pds-quick, .qb-tools) { gap: 0; } html[data-phone] .pds.is-phone .qb-add { width: 44px; height: 44px; margin: 0; padding: 0; justify-content: center; background: none; box-shadow: none; }
+/* On its side: the rail’s signs are under one another, and the tools are together in the middle. */
+@media (orientation: landscape) and (max-height: 500px) { html[data-phone] .pds.is-phone .pds-rail button { justify-content: start; } html[data-phone] .pds.is-phone > .pds-quick.pds-quick { justify-content: center; gap: 8px; } }

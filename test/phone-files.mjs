@@ -115,6 +115,15 @@ async function pdf(s, BASE, axe) {
     await d.goBack(); await tools.waitFor({ state: 'hidden' }); await edit.waitFor(); await drag(d, w / 2, 500, 300); await d.waitForTimeout(400); assert.equal(await ink(), had + 1, `it draws while reading ${at}`);
     await d.getByRole('button', { name: 'Print', exact: true }).tap(); await d.getByRole('menuitem', { name: 'Download PDF' }).waitFor(); await d.context().close();
   }
+  // On its side: the buttons are at the left, clear of a long name, and the tools stand together at the foot.
+  await s.p.evaluate(async (id) => (await import('/src/lib/sharedDocs.ts')).renameDoc(id, 'At the market: buying fruit, vegetables and bread, with a role play about prices for two'), id);
+  const d = await phone(s, 740, 360), edit = d.getByRole('button', { name: 'Edit', exact: true }), at = 'on its side';
+  await d.goto(`${BASE}/doc/${id}`); await edit.waitFor(); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
+  await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await fingers(d, '.pds-rail', `the buttons ${at}`); await wide(d, at);
+  const signs = await d.locator('.pds-rail button svg').evaluateAll((all) => all.filter((x) => x.getClientRects().length).map((x) => Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2))); assert.ok(signs.length === 3 && Math.max(...signs) - Math.min(...signs) <= 1, `the signs aren’t under one another: ${signs}`);
+  await pic(d, 'pdf-side'); await edit.tap(); await d.locator('.pds-quick').waitFor(); await d.waitForTimeout(400); await fingers(d, '.pds-quick', `the tools ${at}`);
+  const [undo, redo] = await Promise.all(['Undo', 'Redo'].map((n) => d.locator('.pds-quick').getByRole('button', { name: new RegExp(`^${n}`) }).boundingBox())); assert.ok(redo.x - undo.x < 60, `Redo is far from Undo: ${redo.x - undo.x} px`);
+  await pic(d, 'pdf-side-tools'); await d.context().close();
 }
 
 export const phoneFilesJourneys = (axe) => ({
