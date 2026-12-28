@@ -8875,7 +8875,8 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.getByRole('button', { name: 'React', exact: true, includeHidden: true }).dispatchEvent('click'); await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    // On a phone the reactions are in the message's sheet.
+    await sent.getByRole('button', { name: 'More for this message', exact: true }).dispatchEvent('click'); await s.p.getByRole('dialog', { name: 'Your message' }).locator('.bub-emo button').first().click();
     await sent.locator('.bub-reacts').waitFor();
     if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
