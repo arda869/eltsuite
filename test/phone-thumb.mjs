@@ -138,6 +138,25 @@ async function account(s, BASE) {
   }
 }
 
+async function notices(s, BASE) {
+  const { demo: d } = s, C = `classes/${d.classId}`, docs = {};
+  for (let i = 0; i < 9; i++) docs[`${C}/items/said${i}`] = { type: 'lesson', title: `Lesson ${i + 1} to hide`, topicId: null, order: 900 + i, hidden: false, mode: 'online', taskCount: 1, createdAt: Date.now(), ...(i === 8 ? { schedule: { at: Date.now() + 36e5 } } : {}) };
+  await put(s.p, docs);
+  const f = await device(s, 390, 844), top = f.locator('.pho-main');
+  await f.goto(`${BASE}/class/${d.classId}`); await top.waitFor(); await f.getByRole('button', { name: 'More for Lesson 8 to hide' }).waitFor(); await f.waitForTimeout(600);
+  for (const n of [4, 9]) {
+    const more = f.getByRole('button', { name: `More for Lesson ${n} to hide` }), row = f.locator('.cw-row').filter({ has: more });
+    // As low on the screen as it goes: where the notice comes.
+    await row.evaluate((e) => { let p = e.parentElement; while (!(p.scrollHeight > p.clientHeight && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; p.scrollTop += e.getBoundingClientRect().bottom - innerHeight + 150; }); await f.waitForTimeout(600);
+    const [x, y] = await middle(row), c = await f.context().newCDPSession(f), T = (type, X) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: X, y }] }); await T('touchStart', x + 60); for (let i = 1; i <= 10; i++) { await T('touchMove', x + 60 - i * 20); await f.waitForTimeout(16); } await T('touchEnd'); await c.detach(); await f.locator('.undo-toast').waitFor(); await f.waitForTimeout(1300); if (n === 9) await pic(f, 'notice');
+    const at = await f.evaluate((n) => { const t = document.querySelector('.undo-toast').getBoundingClientRect(), r = [...document.querySelectorAll('.cw-row')].find((e) => e.innerText.includes(`Lesson ${n} to hide`)).getBoundingClientRect(); return [r.bottom <= t.top, r.top > 0, Math.round(t.width)]; }, n); assert.deepEqual(at, [true, true, 358], `Lesson ${n}: the notice covers the row it is about`);
+    await f.locator('.undo-toast-x').tap(); await f.locator('.undo-toast').waitFor({ state: 'detached' });
+  }
+  // The two buttons of the next lesson are the same height in Classes, also after another page's styles have loaded.
+  await f.getByRole('navigation', { name: 'Main', exact: true }).getByText('Classes', { exact: true }).tap(); const acts = f.locator('.ch-next-acts .btn'); await acts.first().waitFor(); await f.waitForTimeout(500); await pic(f, 'classes-next');
+  assert.deepEqual([...new Set(await acts.evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().height))))], [44], 'Teach live and Open the lesson'); await f.context().close();
+}
+
 const gap = (n, w) => ({ type: 'paragraph', content: [{ type: 'text', text: 'We ' }, { type: 'gap', attrs: { id: n, answers: [w] } }, { type: 'text', text: ' there.' }] });
 async function yourClass(s, BASE) {
   const { p, demo: d } = s, root = `classes/${d.classId}/items/${d.itemId}/tasks/`;
@@ -209,6 +228,7 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
   'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
+  'A thumb on a phone: a notice at the foot leaves its row in sight, and the next lesson’s buttons are one height': seen('notices', notices),
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
   'A thumb on a phone: Your class while teaching has one button for a learner': seen('yourClass', yourClass),
   'A thumb on a phone: Back to the lesson opens the task you left': seen('comeBack', comeBack),
