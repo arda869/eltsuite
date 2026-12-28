@@ -748,7 +748,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
-      onContextMenu={(e) => { if (phone && !m.deleted && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); return setActing(true); } if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
+      onContextMenu={(e) => { if (phone && !m.deleted && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); buzz('tick'); return setActing(true); } if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}

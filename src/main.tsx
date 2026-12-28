@@ -57,7 +57,6 @@ import './windows.css';
 import './frame.css';
 import './components/page-frame.css';
 import './identity.css';
-import './lib/row-swipe.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';

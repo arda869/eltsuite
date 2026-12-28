@@ -64,9 +64,14 @@ async function lists(s, BASE) {
   const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}`);
   const row = lesson(f); await row.waitFor(); const id = (await row.getAttribute('id')).slice(5), hidden = async () => !!(await store(f, `classes/${d.classId}/items/${id}`)).hidden, was = await hidden();
   const [x, y] = await middle(row);
-  // A little to the left and back again: nothing. Far enough: hidden, or shown, with Undo.
+  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = () => f.locator('.row-swipe').waitFor({ state: 'hidden' });
+  // A little to the left and back again: nothing. Further: its buttons show and wait, and a touch elsewhere puts the row back.
   await touch(f, [...line(x + 80, y, -120, 0, 8), ...line(x - 40, y, 110, 0, 6)]); assert.equal(await hidden(), was, 'taken back, it changes nothing');
-  await swipe(f, x + 80, y, -170, 0, { last: () => pic(f, 'lesson-swiped') }); await until(f, 'the lesson isn’t hidden', async () => (await hidden()) !== was); assert.equal(await where(f), `/class/${d.classId}`);
+  await swipe(f, x + 80, y, -170, 0); await act('Share').waitFor(); await f.waitForTimeout(400); await pic(f, 'lesson-swiped'); assert.equal(await hidden(), was, 'a look at the buttons does nothing');
+  await f.touchscreen.tap(x, 60); await shut(); assert.equal(await where(f), `/class/${d.classId}`, 'the touch that puts it back opens nothing');
+  // The button does it. So does going all the way across, and Undo is there each time.
+  await swipe(f, x + 80, y, -170, 0); await act(was ? 'Show' : 'Hide').tap(); await until(f, 'the button does nothing', async () => (await hidden()) !== was); await f.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(f, 'Undo doesn’t bring it back', async () => (await hidden()) === was); await shut();
+  await swipe(f, x + 140, y, -290, 0); await until(f, 'the lesson isn’t hidden', async () => (await hidden()) !== was); assert.equal(await where(f), `/class/${d.classId}`);
   await f.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(f, 'Undo doesn’t bring it back', async () => (await hidden()) === was);
   // Held: the row's own menu, and lifting the finger opens nothing.
   const [hx, hy] = await middle(row); await hold(f, hx - 40, hy); await f.getByRole('menuitem', { name: /from learners|to learners/ }).waitFor(); assert.equal(await where(f), `/class/${d.classId}`, 'holding opens the lesson');
@@ -77,8 +82,16 @@ async function lists(s, BASE) {
   await swipe(f, 195, from + 40, 0, 260); assert.equal(await sheet.count(), 0, 'pulled down, it stays');
   // The chats: read, and unread again.
   await f.goto(`${BASE}/people`); const chat = f.locator('.pp-row:has(.pp-new)').first(); await chat.waitFor(); const name = await chat.locator('b').first().innerText(), same = f.locator('.pp-row').filter({ hasText: name }).first();
-  let [cx, cy] = await middle(chat); await swipe(f, cx + 80, cy, -180, 0); await until(f, 'the chat isn’t read', async () => !(await same.locator('.pp-new').count())); assert.ok(!/[?&]c=/.test(f.url()), 'the swipe opens the chat');
-  [cx, cy] = await middle(same); await swipe(f, cx + 80, cy, -180, 0); await until(f, 'the chat isn’t unread', async () => !!(await same.locator('.pp-new').count()));
+  let [cx, cy] = await middle(chat); await swipe(f, cx + 80, cy, -180, 0); await act('Delete').waitFor(); assert.ok(await same.locator('.pp-new').count(), 'a look at the buttons reads the chat'); await act('Read').tap(); await until(f, 'the chat isn’t read', async () => !(await same.locator('.pp-new').count())); assert.ok(!/[?&]c=/.test(f.url()), 'the swipe opens the chat');
+  await shut(); [cx, cy] = await middle(same); await swipe(f, cx + 140, cy, -290, 0); await until(f, 'the chat isn’t unread', async () => !!(await same.locator('.pp-new').count()));
+  // A learner: what is asked first is asked here too.
+  await f.goto(`${BASE}/class/${d.classId}?tab=learners`); const person = f.locator('.lr-row').first(); await person.waitFor(); const [lx, ly] = await middle(person); await swipe(f, lx + 80, ly, -180, 0); await act('Remove').waitFor(); await act('New PIN').tap(); await f.getByRole('alertdialog').or(f.getByRole('dialog')).first().waitFor(); await back(f);
+  // Home: the same by a swipe, by holding, and by the •••. What has one button that deletes never does it by going all the way.
+  await f.evaluate(async () => { const { newSharedDoc } = await import('/src/lib/sharedDocs.ts'); await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Trip letter', ''); });
+  await f.goto(`${BASE}/`); const file = f.locator('.hm-rows li', { hasText: 'Trip letter' }); await file.waitFor(); await file.evaluate((e) => e.scrollIntoView({ block: 'center' })); let [ox, oy] = await middle(file);
+  await hold(f, ox - 40, oy); await f.getByRole('menuitem', { name: 'Rename' }).waitFor(); assert.equal(await where(f), '/', 'holding opens the file'); await back(f);
+  await file.getByRole('button', { name: 'More for Trip letter' }).tap(); await f.getByRole('menuitem', { name: 'Make a copy' }).waitFor(); await back(f);
+  [ox, oy] = await middle(file); await swipe(f, ox + 80, oy, -180, 0); await act('Share').waitFor(); await act('Delete').tap(); await file.waitFor({ state: 'detached' }); await f.getByRole('button', { name: 'Undo', exact: true }).tap(); await file.waitFor();
   await f.context().close();
 }
 
@@ -139,7 +152,7 @@ async function work(s, BASE) {
 
 export const phoneTeacherTouchJourneys = {
   'A phone’s Back closes what is open first: a menu, a list over a window, the apps, a tool; and never leaves a live lesson at once': goesBack,
-  'Fingers on a teacher’s lists: a lesson to the left hides it with Undo, held it opens its menu, a sheet pulled down closes, a chat is read or unread': lists,
+  'Fingers on a teacher’s lists: a row to the left shows its buttons and waits, all the way across does the first one, held it opens its menu, a sheet pulled down closes': lists,
   'Fingers on the calendar: sideways is the next day, two fingers make the hours taller, a card is pulled down': calendar,
   'Fingers on work and lessons: sideways is the next one, nothing written is lost or sent, and the foot stays when the phone is on its side': work,
 };

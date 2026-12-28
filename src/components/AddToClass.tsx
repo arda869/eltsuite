@@ -5,9 +5,9 @@ import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
-import { lessonNeedsRoom } from '../lib/lessonRoom';
+import { lessonNeedsRoom, roomLast } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
-import { usePhone } from '../lib/useMedia';
+import { PHONE, usePhone } from '../lib/useMedia';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
@@ -18,15 +18,16 @@ const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSe
 
 export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | null };
 
-// + Add: the three lesson types, self-practice, a topic, or a lesson from the Resource Hub. With a
+// + Add: the three lesson types, self-practice, a topic, or a lesson from the Resource Hub. On a phone
+// self-practice (a set of cards) comes first, and the lessons last. With a
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
-  openMenuAt(el, [
-    ...kindChoices(null, (what) => { if (what === 'self' || !lessonNeedsRoom()) start({ what, topicId }); }, true),
-    'sep' as const,
+  const kinds = kindChoices(null, (what) => { if (what === 'self' || !lessonNeedsRoom()) start({ what, topicId }); }, true), onPhone = window.matchMedia(PHONE).matches;
+  openMenuAt(el, roomLast(onPhone ? kinds.slice(0, -1) : kinds, [
+    ...(onPhone ? kinds.slice(-1) : []),
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
-  ]);
+  ]));
 }
 
 const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
