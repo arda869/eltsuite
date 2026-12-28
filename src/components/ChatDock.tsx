@@ -1,3 +1,4 @@
+import { listLine } from '../lib/chatLast';
 import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
 import { E, T } from '../lib/motion';
@@ -244,7 +245,7 @@ export function ChatDock() {
     const prev = seen.current;
     seen.current = Object.fromEntries(chats.map((c) => [c.id, c.lastAt]));
     if (!prev) return;
-    const fresh = chats.filter((c) => c.last && c.last.by !== me && c.lastAt > (prev[c.id] ?? 0));
+    const fresh = chats.filter((c) => c.last && c.last.by !== me && !c.fromBlocked && c.lastAt > (prev[c.id] ?? 0));
     if (!fresh.length || isQuiet()) return;
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
@@ -485,7 +486,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     key: c.id,
     name: chatTitle(c, me),
     tag: unreadIn(c, me) && c.last?.mentions?.includes(me) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
+    sub: listLine(c, me),
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: face(c, 40),
     fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,

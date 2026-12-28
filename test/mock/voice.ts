@@ -10,6 +10,10 @@ export async function writeWords(path: string): Promise<string> {
   const [, chat, , mid] = path.split('/'), ref = doc(db, 'chats', chat, 'voice', mid), says = sessionStorage.getItem('mockVoice') ?? '';
   const tries = Number((await getDoc(ref)).data()?.tries ?? 0) + 1;
   await setDoc(ref, { state: 'writing', at: Date.now(), tries });
+  // Without the speaker's yes to AI the note is sent all the same, and its sound goes nowhere (functions/messaging/voice-notes.js).
+  const by = (await getDoc(doc(db, 'chats', chat, 'msgs', mid))).data()?.by, all = JSON.parse(localStorage.getItem('mockfs') ?? '{}');
+  const uid = Object.keys(all).find((k) => k.startsWith('users/') && all[k].learnerId === by)?.slice(6) ?? by;
+  if ((await getDoc(doc(db, 'aiAgreements', uid))).data()?.answer !== 'yes') { await setDoc(ref, { state: 'off', at: Date.now(), tries }); return 'off'; }
   if (says === 'wait') return 'writing';
   await new Promise((r) => setTimeout(r, Number(says) || 400));
   if (['failed', 'limit', 'none', 'off'].includes(says)) { await setDoc(ref, { state: says, at: Date.now(), tries }); return says; }

@@ -7,11 +7,12 @@ import { Wave } from '../../media/Player';
 import type { Chat, Msg, Person } from '../../lib/chat';
 import { chime } from '../../lib/chat';
 import { tell } from '../../lib/ask';
+import { whyRefused } from '../../lib/safety';
 import { fmtTime, peaks } from '../../lib/sound';
 import { lessMotion } from '../../lib/motion';
 import { wavOf } from '../../../functions/pronunciation/measure.js';
 import { SHORTEST, placeOf, useRecording, type Recorder } from './recorder';
-import { sendVoice } from './voice';
+import { askForWords, sendVoice } from './voice';
 
 // The microphone in a chat's writing box, and the bar that stands in the box while a voice note is being made. With a
 // finger it can also be held: letting go sends, left throws it away, up leaves it recording. A tap does the same as a press.
@@ -28,6 +29,7 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
     const { made, take } = done;
     try {
       const replyTo = reply();
+      await askForWords();
       await sendVoice(c, me, made, replyTo ? { replyTo } : {}, (e) => {
         // Sent without a connection and refused once it was back: it is offered here again.
         console.error(e);
@@ -37,7 +39,11 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
       chime('out');
       r.sent(take);
       after();
-    } catch (e) { console.error(e); r.failed(); }
+    } catch (e) {
+      console.error(e); r.failed();
+      const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, why = await whyRefused(e, '', other ? c.names[other] : '');
+      if (why) void tell(why.replace('Your message', 'Your voice note'));
+    }
   };
   const cancel = async () => { const back = await r.cancel(); if (back) showUndo('Voice note deleted.', back); };
   const now = useRef({ r, send, cancel });

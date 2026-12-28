@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useBlocked } from '../lib/safety';
+import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import { chatError, chatTitle, useChats, type Chat, type Person } from '../lib/chat';
-import { callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind } from '../lib/calls';
+import { openReport } from './ReportWindow';
+import { showDone } from './UndoToast';
+import { callElsewhere, callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind, type ChatCall } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
 import { useLocation } from 'react-router-dom';
@@ -34,6 +37,16 @@ function Calls() {
   const chats = useChats(me);
   const open = useOpenCall();
   const docked = useDocked();
+  // A call in a chat has just ended here (not one that moved to another tab): a way to report it, for ten seconds.
+  const was = useRef(open);
+  useEffect(() => {
+    const over = was.current;
+    was.current = open;
+    const c = over?.chatId && !open && !callElsewhere() ? (chats ?? []).find((x) => x.id === over.chatId) : null;
+    const others = c && me ? c.members.filter((k) => k !== me).map((k) => ({ key: k, name: c.names[k] ?? 'Someone' })) : [];
+    if (!c || !others.length || profile?.role !== 'learner') return;
+    showDone('You left the call.', 'Report it…', () => openReport({ of: { kind: 'call', chatId: c.id, key: others[0].key, at: (c as Chat & { call?: ChatCall }).call?.at }, name: others[0].name, learner: true, block: others.length === 1 && c.roles[others[0].key] !== 'teacher' ? others[0] : null, ...(others.length > 1 ? { who: others } : {}) }));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, tick] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => tick((n) => n + 1), 5000);
@@ -207,7 +220,7 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 // Audio and video call buttons, for a chat's header.
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const open = useOpenCall();
+  const open = useOpenCall(), blocked = useBlocked(me.key);
   const on = callOn(c);
   const go = async (kind: CallKind) => {
     if (busy) return;
@@ -218,6 +231,8 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
       setBusy(false);
     }
   };
+  // Two people who can't write to each other can't ring each other either.
+  if (c.kind === 'dm' && c.members.some((k) => blocked[k])) return null;
   if (on && open?.chatId !== c.id)
     return (
       <button type="button" className={'btn small-btn call-join' + (compact ? ' compact' : '')} onClick={() => joinCall(c, me)} data-tip={`${on.byName} started a call`}>

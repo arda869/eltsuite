@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { msgsCol, unreadIn, type Chat } from '../../lib/chat';
+import { useBlocked } from '../../lib/safety';
 import { chatMessages, type MsgRow } from '../../search/chatWords';
 
 // How many messages are new in each unread chat, up to ten (shown as 9+). Chats keep only when you
@@ -8,14 +9,14 @@ import { chatMessages, type MsgRow } from '../../search/chatWords';
 export function useNewCounts(chats: Chat[] | null, me?: string) {
   const [n, setN] = useState<Record<string, number>>({});
   const unread = (chats ?? []).filter((c) => me && unreadIn(c, me)).slice(0, 20);
-  const key = unread.map((c) => `${c.id}:${c.lastAt}`).join();
+  const blocked = useBlocked(me), key = unread.map((c) => `${c.id}:${c.lastAt}`).join();
   useEffect(() => {
     if (!me || !unread.length) return;
     let live = true;
     for (const c of unread) {
       const from = Math.max(c.seen?.[me] ?? 0, c.hidden?.[me] ?? 0);
       void getDocs(query(msgsCol(c.id), where('at', '>', from), orderBy('at', 'desc'), limit(10)))
-        .then((s) => live && setN((x) => ({ ...x, [c.id]: s.docs.filter((d) => d.data().by !== me && !d.data().deleted).length })))
+        .then((s) => live && setN((x) => ({ ...x, [c.id]: s.docs.filter((d) => d.data().by !== me && !d.data().deleted && !blocked[d.data().by]).length })))
         .catch(() => {});
     }
     return () => void (live = false);

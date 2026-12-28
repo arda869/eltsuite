@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { usePhone } from '../lib/useMedia';
 import { Mark } from './Wordmark';
 
 // Some places need a bigger screen: on a phone they say so, with the way home, and let you open
 // them anyway for a quick look. What works well on a phone (Home, teaching live, Messages and
 // calls, marking, the learner side, reading files) is not wrapped in this.
-export function ComputerOnly({ what, children }: { what: string; children: ReactNode }) {
+// `also`: a page inside that works on a phone (?tab=…), such as Reports, which an email leads to.
+export function ComputerOnly({ what, also, children }: { what: string; also?: string; children: ReactNode }) {
+  const tab = new URLSearchParams(useLocation().search).get('tab');
   const phone = usePhone();
   const [anyway, setAnyway] = useState(() => {
     try {
@@ -15,7 +17,7 @@ export function ComputerOnly({ what, children }: { what: string; children: React
       return false;
     }
   });
-  if (!phone || anyway) return <>{children}</>;
+  if (!phone || anyway || (also && tab === also)) return <>{children}</>;
   return (
     <div className="co">
       <div className="co-card">

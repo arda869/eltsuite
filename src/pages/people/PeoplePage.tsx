@@ -1,3 +1,7 @@
+import { listLine } from '../../lib/chatLast';
+import { ReportNews } from '../../components/ReportNews';
+import { safetyRows } from '../../components/ReportWindow';
+import { useBlocked } from '../../lib/safety';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
@@ -86,6 +90,7 @@ function People() {
   const uid = teacher ? user?.uid : undefined;
   const dir = useDirectory();
   const onCall = useOpenCall();
+  const blocked = useBlocked(teacher ? user?.uid : profile?.role === 'learner' ? profile.learnerId : undefined);
   const me = dir?.me;
   const appOn = useAppOn();
   const withColleagues = teacher && appOn('colleagues');
@@ -251,15 +256,19 @@ function People() {
       return { ...(await getDoc(doc(db, 'chats', id))).data(), id } as Chat;
     });
   };
-  const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
+  // Blocking and reporting one person. A learner's own teacher can be reported, not blocked.
+  const safety = (p: { key: string; name: string; role?: string }, chatId?: string): MenuItem[] => (!me || p.key === me.key ? [] : safetyRows(p, { blocked: !!blocked[p.key], own: !teacher && p.role === 'teacher', learner: !teacher, at: chatId ? { chatId } : p.role === 'learner' && cls ? { classId: cls.id } : {} }));
+  const dmSafety = (c: Chat) => { const k = c.kind === 'dm' ? c.members.find((x) => x !== me?.key) : undefined; return k ? ['sep' as const, ...safety({ key: k, name: chatTitle(c, me!.key), role: c.roles[k] }, c.id)] : []; };
+  const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...(blocked[p.key] ? [] : callsTo(p))] : undefined);
   // In the chat's menu, and what the row does under a finger.
   const readOr = (c: Chat): Row['swipe'] => !me ? undefined
     : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
     : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
-    ...(c.kind === 'dm' && !isSelf(c) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
+    ...(c.kind === 'dm' && !isSelf(c) && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
     ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
+    ...dmSafety(c),
     'sep',
     dropItem(c),
   ];
@@ -281,7 +290,7 @@ function People() {
     key: c.id,
     name: chatTitle(c, me!.key),
     tag: isNew(c) && c.last?.mentions?.includes(me!.key) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
+    sub: listLine(c, me!.key),
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: faceOf(c),
     fresh: freshOf(c),
@@ -366,13 +375,14 @@ function People() {
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
     <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
   ) : mate ? (
-    <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} classes={betweenUs?.classes ?? []} onGone={() => goto({}, show, true)} onClose={closePane} />
+    <ColleaguePane key={mate.id} m={mate} st={st[mate.id]} known={byId.has(mate.id)} org={org} uid={uid!} classes={betweenUs?.classes ?? []} onGone={() => goto({}, show, true)} safety={withChats ? safety({ key: mate.id, name: mate.name, role: 'teacher' }, dms.get(mate.id)?.id) : []} onClose={closePane} />
   ) : (
-    <LearnerPane key={person!.key} p={person!} cls={cls} onClose={closePane} />
+    <LearnerPane key={person!.key} p={person!} cls={cls} safety={withChats ? safety(person!, dms.get(person!.key)?.id) : []} onClose={closePane} />
   );
   const more = (c: Chat): MenuItem[] => [
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
     ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
+    ...dmSafety(c),
     'sep',
     dropItem(c),
   ];
@@ -423,6 +433,7 @@ function People() {
             {onePane && teacher && !looking && show === 'all' && (
               <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s around, and what’s shared</span><UiIcon name="next" size={16} /></button>
             )}
+            {me && <ReportNews me={me.key} />}
             {sections.length ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
           </Side>

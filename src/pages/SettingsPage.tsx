@@ -43,6 +43,8 @@ import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
 import { StorageCard } from '../components/StorageCard';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
+import { BlockedPeople } from '../components/BlockedPeople';
+import { AiYesSettings } from '../components/AiYes';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
 import { Window, WinCloseIcon } from '../components/Window';
@@ -67,6 +69,7 @@ const GROUPS: Group[] = [
   { k: 'storage', label: 'Pictures and storage', icon: 'picture' },
   { k: 'sounds', label: 'Sounds', icon: 'mic' },
   { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
+  { k: 'ai', label: 'AI', icon: 'board' },
   { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
 const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
@@ -79,6 +82,7 @@ const groupOf = (title: string) =>
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
   : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
+  : /^AI$/.test(title) ? 'ai'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
   : /^Pictures/.test(title) ? 'storage'
@@ -86,7 +90,7 @@ const groupOf = (title: string) =>
   : /^Keyboard/.test(title) ? 'keys'
   : 'lessons';
 // The first part of a place needs no heading of its own: the place's name says it.
-const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
+const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard|AI$)/;
 const GroupCtx = createContext('');
 function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
@@ -316,7 +320,14 @@ export function SettingsPage() {
               )}
             </>
           )}
+          <BlockedPeople />
         </Section>
+
+        {user && (
+          <Section title="AI">
+            <AiYesSettings learner={!teacher} Row={Row} Toggle={Toggle} />
+          </Section>
+        )}
 
         {teacher && user && (
           <Section icon="calendar" title="Calendar">

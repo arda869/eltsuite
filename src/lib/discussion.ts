@@ -130,10 +130,6 @@ export function react(classId: string, tid: string, pid: string | null, emoji: s
   const ref = pid ? doc(posts(classId, tid), pid) : doc(threads(classId), tid);
   return updateDoc(ref, { [`reactions.${emoji}`]: on ? arrayUnion(uid) : arrayRemove(uid) });
 }
-export function report(classId: string, tid: string, pid: string | null, uid: string) {
-  const ref = pid ? doc(posts(classId, tid), pid) : doc(threads(classId), tid);
-  return updateDoc(ref, { [`reported.${uid}`]: Date.now() });
-}
 export function clearReports(classId: string, tid: string, pid: string | null) {
   const ref = pid ? doc(posts(classId, tid), pid) : doc(threads(classId), tid);
   return updateDoc(ref, { reported: deleteField() });

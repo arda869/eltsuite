@@ -48,14 +48,17 @@ const colRef = (path: string): any => ({
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
   path,
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
+  orderBy: (f: string, dir?: 'asc' | 'desc') => narrowed(path, [], undefined, [f, dir ?? 'asc']),
+  limit: (n: number) => narrowed(path, [], n),
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
   // Also those that only have something under them.
   listDocuments: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((id) => docRef(path + '/' + id)),
 });
-const narrowed = (path: string, filters: [string, string, unknown][], most?: number): any => ({
-  limit: (n: number) => narrowed(path, filters, n),
-  where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]]),
-  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(most ? [fs.limit(most)] : [])] as never[])))),
+const narrowed = (path: string, filters: [string, string, unknown][], most?: number, by?: [string, 'asc' | 'desc']): any => ({
+  limit: (n: number) => narrowed(path, filters, n, by),
+  orderBy: (f: string, dir?: 'asc' | 'desc') => narrowed(path, filters, most, [f, dir ?? 'asc']),
+  where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]], most, by),
+  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(by ? [fs.orderBy(...by)] : []), ...(most ? [fs.limit(most)] : [])] as never[])))),
 });
 const wrap = (s: unknown) => ({ docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
 

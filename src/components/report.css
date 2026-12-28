@@ -1,0 +1,23 @@
+.rpw-set { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
+.rpw-set legend { padding: 0; margin: 0 0 4px; font-weight: 600; }
+.rpw-row { display: flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer; }
+.rpw-row input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.rpw-note { margin: 0 0 8px; }
+.rpw-note textarea { width: 100%; resize: vertical; }
+.rpw-who { margin: 8px 0 0; }
+.rpw p { margin: 0 0 12px; }
+.rpw p:last-child { margin-bottom: 0; }
+.rpw p:focus { outline: none; }
+@media (pointer: coarse) { .rpw-row { min-height: 44px; } }
+/* Notices about reports, above the list of chats. */
+.rn { margin: 0 0 8px; padding: 0 12px; display: grid; gap: 8px; }
+.rn-one { display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.rn-one p { margin: 0; flex: 1; min-width: 0; padding: 4px 0; }
+.rn-one .icon-btn { flex: none; }
+/* A chat with someone this person blocked, or while they can't write. */
+.chat-shut { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); }
+.chat-shut p { margin: 0; flex: 1 1 200px; }
+.bub-fold { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); }
+.set-blocked { flex-wrap: wrap; }
+.set-blocked ul { list-style: none; margin: 0; padding: 0; flex: 1 0 100%; }
+.set-blocked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }

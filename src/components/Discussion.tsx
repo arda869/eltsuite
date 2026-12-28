@@ -1,7 +1,9 @@
+import { openReport } from './ReportWindow';
+import { whyRefused } from '../lib/safety';
 import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { useDraft } from '../lib/drafts';
-import { ask } from '../lib/ask';
+import { ask, tell as sayIt } from '../lib/ask';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { Link } from 'react-router-dom';
@@ -30,7 +32,6 @@ import {
   react,
   readSeen,
   reply,
-  report,
   saveDiscussionSettings,
   setPost,
   startThread,
@@ -143,8 +144,13 @@ function Composer({ from, onTyped, label, people, placeholder, onSend, busy, aut
   };
   const send = async () => {
     if (!text.trim()) return;
-    await onSend(text, findMentions(text, people));
-    setText('');
+    try {
+      await onSend(text, findMentions(text, people));
+      setText('');
+    } catch (e) {
+      console.error(e);
+      void sayIt((await whyRefused(e, text)) ?? 'We couldn’t post that just now. Check your connection and try again. Your words are still here.');
+    }
   };
   if (from) from.current = () => void send();
   const some = !!text.trim();
@@ -415,7 +421,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
       ...(runs ? [{ label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => void (p ? setPost(c.id, tid, p.id, { hidden: !p.hidden }) : editThread(c.id, tid, { hidden: !t.hidden })) }] : []),
       ...(runs && reported ? [{ label: 'It’s fine. Clear the report', icon: 'check', onClick: () => void clearReports(c.id, tid, p?.id ?? null) }] : []),
       ...(runs && person?.learnerId && !item.teacher ? [{ label: s.muted.includes(person.learnerId) ? `Let ${first} post again` : `Stop ${first} posting`, icon: 'message', onClick: () => void muteLearner(c, person.learnerId!, !s.muted.includes(person.learnerId!)) }] : []),
-      ...(!me.teacher && !own ? [{ label: item.reported?.[me.uid] ? 'You told your teacher' : 'Tell your teacher about this', icon: 'flag', disabled: !!item.reported?.[me.uid], onClick: () => void report(c.id, tid, p?.id ?? null, me.uid) }] : []),
+      ...(!own ? [{ label: 'Report this post…', icon: 'flag', onClick: () => openReport({ of: { kind: 'post', classId: c.id, threadId: tid, ...(p ? { postId: p.id } : {}) }, name: writer(item, me, c), learner: !me.teacher, block: !item.teacher && item.learnerId ? { key: item.learnerId, name: writer(item, me, c) } : null }) }] : []),
       ...(runs || own ? ['sep' as const, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] : []),
     ] as MenuItem[];
     return (

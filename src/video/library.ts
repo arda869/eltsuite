@@ -16,6 +16,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { liveCallable } from "../ai/live/run";
 import { app, db } from "../lib/firebase";
 import { loadManifest, soundUrl } from "../lib/archive";
+import { aiCallable } from "../lib/aiYes";
 import type { VideoAsset, VideoProject } from "./model";
 const assets = collection(db, "videoAssets");
 const PART = 450 * 1024;
@@ -24,11 +25,9 @@ export const videoCall = async <T = Record<string, unknown>>(
   data: Record<string, unknown>,
 ): Promise<T> =>
   (
-    await httpsCallable<Record<string, unknown>, T>(
-      getFunctions(app, "us-central1"),
-      "videoStudio",
-      { timeout: 310000 },
-    )(data)
+    await aiCallable<Record<string, unknown>, T>("videoStudio", {
+      timeout: 310000,
+    })(data)
   ).data;
 export function useVideoLibrary(uid: string, org: string) {
   const [items, setItems] = useState<VideoAsset[]>([]);
