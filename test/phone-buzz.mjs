@@ -44,15 +44,15 @@ async function holdsAndSwipes(s, BASE) {
   assert.ok(await row.locator('.pp-new').count(), 'let go before the point, it does nothing');
   await f.locator('.row-swipe').getByRole('button', { name: 'Read' }).waitFor(); await f.touchscreen.tap(195, 780); await f.locator('.row-swipe').waitFor({ state: 'hidden' }); await felt(f);
   await finger(f, [[from, y], [from - 270, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count())); assert.deepEqual(await felt(f), ['tick']);
-  // A message held: pressed at once, then its menu, with one tick. Lifting the finger adds nothing.
+  // A message held: pressed at once, then its sheet, with one tick. Lifting the finger adds nothing.
   await row.tap(); const said = f.locator('.bub[data-hold]:has(.bub-doc, .bub-box)').last(); await said.waitFor(); await f.waitForTimeout(600); await felt(f);
   const box = said.locator('.bub-box').first(), [mx, my] = await middle((await box.count()) ? box : said);
   const c = await f.context().newCDPSession(f);
   await f.evaluate(() => { window.pressedIn = 0; addEventListener('touchstart', () => { const t = performance.now(), look = () => { if (document.querySelector('.bub[data-held]')) window.pressedIn = performance.now() - t; else if (performance.now() - t < 400) setTimeout(look, 4); }; look(); }, { capture: true, once: true }); });
-  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mx, y: my, id: 0 }] }); await f.locator('.ctx-menu').waitFor();
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mx, y: my, id: 0 }] }); await f.locator('.bub-sheet').waitFor();
   assert.deepEqual(await felt(f), ['tick'], 'a held message'); const quick = await f.evaluate(() => window.pressedIn); assert.ok(quick > 0 && quick < 300, `pressed after ${quick} ms`);
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400);
-  assert.ok(await f.locator('.ctx-menu').count(), 'the menu stays'); assert.equal(await f.locator('[data-held]').count(), 0); assert.deepEqual(await felt(f), []);
+  assert.ok(await f.locator('.bub-sheet').count(), 'the sheet stays'); assert.equal(await f.locator('[data-held]').count(), 0); assert.deepEqual(await felt(f), []);
   // The setting: there on a phone, and off is off.
   await f.goto(`${BASE}/settings#set-appearance-and-this-device`); const sw = f.getByRole('switch', { name: 'Vibration' }); await sw.waitFor(); assert.equal(await sw.getAttribute('aria-checked'), 'true');
   await sw.tap(); assert.equal(await sw.getAttribute('aria-checked'), 'false'); await f.waitForTimeout(200); await felt(f);
