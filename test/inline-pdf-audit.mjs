@@ -87,7 +87,7 @@ try{
   if(selected?.mode!=='none'||selected.taskId!=='hidden-script')throw Error('Printed QR ignored the strictest of two media placements.');
   // A lesson has one code for everything: no code or address for each recording, and no grant in any address.
   if(qrSounds.dialogue.url||qrSounds.dialogue.svg)throw Error('A lesson recording still has a code of its own.');
-  const {drawCode,makeLessonCode}=await import('/src/lib/lessonCode.ts');
+  const {drawCode}=await import('/src/lib/drawCode.ts'),{makeLessonCode}=await import('/src/lib/lessonCode.ts');
   const oneCode=worksheetHtml('One code',qrItems,{...opts,key:true,sounds:qrSounds,code:await drawCode('https://learn.example/p/abcdefghjkmn')});
   if((oneCode.match(/<div class="unit code-end">/g)||[]).length!==1||oneCode.includes('/play/')||!oneCode.includes('Listening 1')||!oneCode.includes('Listening 1 · Audioscript'))throw Error('One QR code, with Listening 1 in the task and the key, expected.');
   localStorage.setItem('mock.lessonCodeFails','1');
