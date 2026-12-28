@@ -1,3 +1,4 @@
+import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
 import { useRowSwipe } from '../lib/touch';
 import { showUndo } from './UndoToast';
@@ -126,6 +127,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
     { label: 'Share…', icon: 'person', onClick: () => setWin('share') },
+    learnersLinkRow(item, topics),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];

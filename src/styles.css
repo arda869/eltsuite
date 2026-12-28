@@ -9298,7 +9298,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .ctx-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
 .ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; transform-origin: bottom; animation: ctx-rise var(--t-show) var(--e-out); }
 .ctx-sheet .ctx-item { min-height: 48px; padding: 0 12px; gap: 12px; border-radius: 12px; }
-.ctx-sheet .ctx-hint { display: none; }
+.ctx-sheet .ctx-hint:not(.is-why) { display: none; }
 .ctx-sheet .ctx-group { padding: 8px 12px 4px; font-size: 14px; line-height: 1.4; }
 /* Cancel is always in sight: a long list goes under it. */
 .ctx-menu.ctx-sheet .ctx-item.ctx-cancel { position: sticky; bottom: -8px; z-index: 1; flex: none; width: auto; min-height: 56px; margin: 8px -8px -8px; justify-content: center; border-top: 1px solid var(--hair); border-radius: 0 0 16px 16px; background: var(--paper); font-weight: 700; }

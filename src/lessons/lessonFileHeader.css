@@ -72,3 +72,9 @@
   :root .dp.k-lesson.k-lesson > .suite-topbar { flex-wrap: nowrap; height: var(--suite-header-height); min-height: var(--suite-header-height); }
   html:root .dp.k-lesson .suite-title :is(input.dp-title, .dp-title) { color: inherit; }
 }
+/* The name takes what the buttons leave, and ends in “…”: the ••• stays on the screen at 360 px. */
+html:root[data-phone] .dp.k-lesson > .suite-topbar > .suite-mark { flex: 1 1 0; min-width: 0; }
+html:root[data-phone] .dp.k-lesson > .suite-topbar > .suite-mark > .suite-names { flex: 1 1 0; min-width: 0; }
+html:root[data-phone] .dp.k-lesson > .suite-topbar b.suite-title[class] { max-width: 100%; }
+html:root[data-phone] .dp.k-lesson > .suite-topbar .suite-title :is(input.dp-title, .dp-title) { max-width: 100%; text-overflow: ellipsis; }
+html:root[data-phone] .dp.k-lesson > .suite-topbar > :is(.dp-lesson-slot, .lf-topbar-actions) { flex: none; }
