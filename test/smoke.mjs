@@ -55,6 +55,7 @@ import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
+import { aiWeekJourneys } from './ai-week-journeys.mjs';
 import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
@@ -326,6 +327,7 @@ async function axe(p, name, out) {
 const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
+  ...Object.fromEntries(Object.entries(aiWeekJourneys((...a) => session(...a), openRecordingComposer)).map(([name, run]) => [name, (b) => run(b, BASE, (p, n) => axe(p, n, A11Y_FOUND))])),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),

@@ -104,6 +104,7 @@ export const TRUST: TrustDoc[] = [
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Questions Schwa had no answer for: up to 90 days, with nothing to say who asked.</li>
         <li>The record of your visits: each visit is deleted after 90 days. The date you last came and how many times you’ve come stay longer. A teacher’s record is deleted with their account.</li>
+        <li>How much AI a teacher has used, and what for: as long as we need it to run the AI limits and check our costs. The record of each week is deleted with the teacher’s account.</li>
         <li>The credit of a stock or Wikimedia Commons picture or video: as long as the lesson, file or video that uses it.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
       </ul> },
@@ -170,7 +171,7 @@ export const TRUST: TrustDoc[] = [
       </> },
       { id: 'learners', h: 'Learners in your classes', body: <p>When you invite learners, you confirm that you’re allowed to, and that you or your school have told them (and their parents or carers, where needed) how ELT Suite is used. You decide what goes into a class and you can remove it. We look after learners’ information for you under our <Link to="/data-processing">data processing terms</Link>, which are part of this agreement.</p> },
       { id: 'ai', h: 'AI tools', body: <p>AI tools can make mistakes. Check what they make before you use it with learners. You’re responsible for how you use the result. Don’t use AI tools to make anything that breaks our <Link to="/acceptable-use">acceptable use rules</Link>.</p> },
-      { id: 'plans', h: 'Plans, limits and payment', body: <p>Your plan or your organisation sets limits on space, classes, learners, calls and AI use. Our plans are on <Link to="/pricing">Pricing</Link>. Paid plans and credit purchases aren’t open yet. When they open, the price, what’s included and how to cancel will be shown before you pay.</p> },
+      { id: 'plans', h: 'Plans, limits and payment', body: <p>Your plan or your organisation sets limits on space, classes, learners, calls and AI use. Our plans are on <Link to="/pricing">Pricing</Link>. AI use can have a limit for each day or each week. When there’s a weekly limit, Settings shows how much of it you’ve used. Paid plans aren’t open yet. When they open, the price, what’s included and how to cancel will be shown before you pay.</p> },
       { id: 'availability', h: 'Changes and availability', body: <p>We’re still building ELT Suite. We may change, add or retire tools. We’ll give notice before removing something you rely on, and a way to download your work. We work hard to keep ELT Suite running, but we can’t promise it will never be unavailable.</p> },
       { id: 'ending', h: 'Ending your use', body: <p>You can stop using ELT Suite and delete your account at any time in Settings. We may suspend an account that breaks these terms or puts others at risk. Where we can, we’ll tell you why first and give you time to download your work.</p> },
       { id: 'liability', h: 'Responsibility', body: <p>Nothing in these terms limits responsibility that can’t be limited by law. Otherwise, we’re not responsible for losses we couldn’t reasonably foresee, or for how material made with ELT Suite is used.</p> },

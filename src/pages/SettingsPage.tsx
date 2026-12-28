@@ -1,3 +1,4 @@
+import { AiWeekUse, useAiUsed } from '../ai/week';
 import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
@@ -62,6 +63,7 @@ const GROUPS: Group[] = [
   { k: 'you', label: 'You', icon: 'person' },
   { k: 'look', label: 'Appearance', icon: 'design', first: true },
   { k: 'messages', label: 'Notifications and tips', icon: 'announce' },
+  { k: 'ai', label: 'AI this week', icon: 'timer', first: true },
   { k: 'lessons', label: 'Writing lessons', icon: 'edit', first: true },
   { k: 'spelling', label: 'Spelling', icon: 'check' },
   { k: 'calendar', label: 'Calendar', icon: 'calendar' },
@@ -70,16 +72,17 @@ const GROUPS: Group[] = [
   { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
   { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
-const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
+const TEACHER_ONLY = ['ai', 'lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
-  const teacher = useAuth().profile?.role === 'teacher';
-  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
+  const teacher = useAuth().profile?.role === 'teacher', weekOn = useAiUsed() !== null;
+  return (teacher ? GROUPS.filter((g) => (g.k !== 'sounds' || !isOwner()) && (g.k !== 'ai' || weekOn)) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
   : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
+  : /^AI this week/.test(title) ? 'ai'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
   : /^Pictures/.test(title) ? 'storage'
@@ -87,7 +90,7 @@ const groupOf = (title: string) =>
   : /^Keyboard/.test(title) ? 'keys'
   : 'lessons';
 // The first part of a place needs no heading of its own: the place's name says it.
-const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
+const PLAIN = /^(AI this week|Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
 const GroupCtx = createContext('');
 function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
@@ -144,6 +147,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 export function SettingsPage() {
   const { user, profile, signOutNow } = useAuth();
   const teacher = profile?.role === 'teacher';
+  const weekOn = useAiUsed() !== null;
   const [picking, setPicking] = useState(false);
   const [appOpen, setAppOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -284,6 +288,7 @@ export function SettingsPage() {
 
         {teacher && user && <OrgProfile uid={user.uid} />}
 
+        {teacher && weekOn && <Section icon="timer" title="AI this week"><AiWeekUse /></Section>}
         {teacher && <Section icon="task" title="Editing">
           <Row title="Ways to start a blank lesson" hint="Show ideas under task 1 of a new lesson: make a task with AI, import one, or use an activity from the Resource Hub">
             <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />

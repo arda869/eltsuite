@@ -49,6 +49,7 @@ const SETTINGS: [string, string, string][] = [
   ['Change your name', '/settings#set-profile', 'Name profile rename'],
   ['Change your picture', '/settings#set-profile', 'Picture avatar photo profile'],
   ['Your profile', '/settings#set-group-you', 'About me, languages, teaching since, what colleagues see'],
+  ['AI this week', '/settings#set-group-ai', 'Allowance limit usage how much AI percent left'],
   ['Password', '/settings#set-sign-in-and-security', 'Add a password, change password, sign in, security'],
   ['Sign out', '/settings#set-account', 'Log out leave'],
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
@@ -73,7 +74,7 @@ const SETTINGS: [string, string, string][] = [
   ['Message sounds', '/settings#set-messages', 'Message settings, chime'],
   ['Email me about unread messages', '/settings#set-messages', 'Message settings, notifications, emails'],
 ];
-const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
+const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances weekly allowance percent'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
 const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
 
 type TextCache = { u: number; text: string };

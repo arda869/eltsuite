@@ -1,3 +1,5 @@
+import { useAiUses, usesWords, type AiUse } from "../ai/week";
+import { useId } from "react";
 import { Children, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { UiIcon } from "../components/UiIcon";
 const textOf = (children: ReactNode): string =>
@@ -44,11 +46,15 @@ export function VideoButton({
   children,
   icon,
   shortcut,
+  uses,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: string;
+  /** The AI jobs it starts: with the weekly allowance on, it says what they use and can’t be pressed when they don’t fit. */
+  uses?: AiUse[];
   shortcut?: string;
 }) {
+  const why = useId(), week = useAiUses(uses ?? []);
   const label = textOf(children),
     item = tools.find(([re]) => re.test(label)),
     name = icon || item?.[1] || "videoAction",
@@ -62,10 +68,12 @@ export function VideoButton({
         {children}
       </button>
     );
-  return (
+  const button = (
     <button
       type="button"
       {...props}
+      disabled={props.disabled || !!week.stop}
+      aria-describedby={week.words || week.percent !== null ? why : props["aria-describedby"]}
       className={["vx-button", props.className].filter(Boolean).join(" ")}
       title={
         props.title ||
@@ -75,5 +83,12 @@ export function VideoButton({
       {name !== "none" && <UiIcon name={name} size={16} />}
       <span>{children}</span>
     </button>
+  );
+  if (!week.words && week.percent === null) return button;
+  return (
+    <span className="vx-ai">
+      {button}
+      <span id={why} className="aw-why">{week.words || `${usesWords(week.percent!)}.`}</span>
+    </span>
   );
 }

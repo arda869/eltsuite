@@ -33,4 +33,4 @@ export function Hearing({ s, mode, onMode }: { s: Song; mode: SongMode; onMode: 
   </div>;
 }
 export const Versions = ({ s }: { s: Song }) => s.work.versions.length > 1 ? <Field label="Version"><NSelect aria-label="Version" value={s.work.at} onChange={(e) => s.choose(Number(e.target.value))}>{s.work.versions.map((v, i) => <option key={v.id} value={i}>{i + 1}{i === s.work.versions.length - 1 ? ' · newest' : ''}</option>)}</NSelect></Field> : null;
-export const Another = ({ s }: { s: Song }) => <AiButton type="button" className="btn" credits={1} disabled={s.busy || !s.wordsReady} onClick={() => void s.run('song')}>Make another version</AiButton>;
+export const Another = ({ s }: { s: Song }) => <AiButton type="button" className="btn" credits={1} uses={songUse(s.work.brief)} disabled={s.busy || !s.wordsReady} onClick={() => void s.run('song')}>Make another version</AiButton>;

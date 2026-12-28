@@ -1,4 +1,5 @@
 import { AiUsage } from './AiUsage';
+import { AiWeekSettings } from './AiWeek';
 import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -30,6 +31,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
   const visible = teachers.filter(t => `${t.name} ${t.email}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="hq-page">
     <PageHead title="AI usage and access" lede="Set each teacher’s AI allowances and choose who can use the lesson assistant." />
+    <AiWeekSettings />
     <AiUsage />
     <Panel title="Lesson assistant access and budget">
       <p>Teachers with access share a US$20 monthly budget. When it’s used up, the assistant stops until next month, but they can still open saved plans. Super admins have no limit, and their use is counted separately.</p>
