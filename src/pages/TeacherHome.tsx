@@ -9,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
+import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useAuth } from '../lib/auth';
 import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -16,7 +17,6 @@ import { theme } from '../lib/themes';
 import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
 import { useDemoClass } from '../lib/useDemoClass';
 import { CoverArt } from '../components/Covers';
-import { Loader } from '../components/Loader';
 import { ClassInvite } from '../components/ClassInvite';
 import { canEdit, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
 import { TopBar } from '../components/TopBar';
@@ -35,7 +35,7 @@ import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
 import { dayAndTime, dayDiff, time } from '../lib/days';
 import { comingUp, FROM_LIST, suggested, useClassTopics, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
-import { NextBanner } from '../components/NextBanner';
+import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { usePhone } from '../lib/useMedia';
@@ -45,17 +45,19 @@ type ItemWithTime = Item & { createdAt?: { toMillis: () => number } };
 
 // Lessons and live state for each class on the home screen.
 export function useClassDetails(ids: string[]) {
-  const [items, setItems] = useState<Record<string, ItemWithTime[]>>({});
-  const [live, setLive] = useState<Record<string, LiveState | null>>({});
+  const [items, setItems] = useState<Record<string, ItemWithTime[]>>(() => allKnown('items', ids));
+  const [live, setLive] = useState<Record<string, LiveState | null>>(() => allKnown('live', ids));
   const key = ids.join(',');
   useEffect(() => {
+    setItems((m) => ({ ...allKnown<ItemWithTime[]>('items', ids), ...m }));
+    setLive((m) => ({ ...allKnown<LiveState | null>('live', ids), ...m }));
     const unsubs = ids.flatMap((id) => [
       onSnapshot(
         collection(db, 'classes', id, 'items'),
-        (s) => setItems((m) => ({ ...m, [id]: s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ItemWithTime, 'id'>) })) })),
-        () => {},
+        (s) => { const list = keepKnown(`items ${id}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ItemWithTime, 'id'>) }))); setItems((m) => ({ ...m, [id]: list })); },
+        () => { keepKnown(`items ${id}`, undefined); },
       ),
-      onSnapshot(liveRef(id), (s) => setLive((m) => ({ ...m, [id]: s.exists() ? (s.data() as LiveState) : null })), () => {}),
+      onSnapshot(liveRef(id), (s) => { const now = keepKnown(`live ${id}`, s.exists() ? (s.data() as LiveState) : null); setLive((m) => ({ ...m, [id]: now })); }, () => { keepKnown(`live ${id}`, undefined); }),
     ]);
     return () => unsubs.forEach((u) => u());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -66,14 +68,15 @@ export function useClassDetails(ids: string[]) {
 // Answers that wait for the teacher in each class (work to mark, corrections sent back),
 // kept live so the counts change without a reload.
 export function useClassWaiting(ids: string[]) {
-  const [waiting, setWaiting] = useState<Record<string, NeedsAnswer[]>>({});
+  const [waiting, setWaiting] = useState<Record<string, NeedsAnswer[]>>(() => allKnown('waiting', ids));
   const key = ids.join(',');
   useEffect(() => {
+    setWaiting((m) => ({ ...allKnown<NeedsAnswer[]>('waiting', ids), ...m }));
     const unsubs = ids.map((id) =>
       onSnapshot(
         query(collection(db, 'classes', id, 'answers'), where('waiting', '==', true)),
-        (s) => setWaiting((m) => ({ ...m, [id]: s.docs.map((d) => asHandedIn(d.data() as NeedsAnswer & Versioned)) })),
-        () => setWaiting((m) => ({ ...m, [id]: [] })),
+        (s) => { const list = keepKnown(`waiting ${id}`, s.docs.map((d) => asHandedIn(d.data() as NeedsAnswer & Versioned))); setWaiting((m) => ({ ...m, [id]: list })); },
+        () => { keepKnown(`waiting ${id}`, undefined); setWaiting((m) => ({ ...m, [id]: [] })); },
       ),
     );
     return () => unsubs.forEach((u) => u());
@@ -189,6 +192,8 @@ export function TeacherHome() {
   }, [active, items, live, liveClass, coming, topics]);
 
   const phone = usePhone(), starts = !!featured?.item && canTeachLive(modeOfItem(featured.item)) && !phone; // a phone opens lessons, and starts none
+  // Its room is kept until it is known, so the classes under it don't drop when it comes.
+  const nextComing = !featured && (classes === null ? !mine.error : active.length > 0 && coming === null) || !!featured?.next && !featured.item && !featured.next.item && !topics;
 
   // The rest of today, after the one at the top.
   const laterToday = (coming ?? []).filter((x) => x !== featured?.next && !(featured?.isLive && x.item?.id === featured.item?.id) && dayDiff(Date.now(), x.at) === 0 && x.at > Date.now()).slice(0, 4);
@@ -245,7 +250,7 @@ export function TeacherHome() {
             </section>
           )}
 
-          {featured && (
+          {nextComing ? <NextComing /> : featured && (
             <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : 'Latest lesson'} title={featured.item?.title ?? featured.c.name}
               what={[featured.item ? featured.c.name : 'No lesson yet', featured.next && !featured.next.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
               acts={<>
@@ -279,7 +284,9 @@ export function TeacherHome() {
 
           {learning.length > 0 && classes !== null && <h2 className="ch-part">Teaching</h2>}
           {classes === null ? (
-            <Loader label="Loading your classes" />
+            <div className="ch-grid" role="status" aria-label="Loading your classes">
+              {[0, 1, 2].map((n) => <div key={n} className="ch-card is-coming" aria-hidden="true"><span className="cover" /><div className="ch-card-text"><h2><i /></h2><p><i /></p><p className="ch-card-next"><i /></p></div></div>)}
+            </div>
           ) : active.length === 0 ? (
             <div className="empty">
               <h2>{canCreate ? 'Make your first class' : 'Your classes are on their way'}</h2>

@@ -1,4 +1,5 @@
 import { asShut, CLASS_SHUT } from '../messages/classChat/shut';
+import { keepKnown, lastKnown } from './lastKnown';
 import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
@@ -122,18 +123,18 @@ export function useEveryChat(me?: string) {
   return useMemo(() => (key && me && all ? all.map((c) => (takenBack(c, me) && !news[backKey(c, me)] ? { ...c, nothingNew: true } : c)) : all), [all, key, news, me]);
 }
 function useChatList(me?: string) {
-  const [list, setList] = useState<Chat[] | null>(null);
+  const [list, setList] = useState<Chat[] | null>(() => lastKnown(`chats ${me}`) ?? null);
   useEffect(() => {
-    setList(null);
+    setList(lastKnown(`chats ${me}`) ?? null);
     if (!me) return;
     return onSnapshot(
       query(col, where('members', 'array-contains', me)),
       { includeMetadataChanges: true },
       (s) => {
         if (s.empty && s.metadata.fromCache) return;
-        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt));
+        setList(keepKnown(`chats ${me}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt)));
       },
-      () => setList([]),
+      () => (keepKnown(`chats ${me}`, undefined), setList([])),
     );
   }, [me]);
   useEffect(() => {
