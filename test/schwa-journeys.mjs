@@ -8,7 +8,7 @@ const start = (p, steps, title) => p.evaluate(async ([steps, title]) => (await i
 const wait = async (p, ok, ms, every = 120) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await ok(); if (v) return v; await p.waitForTimeout(every); } return null; };
 /** What Schwa points at now: the middle of the ring, once it has stopped moving. */
 const ring = (p) => p.evaluate(() => { const r = document.querySelector('.sw-ring'); if (!r || r.hidden) return null; const b = r.getBoundingClientRect(); return b.width > 10 ? { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width } : null; });
-const still = (p) => wait(p, async () => { const a = await ring(p); if (!a) return null; await p.waitForTimeout(260); const b = await ring(p); return b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1 ? b : null; }, 25_000);
+const still = (p, ms = 25_000) => wait(p, async () => { const a = await ring(p); if (!a) return null; await p.waitForTimeout(260); const b = await ring(p); return b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 1 ? b : null; }, ms);
 
 /** Follows one Show me as a teacher would, up to its last press, which is only checked: nothing is deleted or sent. */
 export async function follow(p, steps, title) {
@@ -31,8 +31,10 @@ export async function follow(p, steps, title) {
       if (!right) return named ? `points at “${named.slice(0, 60)}”, not ${want}` : 'the last step is covered or is not a control';
       return '';
     }
-    const press = async () => { const to = (await still(p)) ?? at; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); };
-    await press();
+    // Pressed only while Schwa still points for this step. With nothing to point at, the page is opening: waiting for
+    // something to press then would press the next step, and the last one ends the Show me.
+    const press = async (else_) => { const to = (await still(p, 1000)) ?? else_; if (!to || (await say(p)) !== line) return; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); };
+    await press(at);
     const on = (ms) => wait(p, async () => (await say(p)) !== line, ms);
     if (!(await on(6000))) { await press(); if (!(await on(20_000))) return `stuck at “${line}”`; }
   }
@@ -236,6 +238,22 @@ async function moments({ p, demo }, BASE) {
   for (const n of ['Ada', 'Ben', 'Cal']) { await p.getByRole('button', { name: 'Add learners', exact: true }).first().click(); await p.locator('.wn-back textarea').fill(n); await p.locator('.wn-back').getByRole('button', { name: /^Add/ }).last().click(); await p.locator('.wn-back textarea').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {}); for (let i = 0; i < 2 && (await p.locator('.wn-back').count()); i++) await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await tip(p, 'all-learners', 'Adding learners one at a time');
 }
+/** On a slow computer: while a page is still opening, Schwa waits, and points when the button comes, even after giving up. */
+async function slowPage({ p }, BASE) {
+  await open(p, `${BASE}/`);
+  const put = (on) => p.evaluate((on) => { document.querySelector('.sw-late')?.remove(); if (on) document.body.append(Object.assign(document.createElement('button'), { className: 'sw-late', textContent: 'Late', style: 'position:fixed;left:300px;top:300px;z-index:9;width:90px;height:36px' })); }, on);
+  const spot = await p.evaluateHandle(async () => { const s = await import('/src/schwa/store.ts'), was = s.schwa().spot; s.setSchwa({ spot: null, now: { mode: 'show', title: 'Late', steps: ['css:.sw-late | Press this.'], about: {} } }); return was; });
+  await p.waitForTimeout(17_000);
+  must((await say(p)) === 'Press this.', `A page still opening was given up: ${await say(p)}`);
+  await put(true); must(await still(p, 4000), 'Schwa did not point at what came late');
+  // The page is open and it isn't there: said so, until it is.
+  await put(false); await p.evaluate(async (spot) => (await import('/src/schwa/store.ts')).setSchwa({ spot }), spot);
+  must(await wait(p, async () => /can’t find/.test(await say(p)), 17_000), 'Schwa did not say that it could not find it');
+  await put(true); must(await still(p, 4000), 'Schwa did not point at it after giving up'); must((await say(p)) === 'Press this.', 'It still said that it could not find it');
+  // Ended, then asked again at once: the window stays.
+  await p.keyboard.press('Escape'); await p.evaluate(async () => (await import('/src/schwa/store.ts')).openSchwa()); await p.waitForTimeout(1800);
+  must((await state(p)) === 'open', 'The window closed by itself after a Show me ended');
+}
 /** Every tip's Show me, from the page it is said on. */
 export async function tipPlaces(p, BASE, demo) {
   const tips = await p.evaluate(async () => (await import('/src/schwa/tips.ts')).TIPS), wrong = [];
@@ -270,5 +288,6 @@ export const schwaJourneys = (axe) => ({
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
   // In parts, so no one part is long.
   ...Object.fromEntries([0, 1, 2].map((n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ANSWERS.filter((_, i) => i % 3 === n).map((a) => a.id)); }])),
+  'Schwa on a slow computer: it waits for a page that is still opening, and says it can’t find something only when it can’t': (s, B) => slowPage(s, B),
   'Schwa: every tip’s “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await tipPlaces(s.p, B, s.demo); },
 });
