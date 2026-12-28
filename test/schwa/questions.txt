@@ -325,6 +325,9 @@ pen on projector | draw-screen
 fix mistake during live lesson | edit-live
 full screen | full-screen; menu:View/Full screen
 teach from ipad | teach-phone
+can I start teach live on my phone | teach-phone
+no teach live button on mobile | teach-phone
+continue lesson on phone | teach-phone
 can i write lesson on my phone | write-phone
 why can't I edit on mobile | write-phone
 teach lesson to people without class | teach-no-class
