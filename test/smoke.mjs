@@ -4077,8 +4077,8 @@ const J = {
       await p.route('https://upload.wikimedia.org/test/500px-test-market.png', (route) => route.fulfill({ body: png, contentType: 'image/png' }));
     };
     const choose = async (p) => {
-      await p.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).click();
-      await p.getByLabel('Search Wikimedia Commons').fill('market');
+      await p.getByRole('tab', { name: 'Find a picture', exact: true }).click();
+      await p.getByLabel('Search for pictures').fill('market');
       await p.getByRole('button', { name: 'Search', exact: true }).click();
       await p.locator('.inline-image-list button').filter({ hasText: 'Market' }).click();
       await p.getByRole('dialog', { name: 'Add pictures' }).waitFor({ state: 'detached' });
@@ -7007,10 +7007,9 @@ const J = {
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
     // A phone keeps one bar at the top too, and the tools are along the bottom.
+    // The lesson is still on, so opening it goes straight back to teaching.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
-    await p.locator('.mode-btn').click();
-    await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
     await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
     const phoneOff = await bar.getByRole('button', { name: 'End the lesson', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().right - innerWidth));

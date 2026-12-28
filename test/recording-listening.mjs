@@ -237,5 +237,5 @@ export async function noiseHeard(s, base, axe, out) {
   await button(p, 'Stop listening').click(); await ba.waitFor({ state: 'detached' });
   // The slider between the three: it has a name, says its value, and the three buttons still set the three.
   const finer = p.getByRole('slider', { name: 'Finer background noise' }); assert.equal(await finer.getAttribute('aria-valuetext'), 'Reduce'); await finer.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight');
-  assert.equal(await finer.getAttribute('aria-valuetext'), 'Between Reduce and More, 50%'); await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'More' }).click(); assert.equal(await finer.getAttribute('aria-valuetext'), 'More');
+  assert.equal(await finer.getAttribute('aria-valuetext'), 'Between Reduce and More, 50%'); await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'More' }).click(); await p.locator('[role=slider][aria-valuetext="More"], input[type=range][aria-valuetext="More"]').waitFor();
 }

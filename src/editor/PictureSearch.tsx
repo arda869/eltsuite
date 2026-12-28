@@ -2,8 +2,8 @@ import './picture-search.css';
 import { useEffect, useRef, useState } from 'react';
 import { searchPictures, type Found, type PicKind, type WebPic } from '../lib/commons';
 
-// Pictures found with a search, in the picture window: Wikimedia Commons, and stock libraries when one has a key
-// (src/lib/stock.ts). One screen for both. A chosen picture keeps its credit.
+// Pictures found with a search, in the picture window: Wikimedia Commons and stock libraries together
+// (src/lib/webPictures.ts), and stock videos in the Media Editor. One screen for all. A chosen picture keeps its credit.
 
 export type PicSource = {
   label: string;
@@ -27,8 +27,9 @@ export const COMMONS: PicSource = {
     if (!r.ok) throw Error('picture');
     return r.blob();
   },
+  homes: { 'Wikimedia Commons': 'https://commons.wikimedia.org/' },
   none: () => 'Nothing found. Try another word.',
-  failed: () => 'We couldn’t search Wikimedia. Check your connection and try again.',
+  failed: () => 'We couldn’t search Wikimedia Commons. Check your connection and try again.',
   notAdded: () => 'We couldn’t add this picture. Try another one.',
 };
 const KINDS: Record<PicKind, string> = { all: 'All', photo: 'Photos', drawing: 'Drawings', video: 'Videos' };
@@ -66,7 +67,7 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
       // The next page can bring back one that is already here.
       const before = page > 1 ? found!.pics : [], have = new Set(before.map((p) => p.id));
       if (page > 1) focusAt.current = before.length;
-      setFound({ q: w, kind: k, page, more: got.more, pics: [...before, ...got.pics.filter((p) => !have.has(p.id))] });
+      setFound({ q: w, kind: k, page, more: got.more, notes: got.notes, pics: [...before, ...got.pics.filter((p) => !have.has(p.id))] });
     } catch (e) {
       if (me !== asked.current) return;
       if (page === 1) setFound(null);
@@ -75,7 +76,12 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
       if (me === asked.current) { looking.current = ''; setBusy(''); }
     }
   };
-  useEffect(() => { if (find.trim()) void run(find, kind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The words it opened with; and the same search again when there is another library to look in.
+  useEffect(() => {
+    const words = looking.current ? now : found?.q ?? find;
+    looking.current = '';
+    if (words.trim()) void run(words, kind);
+  }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.clearTimeout(typed.current), []);
   // A pause in the typing searches, so nobody has to find the button. Search and Enter do it at once.
   const type = (words: string) => {
@@ -129,9 +135,10 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
       {!!from.length && busy !== 'search' && (
         <p className="hint">
           From {from.map((name, i) => <span key={name}>{i > 0 && ' and '}{source.homes?.[name] ? <a href={source.homes[name]} target="_blank" rel="noreferrer noopener">{name}</a> : name}</span>)}.
-          {!from.includes('Pexels') && ' Safe search is on.'}
+          {from.every((x) => x === 'Pixabay') ? ' Safe search is on.' : from.includes('Pixabay') && ' Pixabay’s safe search is on.'}
         </p>
       )}
+      {busy !== 'search' && found?.notes?.map((x) => <p key={x} role="status" className="hint">{x}</p>)}
       <div className="inline-image-list" ref={list} aria-busy={busy === 'search' || undefined}>
         {busy === 'search' && Array.from({ length: 8 }, (_, i) => <span key={i} className="ps-blank" aria-hidden="true"><i /><b /><b /></span>)}
         {busy !== 'search' && pics.map((p) => (
@@ -146,7 +153,7 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
           </button>
         ))}
       </div>
-      {found && !pics.length && !busy && !error && <p role="status">{source.none(found.q)}</p>}
+      {found && !pics.length && !found.notes?.length && !busy && !error && <p role="status">{source.none(found.q)}</p>}
       {found?.more && busy !== 'search' && (
         <button type="button" className="btn pic-more" aria-disabled={busy ? true : undefined} onClick={() => { if (!busy) void run(found.q, found.kind, found.page + 1); }}>
           {busy === 'more' ? 'One moment…' : 'Show more'}
