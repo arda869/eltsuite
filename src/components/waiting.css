@@ -5,7 +5,8 @@
 @keyframes waiting-in { from { opacity: 0; } }
 /* Between two pages there is no bar for a moment: its place is kept. */
 body:not(:has(.topbar, .dp-bar)) .wait-cover::before { content: ''; position: absolute; inset: auto 0 100%; height: var(--suite-header-height, 64px); background: var(--app-tint, var(--page)); border-bottom: 1px solid var(--app-line, var(--hair)); box-sizing: border-box; }
-.waiting-in { position: fixed; top: 50%; left: 50%; translate: -50% -72px; display: flex; flex-direction: column; align-items: center; gap: 24px; width: min(420px, calc(100vw - 32px)); text-align: center; }
+/* It is wider than what it says: on a phone on its side its pale edge reaches the top bar, which can still be pressed. */
+.waiting-in { pointer-events: none; position: fixed; top: 50%; left: 50%; translate: -50% -72px; display: flex; flex-direction: column; align-items: center; gap: 24px; width: min(420px, calc(100vw - 32px)); text-align: center; }
 /* Nothing of the page shows through behind the words. */
 .waiting-in::before { content: ''; position: absolute; z-index: -1; inset: -120px -160px; background: radial-gradient(closest-side, var(--pale) 55%, transparent); }
 .waiting-in > b { font: 600 18px/1.4 var(--sans); color: var(--ink); overflow-wrap: anywhere; }

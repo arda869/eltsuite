@@ -48,6 +48,8 @@ export async function documentSharing(s, base, axe, out) {
   await mkdir('outputs', { recursive: true });
   await p.screenshot({ path: 'outputs/document-sharing-desktop.png' });
   await axe(p, 'Organisation document sharing on desktop', out);
+  // The document is empty, so on a phone it opens to be written in: Share comes back with Done.
+  const phoneShare = async () => { await p.locator('.dp-bar').getByRole('button', { name: 'Done', exact: true }).click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); };
   await p.setViewportSize({ width: 390, height: 844 });
   await axe(p, 'Organisation document sharing on phone', out);
   assert.equal(await dialog.evaluate(el => el.getBoundingClientRect().right <= innerWidth + 1), true, 'Sharing dialog must fit a phone');
@@ -60,7 +62,7 @@ export async function documentSharing(s, base, axe, out) {
   await openAs('t-daniel', orgUrl);
   await p.getByText(/Only teachers in Harbour School can open this link/).waitFor();
   await openAs('teacher1', base + '/doc/sd-plan');
-  await p.getByRole('button', { name: 'Share', exact: true }).click();
+  await phoneShare();
   await p.getByRole('button', { name: 'Who can open it with the link' }).click();
   await p.getByRole('option', { name: 'Restricted' }).click();
   await p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/sd-plan'].members['t-tomas']);
@@ -68,7 +70,7 @@ export async function documentSharing(s, base, axe, out) {
   await openAs('t-tomas', orgUrl);
   await p.getByText(/no longer available/).waitFor();
   await openAs('teacher1', base + '/doc/sd-plan');
-  await p.getByRole('button', { name: 'Share', exact: true }).click();
+  await phoneShare();
   await p.getByRole('button', { name: 'Who can open it with the link' }).click();
   await p.getByRole('option', { name: 'Anyone with the link' }).click();
   await p.getByRole('button', { name: 'Copy link' }).click();

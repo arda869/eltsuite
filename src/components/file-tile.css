@@ -59,5 +59,5 @@ a.ftile-main:hover, a.ftile-main:hover .ftile-name { color: var(--ink); }
 .pho-picks > .pho-picks-acts { overflow-x: auto; scrollbar-width: none; }
 html:root .pho-picks-acts > .btn { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 56px; min-height: 56px; padding: 0 2px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--ink); font: 500 12.5px/1 var(--sans); }
 html:root .pho-picks-acts > .btn:active { background: var(--menu-hover); } .pho-picks-acts > .btn .ui-icon, .pho-picks-acts > .btn .ui-icon svg { width: 22px; height: 22px; color: inherit; }
-html[data-phone-picks] .pho-main { display: none; } html[data-phone-picks] body:has(.lib-shell) { padding-bottom: calc(116px + env(safe-area-inset-bottom)); } html[data-phone-picks] .page-frame::after { content: ''; flex: none; display: block; height: calc(116px + env(safe-area-inset-bottom)); }
+html[data-phone-picks] .pho-main { display: none; } html:root[data-phone-picks] .lib-shell.lib-shell { padding-bottom: calc(116px + env(safe-area-inset-bottom)); } html[data-phone-picks] .page-frame::after { content: ''; flex: none; display: block; height: calc(116px + env(safe-area-inset-bottom)); }
 html[data-phone-picks] .undo-toast-wrap { bottom: calc(132px + env(safe-area-inset-bottom)); }

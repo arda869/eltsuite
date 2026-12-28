@@ -16,7 +16,7 @@ html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .dp-take { order: 3; heig
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-cmt { order: 4; position: relative; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-cmt svg { width: 22px; height: 22px; }
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-locked { order: 4; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-menu-row { order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-menu-row { position: static; order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menubar.is-one { height: 44px; min-height: 44px; overflow: visible; }
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menu-one { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
 html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menu-one > span { display: none; }

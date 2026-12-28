@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { glide, swipe } from '../../lib/touch';
 import type { MenuItem } from '../ContextMenu';
 import { UiIcon } from '../UiIcon';
@@ -48,6 +48,12 @@ export function RowSwipe({ menu }: { menu: (key: string) => MenuItem[] }) {
       end: (way) => { if (row.current) put(row.current, way < 0 || (!way && from) ? -rows.length * WIDE : 0); },
     });
   }, []);
+  // Said on the list and on the page, for the styles (row-swipe.css).
+  useLayoutEffect(() => {
+    const box = me.current!.parentElement!, page = document.documentElement;
+    box.dataset.swipes = open ? 'open' : ''; page.toggleAttribute('data-phone-swiped', !!open);
+    return () => { delete box.dataset.swipes; page.removeAttribute('data-phone-swiped'); };
+  }, [open]);
   // A touch anywhere else, or the page moving, puts the row back; that touch does nothing more.
   useEffect(() => {
     if (!open) return;

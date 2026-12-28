@@ -80,4 +80,3 @@ html[data-phone] .af-acts { width: 44px; padding: 0; } html[data-phone] .af-more
 .af-starred { display: inline-grid; margin-left: 8px; vertical-align: -2px; color: #a8700f; } .af-starred svg { fill: currentColor; } :root[data-theme='dark'] .af-starred { color: #e0b05a; }
 /* The page scrolls in its frame, so the frame has the room at the foot that + Make needs. */
 html[data-phone-main] .page-frame.af::after { content: ''; flex: none; height: 72px; }
-html[data-phone-main] body:has(.af-shell) { padding-bottom: var(--phone-bar); }
