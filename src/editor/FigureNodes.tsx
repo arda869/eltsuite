@@ -6,6 +6,7 @@ import { newId } from '../lib/tasks';
 import { FigureCanvas } from '../figures/FigureCanvas';
 import { type ChartFigure, type Figure, type MapFigure } from '../figures/figures';
 import { blankChart, blankMap, CHART_PRESETS, cloneFigure, MAP_PRESETS } from '../figures/figureTemplates';
+import { Enlarge } from '../components/Enlarge';
 import { later } from '../components/later';
 import '../figures/figures.css';
 import './figure-nodes.css';
@@ -39,7 +40,7 @@ export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; capti
   if (!figure) return null;
   return (
     <figure className={'fig-block fig-block-' + figure.kind}>
-      <FigureCanvas figure={figure} />
+      <Enlarge name={figure.title || (figure.kind === 'chart' ? 'Chart' : 'Map')} view={<FigureCanvas figure={figure} />}><FigureCanvas figure={figure} /></Enlarge>
       {caption && <figcaption><AttrWords attrs={attrs} field="caption" text={caption} /></figcaption>}
     </figure>
   );

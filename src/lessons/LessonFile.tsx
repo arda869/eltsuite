@@ -1,3 +1,5 @@
+import { copyBeside } from '../lib/copyFile';
+import { fileLinkRows } from '../lib/shareLink';
 import { ClassRows } from '../components/ClassPick';
 import { copying, setJob } from '../lib/fileJobs';
 import { showDone } from '../components/UndoToast';
@@ -19,7 +21,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { IconBtn, UiIcon } from '../components/UiIcon';
-import { Window } from '../components/Window';
+import { Window, showToast } from '../components/Window';
 import { Opening } from '../components/Opening';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
@@ -118,7 +120,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
 export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [] }: { /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate(), { user } = useAuth();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [styling, setStyling] = useState(false);
@@ -137,6 +139,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }
   };
+  const copy = () => void beforeLive().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(d, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.'), () => showToast('We couldn’t make the copy. Try again. Your lesson hasn’t changed.', true));
   // Teach live from the Resource Hub opens your copy here with ?teach=1: it goes live straight away.
   const [params, setParams] = useSearchParams();
   const teachNow = params.get('teach') === '1';
@@ -151,7 +154,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
-      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;

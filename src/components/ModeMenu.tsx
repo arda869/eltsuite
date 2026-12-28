@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
 import { useLeaving } from '../lib/leaving';
+import { usePhone } from '../lib/useMedia';
+import { PhoneSheet } from './phone/PhoneSheet';
 
 // Like the mode switch in Google Docs: one button at the top right says what you are doing,
 // and the menu changes it. Editing is the default; Teaching has a switch that starts
@@ -21,49 +23,24 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
 export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noEdit, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; viewAs?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [asOpen, setAsOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null), phone = usePhone();
   useEffect(() => {
     if (!open) return setAsOpen(false);
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.pho-over') && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [open]);
-  const menu = useRef<HTMLDivElement>(null);
-  useLeaving(menu, open);
-  useBackCloses(open, () => setOpen(false));
+  useLeaving(menu, open && !phone);
+  useBackCloses(open && !phone, () => setOpen(false));
   const cur = LABEL[mode];
   // Homework, exams and practice are not taught live: there the button is only the menu, named after what you are doing.
   const main = !!primary && (!noTeach || live);
   const split = main && !(live && (mode === 'teach' || mode === 'present'));
   const pick = (m: Mode) => (setOpen(false), onMode(m));
-  return (
-    <div className={'menu-anchor mode-menu' + (split ? ' is-split' : '')} ref={ref}>
-      {split && (
-        <button type="button" className={'mode-go' + (live ? ' live' : '')} aria-label={live ? 'Back to teaching live' : 'Teach live'} onClick={() => pick('teach')}>
-          {live && <span className="live-dot" aria-hidden="true" />}
-          <UiIcon name="sync" />
-          <span className="mode-label">{live ? 'Teaching live' : 'Teach live'}</span>
-        </button>
-      )}
-      {split ? (
-        <button type="button" className={'mode-btn mode-more' + (live ? ' live' : '') + ' is-primary'} aria-haspopup="menu" aria-expanded={open} aria-label="Other ways to use this lesson" data-tip="Editing, teaching or as a learner" onClick={() => setOpen((v) => !v)}>
-          <Chevron open={open} className="mode-caret" />
-        </button>
-      ) :
-      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : tr(cur.label)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        <UiIcon name={main ? 'sync' : cur.icon} />
-        {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
-        <span className="mode-label">
-          {/* The bar's Live chip already says it is live. */}
-          {main ? (live ? 'Teaching' : 'Teach live') : tr(cur.label)}
-          {!main && live && mode === 'edit' ? ' · live' : ''}
-        </span>
-        <Chevron open={open} className="mode-caret" />
-      </button>}
-      {open && (
-        <div ref={menu} className="menu mode-list" role="menu">
+  const list = (
+        <div ref={menu} className={phone ? 'mode-list is-sheet' : 'menu mode-list'} role="menu">
           {noEdit ? (
             <span className="mode-noedit hint">To edit a lesson, use a tablet or a computer.</span>
           ) : (
@@ -112,7 +89,32 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
           {!noPreview && asOpen && viewAs}
           {children}
         </div>
+  );
+  return (
+    <div className={'menu-anchor mode-menu' + (split ? ' is-split' : '')} ref={ref}>
+      {split && (
+        <button type="button" className={'mode-go' + (live ? ' live' : '')} aria-label={live ? 'Back to teaching live' : 'Teach live'} onClick={() => pick('teach')}>
+          {live && <span className="live-dot" aria-hidden="true" />}
+          <UiIcon name="sync" />
+          <span className="mode-label">{live ? 'Teaching live' : 'Teach live'}</span>
+        </button>
       )}
+      {split ? (
+        <button type="button" className={'mode-btn mode-more' + (live ? ' live' : '') + ' is-primary'} aria-haspopup="menu" aria-expanded={open} aria-label="Other ways to use this lesson" data-tip="Editing, teaching or as a learner" onClick={() => setOpen((v) => !v)}>
+          <Chevron open={open} className="mode-caret" />
+        </button>
+      ) :
+      <button type="button" className={'mode-btn m-' + mode + (live ? ' live' : '') + (main ? ' is-primary' : '')} aria-label={main && !live ? undefined : tr(cur.label)} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <UiIcon name={main ? 'sync' : cur.icon} />
+        {/* In a lesson's bar the button is the lesson's main action: Teach live. Editing and As a learner have their own places. */}
+        <span className="mode-label">
+          {/* The bar's Live chip already says it is live. */}
+          {main ? (live ? 'Teaching' : 'Teach live') : tr(cur.label)}
+          {!main && live && mode === 'edit' ? ' · live' : ''}
+        </span>
+        <Chevron open={open} className="mode-caret" />
+      </button>}
+      {open && (phone ? <PhoneSheet title="Other ways to use this lesson" onClose={() => setOpen(false)}>{list}</PhoneSheet> : list)}
     </div>
   );
 }

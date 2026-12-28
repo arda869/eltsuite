@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ShareOut } from '../components/ShareOut';
 import { ask } from '../lib/ask';
 import { drawCode } from '../lib/drawCode';
 import { miniName, type MiniKind } from './model';
@@ -59,6 +60,7 @@ export function MiniLink({ place, uid, title, game, needs, sure, before }: { pla
             <span role="img" aria-label="QR code of the link" dangerouslySetInnerHTML={{ __html: svg }} />
             <div>
               <button type="button" className="btn primary" onClick={() => void copy()}>{copied ? 'Link copied' : 'Copy link'}</button>
+              <ShareOut link={url} title={title || miniName(game)} onSaid={setSaid} />
               <button type="button" className="btn" onClick={() => void print()}>Print the QR code</button>
               <button type="button" className="btn" disabled={busy} onClick={() => void off()}>Turn off the link</button>
             </div>

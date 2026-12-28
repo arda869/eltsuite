@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { ShareOut } from './ShareOut';
 import { useBackCloses } from '../lib/touch';
 import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -467,6 +468,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
             </span>
             Copy the call’s link
           </button>
+          <ShareOut link={callLinkUrl(call.code)} title={call.title} role="menuitem" className="ks-share" />
         </>
       )}
     </span>

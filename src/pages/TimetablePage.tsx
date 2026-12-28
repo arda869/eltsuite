@@ -1,4 +1,5 @@
 import { setDoc } from 'firebase/firestore';
+import { ShareOut } from '../components/ShareOut';
 import { useBackCloses, usePageSwipe, byTouch } from '../lib/touch';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -434,11 +435,7 @@ function Week() {
                   <button type="button" className="btn small-btn" onClick={calls.copy}>
                     {calls.copied ? 'Copied' : 'Copy'}
                   </button>
-                  {'share' in navigator && (
-                    <button type="button" className="btn small-btn" onClick={() => void navigator.share({ url: calls.link, title: 'Join my call' }).catch(() => {})}>
-                      Share
-                    </button>
-                  )}
+                  <ShareOut link={calls.link} title="Join my call" className="btn small-btn" />
                   <button type="button" className="btn small-btn" onClick={() => calls.setLink('')}>
                     Hide
                   </button>
