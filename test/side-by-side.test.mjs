@@ -190,8 +190,10 @@ test('twelve files into My Files: three at a time, listed in the order they were
   const me = { uid: 'filer', name: 'F' }, how = { me, folder: '', picture: 'standard', sound: 'standard' }, size = (i) => (i % 3 ? 2000 : 1500000);
   const file = (i) => new File([new Uint8Array(size(i))], i === 1 || i === 3 ? 'Same.zip' : `File ${i}.zip`), all = Array.from({ length: 12 }, (_, i) => file(i)), names = app.oneByOne(12), listed = [];
   const one = await rounds(async () => { for (const f of all) await app.saveUpload(f, 'other', { ...how, me: { uid: 'before', name: 'B' } }); });
-  const r = await rounds(() => app.inOrder(all, (f, i, turn) => app.saveUpload(f, 'other', { ...how, turn, make: (create) => names.step(i, create) }).then((id) => (listed.push(i), id)).finally(() => names.past(i))));
+  // How many are on their way at once is counted, not timed: a busy machine starts the three a little apart.
+  let now = 0, most = 0;
+  const r = await rounds(() => app.inOrder(all, (f, i, turn) => (most = Math.max(most, ++now), app.saveUpload(f, 'other', { ...how, turn, make: (create) => names.step(i, create) }).then((id) => (listed.push(i), id)).finally(() => { now--; names.past(i); }))));
   t.diagnostic(`one after another: ${one.n} trips, ${one.trips} in all; three at a time: ${r.n}, ${r.trips} in all`);
-  assert.deepEqual(listed, all.map((_, i) => i)); assert.ok(r.trips <= one.trips + 2, 'nothing is done twice'); assert.ok(r.n < one.n * 0.75);
+  assert.deepEqual(listed, all.map((_, i) => i)); assert.ok(r.trips <= one.trips + 2, 'nothing is done twice'); assert.equal(most, 3, 'three files at a time'); assert.ok(r.n < one.n, 'and it saves waiting');
   const title = async (i) => (await fs.getDoc(at('sharedDocs', r.gave[i]))).data().title; assert.equal(await title(1), 'Same.zip'); assert.notEqual(await title(3), 'Same.zip');
 });
