@@ -340,7 +340,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
             return (
               <li key={t.id} className={'disc-row' + (unread ? ' unread' : '') + (t.pinned ? ' pinned' : '')}>
                 {threadLink ? (
-                  <Link to={threadLink(t.id)} onClick={() => onOpen(t.id)}>
+                  <Link to={threadLink(t.id)}>
                     {inner}
                   </Link>
                 ) : (
