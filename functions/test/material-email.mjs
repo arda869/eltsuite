@@ -82,7 +82,7 @@ pass('A subject or a name can’t add a header or a person');
 
 // Who may.
 await refused({}, 'unauthenticated', /Sign in/, { caller: null });
-await refused({}, 'failed-precondition', /yours/, { caller: { uid: 'arda', token: { ...token, email_verified: false } } });
+await refused({}, 'failed-precondition', /Confirm your email address/, { caller: { uid: 'arda', token: { ...token, email_verified: false } } });
 await refused({}, 'permission-denied', /signed in as someone else/, { caller: { uid: 'arda', token: { ...token, proxyBy: 'boss' } } });
 await refused({}, 'permission-denied', /Only teachers/, { caller: { uid: 'u-mia', token: { email: 'mia@example.com', email_verified: true } } });
 await put('accounts/arda', { org: 'o1', suspended: true }); await refused({}, 'permission-denied', /paused/); await put('accounts/arda', { org: 'o1' });
@@ -121,7 +121,7 @@ pass('A link goes only to people it opens for, and an organisation’s rules on 
 const bad = (files, words) => assert.throws(() => checkFiles(files), (e) => e.code === 'invalid-argument' && words.test(e.message));
 bad([], /no file/); bad([{ name: 'run.exe', data: b64('MZ') }], /kind of file/); bad([{ name: 'page.html', data: b64('<html>') }], /kind of file/); bad([{ name: 'plan.pdf', data: b64('MZ not a pdf') }], /kind of file/); bad([{ name: '__proto__', data: b64('x') }], /kind of file/);
 bad([{ name: 'plan.docx', data: b64('PK\x03\x04[Content_Types].xml word/ word/vbaProject.bin') }], /kind of file/); bad([{ name: 'plan.pdf', data: 'not base64!' }], /whole/);
-bad([{ name: 'a.pdf', data: Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(MOST_BYTES)]).toString('base64') }], /too big/);
+bad([{ name: 'a.pdf', data: Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(MOST_BYTES)]).toString('base64') }], /too large/);
 assert.ok(!/[\\/:]/.test(checkFiles([{ name: '..\\..\\a/b:c.PDF', data: pdf.data }])[0].filename));
 assert.equal(checkFiles([{ name: 'plan.docx', data: b64('PK\x03\x04[Content_Types].xml word/document.xml') }]).length, 1);
 pass('Only the kinds we download, checked by what is in them, and 10 MB in all');

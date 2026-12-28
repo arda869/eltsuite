@@ -17,8 +17,8 @@ export function noteOf(c: Ctx): string {
     if (c.ended) return `The answer is ${quoted(q.right)}. ${now.money ? `You keep ${coins(now.money)}.` : 'You have no coins this time.'}`;
   } else {
     const p = pileOf(c.play);
-    if (c.ended) return q.got ? `Right. You have ${coins(p.pile)}.` : `The answer is ${quoted(q.right)}. ${p.kept ? `This pile is gone. You still have the ${coins(p.kept)} you kept.` : 'Your coins are gone.'} Start again with ${FIRST}.`;
-    if ((q.k.s ?? 0) & KEPT) return `You kept your coins: ${full(p.kept)} so far. Your new pile is ${FIRST}.`;
+    if (c.ended) return q.got ? `Right. Your pile is now ${coins(p.pile)}.` : `The answer is ${quoted(q.right)}. You lost this pile.${p.kept ? ` You still have the ${coins(p.kept)} you kept.` : ''}`;
+    if ((q.k.s ?? 0) & KEPT) return `You kept ${coins(p.kept)} in all. Your new pile is ${coins(FIRST)}.`;
   }
   const helps = [(q.k.s ?? 0) & HELP.half ? `Not ${q.gone.map(quoted).join(' or ')}.` : '', (q.k.s ?? 0) & HELP.clue ? clueFor(q.options, q.right, q.gone) || clueFor(q.options, q.right) : ''].filter(Boolean).join(' ');
   if (helps) return helps;
@@ -36,16 +36,11 @@ const SAME: Partial<KindRules> = {
 };
 export const LADDER: Partial<KindRules> = {
   ...SAME, stops: true, hold: (it, at) => SAME.hold!(it, at) + (at ? breathOf(at.game, at.play, at.i) : 0),
-  facts: (c) => { const n = climbOf(c.game, c.play); return [{ text: `${stepOf(c) + 1} / ${n.steps}`, say: 'Question' }, { icon: 'coin', text: full(n.money), say: 'Coins:' }]; },
   result: (c) => { const n = climbOf(c.game, c.play), safe = safeFor(n.steps); return { title: n.top ? 'You won the top prize' : n.money ? `You won ${coins(n.money)}` : 'No coins this time', line: n.top ? coins(n.money) : '', stars: n.top ? 3 : n.done > (safe[1] ?? safe[0] ?? 99) ? 2 : n.done ? 1 : 0 }; },
   progress: (g, play) => `${rightCount(play)} of ${linesOf(g, play).length} right · ${coins(climbOf(g, play).money)}`,
 };
 export const DOUBLE: Partial<KindRules> = {
   ...SAME, later: true,
-  facts: (c) => {
-    const p = pileOf(c.play), all = linesOf(c.game, c.play).length, done = rightCount(c.play), more = mayKeep(c.game) ? (p.kept ? `Kept ${full(p.kept)}` : '') : p.best > p.pile ? `Best ${full(p.best)}` : '';
-    return [{ text: `${Math.min(all, c.ended && c.play.a[c.i]?.r ? done : done + 1)} / ${all}`, say: 'Question' }, { icon: 'coin', text: full(p.pile), say: 'Coins:' }, ...(more ? [{ text: more }] : [])];
-  },
   result: (c) => {
     const p = pileOf(c.play), worth = moneyOf(c.game, c.play);
     if (mayKeep(c.game)) return { title: worth ? `You kept ${coins(worth)}` : 'No coins this time', line: p.best ? `Biggest pile ${full(p.best)}` : '' };
