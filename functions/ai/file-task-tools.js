@@ -177,14 +177,14 @@ export function fileTaskRequestFingerprint(data) {
 
 export function existingFileTaskReply(record, { fileId, fingerprint, executionToken, requestId }) {
   if (record.action !== 'fileTaskAiDraft' || record.fileId !== fileId || record.fingerprint !== fingerprint)
-    fail('Use a new draft request for a changed brief. You can resume the original draft separately.');
+    fail('Your brief has changed, so start a new draft. You can still go back to the original draft.');
   // A lost commit acknowledgement can rerun this invocation's reservation
   // callback. Continue its own job without charging twice or stranding it.
   if (record.status === 'running' && typeof executionToken === 'string' && executionToken && record.executionToken === executionToken) return null;
   if (record.status === 'completed') return { status: 'completed', result: readGenerationResult(record), requestId };
   if (record.status === 'running') return { status: 'running', requestId };
   if (record.status === 'failed') return { status: 'failed', error: record.error ?? '', failureCode: record.failureCode ?? '' };
-  fail('This draft is no longer available. Start a new draft.');
+  fail('This draft isn’t here any more. Start a new one.');
 }
 
 export function fileTaskHasExpired(record, now = Date.now()) {
@@ -230,10 +230,10 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   const job = db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
   if (!isDraft) {
     let record = (await job.get()).data();
-    if (!record || record.action !== 'fileTaskAiDraft' || record.fileId !== d.fileId) fail('This draft is no longer available.');
+    if (!record || record.action !== 'fileTaskAiDraft' || record.fileId !== d.fileId) fail('This draft isn’t here any more.');
     if (fileTaskHasExpired(record)) record = await db.runTransaction(async tx => {
       const current = (await tx.get(job)).data();
-      if (!current || current.action !== 'fileTaskAiDraft' || current.fileId !== d.fileId) fail('This draft is no longer available.');
+      if (!current || current.action !== 'fileTaskAiDraft' || current.fileId !== d.fileId) fail('This draft isn’t here any more.');
       return fileTaskHasExpired(current) ? expireFileTask(tx, job, current) : current;
     });
     if (record.status !== 'completed') return { status: record.status, error: record.error ?? '', failureCode: record.failureCode ?? '' };
@@ -241,7 +241,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     if (d.action === 'fileTaskAiStatus') return { status: 'completed', result };
     if (record.appliedTaskId) return { applied: true, taskId: record.appliedTaskId };
     if (['next', 'differentiate'].includes(record.mode) && record.completionChecked !== true)
-      fail('This older draft has not passed the completeness check. Generate a new draft before adding it to your lesson.');
+      fail('We couldn’t check that this older draft is complete. Make a new draft before you add it to your lesson.');
     const target = file.collection('tasks').doc('ai_' + d.requestId);
     let appliedId = '';
     await db.runTransaction(async tx => {
@@ -249,7 +249,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       if (!now.exists || now.get('owner') !== uid || now.get('kind') !== 'lesson' || now.get('deletedAt')) fail('You no longer own this Lesson file.');
       if (liveJob.get('appliedTaskId')) { appliedId = liveJob.get('appliedTaskId'); return; }
       const current = scopeFor(record.mode, sourceRows(query.docs, noteQuery.docs), record.taskId);
-      if (sourceHash(current) !== record.sourceHash) fail('This lesson changed while the draft was being made. Prepare a new AI draft.');
+      if (sourceHash(current) !== record.sourceHash) fail('This lesson changed while we were making the draft. Make a new draft.');
       if (record.mode === 'answers') {
         const grouped = new Map();
         for (const entry of result.entries) grouped.set(entry.taskId, { ...(grouped.get(entry.taskId) ?? {}), [entry.questionId]: entry.key });
@@ -271,9 +271,9 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     });
     return { applied: true, taskId: appliedId };
   }
-  if (enabled !== 'true') fail('The lesson assistant is not enabled for this account yet.');
+  if (enabled !== 'true') fail('You can’t use the lesson assistant with this account yet.');
   const pilot = await db.doc(`aiPilot/${uid}`).get();
-  if (pilot.get('enabled') !== true) fail('The lesson assistant is not enabled for this account yet.');
+  if (pilot.get('enabled') !== true) fail('You can’t use the lesson assistant with this account yet.');
   if (!['next', 'edit', 'differentiate', 'answers'].includes(d.mode)) fail('Choose an AI task action.');
   if (typeof d.direction !== 'string' || d.direction.length > 2500) fail('Use a direction up to 2,500 characters.');
   if (d.mode === 'edit' && !d.direction.trim()) fail('Describe the changes you want beside the Generate button.');

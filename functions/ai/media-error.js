@@ -5,6 +5,6 @@ export function mediaFailureMessage(error) {
  if(error?.code==='voice-credit-exhausted')return voiceCreditMessage;
  const message=error instanceof Error?error.message:String(error??'');
  if(message.includes('allowance'))return 'Monthly AI allowance reached.';
- if(message.includes('script'))return 'Audio did not match the script. Retry this recording.';
- return 'Media could not be prepared. Retry this asset.';
+ if(message.includes('script'))return 'The recording didn’t match the script. Try again.';
+ return 'We couldn’t prepare this file. Try again.';
 }

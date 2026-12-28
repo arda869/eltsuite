@@ -106,7 +106,7 @@ async function startRun(db, a, data, now, replace, only) {
   if (new TextEncoder().encode(JSON.stringify(config)).length > 650000) throw new HttpsError('failed-precondition', 'The activity is too large to play live. Use uploaded pictures instead of pasted picture data.');
   const [roster, live] = await Promise.all([a.root.collection('learners').get(), a.root.collection('live').doc('state').get()]);
   let people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
-  if (!people.length) throw new HttpsError('failed-precondition', 'There are no learners here yet. Share the code so they can join, then start the activity.');
+  if (!people.length) throw new HttpsError('failed-precondition', 'No learners here yet. Share the code so they can join, then start the activity.');
   // A maze, logic grid or form in a version only some learners have: its rooms hold those learners only, so
   // nobody is given another version's content. (Each learner's work there is their own.)
   if (task.get('restricted') && OWN_WORK_KINDS.includes(config.kind)) {
@@ -354,7 +354,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         const room = loaded[n].data;
         if (data.revisions?.[snap.id] !== room.state.seq) throw new HttpsError('aborted', 'A group has updated. Wait for the update, then try again.');
         room.state = transition(room.config, room.state, data.command, { id: a.uid, teacher: true }, now);
-        if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
+        if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');
     writeRoom(tx, snap.ref, a.run, snap.id, room, a.context);
       }
       tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
@@ -395,7 +395,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     try { room.state = transition(room.config, room.state, command, { id: a.uid, teacher: a.teacher }, now); }
     catch (e) { throw new HttpsError('failed-precondition', e.message || 'Try the next step.'); }
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
-    if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
+    if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');
     writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context);
     tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
     return { seq: room.state.seq };

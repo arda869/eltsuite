@@ -229,12 +229,12 @@ export const videoStudio = onCall(
         await ref.update({
           status: result.status === "FAILED" ? "failed" : "cancelled",
           message:
-            "The service could not make this scene. Your project is unchanged.",
+            "We couldn’t make this scene. Your project is still here.",
         });
         return {
           status: "failed",
           message:
-            "The service could not make this scene. Your project is unchanged.",
+            "We couldn’t make this scene. Your project is still here.",
         };
       }
       if (result.status !== "SUCCEEDED")
@@ -310,8 +310,8 @@ export const videoStudio = onCall(
         await reservation.ref.update({status:"complete",plan});
         return {jobId:d.requestId,status:"complete",plan};
       } catch {
-        await reservation.ref.update({status:"failed",message:"The scene plan could not be drafted. Your existing script is kept."});
-        throw error("unavailable","The scene plan could not be drafted. Your existing script is kept.");
+        await reservation.ref.update({status:"failed",message:"We couldn’t draft the scenes. Your script is still here."});
+        throw error("unavailable","We couldn’t draft the scenes. Your script is still here.");
       }
     }
     if (!enabled())
@@ -403,7 +403,7 @@ export const convertVideo = onCall(
       if (e instanceof HttpsError) throw e;
       if (["permission-denied", "invalid-argument", "not-found", "resource-exhausted"].includes(e.code)) throw error(e.code, e.message);
       console.error("video_conversion_failed", e.code || "", String(e.message).slice(0, 300));
-      throw error("internal", "We couldn’t make the MP4 just now. Your project is still here.");
+      throw error("internal", "We couldn’t make the MP4. Your project is still here.");
     }
   },
 );
@@ -450,7 +450,7 @@ export const refreshVideoJobs = onSchedule(
         await job.ref.update({
           status: "failed",
           message:
-            "The connection stopped before the generation could be confirmed. Check your library before trying again.",
+            "We lost the connection before we could check the video. Look in your library before you try again.",
         });
   },
 );

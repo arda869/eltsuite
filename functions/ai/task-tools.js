@@ -48,7 +48,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  if(d.action==='taskToolsIdeas'){
   if(!id(d.itemId))fail('Open a lesson first.');
   const item=cls.ref.collection('items').doc(d.itemId),saved=await item.get();
-  if(!saved.exists)fail('This lesson is no longer available.');
+  if(!saved.exists)fail('We couldn’t find this lesson. It may have been deleted.');
   if(typeof d.direction!=='string'||d.direction.length>2500)fail('Use a direction up to 2,500 characters.');
   const tasks=(await sources(item)).filter(t=>!t.family||t.family===t.id);
   const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:10;
@@ -66,24 +66,24 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const ref=db.doc(`aiPrivate/${uid}/jobs/${requestId}`),options={db,uid,cls,apiKey,model};
   const read=()=>taskTools({...req,data:{...d,action:'taskToolsStatus',requestId}},options);
   const previous=await ref.get();
-  if(previous.exists){if(previous.get('status')==='running'&&Date.now()-(previous.get('createdAt')?.toMillis()??Date.now())>600000)return {status:'failed',error:'Idea preparation was interrupted. Open task creation to try again.',requestId};return {...await read(),requestId};}
+  if(previous.exists){if(previous.get('status')==='running'&&Date.now()-(previous.get('createdAt')?.toMillis()??Date.now())>600000)return {status:'failed',error:'We couldn’t finish the ideas. Open task creation to try again.',requestId};return {...await read(),requestId};}
   try{return {...await taskTools({...req,data:{...d,action:'taskTools',requestId,mode:'next',step:'ideas',scope:'lesson',minutes}},options),requestId};}
   catch(e){if((await ref.get()).exists)return {...await read(),requestId};throw e;}
  }
  if(!id(d.itemId)||!id(d.requestId))fail('Open a lesson and start a new request.');
  const item=cls.ref.collection('items').doc(d.itemId),itemSnap=await item.get();
- if(!itemSnap.exists)fail('This lesson is no longer available.');
+ if(!itemSnap.exists)fail('We couldn’t find this lesson. It may have been deleted.');
  const job=db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
  const old=(await job.get()).data();
  if(['taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) {
-  if(old?.action!=='taskTools'||old.classId!==d.classId||old.itemId!==d.itemId)fail('This draft is no longer available.');
+  if(old?.action!=='taskTools'||old.classId!==d.classId||old.itemId!==d.itemId)fail('This draft isn’t here any more.');
   if(d.action==='taskToolsUndo') {
-   if(old.mode!=='edit'||!old.appliedTaskId||!old.appliedEdit)fail('This edit cannot be undone here. Open the activity’s saved versions.');
+   if(old.mode!=='edit'||!old.appliedTaskId||!old.appliedEdit)fail('You can’t undo this change here. Open the activity’s saved versions.');
    await db.runTransaction(async tx=>{
     const saved=await tx.get(job);if(saved.get('undoneAt'))return;
     const ref=item.collection('tasks').doc(old.appliedTaskId);
     const [task,body,key,notes,activities,original]=await Promise.all([tx.get(ref),tx.get(ref.collection('private').doc('body')),tx.get(ref.collection('private').doc('key')),tx.get(ref.collection('private').doc('notes')),tx.get(ref.collection('private').doc('activities')),tx.get(job.collection('original').doc('task'))]);
-    if(!task.exists||!original.exists)fail('The original activity is no longer available.');
+    if(!task.exists||!original.exists)fail('We couldn’t find the original activity.');
     const now={title:task.get('title'),instructions:task.get('instructions')??'',instrDoc:task.get('instrDoc')??null,content:task.get('restricted')?body.get('content'):task.get('content'),key:key.data()??{},notes:notes.get('text')??'',activities:activities.get('nodes')??{},restricted:!!task.get('restricted')};
     if(!sameReviewedTask(now,saved.get('appliedEdit')))fail('This activity has changed since the AI edit. Open its saved versions to restore the parts you want.');
     const before=original.data(),restored=splitKey(mergeKey(before.content,before.key),false,now.content);
@@ -107,13 +107,13 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const result=readGenerationResult(old),media=await job.collection('media').get();
   const assets=media.docs.map(s=>({id:s.id,...s.data()}));
   if(result.activity&&!result.edited){result.activity.preparedMedia=assets.filter(a=>a.status==='ready').map(a=>({kind:a.kind,title:a.title,alt:a.alt??'',credit:a.credit??'',existing:a.existing===true,mediaId:a.mediaId}));result.native=previewNative(result);}
-  if(d.action==='taskToolsStatus')return {status:'completed',result,media:assets.map(a=>({id:a.id,title:a.title,status:['queued','running'].includes(a.status)&&Date.now()-((a.startedAt??a.createdAt)?.toMillis?.()??Date.now())>600000?'failed':a.status,error:a.error||'Preparation was interrupted. Retry this asset.',...listeningFacts(a)}))};
+  if(d.action==='taskToolsStatus')return {status:'completed',result,media:assets.map(a=>({id:a.id,title:a.title,status:['queued','running'].includes(a.status)&&Date.now()-((a.startedAt??a.createdAt)?.toMillis?.()??Date.now())>600000?'failed':a.status,error:a.error||'We couldn’t finish preparing the picture or recording. Try again.',...listeningFacts(a)}))};
   if(result.ideas)fail('Choose an idea and generate the activity before applying it.');
   if(old.appliedTaskId)return {applied:true,taskId:old.appliedTaskId};
   if(assets.some(a=>a.status!=='ready'))fail('Wait for the activity images and recordings to finish before adding it.');
   const current=await sources(item);
   const currentScope=old.mode==='next'?current.filter(t=>!t.family||t.family===t.id):old.mode==='answers'&&old.scope==='lesson'?current:current.filter(t=>old.sourceIds.includes(t.id));
-  if(hash(currentScope)!==old.sourceHash)fail('The lesson changed while this draft was being made. Generate a fresh draft to keep your latest edits.');
+  if(hash(currentScope)!==old.sourceHash)fail('The lesson changed while we were making this draft. Make a new draft to keep your latest changes.');
   let reviewedAnswers=result.entries;
   if(old.mode==='answers')try{reviewedAnswers=reviewedTaskAnswers(result.entries,d.reviewedEntries,currentScope);}catch(error){fail(error.message);}
   const target=item.collection('tasks').doc('tool_'+d.requestId);
@@ -121,14 +121,14 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    const liveJob=await tx.get(job);if(liveJob.get('appliedTaskId'))return;
    const itemNow=await tx.get(item);
    const sequence=await tx.get(item.collection('tasks').orderBy('order'));
-   if(old.mode==='next'||old.mode==='answers'&&old.scope==='lesson'){const ids=sequence.docs.filter(t=>t.get('kind')!=='section'&&(old.mode!=='next'||!t.get('family')||t.get('family')===t.id)).map(t=>t.id);if(JSON.stringify(ids)!==JSON.stringify(old.sourceIds))fail('The lesson sequence changed. Generate a fresh draft before applying it.');}
+   if(old.mode==='next'||old.mode==='answers'&&old.scope==='lesson'){const ids=sequence.docs.filter(t=>t.get('kind')!=='section'&&(old.mode!=='next'||!t.get('family')||t.get('family')===t.id)).map(t=>t.id);if(JSON.stringify(ids)!==JSON.stringify(old.sourceIds))fail('The order of the lesson has changed. Make a new draft, then add the task.');}
    const taskSnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id))));
    const keySnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('key'))));
    const bodySnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('body'))));
    const notesSnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('notes'))));
    const activitySnaps=await Promise.all(currentScope.map(t=>tx.get(item.collection('tasks').doc(t.id).collection('private').doc('activities'))));
    const snapshot=currentScope.map((t,i)=>({...t,title:taskSnaps[i].get('title'),instructions:taskSnaps[i].get('instructions')??'',instrDoc:taskSnaps[i].get('instrDoc')??null,content:mergeKey(shownContent(taskSnaps[i].get('restricted')?bodySnaps[i].get('content'):taskSnaps[i].get('content')),Object.fromEntries(Object.entries(activitySnaps[i].get('nodes')??{}).map(([id,node])=>[id,{kind:'activity',node}]))),key:shownKey(keySnaps[i].data()??{}),notes:notesSnaps[i].get('text')??'',family:taskSnaps[i].get('family')??null,variants:taskSnaps[i].get('variants')??[],variant:taskSnaps[i].get('variant')??null,order:taskSnaps[i].get('order'),restricted:!!taskSnaps[i].get('restricted')}));
-   if(hash(snapshot)!==old.sourceHash)fail('This activity changed. Generate a fresh draft before applying it.');
+   if(hash(snapshot)!==old.sourceHash)fail('This activity has changed. Make a new draft, then add the task.');
    if(old.mode==='edit') {
     const from=currentScope[0],ref=item.collection('tasks').doc(from.id),updated=applyTaskTextEdits(from,result.edits);
     const separated=splitKey(mergeKey(updated.content,updated.key),false,from.restricted?bodySnaps[0].get('content'):taskSnaps[0].get('content'));updated.content=separated.content;updated.key=separated.key;
@@ -184,7 +184,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  }
  const context=await usageContext(db,req.auth);checkModel(model);
  const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
- await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('This request is already running.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);await chargeFeature(tx,db,context,'lessonActivities');tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,mode:d.mode,scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
+ await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('We’re already working on this request.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);await chargeFeature(tx,db,context,'lessonActivities');tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,mode:d.mode,scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
  let repairStarted=false;const usages=[];
  const metered=async args=>{const reply=await generate(args);usages.push(reply.usage);return reply;};
  try {

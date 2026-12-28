@@ -16,5 +16,5 @@ test('exclude unapproved, unknown licence, orphan and foreign-language sentences
 });
 test('case-sensitive filter and unavailable provider do not fabricate examples',async()=>{
  const result=await searchTatoeba({query:'well',caseSensitive:true,fetchImpl:async()=>({ok:true,json:async()=>({data:[sentence]})})});assert.equal(result.lines.length,0);
- await assert.rejects(searchTatoeba({query:'well',fetchImpl:async()=>({ok:false,status:429})}),/wait before searching/);
+ await assert.rejects(searchTatoeba({query:'well',fetchImpl:async()=>({ok:false,status:429})}),/before you search/);
 });

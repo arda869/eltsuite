@@ -26,7 +26,7 @@ export async function listen(bytes, seconds, { model = () => liveMediaModelFor('
     return segments.map(s => s.text).join(' ');
   } catch (error) { last = error; }
   // Nobody could listen, so nothing is known about the recording: it isn't kept, and the word isn't marked as failed.
-  throw Object.assign(Error('The recording could not be checked.', { cause: last }), { why: 'unavailable' });
+  throw Object.assign(Error('We couldn’t check the recording.', { cause: last }), { why: 'unavailable' });
 }
 export const realVoices = {
   model: () => liveMediaModelFor('spoken_words', 'gemini-3.8-flash-tts'),

@@ -30,7 +30,7 @@ async function context(req) {
   const teacher=c.get('teacherId')===uid || c.get(`coTeachers.${uid}.role`)==='co';
   if (!c.exists || (!teacher && !member.exists)) throw new HttpsError('permission-denied','This speaking task belongs to another class.');
   const account=await db.doc(`accounts/${c.get('teacherId')}`).get();
-  if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class cannot start AI speaking tasks right now.');
+  if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class can’t start AI speaking tasks right now.');
   return {db,uid,d,teacher,teacherIds:[c.get('teacherId'),...Object.keys(c.get('coTeachers')??{})],owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
 }
 export async function hangupSpeakingCall(callId, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
@@ -89,7 +89,7 @@ export async function giveFeedback(db,{classId,activityId,uid,give}) {
   for(const g of list) {
     const ref=activity.collection('sessions').doc(g.sessionId),held=checks.doc('talk_'+g.sessionId);
     const [s,h]=await Promise.all([ref.get(),held.get()]);
-    if(!s.exists||!h.exists||h.get('taskKey')!==`talk_${activityId}`)throw new HttpsError('not-found','That feedback isn’t there any more.');
+    if(!s.exists||!h.exists||h.get('taskKey')!==`talk_${activityId}`)throw new HttpsError('not-found','That feedback isn’t here any more.');
     let feedback;try{feedback=givenFeedback(h.get('draft'),g.edit??h.get('edit'));}catch(e){throw new HttpsError('invalid-argument',e.message);}
     const marks=feedback.crit?Object.fromEntries(Object.entries(feedback.crit).filter(([,m])=>typeof m==='number')):{},now=Date.now(),batch=db.batch();
     batch.update(ref,{feedback,...(feedback.crit?{teacherCrit:marks}:{}),feedbackState:'complete',status:'complete',checkedBy:uid,checkedAt:now,updatedAt:now});
@@ -105,7 +105,7 @@ export const speakingTask = onCall(options,async req=>{
     const batch=db.batch();
     if(config.feedbackMode==='lesson') {
       const lesson=db.doc(`classes/${d.classId}/items/${config.lessonId}`);
-      if(!(await lesson.get()).exists)throw new HttpsError('not-found','This lesson no longer exists.');
+      if(!(await lesson.get()).exists)throw new HttpsError('not-found','We couldn’t find this lesson. It may have been deleted.');
       batch.update(lesson,{speakingFocus:config.focus});
     }
     batch.set(activity,{...config,enabled:d.enabled!==false,updatedAt:Date.now(),updatedBy:uid});await batch.commit();return {saved:true};
@@ -114,7 +114,7 @@ export const speakingTask = onCall(options,async req=>{
   if (!snap.exists) throw new HttpsError('failed-precondition','Your teacher needs to save this speaking task first.');
   if (d.action==='start') {
     if (!snap.get('enabled')) throw new HttpsError('failed-precondition','Your teacher has paused this speaking task.');
-    if (typeof d.sdp!=='string' || d.sdp.length>30000 || !d.sdp.startsWith('v=')) throw new HttpsError('invalid-argument','The microphone connection could not be prepared.');
+    if (typeof d.sdp!=='string' || d.sdp.length>30000 || !d.sdp.startsWith('v=')) throw new HttpsError('invalid-argument','We couldn’t connect your microphone.');
     if(d.preview===true&&!teacher)throw new HttpsError('permission-denied','Only teachers can preview a speaking task.');
     const config=validateActivity(snap.data()), day=new Date().toISOString().slice(0,10);
     const lesson=config.lessonId?await db.doc(`classes/${d.classId}/items/${config.lessonId}`).get():null;
@@ -129,7 +129,7 @@ export const speakingTask = onCall(options,async req=>{
     await db.runTransaction(async tx=>{const a=await tx.get(limit);await chargeFeature(tx,db,usagePolicy,'speakingPractice');tx.set(limit,{count:(a.get('count')??0)+1});});
     const costAttempt=await beginAttempt({provider:'openai',model:routed.model,ceilingMicroUsd:routed.ceilingMicroUsd});
     let result;try{result=await openSpeakingConnection(d.sdp,routed.session,uid);}catch(e){await settleAttempt(costAttempt,{status:'failed',failureCode:'connection'});throw e;}
-    if(!result.ok){await settleAttempt(costAttempt,{status:'failed',failureCode:'http_'+result.status});throw new HttpsError('unavailable','The conversation could not connect. Please try again.');}
+    if(!result.ok){await settleAttempt(costAttempt,{status:'failed',failureCode:'http_'+result.status});throw new HttpsError('unavailable','We couldn’t start the conversation. Try again.');}
     const sdp=await result.text(), callId=result.headers.get('location')?.split('/').pop();
     if(!callId)throw new HttpsError('unavailable','The voice service did not return a session identifier.');
     const startedAt=Date.now(), deadline=startedAt+config.seconds*1000;
@@ -140,7 +140,7 @@ export const speakingTask = onCall(options,async req=>{
        costContext.getStore().deferred.add(costAttempt.generationId);
        // Do not release the SDP until server-side usage capture is connected.
        let ready=false;for(let n=0;n<40;n++){if((await db.doc(`speakingCalls/${session.id}`).get()).get('costMonitorReady')){ready=true;break;}await new Promise(r=>setTimeout(r,500));}
-       if(!ready)throw new HttpsError('unavailable','The conversation could not prepare usage tracking. Please try again.');
+       if(!ready)throw new HttpsError('unavailable','We couldn’t start the conversation. Try again.');
       }
     } catch(e){await hangup(callId).catch(()=>{});await settleAttempt(costAttempt,{status:'failed',failureCode:'session_setup'});if(costAttempt)costContext.getStore().deferred.delete(costAttempt.generationId);throw e;}
     return {sdp,sessionId:session.id,deadline,seconds:config.seconds,focus:config.focus};
@@ -191,7 +191,7 @@ export const speakingTask = onCall(options,async req=>{
       if(teacher&&session.get('preview')===true){await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};}
       await keepForTeacher(db,{classId:d.classId,activityId:d.activityId,itemId:d.itemId,session,turns,value});
       return {waiting:true};
-    } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','Your conversation is saved. Feedback is temporarily unavailable; try again.');}
+    } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','We’ve saved your conversation, but we couldn’t prepare your feedback. Try again.');}
   }
   throw new HttpsError('invalid-argument','Unknown speaking action.');
 });

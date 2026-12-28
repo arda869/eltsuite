@@ -5,7 +5,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 function comparisonBody(content,nodes) {
   const walk=node=>{
     if(node?.type==='communicativeActivity') {
-      const source=nodes[node.attrs?.id];if(!source)throw new HttpsError('failed-precondition','The saved activity cards could not be loaded. Reopen this version and try again.');
+      const source=nodes[node.attrs?.id];if(!source)throw new HttpsError('failed-precondition','We couldn’t load the cards for this activity. Open this version again.');
       const cards=(source.content??[]).flatMap(card=>[
         ...(card.attrs?.title?[{type:'heading',attrs:{level:3},content:[{type:'text',text:String(card.attrs.title)}]}]:[]),
         ...(card.attrs?.picture?.src?[{type:'paragraph',content:[{type:'picture',attrs:{src:card.attrs.picture.src,alt:card.attrs.picture.alt??''}}]}]:[]),
@@ -32,9 +32,9 @@ export async function compareVersions(db,a,data) {
   if(ids.length<2||ids.length>20||ids.some(id=>typeof id!=='string'||! /^[A-Za-z0-9_-]{1,150}$/.test(id)))throw new HttpsError('failed-precondition','Add at least two task versions to compare.');
   const tasks=a.root.collection('items').doc(data.itemId).collection('tasks');
   const versions=await Promise.all(ids.map(async(id,n)=>{
-    const ref=tasks.doc(id),snap=await ref.get();if(!snap.exists)throw new HttpsError('failed-precondition','A version is no longer available.');
+    const ref=tasks.doc(id),snap=await ref.get();if(!snap.exists)throw new HttpsError('failed-precondition','One of the versions isn’t here any more.');
     const [body,activities]=await Promise.all([snap.get('restricted')?ref.collection('private').doc('body').get():null,ref.collection('private').doc('activities').get()]);
-    if(snap.get('restricted')&&(!body?.exists||!body.get('content')))throw new HttpsError('failed-precondition','A saved version could not be loaded. Reopen it and try again.');
+    if(snap.get('restricted')&&(!body?.exists||!body.get('content')))throw new HttpsError('failed-precondition','We couldn’t load a saved version. Open it again.');
     return {id,label:String(snap.get('variant')||String.fromCharCode(65+n)),title:String(snap.get('title')||''),instructions:String(snap.get('instructions')||''),content:await rehomePictures(db,a,comparisonBody(body?.get('content')??snap.get('content')??{type:'doc',content:[]},activities.get('nodes')??{}))};
   }));
   if(new TextEncoder().encode(JSON.stringify(versions)).length>650000)throw new HttpsError('failed-precondition','These versions are too large to compare together. Use uploaded pictures instead of pasted picture data.');

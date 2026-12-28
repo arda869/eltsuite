@@ -18,7 +18,7 @@ const subTasksOf = (content) => {
 export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (auth?.token?.proxyBy) throw new HttpsError('permission-denied', 'This task is not available to you.');
+  if (auth?.token?.proxyBy) throw new HttpsError('permission-denied', 'You don’t have access to this task.');
   const { classId, itemId, taskId, partId, action } = data ?? {};
   if (![classId, itemId, taskId].every((x) => typeof x === 'string' && x.length > 0 && x.length < 150) || !['check', 'read'].includes(action))
     throw new HttpsError('invalid-argument', 'Choose a task and a part.');
@@ -30,11 +30,11 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
     root.collection('members').doc(uid).get(), itemRef.get(), taskRef.get(),
   ]);
   if (!member.exists || !item.exists || !task.exists)
-    throw new HttpsError('permission-denied', 'This task is not available to you.');
+    throw new HttpsError('permission-denied', 'You don’t have access to this task.');
   const t = task.data(), i = item.data();
   if (i.hidden || i.locked || t.locked || t.hidden || t.givenPdf || t.kind === 'section' || i.type === 'exam' || t.exam || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId'))))
-    throw new HttpsError('permission-denied', 'This task cannot be checked now.');
-  if (!await topicLetsIn(root, item, now)) throw new HttpsError('permission-denied', 'This task cannot be checked now.');
+    throw new HttpsError('permission-denied', 'We can’t check this task now.');
+  if (!await topicLetsIn(root, item, now)) throw new HttpsError('permission-denied', 'We can’t check this task now.');
   const content = t.restricted
     ? (await taskRef.collection('private').doc('body').get()).get('content')
     : t.content;
@@ -49,15 +49,15 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   return db.runTransaction(async tx => {
     const answer = await tx.get(answerRef);
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('itemId') !== itemId || answer.get('learnerId') !== member.get('learnerId'))
-      throw new HttpsError('permission-denied', 'This task is not available to you.');
+      throw new HttpsError('permission-denied', 'You don’t have access to this task.');
     if (action === 'check' && answer.get('checked') === true)
-      throw new HttpsError('failed-precondition', 'This task has already been checked.');
+      throw new HttpsError('failed-precondition', 'You’ve already checked this task.');
     const responses = answer.get('responses') ?? {};
     const questionResponses = { ...responses, ...pickResponses };
     const partQuestions = parts.map(({ id, node }) => ({ id, questions: questionIds(node, questionResponses) }));
     const allQuestions = questionIds(content, questionResponses);
     const covered = new Set(partQuestions.flatMap((part) => part.questions.map((q) => q.id)));
-    if (!parts.length || !allQuestions.length || allQuestions.some((q) => !covered.has(q.id))) throw new HttpsError('failed-precondition', 'This task uses whole-task checking.');
+    if (!parts.length || !allQuestions.length || allQuestions.some((q) => !covered.has(q.id))) throw new HttpsError('failed-precondition', 'This task checks all your answers together.');
     const stored = Array.isArray(answer.get('checkedParts')) ? answer.get('checkedParts') : [];
     const target = partQuestions.find((part) => part.id === partId);
     if (action === 'check' && (!target || !target.questions.length || !target.questions.some((q) => isAnswered(standing(content, responses)[q.id]))))

@@ -65,11 +65,11 @@ async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 
       finished = true;
       clearTimeout(timer);
       socket.close();
-      try {await settleAttempt(attempt,{usage:normaliseUsage(model,billingResponse),status:error?'failed':'success',providerRequestId:billingResponse?.id??null,failureCode:error instanceof GenerationError?error.reason:null});error ? reject(error) : resolve(result);} catch {reject(Error('The take could not be saved in AI cost tracking.'));}
+      try {await settleAttempt(attempt,{usage:normaliseUsage(model,billingResponse),status:error?'failed':'success',providerRequestId:billingResponse?.id??null,failureCode:error instanceof GenerationError?error.reason:null});error ? reject(error) : resolve(result);} catch {reject(Error('We couldn’t save the take in AI cost tracking.'));}
     };
-    const timer = setTimeout(() => finish(Error('Speech generation timed out. Try a shorter line.')), timeout);
-    socket.on('error', () => finish(Error('The voice service could not connect. Please try again.')));
-    socket.on('close', () => { if (!finished) finish(Error('The voice connection ended before the take was ready.')); });
+    const timer = setTimeout(() => finish(Error('The voice took too long. Try a shorter line.')), timeout);
+    socket.on('error', () => finish(Error('We couldn’t connect to the voice service. Try again.')));
+    socket.on('close', () => { if (!finished) finish(Error('The connection dropped before the take was ready.')); });
     socket.on('message', raw => {
       try {
         const event = JSON.parse(raw.toString());
@@ -99,14 +99,14 @@ async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 
           if (event.response?.status === 'failed' && event.response?.status_details?.error) return finish(speechProviderFailure(event.response.status_details.error));
           if (event.response?.status === 'incomplete' && event.response?.status_details?.reason === 'max_output_tokens') return finish(new GenerationError('output_limit'));
           if (event.response?.status === 'incomplete' && event.response?.status_details?.reason === 'content_filter') return finish(new GenerationError('refusal'));
-          if (event.response?.status !== 'completed' || bytes < 4800 || bytes % 2) return finish(Error('The voice service did not finish this take. Try a shorter line.'));
+          if (event.response?.status !== 'completed' || bytes < 4800 || bytes % 2) return finish(Error('We couldn’t finish this take. Try a shorter line.'));
           // Audio-only responses should include a transcript. Without it, we cannot
           // check whether a delivery cue was spoken or whether the take matches the script.
-          if (!transcript.trim()) return finish(Error('The voice service could not check the spoken words. Create this take again; your script is still here.'));
-          if (transcriptReadsDirection(transcript, prepared.spoken, prepared.cues)) return finish(Error('The voice read a delivery direction aloud. Create this take again; your script is still here.'));
+          if (!transcript.trim()) return finish(Error('We couldn’t check the words in this take. Make it again. Your script is still here.'));
+          if (transcriptReadsDirection(transcript, prepared.spoken, prepared.cues)) return finish(Error('The voice read your directions aloud. Make this take again. Your script is still here.'));
           finish(null, { pcm: Buffer.concat(chunks).toString('base64'), rate: 24000, transcript });
         }
-      } catch { finish(Error('The voice service returned an unreadable take. Please try again.')); }
+      } catch { finish(Error('We couldn’t play this take. Try again.')); }
     });
   });
 }

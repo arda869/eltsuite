@@ -6,7 +6,7 @@ const validId = value => typeof value === 'string' && value.length > 0 && value.
 // Keep the activity timeline proportional to this learner's posts, not every post in the class.
 export async function learnerDiscussionTimelineFor(db, auth, data) {
   if (!auth?.uid) throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (auth.token?.proxyBy) throw new HttpsError('permission-denied', 'This view cannot open learner activity.');
+  if (auth.token?.proxyBy) throw new HttpsError('permission-denied', 'Learners’ activity isn’t available in this view.');
   const { classId, learnerId, learnerUid } = data ?? {};
   if (![classId, learnerId, learnerUid].every(validId)) throw new HttpsError('invalid-argument', 'Choose a learner in a class.');
 
@@ -16,7 +16,7 @@ export async function learnerDiscussionTimelineFor(db, auth, data) {
   ]);
   const c = classSnap.data();
   if (!c || (c.teacherId !== auth.uid && !['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role))) {
-    throw new HttpsError('permission-denied', 'You cannot view this class.');
+    throw new HttpsError('permission-denied', 'You don’t have access to this class.');
   }
   // One who was moved to another class still has their posts here.
   const learnerSnap = inClass.exists ? inClass : await db.doc(`classes/${classId}/movedLearners/${learnerId}`).get();

@@ -24,7 +24,7 @@ export async function syncClassAccess(db, realtime, classId, requester) {
 
 export const claimLiveClass = onCall({ region: 'us-central1', maxInstances: 10 }, req => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (req.auth.token?.proxyBy) throw new HttpsError('permission-denied', 'Live teaching is unavailable in this view.');
+  if (req.auth.token?.proxyBy) throw new HttpsError('permission-denied', 'Live teaching isn’t available in this view.');
   return syncClassAccess(getFirestore(), getDatabase(undefined, RTDB), req.data?.classId, req.auth.uid);
 });
 

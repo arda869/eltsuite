@@ -17,7 +17,7 @@ export async function createInvitationRequest(db, data, address, now = Date.now(
   await db.runTransaction(async tx => {
     const [ip, account] = await Promise.all([tx.get(ipRef), tx.get(emailRef)]);
     if ((ip.get('count') ?? 0) >= 50 || (account.get('count') ?? 0) >= 3)
-      throw new HttpsError('resource-exhausted', 'Too many requests. Please try again later.');
+      throw new HttpsError('resource-exhausted', 'You’ve tried too many times. Try again later.');
     tx.set(ipRef, { count: FieldValue.increment(1), expiresAt: new Date((hour + 2) * 3600000) }, { merge: true });
     tx.set(emailRef, { count: FieldValue.increment(1), expiresAt: new Date((day + 2) * 86400000) }, { merge: true });
     tx.create(requestRef, { name, email, place: clip(data.place, 120), teaches: clip(data.teaches, 60), note: clip(data.note, 600), at: FieldValue.serverTimestamp() });

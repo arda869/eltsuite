@@ -33,7 +33,7 @@ export const paidFor = (a) => a.kind === 'audio' && a.paidRound === (a.round ?? 
 /** What a listening is once a go ended: finished, or the one there was with why the new one isn't here. */
 export const againDone = () => ({ before: FieldValue.delete(), againFailed: FieldValue.delete() });
 export function againUndone(a, message) {
-  return { calm: FieldValue.delete(), ...a.before, status: 'ready', error: '', completedLines: a.before.lines.length, before: FieldValue.delete(), againFailed: { way: a.way, round: a.round, done: a.completedLines ?? 0, error: /^(Media could not|Audio did not)/.test(message) ? 'We couldn’t make it again just now.' : message } };
+  return { calm: FieldValue.delete(), ...a.before, status: 'ready', error: '', completedLines: a.before.lines.length, before: FieldValue.delete(), againFailed: { way: a.way, round: a.round, done: a.completedLines ?? 0, error: /^(Media could not|Audio did not)/.test(message) ? 'We couldn’t make the recording again. Try again in a moment.' : message } };
 }
 /** Where a line's take is kept. */
 export const takeId = (round, i) => (round ? `${round}_${i}` : String(i));

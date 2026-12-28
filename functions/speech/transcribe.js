@@ -57,9 +57,9 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
   const response = await fetchImpl(eleven ? 'https://api.elevenlabs.io/v1/speech-to-text' : 'https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST', headers: eleven ? { 'xi-api-key': currentKey } : { Authorization: `Bearer ${currentKey}` }, body, signal: AbortSignal.timeout(timeout), ...(costMetadata ? { costMetadata } : {}),
   });
-  if (!response.ok) throw Error('The transcription service is unavailable. Your recording is safe; ask a super admin to check the model, key permissions and allowance.');
+  if (!response.ok) throw Error('We couldn’t turn your recording into text. The recording is safe. Ask a super admin to check the model, key permissions and allowance.');
   const data = await response.json(), segments = eleven ? elevenTranscriptSegments(data, duration) : transcriptSegments(data, duration);
-  if (!segments.length && !allowEmpty) throw Error('No speech was detected. Your recording is unchanged.');
+  if (!segments.length && !allowEmpty) throw Error('No speech heard. Your recording is still here.');
   // A service that gives a time for each word also gives those back, for one voice in one language.
   return { segments, ...(eleven && language ? { words: data.words } : {}) };
 }
@@ -97,5 +97,5 @@ export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], 
     const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;
     liveStage('write');
     return await transcribeAudio(apiKey, bytes, req.data.duration, { model });
-  } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'Transcription timed out. Try a shorter clip. Your audio is safe.' : e.message); }
+  } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'This clip took too long to turn into text. Try a shorter one. Your recording is safe.' : e.message); }
 });

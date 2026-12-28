@@ -69,7 +69,7 @@ export function outputValidationUsage(error) {
 export function describeFailure(error, phase) {
   const reason = error instanceof GenerationError ? error.reason : 'unknown';
   const step = ['outline', 'plan', 'activities', 'review', 'storage'].includes(phase) ? phase : 'unknown';
-  return { reason, phase: step, message: `${messages[reason]} Your current brief and outline have not been replaced. Start a new generation when ready. [${step}:${reason}]` };
+  return { reason, phase: step, message: `${messages[reason]} Your brief and outline haven’t changed. Start a new generation when you’re ready. [${step}:${reason}]` };
 }
 export function httpFailure(status, code) {
   const reason = ['insufficient_quota','credit_balance_exhausted'].includes(code) ? 'billing'

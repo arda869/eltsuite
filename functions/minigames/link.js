@@ -119,7 +119,7 @@ async function limit(db, what, ip, now) {
   const ref = db.doc(`miniLimits/${hash(`${what}|${ip}`).slice(0, 40)}_${randomInt(SHARDS)}`);
   await db.runTransaction(async tx => {
     const s = await tx.get(ref), same = s.exists && s.get('from') > now - WINDOW_MS, count = same ? s.get('count') + 1 : 1;
-    if (count > MOST[what] / SHARDS) fail('resource-exhausted', 'Too many people are playing from here. Wait a few minutes, then try again.');
+    if (count > MOST[what] / SHARDS) fail('resource-exhausted', 'Too many people are playing on this connection. Wait a few minutes, then try again.');
     tx.set(ref, { from: same ? s.get('from') : now, count });
   });
 }
@@ -130,7 +130,7 @@ export function limitSounds(ip, now) {
   if (heard.size > 5000) heard.clear();
   const was = heard.get(ip), same = was && was.from > now - WINDOW_MS, count = same ? was.count + 1 : 1;
   heard.set(ip, { from: same ? was.from : now, count });
-  if (count > MOST_SOUNDS) fail('resource-exhausted', 'Too many people are playing from here. Wait a few minutes, then try again.');
+  if (count > MOST_SOUNDS) fail('resource-exhausted', 'Too many people are playing on this connection. Wait a few minutes, then try again.');
 }
 
 /** The game a code opens now. Off, deleted, in the bin, or its teacher gone: it isn't here. */
