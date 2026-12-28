@@ -6,7 +6,6 @@ import { newId } from '../../lib/tasks';
 import { answerIn } from '../answerBox';
 import { gapBoxes } from '../gapBoxes';
 import { PageCanvas } from './ArrangePages';
-import { AddToLesson } from './AddToLesson';
 import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copies';
 import { made, useMade, type Made } from './made';
 import { noRoom, type Edges } from './header';
@@ -46,8 +45,8 @@ export function CopiesView<K extends string>({ c, show }: { c: { out: Record<K, 
     </div>
   );
 }
-export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: CopiesState; title: string; count: number; titles: Record<number, string>; me: string; onClose: () => void }) {
-  const [adding, setAdding] = useState(false), off = !c.out || c.busy;
+export function CopiesPanel({ c, title, count, titles, onAdd, onClose }: { c: CopiesState; title: string; count: number; titles: Record<number, string>; onAdd?: () => void; onClose: () => void }) {
+  const off = !c.out || c.busy;
   const print = () => printMade(() => joinPdfs([c.out!.learner.bytes, c.out!.teacher.bytes]));
   return (
     <Panel icon="copies" title="Copies for learners" onClose={onClose} foot={<>
@@ -55,7 +54,7 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
       <span className="pds-two"><button type="button" className="btn" disabled={off} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
         { label: 'Download the learner’s copy', icon: 'download', onClick: () => savePdf(c.out!.learner.bytes, `${title} (learner’s copy)`) }, { label: 'Download the teacher’s copy', icon: 'download', onClick: () => savePdf(c.out!.teacher.bytes, `${title} (teacher’s copy)`) }, 'sep',
         { label: 'Print the learner’s copy', icon: 'print', onClick: () => printMade(() => c.out!.learner.bytes) }, { label: 'Print the teacher’s copy', icon: 'print', onClick: () => printMade(() => c.out!.teacher.bytes) },
-      ])}><Ic n="download" size={16} /> Download</button><button type="button" className="btn" disabled={off} onClick={() => setAdding(true)}><Ic n="task" size={16} /> Add to a lesson</button></span>
+      ])}><Ic n="download" size={16} /> Download</button>{onAdd && <button type="button" className="btn" disabled={off} onClick={onAdd}><Ic n="task" size={16} /> Add to a lesson</button>}</span>
     </>}>
       <p className="pds-lead">Both copies are made from this PDF as it is now. One you have printed, downloaded or added to a lesson stays as it was when you change the PDF.</p>
       <h3>On the learner’s copy</h3>
@@ -65,7 +64,6 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
       <h3>Pages in the learner’s copy</h3>
       {Array.from({ length: count }, (_, i) => <Switch key={i} label={`Page ${i + 1}`} hint={c.notes.includes(i) ? `${titles[i]} · for teachers` : titles[i]} on={!c.gone.includes(i)} disabled={!c.gone.includes(i) && c.gone.length >= count - 1} set={(v) => c.setGone(v ? c.gone.filter((x) => x !== i) : [...c.gone, i])} />)}
       <p className="hint">The learner’s copy is a file of its own. The answers and your notes aren’t anywhere in it.</p>
-      {adding && c.out && <AddToLesson me={me} bytes={c.out.learner.bytes} sizes={c.out.learner.sizes} title={title} boxes={c.boxes} onClose={() => setAdding(false)} />}
     </Panel>
   );
 }

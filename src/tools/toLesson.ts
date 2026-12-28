@@ -11,6 +11,8 @@ import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { NEW_USE, takeDeck } from '../flash/deck';
+import { gameForLesson } from '../minigames/fromFile';
+import { miniName } from '../minigames/model';
 import { figureNode, figureTask, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -43,6 +45,17 @@ export async function cardsTask(d: SharedDoc) {
   return { title: d.title, instructions: 'Practise the words.', content: { type: 'doc', content: [{ type: 'flashDeck', attrs: { id, deck, use: NEW_USE } }, { type: 'paragraph' }] } as JSONContent, nodeId: id };
 }
 
+/** A minigame goes in as it is now, with its pictures and sounds. */
+async function gameTask(d: SharedDoc, classId: string): Promise<LessonTask> {
+  const mini = await gameForLesson(d, classId), id = 'm' + newId();
+  return { title: mini.title || miniName(mini.game), instructions: 'Play the game.', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id, mini, board: false } }, { type: 'paragraph' }] }, nodeId: id };
+}
+
+export type LessonTask = { title: string; instructions: string; content: JSONContent; nodeId: string };
+/** What can go into a lesson from the bar: a file, or a recording, which is in My Files and has no file of its own. */
+export type LessonKind = ToolKind | 'flash' | 'minigame' | 'pdf' | 'audio';
+export type ForLesson = SharedDoc | { id: ''; kind: 'audio'; title: string };
+
 /** The task a file becomes, and the item in it that is the file's copy. */
 export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent | undefined, way: Way, picture?: (src?: string) => Promise<string | undefined>, sounds?: (s: SaySound[]) => Promise<SaySound[]>): Promise<{ title: string; instructions: string; content: JSONContent; nodeId: string }> {
   const out = (instructions: string, content: JSONContent[], nodeId: string) => ({ title, instructions, content: { type: 'doc', content: [...content, { type: 'paragraph' }] }, nodeId });
@@ -70,9 +83,9 @@ export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent 
 export type Place = { classId: string; className: string; item: { id: string; title: string } | null };
 /** Puts a copy in a lesson, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
-export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
+export async function addToLesson(d: ForLesson, kind: LessonKind, tool: ToolContent | undefined, place: Place, way: Way, /** Makes the task, for what isn’t made from the file’s record alone: a PDF’s learner’s copy, a recording. */ make?: (classId: string) => Promise<LessonTask>): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
-  const { nodeId, ...task } = kind === 'flash' ? await cardsTask(d) : await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
+  const { nodeId, ...task } = make ? await make(classId) : kind === 'flash' ? await cardsTask(d as SharedDoc) : kind === 'minigame' ? await gameTask(d as SharedDoc, classId) : await taskFrom(kind as ToolKind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
   let itemId = place.item?.id ?? '';
   let taskId = '';
   if (itemId) {
@@ -90,6 +103,6 @@ export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: 
   }
   const use: UsedIn = { classId, className: place.className, itemId, lesson: place.item?.title ?? d.title, taskId, nodeId, at: Date.now() };
   // The copy is in the lesson whether or not this is noted.
-  await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${taskId}`]: use }).catch(() => {});
+  if (d.id) await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${taskId}`]: use }).catch(() => {});
   return { itemId, taskId, ready };
 }

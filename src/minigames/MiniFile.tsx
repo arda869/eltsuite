@@ -8,6 +8,7 @@ import { db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { MiniOptions, MiniWords } from './MiniFields';
 import { miniNeeds } from './needs';
+import { AddToLesson } from '../tools/AddToLesson';
 import { MiniLink } from './MiniLink';
 import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
@@ -25,7 +26,7 @@ type Tab = 'words' | 'game' | 'link';
 /** Whatever was kept, made whole. */
 const whole = (m?: Partial<MiniGame>): MiniGame => ({ ...newMini(), ...m, settings: { ...MINI_SETTINGS, ...m?.settings } });
 
-export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked = 0, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; /** The same for Download offline game. */ offlineAsked?: number; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
+export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked = 0, adding = false, onAdded = () => {}, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; /** The same for Download offline game. */ offlineAsked?: number; /** Add to a lesson was chosen in the bar. */ adding?: boolean; onAdded?: () => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const [local, setLocal] = useState<MiniGame | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
@@ -94,6 +95,15 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   const offline = useOfflineGame(), source = () => ({ title, space, mini: game });
   useEffect(() => { if (offlineAsked) void offline.download(source()); }, [offlineAsked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A lesson gets the game as it stands here. Sample words are asked about first.
+  const [placing, setPlacing] = useState(false);
+  useEffect(() => {
+    if (!adding) return setPlacing(false);
+    let on = true;
+    void sure('Add it').then((ok) => { if (!on) return; if (ok) setPlacing(true); else onAdded(); });
+    return () => void (on = false);
+  }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const stage = (
     <div className="mini-room">
       {canEdit && <SaveState className="mini-unsaved" status={status}>We couldn’t save that just now. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
@@ -123,6 +133,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
         )}>
         {stage}
       </SidePaneLayout>
+      {placing && <AddToLesson d={{ ...d, title: title.trim(), mini: game }} lack={miniNeeds(game)} onClose={onAdded} />}
     </div></ToolRowContext.Provider>
   );
 }

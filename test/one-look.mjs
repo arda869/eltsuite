@@ -1,6 +1,8 @@
 // The same thing looks the same in every app: main buttons, “you are here”, “Which class?” and the settings on the
 // right of Writing feedback, Pronunciation and AI conversation. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
+import { button, fakeMic } from './recording-everyday.mjs';
+import { seedPdf } from './pdf-edit-journey.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const look = (l) => l.evaluate((e) => { const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const of = (x) => { c.clearRect(0, 0, 1, 1); c.fillStyle = x; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }; const light = (x) => { const [r, g, b] = of(x); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }; return { h: Math.round(e.getBoundingClientRect().height * 2) / 2, r: parseFloat(s.borderTopLeftRadius), back: light(s.backgroundColor), solid: of(s.backgroundColor)[3] > 250, ink: light(s.color) }; });
@@ -106,9 +108,70 @@ async function settingsOnTheRight({ p }, BASE, axe) {
   }
 }
 
+// Share, then Add to a lesson: last of the file’s own buttons, and the only filled one. What a file has more of comes before Comments.
+const barOf = (p) => p.evaluate(() => {
+  const bar = document.querySelector('.dp-bar, .sx-bar'), seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const name = (e) => (e.getAttribute('aria-label') || e.innerText).trim().replace(/\s+/g, ' ');
+  const all = [...bar.querySelectorAll('.dp-acts button, .dp-acts a, .sx-tools button')].filter((e) => seen(e) && !e.closest('.pml, .cd-people, .apps-grid-anchor, .account-anchor') && !/Schwa/.test(name(e)));
+  return { names: all.map(name), filled: all.filter((e) => e.classList.contains('primary')).map(name), heights: [...new Set(all.map((e) => Math.round(e.getBoundingClientRect().height)))], over: Math.max(0, ...[...bar.querySelectorAll('button, a')].filter(seen).map((e) => Math.round(e.getBoundingClientRect().right - innerWidth))), wide: document.documentElement.scrollWidth - innerWidth };
+});
+const add = (p) => p.getByRole('dialog', { name: 'Add to a lesson' });
+const filesOf = (p, BASE) => {
+  const make = async (at) => { await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//); };
+  return [
+    ['writing', () => make('/writing-feedback'), ['Print', 'Comments']], ['pronunciation', () => make('/pronunciation'), ['Print', 'Comments']], ['conversation', () => make('/ai-conversation'), ['Print', 'Comments']],
+    ['chart', () => make('/chart-maker'), ['Download', 'Print', 'Comments']], ['map', () => make('/map-maker'), ['Download', 'Print', 'Comments']],
+    ['flashcards', async () => { await p.goto(BASE + '/flashcards'); await p.locator('.mk-row, .af').getByRole('button', { name: /In the kitchen/ }).first().click(); await p.locator('.fl-show').waitFor(); }, ['Show in class', 'Practise', 'More ways to practise', 'Comments']],
+    ['minigame', () => make('/minigames'), ['Comments']],
+    ['pdf', async () => { const id = await seedPdf(p, 'worksheet', 'Writing page'); await p.goto(`${BASE}/doc/${id}`); await p.locator('.pdf-pagewrap').first().waitFor({ timeout: 60000 }); }, []],
+    ['recording', async () => {
+      await p.goto(`${BASE}/media/recording/new`); await button(p, 'Start recording').waitFor({ timeout: 30000 }); await fakeMic(p); await p.evaluate(() => localStorage.setItem('ll.countIn', 'off'));
+      assert.ok(await p.locator('.sx-tools .primary').isDisabled(), 'nothing to add before there is a sound');
+      await button(p, 'Start recording').click(); await p.waitForTimeout(1500); await p.getByRole('button', { name: /^Stop/ }).first().click(); await p.locator('.sx .sx-tl').waitFor(); await p.locator('.sx-tools .primary:enabled').waitFor({ timeout: 60000 });
+    }, []],
+  ];
+};
+async function oneBar({ p, demo }, BASE, axe) {
+  await seed(p, demo);
+  for (const [name, open, before] of filesOf(p, BASE)) {
+    await p.setViewportSize({ width: 1300, height: 860 }); await open(); await p.locator('.dp-add, .sx-tools .primary').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
+    const b = await barOf(p), own = b.names.map((n) => n.replace(/^Comments.*/, 'Comments'));
+    assert.deepEqual(own, [...before, 'Share', 'Add to a lesson'], `${name}: the bar’s buttons, in order`); assert.deepEqual(b.filled, ['Add to a lesson'], `${name}: the one filled button`); assert.deepEqual(b.heights, [36], `${name}: every button is 36 px high`);
+    await axe(p, `One bar: ${name}`); await pic(p, `bar-${name}`);
+    if (name === 'recording') assert.doesNotMatch(await p.locator('.ed-mark').innerText(), /My Files/);
+    for (const width of [1024, 820, name === 'recording' ? 700 : 390]) { await p.setViewportSize({ width, height: 844 }); await p.waitForTimeout(400); const n = await barOf(p); assert.equal(n.over, 0, `${name} at ${width} px: a button is off the screen`); assert.ok(n.wide <= 1, `${name} at ${width} px is wider than the screen`); await pic(p, `bar-${name}-${width}`); }
+    // On a phone Add to a lesson is in the bar or in the file’s menu. The Recording editor asks for a bigger screen there.
+    if (await p.locator('.dp-add, .sx-tools .primary').isVisible()) assert.equal(await p.locator('.dp-add, .sx-tools .primary').getAttribute('aria-label'), 'Add to a lesson');
+    else { await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click(); await add(p).waitFor(); await axe(p, `Add to a lesson on a phone: ${name}`); await p.keyboard.press('Escape'); await add(p).waitFor({ state: 'detached' }); }
+  }
+}
+async function intoALesson({ p, demo }, BASE, axe) {
+  await seed(p, demo); await p.setViewportSize({ width: 1300, height: 860 });
+  // Into a new lesson of Marta’s class, then the task as it is kept there.
+  const put = async (title) => {
+    await p.locator('.dp-add, .sx-tools .primary').click(); const w = add(p), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
+    await w.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, `Add to a lesson: ${title}`); await pic(p, `add-${title.toLowerCase().replace(/\W+/g, '-')}`);
+    await w.getByRole('button', { name: 'Add to lesson', exact: true }).click(); await w.waitFor({ state: 'detached', timeout: 60000 }); await p.getByText(/^Added to “/).waitFor();
+    return p.evaluate(() => { const all = JSON.parse(localStorage.mockfs), t = Object.entries(all).filter(([k]) => /^classes\/fit-marta\/items\/[^/]+\/tasks\/[^/]+$/.test(k)).pop(); return { task: t[1], node: t[1].content.content[0], media: Object.keys(all).filter((k) => k.startsWith('classes/fit-marta/media/')).map((k) => k.split('/').pop()) }; });
+  };
+  const open = Object.fromEntries(filesOf(p, BASE).map(([n, o]) => [n, o])), ready = () => p.locator('.dp-add:enabled, .sx-tools .primary:enabled').waitFor({ timeout: 60000 });
+  await open.minigame(); await ready(); const game = await put('Minigame');
+  assert.equal(game.node.type, 'miniGame'); assert.ok(game.node.attrs.mini.items.length, 'the game went with its words'); assert.equal(game.task.instructions, 'Play the game.');
+  await open.pdf(); await ready(); const pdf = await put('PDF');
+  assert.equal(pdf.node.type, 'pdfBlock'); assert.equal(pdf.node.attrs.inLesson, true); assert.equal(pdf.task.title, 'Writing page'); assert.ok(pdf.media.includes(pdf.node.attrs.src.slice(6)), 'the PDF is in the class');
+  await open.recording(); await ready(); const sound = await put('Recording');
+  assert.equal(sound.node.type, 'media'); assert.equal(sound.node.attrs.kind, 'audio'); assert.match(sound.task.title, /^Recording, /); assert.ok(sound.media.includes(sound.node.attrs.media), 'the sound is in the class');
+  await p.locator('.sx-tools').getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share “Recording, / }).waitFor(); await axe(p, 'Share a recording'); await pic(p, 'share-recording'); await p.keyboard.press('Escape');
+  // A lesson plays the recording now, so a change is offered to the lesson, and Add to a lesson stands beside it.
+  await p.locator('.sx-name').fill('Morning news'); await p.keyboard.press('Tab'); await p.locator('.sx-tools').getByRole('button', { name: 'Update lessons' }).waitFor({ timeout: 60000 });
+  const b = await barOf(p); assert.deepEqual([b.names, b.filled], [['Share', 'Add to a lesson', 'Update lessons'], ['Update lessons']]);
+}
+
 export const oneLookJourneys = {
   'One look: main buttons are 36 px high with 10 px corners, and where you are is a pale tint, in every app': buttonsAndPlaces,
   'Which class is asked one way: the class’s cover, name, level and learners, in windows and drop-downs': whichClass,
   'A class has the same cover in Copy, Share and the Resource Hub’s Add and Adapt windows, and Add shows there is more below': sameCover,
   'Writing feedback, Pronunciation and AI conversation: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
+  'One bar in every app that makes something: Share, then Add to a lesson, last and filled': oneBar,
+  'Add to a lesson puts a minigame, a PDF and a recording in a lesson from their bars': intoALesson,
 };

@@ -75,6 +75,24 @@ html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--s
 html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px); }
 html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
 html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
+html:root .dp-bar .dp-acts > .dp-slot:empty { display: none; }
+/* A narrower window: the name gives way first, then Comments and Share are their icons, so Add to a lesson is always whole. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  html:root .dp:is(.k-tool, .k-minigame) > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
+  html:root .dp:is(.k-tool, .k-minigame) > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; }
+  html:root .dp:is(.k-tool, .k-flash) > .dp-bar .fcm-toggle .tbar-label { display: none; }
+  html:root .dp.k-flash > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+}
+/* Add to a lesson, the main button of every app that makes something. On a phone a set and a PDF have it in their menu,
+   and a minigame shows it as a plus. */
+html:root .dp-bar .dp-add > svg { display: none; }
+html:root[data-phone] .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+@media (max-width: 640px) {
+  html:root .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+  html:root .dp.k-minigame > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
+  html:root .dp.k-minigame > .dp-bar .dp-add > svg { display: block; }
+  html:root .dp.k-minigame > .dp-bar .dp-add > span { display: none; }
+}
 
 /* A lesson file: Saved, Actions, ••• in that order */
 html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }

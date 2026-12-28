@@ -35,6 +35,7 @@ import { exactMp3, fileName, scriptFile, srtFile, vttFile, wavFile } from '../li
 import { BeforeAfter, canEven, DipLine, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { Fragment, lazy, Suspense, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+const ShareMedia = lazy(() => import('../components/ShareDialog').then((m) => ({ default: (p: { item: ArchiveItem; onClose: () => void }) => <m.ShareDialog what={m.shareOfMedia(p.item)} onClose={p.onClose} /> })));
 // Record with others opens the Record together window; it loads only when asked for.
 const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => ({ default: m.RecordTogether })));
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
@@ -47,12 +48,15 @@ import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
 import { KeepEditing, keptOrAsk, makeFiles as filesOf, storeNew, type Made } from './newRecording';
 import { lostTracks, parseProject, saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { mediaIn, type ArchiveItem, archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
+import { useAppOn } from '../lib/admin';
+import { AddToLesson } from '../tools/AddToLesson';
+import type { LessonTask } from '../tools/toLesson';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
-import { EditorBar, useMediaPlace } from './EditorBar';
+import { EditorBar, EditorTool, useMediaPlace } from './EditorBar';
 import { EditorBusy, EditorNote } from './EditorNote';
 import { makeKeeper, Moved, settleFor, Stuck, type Why } from './keeper';
 import { askGoWithout, NOT_KEPT } from './unsavedWork';
@@ -1979,6 +1983,21 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     onSaved({ mediaId: f.mediaId, archiveId: f.archiveId, title: work.current.title, script: recordingScript(work.current.project) });
   };
 
+  // Share and Add to a lesson, for a recording that is in My Files: what is there first goes there whole.
+  const withClasses = useAppOn()('classes');
+  const canGive = !add && (!replace || !!replace.file);
+  const [giving, setGiving] = useState<{ to: 'share' | 'lesson'; item: ArchiveItem } | null>(null);
+  const handOn = async (to: 'share' | 'lesson') => {
+    if (!user || (!inLessons && !(await allKept()))) return;
+    const f = file.current, item = f && (await archiveGet(user.uid, f.archiveId).catch(() => null));
+    if (item) setGiving({ to, item });
+    else setNote('We couldn’t find this recording in My Files just now. Check your connection and try again.');
+  };
+  const lessonTask = async (classId: string, title: string): Promise<LessonTask> => {
+    const item = giving!.item, media = await mediaIn(user!.uid, item, classId);
+    return { title, instructions: 'Listen to the recording.', nodeId: '', content: { type: 'doc', content: [{ type: 'media', attrs: { media, archiveId: item.id, kind: 'audio', title: item.name, scriptMode: 'karaoke', plays: 0 } }, { type: 'paragraph' }] } };
+  };
+
   // Its own file has gone, or has something newer in it: this one goes beside it, as a new recording.
   const asNew = async () => {
     file.current = null; keptNow.current = null; opened.current = null; tried.current = 0; work.current.changed = true;
@@ -2091,7 +2110,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const adding = useRef({ insertSpeech, insertSong, head, any: hasSound });
   adding.current = { insertSpeech, insertSong, head, any: hasSound };
   const maker = useMaker({ into: 'recording', classId, head: () => (adding.current.any ? adding.current.head : null), onSpeech: (rows, where, spoken) => adding.current.insertSpeech(rows, where, spoken), onSong: (song, where) => adding.current.insertSong(song, where) });
-  const off = !!rec || !!count.left || !!saving, noSound = off || !hasSound;
+  const off = !!rec || !!count.left || !!saving, noSound = off || !hasSound, giveOff = noSound || transcribing || keeping;
   const row = (label: string, value: string, input: ReactNode) => <Row label={label} value={value}>{input}</Row>;
   const seg = (label: string, names: string[], value: number, set: (i: number) => void) => <Choice label={label} names={names} value={value} onPick={set} />;
   const flip = (label: string, on: boolean, set: (v: boolean) => void) => <Flip label={label} on={on} set={set} />;
@@ -2252,17 +2271,24 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         const box = el instanceof HTMLLabelElement ? el.control : el;
         if (box instanceof HTMLInputElement && ['checkbox', 'radio', 'range'].includes(box.type)) window.setTimeout(() => box.blur(), 0);
       }}>
+      {giving?.to === 'share' && <Suspense fallback={null}><ShareMedia item={giving.item} onClose={() => setGiving(null)} /></Suspense>}
+      {giving?.to === 'lesson' && <AddToLesson d={{ id: '', kind: 'audio', title: giving.item.name }} make={lessonTask} onClose={() => setGiving(null)} />}
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
-        mark={{ kind: 'audio', where: place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
+        mark={{ kind: 'audio', where: place === 'My Files' ? undefined : place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
           e.preventDefault();
           if (unsaved) void leaveBy('mark');
           else onBack();
         } } }}
         name={<FileName className="sx-name" label="Name" least={18} value={title} onType={(v) => { named.current = true; setTitle(v); }} placeholder="Name the recording" />}
         menus={menus} menusLabel="Recording menus"
+        tools={canGive ? <>
+          <EditorTool className="sx-words" label="Share" icon="lock" tip="Share this recording with colleagues" disabled={giveOff} onClick={() => void handOn('share')} />
+          {withClasses && inLessons && <EditorTool className="sx-words" label="Add to a lesson" icon="plus" tip={unsaved ? 'Update lessons first' : 'Add to a lesson'} disabled={giveOff || unsaved} onClick={() => void handOn('lesson')} />}
+        </> : undefined}
         main={inLessons ? { label: 'Update lessons', icon: 'check', tip: tipOf('Change it in the lessons that play it', 'save'), disabled: noSound || transcribing || (!unsaved && quality === openedQuality.current), onClick: pressSave }
-          : add ? { label: add, icon: 'plus', tip: add, disabled: noSound || transcribing || !!rec || keeping, onClick: () => void addIt() } : undefined}
+          : add ? { label: add, icon: 'plus', tip: add, disabled: noSound || transcribing || !!rec || keeping, onClick: () => void addIt() }
+          : canGive && withClasses ? { label: 'Add to a lesson', tip: 'Add to a lesson', disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
       />
       <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
       {atStart ? (
