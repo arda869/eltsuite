@@ -260,3 +260,20 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 .wn.gallery .gallery-main { max-height: none; overflow: auto; }
 .wn.gallery .gallery-nav { min-height: 0; overflow: auto; }
 @media (max-width: 640px) { .wn.gallery > .wn-body { overflow-y: auto; } }
+
+/* On a phone everything in a window has at least 44 px to press: Close, the buttons at the foot (the main one takes the
+   room that is left), fields and choices. One rule for every window: a window doesn't set its own. */
+html:root[data-phone] .wn { --control-h: 44px; }
+html:root[data-phone] .wn :is(.win-x, .win-btn) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+html:root[data-phone] .wn > .win-head { padding: 8px 8px 8px 20px; }
+html:root[data-phone] .wn-note { flex-basis: 100%; } html:root[data-phone] .wn-note:empty { display: none; }
+html:root[data-phone] .wn-acts { flex: 1 1 auto; }
+html:root[data-phone] :is(.wn-acts, .wn-foot) > .btn:is(.primary, :only-child) { flex: 1 1 auto; justify-content: center; }
+html:root[data-phone] .wn-body .seg:not(.task-body *) { height: auto; }
+html:root[data-phone] .wn-body :is(.seg button, .level-pick button, .btn:not(.link), .wn-chip, .swatch, .ask-input, .check-row, .switch-row, .wn-ri, [role='tab'], [role='switch'], .wpp-field input, .wpp-grp-all):not(.task-body *, .ProseMirror *) { min-height: 44px; }
+html:root[data-phone] .wn-body :is(.seg, .level-pick) button:not(.task-body *) { min-width: 44px; }
+/* A round colour is drawn as before: the room to press is around it. */
+html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) { gap: 14px 12px; }
+html:root[data-phone] .wn-body .aid-colours { gap: 14px; }
+html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) > button { position: relative; }
+html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) > button::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
