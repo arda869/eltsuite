@@ -357,7 +357,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
+    const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
+    if (own) return { data: own };
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
