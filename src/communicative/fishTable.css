@@ -15,7 +15,7 @@
 .gft[data-look='young'] .gft-hit:focus-visible { outline-color: #43264a; box-shadow: 0 0 0 4px #ffffffd9, 0 0 0 7px #43264a; }
 
 .gft-top { position: absolute; display: grid; place-items: start center; pointer-events: none; }
-.gft .gft-top .mini-plate { position: static; transform: none; max-width: 100%; min-height: 44px; width: auto; padding: 8px 24px 10px; font-size: 24px; box-sizing: border-box; }
+.gft .gft-top .mini-plate { position: static; transform: none !important; /* simple.css moves it to the middle, and may come later. */ max-width: 100%; min-height: 44px; width: auto; padding: 8px 24px 10px; font-size: 24px; box-sizing: border-box; }
 .gft.is-tall .gft-top .mini-plate { font-size: 20px; padding-inline: 16px; min-height: 48px; } .gft.is-low .gft-top .mini-plate { font-size: 18px; padding: 6px 16px 8px; min-height: 40px; }
 .gft .mini-plate b { font-weight: inherit; }
 
