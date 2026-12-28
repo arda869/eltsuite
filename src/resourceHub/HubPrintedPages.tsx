@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { EnlargeButton } from '../components/Enlarge';
+import { PictureViewer } from '../components/PictureViewer';
 import { PrintedSheet } from '../components/PrintedSheet';
+import { usePhone } from '../lib/useMedia';
 import type { Density } from '../lib/worksheet';
 import type { HubActivity, HubCollection } from './catalog';
 import { allPages, type PagePictures } from './hubPages';
@@ -19,6 +23,8 @@ export function Pages({ activity, collection, density = 'cozy', zoom = 'width', 
   const [pictures, setPictures] = useState<PagePictures | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ w: 900, h: 700 });
+  const phone = usePhone(), [open, setOpen] = useState(-1);
+  const all = pictures?.pages ?? [], page = (index: number) => `Page ${index + 1} of ${pictures?.count ?? 0}`, to = (index: number) => (all[index] ? () => setOpen(index) : undefined);
   useEffect(() => {
     let live = true;
     setPictures(undefined); setFailed(false);
@@ -40,7 +46,8 @@ export function Pages({ activity, collection, density = 'cozy', zoom = 'width', 
     {failed ? <p className="hb-muted hb-pv-msg" role="alert">We couldn’t draw the pages. Try again, or use Download PDF.</p>
       : pictures === undefined ? <div className="hb-pv-pages" role="status" aria-label="Drawing the pages…">{[0, 1].map(n => <figure key={n} style={{ width }}><span className="hb-pv-page is-loading" style={{ height: width * PAGE_RATIO }} /></figure>)}</div>
       : !pictures ? <p className="hb-muted hb-pv-msg">This activity has no learner pages yet.</p>
-      : <div className="hb-pv-pages">{pictures.pages.map((src, index) => <figure key={index} style={{ width }}><img className="hb-pv-page" src={src} alt={`Page ${index + 1} of ${pictures.count}`} /><figcaption>{index + 1}</figcaption></figure>)}</div>}
+      : <div className="hb-pv-pages">{pictures.pages.map((src, index) => <figure key={index} style={{ width }}>{phone ? <EnlargeButton name={page(index)} onClick={() => setOpen(index)}><img className="hb-pv-page" src={src} alt="" /></EnlargeButton> : <img className="hb-pv-page" src={src} alt={page(index)} />}<figcaption>{index + 1}</figcaption></figure>)}</div>}
+    {phone && all[open] && createPortal(<PictureViewer name={page(open)} label={`${page(open)}, larger`} start={2} onClose={() => setOpen(-1)} others={all.length > 1 ? { place: `${open + 1} of ${all.length}`, onPrev: to(open - 1), onNext: to(open + 1) } : undefined}><img src={all[open]} alt={page(open)} /></PictureViewer>, document.body)}
   </div>;
 }
 

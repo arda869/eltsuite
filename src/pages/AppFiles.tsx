@@ -1,3 +1,4 @@
+import { fileLinkRows } from '../lib/shareLink';
 import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
 import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
@@ -345,6 +346,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(own && !inLibrary ? [
         { label: 'Share…', icon: 'person', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
+        ...fileLinkRows(d),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
