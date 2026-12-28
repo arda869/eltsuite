@@ -43,6 +43,10 @@ await step('the app opens on signing in, and never on the website’s pages or p
   await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   assert.equal(await p.getByRole('button', { name: /Google|Apple/ }).count(), 0, 'what is not set up is not shown');
   assert.equal(await p.getByText('Pricing').count(), 0);
+  await shot(p, 'start');
+  await p.getByRole('link', { name: 'Learner? Join a class' }).filter({ visible: true }).first().click();
+  await p.waitForURL(BASE + '/join');
+  await shot(p, 'join');
   await p.goto(BASE + '/pricing');
   await p.waitForURL(BASE + '/');
   await p.goto(BASE + '/contact');

@@ -346,7 +346,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       </form>
   );
   if (toNew) return <Loader full label="One moment…" />;
-  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure>{!inApp() && <Link className="pub-text-link" to="/">Back to the homepage</Link>}</div>{form}</main></PublicLayout>;
+  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure>{inApp() ? <Link className="btn" to="/join">Learner? Join a class</Link> : <Link className="pub-text-link" to="/">Back to the homepage</Link>}</div>{form}</main></PublicLayout>;
   if (opening) return <Loader full label="Opening the invitation" />;
   return <main className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</main>;
 }
