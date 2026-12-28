@@ -36,7 +36,7 @@ export async function startGroups(whats: string[]) {
   return (await cls.classOnOwn(adminDb, classId, c)) ? cls.openGroups(adminDb, { uid: me(), classId, cls: c, groups: whats.map((w) => w.split(':')[2]) }) : null;
 }
 export async function ownCall(data: any) {
-  const it = { db: adminDb, rtdb: adminRtdb, turn: turn(), sfu: sfu(), daily, uid: me(), data, keys: { id: !!turn(), token: !!turn(), appId: !!sfu(), appToken: !!sfu() } };
+  const it = { db: adminDb, rtdb: adminRtdb, turn: turn(), sfu: sfu(), daily, uid: me(), data, proven: !localStorage.getItem('mocksfuoff'), keys: { id: !!turn(), token: !!turn(), appId: !!sfu(), appToken: !!sfu() } };
   const inClass = !!cls.classOf(data.call), away = data.in === 'class';
   // As in functions/calls/index.js.
   const run = {

@@ -1,13 +1,14 @@
 // Calls between two people on our own tool, with real sound and pictures between two real pages: the server's
 // own code on the stand-in databases (test/mock/own-calls.ts), and a relay of our own in place of Cloudflare's
 // (test/relay.mjs), whose network the test cuts, slows and spoils. Nothing leaves this computer.
-// Run with: node test/own-calls-ui.mjs (SHOTS_DIR keeps pictures, ONLY=name runs one part)
+// Run with: node test/own-calls-ui.mjs (SHOTS_DIR keeps pictures, --only=words runs the parts with those words in their name, --list names them)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { seedPeople } from './people-seed.mjs';
 import { startRelay } from './relay.mjs';
+import { chosen, listing, report } from './calls-report.mjs';
 
 const port = process.env.OWN_CALLS_PORT || '6431', base = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
@@ -24,14 +25,14 @@ const till = async (p, what, f, ms = 45000) => { const end = Date.now() + ms; le
 const other = (s) => s.tiles.find((t) => !t.local);
 // How much sound and how many pictures have come from the other person, on the connection in use.
 const heard = (p) => p.evaluate(async () => { const pc = window.__pcs.filter((x) => x.connectionState !== 'closed').at(-1); if (!pc) return { sound: 0, pictures: 0 }; const all = [...(await pc.getStats()).values()], sum = (k, f) => all.filter((x) => x.type === 'inbound-rtp' && x.kind === k).reduce((n, x) => n + (x[f] || 0), 0); return { sound: sum('audio', 'packetsReceived'), pictures: sum('video', 'framesDecoded'), height: Math.max(0, ...all.filter((x) => x.type === 'inbound-rtp' && x.kind === 'video').map((x) => x.frameHeight || 0)), n: window.__pcs.length }; });
-const flows = async (p, k = 'sound') => { const end = Date.now() + 40000; while (Date.now() < end) { const a = (await heard(p))[k]; await wait(700); const b = (await heard(p))[k]; if (b > a) return; } const now = await Promise.all(p.context().pages().map((p) => p.evaluate(async () => { const pc = window.__pcs.at(-1); return [pc.connectionState, pc.iceGatheringState, pc.getConfiguration().iceServers.length, window.__told.length, pc.getTransceivers().map((t) => [t.receiver.track.kind, t.currentDirection, t.sender.track?.readyState, t.sender.track?.muted]), [...(await pc.getStats()).values()].filter((x) => /bound-rtp$/.test(x.type)).map((x) => [x.type, x.kind, x.packetsReceived ?? x.packetsSent])]; }))); assert.fail(`No ${k} comes through: ${JSON.stringify(now)}`); };
+const flows = async (p, k = 'sound') => { const end = Date.now() + 40000; while (Date.now() < end) { const a = (await heard(p))[k]; await wait(700); const b = (await heard(p))[k]; if (b > a) return; } const now = await Promise.all(p.context().pages().map((p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), e = engineState(), pc = window.__pcs?.at(-1), here = [e.status, e.lost, e.error, e.tiles.map((t) => [t.name, t.audio, !!t.audioTrack]), window.__pcs?.length, JSON.stringify(JSON.parse(localStorage.mockrtdb || '{}').ownCalls ?? {}).slice(0, 900)]; if (!pc) return here; return [here, pc.connectionState, pc.iceGatheringState, pc.getConfiguration().iceServers.length, window.__told.length, pc.getTransceivers().map((t) => [t.receiver.track.kind, t.currentDirection, t.sender.track?.readyState, t.sender.track?.muted]), [...(await pc.getStats()).values()].filter((x) => /bound-rtp$/.test(x.type)).map((x) => [x.type, x.kind, x.packetsReceived ?? x.packetsSent])]; }))); assert.fail(`No ${k} comes through: ${JSON.stringify(now)}`); };
 const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
 const put = (p, patch) => p.evaluate(async (patch) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); for (const [k, v] of Object.entries(patch)) await setDoc(doc({}, k), v, { merge: true }); }, patch);
 
-const part = async (name, f) => { if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; await serve(); calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
+const part = async (name, f) => { if (!chosen(name)) return; await serve(); calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); await report(name, browser.contexts().flatMap((c) => c.pages()), { notes: errors }); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
 try {
-  await serve();
-  browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  if (!listing) await serve();
+  if (!listing) browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   // A new pair of people for each part: the teacher's page, and the learner's opened from it (one process, one database).
   const pair = async (setup = {}) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['microphone', 'camera'] });

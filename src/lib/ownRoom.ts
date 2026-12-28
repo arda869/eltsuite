@@ -11,6 +11,7 @@ import { heldOff, LOST_AFTER, quality, retryAfter, SCREEN_BITS, sendFor, VOICE_B
 type Kind = 'audio' | 'video' | 'screen' | 'screenAudio';
 type On = Record<string, Partial<Record<Kind, string>>>; // who sends what, under a name that changes when they start again
 type Person = { uid: string; here: Here; beat: number; heard: number };
+const HIDDEN = 20_000; // a picture that is hidden for a moment, as when a tab is looked at, is kept this long
 type Line = { uid: string; kind: Kind; v: string; mid: string };
 type Stat = Record<string, unknown>;
 
@@ -74,11 +75,12 @@ const SIZES: RTCRtpEncodingParameters[] = (['q', 'h', 'f'] as const).map((rid, i
 export class OwnRoom extends OwnCall {
   private send = new Wire(this);
   private take = new Wire(this);
-  private out = new Map<Kind, { tr: RTCRtpTransceiver; v: string }>();
+  private out = new Map<Kind, { tr: RTCRtpTransceiver; v: string; seen?: boolean }>();
   private lines = new Map<string, Line>();
   private sends: On = {};
   private people = new Map<string, Person>();
-  private layers: Record<string, number> = {}; // how large each person is drawn here
+  private layers: Record<string, number> = {}; // how large each person is drawn here; -1: not at all
+  private hidden: Record<string, number> = {}; // since when
   private levels: Record<string, number> = {};
   private nets: Record<string, 'good' | 'warning' | 'bad'> = {};
   private was: Record<string, { lost: number; packets: number }> = {};
@@ -93,7 +95,8 @@ export class OwnRoom extends OwnCall {
   private cutOff() {
     if (!this.send.up) return;
     const on = this.sends[this.pass!.uid] ?? {};
-    for (const [kind, x] of this.out) if (x.v && on[kind] !== x.v && !(kind in on)) { this.out.delete(kind); try { x.tr.stop(); } catch { /* gone with its connection */ } }
+    // The record can still be the one from before our line was in it, so only a line that has been there can be gone from it.
+    for (const [kind, x] of this.out) if (on[kind] === x.v) x.seen = true; else if (x.v && x.seen && !(kind in on)) { this.out.delete(kind); try { x.tr.stop(); } catch { /* gone with its connection */ } }
   }
 
   // ---- what we send
@@ -126,9 +129,11 @@ export class OwnRoom extends OwnCall {
 
   // ---- what we are sent
   private fetch(ms = 60) { if (!this.soon) this.soon = window.setTimeout(() => { this.soon = 0; void this.take.step(() => this.taking()); }, ms); }
+  // Nobody's picture is asked for before the screen has said how large it is, or while it isn't on the screen.
+  private isDrawn(uid: string) { return (this.layers[uid] ?? -1) >= 0 || Date.now() - (this.hidden[uid] ?? 0) < HIDDEN; }
   private wanted() {
     const all = new Map<string, Omit<Line, 'mid'>>();
-    for (const p of this.people.values()) for (const [kind, v] of Object.entries(this.sends[p.uid] ?? {}) as [Kind, string][]) all.set(`${p.uid}/${kind}`, { uid: p.uid, kind, v });
+    for (const p of this.people.values()) for (const [kind, v] of Object.entries(this.sends[p.uid] ?? {}) as [Kind, string][]) if (kind !== 'video' || this.isDrawn(p.uid)) all.set(`${p.uid}/${kind}`, { uid: p.uid, kind, v });
     return all;
   }
   private async taking() {
@@ -142,7 +147,7 @@ export class OwnRoom extends OwnCall {
     const gone = [...this.lines].filter(([k, x]) => want.get(k)?.v !== x.v);
     if (gone.length) { gone.forEach(([k]) => this.lines.delete(k)); this.changed(); await ask({ do: 'sizes', call: this.id, sid: this.sid, gone: gone.map(([, x]) => x.mid) }); }
     want = this.wanted();
-    const add = [...want].filter(([k]) => !this.lines.has(k)).map(([, x]) => ({ uid: x.uid, kind: x.kind, layer: this.layers[x.uid] ?? 0 }));
+    const add = [...want].filter(([k]) => !this.lines.has(k)).map(([, x]) => ({ uid: x.uid, kind: x.kind, layer: Math.max(0, this.layers[x.uid] ?? 0) }));
     if (!add.length) return;
     const pc = w.pc ?? w.make(this.pass.ice);
     if (fresh) pc.ontrack = () => this.changed();
@@ -281,7 +286,7 @@ export class OwnRoom extends OwnCall {
       if (!w) continue;
       all[h.sid] = {
         session_id: h.sid, user_name: w.name, local: false, owner: w.host, userData: { key: w.key, role: w.role, avatar: h.avatar, photo: h.photo }, networkQualityState: this.nets[p.uid] ?? 'good', joined_at: new Date(h.at),
-        tracks: { audio: line(h.mic && !heldOff(off?.audio, h.micAt), this.track(p.uid, 'audio')), video: line(h.cam && !heldOff(off?.video, h.camAt), this.track(p.uid, 'video'), wait), screenVideo: line(h.screen, this.track(p.uid, 'screen'), wait), screenAudio: line(h.screen, this.track(p.uid, 'screenAudio')) },
+        tracks: { audio: line(h.mic && !heldOff(off?.audio, h.micAt), this.track(p.uid, 'audio')), video: h.cam && !heldOff(off?.video, h.camAt) && this.layers[p.uid] === -1 ? { state: 'playable' } /* on, and not drawn here */ : line(h.cam && !heldOff(off?.video, h.camAt), this.track(p.uid, 'video'), wait), screenVideo: line(h.screen, this.track(p.uid, 'screen'), wait), screenAudio: line(h.screen, this.track(p.uid, 'screenAudio')) },
       };
     }
   }
@@ -307,7 +312,11 @@ export class OwnRoom extends OwnCall {
     for (const [id, x] of Object.entries(want)) {
       const uid = this.uidOf(id);
       if (!uid) continue;
-      this.layers[uid] = x.video.layer;
+      const was = this.layers[uid] ?? -1, now = x.video.layer;
+      this.layers[uid] = now;
+      if (now < 0) { if (was >= 0) { this.hidden[uid] = Date.now(); window.setTimeout(() => this.fetch(), HIDDEN + 500); } continue; }
+      delete this.hidden[uid];
+      if (was < 0) this.fetch();
       const l = this.lines.get(`${uid}/video`);
       if (l) sizes.push({ mid: l.mid, layer: x.video.layer });
     }

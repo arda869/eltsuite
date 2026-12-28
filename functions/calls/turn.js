@@ -14,10 +14,12 @@ export class RelayError extends Error {
 export function turnService({ keyId, token, fetcher = fetch, host = HOST }) {
   const ask = async (path, body) => {
     let r;
-    try {
-      r = await fetcher(host + encodeURIComponent(keyId) + path, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000) });
+    // No answer at all, or trouble at the relay's own end, is often over a moment later: asked once more.
+    for (let again = false; ; again = true) try {
+      r = await fetcher(host + encodeURIComponent(keyId) + path, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(6000) });
+      if (r.status < 500 || again) break;
     } catch {
-      throw new RelayError(0);
+      if (again) throw new RelayError(0);
     }
     if (!r.ok) throw new RelayError(r.status);
     return r;

@@ -38,7 +38,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     const cls = (await db.doc(`classes/${id}`).get()).data();
     if (cls?.teacherId !== uid && cls?.coTeachers?.[uid]?.role !== 'co')
       throw new HttpsError('permission-denied', 'This classroom is unavailable.');
-    if (await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
+    if (callKeys().classes && await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
   const account = (await db.doc(`accounts/${uid}`).get()).data();

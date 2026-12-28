@@ -2,7 +2,7 @@ import { tipOf } from '../../lib/shortcuts';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Avatar } from '../avatars';
-import { I, MoreMenu, Video } from '../CallScreen';
+import { I, MoreMenu, useSeen, Video } from '../CallScreen';
 import { answerLabel, nodesById } from '../LivePanel';
 import { Chevron } from '../Chevron';
 import { useDismiss } from '../../lib/useDismiss';
@@ -70,10 +70,11 @@ export function Menu({ label, name, items, className = '', up, size = 'md', chev
 
 // One person in the call. With the camera off, the tile keeps its size and shows their picture.
 export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { t: Tile; name: string; s: EngineState; hand?: boolean; sheet?: number | null; face?: number; over?: ReactNode; children?: ReactNode }) {
+  const box = useSeen<HTMLSpanElement>(t);
   const talk = s.speaker === t.id && t.audio && !t.local;
   return (
-    <span className={'rm-tile' + (talk ? ' talk' : '')} data-person={t.key}>
-      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} of={t.local ? undefined : t.id} /> : <span className="rm-off">{t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={face} height={face} /> : <Avatar k={t.avatar} name={t.name} size={face} />}</span>}
+    <span ref={box} className={'rm-tile' + (talk ? ' talk' : '')} data-person={t.key}>
+      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <span className="rm-off">{t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={face} height={face} /> : <Avatar k={t.avatar} name={t.name} size={face} />}</span>}
       <span className="rm-name">
         {!t.audio && <span role="img" aria-label="Microphone off"><Ic n="micOff" s={12} /></span>}
         {name}

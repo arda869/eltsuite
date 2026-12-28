@@ -1,7 +1,7 @@
 // A small class on our own tool: seven real pages (a teacher and six learners) in one lesson, their sound and
 // pictures going through a stand-in for Cloudflare's SFU (test/sfu.mjs) with real WebRTC behind it, and the server's
 // own code on the stand-in databases. Nothing leaves this computer.
-// Run with: node test/own-rooms-ui.mjs (SHOTS_DIR keeps pictures, ONLY=name runs one part)
+// Run with: node test/own-rooms-ui.mjs (SHOTS_DIR keeps pictures, --only=words runs the parts with those words in their name, --list names them)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { startRelay } from './relay.mjs';
 import { startSfu } from './sfu.mjs';
 import { call, learner, lesson, put, teach } from './rooms-journeys.mjs';
+import { chosen, listing, report } from './calls-report.mjs';
 
 const port = process.env.OWN_ROOMS_PORT || '6432', BASE = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
 const up = () => fetch(BASE + '/dev.html').then((r) => r.ok, () => false);
@@ -66,18 +67,18 @@ const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => t
   throw e;
 });
 const part = async (name, f) => {
-  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; await serve();
+  if (!chosen(name)) return; await serve();
   calm(); sfu.asked.length = again.length = 0; const t = Date.now();
   try { await f(); console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) {
     failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 1500), '\n', JSON.stringify(sfu.asked.filter((x) => x.error).slice(0, 6)));
+    await report(name, browser.contexts().flatMap((c) => c.pages()), { asked: sfu.asked, notes: [...again, ...errors] });
     if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {});
   } finally { for (const c of browser.contexts()) await c.close(); }
 };
 try {
-  await serve();
+  if (!listing) await serve();
   const args = ['--use-fake-device-for-media-stream=fps=8', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'], executablePath = process.env.SMOKE_BROWSER_PATH || undefined;
-  [browser, other] = await Promise.all([chromium.launch({ executablePath, args }), chromium.launch({ executablePath, args })]);
-  sfu = await startSfu(other);
+  if (!listing) { [browser, other] = await Promise.all([chromium.launch({ executablePath, args }), chromium.launch({ executablePath, args })]); sfu = await startSfu(other); }
 
   await part('seven people: everyone hears and sees everyone, each sending once, in the size each is drawn', async () => {
     const x = await classCall(LEARNERS), all = [x.p, ...Object.values(x.l)];

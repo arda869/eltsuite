@@ -13,7 +13,7 @@ import { CallRefused, callTools, joinOwnCall, leaveOwnCall, relayForStudio, rela
 // Calls on our own tool (own-core.js). The relay's key stays here. Until both of its secrets are there
 // (functions/calls/preflight.mjs looks at each release) this is live without them, and every call is on Daily.
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
-const { keys, connected, classes } = callKeys();
+const { keys, connected, classes, proven } = callKeys();
 const keyId = connected ? defineSecret('CLOUDFLARE_TURN_KEY_ID') : null, token = connected ? defineSecret('CLOUDFLARE_TURN_KEY_TOKEN') : null;
 const appId = classes ? defineSecret('CLOUDFLARE_SFU_APP_ID') : null, appToken = classes ? defineSecret('CLOUDFLARE_SFU_APP_TOKEN') : null;
 
@@ -26,7 +26,7 @@ export const ownCall = onCall({ region: 'us-central1', secrets: [...(connected ?
   if (!uid && !(data.do === 'join' && data.code)) throw new HttpsError('unauthenticated', 'Sign in first.');
   const db = getFirestore();
   const it = {
-    db, uid, data, keys, rtdb: getDatabase(undefined, RTDB),
+    db, uid, data, keys, proven, rtdb: getDatabase(undefined, RTDB),
     turn: connected ? turnService({ keyId: keyId.value().trim(), token: token.value().trim() }) : null,
     sfu: classes ? sfuService({ appId: appId.value().trim(), token: appToken.value().trim() }) : null,
     daily: async (by, what, learner) => (await takeDailyRooms(db, by, [what], learner))[0],

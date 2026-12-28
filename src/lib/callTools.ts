@@ -18,7 +18,7 @@ export function dataWarning(bytes: number): string {
   return gb >= FREE_GB * 0.7 ? `Calls have used ${Math.round(gb)} of this month’s ${FREE_GB.toLocaleString('en-GB')} free GB. After that, Cloudflare charges $0.05 for each GB.` : '';
 }
 
-export type ToolState = { ready: boolean; missing: string[]; classReady?: boolean; classMissing?: string[] };
+export type ToolState = { ready: boolean; missing: string[]; classReady?: boolean; classMissing?: string[]; /** Class calls are still being tested, so nobody can choose a class yet. */ classTesting?: boolean };
 export type ChosenClass = { id: string; name: string; teacher: string; learners: number; own: boolean };
 export const askClasses = () => ask<{ classes: ChosenClass[] }>({ do: 'classes' }).then((x) => x.classes);
 /** `now`: 'later' while someone is in the class's room, as a call that is on keeps its tool. */

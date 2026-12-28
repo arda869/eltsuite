@@ -279,10 +279,10 @@ export async function relayUsed({ db, uid, data, now = Date.now() }) {
 }
 
 /** For a super admin: which keys the server has, and with `check`, a pass for two minutes to try the relay with. */
-export async function callTools({ turn, sfu, keys, data }) {
+export async function callTools({ turn, sfu, keys, proven, data }) {
   const missing = [!keys.id && 'CLOUDFLARE_TURN_KEY_ID', !keys.token && 'CLOUDFLARE_TURN_KEY_TOKEN'].filter(Boolean);
   const classMissing = [!keys.appId && 'CLOUDFLARE_SFU_APP_ID', !keys.appToken && 'CLOUDFLARE_SFU_APP_TOKEN'].filter(Boolean);
-  const base = { ready: !!turn, missing, classReady: !!sfu, classMissing };
+  const base = { ready: !!turn, missing, classReady: !!proven && !!sfu, classMissing, classTesting: !proven };
   if (data?.do !== 'check') return base;
   let out = base;
   if (turn) try { out = { ...out, ice: (await turn.servers(120)).ice }; } catch (e) { out = { ...out, refused: [401, 403, 404].includes(e?.status), problem: true }; }

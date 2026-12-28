@@ -50,7 +50,7 @@ export function CallTools() {
         </Setting>
       )}
       {said && <span className="hint" role="status">{said}</span>}
-      <SmallClasses state={state === 'unknown' ? null : state} />
+      {state && state !== 'unknown' && (state.classTesting ? <Setting title="Small classes" about="Class calls on our own tool are still being tested, so every class uses Daily for now." /> : <SmallClasses state={state} />)}
       {warn && <span className="error" role="alert">{warn}</span>}
       {error && <span className="error" role="alert">{error}</span>}
     </>
@@ -58,10 +58,10 @@ export function CallTools() {
 }
 
 // The classes that use our own tool for their lessons, each chosen here. The rest stay on Daily.
-function SmallClasses({ state }: { state: ToolState | null }) {
+function SmallClasses({ state }: { state: ToolState }) {
   const [list, setList] = useState<ChosenClass[] | null>(null), [code, setCode] = useState(''), [busy, setBusy] = useState(''), [said, setSaid] = useState(''), [error, setError] = useState('');
   useEffect(() => { let here = true; askClasses().then((x) => here && setList(x), () => here && setList([])); return () => { here = false; }; }, []);
-  const ready = !!state?.classReady;
+  const ready = !!state.classReady;
   const change = async (which: { class: string } | { code: string }, on: boolean) => {
     setBusy('class'); setError(''); setSaid('');
     try {
@@ -86,7 +86,7 @@ function SmallClasses({ state }: { state: ToolState | null }) {
         </Setting>
       ))}
       {list && !list.length && ready && <span className="hint">No classes yet. Type a class’s code and it’ll appear here.</span>}
-      {state && !ready && <span className="hint" role="status">{missingText('Our own class calls aren’t', 'every class uses', state.classMissing ?? [])}</span>}
+      {!ready && <span className="hint" role="status">{missingText('Our own class calls aren’t', 'every class uses', state.classMissing ?? [])}</span>}
       {ready && (
         <Setting title="Check class calls" about="Sends a sound to Cloudflare as a class call does, and back to you.">
           <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => { setBusy('check'); setSaid(''); void tryClassCalls().then((r) => (setSaid(CLASS_SAID[r]), setBusy(''))); }}>{busy === 'check' ? 'Checking…' : 'Check class calls'}</button>

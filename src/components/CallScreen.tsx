@@ -75,8 +75,7 @@ const clock = (ms: number) => {
 };
 
 // A video track, drawn. Our own camera is mirrored, as in a mirror; a shared screen is not.
-// of: whose camera it is, so the call sends a picture of the size drawn here.
-export function Video({ track, mirror, fit = 'cover', of }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain'; of?: string }) {
+export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain' }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -84,8 +83,13 @@ export function Video({ track, mirror, fit = 'cover', of }: { track?: MediaStrea
     v.srcObject = track ? new MediaStream([track]) : null;
     if (track) void v.play().catch(() => {});
   }, [track]);
-  useEffect(() => (of && ref.current ? pictureAt(of, ref.current) : undefined), [of]);
   return <video ref={ref} className={'ks-v' + (mirror ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
+}
+// Where someone's tile is, so the call sends their picture in the size it is drawn here, or not at all when it isn't.
+export function useSeen<T extends HTMLElement>(t: Tile) {
+  const ref = useRef<T>(null);
+  useEffect(() => (!t.local && ref.current ? pictureAt(t.id, ref.current) : undefined), [t.id, t.local]);
+  return ref;
 }
 // The others' voices: a call object leaves playing them to us.
 export function Voices({ tiles }: { tiles: Tile[] }) {
@@ -112,11 +116,12 @@ function Voice({ track }: { track: MediaStreamTrack }) {
 function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?: boolean; teacher: boolean; small?: boolean }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useDismiss<HTMLSpanElement>(menu, () => setMenu(false));
+  const box = useSeen<HTMLDivElement>(t);
   const hand = !!s.hands[t.id];
   const speaking = s.speaker === t.id && t.audio && !t.local;
   return (
-    <div className={'ks-tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '') + (t.video ? '' : ' novideo')}>
-      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} of={t.local ? undefined : t.id} /> : <Face t={t} big={big} />}
+    <div ref={box} className={'ks-tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '') + (t.video ? '' : ' novideo')}>
+      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <Face t={t} big={big} />}
       <span className="ks-name">
         {!t.audio && (
           <span className="ks-muted" role="img" aria-label="Microphone off">

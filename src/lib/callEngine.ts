@@ -135,9 +135,11 @@ function sizes() {
   if (!co || st.status !== 'joined') return;
   const want: Record<string, { video: { layer: number } }> = {};
   for (const t of st.tiles) {
-    const seen = t.local ? undefined : shown.get(t.id);
-    if (!seen?.size) continue;
-    const layer = layerFor(Math.max(...seen.values()));
+    if (t.local) continue;
+    const high = Math.max(0, ...(shown.get(t.id)?.values() ?? []));
+    // Drawn nowhere here: our own class call doesn't send it at all. Daily goes on as it was.
+    if (!high && !isOwnClass(st.call?.url ?? '')) continue;
+    const layer = high ? layerFor(high) : -1;
     if (asked[t.id] !== layer) want[t.id] = { video: { layer: (asked[t.id] = layer) } };
   }
   const from = co;

@@ -1,5 +1,6 @@
 // Our own calls: what the browser decides (src/lib/ownCallPlan.ts), the server's rules for who gets in and
 // what a call used (functions/calls), and that nothing about the relay's key can stop a release or be seen.
+import { callKeys, CLASS_CALLS_PROVEN } from '../functions/calls/keys.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -62,6 +63,10 @@ for (const [id, token] of [['false', 'false'], ['true', 'false'], ['true', 'true
     const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables))"], { env: { ...process.env, ELT_CALLS_TURN_ID: id, ELT_CALLS_TURN_TOKEN: token }, encoding: 'utf8' }));
     assert.deepEqual(out.map((x) => x.key), id === 'true' && token === 'true' ? ['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_TOKEN'] : []);
   });
+test('class calls stay shut until they are proven, whatever keys there are', () => {
+  const all = Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, 'true'])), k = callKeys(all);
+  assert.equal(k.connected, true); assert.equal(k.classes, CLASS_CALLS_PROVEN); assert.equal(callKeys({}).classes, false);
+});
 test('nothing in the browser names the keys’ values or Cloudflare’s key address', () => {
   for (const f of ['src/lib/ownCall.ts', 'src/lib/callTools.ts', 'src/lib/studio.ts']) assert.doesNotMatch(readFileSync(f, 'utf8'), /rtc\.live\.cloudflare|Bearer/);
 });
