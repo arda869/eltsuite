@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type Unsubscribe } from 'firebase/firestore';
-import { db } from './firebase';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app, db } from './firebase';
 
 // Recording together: a session the host starts and colleagues join from a link. Everyone hears
 // everyone (WebRTC, peer to peer), but each records only their own microphone, at full quality,
@@ -66,17 +67,48 @@ export function joinSession(id: string, me: { uid: string; name: string }, mic: 
 
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
+// Colleagues whose network blocks a direct connection go through the relay, where a super admin turned it on
+// (Super Admin → Apps). Without it, or when it can't be asked, it is as it was: direct or not at all.
+const askServer = <T>(data: object) => httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'ownCall')(data).then((x) => x.data);
+const relay = async (id: string): Promise<{ ice: RTCIceServer[]; pass?: string }> => {
+  try {
+    const d = await Promise.race([askServer<{ ice: RTCIceServer[] | null; pass?: string }>({ do: 'studio', studio: id }), new Promise<never>((_, no) => setTimeout(() => no(Error('slow')), 6000))]);
+    return d.ice ? { ice: [...ICE, ...d.ice], pass: d.pass } : { ice: ICE };
+  } catch {
+    return { ice: ICE };
+  }
+};
+
 // One connection to each other person; the one whose id sorts first makes the offer.
+// A connection that drops looks for a new way through by itself: offer number `n` goes up, and its answer has the same.
 // The call carries each person's microphone, and their camera when it is on.
 export function connectAudio(id: string, me: string, others: () => string[], mic: MediaStream, onRemote: (uid: string, s: MediaStream | null) => void) {
   const pcs = new Map<string, { pc: RTCPeerConnection; unsub: Unsubscribe[] }>();
   const videoSenders = new Map<string, RTCRtpSender>();
+  let ice: RTCIceServer[] = ICE, pass: string | undefined, ready = false, over = false, through = 0;
+  const measured = new WeakMap<RTCPeerConnection, number>();
+  // What came through the relay, for the month's total. A direct connection isn't counted.
+  const count = async () => {
+    if (!pass) return;
+    const was = through;
+    for (const { pc } of [...pcs.values()]) {
+      const all = [...((await pc.getStats().catch(() => null))?.values() ?? [])] as Record<string, unknown>[];
+      const pair = all.find((x) => x.type === 'candidate-pair' && x.nominated && x.state === 'succeeded');
+      if (all.find((x) => x.id === pair?.localCandidateId)?.candidateType !== 'relay') continue;
+      const got = Number(pair?.bytesReceived) || 0;
+      through += Math.max(0, got - (measured.get(pc) ?? 0));
+      measured.set(pc, got);
+    }
+    if (through > was) void askServer({ do: 'used', pass, bytes: through }).catch(() => {});
+  };
+  const counting = window.setInterval(() => void count(), 30_000);
   let cam: MediaStreamTrack | null = null;
   const pair = (a: string, b: string) => (a < b ? `${a}_${b}` : `${b}_${a}`);
   const open = (other: string) => {
     if (pcs.has(other)) return;
-    const pc = new RTCPeerConnection({ iceServers: ICE });
-    const unsub: Unsubscribe[] = [];
+    const pc = new RTCPeerConnection({ iceServers: ice });
+    let n = 0, trying = 0;
+    const unsub: Unsubscribe[] = [], offerer = me < other, sig = doc(sessions, id, 'signal', pair(me, other));
     pcs.set(other, { pc, unsub });
     mic.getTracks().forEach((t) => pc.addTrack(t, mic));
     // A video line from the start, so the camera can go on and off without starting again. The
@@ -85,18 +117,36 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
     if (me < other) useVideo(pc.addTransceiver('video', { direction: 'sendrecv', streams: [mic] }));
     const incoming = new MediaStream();
     pc.ontrack = (e) => { incoming.addTrack(e.track); onRemote(other, new MediaStream(incoming.getTracks())); };
-    pc.onconnectionstatechange = () => (pc.connectionState === 'failed' || pc.connectionState === 'closed') && onRemote(other, null);
-    const sig = doc(sessions, id, 'signal', pair(me, other));
+    const again = async () => {
+      if (pc.signalingState === 'closed' || pc.connectionState === 'connected') return;
+      try {
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        await setDoc(sig, { offer: { type: offer.type, sdp: offer.sdp }, answer: null, n: ++n });
+      } catch { /* tried again below */ }
+      trying = window.setTimeout(() => void again(), 12_000);
+    };
+    unsub.push(() => window.clearTimeout(trying));
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'failed' || s === 'closed') onRemote(other, null);
+      if (s === 'connected') { window.clearTimeout(trying); trying = 0; if (incoming.getTracks().length) onRemote(other, new MediaStream(incoming.getTracks())); }
+      if (offerer && !trying && (s === 'failed' || s === 'disconnected')) trying = window.setTimeout(() => void again(), s === 'failed' ? 0 : 4000);
+    };
     pc.onicecandidate = (e) => e.candidate && void addDoc(collection(sig, 'ice_' + me), e.candidate.toJSON()).catch(() => {});
-    unsub.push(onSnapshot(collection(sig, 'ice_' + other), (s) => s.docChanges().forEach((c) => c.type === 'added' && void pc.addIceCandidate(c.doc.data() as RTCIceCandidateInit).catch(() => {}))));
-    const offerer = me < other;
+    // A way through can arrive before the offer or answer it belongs to, so each is tried again after one is set.
+    const ways: RTCIceCandidateInit[] = [];
+    const add = (w: RTCIceCandidateInit) => pc.remoteDescription && void pc.addIceCandidate(w).catch(() => {});
+    const setTheirs = async (d: RTCSessionDescriptionInit) => { await pc.setRemoteDescription(d); ways.forEach(add); };
+    unsub.push(onSnapshot(collection(sig, 'ice_' + other), (s) => s.docChanges().forEach((c) => { if (c.type === 'added') { const w = c.doc.data() as RTCIceCandidateInit; ways.push(w); add(w); } })));
     unsub.push(
       onSnapshot(sig, async (s) => {
-        const d = s.data() as { offer?: RTCSessionDescriptionInit; answer?: RTCSessionDescriptionInit } | undefined;
+        const d = s.data() as { offer?: RTCSessionDescriptionInit; answer?: RTCSessionDescriptionInit; n?: number } | undefined;
         try {
-          if (offerer && d?.answer && !pc.currentRemoteDescription) await pc.setRemoteDescription(d.answer);
-          if (!offerer && d?.offer && !pc.currentRemoteDescription) {
-            await pc.setRemoteDescription(d.offer);
+          if (offerer && d?.answer && (d.n ?? 0) === n && pc.signalingState === 'have-local-offer') await setTheirs(d.answer);
+          if (!offerer && d?.offer && (!pc.currentRemoteDescription || (d.n ?? 0) > n)) {
+            n = d.n ?? 0;
+            await setTheirs(d.offer);
             const vt = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
             if (vt) useVideo(vt);
             const ans = await pc.createAnswer();
@@ -115,7 +165,7 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
         await Promise.all((old?.docs ?? []).map((d) => deleteDoc(d.ref).catch(() => {})));
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        await setDoc(sig, { offer: { type: offer.type, sdp: offer.sdp }, answer: null });
+        await setDoc(sig, { offer: { type: offer.type, sdp: offer.sdp }, answer: null, n });
       })();
   };
   const close = (other: string) => {
@@ -128,16 +178,17 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
     onRemote(other, null);
   };
   const sync = () => {
+    if (!ready || over) return;
     const want = new Set(others());
     want.forEach(open);
     [...pcs.keys()].filter((k) => !want.has(k)).forEach(close);
   };
-  sync();
+  void relay(id).then((x) => { ice = x.ice; pass = x.pass; ready = true; sync(); });
   const setVideo = (track: MediaStreamTrack | null) => {
     cam = track;
     videoSenders.forEach((sender) => void sender.replaceTrack(track).catch(() => {}));
   };
-  return { sync, setVideo, stop: () => [...pcs.keys()].forEach(close) };
+  return { sync, setVideo, stop: () => { over = true; window.clearInterval(counting); [...pcs.keys()].forEach(close); } };
 }
 
 // ------------------------------------------------------------------ takes
