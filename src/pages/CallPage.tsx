@@ -3,10 +3,11 @@ import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
+import { callLinkUrl, openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
 import { callMe, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
-import { UiIcon } from '../components/UiIcon';
+import { ShareOut } from '../components/ShareOut';
+import { PreviewPicture, usePreview } from '../components/JoinPreview';
 import { Mark, SuiteMark } from '../components/Wordmark';
 
 // A call on a page of its own: eltsuite.com/call/<code> for anyone with the link (people without
@@ -82,6 +83,7 @@ export function CallPage() {
     );
   return shell(
     <Lobby
+      code={code}
       link={link}
       name={user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || user.email?.split('@')[0] || '' : ''}
       signedIn={!!user}
@@ -114,7 +116,7 @@ function Waiting({ code, title, by, onReady }: { code: string; title: string; by
 }
 
 // Before joining: your camera and microphone, and your name.
-function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
+function Lobby({ code, link, name: known, signedIn, onJoin }: { code: string; link: CallLink; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
   const [name, setName] = useState(() => {
     try {
       return known || localStorage.getItem('ll.guestName') || '';
@@ -122,59 +124,18 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
       return known;
     }
   });
-  const [mic, setMic] = useState(true);
-  const [cam, setCam] = useState(link.kind === 'video');
-  const [err, setErr] = useState('');
-  const video = useRef<HTMLVideoElement>(null);
-  const stream = useRef<MediaStream | null>(null);
-  useEffect(() => {
-    let dead = false;
-    if (!cam) return;
-    void navigator.mediaDevices
-      ?.getUserMedia({ video: true, audio: false })
-      .then((s) => {
-        if (dead) return s.getTracks().forEach((t) => t.stop());
-        stream.current = s;
-        if (video.current) video.current.srcObject = s;
-        setErr('');
-      })
-      .catch(() => (setErr('Your camera is blocked or in use. You can still join and turn it on later.'), setCam(false)));
-    return () => {
-      dead = true;
-      stream.current?.getTracks().forEach((t) => t.stop());
-      stream.current = null;
-    };
-  }, [cam]);
+  const p = usePreview({ url: link.url, title: link.title, kind: link.kind, code });
   const join = () => {
-    stream.current?.getTracks().forEach((t) => t.stop());
     try {
       if (!signedIn) localStorage.setItem('ll.guestName', name.trim());
     } catch {
       /* fine */
     }
-    onJoin(name.trim(), mic, cam);
+    onJoin(name.trim(), p.mic, p.cam);
   };
   return (
     <div className={'kp-lobby' + (link.kind === 'video' ? '' : ' is-sound')}>
-      <div className={'kp-preview' + (cam ? '' : ' off')}>
-        {cam ? <video ref={video} autoPlay playsInline muted /> : <span className="kp-initial">{name.trim() ? name.trim().slice(0, 1).toUpperCase() : <UiIcon name="person" size={48} />}</span>}
-        <span className="kp-toggles">
-          <button type="button" className={'ks-b' + (mic ? '' : ' off')} onClick={() => setMic(!mic)} aria-pressed={!mic} aria-label={mic ? 'Join with the microphone off' : 'Join with the microphone on'}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-              <rect x="9" y="3.5" width="6" height="11" rx="3" />
-              <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
-              {!mic && <path d="M4 4l16 16" />}
-            </svg>
-          </button>
-          {link.kind === 'video' && <button type="button" className={'ks-b' + (cam ? '' : ' off')} onClick={() => setCam(!cam)} aria-pressed={!cam} aria-label={cam ? 'Join with the camera off' : 'Join with the camera on'}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3.5" y="6.5" width="12.5" height="11" rx="2.2" />
-              <path d="M16 10.5l4.5-3v9l-4.5-3" />
-              {!cam && <path d="M4 4l16 16" />}
-            </svg>
-          </button>}
-        </span>
-      </div>
+      <PreviewPicture p={p} name={name} />
       <form className="kp-join" onSubmit={(e) => (e.preventDefault(), name.trim() && join())}>
         <span className="kp-k">{link.kind === 'video' ? 'Video call' : 'Audio call'}</span>
         <h1>{link.title}</h1>
@@ -189,10 +150,10 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="The name others will see" autoComplete="name" />
           </label>
         )}
-        {err && <p className="hint">{err}</p>}
         <button type="submit" className="btn primary kp-go" disabled={!name.trim()}>
           Join the call
         </button>
+        <ShareOut link={callLinkUrl(code)} title={link.title} />
         <p className="kp-rec">This call keeps a record of who was there.</p>
       </form>
     </div>

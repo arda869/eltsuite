@@ -117,7 +117,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
           <div className="hb-act-buttons">
             <button type="button" className="hb-btn primary wide" onClick={() => setDialog('copy')}><UiIcon name="plus" size={16} />Add to a class</button>
             <div className="hb-act-row">
-              <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>
+              {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>}
               <button type="button" className="hb-btn" onClick={() => setDialog('print')}><UiIcon name="download" size={16} />Download PDF</button>
             </div>
             <div className="hb-act-row">
@@ -128,7 +128,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
               <button type="button" className="hb-btn wide" onClick={() => void copyLink(hubLink(activity.id))}><UiIcon name="link" size={16} />Copy link</button>
               <ShareOut link={hubLink(activity.id)} title={activity.title} className="hb-btn wide" />
             </>}
-            <p className="hb-pv-note">Teach live makes a copy in your files, so you can teach it again or change it.{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>
+            {(!phone || taughtBefore) && <p className="hb-pv-note">{!phone && 'Teach live makes a copy in your files, so you can teach it again or change it.'}{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>}
             {live.error?.id === activity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
           </div>
           {(previous || next) && <nav className="hb-act-nav" aria-label="In this collection">

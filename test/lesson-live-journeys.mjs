@@ -35,6 +35,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     await p.locator('.task-list .task-row').first().waitFor();
     await p.locator('.mode-btn').click();
     const live = p.getByRole('menuitemradio', { name: /Teaching/ }); if (await live.count()) await live.click();
+    await p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click();
     await p.locator('.live-panel').waitFor();
     need(!(await p.locator('.cv').count()), 'There is a class video before there is a call');
     await p.getByRole('button', { name: 'Start video', exact: true }).click();
@@ -63,9 +64,9 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     await fold.click(); need(await fold.getAttribute('aria-expanded') === 'false', 'The header doesn’t say it is folded');
     need(/\d+ here|is speaking/.test(await fold.innerText()), 'The folded header doesn’t say who is here');
     await steady('Folded', { folded: true });
-    const mic = p.locator('.cv-head').getByRole('button', { name: /your microphone/ }), was = await mic.getAttribute('aria-pressed');
+    const mic = p.locator('.cv-head').getByRole('button', { name: /your microphone/ }), was = await mic.getAttribute('aria-label');
     need((await mic.boundingBox()).height >= 30, 'The microphone button is too small'); await mic.click();
-    await p.waitForFunction((was) => document.querySelector('.cv-head .rm-ctl button').getAttribute('aria-pressed') !== was, was);
+    await p.waitForFunction((was) => document.querySelector('.cv-head .rm-ctl button').getAttribute('aria-label') !== was, was);
     for (const t of ['Groups', 'Task', 'Tools']) { await pane.getByRole('tab', { name: t, exact: true }).click(); await steady(t + ', folded', { folded: true }); }
     await axe(p, 'Class video: folded', out);
     // Editing during the lesson: the settings' tabs come in under the same pictures.

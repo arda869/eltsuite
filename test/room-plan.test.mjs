@@ -94,6 +94,57 @@ test('someone whose partner lost the connection is offered another group', () =>
   assert.deepEqual(r.leftAlone(g, people(), 2), []);
 });
 
+test('two learners alone are put together, on a sheet each, before the groups start and while they work', () => {
+  const plan = r.planFrom(set, 2, names).groups, g = r.moveTo(r.moveTo(plan, 'Tom', null), 'Omar', 'g1'); // Ana alone, Yuki alone
+  const where = (id, x = g) => r.groupOf(x, id).id, sheet = (id, x) => r.groupOf(x, id).seats.find((s) => s.id === id).sheet;
+  const p = people({ Tom: { here: false } });
+  const [c, ...rest] = r.checkPlan(g, p, 2).filter((x) => ['apart', 'alone'].includes(x.kind));
+  assert.equal(c.kind, 'apart');
+  assert.deepEqual([...c.ids].sort(), ['Ana', 'Yuki']);
+  assert.deepEqual(rest, [], 'one line for the two of them');
+  const done = r.putTogether(g, c, 2);
+  assert.equal(where('Ana', done), where('Yuki', done));
+  assert.deepEqual([sheet('Ana', done), sheet('Yuki', done)].sort(), [0, 1], 'sheets A and B');
+  assert.deepEqual(r.checkPlan(done, p, 2).filter((x) => ['apart', 'alone'].includes(x.kind)), [], 'worked out again after one press');
+  const same = r.setSheet(r.setSheet(g, 'Ana', 1), 'Yuki', 1), [t] = r.apart(same, p, 2);
+  const two = r.putTogether(same, t, 2);
+  assert.deepEqual([sheet('Ana', two), sheet('Yuki', two)].sort(), [0, 1], 'both had B: one takes A');
+  // While they work: the same, and nobody is told to go to another group as well.
+  assert.deepEqual(r.leftAlone(g, p, 2), []);
+  assert.deepEqual(r.apart(g, p, 2)[0].ids, c.ids);
+  // Left as they are: neither is offered again, and one still alone is offered a group.
+  assert.deepEqual(r.apart(g, p, 2, ['Ana', 'Yuki']), []);
+  assert.deepEqual(r.leftAlone(g, p, 2, ['Ana']).map((x) => x.id), ['Yuki']);
+});
+
+test('someone here without a group yet is put with someone alone, or in a new group with another', () => {
+  const g = r.moveTo(r.moveTo(r.planFrom(set, 2, names).groups, 'Tom', null), 'Omar', null), p = people({ Tom: { here: false }, Yuki: { here: false } });
+  const [c] = r.checkPlan(g, p, 2).filter((x) => x.kind === 'apart');
+  assert.deepEqual(c.ids, ['Ana', 'Omar']);
+  const done = r.putTogether(g, c, 2);
+  assert.deepEqual(r.groupOf(done, 'Ana').seats, [{ id: 'Ana', sheet: 0 }, { id: 'Omar', sheet: 1 }]);
+  const two = r.moveTo(r.moveTo(r.planFrom(set, 2, names).groups, 'Tom', null), 'Ana', null), [x] = r.checkPlan(two, people(), 2);
+  const made = r.putTogether(two, x, 2);
+  assert.equal(made.length, two.length + 1);
+  assert.deepEqual(r.checkPlan(made, people(), 2), []);
+});
+
+test('one place is offered once: three alone are a pair and one move, and late learners each get their own place', () => {
+  const g = ['Ana', 'Yuki', 'Tom'].reduce((x, id) => r.moveTo(x, id, 'new'), r.planFrom(set, 2, names).groups).filter((x) => x.seats.some((s) => ['Ana', 'Yuki', 'Tom'].includes(s.id)) || x.seats.length > 1);
+  const singles = g.filter((x) => x.seats.length === 1).length;
+  const pairs = r.apart(g, people(), 2), moves = r.leftAlone(g, people(), 2);
+  assert.equal(pairs.flatMap((x) => x.ids).length + moves.length, singles);
+  assert.ok(moves.length <= 1);
+  const only = ['Mia', 'Leo', 'Sara'], alone = only.map((id, i) => ({ id: 'g' + i, seats: [{ id, sheet: 0 }] }));
+  const p3 = Object.fromEntries(only.map((n) => [n, { id: n, name: n, here: true, voice: 'ok' }]));
+  assert.deepEqual(r.apart(alone, p3, 2).map((x) => x.ids), [only], 'no other group: all three together');
+  const late = { ...p3, Ken: { id: 'Ken', name: 'Ken', here: true, voice: 'ok' }, Ana: { id: 'Ana', name: 'Ana', here: true, voice: 'ok' } };
+  const two = [{ id: 'a', seats: [{ id: 'Mia', sheet: 0 }] }, { id: 'b', seats: [{ id: 'Leo', sheet: 0 }] }];
+  const to = r.arrivals(two, { ...late, Sara: { ...late.Sara, here: false } }, 2);
+  assert.deepEqual(to.map((x) => x.id).sort(), ['Ana', 'Ken']);
+  assert.deepEqual(to.map((x) => x.to).sort(), ['a', 'b'], 'not both to the same place');
+});
+
 test('three learners in the class: one group, and nobody is offered a group that is not there', () => {
   const trio = ['Mia', 'Leo', 'Sara'];
   const g = r.mixPlan(trio, 2).groups;

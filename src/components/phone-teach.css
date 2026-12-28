@@ -109,3 +109,8 @@ html:root[data-phone-teach] .suite-topbar > .cp-way { margin-right: 8px; }
 html[data-phone-teach] .compact-panels > .live-panel .lgrid :is(.lg-row:not(.is-visited) .lg-name, .lg-head > *) { background: var(--paper); }
 /* The interaction and End, side by side when nobody waits. */
 html:root[data-phone-teach] .topbar.suite-topbar > .right { margin-left: 0; }
+/* View as a learner, open in the same sheet: the class's names, two in a row. */
+.pt-more-list > .va-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; padding: 0 0 8px; }
+.pt-more-list > .va-list button { min-height: 44px; padding: 6px 4px 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 500 15px/1.35 var(--sans); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pt-more-list > .va-list button:disabled { opacity: .45; }
+.pt-more-list > .va-list .hint { grid-column: 1 / -1; padding: 6px 12px; }

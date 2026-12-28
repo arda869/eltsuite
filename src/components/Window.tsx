@@ -122,7 +122,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     if (e.key === 'Escape') {
       if (e.defaultPrevented || e.nativeEvent.isComposing) return;
       // An open menu or picker inside the window closes first (they listen for Escape themselves).
-      if (box.current?.querySelector('.menu, .hl-pop, .def-pop, .gap-pop')) return;
+      if (box.current?.querySelector('.menu, .ks-menu, .hl-pop, .def-pop, .gap-pop')) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();
