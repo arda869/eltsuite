@@ -32,7 +32,8 @@ try {
   await thumbs(4);
   const tab = (q) => ({
     undo: q.getByRole('button', { name: /^Undo \(/ }), redo: q.getByRole('button', { name: /^Redo \(/ }),
-    more: async (n, item) => { await q.getByRole('button', { name: `Page ${n}: more` }).click({ force: true }); await q.getByRole('menuitem', { name: item, exact: true }).click(); },
+    // The list of pages is brought to the page first: a menu closes when what is under it scrolls.
+    more: async (n, item) => { const b = q.getByRole('button', { name: `Page ${n}: more` }); await b.scrollIntoViewIfNeeded(); await q.waitForTimeout(300); await b.click({ force: true }); await q.getByRole('menuitem', { name: item, exact: true }).click(); },
   });
   const { undo, redo, more } = tab(p);
   // What the saved file holds, page by page: its number ("-" for a blank page) and "L" when on its side.
