@@ -35,7 +35,7 @@ function CollabView({ node, deleteNode, editor, selected }: NodeViewProps) {
   if (a.kind === 'slides')
     return (
       <NodeViewWrapper className={'block-node co-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>Slides are no longer part of ELT Suite, so learners don’t see this.<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete it</button></p>
+        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>ELT Suite no longer has slides, so learners don’t see these.<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete the slides</button></p>
       </NodeViewWrapper>
     );
   return (
@@ -84,11 +84,11 @@ function CollabSettings({ attrs, update, pos }: { attrs: Record<string, unknown>
         <PCheck on={modes.includes('edit')} set={(v) => can(v, ['edit'])}>Write in it</PCheck>
         <PCheck on={modes.includes('suggest')} set={(v) => can(v, ['suggest', 'comment'])}>Suggest changes and comment</PCheck>
         <PCheck on={!!a.download} tip="As Word or PDF" set={(v) => update({ download: v })}>Download it</PCheck>
-        <PSelect label="It opens" value={a.display} options={[['inline', 'In the task'], ['expand', 'In the task, and can be made bigger'], ['full', 'Over the whole screen']]} set={(v) => update({ display: v })} />
+        <PSelect label="It opens" value={a.display} options={[['inline', 'In the task'], ['expand', 'In the task, with a full-screen button'], ['full', 'Over the whole screen']]} set={(v) => update({ display: v })} />
       </div></section>
-      <PFold title="Words to start from" now={a.start ? 'Added' : 'An empty page'}>
+      <PFold title="Starting text" now={a.start ? 'Added' : 'An empty page'}>
         <NoteEditor value={a.start} onChange={(v) => update({ start: v })} placeholder="A heading, questions to answer, a text to improve…" />
-        <PHint>{whole ? 'They are there when the document is first opened.' : a.scope === 'group' ? 'Each group’s document begins with them.' : 'Each learner’s document begins with them.'}</PHint>
+        <PHint>{whole ? 'Learners see your words when they first open the document.' : a.scope === 'group' ? 'Each group’s document begins with them.' : 'Each learner’s document begins with them.'}</PHint>
       </PFold>
       <PFold title="Use another document" now={a.fileDoc ? 'From My Files' : undefined}>
         <button type="button" className="btn small-btn el-wide" disabled={!classId} onClick={() => (choosing ? setChoosing(null) : void earlier())}>One this class wrote before</button>
@@ -135,7 +135,7 @@ export const CollabBlock = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-collab]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-collab': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document', { ownPanel: true, inPlaceAct: 'open', empty: (n) => (n.attrs.kind === 'slides' ? 'Slides are no longer part of ELT Suite, so learners don’t see this. You can delete it.' : '') })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document', { ownPanel: true, inPlaceAct: 'open', empty: (n) => (n.attrs.kind === 'slides' ? 'ELT Suite no longer has slides, so learners don’t see these. You can delete the slides.' : '') })),
 });
 
 export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: newId(), kind: 'doc', title: '', scope: 'group', groupSet: '', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true, start: null, textSize: NEW_DOC_PT } });
@@ -163,7 +163,7 @@ function FromFiles({ uid, onPick, onCancel }: { uid: string; onPick: (d: SharedD
       ) : (
         <div className="co-warn" role="alertdialog" aria-label="Give the class access">
           <b>Everyone in this class will be able to open “{d.title}”.</b>
-          <span className="hint">The colleagues and learners you shared it with keep their access. What should learners in this class be able to do?</span>
+          <span className="hint">The colleagues and learners you shared it with can still open it. What can learners in this class do?</span>
           <span className="dp-roles" role="radiogroup" aria-label="What learners can do">
             {ROLES.map((r) => (
               <button key={r.k} type="button" role="radio" aria-checked={role === r.k} className={role === r.k ? 'on' : ''} onClick={() => setRole(r.k)}>

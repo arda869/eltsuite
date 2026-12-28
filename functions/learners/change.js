@@ -25,7 +25,7 @@ async function teacherOf(db, auth, classId, learnerId) {
   if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw say('permission-denied', 'This account is suspended.');
 }
 function checkClass(snap, uid) {
-  if (!snap.exists) throw say('not-found', 'This class no longer exists.');
+  if (!snap.exists) throw say('not-found', 'We couldn’t find this class. It may have been deleted.');
   const c = snap.data();
   if (!teaches(c, uid)) throw say('permission-denied', 'Only a class’s own teachers can change its learners.');
   if (isLesson(c) || c.status === 'deleted') throw stopped(`${c.name || 'This class'} is closed, so its learners can’t be changed.`);

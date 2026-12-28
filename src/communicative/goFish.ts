@@ -62,8 +62,8 @@ const filled = (i: ActivityItem) => !!i.title.trim();
 export function validateFish(c: ActivityConfig): ActivityIssue[] {
   const out: ActivityIssue[] = [], sets = fishSets(c.items);
   const bad = (id: string, message: string, part = '') => out.push({ field: `items.${c.items.findIndex(i => i.id === id)}${part}`, message });
-  if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: 'Go fish needs at least four families of four cards.' });
-  if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: 'Go fish takes eight families at most.' });
+  if (sets.length < FISH_SETS.min) out.push({ field: 'items', message: 'You need at least four families of four cards for Go fish.' });
+  if (sets.length > FISH_SETS.max) out.push({ field: 'items', message: 'You can have up to eight families in Go fish.' });
   for (const set of sets) {
     if (!set.key) { bad(set.cards[0].id, 'Give every family a name. Only you see it.'); continue; }
     if (set.cards.length !== FISH_SETS.cards) bad(set.cards[0].id, `“${set.name}” has ${set.cards.length} ${set.cards.length === 1 ? 'card' : 'cards'}. Every family needs four.`);
@@ -72,7 +72,7 @@ export function validateFish(c: ActivityConfig): ActivityIssue[] {
   }
   // Two cards with one word would be the same question.
   const seen = new Map<string, string>();
-  for (const i of c.items) { const word = norm(nounOf(i.title)); if (!word) continue; if (seen.has(word)) bad(i.id, `“${nounOf(i.title)}” is there twice. Use each word once.`); seen.set(word, i.id); }
+  for (const i of c.items) { const word = norm(nounOf(i.title)); if (!word) continue; if (seen.has(word)) bad(i.id, `“${nounOf(i.title)}” is in the set twice. Use each word once.`); seen.set(word, i.id); }
   return out;
 }
 
@@ -281,12 +281,12 @@ export function fishTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       break;
     case 'fishDeal':
       if (!actor.teacher && f.step !== 'won' && f.step !== 'look') throw new Error('Finish this round first.');
-      if (!actor.teacher && f.step === 'won' && !seatOf(f, actor.id)) throw new Error('You get cards at the next deal.');
+      if (!actor.teacher && f.step === 'won' && !seatOf(f, actor.id)) throw new Error('You’ll get cards in the next deal.');
       dealFish(c, s, now, random); return true;
     case 'fishOut':
       if (!actor.teacher) throw new Error('Your teacher controls this step.');
       if (!s.people.some(p => p.id === act.id)) throw new Error('Choose a learner in this game.');
-      if (act.out && s.people.filter(p => !f.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error('Somebody has to play.');
+      if (act.out && s.people.filter(p => !f.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error('Someone has to play, so keep at least one player.');
       f.out = act.out ? [...new Set([...f.out, act.id])] : f.out.filter(id => id !== act.id);
       if (f.step === 'look') break;
       dealFish(c, s, now, random); return true;

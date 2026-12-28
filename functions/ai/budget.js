@@ -71,7 +71,7 @@ export function modelOutputLimit(model) {
 export function reserveBudget(balance, calls, isAdmin = false) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
   const reserved = calls * RESERVATION_PER_CALL;
-  if (!isAdmin && balance + reserved > MONTHLY_LIMIT_MICRO_USD) throw Error('The US$20 monthly AI allowance has been reached. Saved plans remain available.');
+  if (!isAdmin && balance + reserved > MONTHLY_LIMIT_MICRO_USD) throw Error('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.');
   return { balance: balance + reserved, reserved };
 }
 export function usageCost(usage) {

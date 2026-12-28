@@ -19,7 +19,7 @@ export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSec
   const p=await releaseRef.get();return {features:AI_FEATURES,states:p.get('states')??{},version:p.get('version')??0};
  }
  if(typeof uid!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Choose a user.');
- let account;try{account=await getAuth().getUser(uid);}catch{throw new HttpsError('not-found','This account no longer exists.');}
+ let account;try{account=await getAuth().getUser(uid);}catch{throw new HttpsError('not-found','We couldn’t find this account. It may have been deleted.');}
  const isAdmin=await isGenerationAdmin(db,{uid,token:{email:account.email,email_verified:account.emailVerified}});
  const ref=db.doc('aiAllowances/'+uid),day=new Date().toISOString().slice(0,10);
  if(action==='save'){

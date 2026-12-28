@@ -60,7 +60,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
     <div className="hq-page">
       <PageHead
         title="Classes"
-        lede={org.policy?.createClasses === false ? `Your teachers don’t make their own classes. You make them here, for them.` : `Your teachers make their own classes. You can also make one for a teacher here.`}
+        lede={org.policy?.createClasses === false ? `Your teachers don’t make their own classes, so make them here.` : `Your teachers make their own classes. You can also make one for a teacher here.`}
         actions={
           <>
             <button type="button" className="btn" disabled={!classes.length} onClick={() => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes')}>
@@ -83,7 +83,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
       {d.loading ? (
         <p className="hint">Opening the classes…</p>
       ) : !classes.length ? (
-        <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make the first class for one of your teachers.' : 'Classes your teachers make show here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>Make a class</button>} />
+        <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make a class for one of your teachers.' : 'Your teachers’ classes will be here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>Make a class</button>} />
       ) : !shown.length ? (
         <Empty title="No class here" text="No class matches. Try another filter or search." action={<button type="button" className="btn" onClick={() => (setQ(''), setWho(''), setLevel(''), go({ tab: 'classes', replace: true }))}>Show active classes</button>} />
       ) : (
@@ -192,7 +192,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       onMade(`${name.trim()} is ready for ${[who, ...cos].map((u) => org.teachers[u]?.name || 'a teacher').join(' and ')}.`, String(id ?? ''));
     } catch (e) {
       console.error(e);
-      setErr(e instanceof LimitError ? e.message : 'We couldn’t make the class just now. Check your connection and try again.');
+      setErr(e instanceof LimitError ? e.message : 'We couldn’t make the class. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -200,7 +200,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
   return (
     <Sheet title="Make a class" onClose={onClose} wide steady>
       {training && (
-        <span className="seg hq-seg" role="radiogroup" aria-label="What kind of class">
+        <span className="seg hq-seg" role="radiogroup" aria-label="Type of class">
           {(
             [
               ['language', 'A language class'],
@@ -248,7 +248,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       </div>
       {kind === 'training' && !teachers.length && <p className="hint">Make a teacher a teacher trainer in Teachers first.</p>}
       {err && <p className="error">{err}</p>}
-      <WinActions note="The class starts with your rules for learners’ emails and names.">
+      <WinActions note="The class starts with your settings for learners’ emails and names.">
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
@@ -293,7 +293,7 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
           </button>
         }
         title={c.name}
-        lede="You can add learners, give new PINs and print their sign-in cards. Lessons and answers stay with the teacher."
+        lede="You can add learners, give new PINs and print their sign-in cards. You can’t see lessons or answers unless the teacher shares them."
       />
       <dl className="hq-facts">
         {facts.map(([k, v]) => (

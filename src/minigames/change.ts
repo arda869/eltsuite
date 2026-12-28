@@ -141,10 +141,10 @@ const NEEDS: Record<World, string> = { words: 'words', sentences: 'sentences', s
 /** What to tell the teacher about a change that put something aside, or ''. */
 export function changeSays(was: MiniGame, now: MiniGame): string {
   const had = was.items.filter(filled), here = now.items.filter(filled), name = miniName(now.game); if (!had.length) return '';
-  if (!here.length) return `${name} needs ${NEEDS[worldOf(now.game)]}. What you typed for ${miniName(was.game)} is kept for when you change back.`;
+  if (!here.length) return `${name} needs ${NEEDS[worldOf(now.game)]}. What you typed for ${miniName(was.game)} is saved in case you change back.`;
   const [word, second] = miniLabels(now.game).map((x) => x.toLowerCase()), { optional, one } = MINI_GAMES.find((x) => x.k === now.game)!;
-  if (!optional && !one && here.every((i) => !i.c.trim() && !i.cp?.some(Boolean)) && had.some((i) => i.c.trim())) return `${name} needs ${/s$/.test(second) ? '' : 'a '}${second} for each ${word}. What you typed for ${miniName(was.game)} is kept for when you change back.`;
-  if (worldOf(was.game) !== worldOf(now.game) && here.length < had.length) return `Some lines don’t fit ${name}. They are kept for when you change back.`;
+  if (!optional && !one && here.every((i) => !i.c.trim() && !i.cp?.some(Boolean)) && had.some((i) => i.c.trim())) return `${name} needs ${/s$/.test(second) ? '' : 'a '}${second} for each ${word}. What you typed for ${miniName(was.game)} is saved in case you change back.`;
+  if (worldOf(was.game) !== worldOf(now.game) && here.length < had.length) return `Some lines don’t work in ${name}. They’re kept in case you change back.`;
   return '';
 }
 

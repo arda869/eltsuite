@@ -24,8 +24,8 @@ export function ShowAnswers({ shown, total, some, onShow, onHide }: { shown: num
       <button type="button" className="btn sa-more" aria-label="More ways to show the answers" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Chevron open={open} /></button>
       {open && (
         <span ref={menu} className="menu" role="menu">
-          {total > 1 && <button type="button" role="menuitem" onClick={go(() => { setSingle(true); showNext(); })}>One at a time<span className="hint">{shown > 0 && !all ? `${shown} of ${total} shown` : 'Starts with the first one'}</span></button>}
-          {!all && (some || single) && <button type="button" role="menuitem" onClick={go(() => { setSingle(false); onShow(-1); })}>All of them</button>}
+          {total > 1 && <button type="button" role="menuitem" onClick={go(() => { setSingle(true); showNext(); })}>One at a time<span className="hint">{shown > 0 && !all ? `${shown} of ${total} shown` : 'Start with the first answer'}</span></button>}
+          {!all && (some || single) && <button type="button" role="menuitem" onClick={go(() => { setSingle(false); onShow(-1); })}>Show all answers</button>}
           {next && some && <button type="button" role="menuitem" onClick={go(() => { setSingle(false); onHide(); })}>Hide the answers</button>}
         </span>
       )}

@@ -4,6 +4,7 @@ import { doubleTap, pinch } from '../../lib/touch';
 import { TWO_FINGERS } from '../PdfNodes';
 import { Ic } from './ui';
 import type { useZoom } from './useZoom';
+import { within } from '../../lib/buzz';
 import './phone-pdf.css';
 
 // A PDF on a phone: it opens to be read. Two fingers make the pages larger (and only the pages), two taps go close and
@@ -33,7 +34,7 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Retu
         move: (s) => {
           const b = block();
           if (!b) return;
-          const fit = stage.clientWidth - 24, full = now.current.zoom.width, next = Math.max(fit / full, Math.min((fit * MAX) / full, by * s.scale)), k = next / by, r = b.getBoundingClientRect();
+          const fit = stage.clientWidth - 24, full = now.current.zoom.width, next = within(by, by * s.scale, fit / full, (fit * MAX) / full), k = next / by, r = b.getBoundingClientRect();
           // The point between the fingers stays under them.
           went = { x: went.x + (s.x - r.left) * (1 - k) + s.dx, y: went.y + (s.y - r.top) * (1 - k) + s.dy };
           by = next; at = { x: s.x, y: s.y };
@@ -62,7 +63,7 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Retu
 export function PageChip({ cur, count, go, find, pages }: { cur: number; count: number; go: (i: number) => void; find: () => void; pages: () => void }) {
   if (!count) return null;
   const items: MenuItem[] = [
-    { label: 'Next page', icon: 'moveDown', disabled: cur >= count - 1, onClick: () => go(cur + 1) }, { label: 'Page before', icon: 'moveUp', disabled: cur <= 0, onClick: () => go(cur - 1) },
+    { label: 'Next page', icon: 'moveDown', disabled: cur >= count - 1, onClick: () => go(cur + 1) }, { label: 'Previous page', icon: 'moveUp', disabled: cur <= 0, onClick: () => go(cur - 1) },
     { label: 'All the pages', drawn: <Ic n="pages" size={18} />, onClick: pages }, { label: 'Search the PDF', drawn: <Ic n="search" size={18} />, onClick: find },
   ];
   return <button type="button" className="ppdf-chip" aria-haspopup="menu" aria-label={`Page ${cur + 1} of ${count}. Go to a page or search`} onClick={(e) => openMenuAt(e.currentTarget, items)}><span>{cur + 1} of {count}</span></button>;

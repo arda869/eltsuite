@@ -21,8 +21,8 @@ export function ListSection({ editor, layout, setLayout, canEdit }: { editor: Ed
       </PSection>}
       {list?.ordered && <PSection title="Numbering">
         <Pick label="Numbers" value={list.scheme ?? list.type} options={[...LIST_TYPES.map((t) => [t.k, t.label] as [string, string]), ...SCHEMES.map((s) => [s.k, s.label + ' (levels)'] as [string, string])]} set={(v) => setNumbering(editor, v as Scheme | ListType)} />
-        <StartAt label="Start at" value={list.start} type={list.scheme ? schemeType(list.scheme, 0) : list.type} disabled={list.follow} set={(start, listType) => setListStart(editor, { start, ...(list.scheme ? {} : { listType }) })} />
-        <PCheck on={list.follow} disabled={!list.canFollow} set={(on) => setListStart(editor, on ? { follow: true } : { follow: false, start: 1 })}>Continue from the list before</PCheck>
+        <StartAt label="First number" value={list.start} type={list.scheme ? schemeType(list.scheme, 0) : list.type} disabled={list.follow} set={(start, listType) => setListStart(editor, { start, ...(list.scheme ? {} : { listType }) })} />
+        <PCheck on={list.follow} disabled={!list.canFollow} set={(on) => setListStart(editor, on ? { follow: true } : { follow: false, start: 1 })}>Continue from the previous list</PCheck>
       </PSection>}
       {inHead && <PSection title="Heading numbers">
         <Pick label="Number the headings" value={layout.headNumbers ?? ''} options={[['', 'No numbers'], ...HEAD_SCHEMES.map((s) => [s.k, s.label] as [string, string])]} set={(v) => setLayout({ headNumbers: v || null })} />

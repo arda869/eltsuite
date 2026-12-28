@@ -23,7 +23,7 @@ export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** It
       note('Changed the organisation’s limits', LIMITS.map(({ k, label }) => `${label}: ${next[k] ?? 'no limit'}`).join(', '));
       setEdit(false);
     } catch {
-      say('We couldn’t save the limits just now. Check your connection and try again.');
+      say('We couldn’t save the limits. Check your connection and try again.');
     }
     setBusy(false);
   };
@@ -37,11 +37,11 @@ export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** It
             Change limits
           </button>
         ) : !owner ? (
-          <AskEltSuite org={org.name} subject="raise a limit" about={`Tell us which limit ${org.name} needs raised, and to what. We’ve started the email for you.`} say={[`Please raise a limit for ${org.name}.`, '', 'Which limit: ', 'What we need: ']} />
+          <AskEltSuite org={org.name} subject="raise a limit" about={`Tell us which limit to raise for ${org.name}, and the new number. We’ve started the email for you.`} say={[`Please raise a limit for ${org.name}.`, '', 'Which limit: ', 'What we need: ']} />
         ) : undefined
       }
     >
-      <p className="hint lim-lede">{owner ? `What ${org.name} can have. Leave one empty for no limit. Its admins see these, and nobody in ${org.name} can go past them.` : `What ${org.name} can have in ELT Suite. ELT Suite sets these limits.`}</p>
+      <p className="hint lim-lede">{owner ? `Limits for ${org.name}. Leave one empty for no limit. Its admins can see them but can’t change them.` : `Limits for ${org.name}. ELT Suite sets them.`}</p>
       <ul className="lim-list">
         {LIMITS.map(({ k, label, unit, about }) => {
           const limit = orgLimit(org, k);

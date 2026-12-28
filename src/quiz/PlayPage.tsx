@@ -102,7 +102,7 @@ export function GamePlayer({ seat, live, onLeave, inline }: { seat: Seat; live: 
       <main className="qz-phone-main">{body}</main>
     </Backdrop>
   );
-  if (live.kicked?.[seat.pid]) return shell(<Message title="The teacher has taken you out of this game." action={<button className="qz-btn" onClick={onLeave}>Join another game</button>} />);
+  if (live.kicked?.[seat.pid]) return shell(<Message title="The teacher has removed you from this game." action={<button className="qz-btn" onClick={onLeave}>Join another game</button>} />);
   if (!me && live.phase !== 'ended' && live.phase !== 'podium') return shell(<Message title="You’re not in this game any more." action={<button className="qz-btn" onClick={onLeave}>Join again</button>} />);
   return shell(live.mode === 'self' ? <SelfPlay seat={seat} live={live} onLeave={onLeave} /> : <LivePlay seat={seat} live={live} onLeave={onLeave} />);
 }

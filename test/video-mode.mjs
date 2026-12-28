@@ -33,7 +33,7 @@ export async function saving(s, base) {
   await p.getByLabel('Video name').fill('Market day out');
   await choose(p, 'File', 'Save as a new video…');
   const name = p.locator('.ask-scrim input'); assert.equal(await name.inputValue(), 'Market day out, version B');
-  await p.getByText('What should the new video be called?').waitFor();
+  await p.getByText('Name of the new video').waitFor();
   await name.fill('Market for beginners'); await name.press('Enter'); await clean(p);
   const all = await projects(p); assert.equal(all.trip.title, 'Market day'); assert.equal(Object.values(all).filter((x) => x.title === 'Market for beginners').length, 1);
   const copy = Object.keys(all).find((k) => all[k].title === 'Market for beginners');
@@ -42,13 +42,13 @@ export async function saving(s, base) {
   const back = p.getByRole('link', { name: 'Back to Media Editor' });
   await p.getByLabel('Video name').fill('First change'); await back.click(); await btn(p, 'Keep editing').click();
   assert.equal(await p.getByLabel('Video name').inputValue(), 'First change'); await changed(p);
-  await back.click(); await p.getByText('You have changes that aren’t saved yet').waitFor(); await btn(p, 'Discard changes').click(); await p.waitForURL('**/media'); assert.equal((await projects(p))[copy].title, 'Market for beginners');
+  await back.click(); await p.getByText('You have unsaved changes').waitFor(); await btn(p, 'Discard changes').click(); await p.waitForURL('**/media'); assert.equal((await projects(p))[copy].title, 'Market for beginners');
   await p.locator('.af-open', { hasText: 'Market for beginners' }).dblclick(); await clean(p);
   await p.getByLabel('Video name').fill('Second change'); await p.goBack(); await btn(p, 'Save and leave').click(); await p.locator('.af-open', { hasText: 'Second change' }).waitFor(); assert.equal((await projects(p))[copy].title, 'Second change');
   // Discard changes goes back to what was saved, after asking.
   await p.locator('.af-open', { hasText: 'Second change' }).dblclick(); await clean(p);
   await p.getByLabel('Video name').fill('Third change'); await choose(p, 'File', 'Discard changes');
-  await p.getByText('The video goes back to how it was when you last saved. You can’t undo this.').waitFor();
+  await p.getByText('You’ll go back to the last saved version of the video. You can’t undo this.').waitFor();
   await btn(p, 'Keep editing').click(); assert.equal(await p.getByLabel('Video name').inputValue(), 'Third change');
   await choose(p, 'File', 'Discard changes'); await btn(p, 'Discard changes').click(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Second change'); await clean(p);
   // A new video takes its address at its first Save, and carries on where it was.
@@ -215,7 +215,7 @@ export async function finishing(s, base, axe, out) {
   await w.getByText('captions kept as the script').waitFor(); await axe(p, 'Finish the video', out);
   // Another shape says so; too big a file says what to do. Then a wide 1080p video, for My Files and to download.
   const size = async (v) => { await w.getByRole('button', { name: 'Size' }).click(); await p.locator(`.sel-list:visible [data-value="${v}"]`).click(); };
-  await size('720x1280'); await w.getByText('This size is another shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is another shape').count(), 0);
+  await size('720x1280'); await w.getByText('This size is a different shape').waitFor(); await size('1920x1080'); assert.equal(await w.getByText('This size is a different shape').count(), 0);
   await make(p); await p.getByText('Keep this tab open and in front until it’s ready.').waitFor(); await ready(p);
   await p.locator('.ed-note', { hasText: 'It’s in My Files, and the MP4 is in your downloads.' }).waitFor();
   // The way on from here can be read, in both themes.
@@ -235,7 +235,7 @@ export async function finishing(s, base, axe, out) {
   // From the list it opens its project, with every track. One made before opens as one clip and says so.
   await p.goto(`${base}/media/video/file-${film1.id}`); await p.waitForURL('**/media/video/trip'); await p.locator('.sx-clip').nth(3).waitFor({ timeout: 30000 }); assert.equal(await clips(p).count(), 4);
   const old = await p.evaluate(async (home) => { const { archiveAdd } = await import('/src/lib/archive.ts'); const { setDoc, doc, getDoc } = await import('/test/mock/firestore.ts'); const { mediaDoc } = await import('/src/lib/media.ts'); const { videoProject, ...m } = (await getDoc(mediaDoc(home.classId, home.mediaId))).data(); void videoProject; void doc; await setDoc(mediaDoc(home.classId, 'older'), m); for (let i = 0; i < (m.parts ?? 1); i++) await setDoc(mediaDoc(home.classId, `older_p${i}`), (await getDoc(mediaDoc(home.classId, `${home.mediaId}_p${i}`))).data()); return archiveAdd('teacher1', { kind: 'video', name: 'An older film', folder: '', tags: [], size: 10, home: { classId: home.classId, mediaId: 'older' }, script: [], duration: 3 }); }, film1.home);
-  const n = await assetCount(p); await p.goto(`${base}/media/video/file-${old}`); await p.locator('.ed-note', { hasText: 'This video’s project isn’t in your files, so it opens as one clip.' }).waitFor({ timeout: 30000 }); assert.equal(await clips(p).count(), 1); assert.equal(await assetCount(p), n, 'opening it makes no copy'); await clips(p).filter({ hasText: 'An older film' }).waitFor();
+  const n = await assetCount(p); await p.goto(`${base}/media/video/file-${old}`); await p.locator('.ed-note', { hasText: 'We couldn’t find this video’s project, so it opens as one clip.' }).waitFor({ timeout: 30000 }); assert.equal(await clips(p).count(), 1); assert.equal(await assetCount(p), n, 'opening it makes no copy'); await clips(p).filter({ hasText: 'An older film' }).waitFor();
   // In a lesson the captions come as the script, and learners turn them on and off.
   await inLesson(p, demo, film1);
   await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });
@@ -263,13 +263,13 @@ export async function again(s, base) {
   await btn(p, 'Finish').click(); await make(p, { download: false }); await ready(p);
   const one = (await videos(p)).find((v) => v.videoProject === 'trip');
   await inLesson(p, demo, one);
-  await choose(p, 'Add', 'Caption'); await btn(p, 'Finish').click(); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.getByText('You’ve finished this video before').waitFor(); await w.locator('.vf-uses li').first().waitFor({ timeout: 20000 });
-  assert(await w.getByLabel(/Keep it and add a new one/).isChecked()); await w.getByLabel(/Replace it everywhere/).check(); await w.getByText('those lessons show the new one').waitFor();
+  await choose(p, 'Add', 'Caption'); await btn(p, 'Finish').click(); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.getByText('You’ve already made a video from this project').waitFor(); await w.locator('.vf-uses li').first().waitFor({ timeout: 20000 });
+  assert(await w.getByLabel(/Keep it and add a new one/).isChecked()); await w.getByLabel(/Replace it everywhere/).check(); await w.getByText('those lessons will use the new one').waitFor();
   await make(p, { download: false }); await ready(p);
   const then = (await videos(p)).filter((v) => v.videoProject === 'trip'); assert.equal(then.length, 1); assert.equal(then[0].home.mediaId, one.home.mediaId); assert.equal(then[0].script.length, 3);
   await btn(p, 'Finish').click(); await make(p, { download: false }); await ready(p); assert.equal((await videos(p)).filter((v) => v.videoProject === 'trip').length, 2);
   // If the MP4 can't be made, the teacher still gets the video.
-  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await btn(p, 'Finish').click(); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.locator('.ed-note', { hasText: 'We couldn’t make the MP4 just now' }).waitFor();
+  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await btn(p, 'Finish').click(); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.locator('.ed-note', { hasText: 'We couldn’t make an MP4' }).waitFor();
 }
 
 export async function onlySound(s, base) {

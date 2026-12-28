@@ -79,7 +79,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   const pause = async (on: boolean) => {
     const list = chosen.filter((t) => !beingDeleted(accounts[t.uid]) && isPaused(accounts[t.uid]) !== on);
     if (!list.length) return say(on ? 'They’re already paused.' : 'None of them is paused.');
-    if (!(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn them back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
+    if (!(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn their accounts back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
     await Promise.all(list.map((t) => saveAccount(t, { suspended: on })));
     say(on ? `${plural(list.length, 'account')} paused.` : `${plural(list.length, 'account')} on again.`);
   };
@@ -110,7 +110,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
       {d.loading ? (
         <p className="hint">Opening the teachers…</p>
       ) : !shown.length ? (
-        <Empty title={teachers.length ? 'Nobody here' : 'No teachers yet'} text={teachers.length ? 'No teacher matches. Try another filter or search.' : 'Teachers show here when they sign up.'} action={teachers.length ? <button type="button" className="btn" onClick={() => (setQ(''), go({ tab: 'teachers', replace: true }))}>Show everyone</button> : undefined} />
+        <Empty title={teachers.length ? 'Nobody here' : 'No teachers yet'} text={teachers.length ? 'No teacher matches. Try another filter or search.' : 'Teachers will be here when they sign up.'} action={teachers.length ? <button type="button" className="btn" onClick={() => (setQ(''), go({ tab: 'teachers', replace: true }))}>Show everyone</button> : undefined} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">
@@ -214,7 +214,7 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
   const alone = list.filter((t) => !d.accounts[t.uid]?.org);
   return (
     <Sheet title={alone.length < list.length ? `Plan for ${alone.length} of the ${list.length} teachers` : `Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
-      {alone.length < list.length && <p className="hint">{list.length - alone.length === 1 ? '1 teacher is in an organisation and takes its plan.' : `${list.length - alone.length} teachers are in an organisation and take its plan.`}</p>}
+      {alone.length < list.length && <p className="hint">{list.length - alone.length === 1 ? '1 teacher is in an organisation and uses its plan.' : `${list.length - alone.length} teachers are in an organisation and use its plan.`}</p>}
       <Select value={plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
@@ -239,14 +239,14 @@ function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; 
   };
   return (
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
-      <p className="hint">{org ? 'They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.' + (admins.length ? ` ${admins.map((t) => t.name || t.email).join(', ')} ${admins.length === 1 ? 'is an admin' : 'are admins'} where they are now, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${org.name}.` : '') : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one to move them to.'}</p>
+      <p className="hint">{org ? 'They join straight away, with the organisation’s plan and space. To ask them first, send an invitation from the organisation instead.' + (admins.length ? ` ${admins.map((t) => t.name || t.email).join(', ')} ${admins.length === 1 ? 'is an admin' : 'are admins'} of their current organisation, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${org.name}.` : '') : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one for them.'}</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!org && !leaving.length} onClick={() => void save()}>
-          {org ? `Move to ${org.name}` : 'Take them out'}
+          {org ? `Move to ${org.name}` : 'Remove from the organisation'}
         </button>
       </WinActions>
     </Sheet>
@@ -274,7 +274,7 @@ function SuperSwitch({ t }: { t: Teacher }) {
     }
   };
   return (
-    <Setting title="Super admin" about={owner ? 'The owner of ELT Suite is always one.' : 'Sees and changes everything in ELT Suite.'}>
+    <Setting title="Super admin" about={owner ? 'The owner of ELT Suite is always a super admin.' : 'Sees and changes everything in ELT Suite.'}>
       {!owner && <Switch on={on} onChange={() => void flip()} label={`${name} is a super admin`} />}
     </Setting>
   );
@@ -285,11 +285,11 @@ function TrainerAccess({ t, account, org, go }: { t: Teacher; account: import('.
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function change() {
     setBusy(true); setError('');
-    try { await saveAccount(t, { teacherTrainer: !account.teacherTrainer }); } catch { setError('We couldn’t change that just now. Check your connection and try again.'); } finally { setBusy(false); }
+    try { await saveAccount(t, { teacherTrainer: !account.teacherTrainer }); } catch { setError('We couldn’t change this setting. Check your connection and try again.'); } finally { setBusy(false); }
   }
   return (
     <>
-      <Setting title="Can make teacher training classes" about={account.org ? `${org?.name || 'Their organisation'} decides this.` : account.teacherTrainer ? 'Turning it off keeps the training classes they have.' : undefined}>
+      <Setting title="Can make teacher training classes" about={account.org ? `${org?.name || 'Their organisation'} decides this.` : account.teacherTrainer ? 'If you turn this setting off, the teacher keeps their training classes.' : undefined}>
         {account.org ? org && <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open</button> : <Switch on={!!account.teacherTrainer} disabled={busy} onChange={() => void change()} label={`${t.name || t.email} can make teacher training classes`} />}
       </Setting>
       {error && <p role="alert" className="hint">{error}</p>}
@@ -315,7 +315,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
     const next = d.orgs.find((o) => o.id === id) ?? null;
     const runs = !!next && staysAdmin(t, org, next);
     if (!next && !org) return;
-    if (!(await (next ? ask(`Move ${name} to ${next.name}? They take its plan and space at once.${runs ? ` They’re an admin of ${org!.name}, so they become an admin of ${next.name}, and stop being one of ${org!.name}.` : ''}`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
+    if (!(await (next ? ask(`Move ${name} to ${next.name}? They get its plan and space straight away.${runs ? ` They’re an admin of ${org!.name}, so they’ll become an admin of ${next.name} instead.` : ''}`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
     await setTeacherOrg(t, next, org);
   };
   return (
@@ -324,9 +324,9 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       sub={t.email}
       pic={<Avatar k={t.avatar} name={name} size={46} />}
       onClose={onClose}
-      foot={going ? <p className="hint" role="status">This account is being deleted, with its classes and files. It can take a few minutes. It leaves the list when it’s gone.</p> : (
+      foot={going ? <p className="hint" role="status">This account is being deleted, with its classes and files. Deleting can take a few minutes, and then the account leaves this list.</p> : (
         <>
-          <button type="button" className="btn" onClick={() => void openAsUser({ uid: t.uid, name }).then((m) => m && void tell(m))} data-tip="A new tab, signed in as them, to see ELT Suite as they do">
+          <button type="button" className="btn" onClick={() => void openAsUser({ uid: t.uid, name }).then((m) => m && void tell(m))} data-tip="Opens ELT Suite in a new tab as this person sees it">
             Sign in as {name.split(' ')[0]}
           </button>
           <button type="button" className={'btn' + (a.suspended ? ' primary' : '')} onClick={() => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }))}>
@@ -385,7 +385,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
         <SuperSwitch t={t} />
       </DrawerPart>
       <details className="hq-dfold"><summary><span>Apps</span><span>{(() => { const off = APP_LIST.filter((k) => !appSwitch(k.k, { features: a.features, org, everyone }).on); return !off.length ? 'All on' : off.length < 3 ? `${new Intl.ListFormat('en-GB').format(off.map((k) => k.name))} off` : `${off.length} off`; })()}</span><Chevron /></summary><div>
-        <p className="hint">Their own switch comes before their organisation’s and everyone’s.</p>
+        <p className="hint">This setting overrides the organisation’s setting and the one for everyone.</p>
         {APP_LIST.map((k) => {
           const { on, from } = appSwitch(k.k, { features: a.features, org, everyone });
           const why = from === 'teacher' ? 'Set for this teacher' : from === 'org' ? `${on ? 'On' : 'Off'} in ${org?.name}` : on ? '' : 'Off for everyone';
@@ -441,7 +441,7 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
     <div className="hq-page">
       <PageHead
         title="Organisations"
-        lede="Schools and centres with their own admins, plan and space. Open one to run it as its admins do."
+        lede="Schools and centres with their own admins, plan and space. Open one to manage it as its admins do."
         actions={
           <>
             <button type="button" className="btn" disabled={!orgs.length} onClick={() => void saveSuperWorkbook(d.teachers, d.accounts, orgs, classes, invites)}>
@@ -540,7 +540,7 @@ function NewOrg({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
         <span>Name</span>
         <input className="hq-in" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
       </label>
-      <p className="hint">It starts on the School plan with 50 GB. Next, add the person who runs it as an admin.</p>
+      <p className="hint">The organisation starts on the School plan with 50 GB. Next, add an admin to run it.</p>
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
@@ -565,12 +565,12 @@ export function SuperApps({ d }: { d: SuperData }) {
   };
   return (
     <div className="hq-page">
-      <PageHead title="Apps" lede="Turn an app off for everyone. An organisation’s plan, or a teacher’s own switch, can turn it back on for them." />
+      <PageHead title="Apps" lede="Turn an app off for everyone. You can still turn it on for one organisation or teacher." />
       <Panel>
         {APP_LIST.map((k) => {
           const own = Object.values(d.accounts).filter((a) => a.features?.[k.k] !== undefined).length;
           const offIn = d.orgs.filter((o) => o.allow?.apps?.[k.k] === false || o.policy?.apps?.[k.k] === false);
-          const notes = [own ? `${plural(own, 'teacher')} with their own switch` : '', offIn.length ? `off in ${offIn.map((o) => o.name).join(', ')}` : ''].filter(Boolean).join('; ');
+          const notes = [own ? `${plural(own, 'teacher')} with a different setting` : '', offIn.length ? `off in ${offIn.map((o) => o.name).join(', ')}` : ''].filter(Boolean).join('; ');
           return (
             <Setting key={k.k} title={k.name} about={notes ? `${k.about}. ${notes.charAt(0).toUpperCase() + notes.slice(1)}.` : k.about}>
               <Switch on={f[k.k] ?? appDefault(k.k)} onChange={(v) => void change(k, v)} label={`${k.name} for everyone`} />
@@ -602,13 +602,13 @@ function LessonScreenSwitch() {
     setNote('');
     try {
       await setLessonScreen(v);
-      if (!v) setNote('Calls that are on now carry on.');
+      if (!v) setNote('Calls that have already started will carry on.');
     } catch {
-      setNote('We couldn’t change that just now. Check your connection and try again.');
+      setNote('We couldn’t change this setting. Check your connection and try again.');
     }
   };
   return (
-    <Setting title="Call inside the lesson" about="People, groups and answers sit beside the task in an online lesson. Turn this off to go back to the call window for everyone. If learners are in groups, bring them back first.">
+    <Setting title="Call inside the lesson" about="Shows people, groups and answers next to the task in an online lesson. If you turn this setting off, everyone goes back to the call window. If learners are in groups, bring them back first.">
       {note && <span className="hint" role="status">{note}</span>}
       <Switch on={on !== false} disabled={on === null} onChange={(v) => void change(v)} label="Call inside the lesson" />
     </Setting>
@@ -618,7 +618,7 @@ function LessonScreenSwitch() {
 export function SuperDefaults() {
   return (
     <div className="hq-page">
-      <PageHead title="Sounds for everyone" lede="The sound effects and recordings every teacher gets, unless they add their own." />
+      <PageHead title="Sounds for everyone" lede="Every teacher gets these sound effects and recordings unless they add their own." />
       <Panel title="Voice samples">
         <VoicePreviews />
       </Panel>
@@ -640,12 +640,12 @@ function LessonRecordingSwitches() {
   const [s, setS] = useState<RecordingSwitches | null>(null);
   const [error, setError] = useState('');
   useEffect(() => watchRecordingSwitches(setS), []);
-  const save = (patch: RecordingSwitches) => (setError(''), void saveRecordingSwitches(patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
+  const save = (patch: RecordingSwitches) => (setError(''), void saveRecordingSwitches(patch).catch(() => setError('We couldn’t save your changes. Check your connection and try again.')));
   return (
     <>
-      <p className="hint">Daily charges for each recorded minute and for keeping it. Nothing is recorded, and nothing costs anything, while this is off.</p>
-      <Setting title="Recording can be used" about="Then each organisation’s admins turn it on for their teachers, in Rules. It’s off for them until they do.">
-        <Switch on={s?.on === true} onChange={(v) => save({ on: v })} label="Recording can be used" />
+      <p className="hint">Daily charges for recording and storage. While recording is off, nobody can use it and there’s no cost.</p>
+      <Setting title="Allow recording" about="Each organisation’s admins then turn recording on for their teachers in Rules. Until then, it stays off.">
+        <Switch on={s?.on === true} onChange={(v) => save({ on: v })} label="Allow recording" />
       </Setting>
       {s?.on && (
         <Setting title="Teachers with no organisation can record" about="Off until you turn it on.">
@@ -660,13 +660,13 @@ function LessonRecordingSwitches() {
 // Suggested feedback on learners' recordings. Without it teachers listen and write their own.
 function PronunciationSwitch() {
   const [on, setOn] = useState<boolean | null>(null), [error, setError] = useState(''), [ready, setReady] = useState<boolean | null>(null);
-  useEffect(() => onSnapshot(doc(db, 'admin', 'pronunciation'), (s) => setOn(s.data()?.on === true), () => setError('We couldn’t read this setting just now. Check your connection.')), []);
+  useEffect(() => onSnapshot(doc(db, 'admin', 'pronunciation'), (s) => setOn(s.data()?.on === true), () => setError('We couldn’t read this setting. Check your connection.')), []);
   useEffect(() => { let here = true; setReady(null); if (on) void askReady().then((r) => here && setReady(r.ready), () => {}); return () => { here = false; }; }, [on]);
-  const save = (v: boolean) => (setError(''), void setDoc(doc(db, 'admin', 'pronunciation'), { on: v, at: serverTimestamp() }, { merge: true }).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
+  const save = (v: boolean) => (setError(''), void setDoc(doc(db, 'admin', 'pronunciation'), { on: v, at: serverTimestamp() }, { merge: true }).catch(() => setError('We couldn’t save your changes. Check your connection and try again.')));
   return (
     <>
-      <p className="hint">While this is on, a recording goes to Microsoft’s speech service when a teacher asks for a suggestion. Microsoft charges for each minute. Teachers check every suggestion before learners see it.</p>
-      <Setting title="Suggest feedback on recordings" about="Listening, recording and feedback from teachers work without it.">
+      <p className="hint">When a teacher asks for a suggestion, the recording is sent to Microsoft’s speech service. Microsoft charges by the minute. Teachers check every suggestion before learners see it.</p>
+      <Setting title="Suggest feedback on recordings" about="Listening, recording and teachers’ own feedback all work without suggestions.">
         <Switch on={on === true} onChange={save} label="Suggest feedback on recordings" />
       </Setting>
       {on && ready === false && <span className="hint" role="status">The speech service has no key yet, so teachers don’t see suggestions. Add its key and region to the server’s secrets.</span>}
@@ -685,12 +685,12 @@ function StudioLimit() {
   const ok = Number.isInteger(n) && n >= 1 && n <= 180;
   const save = async () => {
     setNote('');
-    try { await setStudioLimit(n); setNote(`Recordings stop at ${n === 1 ? '1 minute' : `${n} minutes`} now.`); }
-    catch { setNote('We couldn’t save that just now. Check your connection and try again.'); }
+    try { await setStudioLimit(n); setNote(`Recordings now stop after ${n === 1 ? '1 minute' : `${n} minutes`}.`); }
+    catch { setNote('We couldn’t save your changes. Check your connection and try again.'); }
   };
   return (
     <div className="hq-row-form">
-      <p className="hint">When teachers record together, a recording stops by itself at this limit. The usual limit is {DEFAULT_STUDIO_MINUTES} minutes.</p>
+      <p className="hint">When teachers record together, the recording stops at this limit. The usual limit is {DEFAULT_STUDIO_MINUTES} minutes.</p>
       <label className="field">
         <span>Longest recording, in minutes</span>
         <input type="number" min={1} max={180} value={draft} onChange={(e) => { setDraft(e.target.value); setNote(''); }} style={{ maxWidth: 140 }} />

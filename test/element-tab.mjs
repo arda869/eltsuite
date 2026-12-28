@@ -112,7 +112,7 @@ try {
  assert.deepEqual(await wholeTab('Picture','picture'),['Size','Replace']);
  // One Size group in the tab: the named size, then the exact one for screen and paper. A size typed by hand reads “Custom”.
  {const look=await win.locator('.el-sec').filter({has:p.locator('.pic-size-preset')}).evaluate(el=>[...el.querySelectorAll('.el-label')].map(e=>e.textContent.trim()));
-  assert.deepEqual(look.slice(0,2),['Size','Exact size for'],'picture: the size is not one group: '+look.join(', '));
+  assert.deepEqual(look.slice(0,2),['Size','Exact size'],'picture: the size is not one group: '+look.join(', '));
   assert.equal(await win.locator('.el-choice',{hasText:'Size'}).count(),0,'picture: Size is still a row of its own above the settings');
   const width=win.getByRole('group',{name:'Size on screen'}).getByRole('spinbutton',{name:'Width'});await width.fill('233');await width.press('Enter');
   await p.waitForFunction(()=>document.querySelector('.el-win .pic-size-preset .sel')?.textContent.includes('Custom'));}

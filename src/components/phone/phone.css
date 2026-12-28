@@ -48,8 +48,11 @@ html:root .pho-seg > button[aria-pressed='true'] { background: var(--paper); box
 
 /* The main button */
 .pho-main { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); z-index: 45; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 56px; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 18px; background: var(--pho-main, var(--app-deep, var(--accent-strong, #9c6644))); color: #fff; font: 600 16px/1 var(--sans); box-shadow: 0 6px 18px rgba(60, 40, 20, .24); cursor: pointer; }
-.pho-main > span { display: inline-block; max-width: 200px; margin-left: 8px; overflow: hidden; white-space: nowrap; line-height: 1.3; }
-.pho-main.is-small { padding: 0 17px; } .pho-main.is-small > span { display: none; }
+.pho-main { transition: padding var(--t-move) var(--e-move); }
+/* The word closes up into the icon and opens out of it again. Its column goes from its own width to nothing. */
+.pho-main > span { display: grid; grid-template-columns: 1fr; max-width: 200px; margin-left: 8px; line-height: 1.3; transition: grid-template-columns var(--t-move) var(--e-move), margin-left var(--t-move) var(--e-move), opacity var(--t-move) var(--e-move); }
+.pho-main > span > b { min-width: 0; overflow: hidden; font: inherit; white-space: nowrap; }
+.pho-main.is-small { padding: 0 17px; } .pho-main.is-small > span { grid-template-columns: 0fr; margin-left: 0; opacity: 0; }
 html[data-keyboard] .pho-main { display: none; }
 
 /* A sheet */
@@ -82,3 +85,11 @@ html:root body:has(> .pho-over) :is(.sel-list, .ctx-scrim, .ctx-menu) { z-index:
 @keyframes pho-fade { from { opacity: 0; } }
 @keyframes pho-rise { from { transform: translateY(100%); } }
 @media print { .pho-bar, .pho-main, .pho-over { display: none; } }
+/* A lesson's other ways (ModeMenu.tsx), in a sheet: the same rows, with room for a finger. */
+.mode-list.is-sheet { min-width: 0; font: 16px/1.35 var(--sans); }
+.mode-list.is-sheet .mode-noedit { padding: 0 4px 12px; font-size: 14px; }
+.mode-list.is-sheet button:not(.mode-switch) { min-height: 48px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
+.mode-list.is-sheet .mode-row { padding-inline: 8px; }
+.mode-list.is-sheet .mode-text { display: grid; } .mode-list.is-sheet .mode-text .hint { font: 14px/1.4 var(--sans); }
+.mode-list.is-sheet .mode-as { min-height: 44px; padding: 0 16px !important; font-size: 14px !important; }
+.mode-list.is-sheet .va-list { max-height: none; padding: 4px 0 8px; } .mode-list.is-sheet .va-list button { font-size: 15px; }

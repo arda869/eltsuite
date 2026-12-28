@@ -34,14 +34,14 @@ export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code
           <div className="qrw-f">
             {from === 'link' ? <>
               <label className="field"><span>Link</span><input className="input" type="url" inputMode="url" value={link} placeholder="https://" onChange={(e) => setLink(e.target.value)} />{link.trim() && !web && <small role="status">That doesn’t look like a web address yet.</small>}</label>
-              <div className="field"><span>What does the code open?</span><span className="seg" role="radiogroup" aria-label="What does the code open?">{([[false, 'Something to listen to'], [true, 'Something to watch']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
+              <div className="field"><span>What does the code open?</span><span className="seg" role="radiogroup" aria-label="What does the code open?">{([[false, 'A recording'], [true, 'A video']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
             </> : <>
               <p className="qrw-file"><b>{item!.name}</b><button type="button" className="btn small-btn" onClick={() => setItem(null)}>Choose another</button></p>
-              <div className="field"><span>Keep the sound or video with</span><ClassSelect label="Keep the sound or video with" value={cls} classes={open} onChange={setCls} /><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play the recording, without signing in. If you delete the class, the code stops working.'}</small></div>
+              <div className="field"><span>Class for this code</span><ClassSelect label="Class for this code" value={cls} classes={open} onChange={setCls} /><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play the recording without signing in. If you delete the class, the code will stop working.'}</small></div>
             </>}
             <label className="field"><span>Title</span><input className="input" value={title} maxLength={80} placeholder="Listening 1" onChange={(e) => setTitle(e.target.value)} /></label>
           </div>
-          <div className="qrw-see" aria-label="How the code looks" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
+          <div className="qrw-see" aria-label="Preview" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
         </div>
       )}
     </AddWindow>

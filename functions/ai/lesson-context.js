@@ -22,9 +22,9 @@ export async function loadLessonSource(db,uid,source) {
  const cls=db.doc('classes/'+source.classId), c=await cls.get();
  if(!c.exists||(c.get('teacherId')!==uid&&c.get('coTeachers')?.[uid]?.role!=='co'))throw new HttpsError('permission-denied','You no longer teach this class. Open a lesson you can access.');
  const item=cls.collection('items').doc(source.itemId),i=await item.get();
- if(!i.exists)throw new HttpsError('not-found','This lesson is no longer available.');
+ if(!i.exists)throw new HttpsError('not-found','We couldn’t find this lesson. It may have been deleted.');
  const snaps=source.taskId?[await item.collection('tasks').doc(source.taskId).get()]:(await item.collection('tasks').orderBy('order').limit(12).get()).docs;
- if(source.taskId&&!snaps[0].exists)throw new HttpsError('not-found','This activity is no longer available.');
+ if(source.taskId&&!snaps[0].exists)throw new HttpsError('not-found','We couldn’t find this activity. It may have been deleted.');
  const tasks=[];for(const s of snaps){if(s.get('kind')==='section'||(!source.taskId&&s.get('family')&&s.get('family')!==s.id))continue;const body=s.get('restricted')?(await s.ref.collection('private').doc('body').get()).get('content'):s.get('content');tasks.push({title:text(s.get('title'),160),instructions:text(s.get('instructions')),material:teachingExcerpt(shownContent(body),source.taskId?7000:900),pictures:pictureEvidence(body)});}
  const title=text(i.get('title'),160),url='/class/'+source.classId+'/lesson/'+source.itemId+(source.taskId?'?task='+source.taskId:'');
  const context={title,kind:c.get('kind')??'language',level:c.get('level')??'',profile:c.get('kind')==='training'?c.get('trainingProfile')??{}:c.get('learningProfile')??{},tasks,scope:source.taskId?'Selected activity only':'Up to twelve activity excerpts; the full course has not been read'};

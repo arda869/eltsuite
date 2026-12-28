@@ -70,12 +70,12 @@ test('the answer is checked against the activity, and changes apply to a copy on
   assert.deepEqual(copy[1].content.content[0].content[1].attrs.options, ['Sleep', 'Swim']);
   assert.equal(copy[0].content.content[0].content[0].text, 'I am going to visit my aunt.', 'a change the teacher left out is not applied');
   assert.equal(edition.sections[1].content.content[0].content[1].attrs.options[1], 'Sport', 'the original is untouched');
-  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [{ path: '1/content/content/0/attrs/id', before: 'node-survey', after: 'x' }] }), /can’t/);
+  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [{ path: '1/content/content/0/attrs/id', before: 'node-survey', after: 'x' }] }), /couldn’t make that change/);
   assert.throws(() => checkHubAdaptation(edition.sections, { changes: [{ path: '0/title', before: 'Something else', after: 'x' }] }), /doesn’t match/);
-  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [{ path: '0/title', before: 'Talk about plans', after: '  ' }] }), /empty/);
-  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [answer.changes[0], answer.changes[0]] }), /twice/);
+  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [{ path: '0/title', before: 'Talk about plans', after: '  ' }] }), /missing words/);
+  assert.throws(() => checkHubAdaptation(edition.sections, { changes: [answer.changes[0], answer.changes[0]] }), /couldn’t make that change/);
   assert.throws(() => checkHubAdaptation(edition.sections, { changes: [] }), /didn’t change anything/);
-  assert.throws(() => checkHubAdaptation(edition.sections, null), /incomplete/);
+  assert.throws(() => checkHubAdaptation(edition.sections, null), /missing some parts/);
 });
 
 function fakeDb(docs = {}) {
@@ -130,7 +130,7 @@ test('the server adapts one communicative activity, refuses a bad answer and kee
   assert.equal(sent.input.activity.sections.length, 1);
   assert.deepEqual(sent.input.activity.sections[0].activity, ['survey']);
   assert.equal(out.adaptation.changes[0].after, 'How do you get to work?');
-  await assert.rejects(resourceAdapt(request({ editionId: 'pub-plans', requestId: 'request-0003' }), { db, uid: 't1', cls, model: PILOT_MODEL, generateImpl: async () => ({ value: { title: 'x', changeSummary: 'x', changes: [{ path: '0/content/content/0/attrs/id', before: 'a', after: 'b' }] }, usage: { inputTokens: 1, outputTokens: 1 } }) }), /unchanged/);
+  await assert.rejects(resourceAdapt(request({ editionId: 'pub-plans', requestId: 'request-0003' }), { db, uid: 't1', cls, model: PILOT_MODEL, generateImpl: async () => ({ value: { title: 'x', changeSummary: 'x', changes: [{ path: '0/content/content/0/attrs/id', before: 'a', after: 'b' }] }, usage: { inputTokens: 1, outputTokens: 1 } }) }), /hasn’t changed/);
   assert.equal(db.store['aiPrivate/t1/jobs/resource_request-0003'].status, 'failed');
   assert.equal(db.store['resourceHubPublished/pub-plans'], edition);
   await assert.rejects(resourceAdapt(request({ editionId: 'gone', requestId: 'request-0004' }), { db, uid: 't1', cls, model: PILOT_MODEL }), /isn’t in the Resource Hub/);
@@ -142,5 +142,5 @@ test('the server adapts one communicative activity, refuses a bad answer and kee
 });
 
 test('the built-in kit without a node keeps its own five-stage adaptation', async () => {
-  await assert.rejects(resourceAdapt(request({ resourceId: 'pub-other' }), { db: fakeDb(), uid: 't1', cls, model: PILOT_MODEL }), /not available for adaptation yet/);
+  await assert.rejects(resourceAdapt(request({ resourceId: 'pub-other' }), { db: fakeDb(), uid: 't1', cls, model: PILOT_MODEL }), /can’t adapt this activity yet/);
 });

@@ -96,7 +96,7 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
         <b>{g.name}</b><span className="lr-faces">{g.people.slice(0, 4).map(p => <PlayerPiece key={p.id} player={p} colour={playerColours(g.people)[p.id]} size={20} />)}{g.people.length > 4 && <small>+{g.people.length - 4}</small>}</span>
         <span className="lr-bar" aria-hidden="true"><i style={{ width: `${g.progress}%` }} /></span>{g.done && <span className="sr-only">Finished</span>}
       </button></li>)}</ul>}
-    {people.length === 0 ? <p className="hint lr-none">No learners yet. They appear here as they join the activity.</p> :
+    {people.length === 0 ? <p className="hint lr-none">No learners yet. They’ll appear here when they join the activity.</p> :
     <ol className="lr-list" aria-label={teams ? 'Teams' : 'Learners'}>{ranked.map(p => {
       const isOpen = open === p.id, now = p.id === turn;
       return <li key={p.id} className={`${now ? 'now' : ''} ${isOpen ? 'open' : ''} st-${p.result.status}`}>
@@ -110,7 +110,7 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
         </button>
         {isOpen && <div className="lr-detail" role="region" aria-label={teams ? p.name : `${p.name}’s response`}>
           <small className="lr-detail-state">{p.result.status === 'finished' ? 'Finished' : p.result.status === 'playing' ? 'Playing' : 'Not started'}{teams || hasActivityKey(c) ? '' : ' · no right or wrong answer'}</small>
-          {p.result.details.length ? <dl>{p.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">{teams ? 'Nothing yet. It appears here as soon as this team plays.' : 'No response yet. It appears here as soon as they play.'}</p>}
+          {p.result.details.length ? <dl>{p.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">{teams ? 'Nothing yet. This team’s answers will appear here when it plays.' : 'No answers yet. They’ll appear here when this learner plays.'}</p>}
           {extras.detail?.(p.id)}
         </div>}
       </li>;

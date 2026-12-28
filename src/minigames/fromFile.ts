@@ -21,6 +21,6 @@ export async function gameForLesson(d: SharedDoc, space: string): Promise<MiniGa
   // One that has gone from the file is missing there too, and stops nothing.
   const there = (await Promise.all([...ids].map(async (id) => ((await getDoc(mediaDoc(from, id))).exists() ? [id] : [])))).flat();
   const map = await carryMedia(from, space, [game]);
-  if (there.some((id) => !map[id])) throw new Error('A picture or recording could not be copied.');
+  if (there.some((id) => !map[id])) throw new Error('We couldn’t copy a picture or recording.');
   return remap(game, map) as MiniGame;
 }

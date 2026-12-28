@@ -17,7 +17,7 @@ let server = null;
 const serve = async () => { if (await up()) return; server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 600 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500)); };
 const relay = await startRelay(), net = relay.net, calm = () => Object.assign(net, { cut: false, loss: 0, delay: 0, most: 0 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let browser, failed = 0; const errors = [];
+let browser, failed = 0, ran = 0; const errors = [];
 const shot = (p, name) => shots && p.screenshot({ path: join(shots, name + '.png') });
 const state = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), s = engineState(); return { status: s.status, error: s.error, lost: !!s.lost, mic: s.mic, cam: s.cam, note: s.note, url: s.call?.url, hands: Object.keys(s.hands).length, tiles: s.tiles.map((t) => ({ id: t.id, name: t.name, local: t.local, owner: t.owner, audio: t.audio, video: t.video, screen: t.screen, role: t.role, net: t.network })) }; });
 // Until this is true of the call on that page.
@@ -29,7 +29,7 @@ const flows = async (p, k = 'sound') => { const end = Date.now() + 40000; while 
 const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
 const put = (p, patch) => p.evaluate(async (patch) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); for (const [k, v] of Object.entries(patch)) await setDoc(doc({}, k), v, { merge: true }); }, patch);
 
-const part = async (name, f) => { if (!chosen(name)) return; await serve(); calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); await report(name, browser.contexts().flatMap((c) => c.pages()), { notes: errors }); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
+const part = async (name, f) => { if (!chosen(name)) return; ran++; await serve(); calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); await report(name, browser.contexts().flatMap((c) => c.pages()), { notes: errors }); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
 try {
   if (!listing) await serve();
   if (!listing) browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
@@ -176,7 +176,7 @@ try {
     await one.click(); await t.waitForFunction(() => JSON.parse(localStorage.mockfs)['admin/calls'].oneToOne === 'own'); await one.scrollIntoViewIfNeeded(); await shot(t, 'switch with keys');
   });
   assert.deepEqual(errors, []); assert.equal(failed, 0, 'parts failed');
-  console.log('Our own calls: every part passed.');
+  if (!listing) { assert.ok(ran, 'No part has that name.'); console.log('Our own calls: every part passed.'); }
 } catch (e) {
   if (shots) for (const c of browser?.contexts() ?? []) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: join(shots, `failed ${i}.png`) }).catch(() => {});
   console.error(e, errors); process.exitCode = 1;

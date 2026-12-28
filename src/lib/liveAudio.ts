@@ -9,9 +9,9 @@ import { db, rtdb } from './firebase';
 //  teacher:  the teacher plays, and only the teacher's device makes a sound (in the classroom).
 export type LiveAudioMode = 'self' | 'together' | 'teacher';
 export const LIVE_AUDIO: { k: LiveAudioMode; label: string; about: string }[] = [
-  { k: 'self', label: 'Each learner plays them', about: 'Learners press play on their own devices, at their own pace. Good for headphones and self-study during the lesson.' },
-  { k: 'together', label: 'I play, every device plays', about: 'When you press play, the sound plays on every learner’s device at the same moment. Good for online lessons.' },
-  { k: 'teacher', label: 'I play, only my device plays', about: 'Only your device makes a sound, for the classroom speakers. Learners’ play buttons wait for you.' },
+  { k: 'self', label: 'Each learner plays them', about: 'Learners press play on their own devices when they’re ready. Good for headphones and self-study during the lesson.' },
+  { k: 'together', label: 'I play, every device plays', about: 'When you press play, every learner’s device plays the sound at the same moment. Good for online lessons.' },
+  { k: 'teacher', label: 'I play, only my device plays', about: 'Only your device plays the sound, for the classroom speakers. Learners wait for you to press play.' },
 ];
 
 type Ctx = { classId: string; mode: LiveAudioMode; live: boolean; teacher: boolean };

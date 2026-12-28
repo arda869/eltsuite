@@ -19,7 +19,7 @@ const schema = object({
 export async function resourceHubImportDraft(req, { db, uid, apiKey, model, enabled }) {
   const d = req.data ?? {};
   if (!await isGenerationAdmin(db, req.auth)) throw new HttpsError('permission-denied', 'Only a super admin can import a Resource Hub draft.');
-  if (enabled !== 'true') throw new HttpsError('failed-precondition', 'The lesson assistant is unavailable right now.');
+  if (enabled !== 'true') throw new HttpsError('failed-precondition', 'The lesson assistant isn’t available right now.');
   if (typeof d.requestId !== 'string' || !/^[\w-]{8,100}$/.test(d.requestId)) throw new HttpsError('invalid-argument', 'Start a new import request.');
   const source = d.source;
   if (!source || typeof source !== 'object' || typeof source.text !== 'string' || source.text.length > 30_000 || JSON.stringify(source).length > 3_000_000) throw new HttpsError('invalid-argument', 'Choose a source within the import size limit.');
@@ -70,7 +70,7 @@ export async function resourceHubImportDraft(req, { db, uid, apiKey, model, enab
       tx.update(job, { status: 'failed', completedAt: Timestamp.now() });
     }).catch(() => {});
     if (error instanceof HttpsError) throw error;
-    throw new HttpsError('unavailable', 'The import could not be prepared. No Resource Hub draft was created. Try again.');
+    throw new HttpsError('unavailable', 'We couldn’t finish the import, so we didn’t make a Resource Hub draft. Try again.');
   }
 }
 
@@ -79,6 +79,6 @@ export async function resourceHubImportStatus(req, { db, uid }) {
   const requestId = req.data?.requestId;
   if (typeof requestId !== 'string' || !/^[\w-]{8,100}$/.test(requestId)) throw new HttpsError('invalid-argument', 'Choose an import request.');
   const snapshot = await db.doc(`aiPrivate/${uid}/jobs/resource_import_${requestId}`).get();
-  if (!snapshot.exists || snapshot.get('action') !== 'resourceHubImportDraft') throw new HttpsError('not-found', 'This import could not be found.');
+  if (!snapshot.exists || snapshot.get('action') !== 'resourceHubImportDraft') throw new HttpsError('not-found', 'We couldn’t find this import.');
   return snapshot.get('status') === 'completed' ? { status: 'completed', suggestion: snapshot.get('result') } : { status: snapshot.get('status') };
 }

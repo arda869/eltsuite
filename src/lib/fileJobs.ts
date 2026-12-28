@@ -49,7 +49,7 @@ export function jobsTitle(list: Job[]): string {
 }
 
 /** One download with its place in the panel. `run` gets a way to say how far it is, which stops the work when Cancel was pressed. */
-export function download(name: string, run: (at: (part?: number, says?: string) => void) => Promise<unknown>, whyNot = 'It didn’t download. Check your connection and try again.') {
+export function download(name: string, run: (at: (part?: number, says?: string) => void) => Promise<unknown>, whyNot = 'The file didn’t download. Check your connection and try again.') {
   const go = async (id: number) => {
     const stopped = () => jobOf(id)?.state === 'stopped';
     setJob(id, { state: 'going', part: undefined, says: undefined, why: undefined, again: undefined, stop: () => setJob(id, { state: 'stopped', stop: undefined }) });
@@ -67,7 +67,7 @@ export function download(name: string, run: (at: (part?: number, says?: string) 
 }
 
 /** A lesson or task that couldn't be copied: nothing of it is left where it was going. */
-export const NOT_COPIED = 'We couldn’t copy it, so there is no copy yet. The original hasn’t changed. Check your connection and try again.';
+export const NOT_COPIED = 'We couldn’t copy the file, so there is no copy yet. The original hasn’t changed. Check your connection and try again.';
 /** One copy with its place in the panel. It says which file was made, or null when it couldn't be (the panel says so, with
  *  Try again, which does what `then` does once it works). */
 export function copying(name: string, run: (at: (part: number) => void) => Promise<string>, then: (id: string, job: number) => void, whyNot = 'We couldn’t make the copy. The file itself is as it was. Check your connection and your space, then try again.') {

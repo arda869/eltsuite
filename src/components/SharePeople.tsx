@@ -88,14 +88,14 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
     const playing = (p: Person) => plays && p.role === 'learner', sentCopy = told.sent.filter((p) => !playing(p)), given = verb === 'Sent to' ? sentCopy : to.filter((p) => !playing(p)), sentGame = told.sent.filter(playing), cant = told.failed.filter(playing), noWord = told.failed.filter((p) => !playing(p));
     const noFile = told.notAllowed.filter(playing), noLink = told.notAllowed.filter((p) => !playing(p));
     setDone([
-      sentCopy.length && copy ? `Sent to ${firsts(sentCopy)}. They get a copy of their own, and yours stays the same.` : given.length ? `${verb} ${firsts(given)}.` : '',
+      sentCopy.length && copy ? `Sent to ${firsts(sentCopy)}. They have their own copy. Yours stays the same.` : given.length ? `${verb} ${firsts(given)}.` : '',
       sentGame.length ? `${firsts(sentGame)} can play the game now, in ${many(sentGame) ? 'their own chats' : 'the chat'} with you.` : '',
       off.length ? `${firsts(off)} ${many(off) ? 'haven’t' : 'hasn’t'} been told, because messages are off in ${many(off) ? 'their' : 'the'} class.` : '',
       shut.length ? `${firsts(shut)} ${many(shut) ? 'haven’t' : 'hasn’t'} been told: you can’t send ${many(shut) ? 'them' : 'this person'} messages.` : '',
       noLink.length ? 'Copy the link and give it to them yourself.' : '',
       noFile.length ? `Give ${firsts(noFile)} a link to play instead: open the game, choose Share, then “Share a link to play…”.` : '',
       noWord.length ? `${firsts(noWord)} can open it, but we couldn’t send ${many(noWord) ? 'them' : 'this person'} the message.` : '',
-      cant.length ? `We couldn’t send the game to ${firsts(cant)} just now.` : '',
+      cant.length ? `We couldn’t send the game to ${firsts(cant)}.` : '',
     ].filter(Boolean).join(' '));
     setAgain(told.failed.length ? { people: told.failed, note: words, copy } : null);
   };
@@ -109,7 +109,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       if (!files.length) { /* Only learners who play: nobody gets the file. */ } else if (copy) await onSendCopy!(files); else await onShare(files, role === 'copy' ? 'view' : role);
     } catch (e) {
       console.error(e);
-      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share it just now. Check your connection and try again.');
+      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share the file. Check your connection and try again.');
       return setBusy('');
     }
     if (telling) await send(to, words, copy, 'Shared with');
@@ -147,10 +147,10 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
       {picked.length > 0 ? (
         <div className="s2-send">
-          {players.length > 0 && <p className="s2-what" role="status">{firsts(players)} {players.length > 1 ? 'get' : 'gets'} the game to play, in {players.length > 1 ? 'their own chats' : 'the chat'} with you. You see the best scores there. Learners can’t open or change this file.</p>}
-          {about ? <p className="s2-what">{about}</p> : !noRoles && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(players.length > 0, copying ? 'They get a copy of their own to change. Yours stays the same.' : role === 'edit' ? `They change this same file, so you see their changes in yours.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They read it, comment and suggest changes for you to accept.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
+          {players.length > 0 && <p className="s2-what" role="status">{firsts(players)} {players.length > 1 ? 'get' : 'gets'} the game to play, in {players.length > 1 ? 'their own chats' : 'the chat'} with you. You’ll see the best scores there. Learners can’t open or change this file.</p>}
+          {about ? <p className="s2-what">{about}</p> : !noRoles && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(players.length > 0, copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
           {!messages ? <p className="s2-msg">Messages are off for you, so they won’t be told. {link ? 'Copy the link and send it to them.' : 'Let them know yourself.'}</p>
-            : !copying && !players.length && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send it in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
+            : !copying && !players.length && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
           {telling && <textarea className="s2-note" aria-label="Add a message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a message" />}
           {failed && <p className="s2-msg err" role="alert">{failed}</p>}
         </div>

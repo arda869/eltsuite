@@ -37,7 +37,7 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
   await at('stall:', 5); await d.keyboard.press('Control+b'); await at('stall:');
   await text.getByRole('button', { name: 'Make a new style…' }).click();
   const box = d.getByRole('dialog').last(); await box.getByRole('textbox').fill('Title');
-  await box.getByText('This document has a style with that name').waitFor().catch(async () => { await box.getByRole('button', { name: 'Make style' }).click(); await box.getByText('This document has a style with that name').waitFor(); });
+  await box.getByText('This document already has a style with that name').waitFor().catch(async () => { await box.getByRole('button', { name: 'Make style' }).click(); await box.getByText('This document already has a style with that name').waitFor(); });
   await box.getByRole('textbox').fill('New word'); await box.getByRole('button', { name: 'Make style' }).click();
   await radio('New word').waitFor(); await until(async () => (await radio('New word').getAttribute('aria-checked')) === 'true', 'the paragraph has it');
   await at('bargain:'); await menu('Format', 'Paragraph styles', 'New word');
@@ -78,7 +78,7 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
 
   // 6. Deleting one says what happens to its text; the text stays as Normal text, and Undo brings the style back.
   await at('stall:'); await text.getByRole('button', { name: 'Change New word' }).click(); await text.getByRole('button', { name: 'Delete style…' }).click();
-  await d.getByText('Text that uses it stays, and becomes Normal text.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
+  await d.getByText('Text that uses it stays, but its style changes to Normal text. You can undo this.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
   await until(async () => (await radio('Normal text').getAttribute('aria-checked').catch(() => '')) === 'true', 'Normal text');
   assert.equal(await css('.cd-host p[data-pstyle^=s-]', 'fontStyle'), 'normal');
   await d.waitForTimeout(800); await editor((e) => e.commands.focus()); await d.keyboard.press('Control+z');

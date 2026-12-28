@@ -90,9 +90,9 @@ export function PickStage({ look = 'graphite', motif, mode, repeat, titles, rich
 
       <div className="pk-foot">
         {!canDraw && waitingText && remaining > 0 && <span className="pk-wait">{waitingText}</span>}
-        {!repeat && n > 0 && remaining === 0 && mode !== 'cards' && <span className="pk-wait">All {n} cards have been drawn.</span>}
+        {!repeat && n > 0 && remaining === 0 && mode !== 'cards' && <span className="pk-wait">That’s all {n} cards.</span>}
         {drawn.length > 1 && (
-          <span className="pk-history" aria-label="Cards drawn so far">
+          <span className="pk-history" aria-label="Cards already drawn">
             <span className="hint">Drawn</span>
             {drawn.map((i) => (
               <button key={i} type="button" className={'pk-chip' + (shown === i ? ' on' : '')} onClick={() => (setView(i), setRevealed(true))}>
@@ -190,7 +190,7 @@ function Deck({ n, remaining, repeat, canDraw, onDraw, current, result, animKey,
             <span className="pk-face-back" aria-hidden="true" />
           </div>
         ) : (
-          <div className="pk-placeholder">The card you draw appears here</div>
+          <div className="pk-placeholder">Your card will appear here</div>
         )}
       </div>
     </div>

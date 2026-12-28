@@ -20,7 +20,7 @@ export type ReadyScene = {video:VideoAsset;image:VideoAsset;audio?:VideoAsset;qu
 type Plan = {title:string;learningAim:string;scenes:PlannedScene[]};
 type Draft = {brief:string;audience:string;level:string;length:number;style:string;references:string[];plan:Plan|null;job:string;assembled:boolean};
 const blank = ():Draft => ({brief:'',audience:'Young learners',level:'A1',length:30,style:'3d-cartoon',references:[],plan:null,job:'',assembled:false});
-const asset = async (id:string) => {const s=await getDoc(doc(db,'videoAssets',id));if(!s.exists()||!s.data().ready)throw Error('A scene is still being saved. Continue again shortly.');return {...s.data(),id:s.id} as VideoAsset;};
+const asset = async (id:string) => {const s=await getDoc(doc(db,'videoAssets',id));if(!s.exists()||!s.data().ready)throw Error('A scene is still being saved. Try again in a moment.');return {...s.data(),id:s.id} as VideoAsset;};
 export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,onAssemble,visible=true,onOpen}:{uid:string;ownerName:string;assets:VideoAsset[];enabled:boolean;plannerEnabled:boolean;onError:(s:string)=>void;onAssemble:(scenes:ReadyScene[],title:string)=>void;visible?:boolean;onOpen?:()=>void}) {
   const key=`ll.videoBrief.${uid}`;
   const [draft,setDraft]=useState<Draft>(()=>{try{const d=JSON.parse(localStorage.getItem(key)||'null');return d&&typeof d.brief==='string'&&Array.isArray(d.references)&&(!d.plan||Array.isArray(d.plan.scenes))?{...blank(),...d}:blank();}catch{return blank();}});
@@ -41,13 +41,13 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       const r:{status:string;plan?:Plan;message?:string}=recover?await videoCall({action:'poll',jobId:id}):(await live.run(videoPlanCall,{action:'plan',requestId:id,brief:{brief:d.brief,audience:d.audience,level:d.level,length:d.length},visualStyle:d.style,references:d.references})).data as {status:string;plan?:Plan;message?:string};
       if(recover)live.settle();
       if(r.plan){commit({plan:r.plan,job:'',assembled:false});setEditingBrief(false);}
-      else if(r.status==='failed'){commit({job:''});throw Error(r.message||'The script could not be drafted. Your current script is kept.');}
-      else onError('Your script is still being drafted. Use Recover script to check again.');
+      else if(r.status==='failed'){commit({job:''});throw Error(r.message||'We couldn’t draft the script. Your current script is still here.');}
+      else onError('Your script isn’t ready yet. Choose Recover script to check again.');
     }catch(e){live.settle();setFailure((e as Error).message);onError((e as Error).message);}finally{running.current=false;if(alive.current)setBusy('');}
   };
   const wait = async (id:string) => {
-    while(!stop.current){const r=await videoCall<{status:string;assetId?:string;message?:string}>({action:'poll',jobId:id});if(r.assetId)return r.assetId;if(['failed','cancelled'].includes(r.status))throw Error(r.message||'A scene did not finish. Your completed media is kept.');await new Promise(r=>setTimeout(r,5000));}
-    throw Error('Generation paused here. Submitted scenes continue in your library; Continue generation recovers them.');
+    while(!stop.current){const r=await videoCall<{status:string;assetId?:string;message?:string}>({action:'poll',jobId:id});if(r.assetId)return r.assetId;if(['failed','cancelled'].includes(r.status))throw Error(r.message||'We couldn’t finish one of the scenes. The ones that are ready are saved.');await new Promise(r=>setTimeout(r,5000));}
+    throw Error('Paused. Scenes that have already started will finish. Choose Continue generation to go on.');
   };
   const generate = async () => {
     if(running.current||!current.current.plan)return;running.current=true;stop.current=false;setFailure('');setBusy('Preparing your approved script…');setPlanning(false);live.begin();
@@ -63,12 +63,12 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         s=current.current.plan!.scenes[i];
         if(!s.audio&&s.script.trim()) {
           setBusy(`Scene ${i+1}: recording the approved script…`);live.setStage('write',i+1,p.scenes.length);
-          if(!voices||!narrator)throw Error('No narration voice is available. Your script is kept.');
+          if(!voices||!narrator)throw Error('We couldn’t load a voice. Your script is still here.');
           const take=await createSpeech({text:voices.supportsDirections?s.script:spokenText(s.script),voice:narrator.id,accent:voices.supportsAccent?'British English':'',direction:voices.supportsDirections?'Narrate clearly and naturally for the selected learners. Read only the supplied words.':'',expectedModel:voices.model});
           const blob=await encodeMp3(take.samples,take.rate,'standard'), info=await mediaInfo(blob);
           const audio=await saveAsset(blob,{owner:uid,ownerName,name:`${s.title} · narration`,kind:'audio',duration:info.duration,description:s.script,voice:narrator.id,org:'',readers:[]});
           changeScene(i,{audio});
-          if(info.duration>s.duration+.1)throw Error(`Scene ${i+1}'s narration is ${info.duration.toFixed(1)} seconds. Shorten its script or choose 10 seconds, then continue. The recording is kept.`);
+          if(info.duration>s.duration+.1)throw Error(`Scene ${i+1}'s narration is ${info.duration.toFixed(1)} seconds. Shorten its script or choose 10 seconds, then continue. The recording is saved.`);
         } else if(s.audio && (await asset(s.audio)).duration>s.duration+.1)throw Error(`Scene ${i+1}'s narration is longer than its video. Shorten its script or choose 10 seconds.`);
         if(stop.current)break;
         s=current.current.plan!.scenes[i];
@@ -81,7 +81,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         if(stop.current)break;
         s=current.current.plan!.scenes[i];
         if(!s.video) {
-          setBusy(`Scene ${i+1}: making the video…`);live.setStage('pictures',i+1,p.scenes.length);live.note(`Bringing “${s.title}” to life.`);
+          setBusy(`Scene ${i+1}: making the video…`);live.setStage('pictures',i+1,p.scenes.length);live.note(`Making the video for “${s.title}”.`);
           const id=s.videoJob||crypto.randomUUID();changeScene(i,{videoJob:id,status:'working'});
           if(!s.videoJob)await videoCall({action:'generate',requestId:id,name:s.title,prompt:s.prompt,visualStyle:current.current.style,duration:s.duration,references:[s.image]});
           try{changeScene(i,{video:await wait(id),status:'complete'});}catch(e){if(!stop.current)changeScene(i,{status:'failed'});throw e;}
@@ -98,7 +98,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
   const update=(p:Partial<Draft>)=>commit(p);
   const total=draft.plan?.scenes.reduce((n,s)=>n+s.duration,0)||0;
   return <div className="vx-brief">
-    <p className="vx-help">1 · Give a brief → 2 · Review the full script → 3 · Generate video</p>
+    <p className="vx-help">1 · Describe your video → 2 · Check the script → 3 · Generate video</p>
     {planning && live.showing ? null : !draft.plan || editingBrief ? <div className="vx-fields">
       <h3>1. Describe your classroom video</h3>
       <label>Your brief<textarea aria-label="Video brief" rows={5} maxLength={3000} value={draft.brief} disabled={!!busy} onChange={e=>update({brief:e.target.value})} placeholder="A short cartoon about two friends buying fruit. Practise ‘Can I have…?’ Include a moment for learners to answer." /></label>
@@ -106,13 +106,13 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       <label>English level<NSelect value={draft.level} disabled={!!busy} onChange={e=>update({level:e.target.value})}>{['Pre-A1','A1','A2','B1','B2','C1','C2'].map(x=><option key={x}>{x}</option>)}</NSelect></label>
       <label>Approximate length<NSelect value={draft.length} disabled={!!busy} onChange={e=>update({length:Number(e.target.value)})}>{[20,30,40,60].map(x=><option key={x} value={x}>{x} seconds + question cards</option>)}</NSelect></label>
       <label>Visual style<NSelect value={draft.style} disabled={!!busy} onChange={e=>update({style:e.target.value})}>{VIDEO_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</NSelect></label>
-      <fieldset disabled={!!busy}><legend>Reuse saved characters (optional)</legend>{assets.filter(a=>a.kind==='character').map(a=><label className="vx-ref" key={a.id}><input type="checkbox" checked={draft.references.includes(a.id)} onChange={e=>update({references:e.target.checked?[...draft.references,a.id].slice(0,12):draft.references.filter(id=>id!==a.id)})}/>{a.name}</label>)}</fieldset>
+      <fieldset disabled={!!busy}><legend>Use saved characters (optional)</legend>{assets.filter(a=>a.kind==='character').map(a=><label className="vx-ref" key={a.id}><input type="checkbox" checked={draft.references.includes(a.id)} onChange={e=>update({references:e.target.checked?[...draft.references,a.id].slice(0,12):draft.references.filter(id=>id!==a.id)})}/>{a.name}</label>)}</fieldset>
       <VideoButton icon="videoSparkles" disabled={!plannerEnabled||!!busy||!draft.brief.trim()||!!draft.job} onClick={()=>void plan()}>{draft.plan ? "Suggest a new script" : "Suggest scenes and script"}</VideoButton>
       {draft.plan&&<VideoButton disabled={!!busy} onClick={()=>setEditingBrief(false)}>Return to current script</VideoButton>}
-      {!plannerEnabled&&<p className="vx-help">Script planning needs its server connection.</p>}
+      {!plannerEnabled&&<p className="vx-help">Script drafts aren’t set up yet.</p>}
     </div> : <div className="vx-fields">
-      <h3>2. Review every scene and spoken word</h3>
-      <p className="vx-help">This is the full script. Edit it before generation. Question cards are silent; suggested answers and teacher notes stay here.</p>
+      <h3>2. Check every scene and line</h3>
+      <p className="vx-help">This is the full script. Edit it before you make the video. Question cards are silent. Suggested answers and teacher’s notes stay here.</p>
       <label>Video title<input value={draft.plan.title} maxLength={100} disabled={!!busy} onChange={e=>update({plan:{...draft.plan!,title:e.target.value}})}/></label>
       <label>Learning aim<textarea value={draft.plan.learningAim} maxLength={500} disabled={!!busy} onChange={e=>update({plan:{...draft.plan!,learningAim:e.target.value}})}/></label>
       {draft.plan.scenes.map((s,i)=><section className="vx-scene" key={i}>
@@ -123,17 +123,17 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
           <label>Scene length<NSelect value={s.duration} onChange={e=>changeScene(i,{duration:Number(e.target.value),video:'',videoJob:'',status:''})}><option value={5}>5 seconds · up to 9 words</option><option value={10}>10 seconds · up to 20 words</option></NSelect></label>
           <label>Pause-and-answer question (optional)<textarea value={s.question} maxLength={500} onChange={e=>changeScene(i,{question:e.target.value})}/></label>
           <label>Suggested answer · teacher only<textarea value={s.answer} maxLength={500} onChange={e=>changeScene(i,{answer:e.target.value})}/></label>
-          <label>Interaction / teacher notes<textarea value={s.teacherNotes} maxLength={1000} onChange={e=>changeScene(i,{teacherNotes:e.target.value})}/></label>
+          <label>Interaction and teacher’s notes<textarea value={s.teacherNotes} maxLength={1000} onChange={e=>changeScene(i,{teacherNotes:e.target.value})}/></label>
           <div className="vx-actions"><VideoButton disabled={!i} onClick={()=>{const a=[...draft.plan!.scenes];[a[i-1],a[i]]=[a[i],a[i-1]];update({plan:{...draft.plan!,scenes:a},assembled:false});}}>Move scene earlier</VideoButton><VideoButton disabled={draft.plan!.scenes.length===1} onClick={()=>update({plan:{...draft.plan!,scenes:draft.plan!.scenes.filter((_,n)=>n!==i)},assembled:false})}>Remove scene</VideoButton></div>
         </fieldset>
         {s.video&&assets.find(a=>a.id===s.video)&&<AssetPreview asset={assets.find(a=>a.id===s.video)!}/>}
-        {s.status&&<p role="status">{s.status==='complete'?'Scene ready':s.status==='working'?'Video submitted':'Scene needs another attempt'}</p>}
+        {s.status&&<p role="status">{s.status==='complete'?'Scene ready':s.status==='working'?'Video submitted':'This scene needs another try'}</p>}
       </section>)}
-      <h3>3. Make the approved video</h3>
-      <p>{total} seconds of video · up to US${(total*.12).toFixed(2)} for video, plus scene images, script planning and narration. Saved scenes are reused when continuing.</p>
-      <p className="vx-help">Scenes, narration and 3-second question cards will be placed in order on your timeline. Voice-over does not guarantee matching mouth movements.</p>
+      <h3>3. Make the video</h3>
+      <p>{total} seconds of video · up to US${(total*.12).toFixed(2)} for video, plus scene pictures, script planning and voice-over. If you continue later, your saved scenes are used again.</p>
+      <p className="vx-help">The scenes, voice-over and 3-second question cards go on your timeline in order. The voice-over may not match the characters’ mouths.</p>
       <VideoButton icon="videoSparkles" disabled={!enabled||!!busy||draft.assembled} onClick={()=>void generate()}>{draft.assembled?'Added to your timeline':draft.plan.scenes.some(s=>s.videoJob||s.imageJob||s.audio)?'Continue generation':'Generate video from this script'}</VideoButton>
-      {!enabled&&<p className="vx-help">Your script can be prepared now. Video generation is awaiting service setup by your administrator.</p>}
+      {!enabled&&<p className="vx-help">You can prepare your script now. Your administrator needs to set up video generation before you can make the video.</p>}
       <VideoButton disabled={!!busy} onClick={()=>setEditingBrief(true)}>Back to brief</VideoButton>
     </div>}
     {!!draft.job&&!live.showing&&<VideoButton disabled={!!busy} onClick={()=>void plan(true)}>Recover script</VideoButton>}

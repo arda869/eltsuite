@@ -80,14 +80,14 @@ function Pictures({ list, start }: { list: PictureFile[]; start: number }) {
           onNext: at < list.length - 1 ? () => go(at + 1) : undefined,
           message: !now ? <span role="status">One moment…</span> : now === 'failed' ? (
             <>
-              <span role="alert">We couldn’t open this picture just now. Check your connection and try again.</span>
+              <span role="alert">We couldn’t open this picture. Check your connection and try again.</span>
               <button type="button" className="btn" onClick={() => { setLoaded(({ [p.key]: _, ...rest }) => rest); setAgain((n) => n + 1); }}>Try again</button>
             </>
           ) : undefined,
           note,
           actions: (
             <>
-              <button type="button" className="btn" aria-label="Download" onClick={() => { setNote(''); void p.download().catch(() => setNote('We couldn’t download that picture just now. Check your connection and try again.')); }}><UiIcon name="import" size={16} /><span>Download</span></button>
+              <button type="button" className="btn" aria-label="Download" onClick={() => { setNote(''); void p.download().catch(() => setNote('We couldn’t download that picture. Check your connection and try again.')); }}><UiIcon name="import" size={16} /><span>Download</span></button>
               {canShare && <button type="button" className="btn" aria-label="Share" onClick={() => setSharing(true)}><UiIcon name={Object.keys(p.doc!.members ?? {}).length || p.doc!.link ? 'groups' : 'lock'} size={15} /><span>Share</span></button>}
             </>
           ),

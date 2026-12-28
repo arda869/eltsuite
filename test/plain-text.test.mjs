@@ -50,7 +50,7 @@ test('every form’s own example reads without a note, and has an everyday name 
     }
     const first = P.readBlocks(f.eg), again = P.readBlocks(P.writeBlocks(first.content));
     // Two can’t come from text alone, and say so: a PDF’s own pages, and an element kept in its own lesson.
-    const says = { PDF: ['A PDF can’t come with the text. Add it here from My Files.'], element: ['This element isn’t in this lesson, so it stayed as text. Copy it from its own lesson, or add it again.'] };
+    const says = { PDF: ['A PDF can’t come with the text. Add it here from My Files.'], element: ['This item isn’t in this lesson, so it stays as text. Copy it from its own lesson, or add it again.'] };
     assert.deepEqual(first.notes.map((n) => n.text), says[f.n] ?? [], f.eg);
     assert.ok(P.sameContent(first.content, again.content), f.eg);
   }

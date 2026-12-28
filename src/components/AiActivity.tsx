@@ -29,7 +29,7 @@ export function useAiActivity({ active, title, detail = '', error = '', progress
     if (active) {
       put({id,title,detail,active:true,docked:!inWindow||hiddenPanel.current,progress,open:restore});
     } else if (wasActive.current) {
-      if(hiddenPanel.current||retainResult)put({id,title,detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active:false,docked:true,error,open:restore});
+      if(hiddenPanel.current||retainResult)put({id,title,detail:error?'Open the result to try again. Your lesson is as it was.':'Ready to review.',active:false,docked:true,error,open:restore});
       else remove(id);
     }
     wasActive.current=active;
@@ -41,7 +41,7 @@ export function useAiActivity({ active, title, detail = '', error = '', progress
     window.addEventListener('beforeunload',warn);
     return () => window.removeEventListener('beforeunload',warn);
   },[active]);
-  return { minimised, minimise: () => { hiddenPanel.current=true; setMinimised(true); put({id,title,detail:active?detail:error?'Open the result to retry. Your existing work is kept.':'Ready to review.',active,docked:true,error,progress,open:restore}); }, restore };
+  return { minimised, minimise: () => { hiddenPanel.current=true; setMinimised(true); put({id,title,detail:active?detail:error?'Open the result to try again. Your lesson is as it was.':'Ready to review.',active,docked:true,error,progress,open:restore}); }, restore };
 }
 
 export function AiActivityDock() {

@@ -1,0 +1,90 @@
+/* The minigames whose question or clue goes first (playPlan.ts, prizePlan.ts): where each part stands comes from there.
+   --ctl is the height of a button in the bar, --u a hundredth of the height, --small the size of its words. */
+.mini.is-planned .mini-tools { inset: auto; gap: 8px; align-items: center; pointer-events: none; z-index: 1; }
+.mini.is-planned .mini-tools button { width: var(--ctl) !important; height: var(--ctl); pointer-events: auto; border-radius: calc(var(--ctl) * 0.32); }
+.mini.is-planned .mini-tools svg { width: calc(var(--ctl) * 0.5); height: calc(var(--ctl) * 0.5); }
+.mini.is-planned :is(.pp-mid, .pp-right) { position: absolute; display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: 1; }
+.mini.is-planned .mini-facts { display: contents; }
+.mini.is-planned .pp-mid { justify-content: center; }
+.mini.is-planned .pp-right { justify-content: flex-end; }
+.mini.is-planned :is(.pp-mid, .pp-right) .mini-pill { height: var(--ctl); margin: 0; padding: 0 calc(var(--ctl) * 0.3); gap: calc(var(--ctl) * 0.16); border-radius: calc(var(--ctl) * 0.32); font: 800 calc(var(--small) * 1.12)/1 Karla, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap; text-shadow: none; }
+.mini.is-planned :is(.pp-mid, .pp-right) .mini-pill :is(svg, .mini-coin) { width: 1.2em; height: 1.2em; }
+.mini.is-planned .mini-turn { min-width: 0; }
+.mini.is-planned .pp-clock svg { transform: rotate(-90deg); fill: none; stroke: currentColor; stroke-width: 5; }
+.mini.is-planned .pp-clock circle:first-child { opacity: 0.25; }
+.mini.is-planned .pp-clock.is-late { color: #fff; background: #b3261e; }
+/* A phone held upright: hearts, time and stars share the row with the buttons. */
+.mini.is-planned.is-tall .pp-clock svg { display: none; }
+.mini.is-planned.is-tall :is(.mini-tools, .pp-mid, .pp-right) { gap: 6px; }
+.mini.is-planned:not(.is-wide) :is(.pp-mid, .pp-right) .mini-pill { padding: 0 9px; }
+.mini.is-planned.is-tall .pp-mid .mini-lives { padding: 0 7px; gap: 3px; }
+.mini.is-planned:not(.is-wide) .pp-count { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+
+/* One solid card for every one of them, so a red heart or a number never lies on the scene. */
+.mini[data-play]:not([data-look='simple']) :is(.mini-tools button, .pp-mid .mini-pill, .pp-right .mini-pill) { background: #17334af2; box-shadow: 0 2px 6px #0b1f2e40; }
+.mini[data-play][data-look='adult'] :is(.mini-tools button, .pp-mid .mini-pill, .pp-right .mini-pill) { background: #14161ff2; border: 1px solid #ffffff30; }
+.mini[data-play] .pp-mid .mini-pill.mini-turn { background: #b3430f; }
+.mini[data-play][data-look='adult'] .pp-mid .mini-pill.mini-turn { color: #241f1c; background: #f0c27c; }
+.mini[data-play] .pp-right .mini-pill.is-late, .mini[data-play][data-look] .pp-right .mini-pill.is-late { color: #fff; background: #b3261e; }
+.mini[data-play].is-side .pp-mid { justify-content: flex-start; }
+.mini[data-play].is-side :is(.pp-mid, .pp-right) .mini-pill { height: 32px; }
+
+/* The clue: a light card, across the top. */
+.mini[data-play] .mini-plate { max-width: none; min-height: 0; transform: none !important; padding: 4px calc(var(--u) * 3) 6px; border-radius: calc(var(--u) * 3); font-size: var(--text); line-height: 1.2; }
+.mini[data-play]:not(.is-wide) .mini-plate { border-radius: 16px; padding: 4px 14px 6px; }
+.mini[data-play][data-look='adult'] .mini-plate { color: #241f1c; background: #f7f0e2; border: 0; box-shadow: inset 0 0 0 1px #fff, 0 6px 20px #0006; font-family: Fraunces, serif; font-weight: 600; }
+html:root .mini[data-play][data-look='adult'] .mini-plate .mini-worn { --accent: #a13a1c; --accent-text: #a13a1c; --ink: #241f1c; --paper: #f7f0e2; }
+.mini[data-play] .mini-plate[data-long] { font-family: inherit; }
+.mini[data-play]:not([data-look]) .mini-plate[data-long], .mini[data-play][data-look='young'] .mini-plate { font-family: 'Lilita One', Karla, sans-serif; font-weight: 400; }
+html:root .mini[data-play] .mini-plate .mini-worn > :not(.mini-ink):has(img) { flex: none; width: auto; height: auto; }
+html:root .mini[data-play] .mini-plate img { height: var(--pic); max-height: none; width: auto; min-width: 0; max-width: calc(var(--pic) * 1.6); object-fit: cover; border-radius: 12px; }
+.mini[data-play] .mini-plate .mini-worn { display: flex; align-items: center; gap: calc(var(--u) * 4); width: 100%; justify-content: center; }
+.mini[data-play] .mini-plate.is-across > .mini-worn { flex-direction: row; }
+.mini[data-play] .mini-plate > span { text-wrap: balance; }
+.mini[data-play] .mini-plate .mini-worn .mini-ink { overflow-wrap: normal; }
+
+/* The number to press, on the sign, growing with the screen. */
+.mini[data-play] .mini-hit[data-key]::before { width: calc(var(--u) * 5) !important; height: calc(var(--u) * 5) !important; min-width: 24px; min-height: 24px; font-size: max(14px, calc(var(--u) * 3)) !important; transform: translate(-62%, -55%); }
+/* Balloon pop and Fruit catch: the number is over the corner of its word, never on a letter, and as large as the word’s sign asks for. */
+.mini:is([data-play='balloon'], [data-play='fruit']) .mini-hit[data-key] { container-type: size; }
+.mini:is([data-play='balloon'], [data-play='fruit']) .mini-hit[data-key]::before { width: max(24px, 38cqh) !important; height: max(24px, 38cqh) !important; font-size: max(14px, 23cqh) !important; transform: translate(-30%, -68%); }
+@media (hover: none) and (pointer: coarse) { .mini[data-play] .mini-hit[data-key]::before { content: none !important; } }
+
+/* Track dash: the arrows in the bottom corners, growing with the screen. */
+.mini[data-play] .mini-steer { inset: 0 !important; width: auto !important; height: auto !important; --a: max(44px, calc(var(--u) * 9)); --m: max(14px, calc(var(--u) * 3)); }
+.mini[data-play].is-wide .mini-steer { width: min(100%, calc(var(--u) * 133)) !important; margin: 0 auto; }
+.mini[data-play].is-tall .mini-steer { --a: 60px; }
+.mini[data-play].is-side .mini-steer { --a: 52px; }
+.mini[data-play] .mini-steer .mini-pill { width: var(--a) !important; min-width: 0; height: var(--a) !important; bottom: calc(var(--m) + var(--sb, 0px)) !important; padding: 0; justify-content: center; border-radius: calc(var(--a) * 0.32); }
+.mini[data-play] .mini-steer .mini-pill svg { width: 50%; height: 50%; }
+.mini[data-play] .mini-steer .is-left { left: calc(var(--m) + var(--sl, 0px)) !important; }
+.mini[data-play] .mini-steer .is-right { left: calc(var(--m) + var(--sl, 0px) + var(--a) + 8px) !important; }
+.mini[data-play] .mini-steer .is-down { right: calc(var(--m) + var(--sr, 0px)) !important; }
+.mini[data-play] .mini-steer .is-up { right: calc(var(--m) + var(--sr, 0px) + var(--a) + 8px) !important; }
+.mini[data-play='track'].is-side .pp-right { justify-content: flex-start; }
+@media (hover: hover) and (pointer: fine) { .mini[data-play='track'] .mini-hit[data-key]::before { transform: translate(-35%, -40%); } }
+
+/* Noughts and crosses: the answers under each other, a letter before each, starting in one line. */
+.mini[data-play='noughts'] { --ans: calc(var(--u) * 6); --row: calc(var(--u) * 16.5); }
+.mini[data-play='noughts'].is-tall { --ans: 24px; --row: 72px; }
+.mini[data-play='noughts'].is-side { --ans: 26px; --row: 76px; }
+.mini[data-play='noughts']:not(.is-side) .pp-mid { justify-content: flex-end; }
+.mini[data-play='noughts'] .mini-hit[data-key]::before { transform: translate(18%, 18%); }
+.mini[data-play='noughts'] .mini-over { padding: 0; align-items: flex-start; }
+.mini[data-play='noughts'] .mini-ask.is-choose { width: 100%; max-width: none; height: 100%; padding: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; }
+.mini[data-play='noughts'] .mini-ask .mini-choices { flex: 1; min-height: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: calc(var(--row) * 0.15); counter-reset: ans; }
+.mini[data-play='noughts'] .mini-ask .mini-choices button { flex: 0 1 var(--row); width: 100%; min-height: 48px; padding: 0 calc(var(--row) * 0.25) 0 calc(var(--row) * 0.95); text-align: left; font-size: var(--ans); line-height: 1.15; border-radius: calc(var(--row) * 0.24); counter-increment: ans; }
+.mini[data-play='noughts'] .mini-ask .mini-choices button::before { content: counter(ans, lower-alpha) / ''; position: absolute; top: 50%; left: calc(var(--row) * 0.2); transform: translateY(-50%); display: grid; place-items: center; width: calc(var(--row) * 0.52); height: calc(var(--row) * 0.52); border: 0; border-radius: 50%; color: #3f2a22; background: #ffd98a; font: 700 calc(var(--ans) * 0.72)/1 Karla, sans-serif; }
+.mini[data-play='noughts'][data-look='adult'] .mini-ask .mini-choices button:not(.is-right) { color: #241f1c; background: #f7f0e2; box-shadow: inset 0 0 0 1px #fff, 0 4px 14px #0006; font-family: Fraunces, serif; font-weight: 600; }
+.mini[data-play='noughts'][data-look='adult'] .mini-ask .mini-choices button::before { color: #fff; background: #5a3a26; }
+.mini[data-play='noughts'][data-look='simple'] .mini-ask .mini-choices button:not(.is-right) { background: #fffdf8; }
+.mini[data-play='noughts'][data-look='simple'] .mini-ask .mini-choices button::before { color: #262420; background: #f3dcae; }
+
+/* Where nothing is drawn, the same parts are as large as they would be in the scene. */
+.mini[data-play] .mini-plain .mini-slots { width: 100%; }
+.mini[data-play] .mini-plain .mini-slots i { width: min(calc(var(--u) * 9), 11%); font-size: min(calc(var(--u) * 5.6), 28px); }
+.mini[data-play] .mini-plain .mini-slots i.gap { width: 10px; }
+.mini[data-play] .mini-plain .mini-choices { gap: max(8px, calc(var(--u) * 1.4)); }
+.mini[data-play] .mini-plain .mini-choices button { min-height: max(52px, calc(var(--u) * 13)); font-size: clamp(20px, calc(var(--u) * 5), 64px); }
+.mini[data-play]:not(.is-wide) .mini-plain .mini-choices button { font-size: 20px; }
+.mini[data-play] .mini-plain .is-letters button { width: min(calc(var(--u) * 12), 17%); font-size: clamp(24px, calc(var(--u) * 5), 64px) !important; min-width: 41px; height: auto; min-height: 44px; aspect-ratio: 1; }

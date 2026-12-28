@@ -21,15 +21,15 @@ export type DgAttrs = { id: string; kind: DgKind; title: string; labels: string[
 
 type Spec = { label: string; hint: string; min: number; max: number; add?: string; cellLabel?: (i: number, n: number) => string | null; ends?: string[] };
 export const DG: Record<DgKind, Spec> = {
-  mind: { label: 'Mind map', hint: 'A word or topic in the middle with ideas around it: vocabulary, brainstorming, planning', min: 3, max: DEEP_MAX, add: 'branch' },
-  venn: { label: 'Venn diagram', hint: 'Two circles: what is only in one, and what they share', min: 3, max: 3, cellLabel: (i) => (i === 0 ? 'First circle' : i === 1 ? 'Both' : 'Second circle') },
+  mind: { label: 'Mind map', hint: 'A word or topic with ideas around it: vocabulary, brainstorming, planning', min: 3, max: DEEP_MAX, add: 'branch' },
+  venn: { label: 'Venn diagram', hint: 'Two circles that overlap, for comparing two things', min: 3, max: 3, cellLabel: (i) => (i === 0 ? 'First circle' : i === 1 ? 'Both' : 'Second circle') },
   compare: { label: 'T-chart', hint: 'Columns side by side: pros and cons, formal and informal, then and now', min: 2, max: 4, add: 'column', cellLabel: () => 'Column title' },
   cline: { label: 'Cline', hint: 'A scale from one end to the other: always … never, certain … impossible, hot … freezing', min: 3, max: 8, add: 'point', ends: ['One end', 'The other end'] },
   flow: { label: 'Flow chart', hint: 'Steps in order with arrows: a process, a story, instructions, a sentence pattern', min: 2, max: 8, add: 'step' },
-  steps: { label: 'Flow chart down the page', hint: 'Boxes of sentences, one under the other, with an arrow between them. Put numbered gaps in the boxes for a summary to complete', min: 2, max: 10, add: 'box' },
-  cycle: { label: 'Cycle', hint: 'Steps that come round again: life cycles, daily routines, the water cycle', min: 3, max: 6, add: 'step' },
-  tree: { label: 'Tree', hint: 'One word or idea at the top and its branches: word families, categories, a family tree', min: 3, max: DEEP_MAX, add: 'branch' },
-  quad: { label: 'Four squares', hint: 'Two lines across each other: formal or informal, spoken or written, likely or unlikely', min: 4, max: 4, ends: ['Top', 'Bottom', 'Left', 'Right'] },
+  steps: { label: 'Flow chart down the page', hint: 'Boxes of sentences, one under the other, with arrows. Add numbered gaps to make a summary completion task', min: 2, max: 10, add: 'box' },
+  cycle: { label: 'Cycle', hint: 'Steps in a circle: life cycles, daily routines, the water cycle', min: 3, max: 6, add: 'step' },
+  tree: { label: 'Tree', hint: 'One word or idea with its branches below: word families, categories, a family tree', min: 3, max: DEEP_MAX, add: 'branch' },
+  quad: { label: 'Four squares', hint: 'Two lines that cross: formal or informal, spoken or written, likely or unlikely', min: 4, max: 4, ends: ['Top', 'Bottom', 'Left', 'Right'] },
   pyramid: { label: 'Pyramid', hint: 'Levels from the top down: a ranking, from word to text, most to least important', min: 3, max: 5, add: 'level' },
 };
 export const DG_KINDS = Object.keys(DG) as DgKind[];

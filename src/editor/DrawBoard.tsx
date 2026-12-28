@@ -22,7 +22,7 @@ function DrawBoardView({ node, updateAttributes, selected }: NodeViewProps) {
       {classId && user && node.attrs.id ? (
         <BoardTask a={node.attrs as BoardAttrs2} me={{ classId, taskId: '', uid: user.uid, name: 'Teacher', teacher: true }} classmates={classmates} />
       ) : (
-        <p className="hint">The board appears here.</p>
+        <p className="hint">The board will appear here.</p>
       )}
     </NodeViewWrapper>
   );
@@ -62,7 +62,7 @@ function DrawBoardPanel({ node, space, update }: ElementProps) {
             </NSelect>
           </label>
         )}
-        <PHint>{scope === 'class' ? 'Prepare it now: draw, type or add pictures. In the lesson you choose who draws, or lock it.' : (scope === 'group' ? 'Each group gets its own board' : 'Each learner gets their own board') + '; they draw on it unless you lock it.'}</PHint>
+        <PHint>{scope === 'class' ? 'Draw, type or add pictures now. In the lesson you choose who draws, or lock the board.' : (scope === 'group' ? 'Each group gets its own board' : 'Each learner gets their own board') + '; they can draw unless you lock the board.'}</PHint>
       </section>}
       <section className="el-sec" aria-label="How it shows">
         <h4 className="el-sec-title">How it shows</h4>
@@ -70,7 +70,7 @@ function DrawBoardPanel({ node, space, update }: ElementProps) {
           <span className="el-label">Shows</span>
           <NSelect value={node.attrs.display ?? 'expand'} onChange={(e) => update({ display: e.target.value })}>
             <option value="inline">In the task</option>
-            <option value="expand">In the task, can enlarge</option>
+            <option value="expand">In the task, with a full-screen button</option>
             <option value="full">Full screen</option>
           </NSelect>
         </label>

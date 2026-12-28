@@ -80,10 +80,10 @@ export function SfxSettings({ everyone = false }: { everyone?: boolean }) {
   return (
     <div className="snd">
       {everyone ? (
-        <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. What you add here is for every teacher.</p>
+        <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. Any you add here are for every teacher.</p>
       ) : (
         <>
-      <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects for everyone. Add your own here: they appear under “Your sounds” when you add an effect, in your projects only.</p>
+      <p className="hint snd-intro">The Media Editor comes with {SFX.length} sound effects. Add your own here and find them under “Your sounds”. Only you can use them.</p>
           <div className="sfx-add">
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, for example: School canteen" maxLength={40} aria-label="Name of the sound" />
             <button type="button" className="btn small-btn primary" onClick={() => ref.current?.click()}>
@@ -120,7 +120,7 @@ export function SfxSettings({ everyone = false }: { everyone?: boolean }) {
       </button>
       {open && (
         <div className="snd-group">
-          {everyone && <span className="hint">{owner ? 'You keep this set: what you upload replaces the sound the app makes, for every teacher.' : 'Only the owner of ELT Suite can replace these.'}</span>}
+          {everyone && <span className="hint">{owner ? 'What you upload here replaces the sound the app makes, for every teacher.' : 'Only the owner of ELT Suite can replace these.'}</span>}
           {SFX.map((s) => (
             <DefaultRow key={s.k} k={s.k} label={s.label} dur={s.dur} owner={owner} />
           ))}

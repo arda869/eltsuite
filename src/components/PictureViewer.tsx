@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { flushSync } from 'react-dom';
 import { byTouch, doubleTap, glide, pinch, swipe, useBackCloses, type Way } from '../lib/touch';
 import { UiIcon } from './UiIcon';
+import { within } from '../lib/buzz';
 import './picture-viewer.css';
 
 // A picture, larger, over the page: the one enlarger in ELT Suite. Two frames share it: pictures in a
@@ -20,6 +21,10 @@ type Props = {
   /** What the dialog is called for screen readers. */
   label: string;
   onClose: () => void;
+  /** How large it opens. A page already as wide as the screen opens larger, at its top left. */
+  start?: number;
+  /** Opened larger, it shows its middle: a chart or a picture. */
+  middle?: boolean;
   /** What is shown: a lesson's picture with its labels, or an <img> (dark). */
   children: ReactNode;
   /** In a lesson with several pictures, with a finger: which this is, and the ones beside it. */
@@ -44,8 +49,8 @@ type Props = {
   };
 };
 
-export function PictureViewer({ name, label, onClose, children, dark, others }: Props) {
-  const [zoom, setZoom] = useState(1);
+export function PictureViewer({ name, label, onClose, children, dark, others, start = 1, middle }: Props) {
+  const [zoom, setZoom] = useState(start);
   const [finger] = useState(byTouch);
   useBackCloses(finger, onClose);
   const beside = dark ?? others;
@@ -82,7 +87,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
     const area = stage.current, pic = art.current;
     if (!area || !pic) return;
     const a = pic.getBoundingClientRect(), fx = (x - dx - a.left) / a.width, fy = (y - dy - a.top) / a.height;
-    flushSync(() => setZoom(Math.max(1, Math.min(MOST, next))));
+    flushSync(() => setZoom(within(zoom, next, 1, MOST)));
     const b = pic.getBoundingClientRect();
     area.scrollLeft += b.left + fx * b.width - x;
     area.scrollTop += b.top + fy * b.height - y;
@@ -165,6 +170,12 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
     if (!isDark) watch.observe(pic);
     return () => watch.disconnect();
   }, [isDark]);
+  // Its size is known only now.
+  const placed = !!room.w && shape;
+  useLayoutEffect(() => {
+    const area = stage.current;
+    if (middle && placed && area) area.scrollTo((area.scrollWidth - area.clientWidth) / 2, (area.scrollHeight - area.clientHeight) / 2);
+  }, [middle, placed]);
   const own = dark?.size;
   // A small picture grows too, up to three times its size: past that it only blurs.
   const fit = own && room.w ? Math.min(room.w / own.w, room.h / own.h, 3) : 0;
@@ -222,7 +233,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
         <button ref={close} type="button" className={dark ? 'btn' : 'icon-tool'} aria-label={dark ? 'Close' : 'Close enlarged picture'} data-tip={dark ? 'Close (Esc)' : undefined} onClick={onClose}><UiIcon name="videoClose" /></button>
       </div>
       {!dark && tools}
-      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoom > 1 || undefined} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'none' }} tabIndex={0} role="group" aria-label={dark ? `${name}, picture. Scroll to see more when it’s larger` : 'Enlarged picture; scroll to see more'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={onStageClick}>
+      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoom > 1 || undefined} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'none' }} tabIndex={0} role="group" aria-label={dark ? `${name}, picture. Scroll to see the whole picture` : 'Enlarged picture. Scroll to see the whole picture'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={onStageClick}>
         <div ref={art} className="picture-viewer-art" data-swiped="" style={{ ...artStyle, touchAction: zoom > 1 ? undefined : 'none' }}>{children}</div>
       </div>
       {dark?.message && <div className="picture-viewer-msg">{dark.message}</div>}

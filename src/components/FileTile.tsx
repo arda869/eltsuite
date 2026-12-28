@@ -90,12 +90,12 @@ export function SelectionBar({ picks, children, here }: { picks: Picks; children
   }, [on]);
   if (!picks.sel.size) return null;
   if (foot) return createPortal(
-    <div className="pho-picks" role="toolbar" aria-label="What to do with what you chose">
+    <div className="pho-picks" role="toolbar" aria-label="Actions for the selected files">
       <div><button type="button" className="pho-x" aria-label="Clear" onClick={picks.clear}><UiIcon name="close" size={22} /></button><b role="status">{picks.sel.size} selected</b><button type="button" className="btn link" onClick={picks.all}>Select all</button></div>
       <div className="pho-picks-acts">{children}</div>
     </div>, document.body);
   return (
-    <div className="ma-selbar" role="toolbar" aria-label="What to do with what you chose">
+    <div className="ma-selbar" role="toolbar" aria-label="Actions for the selected files">
       <button type="button" className="ftile-more" aria-label="Clear" data-tip="Clear" onClick={picks.clear}><UiIcon name="close" size={16} /></button>
       <b role="status">{picks.sel.size} selected</b>
       {children}

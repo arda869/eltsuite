@@ -1,12 +1,12 @@
 import { crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
 import type { Hit, World } from '../world';
+import { trayCells } from '../playPlan';
 import { C, clamp, DYES, ease, PALE, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
 
 // Word bridge, simple: two clay cliffs over a paper sea. Each letter is a card that hangs between them, and the learner's picture walks
 // as far as the letters go. A long word crosses on more than one floor, from the right cliff of one to the left of the next.
 
 const FOX = 1.35, ROW = 2.1; // room over a row, and one row to the next, in planks
-const TILE = 0.1385; // the smallest loose letter, across the frame: 44 px when it is 320 wide
 type Tile = { ch: string; x: number; y: number; to: [number, number] | null; hit: Hit; used: boolean; q: number; size: number; dye: string };
 type Plank = { ch: string; how: 'in' | 'missed' | 'given'; q: number; from: [number, number, number] | null };
 type Stop = { x: number; y: number; row: number };
@@ -15,31 +15,29 @@ export function bridge(s: Sheet): World {
   const { api } = s, words = wordsOf(api.game), calm = api.calm;
   let item = words[0], slots: Slot[] = [], trays: string[][] = [], rows: number[][] = [], tiles: Tile[] = [], planks = new Map<number, Plank>(), placed = 0, part = 0, over: '' | 'right' | 'missed' = '', now = 0, began = 0, fell = -1, warned = false, rush = false;
   // One plank across, and where the first row's planks are, in units.
-  let P = 100, top = 200, path: Stop[] = [], walk = 0, goal = 0, pace = 3.4, sad = 9, won = 9, foot = 0.8, lay = '';
+  let P = 100, top = 200, path: Stop[] = [], walk = 0, goal = 0, pace = 3.4, sad = 9, won = 9, foot = 0.8, lay = '', laid = '';
   const partStart = (n: number) => trays.slice(0, n).reduce((a, t) => a + t.length, 0);
-  const trayTop = (n: number) => 0.985 - (n > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, n), TILE, 0.17)) * (4 / 3);
-  const at = (slot: number): [number, number] => { const r = rows.findIndex((x) => x.includes(slot)), row = rows[r]; const n = row.length, k = row.indexOf(slot); return [s.w / 2 + (k - (n - 1) / 2) * P, top + r * ROW * P + (n > 2 ? Math.sin((k / (n - 1)) * Math.PI) * P * 0.1 : 0)]; };
+  /** Where the bridge and its letters stand. When that changes, as on a phone that is turned, the word is laid out again. */
+  const ground = () => { const z = api.zones(); return JSON.stringify([z.how, z.px, z.high, z.field, z.tray]); };
+  const mid = () => { const { field } = api.zones(); return (field.x + field.w / 2) * s.w; };
+  const at = (slot: number): [number, number] => { const r = rows.findIndex((x) => x.includes(slot)), row = rows[r]; const n = row.length, k = row.indexOf(slot); return [mid() + (k - (n - 1) / 2) * P, top + r * ROW * P + (n > 2 ? Math.sin((k / (n - 1)) * Math.PI) * P * 0.1 : 0)]; };
   const say = () => api.hits(over ? [] : tiles.filter((t) => !t.used).map((t) => t.hit));
   const reached = () => { const n = nextSlot(slots, placed), stops = slots.map((_, i) => i).filter((i) => rows.some((r) => r.includes(i))); if (n < 0) return stops.length; return placed ? stops.filter((i) => i < n).length : 0; };
 
   const layTray = () => {
-    const tray = trays[part] ?? [], n = tray.length; tiles = [];
-    if (n && !over) {
-      const lines = n > 7 ? 2 : 1, most = Math.ceil(n / lines), w = clamp(0.94 / most, TILE, lines > 1 ? TILE : 0.17), h = w * (4 / 3), used = usedTiles(tray, slots.filter((x) => !x.given).slice(partStart(part)), placed - partStart(part));
-      tiles = tray.map((ch, i) => { const row = Math.floor(i / most), inRow = row ? n - most : most, x = 0.5 + ((i % most) - (inRow - 1) / 2) * w, y = 0.985 - h * (lines - row - 0.5); return { ch, x: x * s.w, y: y * s.h, to: null, used: used.has(i), q: 9, size: w * s.w * 0.84, dye: PALE[(i + part) % 5], hit: { id: 't' + i, label: ch, x, y, w, h, drag: true } }; });
-    }
-    foot = trayTop(n); say();
+    const tray = trays[part] ?? [], n = tray.length, z = api.zones(); tiles = [];
+    if (n && !over) { const c = trayCells(n, z), used = usedTiles(tray, slots.filter((x) => !x.given).slice(partStart(part)), placed - partStart(part)); tiles = tray.map((ch, i) => { const p = c.at(i); return { ch, x: p.x * s.w, y: p.y * s.h, to: null, used: used.has(i), q: 9, size: c.size * s.w, dye: PALE[(i + part) % 5], hit: { id: 't' + i, label: ch, ...p, w: c.cell.w, h: c.cell.h, drag: true } }; }); }
+    foot = z.tray.y; say();
   };
   const load = (index: number, from: number, mark: MiniMark) => {
     item = words[index]; slots = slotsOf(item.w); trays = traysOf(item.w, `${api.seed}:${index}`); placed = mark.p ?? 0; over = mark.r ? 'right' : mark.x ? 'missed' : ''; began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; sad = won = 9;
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
-    // The most room is kept for the bridge whichever part of the letters is showing.
-    const room = trayTop(Math.max(0, ...trays.map((t) => t.length))) - 0.02; let pitch = 0;
+    const z = api.zones(), line = z.how === 'tall' ? 0.034 : 0.05; let pitch = 0;
     for (let n = slots.length; n >= Math.min(4, slots.length); n--) {
-      const all = rowsOfSlots(slots, n), wide = Math.max(...all.map((r) => r.length)), p = Math.min(0.8 / wide, ((room * 0.75) / (FOX + 1.15 + (all.length - 1) * ROW)), 0.118);
-      if (Math.min(p, 0.078) > Math.min(pitch, 0.078) * 1.04) { pitch = p; rows = all; }
+      const all = rowsOfSlots(slots, n), wide = Math.max(...all.map((r) => r.length)), p = Math.min(z.field.w / (wide + 2.3), (z.field.h * 0.75) / (FOX + 1 + (all.length - 1) * ROW), 0.12);
+      if (Math.min(p, line) > Math.min(pitch, line) * 1.04) { pitch = p; rows = all; }
     }
-    const free = s.h * 0.13, floors = FOX + 1.15 + (rows.length - 1) * ROW; P = Math.min(pitch * s.w, (room * s.h - free) / floors); top = free + Math.max(0, room * s.h - free - floors * P) * 0.5 + (FOX + 0.55) * P; lay = `${index}:${s.tall}`;
+    P = pitch * s.w; top = z.field.y * s.h + Math.max(0, z.field.h * s.h - (FOX + 1 + (rows.length - 1) * ROW) * P) / 2 + (FOX + 0.5) * P; laid = ground(); lay = `${index}:${laid}`;
     path = [{ x: at(rows[0][0])[0] - P * 1.35, y: top - P / 2, row: 0 }]; rows.forEach((r, k) => r.forEach((i) => { const [x, y] = at(i); path.push({ x, y: y - P / 2, row: k }); }));
     const end = path[path.length - 1]; path.push({ x: end.x + P * 1.45, y: end.y, row: end.row });
     planks = new Map(); let k = 0;
@@ -71,9 +69,10 @@ export function bridge(s: Sheet): World {
     if (nextSlot(slots, placed) < 0 && !over) api.right();
   };
 
+  const z0 = mid;
   /** The two cliffs, each with a ledge where a row of the bridge begins. */
   const cliffs = (c: Cutter) => {
-    const { all } = s, level = rows.map((_, r) => top + r * ROW * P - P / 2), half = rows.map((r) => (r.length / 2) * P + P * 0.06), mid = s.w / 2, low = all.b + 60;
+    const { all } = s, level = rows.map((_, r) => top + r * ROW * P - P / 2), half = rows.map((r) => (r.length / 2) * P + P * 0.06), mid = z0(), low = all.b + 60;
     const face = (side: number, inset: number, down: number) => (g: CanvasRenderingContext2D) => {
       const X = (x: number) => mid + side * x, far = (side < 0 ? mid - all.l : all.r - mid) + 60; g.moveTo(X(far), level[0] + down); g.lineTo(X(half[0] + inset + P * 0.1), level[0] + down);
       rows.forEach((_, r) => {
@@ -99,10 +98,12 @@ export function bridge(s: Sheet): World {
       for (let i = 0; i < 7; i++) { const y = s.h + 110 + i * 92; if (y < c.all.b - 20) c.at(c.all.l + (c.all.r - c.all.l) * (0.14 + ((i * 0.618) % 1) * 0.72), y, () => { c.poly([[34, 0], [66, -24], [60, 0], [66, 24]], DYES[(i * 2 + 1) % 6][1], 1).cut('M-52 0Q-14 -40 40 0 -14 40-52 0Z', DYES[(i * 2 + 1) % 6][0], 1).disc(-28, -5, 4.5, C.ink, 0); }, { size: 0.75 + (i % 3) * 0.18, sx: i % 2 ? -1 : 1, turn: tilt(i, 0.12) }); }
     });
   };
-  const blank = (on: boolean) => s.piece(`blank${on}|${Math.round(P)}`, [-P / 2, -P / 2, P / 2, P / 2], (c) => { const w = P * 0.88, box = (g: CanvasRenderingContext2D) => g.roundRect(-w / 2, -w / 2, w, w, P * 0.08); c.cut(box, on ? '#fffdf899' : '#fffdf838', 0).strip(box, C.cream, P * (on ? 0.05 : 0.03), 0, on ? undefined : [P * 0.09, P * 0.09]); });
+  const blank = (on: boolean) => s.piece(`blank${on}|${Math.round(P)}`, [-P / 2, -P / 2, P / 2, P / 2], (c) => { const w = P * 0.88, box = (g: CanvasRenderingContext2D) => g.roundRect(-w / 2, -w / 2, w, w, P * 0.08); c.cut(box, on ? '#fff3cf' : '#fbf3e2', 1).strip(box, on ? '#d9603f' : '#b9a98c', P * (on ? 0.06 : 0.03), 0, on ? undefined : [P * 0.09, P * 0.09]); });
   const card = (ch: string, how: 'in' | 'right' | 'missed') => s.tile(ch, P * 0.96, how === 'right' ? C.moss : how === 'missed' ? '#f3c4b1' : C.card);
   return {
-    load, change, press,
+    load,
+    resize: () => { if (!laid || laid === ground()) return; const c = api.now(); if (c) load(c.i, c.from, c.play.a[c.i] ?? {}); },
+    change, press,
     drag: (id, x, y, done) => { const t = tiles.find((q) => q.hit.id === id); if (!t || t.used || over) return; t.to = done ? null : [x * s.w, y * s.h]; if (done && y < foot) press(id); },
     key: (key) => {
       if ([...key].length !== 1 || over || !/[\p{L}\p{N}]/u.test(key)) return false;

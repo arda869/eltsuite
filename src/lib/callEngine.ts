@@ -211,7 +211,7 @@ export async function retryMic(): Promise<boolean> {
 
 // Leaving, or going elsewhere, while a room is still opening: that room is given up.
 let giveUp: (() => void) | null = null;
-const GIVEN_UP = new Error('Given up');
+const GIVEN_UP = new Error('Gave up');
 export function startEngine(call: OpenCall) {
   giveUp?.();
   queue = queue.then(async () => {

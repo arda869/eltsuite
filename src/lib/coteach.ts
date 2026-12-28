@@ -24,7 +24,7 @@ export const canEdit = (c: ClassDoc | null | undefined, uid?: string | null) => 
 
 export async function inviteTeacher(c: ClassDoc, email: string, role: CoRole, byName: string) {
   const k = emailKey(email);
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) throw new Error('That doesn’t look like an email address.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) throw new Error('That email address doesn’t look right. Check it and try again.');
   await updateDoc(doc(db, 'classes', c.id), { [`invites.${k}`]: { role, by: byName, at: Date.now() }, inviteEmails: arrayUnion(keyEmail(k)) });
 }
 export async function cancelInvite(c: ClassDoc, email: string) {

@@ -11,12 +11,12 @@ import type { Draft, TextEditing } from './useTextEditing';
 // being changed, typed in where it stands.
 
 export const LOCKED: Record<Exclude<Block['locked'], ''>, string> = {
-  unreadable: 'This PDF doesn’t say which letters these are, so the words can’t be changed safely.',
-  vertical: 'These words run down the page. We can’t change words like these yet.',
+  unreadable: 'We can’t tell which letters these are, so you can’t change these words.',
+  vertical: 'You can’t change words that run down the page yet.',
   rtl: 'Words written from right to left can’t be changed here yet.',
-  script: 'The letters of this script join up in ways we can’t redraw safely yet, so these words can’t be changed.',
-  crooked: 'These words are too crooked to change here. Clean up a scan can straighten the page first.',
-  photo: 'These words are on a photo, so covering the words would show. Put a text box on top instead.',
+  script: 'We can’t redraw the joined letters of this script yet, so you can’t change these words.',
+  crooked: 'These words are too crooked to change. Use Clean up a scan first.',
+  photo: 'These words are on a photo, so covering them would show. Add a text box on top instead.',
 };
 const pct = (n: number) => `${n * 100}%`;
 const boxAt = (v: Block['view'], pad = 0) => ({ left: pct(v.x), top: pct(v.y), width: pct(v.w), height: pct(v.h), margin: -pad, padding: pad, boxSizing: 'content-box' as const, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: `${pad}px ${pad}px` } : {}) });
@@ -74,12 +74,12 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
     <>
       {pg.pictures.filter((p) => pg.kind !== 'scan' && !(p.view.w > 0.9 && p.view.h > 0.9)).map((p) =>
         te.chosen?.id === p.id ? <Picture key={p.id} te={te} p={p} page={pg.page} px={px} /> : (
-          <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture is part of the page in a way we can’t change' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned, or built into the page, so the picture can’t be changed here. You can still put a box on top of the picture.') : void te.choosePicture(pg.page, p))} />
+          <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture can’t be changed here' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned or part of the page, so you can’t change it here. You can still add a box on top of the picture.') : void te.choosePicture(pg.page, p))} />
         ))}
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], unsure = !!b.scan?.unsure && !b.scanEdit, crowded = (b.edit || b.scanEdit) && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put the text right` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to correct the text` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -102,7 +102,7 @@ function drag(e: React.PointerEvent, px: number, turn: number, move: (dx: number
 }
 
 // ---- the words, typed in place ------------------------------------------------------------------
-export const CLASH = { text: 'The text now runs over the words beside it.', picture: 'The text now runs over a picture.', line: 'The text now runs over a line on the page.', box: 'The text no longer fits in its box.', page: 'The text now runs off the page.' };
+export const CLASH = { text: 'The text now covers the words near it.', picture: 'The text now covers a picture.', line: 'The text now covers a line on the page.', box: 'The text no longer fits in its box.', page: 'The text no longer fits on the page.' };
 
 function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing; pg: PageBlocks; block: Block; draft: Draft; grow: TextEditing['made']; px: number; live?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

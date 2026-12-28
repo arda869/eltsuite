@@ -2,19 +2,19 @@
 export const taskCatalogue = [
   {
     "key": "activity-languageMaze",
-    "description": "Follow a path through language choices. The app checks each move against the teacher’s route."
+    "description": "Learners follow a path through language choices. Each move is checked against your route."
   },
   {
     "key": "activity-logicGrid",
-    "description": "Use clues to match categories. Mark possible and impossible pairs, then check your solution."
+    "description": "Learners use clues to match categories. They mark possible and impossible pairs, then check their solution."
   },
   {
     "key": "activity-formFill",
-    "description": "Complete a practical form such as a booking or application. The teacher chooses the field types and checks."
+    "description": "Learners complete a form, such as a booking or an application. You choose the fields and what is checked."
   },
   {
     "key": "activity-passWrite",
-    "description": "A story moves from learner to learner. Each reads only the last line and writes the next. You show the whole stories at the end."
+    "description": "A story moves from learner to learner. Each reads only the last line and writes the next. You show the finished stories at the end."
   },
   {
     "key": "activity-tiles",
@@ -26,19 +26,19 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-goFish",
-    "description": "Learners ask each other for picture cards, one question at a time: “Do you have an apple?”, “Do you have any sugar?” The first to hold a family of four wins. On their own, they play the computer."
+    "description": "Learners ask each other for what they need: “Do you have an apple?”, “Do you have any sugar?” The cards are pictures only, so they remember the words. The first to hold all four of a family wins. A learner on their own can play against the computer."
   },
   {
     "key": "activity-ships",
-    "description": "Each side hides its ships on a grid with people down the side and verbs along the top. Learners say the full sentence for a square to fire at it. You choose the words and the language. On their own, they play the computer."
+    "description": "Each side hides its ships on a grid with people down the side and verbs along the top. Learners say the full sentence for a square to fire at it. You choose the words and the language. A learner on their own can play against the computer."
   },
   {
     "key": "activity-secretPicture",
-    "description": "Each side has a secret picture on a grid. Learners say its points, one at a time, and the other side draws what they hear. Good for letters, numbers and full sentences. On their own, they play the computer."
+    "description": "Each side has a secret picture on a grid. Learners say its points, one at a time, and the other side draws what they hear. Use it to practise letters, numbers and full sentences. A learner on their own can play against the computer."
   },
   {
     "key": "activity-counters",
-    "description": "Learners move counters along the lines of a board. A counter moves only when the group accepts the language. You choose the lines, what happens on a full space and how to win."
+    "description": "Learners move counters along the lines of a board. A counter moves only when the group agrees that the language is correct. You choose the lines, what happens on a full space and how to win."
   },
   {
     "key": "activity-board",
@@ -46,7 +46,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-bingo",
-    "description": "Each learner gets a different card from your shared set of items. Draw calls, let learners mark their squares and check a winning claim."
+    "description": "Each learner gets a different card with items from your list. You call the items, learners mark their squares and you check the winner."
   },
   {
     "key": "activity-dominoes",
@@ -58,7 +58,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-strips",
-    "description": "Add a story in its correct order. Learners see shuffled strips and move them into a sequence before checking."
+    "description": "Write a story in the right order. Learners see shuffled strips, put them in order and check."
   },
   {
     "key": "activity-cue-pair",
@@ -66,7 +66,7 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-cue",
-    "description": "Give learners private roles, information or goals. They talk to their partners while keeping their own cards hidden until you reveal them."
+    "description": "Give each learner a role, information or a goal. They talk to their partners and keep their cards hidden until you show them."
   },
   {
     "key": "activity-survey",
@@ -74,23 +74,23 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-findSomeone",
-    "description": "Learners ask classmates questions and record a name beside each prompt. You can ask for an extra detail and limit each name to one use."
+    "description": "Learners ask classmates questions and write a name beside each prompt. You can ask for more details and limit each name to one use."
   },
   {
     "key": "activity-ranking",
-    "description": "Learners discuss items, arrange them in order and confirm when their group agrees. Use a ranked list or Diamond 9."
+    "description": "Order and rank: choose a correct sequence for a strip story, or let the group agree on a ranking. Use a list or Diamond 9."
   },
   {
     "key": "activity-opinion",
-    "description": "Learners choose a position between two views. Keep positions private until you reveal them, then compare reasons or pair opposite views."
+    "description": "Learners choose a place between two views. Nobody else sees it until you show them all. Then learners compare reasons, or talk to someone who disagrees."
   },
   {
     "key": "activity-spot",
-    "description": "Give partners different private pictures. They describe what they can see and mark differences before you reveal the answer regions."
+    "description": "Partners have different pictures. They describe what they can see and mark the differences, then you show the answers."
   },
   {
     "key": "activity-taboo",
-    "description": "Learners describe a word while avoiding the words underneath. Use a timer and optional scoring for each turn."
+    "description": "Learners describe a word without using the words below it. Add a timer or keep score if you like."
   },
   {
     "key": "activity-guessChart",
@@ -98,15 +98,15 @@ export const taskCatalogue = [
   },
   {
     "key": "activity-speaking",
-    "description": "A timer or stopwatch for the task, large or in the line. Start and stop it from its own controls."
+    "description": "A timer or stopwatch for the task, large or in the line, with its own controls."
   },
   {
     "key": "dg-mind",
-    "description": "A word or topic in the middle with ideas around it. Every box is text, so a branch can be a gap or a choice. Up to eight branches."
+    "description": "A word or topic in the middle with up to eight ideas around it. Any box can have a gap or a choice."
   },
   {
     "key": "dg-venn",
-    "description": "Two circles: what belongs only to one, and what they share. Name each circle; learners can fill the parts with gaps or drag words."
+    "description": "Two circles that overlap, for what is different and what is the same. Name each circle, then let learners fill gaps or drag words."
   },
   {
     "key": "dg-compare",
@@ -114,7 +114,7 @@ export const taskCatalogue = [
   },
   {
     "key": "dg-cline",
-    "description": "A scale between two ends, like always … never or certain … impossible, with points along it. Leave points as gaps for learners to place."
+    "description": "A scale between two ends, such as always … never or certain … impossible. Leave gaps along it for learners to fill."
   },
   {
     "key": "dg-flow",
@@ -130,7 +130,7 @@ export const taskCatalogue = [
   },
   {
     "key": "dg-quad",
-    "description": "Two lines across each other with a label at each end, and a box in each square: formal or informal, spoken or written."
+    "description": "Two lines that cross, with a label at each end and a box in each square: formal or informal, spoken or written."
   },
   {
     "key": "dg-steps",
@@ -146,19 +146,19 @@ export const taskCatalogue = [
   },
   {
     "key": "lettergap",
-    "description": "A gap with one short line for each letter, so learners know how long the word is. Works for a single word or a whole sentence; you can show the first letters."
+    "description": "A gap with one short line for each letter, so learners know how long the word is. It works for a word or a whole sentence, and you can show the first letters."
   },
   {
     "key": "wordform",
-    "description": "A gap with the stem word in capitals next to it, Cambridge style: \"She is a famous ____ (WRITE)\"."
+    "description": "A gap with the stem word in capitals next to it: “She is a famous ____ (WRITE)”."
   },
   {
     "key": "dropdown",
-    "description": "Options inside the sentence, like go / goes / going. Learners circle one. Can have more than one right answer."
+    "description": "Options inside the sentence, such as go / goes / going. Learners circle one. There can be more than one right answer."
   },
   {
     "key": "radio",
-    "description": "A question with options listed underneath. Feedback per option and an explanation after checking."
+    "description": "A question with options below it, feedback for each option and an explanation after checking."
   },
   {
     "key": "truefalse",
@@ -170,19 +170,19 @@ export const taskCatalogue = [
   },
   {
     "key": "match",
-    "description": "Items on the left, matches on the right, shuffled for learners. Tap one, then tap its partner. One point per pair. You can add extra right-hand items as distractors."
+    "description": "Learners match items on the left to shuffled items on the right, for one point a pair. Extra items on the right make it harder."
   },
   {
     "key": "drop",
-    "description": "A gap learners fill by dragging a word from the word bank. Every drag gap in the task shares the bank."
+    "description": "Learners drag a word from the word bank into the gap. All the drag-and-drop gaps in a task share one word bank."
   },
   {
     "key": "bank",
-    "description": "The box of words for drag-and-drop gaps. Add extra words that fit nowhere."
+    "description": "The box of words for drag-and-drop gaps. Extra words that don’t fit make it harder."
   },
   {
     "key": "order",
-    "description": "Write the correct sentence; learners see the words jumbled and put them in order."
+    "description": "Write the correct sentence. Learners see the words jumbled and put them in order."
   },
   {
     "key": "pq-fix",
@@ -194,7 +194,7 @@ export const taskCatalogue = [
   },
   {
     "key": "pq-highlight",
-    "description": "A passage or dialogue script where learners highlight the words or phrases that match your instruction."
+    "description": "Learners highlight the words or phrases that match your instruction, in a text or a dialogue."
   },
   {
     "key": "pq-categorise",
@@ -202,7 +202,7 @@ export const taskCatalogue = [
   },
   {
     "key": "pq-sentences",
-    "description": "Sentences or paragraphs shown shuffled; learners drag them into order."
+    "description": "Learners drag shuffled sentences or paragraphs into order."
   },
   {
     "key": "pq-gapped",
@@ -218,15 +218,15 @@ export const taskCatalogue = [
   },
   {
     "key": "pq-odd",
-    "description": "A row of words; learners pick the one that doesn’t belong, and can say why."
+    "description": "Learners choose the odd one out in a row of words, and say why."
   },
   {
     "key": "pq-dictation",
-    "description": "Learners press Listen (you set how many times), type the sentence, and see it marked word by word."
+    "description": "Learners listen and type the sentence, and it’s marked word by word. You choose how many times they can listen."
   },
   {
     "key": "pq-pairs",
-    "description": "Minimal pairs: learners hear one word and pick it from similar-sounding options, like ship / sheep."
+    "description": "Learners hear one word and choose it from similar ones, such as ship and sheep."
   },
   {
     "key": "ipa",
@@ -250,43 +250,43 @@ export const taskCatalogue = [
   },
   {
     "key": "flashdeck",
-    "description": "One of the teacher's flashcard sets, studied the ways the teacher chooses. Needs teacher setup."
+    "description": "Add one of your flashcard sets. Choose how learners use the cards (Flashcards, Learn, Write, Match, Test, Spell or Review) and whether they work as a class, in pairs or groups, or on their own. You see each learner’s progress."
   },
   {
     "key": "minigame",
-    "description": "A quick game learners play on screen from your words and clues: spell a word to cross a bridge, tap the word that fits, run to it through a maze, steer a runner through the right answer, pop its balloon, catch its fruit, sort words into groups, photograph the word they hear, tap a word’s stress on two drums, say answers aloud and pass a hot potato, or put a sentence in order, mend its mistakes, rebuild it after hearing it, win squares in noughts and crosses, find the odd one out, remember what is missing, or answer questions with a choice of answers to climb to a top prize or double a pile of coins."
+    "description": "A quick game on screen with your words and clues. Learners spell a word to cross a bridge, find the right word in a maze, win squares, find the odd one out and more."
   },
   {
     "key": "drawcard",
-    "description": "A pile of cards with your content on each. Learners draw one at random. Good for speaking prompts."
+    "description": "Learners draw a card at random from a pile. Good for speaking prompts."
   },
   {
     "key": "wheel",
-    "description": "The same cards on a wheel learners spin."
+    "description": "The same cards on a wheel that learners spin."
   },
   {
     "key": "boxes",
-    "description": "The same cards hidden behind boxes learners open."
+    "description": "The same cards hidden behind boxes. Learners open one."
   },
   {
     "key": "writing",
-    "description": "A long answer with a word count and an optional model answer. You mark it, with a Cambridge-style or custom rubric if you like, and correction codes."
+    "description": "A long answer with a word count and an optional model answer. You mark it, with a rubric and correction codes if you like."
   },
   {
     "key": "collab",
-    "description": "A shared document, written live like Google Docs: the whole class together, each group, or each learner and then their group. Learners edit, suggest changes or comment; you lock, accept and see who wrote what."
+    "description": "A shared document for the whole class, each group, or each learner and then their group. Learners edit, suggest changes or comment, and you can lock it, accept changes and see who wrote what."
   },
   {
     "key": "upload",
-    "description": "Learners hand in files: a photo of their work, a Word or PowerPoint file, a recording or a short video. You choose which kinds, how large and how many, and open each one when you mark."
+    "description": "Learners hand in a photo of their work, a Word or PowerPoint file, a recording or a short video. You choose the kinds, size and number of files."
   },
   {
     "key": "pronunciation",
-    "description": "Words to tell apart, a sentence to record and questions to talk about. Learners record again after your feedback."
+    "description": "Similar words, a sentence to record and discussion questions. Learners record again after your feedback."
   },
   {
     "key": "speaking",
-    "description": "A private AI conversation for every learner, with a teacher-set time limit, live monitoring and feedback focused on your lesson."
+    "description": "Each learner has a private conversation with an AI partner. You set the time, follow it live and choose the topic of the feedback."
   },
   {
     "key": "pq-speaking",
@@ -294,19 +294,19 @@ export const taskCatalogue = [
   },
   {
     "key": "survey",
-    "description": "Ratings, faces, choices, ranking or open answers. Anonymous if you want. Results as live charts you can share."
+    "description": "Ratings, faces, choices, ranking or open answers, anonymous if you want. You can show the results as live charts."
   },
   {
     "key": "survey-scored",
-    "description": "A questionnaire about the learner: “Are you a planner?” You give points to each answer and a description to each score range. Learners see their result. No answer is marked wrong."
+    "description": "A questionnaire about the learner, such as “Are you a planner?” You give each answer points and describe each score range. Learners see their result. No answer is marked wrong."
   },
   {
     "key": "reflect",
-    "description": "Learners rate how they did: stars, faces, scales or a can-do list. Answers come to you."
+    "description": "Learners rate their own work with stars, faces, scales or a can-do list, and you see their answers."
   },
   {
     "key": "peer",
-    "description": "Learners choose a classmate and rate how they did, with an optional message to them."
+    "description": "Learners choose a classmate, rate their work and add a message if they want."
   },
   {
     "key": "board",
@@ -366,7 +366,7 @@ export const taskCatalogue = [
   },
   {
     "key": "read-quiz",
-    "description": "A quiz from a magazine for learners to read and talk about: questions with answers a, b and c, and what “Mostly a” means. Nothing is marked."
+    "description": "A quiz from a magazine for learners to read and discuss: questions with answers a, b and c, and what “Mostly a” means. It isn’t marked."
   },
   {
     "key": "read-review",
@@ -394,15 +394,15 @@ export const taskCatalogue = [
   },
   {
     "key": "reveal",
-    "description": "Content hidden behind a button until a learner opens it: hints, answers, extra help."
+    "description": "A hint, an answer or extra help behind a button. Learners press it when they need it."
   },
   {
     "key": "media",
-    "description": "A sound or video: record it in the app, upload a sound, or link to YouTube. Add a script that lights up word by word as it plays. Kept in your resources library, and on worksheets as a QR code."
+    "description": "A sound or video. Record one, upload a file or link to YouTube. Add a script that highlights each word as it plays. The file is saved in My Files and prints as a QR code."
   },
   {
     "key": "linkcard",
-    "description": "A card for a YouTube video, an audio file or a web page, played in place."
+    "description": "A card that plays a YouTube video or audio file, or opens a web page."
   },
   {
     "key": "tt-analysis",
@@ -418,19 +418,19 @@ export const taskCatalogue = [
   },
   {
     "key": "tt-rehearsal",
-    "description": "Plan a teaching move, rehearse it, record peer evidence and improve it in a second attempt."
+    "description": "Plan a teaching technique, rehearse it, ask a peer for evidence and try again."
   },
   {
     "key": "tt-exam",
-    "description": "Analyse task demands, pacing and answer evidence; distinguish a knowledge gap from an exam-technique issue."
+    "description": "Look at what a task asks for, the pacing and learners’ answers. Then decide whether learners need more language or better exam technique."
   },
   {
     "key": "tt-reflection",
-    "description": "Investigate a focused classroom question, consider evidence and alternatives, and plan a measurable follow-up."
+    "description": "Choose a question about your classroom, look at the evidence and other explanations, then plan what to do next."
   },
   {
     "key": "tt-org",
-    "description": "The forms your organisation made for its teacher training: observation, feedback, planning, with its own questions and ratings."
+    "description": "Your organisation’s own forms for observation, feedback and planning."
   },
   {
     "key": "tt-loop",
@@ -438,15 +438,15 @@ export const taskCatalogue = [
   },
   {
     "key": "dictcut",
-    "description": "A standalone word or phrase with a teaching meaning, examples and useful language details. Draft with AI using the lesson context, then review and edit. Only filled fields are shown."
+    "description": "A word or phrase with its meaning, examples and useful details. AI can write a first draft for you to edit. Learners only see the fields you fill in."
   },
   {
     "key": "subst",
-    "description": "The words that can go in one place of a sentence, stacked between two lines: I want to go to | Lisbon, Istanbul, Hong Kong | this summer."
+    "description": "Words that can fill the same place in a sentence, stacked between two lines: I want to go to | Lisbon, Istanbul, Hong Kong | this summer."
   },
   {
     "key": "image",
-    "description": "Pictures from your computer, your resources library or a web address. Crop them, change the colour, or cover them for learners to reveal."
+    "description": "Pictures from your computer, My Files or a web address. Crop them, change the colour, or cover them for learners to reveal."
   },
   {
     "key": "table",
@@ -474,7 +474,7 @@ export const taskCatalogue = [
   },
   {
     "key": "b-aims",
-    "description": "\"In this lesson you will…\" with can-do lines."
+    "description": "“In this lesson you will…” with can-do lines."
   },
   {
     "key": "b-useful",
@@ -486,7 +486,7 @@ export const taskCatalogue = [
   },
   {
     "key": "b-notice",
-    "description": "Guided discovery: a question about examples, with the answer in a reveal box."
+    "description": "Guided discovery: a question about examples, with a hidden answer."
   },
   {
     "key": "b-tip",
@@ -522,11 +522,11 @@ export const taskCatalogue = [
   },
   {
     "key": "b-cando",
-    "description": "An end-of-lesson self-assessment; answers go to you."
+    "description": "An end-of-lesson self-assessment, and you see the answers."
   },
   {
     "key": "dialogue",
-    "description": "A short conversation: A and B, or real names. One line under the other, or the speakers side by side. Put gaps and choices in the lines, and use it inside a numbered list."
+    "description": "A short conversation between A and B, or people with names. Put the lines one under the other or side by side, with gaps and choices if you like."
   },
   {
     "key": "chart",
@@ -534,15 +534,15 @@ export const taskCatalogue = [
   },
   {
     "key": "map",
-    "description": "A plan of a town, a building or a room: roads, rivers, places, symbols, compass and letter markers. Good for directions and describing places."
+    "description": "A plan of a town, a building or a room, with roads, rivers, places, symbols and letters. Good for directions and describing places."
   },
   {
     "key": "calendar",
-    "description": "A day, a week or a month, with real dates or an undated practice week. Add events for learners to read, compare and talk about."
+    "description": "A day, a week or a month, with or without dates. Add events for learners to read, compare and discuss."
   },
   {
     "key": "calendar-q",
-    "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Mix locked examples with blanks; accept more than one answer, or review an open plan. A shared group calendar is optional."
+    "description": "Learners fill in times on a calendar, choose from a list, or add their own events. Show some events as examples, accept more than one answer, or let a group share a calendar."
   },
   {
     "key": "calendar-pair",
@@ -550,15 +550,15 @@ export const taskCatalogue = [
   },
   {
     "key": "clock",
-    "description": "Learners move the hands of a clock to show the time you ask for. The hour hand moves with the minutes, as on a real clock. Add the answer and the app checks it, or leave it out and read each learner’s time yourself."
+    "description": "Learners move the hands of a clock to show a time, and the hour hand moves with the minutes. Add an answer to have it checked, or read each learner’s time yourself."
   },
   {
     "key": "clock-show",
-    "description": "An analogue clock set to any time, for telling the time and talking about routines. Numbers on the face and the digital time are up to you."
+    "description": "An analogue clock for telling the time and talking about routines. Show the numbers and the digital time, or hide them."
   },
   {
     "key": "panels",
-    "description": "Pictures in a row, each with a clock-style time badge and what is said under it. Put gaps or choices in the words, as in “What time is it?” tasks. Choose how many go across."
+    "description": "Pictures in a row, each with a time and a few words below it, as in “What time is it?” tasks. Add gaps or choices, and choose how many pictures go in a row."
   },
   {
     "key": "panels-bubbles",
@@ -566,15 +566,15 @@ export const taskCatalogue = [
   },
   {
     "key": "cuecards",
-    "description": "Speaking prompts that look like real cards: a topic, a prompt, points to talk about and a last line. Lay them all out or deal them as a deck, one at a time. On paper they print in place or as cut-out cards."
+    "description": "Speaking cards with a topic, points to discuss and a last line. Show them all, or deal them one at a time. On paper, print them on the page or cut them out."
   },
   {
     "key": "timeline",
-    "description": "A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”, each with a label. Start from a ready-made tense and change it."
+    "description": "A timeline for teaching tenses: NOW, single events, actions in progress, periods, repeated actions, arrows and “not sure”. Start from a ready-made tense and change it."
   },
   {
     "key": "drawboard",
-    "description": "A drawing board, live: draw, write and add pictures. One for the whole class, each group or each learner; lock it, show everyone’s cursor, use the pointer."
+    "description": "A live drawing board for the whole class, each group or each learner. You can lock it, use a pointer and show everyone’s cursor."
   },
   {
     "key": "grammarlink",

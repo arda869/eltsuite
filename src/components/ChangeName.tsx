@@ -26,14 +26,14 @@ export function ChangeName({ name, onClose }: { name: string; onClose: (said?: s
         await updateDoc(doc(db, 'users', user.uid), { displayName: clean });
       } catch {
         setNeedsProfileSync(true);
-        setMsg('Your sign-in name changed, but colleagues may still see your old name. Retry to finish updating your profile.');
+        setMsg('Your sign-in name has changed, but colleagues may still see your old name. Try again to finish.');
         return;
       }
       setNeedsProfileSync(false);
       setNameLocal(clean);
-      onClose('Your name is changed. Messages you sent before keep the old name.');
+      onClose('We’ve changed your name. Your old messages still show your old name.');
     } catch {
-      setMsg('We couldn’t change your name just now. Check your connection and try again.');
+      setMsg('We couldn’t change your name. Check your connection and try again.');
     } finally { setBusy(false); }
   };
   return (
@@ -42,7 +42,7 @@ export function ChangeName({ name, onClose }: { name: string; onClose: (said?: s
       <input id="set-name-input" autoFocus value={value} maxLength={80} autoComplete="name" onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onClose()} aria-describedby="set-name-help" />
       <button type="submit" className="btn small-btn primary" disabled={busy || !!problem}>{busy ? 'One moment…' : 'Save'}</button>
       <button type="button" className="btn small-btn" onClick={() => onClose()}>Cancel</button>
-      <span id="set-name-help" className="hint">{problem || 'This is the name colleagues and learners see.'}</span>
+      <span id="set-name-help" className="hint">{problem || 'Colleagues and learners will see this name.'}</span>
       {msg && <p role="alert" className="hint">{msg}</p>}
     </form>
   );

@@ -23,7 +23,7 @@ function said(e: unknown) {
   const code = String((e as { code?: string })?.code ?? '').replace('functions/', '');
   const kept = ' Your description is still here.';
   if (['resource-exhausted', 'permission-denied', 'unauthenticated'].includes(code) && e instanceof Error) return e.message + kept;
-  return 'We couldn’t make that picture just now. Check your connection and try again.' + kept;
+  return 'We couldn’t make that picture. Check your connection and try again.' + kept;
 }
 
 /** The words for screen readers, from the description: one line, not too long. */
@@ -92,7 +92,7 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
       )}
       {busy === 'making' && <AiLive live={live} {...suiteWork.picture} />}
       {error && <AiNotice kind="error">{error}</AiNotice>}
-      <AiField label="Describe the picture" hint="Say who or what is in it, where they are and what’s happening.">
+      <AiField label="Describe the picture" hint="Say who or what is in the picture, where they are and what’s happening.">
         <textarea rows={3} maxLength={LONGEST} value={text} disabled={!!busy} placeholder="For example, a family having a picnic by a lake" onChange={(e) => { setText(e.target.value); setError(''); }} />
       </AiField>
       {!text && !made && <AiExamples examples={EXAMPLES} disabled={!!busy} onPick={setText} />}
@@ -110,7 +110,7 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
           <AiButton type="button" className="btn primary" credits={1} disabled={!text.trim()} onClick={() => void run()}>Make the picture</AiButton>
         </AiActions>
       )}
-      {made && busy !== 'making' && <p className="aik-actions-note">Change the description or the look, then choose Try again for a new picture.</p>}
+      {made && busy !== 'making' && <p className="aik-actions-note">To get a new picture, change the description or style and choose Try again.</p>}
     </section>
   );
 }

@@ -31,7 +31,7 @@ export function DeckPreview({ deck, use, onClose }: { deck: Deck; use: DeckUse; 
         <button type="button" className="btn primary" onClick={onClose}>Done</button>
       </>}
     >
-      <p className="hint">Card by card, in each way you chose. {use.ask === 'front' ? 'Learners answer with the front.' : 'Learners answer with the back.'}</p>
+      <p className="hint">Each card, in each way you chose. {use.ask === 'front' ? 'Learners answer with the front.' : 'Learners answer with the back.'}</p>
         <div className="deck-preview-nav">
           <button type="button" className="btn small-btn" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Previous card"><UiIcon name="prev" size={14} /></button>
           <span>Card {i + 1} of {deck.cards.length}</span>
@@ -49,7 +49,7 @@ export function DeckPreview({ deck, use, onClose }: { deck: Deck; use: DeckUse; 
                       <dt>{w === 'spell' ? 'They see' : 'Prompt'}</dt>
                       <dd>
                         {p.pic && <img src={p.pic} alt="" className="deck-preview-pic" />}
-                        {p.prompt ? <Words t={p.prompt} doc={p.promptDoc} /> : !p.cue && !p.pic && <span className="hint">Nothing but the sound</span>}
+                        {p.prompt ? <Words t={p.prompt} doc={p.promptDoc} /> : !p.cue && !p.pic && <span className="hint">Only the sound</span>}
                         {p.ipa && <> <IpaLine ipa={p.ipa} /></>}
                         {p.cue && <CueLine cue={p.cue} />}
                       </dd>

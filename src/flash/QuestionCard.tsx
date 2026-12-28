@@ -6,6 +6,7 @@ import '../components/say-button.css';
 import { Letters, Options, SayButton, Speaker, type Heard } from './Modes';
 import { GAP } from './sides';
 import { promptOf, sidesOf, targetFirst, type Accent, type Sides, type Verdict } from './study';
+import { buzz } from '../lib/buzz';
 
 // One question about a word, drawn once: Practise, Learn, Write and Spell all show this. The words asked about are
 // in the middle, the options or the line to write on under them, and one main button at the foot.
@@ -31,6 +32,7 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
   const silent = kind === 'listen' && sound === 'failed' && !fb;
   useEffect(() => { if (writing) input.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (fb) go.current?.focus({ preventScroll: true }); }, [fb]);
+  useEffect(() => { if (fb) buzz(fb.verdict === 'right' ? 'done' : 'no'); }, [fb?.verdict]); // eslint-disable-line react-hooks/exhaustive-deps
   // Heard and finished in a sentence, when the example has a gap: more to go on than the word alone.
   const cue = gapOf(s, kind);
   const gapped = writing && cue?.gap && cue.text.includes(GAP) ? cue.text.split(GAP) : null;
@@ -64,7 +66,7 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
           {fb.verdict !== 'right' && fb.typed && onOverride && <button type="button" className="btn" onClick={onOverride}>I was right</button>}
           <button ref={go} type="submit" className="btn primary fl-main">Continue</button>
         </> : silent ? <>
-          <span className="fl-said" role="status">We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.</span>
+          <span className="fl-said" role="status">We couldn’t get the sound. Try again, or skip the word. A skipped word doesn’t count.</span>
           <button type="button" className="btn" onClick={onSkip}>Skip the word</button>
           <button type="button" className="btn primary fl-main" onClick={() => onHear?.()}>Try again</button>
         </> : writing ? <>

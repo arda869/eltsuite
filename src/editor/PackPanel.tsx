@@ -75,7 +75,7 @@ function Speaking(f: Form) {
   const put = (i: number, v: string) => set({ images: [0, 1].map((k) => (k === i ? v : images[k] ?? '')).filter(Boolean) });
   return (
     <>
-      <PRich label="What to talk about" name="speaking prompt" field="prompt" text={d.prompt ?? ''} attrs={f.attrs} update={f.update} placeholder="Compare the two photos and say why people choose these holidays." set={(words, richWords) => setR({ prompt: words }, richWords)} />
+      <PRich label="Topic" name="speaking prompt" field="prompt" text={d.prompt ?? ''} attrs={f.attrs} update={f.update} placeholder="Compare the two photos and say why people choose these holidays." set={(words, richWords) => setR({ prompt: words }, richWords)} />
       <div className="el-field">
         <span className="el-label" aria-hidden="true">Photos</span>
         <span className="el-pics">
@@ -96,7 +96,7 @@ function Dictation({ d, set }: Form) {
   usePrepare([says], { wait: WRITING });
   return (
     <>
-      <PField area rows={3} label="What they hear and type" aria="The sentence learners will hear and type." value={d.sentence ?? ''} set={(v) => set({ sentence: v })} placeholder="The river had already flooded twice that winter." />
+      <PField area rows={3} label="Sentence for learners" aria="Learners hear this sentence and type it." value={d.sentence ?? ''} set={(v) => set({ sentence: v })} placeholder="The river had already flooded twice that winter." />
       <SayButton className="btn small-btn el-wide" disabled={!String(d.sentence ?? '').trim()} what={says}>Listen to it</SayButton>
       <PSeg label="Accent" value={said(d.accent)} options={ACCENTS} set={(v) => set({ accent: v })} />
       <PSeg label="Times they can listen" value={String(d.replays ?? 2)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5'], ['99', 'No limit']]} set={(v) => set({ replays: Number(v) })} />
@@ -135,7 +135,7 @@ function Fix(f: Form) {
     <>
       <PRich label="The sentence with a mistake" field="sentence" text={d.sentence ?? ''} attrs={f.attrs} update={f.update} placeholder="She have been to Paris twice." set={(words, r) => setR({ sentence: words }, r)} />
       {String(d.sentence ?? '').trim() && <WrongWords sentence={String(d.sentence)} wrong={String(d.wrong ?? '')} at={d.at} set={(v, at) => set({ wrong: v, at })} />}
-      <AnswerRows label="What it should be" value={d.fixes ?? []} set={(v) => set({ fixes: v })} placeholder="has" />
+      <AnswerRows label="Correct word" value={d.fixes ?? []} set={(v) => set({ fixes: v })} placeholder="has" />
     </>
   );
 }
@@ -167,7 +167,7 @@ function Transform(f: Form) {
       {rich('first', 'First sentence', 'This is my first time in Hong Kong.')}
       <PField label="Key word" value={d.keyWord ?? ''} set={(v) => set({ keyWord: v.toUpperCase() })} placeholder="NEVER" />
       {rich('before', 'Second sentence, before the gap', 'I')}
-      <AnswerRows label="What goes in the gap" value={d.answers ?? []} set={(v) => set({ answers: v })} placeholder="have never been" />
+      <AnswerRows label="Words for the gap" value={d.answers ?? []} set={(v) => set({ answers: v })} placeholder="have never been" />
       {rich('after', 'After the gap', 'to Hong Kong before.')}
       <div className="el-field">
         <span className="el-label">Number of words</span>
@@ -182,7 +182,7 @@ function Odd(f: Form) {
   const ws: string[] = d.words ?? [];
   return (
     <>
-      <PRows label="Words, and the one that doesn’t belong" add="Add a word" onAdd={() => set({ words: [...ws, ''] })}>
+      <PRows label="Words, with one odd one out" add="Add a word" onAdd={() => set({ words: [...ws, ''] })}>
         {ws.map((_, i) => (
           <PRow key={i} name="word" fixed={ws.length <= 3} onRemove={() => { const next = ws.filter((_, k) => k !== i); setR({ words: next, odd: d.odd === i ? next.length - 1 : d.odd > i ? d.odd - 1 : d.odd }, keepRichWords(f.attrs, 'word', next)); }}>
             <span className="el-pick">
@@ -192,8 +192,8 @@ function Odd(f: Form) {
           </PRow>
         ))}
       </PRows>
-      {ws.some((w) => w.trim()) && !ws[d.odd]?.trim() && <PHint>Choose the word that doesn’t belong. Until you do, this isn’t marked.</PHint>}
-      <PCheck on={!!d.reason} tip="You read it. It isn’t marked." set={(v) => set({ reason: v })}>Ask learners why</PCheck>
+      {ws.some((w) => w.trim()) && !ws[d.odd]?.trim() && <PHint>Choose the odd one out. The question isn’t marked until you do.</PHint>}
+      <PCheck on={!!d.reason} tip="You read the reasons yourself. They aren’t marked." set={(v) => set({ reason: v })}>Ask learners why</PCheck>
     </>
   );
 }
@@ -271,7 +271,7 @@ function LabelPicture(f: Form) {
           ))}
         </PRows>
       )}
-      {url && <div className="el-field"><span className="el-label" aria-hidden="true">Extra labels that belong nowhere</span><RichListField attrs={attrs} list="label" parts={extras} others={pts.map((q) => q.label)} className="el-field-box" label="Extra labels" placeholder="chimney, gate" set={(v, r) => setR({ extras: v }, r)} /></div>}
+      {url && <div className="el-field"><span className="el-label" aria-hidden="true">Extra labels that don’t belong</span><RichListField attrs={attrs} list="label" parts={extras} others={pts.map((q) => q.label)} className="el-field-box" label="Extra labels" placeholder="chimney, gate" set={(v, r) => setR({ extras: v }, r)} /></div>}
       {url && <PSelect label="Picture size" value={(d.imageSize ?? 'l') as string} options={PIC_SIZES.map((o) => [o.k, o.label] as const)} set={(v) => set({ imageSize: v })} />}
     </>
   );
@@ -295,8 +295,8 @@ function WordsAndClues({ d, set, kind }: Form & { kind: PackKind }) {
           </PRow>
         ))}
       </PRows>
-      {kind === 'crossword' && placed < written && written > 1 && <PHint>{written - placed === 1 ? 'One word doesn’t cross any other, so it is left out.' : `${written - placed} words don’t cross any other, so they are left out.`}</PHint>}
-      {kind === 'snake' && <PField label="Other words to hide them among" value={d.decoys ?? ''} set={(v) => set({ decoys: v })} placeholder="hello, book, name" />}
+      {kind === 'crossword' && placed < written && written > 1 && <PHint>{written - placed === 1 ? 'One word doesn’t cross any other, so it’s left out.' : `${written - placed} words don’t cross any others, so they’re left out.`}</PHint>}
+      {kind === 'snake' && <PField label="Extra words to hide among them" value={d.decoys ?? ''} set={(v) => set({ decoys: v })} placeholder="hello, book, name" />}
     </>
   );
 }
@@ -309,18 +309,18 @@ function Gapped(f: Form) {
   const rows = removed.map((s, i) => ({ s, i })).filter(({ i }) => text.includes(`{{${i + 1}}}`));
   return (
     <>
-      <button type="button" className={'btn small-btn el-wide' + (writing?.ready ? ' primary' : '')} disabled={!writing?.ready} onClick={() => writing?.act()}>Take this sentence out</button>
-      {!writing?.ready && <PHint>{rows.length ? 'Select another sentence in the text to make another gap.' : 'Select a sentence in the text first. It leaves a gap for learners to fill.'}</PHint>}
+      <button type="button" className={'btn small-btn el-wide' + (writing?.ready ? ' primary' : '')} disabled={!writing?.ready} onClick={() => writing?.act()}>Remove this sentence</button>
+      {!writing?.ready && <PHint>{rows.length ? 'Select another sentence in the text to make another gap.' : 'Select a sentence in the text first. The sentence becomes a gap.'}</PHint>}
       {rows.length > 0 && (
-        <PRows label="Taken out">
+        <PRows label="Sentences you removed">
           {rows.map(({ s, i }) => (
             <PRow key={i} n={i + 1} name="gap" label={`Put sentence ${i + 1} back in the text`} onRemove={() => writing?.back(i)}>
-              <RichWordField attrs={attrs} list="sent" text={s} others={[...removed.filter((_, k) => k !== i), ...extras]} className="el-field-box" label={`Sentence ${i + 1}`} placeholder="The sentence that goes here" set={(w, r) => setR({ removed: removed.map((x, k) => (k === i ? w : x)) }, r)} />
+              <RichWordField attrs={attrs} list="sent" text={s} others={[...removed.filter((_, k) => k !== i), ...extras]} className="el-field-box" label={`Sentence ${i + 1}`} placeholder="Correct sentence" set={(w, r) => setR({ removed: removed.map((x, k) => (k === i ? w : x)) }, r)} />
             </PRow>
           ))}
         </PRows>
       )}
-      <LineRows f={f} label="Extra sentences that fit nowhere" list="sent" items={extras.length === 1 && !extras[0].trim() ? [] : extras} also={removed} name="sentence" add="Add an extra sentence" placeholder="A sentence that doesn’t fit" numbered={false} put={(v, r) => setR({ extras: v }, r)} />
+      <LineRows f={f} label="Extra sentences that don’t fit" list="sent" items={extras.length === 1 && !extras[0].trim() ? [] : extras} also={removed} name="sentence" add="Add an extra sentence" placeholder="A sentence that doesn’t fit" numbered={false} put={(v, r) => setR({ extras: v }, r)} />
     </>
   );
 }
@@ -332,9 +332,9 @@ function HighlightWords(f: Form) {
   const count = tokenise(String(d.text ?? '')).groups.length;
   return (
     <>
-      <PRich label="What learners look for" name="instruction" field="instruction" text={d.instruction ?? ''} attrs={attrs} update={update} placeholder="Tap every verb in the past." set={(w, r) => setR({ instruction: w }, r)} />
-      <button type="button" className={'btn small-btn el-wide' + (writing?.ready || writing?.marked ? ' primary' : '')} disabled={!writing?.ready && !writing?.marked} onClick={() => writing?.act()}>{writing?.marked ? 'Take the mark off' : 'Mark as right'}</button>
-      <PHint>{count ? `${count} ${count === 1 ? 'is' : 'are'} marked. Select more words in the text to mark them.` : 'Select words in the text first. The words you mark are the right ones to tap.'}</PHint>
+      <PRich label="Words to find" name="instruction" field="instruction" text={d.instruction ?? ''} attrs={attrs} update={update} placeholder="Tap every verb in the past." set={(w, r) => setR({ instruction: w }, r)} />
+      <button type="button" className={'btn small-btn el-wide' + (writing?.ready || writing?.marked ? ' primary' : '')} disabled={!writing?.ready && !writing?.marked} onClick={() => writing?.act()}>{writing?.marked ? 'Remove the mark' : 'Mark as right'}</button>
+      <PHint>{count ? `${count} ${count === 1 ? 'is' : 'are'} marked. Select more words in the text to mark them.` : 'Select words in the text first. Learners have to tap the words you mark.'}</PHint>
       <PSeg label="The text is" value={d.format === 'dialogue' ? 'dialogue' : 'text'} options={[['text', 'A text'], ['dialogue', 'A dialogue']]} set={(v) => set({ format: v })} />
       {d.format === 'dialogue' && <PHint>Start each line with a name and a colon, like this: “Anna: Hello.”</PHint>}
       <PCheck on={d.penalty !== false} set={(v) => set({ penalty: v })}>A wrong word loses a point</PCheck>
@@ -354,7 +354,7 @@ const FORMS: Partial<Record<PackKind, (f: Form) => ReactNode>> = {
   matching: (f) => <Matching {...f} />,
   pairs: (f) => <Pairs {...f} />,
   label: (f) => <LabelPicture {...f} />,
-  sentences: (f) => <LineRows f={f} label="In the right order" list="item" items={f.d.items ?? []} name="sentence" add="Add a sentence" placeholder="A sentence or paragraph" min={2} put={(v, r) => f.setR({ items: v }, r)} />,
+  sentences: (f) => <LineRows f={f} label="Correct order" list="item" items={f.d.items ?? []} name="sentence" add="Add a sentence" placeholder="A sentence or paragraph" min={2} put={(v, r) => f.setR({ items: v }, r)} />,
   crossword: (f) => <WordsAndClues {...f} kind="crossword" />,
   wordsearch: (f) => <WordsAndClues {...f} kind="wordsearch" />,
   snake: (f) => <WordsAndClues {...f} kind="snake" />,
@@ -362,17 +362,17 @@ const FORMS: Partial<Record<PackKind, (f: Form) => ReactNode>> = {
 
 /** What an empty one says in the task, where learners will see it. */
 export const PACK_EMPTY: Partial<Record<PackKind, (d: Data) => string>> = {
-  speaking: (d) => (d.prompt || d.images?.length || d.questions?.some(Boolean) ? '' : 'Write what to talk about in the settings. Learners see it here, with a timer.'),
-  dictation: (d) => (d.sentence?.trim() ? '' : 'Write the sentence in the settings. Learners hear it and type it here.'),
-  fix: (d) => (d.sentence?.trim() ? '' : 'Write a sentence with a mistake in the settings. Learners find it here and put it right.'),
+  speaking: (d) => (d.prompt || d.images?.length || d.questions?.some(Boolean) ? '' : 'Add a topic in the settings. Learners see it here, with a timer.'),
+  dictation: (d) => (d.sentence?.trim() ? '' : 'Write a sentence in the settings. Learners listen and type it here.'),
+  fix: (d) => (d.sentence?.trim() ? '' : 'Write a sentence with a mistake in the settings. Learners correct it here.'),
   categorise: (d) => (d.cats?.some((c: Data) => c.items?.length) ? '' : 'Write the words for each column in the settings. Learners sort them here.'),
   transform: (d) => (d.first?.trim() ? '' : 'Write the two sentences in the settings. Learners complete the second one here.'),
   odd: (d) => (d.words?.some((w: string) => w.trim()) ? '' : 'Write the words in the settings. Learners find the odd one out here.'),
   matching: (d) => (d.statements?.some((s: Data) => s.text?.trim()) ? '' : 'Write the statements in the settings. Learners match them here.'),
   label: (d) => (d.image ? '' : 'Add a picture in the settings. Learners label it here.'),
   sentences: (d) => (d.items?.some((s: string) => s.trim()) ? '' : 'Write the sentences in order in the settings. Learners see them mixed up here.'),
-  crossword: (d) => (d.words?.some((w: Data) => w.word?.trim()) ? '' : 'Write the words and clues in the settings. The crossword appears here.'),
-  wordsearch: (d) => (d.words?.some((w: Data) => w.word?.trim()) ? '' : 'Write the words and clues in the settings. The word search appears here.'),
+  crossword: (d) => (d.words?.some((w: Data) => w.word?.trim()) ? '' : 'Write the words and clues in the settings to see the crossword.'),
+  wordsearch: (d) => (d.words?.some((w: Data) => w.word?.trim()) ? '' : 'Write the words and clues in the settings to see the word search.'),
 };
 
 /** Whether it is marked, and how: an example, no correct answer. */
@@ -380,7 +380,7 @@ export function PMarking({ attrs, update, now = 'Marked' }: { attrs: Record<stri
   return (
     <PFold title="Marking" now={attrs.example ? 'An example' : attrs.noCorrectAnswer ? 'Not marked' : now}>
       <PCheck on={!!attrs.example} tip="Learners see the answer, and it isn’t marked" set={(v) => update({ example: v })}>Example, with its answer</PCheck>
-      <PCheck on={!!attrs.noCorrectAnswer} tip="Collect answers without marking them right or wrong" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>
+      <PCheck on={!!attrs.noCorrectAnswer} tip="Collect answers without marking them" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>
     </PFold>
   );
 }
@@ -412,7 +412,7 @@ export function PackPanel({ editor, node, pos, update }: ElementProps) {
       <PackForm attrs={node.attrs} update={update} />
       {under !== null && <section className="el-sec"><div className="el-sec-body">
         <button type="button" className="btn small-btn el-wide" onClick={() => editor.chain().focus().insertContentAt(under, [pairedCrosswordFromWords((node.attrs.data as Data)?.words ?? []), { type: 'paragraph' }]).run()}>Make a paired crossword</button>
-        <PHint>It goes under this one. Learner A gets the words across and Learner B the words down.</PHint>
+        <PHint>The paired crossword is added below. Learner A gets the words across and Learner B the words down.</PHint>
       </div></section>}
       {node.attrs.kind !== 'speaking' && <><PNotesFold attrs={node.attrs} update={update} /><PMarking attrs={node.attrs} update={update} /></>}
     </>

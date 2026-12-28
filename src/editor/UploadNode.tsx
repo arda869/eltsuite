@@ -14,6 +14,7 @@ import { ElementPanel, PCheck, PHint } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { withRest } from './AtRest';
+import { buzz } from '../lib/buzz';
 import './element-bar.css';
 import './element-tab.css';
 
@@ -162,7 +163,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
             </button>
           )}
           <input ref={pick} type="file" hidden multiple={max > 1} accept={acceptFor(kinds)} onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
-          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
+          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add(e.target.files); } e.target.value = ''; }} />
         </div>
       )}
       {(files.length > 0 || busy.length > 0) && (
@@ -254,7 +255,7 @@ function UploadPanel({ node, update }: ElementProps) {
               {SIZES.map((s) => <option key={s} value={s}>{s} MB</option>)}
             </NSelect>
           </label>
-          <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly; most work fits in 5 MB.' : 'On the free plan, smaller files are better. Photos shrink to under 1 MB.'}</PHint>
+          <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly. Most work fits in 5 MB.' : 'On the free plan, choose smaller files. Photos are made smaller than 1 MB.'}</PHint>
           <label className="el-field">
             <span className="el-label">Files per learner</span>
             <NSelect value={a.maxFiles} onChange={(e) => update({ maxFiles: Number(e.target.value) })}>

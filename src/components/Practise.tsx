@@ -77,7 +77,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
   // This card and the next few, so Listen plays at once.
   usePrepare(dueCards.slice(i, i + 4).map((c) => entrySays(c.data)));
   useEffect(() => setFlip(false), [card?.id]);
-  if (!all.length) return <p className="hint">Flashcards come from the words in the class notebook and your own notebook. Nothing to practise yet.</p>;
+  if (!all.length) return <p className="hint">Nothing to practise yet. Your flashcards use words from the class notebook and your own notebook.</p>;
   const next = async (good: boolean) => {
     if (!card) return;
     await rate(card.id, good).catch(() => {});
@@ -100,7 +100,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
       {!card ? (
         <div className="fc-empty">
           <span className="fc-big">All done for now</span>
-          <span className="hint">{done ? `You reviewed ${done} ${done === 1 ? 'card' : 'cards'}. ` : ''}Cards come back after 1, 3, 7 and 21 days as you get them right.</span>
+          <span className="hint">{done ? `You reviewed ${done} ${done === 1 ? 'card' : 'cards'}. ` : ''}When you get a card right, you see it again after 1, 3, 7 and then 21 days.</span>
         </div>
       ) : (
         <>
@@ -140,12 +140,12 @@ function ReviewDeck({ classId, mistakes }: { classId: string; mistakes: Mistake[
   const [show, setShow] = useState(false);
   const m = due[0];
   useEffect(() => setShow(false), [m?.id]);
-  if (!mistakes.length) return <p className="hint">Questions you get wrong in self-practice come here with the right answer, so you can review them. Nothing yet.</p>;
+  if (!mistakes.length) return <p className="hint">Nothing yet. When you get a self-practice question wrong, you can practise it here, with the right answer.</p>;
   if (!m)
     return (
       <div className="fc-empty">
-        <span className="fc-big">Nothing to review right now</span>
-        <span className="hint">{later ? `${later} ${later === 1 ? 'question comes' : 'questions come'} back later. ` : ''}A question leaves the deck after you get it right on two different days.</span>
+        <span className="fc-big">Nothing to review today</span>
+        <span className="hint">{later ? `You’ll see ${later} ${later === 1 ? 'question' : 'questions'} again later. ` : ''}Get a question right on two different days and it’s done.</span>
       </div>
     );
   return (

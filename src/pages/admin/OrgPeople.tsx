@@ -92,24 +92,24 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
   const bulkTag = async (id: string, on: boolean) => {
     await Promise.all(chosen.map((uid) => { const now = org.teachers[uid]?.tags ?? []; return setTeacherTags(org, uid, on ? [...new Set([...now, id])] : now.filter((x) => x !== id)); }));
     d.note(`${on ? 'Tagged' : 'Took the tag off'} ${plural(chosen.length, 'teacher')}`, org.tags?.[id]?.name ?? '');
-    say(`${org.tags?.[id]?.name ?? 'The tag'}: ${on ? 'added to' : 'taken off'} ${plural(chosen.length, 'teacher')}.`);
+    say(`${org.tags?.[id]?.name ?? 'The tag'}: ${on ? 'added to' : 'removed from'} ${plural(chosen.length, 'teacher')}.`);
   };
   const bulkTrainer = async (on: boolean) => {
     await Promise.all(chosen.map((uid) => setTrainer(org, uid, on)));
-    d.note(on ? `Made ${plural(chosen.length, 'teacher')} teacher trainers` : `Took the trainer role from ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
+    d.note(on ? `Made ${plural(chosen.length, 'teacher')} teacher trainers` : `Removed the trainer role from ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
     say(on ? `${plural(chosen.length, 'teacher trainer')} now.` : 'Done.');
   };
   const bulkRemove = async () => {
     if (!(await askTakeOut(org, chosen.map((uid) => ({ uid, name: nameOf(uid), email: org.teachers[uid]?.email })), classes, accounts))) return;
     for (const uid of chosen) await setTeacherOrg(d.allTeachers.find((x) => x.uid === uid) ?? { uid, name: org.teachers[uid]?.name ?? '', email: org.teachers[uid]?.email ?? '' }, null, org);
-    d.note(`Took out ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
+    d.note(`Removed ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
     sel.clear();
   };
   return (
     <div className="hq-page">
       <PageHead
         title="Teachers"
-        lede={`${plural(rows.length, 'teacher')} in ${org.name}. Teachers here are colleagues of each other, always, and see each other’s job titles${org.policy?.profiles ? ' and profiles' : ''}.`}
+        lede={`${plural(rows.length, 'teacher')} in ${org.name}. They’re automatically colleagues and can see each other’s job titles${org.policy?.profiles ? ' and profiles' : ''}.`}
         actions={
           <>
             <button type="button" className="btn" onClick={() => void saveOrgWorkbook(org, classes, accounts, d.invites, 'teachers')}>
@@ -195,7 +195,7 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
       )}
       <BulkBar n={chosen.length} what={['teacher', 'teachers']} onClear={sel.clear}>
         {tags.length > 0 && <Select value="" placeholder="Add a tag" options={tags.map(([id, t]) => ({ v: id, label: t.name }))} onChange={(v) => void bulkTag(v, true)} label="Add a tag to the selected teachers" />}
-        {tags.length > 0 && <Select value="" placeholder="Take a tag off" options={tags.map(([id, t]) => ({ v: id, label: t.name }))} onChange={(v) => void bulkTag(v, false)} label="Take a tag off the selected teachers" />}
+        {tags.length > 0 && <Select value="" placeholder="Remove a tag" options={tags.map(([id, t]) => ({ v: id, label: t.name }))} onChange={(v) => void bulkTag(v, false)} label="Remove a tag from the selected teachers" />}
         <button type="button" className="btn small-btn" onClick={() => setSheet('space')}>
           Space
         </button>
@@ -214,7 +214,7 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
         </button>
         {owner && (
           <button type="button" className="btn small-btn danger" onClick={() => void bulkRemove()}>
-            Take out
+            Remove
           </button>
         )}
       </BulkBar>
@@ -271,8 +271,8 @@ function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
   };
   return (
     <Sheet title="Add a teacher with an account" onClose={onClose}>
-      <span className="hint">They join {d.org.name} at once, with its plan and space, and leave any organisation they’re in now. To ask them first, invite them instead.</span>
-      {chosen && staysAdmin(chosen, from, d.org) && <span className="hint" role="status">{chosen.name || chosen.email} is an admin of {from!.name}, so they become an admin of {d.org.name}, and stop being one there.</span>}
+      <span className="hint">They join {d.org.name} straight away, with its plan and space, and leave their current organisation. To ask them first, send an invitation instead.</span>
+      {chosen && staysAdmin(chosen, from, d.org) && <span className="hint" role="status">{chosen.name || chosen.email} is an admin of {from!.name}. They’ll become an admin of {d.org.name} instead.</span>}
       <Select value={add} search placeholder="Choose a teacher…" options={free.map((t) => ({ v: t.uid, label: t.name || t.email, hint: t.email + (d.allAccounts[t.uid]?.org ? ` · now in ${d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org)?.name ?? 'another organisation'}` : '') }))} onChange={setAdd} label="Teacher to add" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
@@ -305,13 +305,13 @@ function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClo
       onClose={onClose}
       foot={
         owner ? (
-          <button type="button" className="btn small-btn danger" onClick={() => void askTakeOut(org, [{ uid, name, email: t.email }], d.classes, d.accounts).then(async (ok) => { if (!ok) return; await setTeacherOrg(d.allTeachers.find((x) => x.uid === uid) ?? { uid, name: t.name, email: t.email }, null, org); d.note('Took out a teacher', name); onClose(); })}>
-            Take out of {org.name}
+          <button type="button" className="btn small-btn danger" onClick={() => void askTakeOut(org, [{ uid, name, email: t.email }], d.classes, d.accounts).then(async (ok) => { if (!ok) return; await setTeacherOrg(d.allTeachers.find((x) => x.uid === uid) ?? { uid, name: t.name, email: t.email }, null, org); d.note('Removed a teacher', name); onClose(); })}>
+            Remove from {org.name}
           </button>
         ) : (
           <span className="hq-asks">
-            <span className="hint">For now, only ELT Suite can take a teacher out of {org.name}.</span>
-            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll take them out. We’ve started the email for you. ${takeOutFacts(org, [{ uid, name, email: t.email }], d.classes, d.accounts)}`} say={[`Please take this teacher out of ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
+            <span className="hint">For now, only ELT Suite can remove a teacher from {org.name}.</span>
+            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll remove them. We’ve started the email for you. ${takeOutFacts(org, [{ uid, name, email: t.email }], d.classes, d.accounts)}`} say={[`Please remove this teacher from ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
           </span>
         )
       }
@@ -328,22 +328,22 @@ function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClo
         </label>
         <div className="field">
           <span>Tags</span>
-          <MultiSelect value={t.tags ?? []} options={tagOptions} onChange={(v) => void setTeacherTags(org, uid, v).then(() => d.note('Changed tags', `${name}: ${v.map((x) => org.tags?.[x]?.name).filter(Boolean).join(', ') || 'none'}`))} label={`Tags for ${name}`} none="No tags" foot="Tags set who can see parts of the library." createLabel="New tag…" onCreate={async (n) => { const id = 't' + Date.now().toString(36); await saveTags(org, { ...(org.tags ?? {}), [id]: { name: n.slice(0, 40) } }); d.note('Made a tag', n); return id; }} />
+          <MultiSelect value={t.tags ?? []} options={tagOptions} onChange={(v) => void setTeacherTags(org, uid, v).then(() => d.note('Changed tags', `${name}: ${v.map((x) => org.tags?.[x]?.name).filter(Boolean).join(', ') || 'none'}`))} label={`Tags for ${name}`} none="No tags" foot="Tags decide who can see parts of the library." createLabel="New tag…" onCreate={async (n) => { const id = 't' + Date.now().toString(36); await saveTags(org, { ...(org.tags ?? {}), [id]: { name: n.slice(0, 40) } }); d.note('Made a tag', n); return id; }} />
         </div>
         {org.allow?.trainers && (
           <div className="hq-set">
             <span className="hq-set-t">
               <b>Teacher trainer</b>
-              <span>Makes teacher training classes for the others.</span>
+              <span>Makes teacher training classes for the other teachers.</span>
             </span>
-            <Switch on={!!t.trainer} onChange={(v) => void setTrainer(org, uid, v).then(() => d.note(v ? 'Made a teacher trainer' : 'Took the trainer role from a teacher', name))} label={`${name} is a teacher trainer`} />
+            <Switch on={!!t.trainer} onChange={(v) => void setTrainer(org, uid, v).then(() => d.note(v ? 'Made a teacher trainer' : 'Removed the trainer role from a teacher', name))} label={`${name} is a teacher trainer`} />
           </div>
         )}
         {owner && (
           <div className="hq-set">
             <span className="hq-set-t">
               <b>Admin</b>
-              <span>Runs {org.name} here, in Organisation admin.</span>
+              <span>Runs {org.name} in Organisation admin.</span>
             </span>
             <Switch on={isAdmin(d, t.email)} onChange={(v) => void (v ? addOrgAdmin(org, t.email) : removeOrgAdmin(org, t.email.toLowerCase())).then(() => d.note(v ? 'Made an admin' : 'Removed an admin', name))} label={`${name} is an admin`} />
           </div>
@@ -425,7 +425,7 @@ function TagsPanel({ d }: { d: OrgData }) {
   const count = (id: string) => Object.values(org.teachers).filter((t) => t.tags?.includes(id)).length;
   const remove = async (id: string) => {
     const name = org.tags?.[id]?.name ?? '';
-    if (!(await ask(`Delete the tag ${name}? Teachers keep everything else, and the library stops using it. You can’t undo this.`, { ok: 'Delete tag' }))) return;
+    if (!(await ask(`Delete the tag ${name}? Teachers may lose access to library folders shared with this tag. Nothing else changes for them. You can’t undo this.`, { ok: 'Delete tag' }))) return;
     const next = { ...(org.tags ?? {}) };
     delete next[id];
     await saveTags(org, next);
@@ -440,7 +440,7 @@ function TagsPanel({ d }: { d: OrgData }) {
   };
   return (
     <Panel title="Tags" className="hq-tagpanel">
-      <p className="hint">Groups of teachers, for example by team, site or level. The library can be opened to a whole tag at once. Select teachers above to tag several together.</p>
+      <p className="hint">Group teachers by team, site or level. You can share library folders with a tag. To tag several teachers, select them above.</p>
       <div className="hq-taglist">
         {tags.map(([id, t]) =>
           edit === id ? (
@@ -463,13 +463,13 @@ function TagsPanel({ d }: { d: OrgData }) {
 }
 
 // ------------------------------------------------------------------ invitations
-const statusOf = (i: OrgInvite) => (i.status === 'accepted' ? 'Joined' : i.status === 'declined' ? 'Said no' : !i.mailed ? 'Email on the way' : i.existing ? 'Asked to join' : 'Finishing their account');
+const statusOf = (i: OrgInvite) => (i.status === 'accepted' ? 'Joined' : i.status === 'declined' ? 'Said no' : !i.mailed ? 'Email on its way' : i.existing ? 'Asked to join' : 'Finishing their account');
 
 // Asks, then takes invitations back. False when the answer was no.
 async function askTakeBack(d: OrgData, list: OrgInvite[]) {
-  if (!(await ask(list.length === 1 ? `Take back the invitation to ${list[0].name || list[0].email}? Their link stops working.` : `Take back ${plural(list.length, 'invitation')}? Their links stop working.`, { ok: 'Take back', danger: true }))) return false;
+  if (!(await ask(list.length === 1 ? `Cancel the invitation to ${list[0].name || list[0].email}? The link will stop working.` : `Cancel ${plural(list.length, 'invitation')}? The links will stop working.`, { ok: 'Cancel invitation', danger: true }))) return false;
   await Promise.all(list.map((i) => cancelInvite(i.id)));
-  d.note(`Took back ${plural(list.length, 'invitation')}`, list.map((i) => i.name || i.email).join(', '));
+  d.note(`Cancelled ${plural(list.length, 'invitation')}`, list.map((i) => i.name || i.email).join(', '));
   return true;
 }
 
@@ -499,7 +499,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
     const mailed = list.filter((i) => i.mailed && i.status === 'pending');
     await Promise.all(mailed.map((i) => resendInvite(i.id)));
     if (mailed.length) d.note(`Sent ${plural(mailed.length, 'invitation')} again`, mailed.map((i) => i.name || i.email).join(', '));
-    say(mailed.length ? `Sending ${plural(mailed.length, 'invitation')} again.` : 'Those emails haven’t gone out yet. They’re queued to send.');
+    say(mailed.length ? `Sending ${plural(mailed.length, 'invitation')} again.` : 'Those emails haven’t been sent yet. They’re in the queue.');
     sel.clear();
   };
   const takeBack = async (list: OrgInvite[]) => {
@@ -525,7 +525,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
           <button type="button" className={byCode ? '' : 'on'} aria-pressed={!byCode} onClick={() => go({ tab: 'invites', replace: true })}>By email</button>
           <button type="button" className={byCode ? 'on' : ''} aria-pressed={byCode} onClick={() => go({ tab: 'invites', way: 'code', replace: true })}>With a code</button>
         </div>
-        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting. Teachers with an account type it in Settings.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
+        <p>{byCode ? 'Everyone can use the same code, which is handy at a staff meeting. Teachers with an account type it in Settings.' : 'Each teacher gets their own link. The email usually arrives within five minutes.'}</p>
       </div>
       {byCode ? <InviteCodes org={org} making={makingCode} onMaking={setMakingCode} /> : <>
       <div className="hq-tools">
@@ -534,7 +534,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
       {!shown.length ? (
         <Empty
           title={invites.length ? (f === 'old' ? 'Nobody has waited more than a week' : f === 'answered' ? 'No answers yet' : 'Nobody is waiting') : 'No invitations yet'}
-          text={invites.length ? 'Every invitation is answered or on its way.' : `Invite the teachers of ${org.name} by email, one by one or from a list.`}
+          text={invites.length ? 'Everyone has answered, or their email is being sent.' : `Invite the teachers of ${org.name} by email, one by one or from a list.`}
           action={<button type="button" className="btn primary" onClick={() => go({ tab: 'invites', new: '1' })}>Invite teachers</button>}
         />
       ) : (
@@ -575,7 +575,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
                       {i.status === 'pending' && (
                         <>
                           <button type="button" className="btn small-btn" onClick={() => void copyText(inviteLink(i.id)).then(() => say(`The link for ${i.name || i.email} is copied.`))}>Copy link</button>{' '}
-                          <MoreButton label={`More for ${i.name || i.email}`} items={() => [...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Take back the invitation', danger: true, onClick: () => void takeBack([i]) }]} />
+                          <MoreButton label={`More for ${i.name || i.email}`} items={() => [...(i.mailed ? [{ label: 'Send the email again', onClick: () => void again([i]) }, 'sep' as const] : []), { label: 'Cancel the invitation', danger: true, onClick: () => void takeBack([i]) }]} />
                         </>
                       )}
                     </td>
@@ -591,21 +591,21 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
           Send again
         </button>
         <button type="button" className="btn small-btn danger" onClick={() => void takeBack(chosen)}>
-          Take back
+          Cancel invitation
         </button>
       </BulkBar>
       <details className="hq-told">
-        <summary>What invited teachers are told <Chevron /></summary>
-        <p>That the admins of {org.name} can set:</p>
+        <summary>What the invitation tells teachers <Chevron /></summary>
+        <p>The admins of {org.name} can set:</p>
         <ul>
           {ADMIN_CAN.map((x) => (
             <li key={x}>{x}</li>
           ))}
         </ul>
-        <p>And that the admins can see: {ADMIN_SEE}</p>
+        <p>The admins can see: {ADMIN_SEE}</p>
       </details>
       </>}
-      {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(n ? `${plural(n, 'invitation')} on the way. Emails usually go within five minutes.` : 'They’ve been invited already. Their invitations are waiting for an answer.')} />}
+      {inviting && <InviteSheet d={d} onClose={() => go({ tab: 'invites', f: f === 'waiting' ? '' : f, replace: true })} onSent={(n) => say(n ? `${plural(n, 'invitation')} on the way. Emails usually arrive within five minutes.` : 'They’ve already been invited but haven’t answered yet.')} />}
       {toast}
     </div>
   );
@@ -665,7 +665,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
   };
   // Escape or a click outside: a list of names is not thrown away without a question.
   const typed = !!text.trim() || rows.some((r) => r.name.trim() || r.email.trim() || r.title.trim());
-  const close = () => void closeUnlessTyped(typed, onClose, 'Close without inviting them? The names you typed go.', { ok: 'Close', cancel: 'Keep writing' });
+  const close = () => void closeUnlessTyped(typed, onClose, 'Close without inviting them? You’ll lose the names you typed.', { ok: 'Close', cancel: 'Keep writing' });
   return (
     <Sheet title="Invite teachers" onClose={close} wide steady>
       <span className="seg hq-seg" role="radiogroup" aria-label="How to add them">
@@ -698,13 +698,13 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
         </div>
       ) : (
         <div className="hq-inv-list">
-          <textarea className="hq-in hq-paste" rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label="Teachers to invite, one a line" placeholder={'One teacher a line: name, email, job title\nSofia Rossi, sofia@school.org, Senior teacher\nTariq Aziz, tariq@school.org'} />
+          <textarea className="hq-in hq-paste" rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label="Teachers to invite, one on each line" placeholder={'One teacher on each line: name, email, job title\nSofia Rossi, sofia@school.org, Senior teacher\nTariq Aziz, tariq@school.org'} />
           <span className="hq-inv-tools">
             <button type="button" className="btn small-btn" onClick={() => file.current?.click()}>
               <UiIcon name="upload" size={14} /> Add from a CSV file
             </button>
             <input ref={file} type="file" accept=".csv,.txt,text/csv,text/plain" hidden onChange={(e) => void read(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-            <span className="hint">A spreadsheet saved as CSV works: one row a teacher. So does a list copied from your email.</span>
+            <span className="hint">You can use a spreadsheet saved as CSV, with one teacher in each row, or a list copied from your email.</span>
             {owner && (
               <label className="hq-inv-admin">
                 <input type="checkbox" checked={listAdmin} onChange={(e) => setListAdmin(e.target.checked)} />
@@ -736,11 +736,11 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
       {limit !== null && (
         <span className={'hint' + (overLimit || room === 0 ? ' ic-full' : '')}>
           {room === 0 ? limitMessage(org, 'teachers', owner ? 'super' : 'admin') : `${org.name} has room for ${plural(room, 'more teacher')} (its limit is ${limit}).`}
-          {owner && ready.length > room ? ' As a super admin you can still invite them, but they can’t join until the limit is raised.' : ''}
+          {owner && ready.length > room ? ' As a super admin you can still invite them, but they can’t join until you raise the limit.' : ''}
           {room === 0 && <> <a href={`?${new URLSearchParams({ ...(owner ? { org: org.id } : {}), tab: 'space' })}`}>Open Plan and limits</a></>}
         </span>
       )}
-      <WinActions note="They see what you can set and see before they say yes.">
+      <WinActions note="Before they accept, the invitation tells them what you can see and set.">
         <button type="button" className="btn" onClick={close}>
           Cancel
         </button>
@@ -764,7 +764,7 @@ export function OrgAdmins({ d }: { d: OrgData }) {
   const waiting = invited.filter((i) => i.admin && !org.adminEmails.includes(i.email.toLowerCase()));
   const typed = email.trim().toLowerCase();
   // Said as soon as the address is there, before anything is sent.
-  const already = org.adminEmails.includes(typed) ? `${typed} is an admin already.` : waiting.some((i) => i.email.toLowerCase() === typed) ? `${typed} has been invited already. The invitation is waiting for an answer.` : '';
+  const already = org.adminEmails.includes(typed) ? `${typed} is already an admin.` : waiting.some((i) => i.email.toLowerCase() === typed) ? `${typed} has already been invited but hasn’t answered yet.` : '';
   const teacherOf = (e: string) => Object.entries(org.teachers).find(([, t]) => t.email.toLowerCase() === e.toLowerCase());
   const add = async () => {
     const e = typed;
@@ -779,20 +779,20 @@ export function OrgAdmins({ d }: { d: OrgData }) {
         say(`${t[1].name || e} is an admin now.`);
       } else if (asTeacher) {
         await inviteAsAdmin(asTeacher.id);
-        say(`${asTeacher.name || e} was invited as a teacher. The same invitation makes them an admin too now.`);
+        say(`${asTeacher.name || e} was invited as a teacher. When they accept, they’ll be an admin too.`);
       } else {
         const n = await inviteTeachers(org, [{ name: '', email: e, admin: true }], { uid: user.uid, name: d.me.name });
-        say(n ? `${e} is invited to join ${org.name} as a teacher and admin.` : `${e} has been invited already. The invitation is waiting for an answer.`);
+        say(n ? `${e} is invited to join ${org.name} as a teacher and admin.` : `${e} has already been invited but hasn’t answered yet.`);
       }
       setEmail('');
     } catch {
-      setError('We couldn’t add them just now. Check your connection and try again.');
+      setError('We couldn’t add this teacher. Check your connection and try again.');
     }
     setBusy(false);
   };
   return (
     <div className="hq-page">
-      <PageHead title="Admins" lede={`Admins are teachers in ${org.name} with one more app, Organisation admin: its teachers, classes, rules, branding and library.`} />
+      <PageHead title="Admins" lede={`Admins are teachers in ${org.name} who can also use Organisation admin to manage teachers, classes, rules, branding and the library.`} />
       <Panel>
         <ul className="hq-people">
           {org.adminEmails.map((e) => {
@@ -815,8 +815,8 @@ export function OrgAdmins({ d }: { d: OrgData }) {
               <Who name={i.name || i.email} sub={[i.name ? i.email : '', `Invited ${ago(i.at)}, not joined yet`].filter(Boolean).join(' · ')} />
               <span className="hq-chip">Invited</span>
               <span style={{ flex: 1 }} />
-              <button type="button" className="btn link small" aria-label={`Take back the invitation to ${i.name || i.email}`} onClick={() => void askTakeBack(d, [i])}>
-                Take back
+              <button type="button" className="btn link small" aria-label={`Cancel the invitation to ${i.name || i.email}`} onClick={() => void askTakeBack(d, [i])}>
+                Cancel invitation
               </button>
             </li>
           ))}
@@ -832,7 +832,7 @@ export function OrgAdmins({ d }: { d: OrgData }) {
         ) : (
           <div className="hq-asks">
             <span className="hint">For now, only ELT Suite can add or remove an admin.</span>
-            <AskEltSuite org={org.name} subject="change our admins" about={`Tell us who to add or take off as an admin of ${org.name}. We’ve started the email for you.`} say={[`Please change the admins of ${org.name}.`, '', 'Add (name and email): ', 'Take off (name and email): ']} />
+            <AskEltSuite org={org.name} subject="change our admins" about={`Tell us who to add or remove as an admin of ${org.name}. We’ve started the email for you.`} say={[`Please change the admins of ${org.name}.`, '', 'Add (name and email): ', 'Remove (name and email): ']} />
           </div>
         )}
         {(already || error) && <p className={already ? 'hint' : 'error'} role={already ? 'status' : 'alert'}>{already || error}</p>}

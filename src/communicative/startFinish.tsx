@@ -9,7 +9,7 @@ import './boardShapes.css';
 export const startFinishLine = (item: Pick<ActivityItem, 'special' | 'title'>) => {
   const own = (item.title ?? '').trim();
   if (own && !/^(start|finish)$/i.test(own)) return own;
-  return item.special === 'start' ? 'Everyone starts here' : 'First here wins';
+  return item.special === 'start' ? 'Everyone starts here' : 'The first player here wins';
 };
 
 /** The dashed starting line and arrow, or the chequered strip, of a Start or Finish square. */

@@ -40,7 +40,7 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
       if (lesson) await letGo(sessions, item.id, ms);
       onClose();
     } catch {
-      setError('We couldn’t save the date just now. Check your connection and try again.');
+      setError('We couldn’t save the date. Check your connection and try again.');
       setBusy(false);
     }
   }
@@ -49,13 +49,13 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
     <Window
       size="sm"
       kicker={item.title}
-      title={lesson ? 'When it happens' : 'When it’s due'}
+      title={lesson ? 'Date and time' : 'Due date'}
       onClose={onClose}
       onSubmit={() => void save()}
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        {had && <button type="button" className="btn" disabled={busy} onClick={() => void save(true)}>Take the date off</button>}
+        {had && <button type="button" className="btn" disabled={busy} onClick={() => void save(true)}>Remove the date</button>}
         <button type="submit" className="btn primary" disabled={busy || (pick === 'other' && !at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
       </>}
     >
@@ -72,8 +72,8 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
       )}
       {pick === 'other' && <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus={!times.length} />}
       {withLink && (
-        <label className="field"><span>Video link (if you want one)</span>
-          <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'The class link, if you leave this empty' : 'For example, a Zoom or Meet link'} />
+        <label className="field"><span>Video link (optional)</span>
+          <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'Leave this empty to use the class link' : 'For example, a Zoom or Meet link'} />
         </label>
       )}
     </Window>

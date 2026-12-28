@@ -45,8 +45,8 @@ export function useLessonPaste(get: () => LessonTaker) {
 
 /** Nothing was pasted, and why. */
 const refuse = (text: string) => showToast(text, true);
-const cantOpen = (kind?: Thing['kind']) => (kind ? `We couldn’t open the ${inSentence(kind)}. The ${inSentence(kind)} may be deleted, or not shared with you.` : 'You can’t open what this link leads to, so only the link was pasted.');
-const notNow = (kind: Thing['kind']) => `We couldn’t paste the ${inSentence(kind)} just now. Check your connection and try again.`;
+const cantOpen = (kind?: Thing['kind']) => (kind ? `We couldn’t open the ${inSentence(kind)}. The ${inSentence(kind)} may be deleted, or not shared with you.` : 'You don’t have access to this link, so only the link was pasted.');
+const notNow = (kind: Thing['kind']) => `We couldn’t paste the ${inSentence(kind)}. Check your connection and try again.`;
 /** Work that takes a moment shows in the panel at the bottom right, like other copies, and can be tried again there. */
 async function shown(name: string, work: () => Promise<() => void>, sorry: string) {
   const first = work();
@@ -134,7 +134,7 @@ export function pasteThing(at: Element | null, html: string, text: string, plain
     }
     if (!lesson?.can() || covered(at)) return false;
     const l = lesson;
-    void import('./bring').then(({ findThing }) => findThing(from, l.uid)).then((f) => (f === 'closed' ? refuse('You can’t open what this link leads to, so nothing was pasted.') : f ? intoLesson(f.thing, l) : undefined), () => {});
+    void import('./bring').then(({ findThing }) => findThing(from, l.uid)).then((f) => (f === 'closed' ? refuse('You don’t have access to this link, so nothing was pasted.') : f ? intoLesson(f.thing, l) : undefined), () => {});
     return true;
   }
   const kind = copied.kind, inLesson = !field ? !covered(at) : taker?.host === 'lesson' || !!field.closest('.instr-editor');

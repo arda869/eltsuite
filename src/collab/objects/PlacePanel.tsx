@@ -163,7 +163,7 @@ function PlacePanel({ editor, node, pos, update }: ElementProps) {
   const across = (k: 0 | 0.5 | 1) => { if (p && free) set({ x: (p.from === 'page' ? free.textLeft : 0) + (free.textWidth - free.w) * k }); };
   return (
     <PSection title="Place">
-      <div className="pl-wraps" role="radiogroup" aria-label="How words go round it">
+      <div className="pl-wraps" role="radiogroup" aria-label="Text wrapping">
         {WRAPS.map((o) => <button key={o.value} type="button" role="radio" aria-checked={(p?.wrap ?? 'line') === o.value} className={(p?.wrap ?? 'line') === o.value ? 'on' : ''} data-tip={o.tip} onClick={() => wrap(o.value)}><WrapIcon kind={o.value} /><span>{o.label}</span></button>)}
       </div>
       {p && <>
@@ -183,7 +183,7 @@ function PlacePanel({ editor, node, pos, update }: ElementProps) {
           <button type="button" className="ne-btn" onClick={() => order('front')}>Bring to front</button>
           <button type="button" className="ne-btn" onClick={() => order('back')}>Send to back</button>
         </span></div>
-        <PHint>{p.wrap === 'behind' ? 'To choose it again, click it where nothing is written, or hold Alt and click.' : 'Drag it by its six dots to move it.'} On a phone it stands in line with the words.</PHint>
+        <PHint>{p.wrap === 'behind' ? 'To select the item again, click where there’s no text, or hold Alt and click.' : 'Drag the six dots to move the item.'} On a phone, it’s in line with the text.</PHint>
       </>}
     </PSection>
   );

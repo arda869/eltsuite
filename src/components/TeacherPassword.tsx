@@ -30,10 +30,10 @@ export function TeacherPassword({ user }: { user: User }) {
       const code = (e as { code?: string }).code;
       if (changing && (code === 'auth/wrong-password' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials')) setError('That isn’t your current password. Try again.');
       else if (code === 'auth/too-many-requests') setError('Too many tries. Wait a few minutes, then try again.');
-      else if (code === 'auth/requires-recent-login') { setVerify(true); setError('Please confirm your Google account to finish adding your password.'); }
+      else if (code === 'auth/requires-recent-login') { setVerify(true); setError('Confirm your Google account to finish adding your password.'); }
       else if (code === 'auth/provider-already-linked') { setLinked(true); reset(); }
-      else if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') setError('This email is linked to another account. Your existing account has not changed.');
-      else setError(friendlyAuthError(e) || (changing ? 'We couldn’t change your password just now. Try again.' : 'Google confirmation was cancelled. Your password has not been added.'));
+      else if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') setError('This email is linked to another account. That account hasn’t changed.');
+      else setError(friendlyAuthError(e) || (changing ? 'We couldn’t change your password. Try again.' : 'You cancelled the Google check, so we haven’t added your password.'));
     } finally { setBusy(false); }
   }
   return (
@@ -51,7 +51,7 @@ export function TeacherPassword({ user }: { user: User }) {
           {changing && <label>Current password<input type="password" autoComplete="current-password" required value={current} disabled={busy} onChange={(e) => setCurrent(e.target.value)} autoFocus /></label>}
           <label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} autoFocus={!changing} /></label>
           <label>New password again<input type="password" autoComplete="new-password" required value={confirm} disabled={busy} onChange={(e) => setConfirm(e.target.value)} /></label>
-          <p id="teacher-password-help" className="hint">{problem || (changing ? 'Your new password replaces the old one on every device.' : 'Your password will be added to this account.')}</p>
+          <p id="teacher-password-help" className="hint">{problem || (changing ? 'Your new password replaces the old one on every device.' : 'You can then sign in with your email and password too.')}</p>
           {error && <p role="alert">{error}</p>}
           <div className="teacher-password-actions">
             <button className="btn primary" disabled={busy || !!problem} aria-describedby="teacher-password-help">{busy ? 'Saving…' : changing ? 'Change password' : verify ? 'Confirm with Google and add password' : 'Add password'}</button>

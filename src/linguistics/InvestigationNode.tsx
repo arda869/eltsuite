@@ -32,12 +32,12 @@ function View({node,deleteNode,editor,getPos}:NodeViewProps){
       const pos=typeof getPos==='function'?getPos():undefined;
       if(typeof pos!=='number')return;
       editor.chain().focus().insertContentAt({from:pos,to:pos+node.nodeSize},investigationAsText(e)).run();
-    }catch{setError('We couldn’t open this investigation just now. Check your connection and try again.');}
+    }catch{setError('We couldn’t open this investigation. Check your connection and try again.');}
     finally{setBusy(false);}
   };
   const editable=editor.isEditable;
   return <NodeViewWrapper contentEditable={false} className="ling-retired">
-    {node.attrs.embedId?<InlineInvestigation embedId={node.attrs.embedId} retired/>:<p className="ling-state">This language investigation was never chosen.{editable?' You can remove it.':''}</p>}
+    {node.attrs.embedId?<InlineInvestigation embedId={node.attrs.embedId} retired/>:<p className="ling-state">No investigation was chosen here.{editable?' You can remove this box.':''}</p>}
     {editable&&<div className="ling-actions">
       {node.attrs.embedId&&<button type="button" className="btn" disabled={busy} onClick={()=>void toText()}>{busy?'One moment…':'Turn into text'}</button>}
       <button type="button" className="btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete</button>

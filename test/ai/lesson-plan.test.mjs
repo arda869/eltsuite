@@ -1,4 +1,4 @@
-// “Fill in what’s missing with AI” in a lesson plan (functions/ai/lesson-plan.js), with a stand-in for the
+// “Fill in the empty parts with AI” in a lesson plan (functions/ai/lesson-plan.js), with a stand-in for the
 // provider: what is sent, what is kept, who may use it and that each run is counted.
 // Run: node --test test/ai/lesson-plan.test.mjs
 import test from 'node:test';

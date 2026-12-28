@@ -12,6 +12,8 @@ import { UiIcon } from '../components/UiIcon';
 import { db } from '../lib/firebase';
 import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving, type SchwaState } from './engine.js';
+import { follow } from './gaze';
+import { takePose } from './live';
 import { askServer } from './ask';
 import { STAYS } from './limits';
 import { match } from './match';
@@ -24,14 +26,19 @@ import { learned, saidToday, turnDown, wantsIt } from './watch';
 
 // Schwa awake: the line in the bar, its window and Show me. Loaded when it is first needed, gone when it rests.
 
-/** The moving Schwa, standing at the bottom of its box. */
-export function Figure({ size, state, wide = size }: { size: number; state: SchwaState; wide?: number }) {
-  const box = useRef<HTMLSpanElement>(null), me = useRef<Moving>();
+/** The moving Schwa, standing at the bottom of its box. `wants`: the buttons it waits for, for its eyes. */
+export function Figure({ size, state, wide = size, wants }: { size: number; state: SchwaState; wide?: number; wants?: () => Element[] }) {
+  const box = useRef<HTMLSpanElement>(null), me = useRef<Moving>(), ask = useRef(wants), awake = useRef(false);
+  ask.current = wants;
   useEffect(() => {
-    const s = (me.current = Schwa(box.current!, { x: wide / 2 + 2, y: size * 1.04, size, state: 'dormant', less: lessMotion(box.current) }));
-    return () => s.end();
+    // Woken in the bar a moment ago: it goes on from how it stood there.
+    const less = lessMotion(box.current), pose = takePose();
+    awake.current = !!pose && pose.lidL[0] < 0.5;
+    const s = (me.current = Schwa(box.current!, { x: wide / 2 + 2, y: size * 1.04, size, state: 'dormant', less, pose: less ? undefined : pose }));
+    const eyes = follow(s, () => ask.current?.() ?? [], { less });
+    return () => { eyes.stop(); s.end(); };
   }, [size, wide]);
-  useEffect(() => { me.current?.to(state); }, [state]);
+  useEffect(() => { me.current?.to(state === 'wake' && awake.current ? 'happy' : state); awake.current = false; }, [state]);
   return <span ref={box} className="sw-fig" style={{ width: wide, height: size * 1.08 }} aria-hidden="true" />;
 }
 
@@ -66,7 +73,7 @@ function Line({ id, about }: { id: TipId; about: About }) {
     return () => { over = true; window.clearTimeout(t); document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key, true); };
   }, []);
   return <>
-    <span className="sw-awake"><Figure size={34} state="wake" /></span>
+    <span className="sw-awake"><Figure size={34} state="wake" wants={() => [...(box.current?.querySelectorAll('.btn') ?? [])]} /></span>
     <div className="sw-line" ref={box} role="group" aria-label="A tip from Schwa">
       <span className="sw-says">{TIPS[id].say}</span>
       <button type="button" className="btn small-btn" onClick={() => showTip(id, about)}>Show me</button>
@@ -76,7 +83,7 @@ function Line({ id, about }: { id: TipId; about: About }) {
 }
 
 type Said = { q: string; kind: 'answer' | 'near' | 'off' | 'waiting'; answer?: Answer; near?: Answer[]; note?: string };
-const OFF = 'I only know ELT Suite, so I can’t help with that one. Ask me where to find things here.';
+const OFF = 'I only know ELT Suite, so I can’t help with that question. Ask me where to find things here.';
 const HERE = () => (document.querySelector('.document-menu-trigger') && !location.pathname.startsWith('/doc/') ? { path: location.pathname, cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] } : { cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] });
 
 function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: string }) {
@@ -130,14 +137,16 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   useEffect(() => { if (ask) void put(ask); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const say = (a: Answer) => (phone ? onPhone(a) : a);
   const show = (a: Answer) => setSchwa({ now: { mode: 'show', title: a.q, steps: say(a).show, about: HERE() } });
-  const state: SchwaState = !said ? 'wake' : said.kind === 'answer' ? 'found' : said.kind === 'waiting' || said.kind === 'near' ? 'think' : 'rest';
+  const state: SchwaState = !said ? 'wake' : said.kind === 'answer' ? 'found' : said.kind === 'waiting' ? 'think' : said.kind === 'near' ? 'unsure' : 'rest';
+  // What it waits for: an answer's button, one of the questions, or the box to write in.
+  const wants = () => { const w = box.current ?? document.querySelector('.sw-sheet'), all = [...(w?.querySelectorAll('.sw-list button, .sw-a .btn, .sw-near, .sw-only') ?? [])]; return all.length ? all : field.current ? [field.current] : []; };
   const form = (
     <form className="sw-ask" onSubmit={(e) => { e.preventDefault(); void put(q); }}>
       <input ref={field} value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} aria-label="Ask about ELT Suite" placeholder="Ask about ELT Suite" autoComplete="off" enterKeyHint="send" />
       <button type="submit" aria-label="Ask" disabled={!q.trim()}><UiIcon name="send" size={16} /></button>
     </form>
   );
-  const top = (state: SchwaState, words: string) => phone ? <span className="sw-top"><Figure size={48} state={state} wide={44} />{words}</span> : <div className="sw-top"><Figure size={60} state={state} wide={52} /><h2>{words}</h2></div>;
+  const top = (state: SchwaState, words: string) => phone ? <span className="sw-top"><Figure size={48} state={state} wide={44} wants={wants} />{words}</span> : <div className="sw-top"><Figure size={60} state={state} wide={52} wants={wants} /><h2>{words}</h2></div>;
   const inside = (
     <>
       {away ? <>
@@ -156,14 +165,14 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
       </> : <>
         {!phone && <p className="sw-q">{said.q}</p>}
         <div className="sw-reply" tabIndex={-1}>
-          <Figure size={60} state={state} wide={48} />
+          <Figure size={60} state={state} wide={48} wants={wants} />
           <div className="sw-a" aria-live="polite" aria-busy={said.kind === 'waiting'}>
             {said.kind === 'waiting' && <p>One moment…</p>}
             {said.kind === 'off' && <p>{OFF}</p>}
             {said.kind === 'answer' && <><p>{say(said.answer!).a}</p>
               {phone && needsWide(said.answer!) && <p className="hint">These steps need a computer or a tablet.</p>}
               {(!phone || PHONE_SHOWS.has(said.answer!.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
-            {said.kind === 'near' && <><p>{said.note ?? 'I don’t know that one.'}{said.near?.length ? ' These are the nearest I have:' : ''}</p>
+            {said.kind === 'near' && <><p>{said.note ?? 'I don’t know the answer.'}{said.near?.length ? ' These answers are the closest:' : ''}</p>
               {said.near!.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button>)}</>}
           </div>
         </div>

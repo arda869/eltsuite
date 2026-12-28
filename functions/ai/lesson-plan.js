@@ -31,7 +31,7 @@ export async function draftLessonPlan(req, { db = getFirestore(), generateImpl =
     return r;
   }).catch((e) => {
     if (e instanceof HttpsError) throw e;
-    throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still write the plan yourself.');
+    throw new HttpsError('resource-exhausted', 'AI isn’t available right now. You can still write the plan yourself.');
   });
   try {
     const tasks = input.stages.reduce((n, s) => n + s.tasks.length, 0);
@@ -45,7 +45,7 @@ export async function draftLessonPlan(req, { db = getFirestore(), generateImpl =
     return result;
   } catch {
     // The reservation stays, so retries can't get round the spending cap.
-    throw new HttpsError('unavailable', 'We couldn’t fill in the plan just now. Try again in a moment. Your plan hasn’t changed.');
+    throw new HttpsError('unavailable', 'We couldn’t fill in the plan. Try again in a moment. Your plan hasn’t changed.');
   }
 }
 

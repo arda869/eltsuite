@@ -30,7 +30,7 @@ export function flashcardInput(d) {
     return { action: 'fill', level, want, cards };
   }
   const request = squash(d?.request, 300);
-  if (request.length < 3) throw Error('Say what the cards are for.');
+  if (request.length < 3) throw Error('Describe the cards you want.');
   const n = Number(d?.count);
   const count = Number.isInteger(n) ? Math.min(MAX_CARDS, Math.max(4, n)) : 12;
   return { action: 'ask', level, request, count };
@@ -86,7 +86,7 @@ export function checkFlashcards(value, input) {
       cards.push({ expression, meaning, example: squash(c?.example, 240), picture: squash(c?.picture, 60) });
       if (cards.length >= input.count) break;
     }
-    if (!cards.length) throw Error('No cards came back that could be used.');
+    if (!cards.length) throw Error('We couldn’t make any cards. Try again.');
     return { cards };
   }
   const by = new Map(list.map((c) => [String(c?.id ?? ''), c]));
@@ -102,6 +102,6 @@ export function checkFlashcards(value, input) {
       picture: input.want.includes('picture') ? squash(c.picture, 60) : '',
     };
   }).filter((c) => c.chunk || c.meaning || c.example || c.picture);
-  if (!cards.length) throw Error('Nothing came back that could be used.');
+  if (!cards.length) throw Error('We couldn’t make any suggestions. Try again.');
   return { cards };
 }

@@ -46,7 +46,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     }
     const snd = files.find((f) => !f.type.startsWith('image/'));
     if (snd) void open(snd);
-    if (files.length > 1) void tell(`This takes one file at a time, so only “${(snd ?? files[0]).name}” was opened.`);
+    if (files.length > 1) void tell(`You can only add one file at a time, so we opened “${(snd ?? files[0]).name}”.`);
   };
   const open = async (f: File) => {
     if (f.type.startsWith('video/')) { setVideoFile(f); return; }
@@ -103,13 +103,13 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
   const TABS: { k: MediaTab; label: string; icon: string; about: string }[] = onPictures ? [
     { k: 'upload', label: 'Upload', icon: 'upload', about: 'Pictures, sounds or videos from your computer or phone.' },
     ...makes,
-    { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
+    { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and edit it.' },
   ] : [
-    { k: 'archive', label: 'My Files', icon: 'folder', about: 'Recordings and videos you have used before. Opens where you were last time.' },
+    { k: 'archive', label: 'My Files', icon: 'folder', about: 'Your recordings and videos. The last folder you used opens first.' },
     { k: 'upload', label: 'Upload', icon: 'upload', about: 'A sound or a video from your computer or phone.' },
     ...makes,
-    { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
-    { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Nothing is uploaded, so links take no space.' },
+    { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and edit it.' },
+    { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Links don’t use any of your space.' },
   ];
   if (videoFile || start === 'video') return createPortal(<div className="sx-full" role="dialog" aria-modal="true" aria-label="Media Editor: video"><Suspense fallback={<div role="status">Opening your video…</div>}><VideoEditor initialFile={videoFile ?? undefined} classId={classId} onBack={onClose} onSaved={s => onPick({ ...s, kind: 'video' })} /></Suspense></div>, document.body);
   if (source)
@@ -119,7 +119,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           source={source}
           classId={classId}
           folder={folder}
-          backLabel={noArchive ? 'Back to My Files' : 'Back without adding it'}
+          backLabel={noArchive ? 'Back to My Files' : 'Go back without adding'}
           add={noArchive ? undefined : `Add to the ${into}`}
           /* Opened straight on this sound: leaving it goes back to where the teacher was, not to a window they never opened. */
           onBack={() => (source === given || (source.blank && startedBlank.current) || (dropped && source.file === dropped) ? onClose() : setSource(null))}
@@ -159,7 +159,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           >
             <UiIcon name="upload" size={26} />
             <strong>{onPictures ? 'Choose pictures, sound or video' : 'Choose a sound or video file'}</strong>
-            <span className="hint">{onPictures ? `Pictures (JPG, PNG) go straight in. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor to trim and clean up.` : `or drop it here. A sound of up to ${MAX_MIN} minutes, or a video of up to 100 MB. You can trim it before it goes in.`}</span>
+            <span className="hint">{onPictures ? `Pictures (JPG, PNG) are added straight away. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor, so you can trim and clean them up.` : `or drop it here. A sound of up to ${MAX_MIN} minutes, or a video of up to 100 MB. You can trim it first.`}</span>
             <input ref={file} type="file" accept={onPictures ? 'image/*,audio/*,video/*' : 'audio/*,video/*'} multiple={!!onPictures} hidden onChange={(e) => (e.target.files && take2(e.target.files), (e.target.value = ''))} />
           </div>
         </>
@@ -176,7 +176,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
             <span>Name</span>
             <input value={title} placeholder="For example: Unit 4 video" onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <span className="hint">You can add a karaoke script after adding it.</span>
+          <span className="hint">You can add a karaoke script later.</span>
           <span className="pe-actions">
             <span style={{ flex: 1 }} />
             <button type="button" className="btn primary" disabled={!/^https:\/\/\S+$/.test(url.trim()) || !!busy} onClick={addLink}>

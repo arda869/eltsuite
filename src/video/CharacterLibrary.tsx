@@ -137,8 +137,7 @@ export function CharacterLibrary({
   return (
     <div className="vx-library">
       <p className="vx-help">
-        Save a design once, then reuse it in each scene. Pick a saved design to
-        make another view without replacing the original.
+        Save a character once, then use it in each scene. To make another view, choose a saved character. The original stays as it is.
       </p>
       <div className="vx-fields">
         <label>
@@ -293,7 +292,7 @@ export function CharacterLibrary({
           onClose={() => setSharing(null)}
         >
           <p>
-            Colleagues can reuse this design. Only you can change its sharing.
+            Colleagues can use this character. Only you can change its sharing.
           </p>
           {org && (
             <label>

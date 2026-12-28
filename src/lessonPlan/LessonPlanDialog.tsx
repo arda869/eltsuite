@@ -42,7 +42,7 @@ export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLess
   const make = async (what: string, run: () => Promise<void>) => {
     setFailed('');
     setBusy(`Making the ${what}…`);
-    try { await run(); } catch (e) { console.error(e); setFailed(`We couldn’t make the ${what} just now. Try again.`); }
+    try { await run(); } catch (e) { console.error(e); setFailed(`We couldn’t make the ${what}. Try again.`); }
     setBusy('');
   };
   const name = pdfName(lesson.title, page.facts.klass, 'Lesson plan');
@@ -60,9 +60,9 @@ export function LessonPlanDialog({ lesson, onEdit, onClose }: { lesson: PlanLess
             </fieldset>
             <fieldset className="ws-group">
               <legend>Include</legend>
-              <PrintTick label="Tutor’s comments" about="An empty column in the procedure, to write in." on={comments} onChange={() => setComments((v) => !v)} />
+              <PrintTick label="Tutor’s comments" about="An empty column in the procedure for your notes." on={comments} onChange={() => setComments((v) => !v)} />
             </fieldset>
-            <span className="hint">Parts with nothing written aren’t printed.</span>
+            <span className="hint">Empty parts don’t print.</span>
             {onEdit && <button type="button" className="btn small-btn lplan-edit" onClick={onEdit}>Edit the plan</button>}
             {failed && <span className="load-error" role="alert">{failed}</span>}
           </div>

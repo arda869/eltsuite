@@ -44,11 +44,11 @@ export function CompareWindow({ doc, docKey, title, me, schema, here, onClose }:
         const d = docs!.find((x) => x.id === chosen)!;
         self = sideOf(doc, title || 'This document');
         other = await sideFrom(d.docKey, d.title);
-        if (!other) { setError(`There is nothing in “${d.title}” yet. Open it once, then compare again.`); return; }
+        if (!other) { setError(`“${d.title}” is empty. Open it and add some text, then compare again.`); return; }
       }
       const [a, b] = older || from === 'version' ? [other, self] : [self, other];
       setMade((await makeComparison(a, b, { ...me, color: colorOf(me.uid) }, schema)) ?? 'same');
-    } catch (e) { console.error(e); setError('We couldn’t compare them just now. Check your connection and try again. Neither document has changed.'); } finally { setBusy(false); }
+    } catch (e) { console.error(e); setError('We couldn’t compare the documents. Check your connection and try again. Neither document has changed.'); } finally { setBusy(false); }
   };
   const row = (id: string, name: string, note: string, icon?: boolean) => (
     <label key={id} className={'cc-opt wf-row' + (chosen === id ? ' on' : '')}>
@@ -61,15 +61,15 @@ export function CompareWindow({ doc, docKey, title, me, schema, here, onClose }:
   const newer = older || from === 'version' ? 'this document' : 'the other document';
   return (
     <Window title="Compare documents" size="md" steady className="wf-win wf-cmp" onClose={onClose} closeDisabled={busy}
-      note={made ? undefined : 'Both documents stay as they are.'}
+      note={made ? undefined : 'Neither document changes.'}
       actions={made && made !== 'same' ? <><button type="button" className="btn" onClick={onClose}>Close</button><button type="button" className="btn primary" onClick={() => { onClose(); go(`/doc/${made.id}`); }}>Open it</button></>
         : made ? <button type="button" className="btn" onClick={() => setMade(null)}>Compare something else</button>
         : <button type="button" className="btn primary" disabled={!chosen || busy} onClick={() => void run()}>{busy ? 'Comparing…' : 'Compare'}</button>}>
-      {made === 'same' ? <p className="wf-done" role="status"><b>These two are the same.</b> There was nothing to show, so we didn’t make a new document.</p>
+      {made === 'same' ? <p className="wf-done" role="status"><b>These documents are the same.</b> There was nothing to compare, so we didn’t make a new document.</p>
         : made ? <div className="wf-done" role="status">
           <p><b>Your comparison is ready.</b> It’s a new document in My Files.</p>
-          <ul><li>{times(made.added, 'addition', 'additions')}</li><li>{times(made.removed, 'deletion', 'deletions')}</li>{made.other > 0 && <li>{times(made.other, 'other change', 'other changes')} (how something looks, or pictures, notes and tables). They aren’t suggestions. They are as in {newer}.</li>}</ul>
-          <p>Accept or reject each suggestion there, as in any document.</p>
+          <ul><li>{times(made.added, 'addition', 'additions')}</li><li>{times(made.removed, 'deletion', 'deletions')}</li>{made.other > 0 && <li>{times(made.other, 'other change', 'other changes')} (how something looks, or pictures, notes and tables). These changes aren’t marked as suggestions. They’re as they were in {newer}.</li>}</ul>
+          <p>Accept or reject each suggestion in the new document.</p>
         </div>
         : <>
           <div className="wf-tabs" role="tablist" aria-label="Compare with">
@@ -79,14 +79,14 @@ export function CompareWindow({ doc, docKey, title, me, schema, here, onClose }:
           {from === 'doc' && <input className="input" type="search" aria-label="Search your Collab documents" placeholder="Search your Collab documents" value={q} onChange={(e) => { setQ(e.target.value); setChosen(''); }} />}
           <div id="wf-list" className="wf-list" role="tabpanel" aria-labelledby={'wf-tab-' + from}>
             {from === 'doc' ? docs === null ? <p className="hint">One moment…</p> : docs.length ? docs.slice(0, 100).map((d) => row(d.id, d.title, `${d.owner === me.uid ? 'Yours' : d.ownerName}${d.updatedAt?.toMillis ? ' · changed ' + when(d.updatedAt.toMillis()) : ''}`, true))
-              : <p className="hint">{failed ? 'We couldn’t load your documents just now. Close this and try again.' : q ? 'No Collab document has that name.' : 'No other Collab documents yet. Make one, or upload a Word file to My Files, and it will appear here.'}</p>
+              : <p className="hint">{failed ? 'We couldn’t load your documents. Close this window and try again.' : q ? 'No Collab document has that name.' : 'No other Collab documents yet. Make one, or upload a Word file to My Files.'}</p>
               : versions === null ? <p className="hint">One moment…</p> : versions.length ? versions.map((v) => row(v.id, v.name, `${when(v.at)} · ${v.tabTitle && v.tabTitle !== 'Tab 1' ? v.tabTitle + ' · ' : ''}${v.author}`))
-              : <p className="hint">No earlier versions yet. Save one in File, Version history, and it will appear here.</p>}
+              : <p className="hint">No earlier versions yet. Save one in File, Version history.</p>}
           </div>
           {from === 'doc' ? <fieldset className="cc wf-two"><legend>Which came first?</legend>
             <label className={'cc-opt' + (older ? ' on' : '')}><input type="radio" name="wf-first" checked={older} onChange={() => setOlder(true)} /><span><b>The other document</b></span></label>
             <label className={'cc-opt' + (older ? '' : ' on')}><input type="radio" name="wf-first" checked={!older} onChange={() => setOlder(false)} /><span><b>This document</b></span></label>
-          </fieldset> : <p className="hint wf-first">We compare the version with the tab you have open.</p>}
+          </fieldset> : <p className="hint wf-first">The version is compared with your open tab.</p>}
           {error && <p className="wf-wrong" role="alert">{error}</p>}
         </>}
     </Window>

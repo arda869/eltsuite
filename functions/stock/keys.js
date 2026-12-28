@@ -32,9 +32,9 @@ const notWhole = () => problem('invalid-argument', 'invalid', 'That doesn’t lo
 // (new permissions can take a few minutes to work).
 const STORE_NOT_READY = 'Saving keys isn’t set up on the server yet, so nothing was saved. Run “Deploy to Firebase” on GitHub again to set it up, then try once more. If it has just run, wait a few minutes first.';
 const storeProblem = (error) => error?.code === 'unavailable'
-  ? problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.')
+  ? problem('unavailable', 'store-unreachable', 'We couldn’t reach the server’s key store, so the key may not be saved. Try again in a few minutes.')
   : problem('failed-precondition', 'store', STORE_NOT_READY);
-const removeProblem = () => problem('unavailable', 'store', 'We couldn’t remove this key just now. Try again in a few minutes.');
+const removeProblem = () => problem('unavailable', 'store', 'We couldn’t remove this key. Try again in a few minutes.');
 
 const NO_KEY = Object.freeze({ set: false, last4: '', checkedAt: null });
 // The only three facts about a key that ever leave the server.
@@ -133,7 +133,7 @@ export async function stockKeys(db, auth, data = {}, deps = {}) {
     return withLock(db, service, async (ref) => {
       const answer = await service.check(key, deps.fetchImpl, deps.checkOptions);
       if (answer === 'refused') throw problem('failed-precondition', 'refused', 'This key couldn’t search the stock library. Check it and try again.');
-      if (answer !== 'ok') throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`);
+      if (answer !== 'ok') throw problem('unavailable', 'unreachable', `We couldn’t reach ${service.name} to check this key, so it isn’t saved. Try again in a few minutes.`);
       let saved;
       try { saved = await (deps.storeSecret || storeSecret)(service.secret, key, deps.secretFetchImpl); }
       catch (error) { note('Stock key could not be saved', service, error); throw storeProblem(error); }

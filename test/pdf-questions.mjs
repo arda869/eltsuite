@@ -26,7 +26,7 @@ export async function questionSettings(s, base) {
   await p.setViewportSize({ width: 1440, height: 900 });
   const id = await seedPdf(p, 'worksheet', 'Questions on it');
   await openDoc(p, base, id);
-  for (const [name, own, y] of [['Writing', 'Number of words', 0.62], ['Matching', '+ Add pair', 0.05], ['Put in order', 'put them back in order', 0.13]]) {
+  for (const [name, own, y] of [['Writing', 'Number of words', 0.62], ['Matching', '+ Add pair', 0.05], ['Put in order', 'Learners see the words shuffled and put them in order.', 0.13]]) {
     await addQuestion(p, name, 0.5, y);
     await p.locator('.pds-side').getByText(own, { exact: false }).first().waitFor();
     assert.equal(await p.locator('.pdf-box').locator('.el-panel, .match-edit, .mcq-prompt').filter({ visible: true }).count(), 0, `${name}: its form is not on the page`);
@@ -130,7 +130,7 @@ export async function longerParagraph(s, base) {
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' After work she goes swimming, then she cooks dinner for the whole family and watches the news before bed.');
   await p.keyboard.press('Escape');
-  await p.getByText('We made the letters a little smaller, so the text fits its place.').waitFor({ timeout: 30000 });
+  await p.getByText('We made the letters a little smaller to fit the text on the page.').waitFor({ timeout: 30000 });
   for (let i = 0; i < 40 && !(await records(p, id))[0]?.fit; i++) await p.waitForTimeout(250);
   const [e] = await records(p, id);
   assert.ok(e.fit < 1 && e.fit >= 0.75, `a little smaller: ${e.fit}`);
@@ -148,7 +148,7 @@ export async function longerParagraph(s, base) {
   await p.keyboard.press('Control+End');
   await p.keyboard.insertText(' She has a long day and she writes about it in her diary every night.'.repeat(9));
   await p.keyboard.press('Escape');
-  await p.getByText('This text is too long for its place.', { exact: false }).waitFor({ timeout: 40000 });
+  await p.getByText('This text is too long.', { exact: false }).waitFor({ timeout: 40000 });
   for (let i = 0; i < 40 && !(await records(p, id)).length; i++) await p.waitForTimeout(250);
   assert.equal((await records(p, id))[0].fit ?? 1, 1);
 

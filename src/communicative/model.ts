@@ -279,7 +279,7 @@ export function bingoCards(c: ActivityConfig, people: readonly Participant[], ra
       if (c.settings.freeCentre && size % 2) card[Math.floor(count / 2)] = '__free__';
       signature = card.join('\u0000');
       if (!used.has(signature)) break;
-      if (attempt === 999) throw new Error('Could not make different cards. Shuffle the cards again.');
+      if (attempt === 999) throw new Error('We couldn’t make different cards. Shuffle the cards again.');
     }
     used.add(signature); cards[person.id] = card;
   }

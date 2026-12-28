@@ -19,7 +19,7 @@ const serve = async () => { if (await up()) return; server = spawn(process.execP
 const relay = await startRelay(), net = relay.net, calm = () => Object.assign(net, { cut: false, loss: 0, delay: 0, most: 0 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const OWNER = 'ardanurioglu@gmail.com';
-let browser, other, sfu, failed = 0; const errors = [], again = [];
+let browser, other, sfu, failed = 0, ran = 0; const errors = [], again = [];
 const shot = (p, name) => shots && p.screenshot({ path: join(shots, name + '.png') });
 const state = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), s = engineState(); return { status: s.status, error: s.error, lost: !!s.lost, mic: s.mic, cam: s.cam, note: s.note, url: s.call?.url, speaker: s.speaker, hands: Object.keys(s.hands).length, tiles: s.tiles.map((t) => ({ id: t.id, name: t.name, local: t.local, owner: t.owner, audio: t.audio && (t.local || !!t.audioTrack), video: t.video && !!t.videoTrack, screen: t.screen && !!t.screenTrack, role: t.role, net: t.network })) }; });
 const till = async (p, what, f, ms = 60000) => { const end = Date.now() + ms; let s; do { s = await state(p); if (f(s)) return s; await wait(250); } while (Date.now() < end); assert.fail(`${what}: ${JSON.stringify(s)}`); };
@@ -67,7 +67,7 @@ const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => t
   throw e;
 });
 const part = async (name, f) => {
-  if (!chosen(name)) return; await serve();
+  if (!chosen(name)) return; ran++; await serve();
   calm(); sfu.asked.length = again.length = 0; const t = Date.now();
   try { await f(); console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) {
     failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 1500), '\n', JSON.stringify(sfu.asked.filter((x) => x.error).slice(0, 6)));
@@ -180,7 +180,7 @@ try {
     await t.getByRole('button', { name: /back to Daily$/ }).click(); await t.getByText('Saved. This class is back on Daily.').waitFor();
   });
   assert.deepEqual(errors, []); assert.equal(failed, 0, 'parts failed');
-  console.log('Small classes on our own tool: every part passed.');
+  if (!listing) { assert.ok(ran, 'No part has that name.'); console.log('Small classes on our own tool: every part passed.'); }
 } catch (e) { console.error(e, errors); process.exitCode = 1; } finally {
   await sfu?.close(); await browser?.close(); await other?.close(); relay.close();
   if (server) try { process.kill(-server.pid); } catch { /* gone */ }

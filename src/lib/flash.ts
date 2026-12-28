@@ -34,7 +34,7 @@ export const FIELD_TYPES: { k: FieldType; label: string; about: string }[] = [
   { k: 'ipa', label: 'Phonemic script', about: 'IPA, with the symbol keyboard' },
   { k: 'image', label: 'Picture', about: 'Uploaded or from a web address' },
   { k: 'audio', label: 'Recording', about: 'Recorded here or uploaded' },
-  { k: 'tag', label: 'Tag', about: 'Group the cards, like “Unit 3” or “verbs”; more than one with commas' },
+  { k: 'tag', label: 'Tag', about: 'Group the cards, for example “Unit 3” or “verbs”. Use commas for more than one' },
 ];
 
 export const STYLES: { k: FlashStyle; label: string }[] = [

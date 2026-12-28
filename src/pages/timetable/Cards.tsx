@@ -61,7 +61,7 @@ export function QuickCreate({ start, end, classes, colleagues, lastClass, me, pr
     } catch (e) {
       console.error(e);
       setBusy(false);
-      void tell('We couldn’t add it just now. Check your connection and try again.');
+      void tell('We couldn’t add the session. Check your connection and try again.');
     }
   };
   return (

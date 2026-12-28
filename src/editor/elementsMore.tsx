@@ -20,7 +20,7 @@ registerElement('randomPick', {
   within: true,
   choices: ({ node, update, pos }) => [
     { type: 'seg', label: 'Show as', quick: true, value: String(node.attrs.mode ?? 'cards'), options: PICK_MODES.map((m) => ({ value: m.key, label: m.label })), set: (v) => update({ mode: v }) },
-    { type: 'button', label: 'Edit the cards', quick: true, tip: 'Open the cards under it, to type on them and add pictures and questions', run: () => elementAct(pos, 'cards') },
+    { type: 'button', label: 'Edit the cards', quick: true, tip: 'Open the cards below to edit them and add pictures and questions', run: () => elementAct(pos, 'cards') },
   ],
   Panel: RandomPickPanel,
   // A new pack has nothing on its cards yet: its settings open, where the cards are typed.
@@ -36,7 +36,7 @@ registerElement('communicativeActivity', {
   choices: ({ editor, node, pos, update }) => {
     const kind = node.attrs.kind as ActivityKind;
     const rest: BarChoice[] = [
-      { type: 'button', label: 'Try it', quick: kind !== 'board', tip: 'Play it here as a learner. Nothing is kept.', run: () => askActivity(editor, pos, 'try') },
+      { type: 'button', label: 'Try it', quick: kind !== 'board', tip: 'Play the game here as a learner. No scores are saved.', run: () => askActivity(editor, pos, 'try') },
       { type: 'button', label: 'See it on paper', run: () => askActivity(editor, pos, 'paper') },
     ];
     if (kind === 'board') {

@@ -112,6 +112,8 @@ import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
+import { AnswerTally } from '../messages/ask/tally';
+import '../messages/ask/tally.css';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 import '../collab/studioForms.css';
@@ -308,7 +310,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
-  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame);
+  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame), tally = useContext(AnswerTally);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   const steady = useSteadyKeys(content);
@@ -439,8 +441,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <button
           type="button"
           className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}
-          title={flagged ? 'You marked this to look at again. Tap to take the mark away' : 'Mark it to look at again'}
-          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
+          title={flagged ? 'You marked this question to check again. Tap to remove the mark' : 'Mark this question to check again'}
+          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to check again. Tap to remove the mark' : 'mark it to check again'}`}
           aria-pressed={flagged}
           onClick={() => onToggleFlag(id)}
         >
@@ -467,7 +469,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'mcq':
         return options[e.correct] ?? null;
       case 'multi':
-        return isTickBox(node) ? (e.correct.length ? 'Tick this one' : null) : e.correct.map((i) => options[i]).join(', ');
+        return isTickBox(node) ? (e.correct.length ? 'Tick this box' : null) : e.correct.map((i) => options[i]).join(', ');
       case 'drop':
       case 'order':
         return e.answer;
@@ -562,6 +564,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     );
   };
 
+  // How many chose an option, once a message’s answers are counted (messages/ask/tally.ts).
+  const optionCount = (id: string, i: number) => {
+    const t = tally?.[id], n = t?.n[i] ?? 0;
+    return !t?.of || (t.who && !n) ? null : <span className="opt-n">{t.who ?? n}<span className="sr-only">{t.who ? ' chose this' : n === 1 ? ' person chose this' : ' people chose this'}</span></span>;
+  };
   const optionState = (id: string, i: number, chosen: number[], correct: number[]) => {
     if (!checkedId(id)) return chosen.includes(i) ? 'on' : '';
     if (scoreQuestion(results?.[id], responses[id]).max === 0) return chosen.includes(i) ? 'on' : '';
@@ -583,7 +590,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     };
     return options.map((o, i) =>
       o.trim() ? (
-        <Fragment key={i + pf(id)}><label className={'opt ' + optionState(id, i, chosen, correct) + pf(id)}>
+        <Fragment key={i + pf(id)}><label className={'opt ' + optionState(id, i, chosen, correct) + (tally?.[id]?.of ? ' is-counted' : '') + pf(id)} style={tally?.[id]?.of ? ({ '--share': tally[id].n[i] / tally[id].of } as React.CSSProperties) : undefined}>
           <input type={multi ? 'checkbox' : 'radio'} name={id} checked={chosen.includes(i)} disabled={lockedId(id)} onChange={() => {}} onClick={() => toggle(i)} />
           {display === 'radio' ? (
             <span className={multi ? 'radio square' : 'radio'} data-letter={LETTERS[i]} aria-hidden="true" />
@@ -597,6 +604,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {checkedId(id) && optionState(id, i, chosen, correct).startsWith('right') && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
+          {optionCount(id, i)}
         </label><FixSpot node={attrs?.fix as string | undefined} field={`options.${i}`} choice /></Fragment>
       ) : null,
     );
@@ -639,6 +647,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 >
                   <AttrWords attrs={a} field={`options.${i}`} text={o} classId={classId} />
                   {checkedId(id) && state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+                  {optionCount(id, i)}
                 </button>
                 {isOk && TICK}
               </span>

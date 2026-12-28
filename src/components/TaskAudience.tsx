@@ -49,7 +49,7 @@ function TaskAudience({
   const main = fam[0];
   const a: Audience = main.audience ?? { mode: 'all' };
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
-  const failed = () => void tell('We couldn’t save that just now. Check your connection and try again.');
+  const failed = () => void tell('We couldn’t save your changes. Check your connection and try again.');
   const setA = (next: Audience) => setTaskFlags(classId, itemId, main.id, { audience: definedFields(next) }).catch(failed);
   const setD = (next: Partial<Dist>) => setTaskFlags(classId, itemId, main.id, { dist: definedFields({ ...d, ...next }) }).catch(failed);
   const levels = fam.some((f) => f.variant && LEVELS.includes(f.variant));
@@ -182,7 +182,7 @@ function TaskAudience({
       {fam.length > 1 && !file && (
         <>
           <h2>Give out versions</h2>
-          <NSelect className="aud-mode" value={d.mode} aria-label="How versions are given out" onChange={(e) => setD({ mode: e.target.value as Dist['mode'], groupSetId: d.groupSetId ?? firstSet, roleMap: d.roleMap?.length ? d.roleMap : fam.map((f) => f.id) })}>
+          <NSelect className="aud-mode" value={d.mode} aria-label="Who gets each version" onChange={(e) => setD({ mode: e.target.value as Dist['mode'], groupSetId: d.groupSetId ?? firstSet, roleMap: d.roleMap?.length ? d.roleMap : fam.map((f) => f.id) })}>
             <option value="same">Same for everyone</option>
             <option value="room">Per room</option>
             <option value="role">Per person in each room (role cards)</option>
@@ -224,7 +224,7 @@ function TaskAudience({
                   − Role
                 </button>
               </span>
-              <span className="hint">Roles go in turn in each room. In a room with an extra learner, they get role A too. Change roles by dragging learners in Groups.</span>
+              <span className="hint">Each room shares out the roles. If there’s an extra learner, they get role A too. To change roles, drag learners in Groups.</span>
             </div>
           )}
           {d.mode === 'choose' && (

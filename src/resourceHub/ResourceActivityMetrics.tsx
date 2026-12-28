@@ -93,7 +93,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
       }));
       setSearches((s?.docs ?? []).map((d) => { const x = d.data(); return { id: d.id, term: String(x.term ?? ''), count: num(x.count), empty: num(x.empty), results: num(x.results), days: (x.days ?? {}) as Record<string, number>, lastAt: ms(x.lastAt) }; }).filter((x) => x.term));
       setOrgNames(Object.fromEntries((o?.docs ?? []).map((d) => [d.id, String(d.get('name') ?? d.id)])));
-    }).catch(() => { if (live) setError('We couldn’t load the figures just now. Check your connection and try again.'); });
+    }).catch(() => { if (live) setError('We couldn’t load the figures. Check your connection and try again.'); });
     return () => { live = false; };
   }, [refresh]);
 
@@ -176,7 +176,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
     const orgIds = [...new Set((metrics ?? []).flatMap((m) => Object.keys(m.orgs)))];
     const byId = new Map((metrics ?? []).map((m) => [m.id, m]));
     const ids = [...new Set([...resources.keys(), ...byId.keys()])];
-    const head = ['Activity ID', 'Type', 'Collection', 'Collection ID', 'Number', 'Title', 'Language focus', 'Summary', 'Level', 'Minutes', 'Interaction', 'Preparation', 'Works in', 'Sections', 'Learner sections', 'Teacher sections', 'A/B version sets', 'Activity types', 'Tags', 'Edition', 'Published',
+    const head = ['Activity ID', 'Type', 'Collection', 'Collection ID', 'Number', 'Title', 'Language focus', 'Summary', 'Level', 'Minutes', 'Interaction', 'Preparation', 'Teaching mode', 'Sections', 'Learner sections', 'Teacher sections', 'A/B version sets', 'Activity types', 'Tags', 'Edition', 'Published',
       ...FIELDS.map((f) => `${LABEL[f]} (all time)`), ...FIELDS.map((f) => `${LABEL[f]}, teachers (all time)`), 'Teachers reached (all time)', 'Used after opening % (all time)',
       ...(from ? [...FIELDS.map((f) => `${LABEL[f]} (${periodName})`), `Used after opening % (${periodName})`] : []), 'Last used',
       ...orgIds.flatMap((o) => [`${o === 'none' ? 'No organisation' : orgNames[o] ?? o}: opens`, `${o === 'none' ? 'No organisation' : orgNames[o] ?? o}: used`])];
@@ -224,7 +224,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
       <header className="ram-head">
         <div>
           <h2 id="ram-title">What teachers use most</h2>
-          <p>An open is a teacher looking at a resource’s page. “Used” means they printed it, copied it to a class, taught it live or adapted it. We keep no names or emails, only counts.</p>
+          <p>An open means a teacher looked at a resource’s page. “Used” means they printed it, copied it to a class, taught it live or adapted it. We only keep the numbers, never names or emails.</p>
         </div>
         <div className="ram-acts">
           <div className="ram-seg" role="group" aria-label="Period">{PERIODS.map((p) => <button key={p.k} type="button" aria-pressed={period === p.k} onClick={() => setPeriod(p.k)}>{p.label}</button>)}</div>
@@ -255,10 +255,10 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
             <svg className="ram-ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" pathLength="100" /><circle cx="18" cy="18" r="15" pathLength="100" className="on" strokeDasharray={`${metrics ? Math.min(100, rate(totals)) : 0} 100`} /></svg>
             <strong>{metrics ? `${rate(totals)}%` : '…'}</strong>
           </div>
-          {metrics && previous && <small className="ram-delta">{rate(previous) === rate(totals) ? 'Same as' : <><b aria-hidden="true">{rate(totals) > rate(previous) ? '↑' : '↓'}</b> {Math.abs(rate(totals) - rate(previous))} points on</>} the {periodName} before</small>}
+          {metrics && previous && <small className="ram-delta">{rate(previous) === rate(totals) ? 'Same as' : <><b aria-hidden="true">{rate(totals) > rate(previous) ? '↑' : '↓'}</b> {Math.abs(rate(totals) - rate(previous))} points compared with</>} the {periodName} before</small>}
         </div>
       </div>
-      {metrics === null ? <p className="ram-empty">One moment…</p> : !metrics.length ? <p className="ram-empty">No resource activity yet. Figures appear here as teachers open, print and copy resources.</p> : (
+      {metrics === null ? <p className="ram-empty">One moment…</p> : !metrics.length ? <p className="ram-empty">No resource activity yet. Figures appear here when teachers open, print and copy resources.</p> : (
         <>
           <div className="ram-grid-trend">
             <div className="ram-card ram-trend">
@@ -334,7 +334,7 @@ export function ResourceActivityMetrics({ published }: { published: HubResourceE
                   </tr>
                 ))}</tbody>
               </table>
-              {!table.length && <p className="ram-empty">No resource matches that.</p>}
+              {!table.length && <p className="ram-empty">No resources match your search.</p>}
             </div>
           </div>
         </>

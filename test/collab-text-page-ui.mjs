@@ -45,7 +45,7 @@ await withDocument(async ({ d, editor, set, at, menu, shot, print, word, pane })
   if (SHOTS) await writeFile(SHOTS + '/page.docx', await zip.generateAsync({ type: 'nodebuffer' }));
 
   // 5. In columns, through the document, every five lines.
-  await menu('File', 'Page setup…'); await setup.getByRole('tab', { name: /Lines and language/ }).click(); await choose('Line numbers', 'Through the document'); await choose('Which line numbers show', 'Every 5 lines');
+  await menu('File', 'Page setup…'); await setup.getByRole('tab', { name: /Lines and language/ }).click(); await choose('Line numbers', 'Through the document'); await choose('Line numbers to show', 'Every 5 lines');
   await setup.getByRole('tab', { name: /Text, header/ }).click(); await choose('Document columns', '2'); await apply();
   await until(async () => (await numbers()).slice(0, 3).join() === '5,10,15' || numbers(), 'every five'); await shot('page-columns');
   // On screen too, a page fills its columns one after the other, and nothing stands between two pages.

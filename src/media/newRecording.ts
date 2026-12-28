@@ -52,7 +52,7 @@ export class KeepEditing extends Error {} // the teacher chose to stay: not a fa
 export async function keptOrAsk(project: Promise<string | undefined>, /** It is going up by itself: there is no editor to go back to. */ later = false) {
   const text = await project;
   if (text) return text;
-  const a = await askChoice('We couldn’t keep the separate tracks just now. You can save it as one track: it sounds the same, but later you can’t change each voice on its own. ' + (later ? 'Or try again in a moment.' : 'Or keep editing, and save again in a moment.'), { ok: 'Save as one track', cancel: later ? 'Not now' : 'Keep editing' });
+  const a = await askChoice('We couldn’t keep the separate tracks. You can save the recording as one track: it sounds the same, but you won’t be able to change each voice later. ' + (later ? 'Or try again in a moment.' : 'Or keep editing, and save again in a moment.'), { ok: 'Save as one track', cancel: later ? 'Not now' : 'Keep editing' });
   if (a !== 'ok') throw new KeepEditing();
   return undefined;
 }

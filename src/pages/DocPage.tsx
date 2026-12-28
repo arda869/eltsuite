@@ -105,13 +105,13 @@ export function DocPage() {
     void openDocumentLink(id, shareToken).then(() => {
       if (current) { setLinkRetry((v) => v + 1); setLinkState('ready'); }
     }).catch((e) => {
-      if (current) { setLinkError(String(e?.message || 'This link could not be opened.')); setLinkState('error'); }
+      if (current) { setLinkError(String(e?.message || 'We couldn’t open this link.')); setLinkState('error'); }
     });
     return () => { current = false; };
   }, [id, shareToken, uid]);
   const name = (profile?.role === 'learner' ? profile.displayName : user?.displayName || 'Teacher').split(' ')[0];
   const [sharing, showSharing] = useState(false);
-  const setSharing = (on: boolean) => { const g = on && d?.kind === 'minigame' ? d.mini : undefined; if (g?.sample) void sureOfSamples(g, 'Share it').then((ok) => ok && showSharing(true)); else showSharing(on); };
+  const setSharing = (on: boolean) => { const g = on && d?.kind === 'minigame' ? d.mini : undefined; if (g?.sample) void sureOfSamples(g, 'Share the game').then((ok) => ok && showSharing(true)); else showSharing(on); };
   const [taking, setTaking] = useState(false);
   // A minigame's link to play is in its settings: how often it was asked for from the bar.
   const [linkAsked, setLinkAsked] = useState(0), [offlineAsked, setOfflineAsked] = useState(0);
@@ -195,8 +195,8 @@ export function DocPage() {
   if (shareToken && linkState === 'error' && !role) return <div className="dp-msg">{linkError}<Link to="/">Back to ELT Suite</Link></div>;
   if (!lesson && d === undefined) return <Opening {...looksOf.get(id ?? '')} />;
   if (!lesson && d && startN && start === undefined) return <Opening kind={d.kind} />;
-  if (!lesson && d?.deletedAt && !teacher) return <CantOpen after={after} title="This file has been deleted" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>{d.ownerName || 'Its owner'} deleted it. If you still need it, ask them to put it back.</CantOpen>;
-  if (!lesson && d?.deletedAt) return <CantOpen after={after} title="This file is in the bin" actions={<Link className="btn primary" to="/my-files?show=bin">Open the bin</Link>}>Put it back from the bin to open it again.</CantOpen>;
+  if (!lesson && d?.deletedAt && !teacher) return <CantOpen after={after} title="This file has been deleted" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>{d.ownerName || 'The owner'} deleted this file. If you still need it, ask them to restore it.</CantOpen>;
+  if (!lesson && d?.deletedAt) return <CantOpen after={after} title="This file is in the bin" actions={<Link className="btn primary" to="/my-files?show=bin">Open the bin</Link>}>Restore the file from the bin to open it again.</CantOpen>;
   if (!lesson && (d === null || !role)) return <CantOpen after={after} account title="You can’t open this file" actions={<Link className="btn primary" to={profile?.role === 'teacher' ? '/my-files' : '/'}>{profile?.role === 'teacher' ? 'Go to My Files' : 'Go to Home'}</Link>}>It isn’t shared with you, or it has been deleted. Ask the person who sent the link to share it with you.</CantOpen>;
   const docKey = lesson ? key : d!.docKey;
   const cite = ((d as { citeStyle?: CiteStyle } | null | undefined)?.citeStyle ?? 'apa') as CiteStyle;
@@ -228,7 +228,7 @@ export function DocPage() {
             <span ref={setLessonViewSlot} className="lf-view-slot" />
             {d && role && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
             {takeButton}
-            {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share it once its upload has finished' : undefined} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
+            {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share the file once the upload has finished' : undefined} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
           </span>
         </TopBar>
       ) : (
@@ -246,7 +246,7 @@ export function DocPage() {
           {d && role && (tool || ['flash', 'lesson', 'minigame'].includes(kind)) && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
           {takeButton}
           {d && teacher && (
-            <button type="button" className={'btn dp-share' + (adds ? '' : ' primary')} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share it once its upload has finished' : undefined} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
+            <button type="button" className={'btn dp-share' + (adds ? '' : ' primary')} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share the file once the upload has finished' : undefined} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
               kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
               { label: kind === 'minigame' ? 'Share with colleagues or learners…' : 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
               ...(kind === 'minigame' ? ['sep' as const, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) }] : []),
@@ -254,7 +254,7 @@ export function DocPage() {
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
             </button>
           )}
-          {adds && <button type="button" className="btn primary dp-add" aria-label="Add to a lesson" disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can add the file to a lesson once its upload has finished' : undefined} onClick={() => setAdding(true)}><UiIcon name="plus" size={16} /><span>Add to a lesson</span></button>}
+          {adds && <button type="button" className="btn primary dp-add" aria-label="Add to a lesson" disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can add the file to a lesson once the upload has finished' : undefined} onClick={() => setAdding(true)}><UiIcon name="plus" size={16} /><span>Add to a lesson</span></button>}
           <MessagesButton />
           {profile?.role === 'teacher' && <AppsGridButton current={home.k} />}
           <AccountMenu />
@@ -262,7 +262,7 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg"><h1>This is a game from before</h1><p>It can’t be opened any more. You can delete it in My Files, or make a minigame.</p><Link className="btn primary" to="/minigames">Make a minigame</Link></div> : kind === 'flash' && d ? <Suspense fallback={<Opening kind={d.kind} />}><FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} adding={adding} setAdding={setAdding} canAdd={adds} /></Suspense> : tool && d ? <Suspense fallback={<Opening kind={d.kind} />}><ToolFile key={d.id} d={d} title={title} canEdit={role === 'edit'} slot={slot} mine={teacher} adding={adding} onAdded={() => setAdding(false)} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'minigame' && d ? <Suspense fallback={<Opening kind="minigame" />}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} offlineAsked={offlineAsked} adding={adding} onAdded={() => setAdding(false)} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <Suspense fallback={<Opening kind={d.kind} />}><PdfFile key={d.id} d={d} adding={adding} setAdding={adds ? setAdding : undefined} fileRows={file.rows} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} known={known} onNamed={onNamed} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /></Suspense> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc key={docKey} quiet={closedOnce.current} {...props} fileRows={file.rows} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page citation={d ? { style: cite, set: role === 'edit' ? (v) => void updateDoc(fsDoc(db, 'sharedDocs', d.id), { citeStyle: v }).catch((e) => void tell(e.message)) : undefined } : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg"><h1>This game was made in an older version of ELT Suite</h1><p>The game can’t be opened any more. You can delete it in My Files, or make a minigame.</p><Link className="btn primary" to="/minigames">Make a minigame</Link></div> : kind === 'flash' && d ? <Suspense fallback={<Opening kind={d.kind} />}><FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} adding={adding} setAdding={setAdding} canAdd={adds} /></Suspense> : tool && d ? <Suspense fallback={<Opening kind={d.kind} />}><ToolFile key={d.id} d={d} title={title} canEdit={role === 'edit'} slot={slot} mine={teacher} adding={adding} onAdded={() => setAdding(false)} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'minigame' && d ? <Suspense fallback={<Opening kind="minigame" />}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} offlineAsked={offlineAsked} adding={adding} onAdded={() => setAdding(false)} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <Suspense fallback={<Opening kind={d.kind} />}><PdfFile key={d.id} d={d} adding={adding} setAdding={adds ? setAdding : undefined} fileRows={file.rows} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} known={known} onNamed={onNamed} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /></Suspense> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc key={docKey} quiet={closedOnce.current} {...props} fileRows={file.rows} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page citation={d ? { style: cite, set: role === 'edit' ? (v) => void updateDoc(fsDoc(db, 'sharedDocs', d.id), { citeStyle: v }).catch((e) => void tell(e.message)) : undefined } : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {canTake && d && (taking || qs.has('copy')) && <TakeCopy d={d} me={{ uid, name: user?.displayName || 'Teacher' }} onClose={() => { setTaking(false); if (qs.has('copy')) { const next = new URLSearchParams(qs); next.delete('copy'); setQs(next, { replace: true }); } }} />}
@@ -280,15 +280,15 @@ function TakeCopy({ d, me, onClose }: { d: SharedDoc; me: { uid: string; name: s
   const owner = (d.ownerName ?? '').split(' ')[0] || 'Your colleague';
   const take = async () => {
     setBusy(true); setErr('');
-    await makeThing({ ...makingCopy(d), failed: (e) => { console.error(e); setErr('We couldn’t make the copy just now. Check your connection and try again.'); } }, async () => `/doc/${await copyFile(d, me, null)}`, (to) => go(to, { replace: true }));
+    await makeThing({ ...makingCopy(d), failed: (e) => { console.error(e); setErr('We couldn’t make the copy. Check your connection and try again.'); } }, async () => `/doc/${await copyFile(d, me, null)}`, (to) => go(to, { replace: true }));
     setBusy(false);
   };
   return (
     <Window title={`Make a copy of “${d.title}”`} label="Make a copy" size="sm" onClose={onClose} actions={<>
-      <button type="button" className="btn" onClick={onClose}>Just look at it</button>
+      <button type="button" className="btn" onClick={onClose}>View only</button>
       <button type="button" className="btn primary" disabled={busy} onClick={() => void take()}>{busy ? 'Making your copy…' : 'Make my copy'}</button>
     </>}>
-      <p>The copy goes into your My Files and is yours to change. {owner}’s stays as it is.</p>
+      <p>Your copy goes into My Files, and it’s yours to change. {owner}’s original stays as it is.</p>
       {err && <p className="s2-msg err" role="alert">{err}</p>}
     </Window>
   );
@@ -332,10 +332,10 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
         // An email leads to the file, which is for colleagues.
         teachersOnly: live.kind === 'minigame',
       }}
-      onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do just now. It’s as it was. Check your connection and try again.`))}
+      onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do. Check your connection and try again.`))}
       onRemove={(k) => {
         const was = live.members?.[k], name = was?.name ?? 'them';
-        void unshare(live, k).then(() => { if (was) showUndo(`You’ve stopped sharing “${live.title}” with ${name}.`, () => shareAgain(live, k, was)); }, () => tell(`We couldn’t stop sharing it with ${name} just now. They can still open it. Check your connection and try again.`));
+        void unshare(live, k).then(() => { if (was) showUndo(`You’ve stopped sharing “${live.title}” with ${name}.`, () => shareAgain(live, k, was)); }, () => tell(`We couldn’t stop sharing the file with ${name}. They can still open it. Check your connection and try again.`));
       }}
       onClose={onClose}
       link={live.link?.token ? documentAccessLink(live) : docLink(live.id)}

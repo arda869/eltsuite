@@ -106,7 +106,7 @@ export function echo(s: Sheet): World {
         }, { size: 0.3 + 0.7 * rise, turn: (calm ? 0 : Math.sin(g * 0.9 + i * 2.3) * 0.014) + sh * 0.04 });
       });
       // While every word is quiet: it is not over, and nothing is broken.
-      if (!over && heard >= plays && b0 > 1 && clear < 0.12) s.put(s.label('The words come back soon', s.tall ? 340 : 360, 50, { most: 30, sh: 2, lines: 1 }), cx, ly);
+      if (!over && heard >= plays && b0 > 1 && clear < 0.12) s.put(s.label('You’ll see the words again soon', s.tall ? 340 : 360, 50, { most: 30, sh: 2, lines: 1 }), cx, ly);
       if (over === 'right') s.bits(cx, foot - 40, party, { n: 34, r: 340 });
       if (calling || t >= 0) say();
     },

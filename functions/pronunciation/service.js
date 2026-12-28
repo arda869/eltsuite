@@ -55,7 +55,7 @@ export function azureService({ key, region, fetchImpl = fetch, timeout = 40000 }
     name: 'azure',
     async assess({ audio, text, locale = LOCALE }) {
       const { samples, rate } = readWav(audio), seconds = samples.length / rate;
-      if (rate !== 16000 || seconds > 30.5) throw Error('This recording can’t be checked by itself. Please listen to it.');
+      if (rate !== 16000 || seconds > 30.5) throw Error('We can’t check this recording automatically. Please listen to it yourself.');
       const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 };
       const attempt = await beginAttempt({ provider: 'azure', model: SERVICE_MODEL, ceilingMicroUsd: 20000, metadata: { action: 'pronunciation_check' } });
       let r;
@@ -66,9 +66,9 @@ export function azureService({ key, region, fetchImpl = fetch, timeout = 40000 }
         });
       } catch (e) { await settleAttempt(attempt, { status: 'failed', failureCode: 'connection' }); throw e; }
       await settleAttempt(attempt, { usage: r.ok ? { audioSeconds: seconds } : {}, basis: 'estimated_usage', status: r.ok ? 'success' : 'failed', failureCode: r.ok ? null : 'http_' + r.status });
-      if (!r.ok) throw Error('The speech service couldn’t check this recording just now.');
+      if (!r.ok) throw Error('We couldn’t check this recording.');
       const out = fromAzure(await r.json());
-      if (!out) throw Error('The speech service couldn’t hear this recording. Please listen to it.');
+      if (!out) throw Error('We couldn’t make out this recording. Please listen to it yourself.');
       return { ...out, seconds };
     },
   };

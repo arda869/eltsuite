@@ -18,6 +18,6 @@ test('only verified, non-proxy Super Admin identities receive the daily exemptio
 test('admin generation records usage separately and bypasses monthly caps only for verified server policy',()=>{
  assert.deepEqual(dailyGlobalUsage({calls:120,adminCalls:9},2,true),{adminCalls:11});
  assert.deepEqual(dailyGlobalUsage({calls:3,adminCalls:99},1,false),{calls:4});
- assert.throws(()=>reserveBudget(20_000_000,1),/monthly/);
+ assert.throws(()=>reserveBudget(20_000_000,1),/this month/);
  assert.ok(reserveBudget(20_000_000,1,true).balance>20_000_000);
 });

@@ -15,7 +15,7 @@ import { PlayShell } from './PlayShell';
 type Entry = { label: string; video: boolean; /** A minigame, and the code of its link. */ game?: boolean; link?: string; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string };
 type Lesson = { title: string; accent: string; classId: string; itemId: string; items: Entry[]; credit?: Credit };
 
-const WHY = { locked: 'Your teacher hasn’t opened this yet.', gone: 'This isn’t here any more. Ask your teacher.' };
+const WHY = { locked: 'Your teacher hasn’t opened this yet.', gone: 'We couldn’t find this. Ask your teacher.' };
 
 export function ListenPage() {
   const { code = '' } = useParams();
@@ -48,13 +48,13 @@ export function ListenPage() {
     if (one) { last.current = chosen; window.scrollTo(0, 0); }
     else if (last.current >= 0) document.querySelectorAll<HTMLElement>('.pl-list > li')[last.current]?.querySelector<HTMLElement>('button')?.focus();
   }, [chosen, !!one]);
-  if (state === 'gone') return <CantOpen title="This page isn’t here any more">Ask your teacher for a new one.</CantOpen>;
+  if (state === 'gone') return <CantOpen title="We couldn’t find this page">Your teacher may have deleted it. Ask them for a new link.</CantOpen>;
   return (
     <PlayShell accent={lesson?.accent ?? ''} credit={state === 'ready' ? lesson?.credit : undefined}>
       {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
       {state === 'error' && (
         <div className="play-error" role="alert">
-          <p>We couldn’t open this page just now. Check your connection and try again.</p>
+          <p>We couldn’t open this page. Check your connection and try again.</p>
           <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </div>
       )}

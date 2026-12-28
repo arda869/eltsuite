@@ -102,8 +102,15 @@ async function tile(s, name) {
 async function write(s, typed) {
   await s.p.getByLabel('Your answer').fill(typed);
   await s.p.getByRole('button', { name: 'Check', exact: true }).click();
-  await s.p.locator('.st-fb').waitFor();
+  await said(s.p).waitFor();
 }
+// What the learner is told about an answer: “Right”, or not, with the answer.
+const said = (p) => p.locator('.fl-said');
+const verdict = async (p) => (await said(p).innerText()).replace(/\s+/g, ' ').trim();
+// The word or meaning being asked about, in a question to write and one to choose.
+const asked = async (p) => (await p.locator('.fl-hint-m, .fl-ask').first().innerText()).trim();
+// The set's own page counts the cards the learner knows.
+const counts = (p) => p.getByText(/\d+ known, \d+ still learning, \d+ not started/).first();
 
 const cases = {
   async '1 A skipped true or false item earns no point and no move up in review'(s) {
@@ -128,14 +135,13 @@ const cases = {
     await openSet(s, id);
     await tile(s, 'Write');
     await write(s, 'now');
-    const fb = (await s.p.locator('.st-fb strong').first().innerText()).trim();
-    assert.notEqual(fb, 'Right', '“now” is not “now or never”');
+    assert.equal(await verdict(s.p), 'Not quite. The answer is now or never.', '“now” is not “now or never”, and the whole answer is shown');
     assert.equal((await progressOf(s.p, id)).c0?.right ?? 0, 0, '“now” earned a point for “now or never”');
     const id2 = await seedSet(s.p, 'Spelling', [['colour', 'what you see in a rainbow', { word: ['color'] }]], WHOLE);
     await openSet(s, id2);
     await tile(s, 'Write');
     await write(s, 'color');
-    assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', 'the alternative the teacher listed is right');
+    assert.equal(await verdict(s.p), 'Right', 'the alternative the teacher listed is right');
     assert.equal((await progressOf(s.p, id2)).c0?.right, 1);
   },
 
@@ -144,12 +150,14 @@ const cases = {
     await openSet(s, id);
     await tile(s, 'Write');
     await write(s, 'dessert');
+    assert.match(await verdict(s.p), /^Nearly\. Look at the difference\. The answer is desert\.$/);
     const c = (await progressOf(s.p, id)).c0 ?? {};
     assert.equal(c.right ?? 0, 0, '“dessert” was counted right for “desert”');
     assert.equal(c.box ?? 0, 0, '“dessert” moved “desert” up in review');
     await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
-    // The card is asked again: it is not done.
-    await s.p.getByLabel('Your answer').waitFor({ timeout: 5000 });
+    // The card is asked again, with an empty line: it is not done.
+    await s.p.getByRole('button', { name: 'Check', exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await s.p.getByLabel('Your answer').inputValue(), '');
   },
 
   async '4 “I was right” changes the one attempt it follows'(s) {
@@ -163,6 +171,10 @@ const cases = {
     assert.equal(c.seen, 1, 'one answer was saved as ' + c.seen + ' attempts');
     assert.equal(c.right, 1);
     assert.equal(c.wrong ?? 0, 0, 'the overridden answer still counts as wrong');
+    // It is right from here on: the word doesn't come back.
+    assert.equal(await verdict(s.p), 'Right');
+    await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
+    await s.p.getByRole('heading', { name: 'Every word right first time' }).waitFor();
   },
 
   async '5 One “I know it” tap counts for no more than choosing and writing the answer'(s) {
@@ -173,22 +185,27 @@ const cases = {
     await tile(s, 'Flashcards');
     await s.p.locator('.st-sort-b.know').click();
     await s.p.waitForTimeout(400);
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    const tapped = await s.p.locator('.st-legend').innerText();
+    await openSet(s, a);
+    await counts(s.p).filter({ hasText: '1 still learning' }).waitFor();
+    const tapped = await counts(s.p).innerText();
     await openSet(s, b);
     await tile(s, 'Learn');
     const meaning = Object.fromEntries(words);
+    const over = s.p.getByRole('heading', { name: 'You’ve learnt every card' }), round = s.p.getByRole('button', { name: 'Next round', exact: true }), check = s.p.getByRole('button', { name: 'Check', exact: true }), option = s.p.locator('.st-opt:enabled');
     for (let n = 0; n < 12; n++) {
-      if (await s.p.getByText('You’ve learnt every card').isVisible()) break;
-      if (await s.p.getByRole('button', { name: 'Next round', exact: true }).isVisible()) { await s.p.getByRole('button', { name: 'Next round', exact: true }).click(); continue; }
-      const word = (await s.p.locator('.st-prompt-t').innerText()).trim();
-      if (await s.p.locator('.st-opt').first().isVisible()) await s.p.locator('.st-opt', { hasText: meaning[word] }).click();
-      else { await s.p.getByLabel('Your answer').fill(meaning[word]); await s.p.getByRole('button', { name: 'Check', exact: true }).click(); }
+      await over.or(round).or(check).or(option.first()).first().waitFor();
+      if (await over.isVisible()) break;
+      if (await round.isVisible()) { await round.click(); continue; }
+      const right = meaning[await asked(s.p)];
+      if (await check.isVisible()) await write(s, right);
+      else await option.filter({ hasText: right }).click();
+      assert.equal(await verdict(s.p), 'Right');
       await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
     }
-    await s.p.getByText('You’ve learnt every card').waitFor();
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    const learnt = await s.p.locator('.st-legend').innerText();
+    await over.waitFor();
+    await openSet(s, b);
+    await counts(s.p).waitFor();
+    const learnt = await counts(s.p).innerText();
     const n = (t) => Number(/(\d+) known/.exec(t)?.[1] ?? NaN);
     assert.ok(n(tapped) <= n(learnt), `one tap (${tapped.replace(/\s+/g, ' ')}) counted for more than choosing and writing (${learnt.replace(/\s+/g, ' ')})`);
     assert.equal(n(tapped), 0, 'one “I know it” tap is not a known card');
@@ -228,8 +245,8 @@ const cases = {
     const dlg = s.p.getByRole('dialog', { name: 'Check answers with more than one part' });
     await dlg.waitFor();
     // The first guess: a slash lists other ways to say it; “or” is part of one phrase.
-    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “big / large”' }).getByRole('radio', { name: 'Any part is right' }).getAttribute('aria-checked'), 'true');
-    assert.equal(await dlg.getByRole('radiogroup', { name: 'How learners answer “now or never”' }).getByRole('radio', { name: 'Only the whole answer' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'Accepted answers for “big / large”' }).getByRole('radio', { name: 'Any part is right' }).getAttribute('aria-checked'), 'true');
+    assert.equal(await dlg.getByRole('radiogroup', { name: 'Accepted answers for “now or never”' }).getByRole('radio', { name: 'Only the whole answer' }).getAttribute('aria-checked'), 'true');
     await dlg.getByRole('button', { name: 'Use these answers', exact: true }).click();
     await notice.waitFor({ state: 'detached' });
     const fs = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs') || '{}'), id);
@@ -241,13 +258,13 @@ const cases = {
     const typed = { 'the opposite of small': 'big', 'the last chance to do something': 'now', 'leave the ground': 'take off' };
     const verdicts = {};
     for (let n = 0; n < 3; n++) {
-      const meaning = (await s.p.locator('.st-prompt-t').innerText()).trim();
+      const meaning = await asked(s.p);
       await write(s, typed[meaning]);
-      verdicts[typed[meaning]] = (await s.p.locator('.st-fb strong').first().innerText()).trim();
+      verdicts[typed[meaning]] = await verdict(s.p);
       await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
     }
     assert.equal(verdicts.big, 'Right', '“big” is right for “big / large”');
-    assert.notEqual(verdicts.now, 'Right', '“now” is not right for “now or never”');
+    assert.equal(verdicts.now, 'Not quite. The answer is now or never.', '“now” is not right for “now or never”');
   },
 
   async '8 Pairs or groups, a teacher’s preview and the next learner on a shared device never change a learner’s record'(s) {
@@ -270,13 +287,12 @@ const cases = {
     const writeAll = async (p) => {
       await p.locator('.st-mode:has(strong:text-is("Write"))').click();
       for (let n = 0; n < words.length; n++) {
-        const m = (await p.locator('.st-prompt-t').innerText()).trim();
-        await p.getByLabel('Your answer').fill(meaning[m]);
-        await p.getByRole('button', { name: 'Check', exact: true }).click();
+        await write({ p }, meaning[await asked(p)]);
+        assert.equal(await verdict(p), 'Right');
         await p.getByRole('button', { name: 'Continue', exact: true }).click();
       }
-      await p.getByText(/right first time/).waitFor();
-      await p.getByRole('button', { name: 'All ways to study' }).click();
+      await p.getByRole('heading', { name: 'Every word right first time' }).waitFor();
+      await p.getByRole('button', { name: 'Finish', exact: true }).click();
     };
     const legend = (p) => p.locator('.st-legend').innerText().then((t) => t.replace(/\s+/g, ' '));
     // A pair on Mia's device: their answers stay on the device, apart from Mia's record.
@@ -305,7 +321,8 @@ const cases = {
     await leo.close();
     // The teacher tries the cards as a learner: nobody's record changes.
     await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
-    await s.p.getByRole('tab', { name: 'As a learner', exact: true }).click();
+    await s.p.getByRole('button', { name: 'As a learner', exact: true }).click();
+    assert.match(await legend(s.p), /3 not started/, 'the preview showed somebody’s answers');
     await writeAll(s.p);
     const after = await records();
     assert.ok(!after.some(([k]) => k.endsWith('_teacher1')), 'the teacher’s preview made a record in the class');
@@ -345,15 +362,23 @@ const cases = {
     await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
     const row = (name) => s.p.locator('.deck-table tbody tr', { hasText: name });
     await row('Leo').waitFor();
-    const cells = async (name) => (await row(name).locator('td').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-    const leo = await cells('Leo'), mia = await cells('Mia');
-    // Last opened, Cards known, Said they know, Right with help, Right on their own, …
-    assert.match(leo[1], /^1 of 3/, 'Leo knows the one card he chose and then wrote: ' + leo[1]);
-    assert.deepEqual(leo.slice(2, 5), ['1', '2', '1'], 'Leo: said 1, with help 2, on his own 1');
-    assert.match(mia[1], /^1 of 3 Earlier progress: 1 card$/, 'Mia’s earlier progress shows, labelled: ' + mia[1]);
-    assert.deepEqual(mia.slice(2, 5), ['0', '0', '0'], 'earlier progress is not counted as any kind of answer');
-    await s.p.getByText('Earlier progress was saved before ELT Suite kept how each card was answered').waitFor();
-    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('button', { name: 'Download as CSV', exact: true }).click()]);
+    const known = async (name) => (await row(name).locator('td[data-k="Cards known"]').innerText()).trim();
+    assert.equal(await known('Leo'), '1 of 3', 'Leo knows the one card he chose and then wrote');
+    assert.equal(await known('Mia'), '1 of 3', 'the card Mia knew before still counts');
+    // Each learner's answers are in the details under their row, a line for each kind.
+    const facts = async (name) => {
+      await s.p.getByRole('button', { name: new RegExp('^More about ' + name) }).click();
+      await s.p.locator('.deck-facts').waitFor();
+      const seen = Object.fromEntries(await s.p.locator('.deck-facts > div').evaluateAll((all) => all.map((x) => [x.querySelector('dt').textContent, x.querySelector('dd').textContent])));
+      const tip = await s.p.locator('.deck-facts dt', { hasText: 'Earlier progress' }).getAttribute('data-tip', { timeout: 500 }).catch(() => null);
+      await s.p.getByRole('button', { name: new RegExp('^More about ' + name) }).click();
+      await s.p.locator('.deck-facts').waitFor({ state: 'detached' });
+      return { said: seen['Said they know'], help: seen['Right with help'], own: seen['Right on their own'], earlier: seen['Earlier progress'], tip };
+    };
+    assert.deepEqual(await facts('Leo'), { said: '1 card', help: '2 cards', own: '1 card', earlier: undefined, tip: null }, 'Leo: said 1, with help 2, on his own 1');
+    assert.deepEqual(await facts('Mia'), { said: '0 cards', help: '0 cards', own: '0 cards', earlier: '1 card', tip: 'Saved before we recorded how each card was answered' }, 'Mia’s earlier progress is labelled, and is not counted as any kind of answer');
+    await s.p.getByRole('button', { name: 'More for these results', exact: true }).click();
+    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('menuitem', { name: 'Download as CSV', exact: true }).click()]);
     const csv = (await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8')).replace(/^\uFEFF/, '').split('\n');
     assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,Said they know,Right with help,Right on their own,Earlier progress,/);
     assert.match(csv.find((l) => l.startsWith('Leo')) ?? '', /^Leo[^,]*,[^,]*,[^,]*,1,1,2,1,0,/);
@@ -373,7 +398,7 @@ const cases = {
     try {
       await openSet(s, id);
       await s.p.waitForTimeout(300);
-      assert.match(await s.p.locator('.fsx-due').innerText(), /Review the word that’s due/, 'only the starred card that is due is counted');
+      assert.match(await s.p.locator('.fsx-due').innerText(), /^Review 1 word due today$/, 'only the starred card that is due is counted');
       await s.p.locator('.fsx-due').click();
       await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
       assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'Review opened the starred card');
@@ -389,12 +414,12 @@ const cases = {
       await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
       assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'the card rated Again came back');
       await s.p.locator('.st-rate-b.good').click();
-      await s.p.getByText('That’s today’s review done').waitFor();
+      await s.p.getByText('You’ve finished today’s review').waitFor();
       assert.equal(await s.p.getByRole('button', { name: /new card/ }).count(), 0, 'no starred card is new, so no new cards are offered');
       await s.p.getByRole('button', { name: 'All ways to study' }).click();
       // Again then Good starts the card over in the first box, so it comes back tomorrow.
       const tileText = (await s.p.locator('.st-mode.m-review').innerText()).replace(/\s+/g, ' ');
-      assert.match(tileText, /Nothing due now\. The next card comes back tomorrow\./, tileText);
+      assert.match(tileText, /Nothing due now\. Your next review is tomorrow\./, tileText);
     } finally {
       await s.p.evaluate(() => localStorage.removeItem('ll.flashStudy'));
     }
@@ -407,8 +432,11 @@ const cases = {
     // Sharing a set: Review is offered, and off until the teacher chooses it.
     await openSet(s, set);
     await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
-    const chip = s.p.locator('.fsx-chip', { hasText: 'Review' });
-    assert.equal(await chip.getAttribute('aria-pressed'), 'false', 'Review is off by default when sharing');
+    const share = s.p.getByRole('dialog', { name: 'Share “Review in class” with a class' });
+    await share.getByRole('button', { name: /^How it’s used/ }).click();
+    const way = (name) => share.getByRole('button', { name, exact: true });
+    assert.equal(await way('Review').getAttribute('aria-pressed'), 'false', 'Review is off by default when sharing');
+    assert.equal(await way('Flashcards').getAttribute('aria-pressed'), 'true');
     await s.p.keyboard.press('Escape');
     const item = (title, deckUse) => s.p.evaluate(async ({ set, classId, title, deckUse }) => {
       const { takeDeck } = await import('/src/flash/deck.ts');
@@ -426,7 +454,7 @@ const cases = {
     assert.deepEqual(await tiles(own), ['Flashcards', 'Review']);
     await mia.locator('.st-mode:has(strong:text-is("Review"))').click();
     await mia.getByText('Nothing to review now').waitFor();
-    await mia.getByText('Cards come back here when they’re due.').waitFor();
+    await mia.getByText('Cards are here when it’s time to review them.').waitFor();
     await mia.getByRole('button', { name: 'Start 3 new cards', exact: true }).click();
     await mia.getByRole('button', { name: 'Show the answer', exact: true }).waitFor();
     await mia.close();
@@ -446,6 +474,8 @@ try {
       console.log('ok   ' + name);
     } catch (e) {
       failed.push(name);
+      if (process.env.SHOTS_DIR) for (const [n, pg] of s.ctx.pages().entries()) await pg.screenshot({ path: `${process.env.SHOTS_DIR}/flash-trust-${name.split(' ')[0]}-${n}.png` }).catch(() => {});
+      for (const pg of s.ctx.pages()) if (pg !== s.p) await pg.close(); // a learner's page a failed case left open
       console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n')[0]);
     }
   }

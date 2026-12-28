@@ -125,7 +125,7 @@ export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(),
   if (lesson && (!there || there.givenPdf || there.type === 'flashcards')) throw new GiveError('failed-precondition', 'This lesson isn’t in the class any more. Choose another lesson.');
   const left = Array.from({ length: parts }, (_, k) => file.collection('private').doc(`give-${copy}-${k}`));
   const chunks = (await Promise.all(left.map(r => r.get()))).map(s => s.get('data'));
-  if (chunks.some(c => typeof c !== 'string' || c.length > 990_000)) throw new GiveError('failed-precondition', 'The copy didn’t arrive whole. Check your connection and try again.');
+  if (chunks.some(c => typeof c !== 'string' || c.length > 990_000)) throw new GiveError('failed-precondition', 'We didn’t get the whole copy. Check your connection and try again.');
   let read;
   try { read = await readPdf(chunks); } catch (e) { console.error('give pdf', String(e?.message ?? e)); throw new GiveError('failed-precondition', 'We couldn’t check the learners’ copy, so nothing was given to the class. Try again.'); }
   if (read.pages.length !== pages.length) throw new GiveError('failed-precondition', 'We couldn’t check the learners’ copy, so nothing was given to the class. Try again.');

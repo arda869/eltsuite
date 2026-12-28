@@ -11,7 +11,7 @@ export async function loadVoicePreview(voice: string, context: AudioContext, pre
     const cached = decoded.get(voice);
     if (cached?.data === previewURL) return cached.take;
     const response = await fetch(previewURL);
-    if (!response.ok) throw Error('This voice preview is unavailable. Try another voice.');
+    if (!response.ok) throw Error('We couldn’t play this voice. Try another one.');
     const audio = await context.decodeAudioData(await response.arrayBuffer());
     const take = { samples: audio.getChannelData(0).slice(), rate: audio.sampleRate, transcript: '' };
     decoded.set(voice, { data: previewURL, take });

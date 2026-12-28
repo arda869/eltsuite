@@ -35,7 +35,7 @@ export function usePublishedHubCollections(): { items: PublishedCollectionOverri
     return onSnapshot(collection(db, 'resourceHubCollectionsPublished'), snapshot => {
       setItems(readCollections(snapshot.docs.map(item => item.data() as PublishedCollectionOverride)));
       setError(undefined);
-    }, cause => { setItems([]); setError(cause.message || 'Published collections could not be loaded.'); });
+    }, cause => { setItems([]); setError(cause.message || 'We couldn’t load the published collections.'); });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   return { items, error };
 }

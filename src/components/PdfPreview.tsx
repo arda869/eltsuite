@@ -1,3 +1,7 @@
+import { usePhone } from '../lib/useMedia';
+import { PictureViewer } from './PictureViewer';
+import { ShareOut } from './ShareOut';
+import './enlarge.css';
 import { FileName } from './FileName';
 import { copyText } from '../lib/copyText';
 import { useEffect, useRef, useState } from 'react';
@@ -107,6 +111,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
           {id && <>
             <a className="btn" href={`/doc/${id}`} target="_blank" rel="noopener">Open in My Files</a>
             <button type="button" className="btn" onClick={() => void copyText(docLink(id)).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1600)))}><UiIcon name="link" size={16} /> {copied ? 'Copied' : 'Copy link'}</button>
+            <ShareOut link={docLink(id)} title={title.trim() || name} />
             <button type="button" className="btn" disabled={!d} onClick={() => setSharing(true)}><UiIcon name="groups" size={16} /> Share</button>
           </>}
           <button type="button" className="btn primary" onClick={download}><UiIcon name="import" size={16} /> Download</button>
@@ -122,6 +127,9 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
 // The pages, drawn here with pdf.js, so the preview looks the same in every browser.
 function PdfPages({ bytes, onCount }: { bytes: Uint8Array; onCount: (n: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  // On a phone a page is too small to read: a press opens it larger.
+  const phone = usePhone(), [open, setOpen] = useState(0), press = useRef(phone);
+  press.current = phone;
   const [n, setN] = useState(0);
   useEffect(() => {
     let dead = false;
@@ -145,15 +153,41 @@ function PdfPages({ bytes, onCount }: { bytes: Uint8Array; onCount: (n: number) 
         c.style.width = width + 'px';
         c.className = 'pv-page';
         c.setAttribute('aria-label', `Page ${i}`);
-        host.append(c);
+        if (press.current) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'enlarge pv-press';
+          b.setAttribute('aria-label', `View larger: Page ${i}`);
+          b.onclick = () => setOpen(i);
+          b.append(c);
+          host.append(b);
+        } else host.append(c);
         await page.render({ canvasContext: c.getContext('2d')!, viewport: v } as Parameters<typeof page.render>[0]).promise;
       }
     })();
     return () => void (dead = true);
   }, [bytes]);
-  return (
+  return <>
     <div className="pv-pages" ref={ref} aria-label={n ? `${n} pages` : 'Opening the pages'}>
       <span className="hint">Opening the pages…</span>
     </div>
-  );
+    {open > 0 && createPortal(<PictureViewer name={`Page ${open} of ${n}`} label={`Page ${open}, larger`} start={2} onClose={() => setOpen(0)} others={n > 1 ? { place: `${open} of ${n}`, onPrev: open > 1 ? () => setOpen(open - 1) : undefined, onNext: open < n ? () => setOpen(open + 1) : undefined } : undefined}><LargePage bytes={bytes} n={open} /></PictureViewer>, document.body)}
+  </>;
+}
+
+/** One page, sharp at the largest zoom of the viewer. */
+function LargePage({ bytes, n }: { bytes: Uint8Array; n: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let dead = false;
+    void (async () => {
+      const page = await (await openPdf(bytes.slice())).getPage(n), v = page.getViewport({ scale: 2000 / page.getViewport({ scale: 1 }).width }), c = ref.current;
+      if (dead || !c) return;
+      c.width = Math.round(v.width);
+      c.height = Math.round(v.height);
+      await page.render({ canvasContext: c.getContext('2d')!, viewport: v } as Parameters<typeof page.render>[0]).promise;
+    })().catch(() => {});
+    return () => void (dead = true);
+  }, [bytes, n]);
+  return <canvas ref={ref} role="img" aria-label={`Page ${n}`} width={210} height={297} />;
 }

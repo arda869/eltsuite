@@ -100,11 +100,11 @@ function BoardShell({ classId, boardId, title, me, teacher, free, display, head 
           <UiIcon name="lock" size={16} />
           {teacher ? (
             <span>
-              <b>Locked.</b> Learners can see it but can’t draw. You still can.
+              <b>Locked.</b> Learners can see the board, but only you can draw.
             </span>
           ) : (
             <span>
-              <b>Your teacher has locked this board.</b> You can look, but not draw for now.
+              <b>Your teacher has locked this board.</b> You can look at it, but you can’t draw on it now.
             </span>
           )}
         </div>

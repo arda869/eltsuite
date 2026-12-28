@@ -10,9 +10,9 @@ export function ActivityPictureSettings({ label = 'Picture', add = 'Add a pictur
   return <>
     <div className="el-field"><span className="el-label">{label}</span>
       <PanePicture own value={picture?.src ?? ''} label={label} add={add} onChange={(src, alt) => onChange(src ? { fit: 'cover', ...picture, src, alt: alt || picture?.alt || about } : undefined)} /></div>
-    {picture?.src && <PField label={words} value={picture.alt} placeholder="What it shows, for learners who can’t see it" set={alt => change({ alt })} />}
-    {picture?.src && <PFold title="Fit and print" name="activity-picture" now={fit === 'contain' ? 'The whole picture' : picture.bw ? 'Fills the frame, black and white too' : 'Fills the frame'}>
-      <PSeg label="Fit" value={fit} options={[['cover', 'Fill the frame'], ['contain', 'Show it all']] as const} set={v => change({ fit: v })} />
+    {picture?.src && <PField label={words} value={picture.alt} placeholder="Describe the picture for learners who can’t see it" set={alt => change({ alt })} />}
+    {picture?.src && <PFold title="Fit and print" name="activity-picture" now={fit === 'contain' ? 'The whole picture' : picture.bw ? 'Fills the frame, in black and white too' : 'Fills the frame'}>
+      <PSeg label="Fit" value={fit} options={[['cover', 'Fill the frame'], ['contain', 'Show the whole picture']] as const} set={v => change({ fit: v })} />
       {fit === 'cover' && ['Horizontal framing', 'Vertical framing'].map((name, n) => <label key={name} className="el-field"><span className="el-label">{name}</span><input type="range" min="0" max="100" aria-label={name} value={at[n] ?? 50} onChange={e => { const next = [at[0] ?? 50, at[1] ?? 50]; next[n] = Number(e.target.value); change({ position: next.map(v => `${v}%`).join(' ') }); }} /></label>)}
       <div className="el-field"><span className="el-label">Black-and-white version, for printing</span><PanePicture own value={picture.bw ?? ''} label="Black-and-white version" add="Add a version" onChange={bw => change({ bw })} /></div>
     </PFold>}

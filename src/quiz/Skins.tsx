@@ -8,8 +8,8 @@ export type Skin = 'cards' | 'moles' | 'balloons';
 export const SKIN_NAMES: Record<Skin, string> = { cards: 'Tap a card', moles: 'Whack a mole', balloons: 'Pop a balloon' };
 export const SKIN_ABOUT: Record<Skin, string> = {
   cards: 'Answers on cards. Learners tap one.',
-  moles: 'Answers ride on moles that pop up and hide again. Learners catch the right one.',
-  balloons: 'Answers float up on balloons that drift in the wind. Learners pop the right one.',
+  moles: 'Moles pop up and hide again, each with an answer. Learners catch the right one.',
+  balloons: 'Balloons drift in the wind, each with an answer. Learners pop the right one.',
 };
 
 type Props = { skin: Skin; options: string[]; onPick?: (i: number) => void; disabled?: boolean; picked?: number[]; display?: boolean; big?: boolean };

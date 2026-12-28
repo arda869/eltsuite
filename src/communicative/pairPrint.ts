@@ -31,7 +31,7 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
   switch (c.kind as PairKind) {
     case 'sealedBids': {
       // A bidding paddle for each sentence, with room for the bid and the price, and the team's points.
-      const rules = k.how(`Each team has ${budgetOf(c)} points. They buy the sentences they think are correct.`, 'They write a whole number for each bid, or 0 to pass, and keep it covered until you reveal all the bids.', 'The highest bid buys the sentence. A tie goes to the team that bid first. Each correct sentence a team buys earns one star.');
+      const rules = k.how(`Each team has ${budgetOf(c)} points. They buy the sentences they think are correct.`, 'They write a whole number for each bid, or 0 to pass, and keep it covered until you reveal all the bids.', 'The highest bid buys the sentence. If two teams bid the same, the first bid wins. A team gets one star for each correct sentence it buys.');
       const paddle = (n: number) => `<svg class="pa-paddle" viewBox="0 0 26 36" aria-hidden="true"><rect x="10.5" y="22" width="5" height="13" rx="2.2"/><circle cx="13" cy="13" r="12"/><circle class="q" cx="13" cy="13" r="9.8"/><text x="13" y="17.3">${n}</text></svg>`;
       if (!o.sheet) return [k.piece(`<table class="pa-table pa-bids"><thead><tr><th></th><th></th><th>Our bid</th><th>We paid</th></tr></thead><tbody>${c.items.map((item, n) => `<tr><td class="n">${n + 1}</td><td>${k.picture(item, o)}${k.text(item, o)}</td><td></td><td></td></tr>`).join('')}</tbody></table>${budgetHtml(budgetOf(c))}`, 'Team budget sheet'), rules];
       return [k.piece(`<div class="pa-auction"><p class="pa-line-label"><span>Team</span><i></i></p><div class="pa-lots">${c.items.map((item, n) => `<section class="pa-lot">${paddle(n + 1)}<div><div class="pa-lot-s">${k.picture(item, o)}${k.text(item, o)}</div><p><span>Our bid</span><span>We paid</span></p></div></section>`).join('')}</div>${budgetHtml(budgetOf(c))}<p class="pa-line-label"><span>Choose a wrong sentence. Write it correctly.</span><i></i></p></div>`, 'Team budget sheet'),
@@ -61,8 +61,8 @@ export function printPairActivity(c: ActivityConfig, o: ActivityPrintOptions, k:
         <h3 class="pa-pair-h">Who agrees</h3>
         <ul class="pa-pair-agree">${Array.from({ length: 5 }, () => '<li><span class="pa-pair-name"></span><i class="pa-tick-box"></i></li>').join('')}</ul>
       </div>`, 'Record sheet');
-      if (short) return [{ ...evidenceSheet, html: evidenceSheet.html.replace(/<\/div>$/, '') + record.html.replace(/^<div[^>]*>/, '') }, ...roleCards, k.how('Learners keep their roles to themselves and use them in the discussion.')];
-      return [evidenceSheet, ...roleCards, record, k.how('Learners keep their roles to themselves and use them in the discussion.')];
+      if (short) return [{ ...evidenceSheet, html: evidenceSheet.html.replace(/<\/div>$/, '') + record.html.replace(/^<div[^>]*>/, '') }, ...roleCards, k.how('Learners keep their roles secret and use them in the discussion.')];
+      return [evidenceSheet, ...roleCards, record, k.how('Learners keep their roles secret and use them in the discussion.')];
     }
   }
   return [];

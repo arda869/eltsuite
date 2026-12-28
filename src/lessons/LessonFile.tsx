@@ -1,3 +1,5 @@
+import { copyBeside } from '../lib/copyFile';
+import { fileLinkRows } from '../lib/shareLink';
 import { ClassRows } from '../components/ClassPick';
 import { copying, setJob } from '../lib/fileJobs';
 import { showDone } from '../components/UndoToast';
@@ -19,7 +21,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { IconBtn, UiIcon } from '../components/UiIcon';
-import { Window } from '../components/Window';
+import { Window, showToast } from '../components/Window';
 import { Opening } from '../components/Opening';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
@@ -80,13 +82,13 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
       const open = () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
       setJob(job, { says: `In ${picked.name}`, open });
       showDone(`Added to ${picked.name}.`, 'Open it', open);
-    }, 'We couldn’t add the lesson just now, so it isn’t in the class. The lesson here hasn’t changed. Check your connection and try again.');
+    }, 'We couldn’t add the lesson, so it isn’t in the class. The lesson here hasn’t changed. Check your connection and try again.');
     onClose();
   };
   // Two columns that each scroll on their own, so a long lesson or many classes never push the
   // buttons off the screen.
   return (
-    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose}
+    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose and their answers become a new lesson in the class. The original stays here." onClose={onClose}
       note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
       actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!taskCount || !picked} onClick={go}>{picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
       <section className="lf-add__col" aria-labelledby="lf-add-tasks">
@@ -118,7 +120,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
 export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [] }: { /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate(), { user } = useAuth();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [styling, setStyling] = useState(false);
@@ -130,12 +132,13 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
     if (liveBusy) return;
     setLiveBusy(true); setLiveError('');
     try {
-      if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson just now. Check your connection and try again.'); return; }
+      if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson. Check your connection and try again.'); return; }
       navigate(await startLessonSession(d.id));
     }
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }
   };
+  const copy = () => void beforeLive().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(d, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.'), () => showToast('We couldn’t make the copy. Try again. Your lesson hasn’t changed.', true));
   // Teach live from the Resource Hub opens your copy here with ?teach=1: it goes live straight away.
   const [params, setParams] = useSearchParams();
   const teachNow = params.get('teach') === '1';
@@ -150,7 +153,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
-      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;
@@ -188,7 +191,7 @@ function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: 
           <button type="button" className="btn primary" onClick={() => onSave(v)}>Use this style</button>
       </>}
     >
-      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson takes the class’s style." />
+      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson uses the class’s style." />
     </Window>
   );
 }

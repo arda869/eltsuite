@@ -23,8 +23,8 @@ test('30-second songs use clip model, provider errors do not expose sensitive bo
 });
 test('blocked lyrics have useful guidance without revealing provider details',async()=>{
  await assert.rejects(generateSong('private-test-key',brief,async()=>({ok:false,status:400,json:async()=>({error:{code:'content_blocked',message:'private-provider-payload'}})})),error=>{
-  assert.match(error.message,/blocked these lyrics/);
-  assert.match(error.message,/Your lyrics are kept/);
+  assert.match(error.message,/didn’t accept these lyrics/);
+  assert.match(error.message,/Your lyrics are still here/);
   assert.doesNotMatch(error.message,/private-provider-payload|private-test-key/);
   return true;
  });

@@ -89,8 +89,8 @@ export function Find({ classId, tabs, pages, pid, host, onOpen, onClose }: { cla
         <input ref={input} type="search" value={text} placeholder="Find in the notebook" aria-label="Find in the notebook" autoComplete="off" spellCheck={false} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } }} />
         <span className="cnb-find-n" role="status">{!q ? '' : count ? `${at + 1} of ${count}` : 'Not on this page'}</span>
-        <button type="button" className="icon-btn" aria-label="The one before" data-tip="The one before (Shift+Enter)" disabled={!count} onClick={() => step(-1)}><UiIcon name="moveUp" size={16} /></button>
-        <button type="button" className="icon-btn" aria-label="The next one" data-tip="The next one (Enter)" disabled={!count} onClick={() => step(1)}><UiIcon name="moveDown" size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="Previous" data-tip="Previous (Shift+Enter)" disabled={!count} onClick={() => step(-1)}><UiIcon name="moveUp" size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="The next one" data-tip="Next (Enter)" disabled={!count} onClick={() => step(1)}><UiIcon name="moveDown" size={16} /></button>
         <button type="button" className="icon-btn" aria-label="Close" data-tip="Close (Escape)" onClick={onClose}><UiIcon name="close" size={16} /></button>
       </div>
       {q.length > 1 && (others.length > 0 || looking) && (

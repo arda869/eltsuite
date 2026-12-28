@@ -96,7 +96,7 @@ export function withoutAnswers(content: JSONContent[]): { content: JSONContent[]
     }));
   };
   const out = walk(content) as JSONContent[];
-  return { content: out, notes: left ? [{ line: 0, text: 'Learners may be able to open this document, so the right answers were left out. Paste the questions into a lesson to keep them.' }] : [] };
+  return { content: out, notes: left ? [{ line: 0, text: 'Learners may be able to open this document, so the right answers are left out. To keep them, paste the questions into a lesson.' }] : [] };
 }
 
 /** The elements this editor takes. Any other stays as its text, with a note. */
@@ -104,7 +104,7 @@ function fitting(schema: Schema, content: JSONContent[], { message, field }: { m
   const notes: Note[] = [], nodes: PMNode[] = [];
   const asText = (n: JSONContent) => {
     const text = writeBlocks([n]), name = /^\{([^:;}\n]+)/.exec(text)?.[1] ?? 'This';
-    notes.push({ line: 0, text: message ? `{${name}} doesn’t go in a message, so it stayed as text. Use it in a lesson.` : `{${name}} doesn’t go here, so it stayed as text.`, typed: text.split('\n')[0] });
+    notes.push({ line: 0, text: message ? `You can’t add {${name}} to a message, so it stays as text. Use it in a lesson.` : `You can’t add {${name}} here, so it stays as text.`, typed: text.split('\n')[0] });
     return text.split('\n').map((line) => schema.nodeFromJSON({ type: 'paragraph', ...(line ? { content: [{ type: 'text', text: line }] } : {}) }));
   };
   for (const n of content) {
@@ -158,7 +158,7 @@ export async function pasteAnswer(editor: Editor, text: string, { space, types, 
   if (isOldScript(text)) content = oldScriptTasks(text) ? (await readOldTasks(text, types, space)).flatMap(flat) : await readOldScript(text, types, space);
   else { const kept = await keptIn(text, editor.getJSON().content ?? [], space), read = readTasks(text, { kept: (code) => kept.get(code) }); content = read.tasks.flatMap(flat); notes = read.notes; }
   const open = shared ? withoutAnswers(content) : { content, notes: [] }, fit = fitting(editor.schema, open.content.map(freshIds), { message: false, field: false });
-  if (!fit.nodes.length) throw new Error('There is nothing in this answer to add.');
+  if (!fit.nodes.length) throw new Error('There’s nothing to add in this answer.');
   step?.();
   putIn(editor, fit.nodes, false, replace);
   step?.();

@@ -57,7 +57,7 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
         </div>
         <span className="cnb-bar-end">
           {end}
-          {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point. Escape puts it away" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
+          {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point. Press Escape to turn the pointer off" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
         </span>
       </div>
       {!empty && <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
@@ -155,8 +155,8 @@ export function DrawTools({ tool, setTool, page }: { tool: Tool; setTool: (t: To
     <Sep />
     <span className="cnb-g">
       {page === undefined && <ToolButton label="Write and move" on={tool.k === 'type'} onClick={() => setTool({ k: 'type' })}><NbIcon name="type" /></ToolButton>}
-      <ToolButton label="Choose by drawing round things" on={tool.k === 'lasso'} onClick={() => setTool({ k: 'lasso' })}><NbIcon name="lasso" /></ToolButton>
-      <ToolButton label="Eraser" tip="Eraser: takes away whole strokes" on={tool.k === 'eraser'} onClick={() => setTool({ k: 'eraser' })}><UiIcon name="eraser" /></ToolButton>
+      <ToolButton label="Select by drawing around things" on={tool.k === 'lasso'} onClick={() => setTool({ k: 'lasso' })}><NbIcon name="lasso" /></ToolButton>
+      <ToolButton label="Eraser" tip="Eraser: removes whole strokes" on={tool.k === 'eraser'} onClick={() => setTool({ k: 'eraser' })}><UiIcon name="eraser" /></ToolButton>
     </span>
     <Sep />
     <span className="cnb-g">

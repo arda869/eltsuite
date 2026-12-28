@@ -7,6 +7,7 @@ import { dismissUndo, showUndo } from '../components/UndoToast';
 import { leafOf, useArchive, useFolders } from '../lib/archive';
 import { tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
+import { fileLinkRows } from '../lib/shareLink';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, setDocPath, useMyDocs, type SharedDoc } from '../lib/sharedDocs';
 
 // What the File menu of an open document or PDF does with the file itself: the same things as its menu in
@@ -42,7 +43,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     go(leaveTo);
     showUndo(`Moved “${d.title}” to the recycle bin.`, () => gone.then(() => restoreSharedDoc(d)));
     await gone.catch((e) => { dismissUndo(); throw e; });
-  }, `We couldn’t move “${d.title}” to the recycle bin just now. Check your connection and try again.`);
+  }, `We couldn’t move “${d.title}” to the recycle bin. Check your connection and try again.`);
   const move = (to: string) => {
     setMoving(false);
     const from = d.path ?? '';
@@ -51,7 +52,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
       const moved = setDocPath(d.id, to);
       showUndo(`Moved “${d.title}” to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, () => moved.then(() => setDocPath(d.id, from)));
       await moved.catch((e) => { dismissUndo(); throw e; });
-    }, `We couldn’t move “${d.title}” just now. Check your connection and try again. It is where it was.`);
+    }, `We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`);
   };
   // The name is changed where it shows: in the bar.
   const rename = () => window.setTimeout(() => document.querySelector<HTMLInputElement>('.dp-bar .file-name')?.focus(), 0);
@@ -59,6 +60,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     ...(teacher && d.kind === 'doc' ? [{ label: 'New document', icon: 'pages', keys: ['blank', 'make a document'], disabled: busy, run: make }] : []),
     ...(owner || take ? [{ label: 'Make a copy', icon: 'copy', keys: ['duplicate', 'save as'], disabled: busy, run: copy }] : []),
     ...(owner ? [{ label: 'Share…', icon: 'person', keys: ['colleagues', 'link', 'send'], run: share }] : []),
+    ...fileLinkRows(d).map((r) => ({ label: r.label, icon: r.icon, run: r.onClick })),
     'sep',
     ...(canRename ? [{ label: 'Rename', icon: 'rename', keys: ['title', 'name'], run: rename }] : []),
     // A file in the organisation library is moved there, not in My Files.

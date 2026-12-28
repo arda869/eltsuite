@@ -12,8 +12,8 @@ export function HubSuitsField({ value, onChange }: { value?: HubSuits | null; on
     onChange(cleanSuits({ ...(value ?? {}), [key]: values }) ?? {});
   };
   return <fieldset className="rhe-suits-field">
-    <legend>Which classes it suits</legend>
-    <label className="rhe-tick"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked ? value ?? {} : null)} /><span><b>An editor has checked this</b><small>{checked ? 'Teachers see “Fits” and their class’s name on the card when a class matches. Leave a row empty when any will do.' : 'Not checked yet. Teachers’ cards match on the level only.'}</small></span></label>
+    <legend>Suitable classes</legend>
+    <label className="rhe-tick"><input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked ? value ?? {} : null)} /><span><b>An editor has checked this</b><small>{checked ? 'When a class matches, teachers see “Fits” and the class’s name on the card. Leave a row empty if it doesn’t matter.' : 'Not checked yet, so teachers’ cards only match on the level.'}</small></span></label>
     <div className="rhe-suits-rows">
       {SUIT_ROWS.map(row => {
         const picked = ((value?.[row.key] ?? []) as string[]);

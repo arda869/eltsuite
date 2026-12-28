@@ -39,7 +39,7 @@ try {
   await openWindow(`/class/${classId}/lesson/${item}?as=teacher`);
 
   // The window: the first choices, one size whatever is chosen, and what it says is left out.
-  assert.equal(await win.getByRole('radio', { name: /On their own slide/ }).isChecked(), true);
+  assert.equal(await win.getByRole('radio', { name: /On a separate slide/ }).isChecked(), true);
   assert.equal(await win.getByRole('checkbox', { name: /Teacher’s notes/ }).isChecked(), true);
   assert.match(await win.locator('.sld-left').innerText(), /Message board, in “Your ideas”/);
   const size = async () => { const b = await win.boundingBox(); return [Math.round(b.width), Math.round(b.height)]; };

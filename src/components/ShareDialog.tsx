@@ -45,7 +45,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
       await f();
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t do that just now. Check your connection and try again.');
+      setErr('Something went wrong. Check your connection and try again.');
     } finally {
       setBusy('');
     }
@@ -78,10 +78,10 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
       members={Object.fromEntries((existing?.people ?? []).map((id) => [id, { role: 'view' as const, name: byId.get(id) ?? names[id] ?? 'Colleague', kind: 'teacher' as const }]))}
       teachersOnly
       roles={READ}
-      about={`They get a read-only copy of this ${KIND[what.kind]}, and can make their own copy to change. Learners’ work is never shared.`}
+      about={`Colleagues get a read-only copy of this ${KIND[what.kind]}. They can make their own copy and change it. Learners’ work is never shared.`}
       onShare={async (people) => { setNames((n) => ({ ...n, ...Object.fromEntries(people.map((p) => [p.key, p.name])) })); await give(people.map((p) => p.key)); }}
       onTell={async (people, note, me) => { const id = await give([]); return sendEach(me, people, () => shareCard({ id, title: what.title, kind: what.kind }, me, note)); }}
-      onRemove={(k) => { if (existing) void setShareAccess(existing.id, mode, (existing.people ?? []).filter((x) => x !== k)).catch(() => tell('We couldn’t change who can open it just now. Check your connection and try again.')); }}
+      onRemove={(k) => { if (existing) void setShareAccess(existing.id, mode, (existing.people ?? []).filter((x) => x !== k)).catch(() => tell('We couldn’t change the sharing. Check your connection and try again.')); }}
       onClose={onClose}
       link={linkFor}
       linkNote={existing ? 'Link copied' : 'Shared, and the link is copied'}
@@ -108,7 +108,7 @@ export function ShareDialog({ what, onClose }: { what: ShareWhat; onClose: () =>
         {existing && (
           <div className="s2-more">
             {what.kind !== 'doc' && <button type="button" className="s2-link" disabled={!!busy} onClick={() => run('Updating…', () => refreshShare(existing))}>Update the shared copy</button>}
-            <button type="button" className="s2-link danger" disabled={!!busy} onClick={() => void ask('Stop sharing? The link stops working, and colleagues no longer see it.').then((ok) => { if (ok) run('Stopping…', () => stopShare(existing.id)); })}>Stop sharing</button>
+            <button type="button" className="s2-link danger" disabled={!!busy} onClick={() => void ask('Stop sharing? The link will stop working and colleagues will lose access.').then((ok) => { if (ok) run('Stopping…', () => stopShare(existing.id)); })}>Stop sharing</button>
           </div>
         )}
         {(busy || err) && <p className={'s2-msg' + (err ? ' err' : '')} role="status">{err || busy}</p>}

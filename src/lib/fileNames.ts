@@ -17,10 +17,10 @@ const lockRef = async (s: FileScope) => {
 class RetryNames extends Error {}
 /** Two files in one folder can't have the same name: a new file, a copy or a moved one gets a number, a new name typed for a file is refused. */
 export class NameTaken extends Error {
-  constructor(name: string) { super(`Another file in this folder is already called “${name}”. Choose a different name. This one keeps the name it had.`); }
+  constructor(name: string) { super(`There’s already a file called “${name}” in this folder. Choose a different name.`); }
 }
 /** What to say when a file couldn't be given its new name. */
-export const nameFailed = (e: unknown) => (e instanceof NameTaken ? e.message : 'We couldn’t change the name just now. Check your connection and try again. Your work is still here.');
+export const nameFailed = (e: unknown) => (e instanceof NameTaken ? e.message : 'We couldn’t change the name. Check your connection and try again. Your work is still here.');
 // The names in one folder, as they were at one version of it.
 type Names = { version: number; used: (but?: string) => Set<string> };
 async function readNames(lock: DocumentReference, scope: FileScope): Promise<Names> {
@@ -68,7 +68,7 @@ export async function writeNamedFile(ref: DocumentReference, scope: FileScope, r
         if (Number(snap.data()?.version ?? 0) !== version) throw new RetryNames();
         if (!create) {
           const current = await tx.get(ref);
-          if (!current.exists() || current.data().purgeRequestedAt || current.data().purgingAt) throw new Error('This file is being deleted and cannot be changed.');
+          if (!current.exists() || current.data().purgeRequestedAt || current.data().purgingAt) throw new Error('This file is being deleted, so you can’t change it.');
         }
         tx.set(lock, { owner: scope.owner, folder: scope.folder || '', path: scope.folder ? '' : scope.path || '', version: version + 1 });
         const data = { ...patch, [ref.path.startsWith('users/') ? 'name' : 'title']: name };

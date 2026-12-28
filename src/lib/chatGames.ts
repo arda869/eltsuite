@@ -87,7 +87,7 @@ export async function keepCopy(chatId: string, game: MiniGame, me: { uid: string
   try {
     mediaIds(game, ids);
     const map = await carryMedia(from, 'doc:' + id, [game]);
-    if ([...ids].some((x) => !map[x])) throw new Error('A picture or recording could not be copied.');
+    if ([...ids].some((x) => !map[x])) throw new Error('We couldn’t copy a picture or recording.');
     if (ids.size) await updateDoc(doc(db, 'sharedDocs', id), { mini: remap(game, map) as MiniGame });
   } catch (e) { void removeSharedDoc(id).catch(() => {}); throw e; }
   return id;

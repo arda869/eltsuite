@@ -63,12 +63,12 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
     if (!item) return;
     const kind = kindOf(row), name = item.title || `this ${kind}`;
     const message = row.edition
-      ? `Delete “${name}”? It goes from Resource Hub for every teacher, with its draft. Copies teachers already made in Classes stay. You can’t undo this.`
-      : `Delete “${name}”? Its draft goes for good. You can’t undo this.`;
+      ? `Delete “${name}”? The activity and its draft will be deleted for every teacher. Copies teachers have made in Classes stay. You can’t undo this.`
+      : `Delete “${name}”? Its draft will be deleted too. You can’t undo this.`;
     if (!(await ask(message, { ok: `Delete ${kind}`, danger: true }))) return;
     setDeleting(row.id); setFailed(null);
     try { await deleteResource(row.id); }
-    catch { setFailed({ id: row.id, message: `We couldn’t delete this ${kind} just now. Check your connection and try again.` }); }
+    catch { setFailed({ id: row.id, message: `We couldn’t delete this ${kind}. Check your connection and try again.` }); }
     finally { setDeleting(null); }
   };
   const more = (row: ActivityRow, button: HTMLElement) => openMenuAt(button, [
@@ -77,7 +77,7 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
   ]);
 
   return <section className="rad-directory" aria-labelledby="rad-heading">
-    <div className="rad-heading"><div><h2 id="rad-heading">All resources</h2><p>Open one to change its details or publish it. Teachers keep seeing the published copy until you publish again.</p></div><span className="rad-count">{rows.length} {rows.length === 1 ? 'resource' : 'resources'}</span></div>
+    <div className="rad-heading"><div><h2 id="rad-heading">All resources</h2><p>Open an activity to change its details or publish it. Teachers see the published copy until you publish again.</p></div><span className="rad-count">{rows.length} {rows.length === 1 ? 'resource' : 'resources'}</span></div>
     <div className="rad-toolbar"><label className="rad-search"><span className="sr-only">Search activities</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search title, number, focus or level" type="search" /></label><div className="rad-filters" role="group" aria-label="Filter activities">{[['all', 'All'], ['published', 'Published'], ['draft', 'Drafts']].map(([value, label]) => <button key={value} type="button" className={filter === value ? 'active' : ''} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div></div>
     <div className="rad-table-scroll"><table><thead><tr>{COLUMNS.map(columnHeader)}<th scope="col" className="rad-actions-head"><span className="sr-only">Actions</span></th></tr></thead><tbody>{visible.map(row => {
       const item = row.draft ?? row.edition;
@@ -93,7 +93,7 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
         <td className="rad-date">{columnValue(row, 'published') || '—'}</td>
         <td className="rad-actions-cell"><div className="rad-actions">{row.draft && <Link className="rad-edit" aria-label={`Edit ${title}`} to={`/resource-hub/admin/${row.id}`}><UiIcon name="edit" size={14} />Edit</Link>}<button type="button" className="rad-more" aria-label={`More for ${title}`} data-tip="More" disabled={deleting === row.id} onClick={event => more(row, event.currentTarget)}><UiIcon name="more" size={16} /></button></div></td>
       </tr>;
-    })}</tbody></table>{!visible.length && (rows.length ? <p className="rad-empty">Nothing matches this search. Try fewer words, or clear the column filters.</p> : drafts && published && <p className="rad-empty">Nothing here yet. Link a lesson or load a prepared one, and it appears here.</p>)}</div>
+    })}</tbody></table>{!visible.length && (rows.length ? <p className="rad-empty">Nothing matches this search. Try fewer words, or clear the column filters.</p> : drafts && published && <p className="rad-empty">Nothing here yet. Link a lesson or load a prepared one to start.</p>)}</div>
     {openColumn && createPortal(<div className="rad-column-filter rad-filter-popover" style={{ left: Math.max(8, filterPosition.left), top: filterPosition.top }} role="dialog" aria-label={`Filter ${nameOf(openColumn)}`}><label><span>Filter {nameOf(openColumn).toLowerCase()}</span><input autoFocus value={columnFilters[openColumn] ?? ''} onChange={event => setColumnFilters(current => ({ ...current, [openColumn]: event.target.value }))} placeholder={`Find ${nameOf(openColumn).toLowerCase()}…`} /></label><div><button type="button" onClick={() => setColumnFilters(current => { const next = { ...current }; delete next[openColumn]; return next; })}>Clear</button><button type="button" onClick={() => setOpenColumn(null)}>Done</button></div></div>, document.body)}
   </section>;
 }

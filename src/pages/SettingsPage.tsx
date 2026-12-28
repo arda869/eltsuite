@@ -27,6 +27,7 @@ import { AppSetupDialog, usePush } from '../components/AppSetup';
 import { TextSizes } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
 import { ThemeChoice } from '../lib/theme';
+import { buzz, buzzOn, canBuzz, setBuzz } from '../lib/buzz';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
 import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
@@ -148,7 +149,7 @@ export function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [enter, setEnter] = useState(enterSendOn());
   const lessonStartHidden = useLessonStartHidden();
-  const [sounds, setS] = useState(soundsOn());
+  const [sounds, setS] = useState(soundsOn()), [vibrates, setVibrates] = useState(buzzOn);
   const push = usePush();
   const [naming, setNaming] = useState(false);
   const [nameSaid, setNameSaid] = useState('');
@@ -267,7 +268,10 @@ export function SettingsPage() {
           <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
           </Row>
-          {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="Then it opens like an app">
+          {canBuzz() && <Row title="Vibration" hint="Your phone vibrates when you hold, move or finish something.">
+            <Toggle label="Vibration" on={vibrates} onChange={(v) => { setBuzz(v); setVibrates(v); buzz('tick'); }} />
+          </Row>}
+          {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="ELT Suite then opens like an app">
             <button type="button" className="btn small-btn" onClick={() => setAppOpen(true)}>
               Show me how
             </button>
@@ -281,7 +285,7 @@ export function SettingsPage() {
         {teacher && user && <OrgProfile uid={user.uid} />}
 
         {teacher && <Section icon="task" title="Editing">
-          <Row title="Ways to start a blank lesson" hint="Ideas under task 1 of a new lesson: make it with AI, import it, or bring in a Resource Hub activity">
+          <Row title="Ways to start a blank lesson" hint="Show ideas under task 1 of a new lesson: make a task with AI, import one, or use an activity from the Resource Hub">
             <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />
           </Row>
         </Section>}
@@ -289,22 +293,22 @@ export function SettingsPage() {
         {teacher && user && <SchwaSettings uid={user.uid} Section={Section} Row={Row} Toggle={Toggle} />}
         <Section icon="message" title="Messages">
           <PushRow push={push} more={() => setAppOpen(true)} />
-          <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">
+          <Row title="Enter to send" hint="When this setting is off, Enter starts a new line and you press the button to send">
             <Toggle label="Enter to send" on={enter} onChange={(v) => (saveEnterSend(v), setEnter(v))} />
           </Row>
-          <Row title="Sounds" hint="A soft chime when a message comes in">
+          <Row title="Sounds" hint="Play a soft sound for new messages">
             <Toggle label="Sounds" on={sounds} onChange={(v) => (setSounds(v), setS(v), v && chime('in'))} />
           </Row>
           {teacher && user && (
             <>
-              <Row title="Read receipts" hint={prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}>
+              <Row title="Read receipts" hint={prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read their messages, and you don’t see when they’ve read yours'}>
                 <Toggle label="Read receipts" on={prefs.receipts !== false} onChange={(v) => saveMsgPrefs(user.uid, { receipts: v })} />
               </Row>
-              <Row title="Email me about unread messages" hint="A short summary of what’s waiting">
+              <Row title="Email me about unread messages" hint="A short summary of unread messages">
                 <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => saveMsgPrefs(user.uid, { email: v, after: prefs.after })} />
               </Row>
               {prefs.email && (
-                <Row title="When they stay unread for">
+                <Row title="How long to wait before sending">
                   <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => saveMsgPrefs(user.uid, { after: Number(e.target.value) })}>
                     {AFTER.map(([m, l]) => (
                       <option key={m} value={m}>
@@ -356,7 +360,7 @@ export function SettingsPage() {
             <Row title="The sounds of English" hint="Every sound has a recording. Add your own, and your learners hear your voice.">
               <button type="button" className="btn small-btn" onClick={() => setSoundsOpen('sounds')}>Listen or record</button>
             </Row>
-            <Row title="Sound effects" hint="Your own effects for recordings and videos. You choose them in the Media Editor.">
+            <Row title="Sound effects" hint="Your own sound effects for recordings and videos. You’ll find them in the Media Editor.">
               <button type="button" className="btn small-btn" onClick={() => setSoundsOpen('effects')}>Open</button>
             </Row>
           </Section>
@@ -374,7 +378,7 @@ export function SettingsPage() {
           </Row>
           {teacher && !learnerAcct && <JoinRow uid={user?.uid} />}
           {teacher && (
-            <Row title="Delete my account" hint="Your classes, lessons and learners’ work are removed">
+            <Row title="Delete my account" hint="Deletes your classes, lessons and learners’ work">
               <button type="button" className="btn small-btn set-danger" onClick={() => setDeleting(true)}>
                 Delete…
               </button>
@@ -399,7 +403,7 @@ function JoinRow({ uid }: { uid?: string }) {
   const acc = useAccount(uid), nav = useNavigate();
   if (!acc || acc.org) return null;
   const type = async () => {
-    const typed = await askText('Type the invitation code your admin gave you.', '', { ok: 'Continue', title: 'Join an organisation', check: (v) => (cleanCode(v).length < 8 ? 'The code has eight letters and numbers, like ABCD-EF23.' : '') });
+    const typed = await askText('Type the invitation code your admin gave you.', '', { ok: 'Continue', title: 'Join an organisation', check: (v) => (cleanCode(v).length < 8 ? 'The code has eight letters and numbers, such as ABCD-EF23.' : '') });
     if (typed) nav(`/?code=${encodeURIComponent(cleanCode(typed))}`);
   };
   return (
@@ -442,7 +446,7 @@ function ReadingRows() {
     <>
       <Row title="Text size" hint="In tasks"><span className="set-sizes"><TextSizes /></span></Row>
       <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
-      <Row title="Line focus" hint="Dims everything but the paragraph you point at"><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
+      <Row title="Line focus" hint="Dims everything except the paragraph under your pointer"><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
       <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>
       <Row title="Letter spacing">{seg('Letter spacing', ['Normal', 'Wide', 'Wider'], r.letter ?? 0, (i) => setReading({ letter: i }))}</Row>
       <Row title="Line spacing">{seg('Line spacing', ['Normal', 'Open', 'Wide'], r.line ?? 0, (i) => setReading({ line: i }))}</Row>
@@ -519,7 +523,7 @@ function ToolbarSettings() {
   const hidden = of('hide');
   return (
     <Section icon="settings" title="Text toolbar">
-      <span className="hint set-tb-intro">Drag tools onto the toolbar, into the › tray, or onto the shelf to hide them. Everything stays in + Add and the / menu.</span>
+      <span className="hint set-tb-intro">Drag tools onto the toolbar, into the › tray, or onto the shelf to hide them. You can still find everything in + Add and the / menu.</span>
       <div className={'tbs' + (drag ? ' is-dragging' : '')}>
         <div className="tbs-bar toolbar" {...zone('show')} aria-label="On the toolbar">
           {of('show').map((t) => chip(t, true))}
@@ -530,7 +534,7 @@ function ToolbarSettings() {
           <span className="tbs-cap">Behind ›</span>
           <div className="tbs-list">
             {more.map((t) => chip(t, false))}
-            {more.length === 0 && <span className="tbs-empty">Tools you use now and then</span>}
+            {more.length === 0 && <span className="tbs-empty">Tools you use less often</span>}
           </div>
         </div>
         <div className="tbs-shelf" {...zone('hide')} aria-label="Not shown">
@@ -577,15 +581,15 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
       const g = r.user.providerData.find((p) => p.providerId === 'google.com')?.email ?? '';
       setGoogle(g);
       if (g && !saved) await saveEmail(g);
-      setMsg('Linked. Next time you can sign in with Google.');
+      setMsg('Your Google account is linked. You can use it to sign in next time.');
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
-      setMsg(code.includes('credential-already-in-use') || code.includes('email-already-in-use') ? 'That Google account is already used by another ELT Suite account.' : code.includes('popup') ? 'The Google window was closed before it finished.' : 'We couldn’t link it. Try again.');
+      setMsg(code.includes('credential-already-in-use') || code.includes('email-already-in-use') ? 'That Google account is already used by another ELT Suite account.' : code.includes('popup') ? 'The Google window closed before you finished. Try again.' : 'We couldn’t link it. Try again.');
     }
   };
   const saveEmail = async (v = email) => {
     const e = v.trim();
-    if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return setMsg('That email doesn’t look right.');
+    if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return setMsg('That email address doesn’t look right. Check it and try again.');
     try {
       const profile = await getDoc(doc(db, 'users', uid));
       const previous = profile.data()?.msgPrefs as { email?: boolean; after?: number } | undefined;
@@ -599,12 +603,12 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
     }
     setSaved(e);
     setEmail(e);
-    setMsg(e ? 'Your email is added. Choose below when we write to you.' : 'Email removed.');
+    setMsg(e ? 'Your email address is saved. Choose below when we email you.' : 'Email removed.');
   };
   return (
     <Section icon="lock" title="Sign-in and email">
       {mode === 'required' && !google && !saved && <div className="set-must">Your teacher asks everyone to link an email. Link Google, or add your email below.</div>}
-      {mode !== 'off' && <Row title="Sign in with Google" hint={google ? `Linked to ${google}` : 'Then you can sign in with your Google account instead of your class code and PIN'}>
+      {mode !== 'off' && <Row title="Sign in with Google" hint={google ? `Linked to ${google}` : 'You can then sign in with Google instead of your class code and PIN'}>
         {google ? (
           <span className="set-done">Linked</span>
         ) : (
@@ -613,7 +617,7 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
           </button>
         )}
       </Row>}
-      <Row title="Email for message summaries" hint="When messages are waiting, we’ll send you a short email">
+      <Row title="Email for message summaries" hint="When you have unread messages, we’ll send you a short email">
         <span className="set-email">
           <input type="email" value={email} placeholder="you@example.com" onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void saveEmail()} aria-label="Email" />
           <button type="button" className="btn small-btn" disabled={email.trim() === saved} onClick={() => void saveEmail()}>
@@ -624,7 +628,7 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
       {saved && <Row title="Email me about unread messages" hint="One summary for new messages after 15 minutes by default">
         <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => void saveMsgPrefs(uid, { email: v, after: prefs.after })} />
       </Row>}
-      {saved && prefs.email && <Row title="When they stay unread for">
+      {saved && prefs.email && <Row title="How long to wait before sending">
         <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => void saveMsgPrefs(uid, { after: Number(e.target.value) })}>
           {AFTER.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
         </NSelect>
@@ -649,7 +653,7 @@ export function AccountNudge({ uid, required }: { uid: string; required: boolean
       <UiIcon name="person" size={16} />
       <span>
         <b>Link your email</b>
-        <span className="hint">Your teacher asks everyone to link Google or an email, so you can sign in easily and hear about new messages.</span>
+        <span className="hint">Your teacher asks everyone to link Google or an email address. Then you can sign in easily and hear about new messages.</span>
       </span>
       <span className="lh-nudge-go">Link it ›</span>
     </Link>

@@ -37,7 +37,7 @@ await p.locator('.task-frame .ProseMirror').first().waitFor();
 // In from the View menu, and nothing is saved by looking.
 await menu('View', 'Lesson plan');
 await field('Main aim').waitFor();
-assert.ok(await plan.getByRole('button', { name: /Fill in what’s missing/ }).isDisabled(), 'the AI button waits for AI to be switched on');
+assert.ok(await plan.getByRole('button', { name: /Fill in the empty parts/ }).isDisabled(), 'the AI button waits for AI to be switched on');
 assert.equal((await db())[planPath], undefined, 'opening the plan writes nothing');
 const stageNames = await plan.locator('.lplan-stage').allTextContents();
 assert.deepEqual(stageNames, ['Warm-up', 'Grammar', 'Speaking and writing'], 'the lesson’s sections are its stages');
@@ -102,7 +102,7 @@ const way = plan.locator('[data-row]').nth(3).locator('.lplan-way');
 const own = await way.innerText();
 await way.click(); await p.getByRole('menuitemradio', { name: /In groups/ }).click();
 await until(async () => /L–L–L/.test(await way.innerText()), 'interaction can be changed in the plan');
-await way.click(); await p.getByRole('menuitem', { name: 'As the task is set' }).click();
+await way.click(); await p.getByRole('menuitem', { name: 'As in the task' }).click();
 await until(async () => (await way.innerText()) === own, 'and set back to the task’s own');
 say('interaction comes from the task');
 
@@ -158,7 +158,7 @@ await p.evaluate(async (ids) => {
 await p.goto(`${BASE}/class/${ids.classId}/lesson/${ids.itemId}?as=teacher`); await p.locator('.task-frame .ProseMirror').first().waitFor();
 await menu('View', 'Lesson plan'); await field('Main aim').waitFor();
 const notesBefore = (await db())[notePath(1)];
-const ai = plan.getByRole('button', { name: /Fill in what’s missing/ });
+const ai = plan.getByRole('button', { name: /Fill in the empty parts/ });
 await p.evaluate(() => sessionStorage.setItem('mockLessonPlanFails', '1'));
 await ai.click(); await plan.locator('.ai-steps[data-state=error]').waitFor(); await p.evaluate(() => sessionStorage.removeItem('mockLessonPlanFails'));
 await plan.locator('.ai-steps').getByRole('button', { name: 'Try again' }).click();

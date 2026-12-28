@@ -386,7 +386,7 @@ export const shownForms: Form[] = [
   level(1), level(2),
 ];
 
-const F2: Setting[] = [only('the trainer fills this in', 'trainer', true), only('long answer', 'kind', 'long'), only('rating', 'kind', 'rating'), only('tick box', 'kind', 'check'), { n: 'hint', p: 'hint', t: 'text' }];
+const F2: Setting[] = [only('the trainer fills in this part', 'trainer', true), only('long answer', 'kind', 'long'), only('rating', 'kind', 'rating'), only('tick box', 'kind', 'check'), { n: 'hint', p: 'hint', t: 'text' }];
 function boardSettings(): Setting[] { return [{ n: 'replies', p: 'replies', t: 'flag' }, { n: 'reactions', p: 'reactions', t: 'flag' }, { n: 'anonymous', p: 'anonymous', t: 'flag' }, { n: 'names in messages', p: 'tagging', t: 'flag' }]; }
 const TIME: Setting[] = [only('below', 'side', 'below'), only('above', 'side', 'above'), { n: 'colour', p: 'color', t: { black: '#2b2a28', blue: '#3d6fb6', purple: '#7a5cb8', orange: '#c7772f' }, bare: true }, { n: 'times', p: 'count', t: 'number', bare: true, read: (t) => { const m = /^\s*(\d+)\s*(?:times|×|x)?\s*$/.exec(signs(t)); return m ? Number(m[1]) : undefined; }, write: (v) => `${v} times` }];
 export function DEF(at: string): Setting[] {

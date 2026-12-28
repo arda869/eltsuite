@@ -19,6 +19,7 @@ import { inkColour, inkName, type Tool } from './tools';
 import type { Me, Page } from './data';
 import { isMac } from '../lib/keys';
 import { pinch } from '../lib/touch';
+import { within } from '../lib/buzz';
 
 const sizeKeys = isMac ? 'Command and Shift' : 'Ctrl and Shift';
 
@@ -136,7 +137,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   }, [page]);
   const removeItems = useCallback((ids: string[]) => {
     const mine = ids.filter((id) => { const i = page.get(id); return i && page.mayChange(i); });
-    if (mine.length < ids.length) void tell('You can take away what you added. Ask your teacher about the rest.');
+    if (mine.length < ids.length) void tell('You can remove what you added. Ask your teacher about the rest.');
     if (mine.length) page.remove(mine);
     setSel([]);
   }, [page]);
@@ -248,7 +249,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
 
   // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
   const zoomAt = useCallback((z: number, cx: number, cy: number) => {
-    const el = scroller.current!, r = el.getBoundingClientRect(), old = now.current.zoom, next = Math.max(0.3, Math.min(3, z));
+    const el = scroller.current!, r = el.getBoundingClientRect(), old = now.current.zoom, next = within(old, z, 0.3, 3);
     const px = (el.scrollLeft + cx - r.left) / old, py = (el.scrollTop + cy - r.top) / old;
     now.current.zoom = next; setZoom(next);
     requestAnimationFrame(() => { el.scrollLeft = px * next - (cx - r.left); el.scrollTop = py * next - (cy - r.top); });
@@ -443,7 +444,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
             : i.k === 'file' ? <FileBox key={i.id} classId={classId} item={i} off={off(i.id)} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
             : <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
             dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} teacher={me.teacher} lined={lined} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
-          <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. {sizeKeys} with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
+          <span id={hint} hidden>Press the arrow keys to move the item, with Shift for bigger steps. Press {sizeKeys} with the left or right arrow to change the width. Press Delete to remove the item.</span>
           {drawn.length > 0 && <Drawings list={drawn} box={box} off={off} writes={writes} onChoose={setSel} onKey={itemKey} />}
           {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
           <svg className="cnb-ink is-marks" width={w} height={h} aria-hidden="true">
@@ -532,7 +533,7 @@ function Drawings({ list, box, off, writes, onChoose, onKey }: { list: (InkItem 
   return <>
     <div className="cnb-drawn" tabIndex={0} role="group" aria-roledescription="drawing" aria-label={said} aria-describedby={hint} style={{ left: b.x + o.dx, top: b.y + o.dy, width: b.w, height: b.h }}
       onFocus={() => { setAt(now.id); setHere(true); }} onBlur={() => { setHere(false); onChoose((s) => (s.length === 1 && s[0] === now.id ? [] : s)); }} onKeyDown={key} />
-    <span id={hint} hidden>Page Up and Page Down go to the other drawings.{writes ? ' Arrow keys move it, with Shift for bigger steps. ' + sizeKeys + ' with an arrow key makes a shape bigger or smaller. Delete takes it away.' : ''}</span>
+    <span id={hint} hidden>Press Page Up and Page Down to see the other drawings.{writes ? ' Press the arrow keys to move a drawing, with Shift for bigger steps. Press ' + sizeKeys + ' with an arrow key to make a shape bigger or smaller. Press Delete to remove the drawing.' : ''}</span>
     <span className="sr-only" role="status">{here ? said : ''}</span>
   </>;
 }
@@ -541,7 +542,7 @@ function FileBox({ classId, item, off, chosen, who, hint, onDown, onKey }: { cla
   const [busy, setBusy] = useState(false);
   const get = async () => {
     setBusy(true);
-    try { await downloadFile(classId, item); } catch (e) { console.error('notebook file', e); void tell('We couldn’t download that file just now. Check your connection and try again.'); } finally { setBusy(false); }
+    try { await downloadFile(classId, item); } catch (e) { console.error('notebook file', e); void tell('We couldn’t download that file. Check your connection and try again.'); } finally { setBusy(false); }
   };
   return (
     <div className={'cnb-pic cnb-file' + (chosen ? ' is-selected' : '') + (who ? ' is-others' : '')} style={{ left: item.x, top: item.y, width: item.w, height: item.h, transform: off.dx || off.dy ? `translate(${off.dx}px, ${off.dy}px)` : undefined, ['--who' as string]: who?.color }}

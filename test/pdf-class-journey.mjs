@@ -27,7 +27,7 @@ async function onPhone(q, name, { writes = false } = {}) {
   const tapBox = async (id) => { await at(id).scrollIntoViewIfNeeded(); const b = await at(id).boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); };
   for (const id of ['pg1', 'pw']) {
     await tapBox(id); await wide((w) => w.wide > 391, `${id}: the page comes closer`); const s = await seen(id);
-    if (id === 'pw' && await q.getByText(/given your PDF back/).count()) { assert.ok(s.inside && await at(id).getAttribute('data-grown') === null, 'the teacher’s marks stay on the writing'); assert.ok(await q.evaluate(() => { const b = document.querySelector('.pdf-box[data-qid="pw"]').getBoundingClientRect(); return [...document.querySelectorAll('.gv-ink path')].filter((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left - 2 && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }).length >= 2; }), 'the tick and the line are inside the box'); }
+    if (id === 'pw' && await q.getByText(/given back your PDF/).count()) { assert.ok(s.inside && await at(id).getAttribute('data-grown') === null, 'the teacher’s marks stay on the writing'); assert.ok(await q.evaluate(() => { const b = document.querySelector('.pdf-box[data-qid="pw"]').getBoundingClientRect(); return [...document.querySelectorAll('.gv-ink path')].filter((x) => { const r = x.getBoundingClientRect(); return r.left >= b.left - 2 && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom; }).length >= 2; }), 'the tick and the line are inside the box'); }
     else assert.ok(s.px >= 15.9 && s.inside, `${id}: 16 px and in view: ${JSON.stringify(s)}`); await shot(q, `${name}-${id}`);
     if (writes) { await until(() => at(id).evaluate((b) => b.contains(document.activeElement)), `${id}: ready to write`); await q.evaluate(() => document.activeElement.blur()); }
     else { await q.waitForTimeout(600); /* the page does not go back in the half second after it moved in */ const v = await look(); await tap(195, v.top + v.high - 30); }
@@ -123,7 +123,7 @@ export async function givenToClass(s, base, axe, found) {
   if (axe) await axe(p, 'PDF: the red pen', found);
   await p.waitForTimeout(1500); assert.equal(await mia.locator('.gv-ink path').count(), 2, 'Mia doesn’t see them yet');
   await p.getByRole('button', { name: 'Give the copy back to Mia' }).click(); await p.getByRole('button', { name: 'Given back to Mia' }).waitFor();
-  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given your PDF back/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back'); await onPhone(mia, 'c4-phone'); if (axe) await axe(mia, 'Learner: a PDF given back, on a phone', found); await mia.setViewportSize({ width: 1180, height: 820 });
+  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given back your PDF/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back'); await onPhone(mia, 'c4-phone'); if (axe) await axe(mia, 'Learner: a PDF given back, on a phone', found); await mia.setViewportSize({ width: 1180, height: 820 });
   await p.bringToFront(); await p.getByRole('button', { name: 'My PDF' }).click(); await over.waitFor({ state: 'detached' }); assert.equal(await p.locator('.pdf-box').count(), 7, 'the teacher’s own PDF is as it was');
   return known(s);
 }

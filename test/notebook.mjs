@@ -261,7 +261,7 @@ try {
   // Delete, and put back.
   await menuOf('Delete page');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 1);
-  await t.getByRole('button', { name: 'Put back' }).click();
+  await t.getByRole('button', { name: 'Restore' }).click();
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   // The bin: put back later from there, or gone for good.
   await menuOf('Delete page');
@@ -274,7 +274,7 @@ try {
   await bin.getByText('30 days left').waitFor();
   await axe(t, 'The bin');
   if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/bin.png` });
-  await bin.getByRole('button', { name: /^Put back/ }).click();
+  await bin.getByRole('button', { name: /^Restore/ }).click();
   await t.locator('.cnb-note', { hasText: 'New words' }).waitFor();
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
   assert.equal(await m.getByRole('button', { name: 'Bin', exact: true }).count(), 0);

@@ -26,7 +26,7 @@ export function ComputerOnly({ what, children }: { what: string; children: React
           <rect x="4" y="34" width="22" height="40" rx="5" fill="var(--paper)" stroke="currentColor" strokeWidth="3" />
         </svg>
         <h1>{what} needs a bigger screen</h1>
-        <p>Open it on a computer or a tablet. On your phone you can teach live, mark, send messages and calls, and read your files.</p>
+        <p>Use a computer or a tablet. On your phone you can teach live, mark work, read files, send messages and make calls.</p>
         <span className="co-acts">
           <Link className="btn primary" to="/">
             Go home

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShareOut } from '../../components/ShareOut';
 import { UiIcon } from '../../components/UiIcon';
 import type { Org } from '../../lib/admin';
 import { ask } from '../../lib/ask';
@@ -23,9 +24,9 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
       .then(() => (setCopied(t), window.setTimeout(() => setCopied(''), 1800)))
       .catch(() => {});
   const end = async (t: string) => {
-    if (!(await ask('End this link? Anyone who has it can no longer join.', { ok: 'End link', cancel: 'Keep it' }))) return;
+    if (!(await ask('Turn off this link? Nobody else will be able to join.', { ok: 'End link', cancel: 'Keep it' }))) return;
     setErr('');
-    try { await dropLink(t); } catch { setErr('We couldn’t end the link just now. Check your connection and try again.'); }
+    try { await dropLink(t); } catch { setErr('We couldn’t turn off the link. Check your connection and try again.'); }
   };
   const make = async () => {
     setBusy(true);
@@ -41,7 +42,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
   if (org?.outside === 'org')
     return (
       <div className="pp-invite">
-        <p className="hint">{org.name} keeps colleagues inside the organisation, so teachers from outside can’t join through a link. Everyone in {org.name} is already here.</p>
+        <p className="hint">{org.name} only allows colleagues from inside the organisation. Everyone in {org.name} is already here.</p>
         {admin && <AdminNote org={org} />}
       </div>
     );
@@ -51,15 +52,15 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
       <ol className="pp-steps">
         <li>
           <b>Make a link</b>
-          <span className="hint">One link for one colleague, or for a few.</span>
+          <span className="hint">You can send the same link to more than one colleague.</span>
         </li>
         <li>
-          <b>Send it to them</b>
-          <span className="hint">By email or in a chat outside ELT Suite.</span>
+          <b>Send the link</b>
+          <span className="hint">By email or in any other chat app.</span>
         </li>
         <li>
           <b>They say yes</b>
-          <span className="hint">Then you can share, message and call each other. Nobody can find you by searching.</span>
+          <span className="hint">When they accept, you can share files, message and call each other. Nobody can find you by searching.</span>
         </li>
       </ol>
       {fresh ? (
@@ -68,7 +69,8 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
           <button type="button" className="btn primary" onClick={() => copy(fresh.id)}>
             {copied === fresh.id ? 'Copied' : 'Copy link'}
           </button>
-          <button type="button" className="btn" onClick={() => void end(fresh.id)} data-tip="The link stops working">
+          <ShareOut link={colleagueLink(fresh.id, me.name)} title="ELT Suite" />
+          <button type="button" className="btn" onClick={() => void end(fresh.id)} data-tip="The link expires">
             End link
           </button>
         </div>
@@ -112,7 +114,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
 function AdminNote({ org }: { org: Org }) {
   return (
     <p className="hint pp-admin-note">
-      To add teachers to {org.name} itself, use <Link to="/org-admin">Organisation admin</Link>. They become everyone’s colleagues there.
+      To add teachers to {org.name}, use <Link to="/org-admin">Organisation admin</Link>. They become everyone’s colleagues.
     </p>
   );
 }
@@ -128,7 +130,7 @@ export function InvitePane(props: Parameters<typeof Invite>[0] & { onBack: () =>
       </button>
       <header className="pp-inv-head">
         <h2 id="pp-inv-h">Invite a colleague</h2>
-        <p>Teachers from other schools join you with a link you send them.</p>
+        <p>Teachers from other schools can join you with a link.</p>
       </header>
       <Invite {...rest} />
     </article>

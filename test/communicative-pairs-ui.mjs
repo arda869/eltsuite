@@ -126,7 +126,7 @@ try {
   assert.doesNotMatch(await text(b), /half past seven/, 'Leo can’t read Mia’s account before both hand in');
   await answer(b, ['At eight o’clock.', 'The cinema on King Street.', 'Pizza with olives.']);
   await a.getByText('Your accounts side by side', { exact: true }).waitFor();
-  await a.getByText('1 of 3 answers match. Words that differ are marked.', { exact: true }).waitFor();
+  await a.getByText('1 of 3 answers match. Different words are marked.', { exact: true }).waitFor();
   assert.ok(await a.locator('.ca-kind-compareAccounts mark').count() >= 3, 'differing words are marked');
   pass('4.09 partners answer separately, then see both accounts with the differences marked');
   for (const p of [a, b]) await fitsPhone(p);
@@ -140,7 +140,7 @@ try {
   assert.notEqual(own, other, 'each learner sees only their own half');
   await phoneShot(b, '4.10-find-partner-learner-card', '.ca-kind-findPartner');
   await a.getByRole('group', { name: 'Choose your partner' }).getByRole('button', { name: /Leo/ }).click(); await stable(a);
-  await a.getByText(/Wait for them to choose you too/).waitFor();
+  await a.getByText(/they need to choose you too/).waitFor();
   await t.getByText('0 of 1 pair found', { exact: false }).waitFor();
   await b.getByRole('button', { name: /^Confirm Mia/ }).click(); await stable(b);
   await t.getByText('1 of 1 pair found', { exact: false }).waitFor();
@@ -229,11 +229,11 @@ try {
   const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   // Case conference is no longer offered; the one in this lesson is an older one, and still plays and prints above.
-  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Case conference');
+  await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill('Case conference');
   await t.waitForTimeout(400);
   assert.equal(await dialog.getByRole('option', { name: /case conference/i }).count(), 0, 'the Add window no longer offers a case conference');
   for (const label of ['Sealed bids', 'Compare two accounts', 'Find your partner']) {
-    await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
+    await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }
   await shot(t, '4.10-find-partner-gallery');

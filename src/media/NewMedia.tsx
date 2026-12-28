@@ -8,8 +8,8 @@ import { Window } from '../components/Window';
 export type NewKind = 'recording' | 'video' | 'together';
 
 const CHOICES: { k: NewKind; name: string; about: string; icon: IconName }[] = [
-  { k: 'recording', name: 'A recording', about: 'Sound with a script, for listening and speaking. Learners can read along and loop a line.', icon: 'audio' },
-  { k: 'video', name: 'A video', about: 'Pictures, video, sound and captions. Finish it as a video for your lessons, or download it.', icon: 'video' },
+  { k: 'recording', name: 'A recording', about: 'A recording with a script for listening and speaking. Learners can read along and loop a line.', icon: 'audio' },
+  { k: 'video', name: 'A video', about: 'Pictures, video, sound and captions. Make a video for your lessons, or download it.', icon: 'video' },
   { k: 'together', name: 'Record together', about: 'Invite colleagues to a call. Each of you records your own voice.', icon: 'colleagues' },
 ];
 
@@ -26,7 +26,7 @@ export function NewMedia({ onPick, onClose }: { onPick: (k: NewKind) => void; on
   return (
     <Window
       title="A recording or a video?"
-      sub="Both save to My Files, and either can go in any lesson."
+      sub="Both are saved in My Files, and you can use either in a lesson."
       onClose={onClose}
       initial=".nm-choice"
       actions={<button type="button" className="btn" onClick={onClose}>Cancel</button>}

@@ -51,7 +51,7 @@ export function uploadPictures(editor: Editor, classId: string, files: File[], a
     if (out.length) return setJob(id, { state: 'failed', stop: undefined, why: out[0].why.charAt(0).toUpperCase() + out[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined, stop: stop(id) }); inTurn(() => one(f, id)); } });
     left--;
     // Its task was closed before it arrived, so there was nowhere to put it.
-    setJob(id, editor.isDestroyed ? { state: 'failed', stop: undefined, why: 'You left before it arrived. It’s in My Files, so you can add it from there.' } : { state: 'done', part: 1, stop: undefined });
+    setJob(id, editor.isDestroyed ? { state: 'failed', stop: undefined, why: 'You left before the picture arrived. It’s in My Files, so you can add it from there.' } : { state: 'done', part: 1, stop: undefined });
     if (!left) editor.off('transaction', follow);
   };
   const inTurn = (run: () => Promise<unknown>) => { last = last.then(run, run); };

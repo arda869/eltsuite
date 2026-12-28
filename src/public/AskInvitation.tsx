@@ -38,7 +38,7 @@ function Ask({ onClose }: { onClose: () => void }) {
     <Window size="sm" steady title="Thank you" onClose={onClose} actions={<button type="button" className="btn primary" data-autofocus="" onClick={onClose}>Close</button>}>
       <div className="ask-inv" role="status">
         <p>We have your request, {f.name.trim().split(/\s+/)[0]}.</p>
-        <p>We’ll write to <strong>{f.email.trim()}</strong> with your invitation when there’s a place. While you wait, have a look at the <Link to="/resources">Resource Hub</Link>.</p>
+        <p>We’ll email <strong>{f.email.trim()}</strong> with your invitation when there’s a place. While you wait, have a look at the <Link to="/resources">Resource Hub</Link>.</p>
       </div>
     </Window>
   );
@@ -60,8 +60,8 @@ function Ask({ onClose }: { onClose: () => void }) {
           <input autoComplete="organization" maxLength={120} placeholder="A school, or on your own" value={f.place} onChange={set('place')} />
         </label>
         <input className="ask-trap" tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set('website')} />
-        {state === 'problem' && <p className="error" role="alert">We couldn’t send that just now. Check your connection and try again, or write to {MAIL}.</p>}
-        <p className="hint">We use this only to answer you. Read our <a href="/privacy" target="_blank" rel="noreferrer">privacy page</a> (opens in a new tab).</p>
+        {state === 'problem' && <p className="error" role="alert">We couldn’t send your request. Check your connection and try again, or write to {MAIL}.</p>}
+        <p className="hint">We only use your details to reply to you. Read our <a href="/privacy" target="_blank" rel="noreferrer">privacy page</a> (opens in a new tab).</p>
       </div>
     </Window>
   );

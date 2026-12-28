@@ -20,12 +20,12 @@ export function AiTaskWindow({ title, sub, place, now, nowStays, asked, onChange
   return (
     <Window size="xl" steady title={<span className="ai-task-title"><AiMark size={18} />{title}</span>} label={title} sub={sub} onClose={onClose} closeDisabled={closeDisabled} hidden={minimised} outsideCloses={false}
       className={'lesson-tool-dialog ai-task-window' + (now ? ' has-now' : '')} bodyClassName="ai-task-body" note={note} actions={actions}
-      headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise: keep it running in the corner while you work"><WinMinimiseIcon /></button>}>
+      headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon /></button>}>
       {place !== 'ask' && asked && <p className="ai-asked"><span>You asked:</span> <q>{asked}</q>{onChange && <button type="button" className="ai-asked-change" disabled={changeOff} onClick={onChange}>Change</button>}</p>}
       <div className="ai-task-room" data-place={place}>
-        {now && (place !== 'work' || nowStays) && <section className="ai-task-now" tabIndex={0} aria-label="Your task now"><h3>Your task now</h3>{now}</section>}
+        {now && (place !== 'work' || nowStays) && <section className="ai-task-now" tabIndex={0} aria-label="Your current task"><h3>Your current task</h3>{now}</section>}
         {place === 'ask' ? <div className="ai-task-ask">{ask}</div>
-          : <section className="ai-task-see" tabIndex={0} aria-live="polite" aria-label={place === 'done' ? 'What the AI made' : 'Progress'}>{place === 'work' ? work : see}</section>}
+          : <section className="ai-task-see" tabIndex={0} aria-live="polite" aria-label={place === 'done' ? 'AI version' : 'Progress'}>{place === 'work' ? work : see}</section>}
       </div>
     </Window>
   );
@@ -36,7 +36,7 @@ export function AiAsk({ label = 'What would you like?', value, onChange, example
   return (
     <div className="ai-ask-col">
       <label className="ai-ask-box"><b>{label}</b><textarea data-autofocus="" data-rows="" rows={3} maxLength={2000} value={value} disabled={disabled} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} /></label>
-      <div className="ai-ask-ideas" role="group" aria-label="Or start from one of these">{examples.map((e) => <button type="button" key={e} disabled={disabled} aria-pressed={value === e} onClick={() => onChange(e)}>{e}</button>)}</div>
+      <div className="ai-ask-ideas" role="group" aria-label="Or choose an idea">{examples.map((e) => <button type="button" key={e} disabled={disabled} aria-pressed={value === e} onClick={() => onChange(e)}>{e}</button>)}</div>
       {children && <div className="ai-ask-facts">{children}</div>}
       {error}
     </div>

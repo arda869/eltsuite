@@ -123,7 +123,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
         setOut({ of: now, key: soundIs, url, script: m.script, seconds: m.seconds, samples: m.samples, rate: m.rate, built });
         if (built.plain) l.setNote('We couldn’t put the voices over each other, so people take turns.');
       }
-    })().catch((e) => { console.error(e); if (on) setMixing('We couldn’t put it together just now. Your work is still here.'); });
+    })().catch((e) => { console.error(e); if (on) setMixing('We couldn’t put the sound together. Your work is still here.'); });
     return () => { on = false; if (url) { URL.revokeObjectURL(url); setOut(null); } };
   }, [step, listenOk, song ? songSound : l.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const manifest = useMemo<Manifest | null>(() => out && { kind: 'link', url: out.url, size: 0, title: called, duration: out.seconds, script: out.script }, [out, called]);
@@ -151,14 +151,14 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
     setFailed('');
     if (place.into === 'recording') {
       try { if (song) place.onSong(await s.made(), head === null ? 'end' : where); else place.onSpeech(rowsOf(l.work.lines, l.cast, l.takes), head === null ? 'end' : where, l.work.way); }
-      catch (e) { console.error(e); return setFailed(`We couldn’t add it just now. Your ${thing} is still here. Try again.`); }
+      catch (e) { console.error(e); return setFailed(`We couldn’t add your ${thing}. It’s still here. Try again.`); }
       return doneWith();
     }
     const it = send();
     if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in your ${place.into}.`); }
     doneWith(it);
   };
-  const toEditor = async () => { setFailed(''); try { const b = await build(); await keep.flush(); onEdit(editorSource(b, called)); closeMaker(kind); } catch (e) { console.error(e); setFailed('We couldn’t open it in Media Editor just now. Try again.'); } };
+  const toEditor = async () => { setFailed(''); try { const b = await build(); await keep.flush(); onEdit(editorSource(b, called)); closeMaker(kind); } catch (e) { console.error(e); setFailed('We couldn’t open Media Editor. Try again.'); } };
   const download = async () => {
     setFailed('');
     try {
@@ -167,7 +167,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       a.href = url; a.download = `${fileName(called)}${mode === 'vocals' && song ? ' · singing' : mode === 'instrumental' && song ? ' · sing-along' : ''}.${blob.type.includes('wav') ? 'wav' : 'mp3'}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { console.error(e); setFailed('We couldn’t make the file just now. Try again.'); }
+    } catch (e) { console.error(e); setFailed('We couldn’t make the file. Try again.'); }
   };
 
   // ---------------------------------------------------------------- closing and minimising
@@ -182,8 +182,8 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
     if (stored?.key === savedIs) return doneWith(stored.it);
     if (!some) return doneWith();
     await keep.flush();
-    if (keep.failed && await askChoice(`Close without “${called}”? This browser couldn’t keep it, so its words and sounds go. You can’t undo this.`, { ok: 'Close it', cancel: 'Stay here', danger: true }) !== 'ok') return;
-    showToast(`“${called}” is kept. Open ${title} to carry on.`);
+    if (keep.failed && await askChoice(`Close without “${called}”? This browser couldn’t keep it, so the words and sounds will be deleted. You can’t undo this.`, { ok: 'Close and delete', cancel: 'Stay here', danger: true }) !== 'ok') return;
+    showToast(`“${called}” is saved. Open ${title} to carry on.`);
     closeMaker(kind);
   };
 
@@ -210,9 +210,9 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
         : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
 
   const said = written(l.work.lines).length, problem = failed || mixing || error;
-  const tell = problem ? '' : busy ? (song ? 'You can minimise this and carry on.' : run ? 'You can minimise this and carry on. Finished lines are kept.' : 'You can minimise this and carry on.')
-    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'New words take the place of the ones you have. You can put those back.' : song ? 'You read them first. The song then costs 1 credit.' : 'You read it first. Voices then cost 1 credit a line.'
-    : step === 1 ? song ? (s.current ? 'This is the song you have.' : 'Change anything. The song uses these words.')
+  const tell = problem ? '' : busy ? (song ? 'You can minimise this window and carry on.' : run ? 'You can minimise this window and carry on. Finished lines are kept.' : 'You can minimise this window and carry on.')
+    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'The new words replace your current ones. You can restore the old words.' : song ? 'You read the lyrics first. The song then costs 1 credit.' : 'You read the script first. Voices then cost 1 credit a line.'
+    : step === 1 ? song ? (s.current ? 'This is your current song.' : 'Change anything. The song uses these words.')
       : l.voiceState !== 'ready' && l.voiceState !== 'loading' ? 'We couldn’t get the voices. Try again under Voices.' : !said ? 'Write a line first.' : l.work.people.some((p) => !p.name.trim()) ? 'Give everyone a name first.' : l.ready ? 'Every line has its voice.' : l.need.length < said ? `${nLines(l.need.length)} ${l.need.length === 1 ? 'needs' : 'need'} a voice, 1 credit each.` : `${nLines(said)}, 1 credit each.`
     : l.note && !song ? l.note : listenFirst ? 'Fast and messy is different every time, so listen before you add it.' : song && s.separating ? 'Wait for the sing-along, or go on without it.' : song ? 'Listen before your learners do.' : 'Press a line to hear it again.';
   const steps = <nav className="mks-steps" aria-label="Steps">{STEPS.map((label, i) => <button type="button" key={label} className={i < step ? 'done' : ''} aria-label={`${label}${i < step ? ', done' : ''}`} aria-current={i === step ? 'step' : undefined} disabled={off || i !== step && (i === 1 ? !hasWords : i === 2 ? !(song ? s.version : l.ready) : false)} onClick={() => go(i as Step)}><span aria-hidden="true">{i < step ? '✓' : i + 1}</span><b>{label}</b></button>)}</nav>;
@@ -227,20 +227,20 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />
       <Field label="Length"><NSelect aria-label="Length" disabled={off} value={l.work.turns} onChange={(e) => l.patch({ turns: Number(e.target.value) })}>{[6, 12, 20].map((n) => <option key={n} value={n}>{n} lines</option>)}</NSelect></Field>
       <More>{moreWho}</More></> : <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />}</>
-    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write it again</AiButton>}</>
-      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write it again</AiButton>}</VoicesPane>
+    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</>
+      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</VoicesPane>
     : <><Head>{`This ${thing}`}</Head>
       <Field label="Name"><input value={song ? s.version?.brief.title ?? '' : l.work.title} maxLength={100} disabled={off} onChange={(e) => { const t = e.target.value; if (!song) return l.patch({ title: t }); s.patch({ brief: { ...s.work.brief, title: t }, versions: s.work.versions.map((v, i) => (i === s.work.at ? { ...v, brief: { ...v.brief, title: t } } : v)) }); }} /></Field>
       {song && <Versions s={s} />}
       {song && !s.current && <button type="button" className="mks-link" disabled={off} onClick={() => s.choose(s.work.at)}>Use this song’s words and settings again</button>}
-      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Where it goes</legend>{([['head', `At the playhead · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
+      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Position</legend>{([['head', `At the playhead · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
       <div className="mks-stack">
         {place.into !== 'recording' && place.into !== 'files' && <button type="button" className="btn" disabled={off || !out || listenFirst || stored?.key === savedIs} onClick={send}>{stored?.key === savedIs ? 'In My Files' : 'Save to My Files'}</button>}
         {place.into !== 'recording' && !phone && <button type="button" className="btn" disabled={off || !out} onClick={() => void toEditor()}>Open in Media Editor</button>}
         <button type="button" className="btn" disabled={!out} onClick={() => void download()}>Download</button>
       </div>
       <Rule />
-      {song ? <Another s={s} /> : <More label="Make it again as…"><div className="mks-stack">{WAYS.filter((w) => w !== l.work.way).map((w: Way) => <button key={w} type="button" className="btn" disabled={off} onClick={() => { l.recast({ way: w }); l.patch({ title: wayTitle(l.work.title || called, w) }); go(1); }}>{WAY_NAMES[w]}</button>)}</div><p className="mks-hint">{stored ? 'It’s a new listening. The one you saved stays as it is.' : 'The voices you have stay until the new ones are made.'}</p></More>}
+      {song ? <Another s={s} /> : <More label="Make it again as…"><div className="mks-stack">{WAYS.filter((w) => w !== l.work.way).map((w: Way) => <button key={w} type="button" className="btn" disabled={off} onClick={() => { l.recast({ way: w }); l.patch({ title: wayTitle(l.work.title || called, w) }); go(1); }}>{WAY_NAMES[w]}</button>)}</div><p className="mks-hint">{stored ? 'You’re making a new listening. Your saved one stays as it is.' : 'The voices you have stay until the new ones are made.'}</p></More>}
     </>;
   const row = step === 0 ? song ? `${styleName(s.work.brief.style)} · ${lengthName(s.work.brief.duration)}` : own === null ? `${WAY_NAMES[l.work.way]} · ${l.work.turns} lines` : WAY_NAMES[l.work.way]
     : step === 1 ? song ? `${styleName(s.work.brief.style)} · ${lengthName(s.work.brief.duration)}` : 'Voices and settings' : song ? 'Name, download and versions' : 'Name, download and more';
@@ -249,10 +249,10 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const left = card
     ? song ? <AiLive live={s.live} {...(s.making === 'lyrics' ? suiteWork.lyrics : s.making === 'recover' ? suiteWork.findSong : suiteWork.song)} stoppable={false} /> : <AiLive live={l.live} {...suiteWork.dialogue} className="is-small" />
     : step === 0 ? <Topic kind={kind} topic={topic} onTopic={(t) => (song ? s.edit({ prompt: t }) : l.patch({ topic: t }))} own={own} onOwn={(t) => { if (song) { s.setError(''); s.patch({ own: t }); } else { l.setError(''); l.patch({ own: t }); } }} who={who} onWho={setWho} classes={live} kept={keep.list} disabled={off}
-      onCarry={(m) => void carryOn(m)} onForget={(m) => void askChoice(`Delete “${m.title}”? Its words and sounds go. You can’t undo this.`, { ok: 'Delete', cancel: 'Keep it', danger: true }).then((a) => { if (a === 'ok') keep.remove(m); })} />
+      onCarry={(m) => void carryOn(m)} onForget={(m) => void askChoice(`Delete “${m.title}”? The words and sounds will be deleted too. You can’t undo this.`, { ok: 'Delete', cancel: 'Keep it', danger: true }).then((a) => { if (a === 'ok') keep.remove(m); })} />
     : step === 1 ? <>
       <input className="mks-title" aria-label="Title" value={song ? s.work.brief.title : l.work.title} maxLength={100} disabled={off} placeholder={song ? 'Name your song' : 'Name your listening'} onChange={(e) => (song ? s.edit({ title: e.target.value }) : l.patch({ title: e.target.value }))} />
-      {song ? <>{s.work.before && <div className="mks-again" role="status"><span>New words.</span><button type="button" className="mks-link" onClick={s.putBack}>Put the last ones back</button></div>}
+      {song ? <>{s.work.before && <div className="mks-again" role="status"><span>New words.</span><button type="button" className="mks-link" onClick={s.putBack}>Restore the old words</button></div>}
         <textarea className="mks-lyrics" aria-label="Lyrics" maxLength={6000} disabled={off} value={s.work.brief.lyrics} placeholder="Write every word you want to hear, with the lines that repeat." onChange={(e) => s.edit({ lyrics: e.target.value })} /></>
         : <Script l={l} at={at?.id ?? ''} onAt={setLine} onSheet={narrow ? () => setSheet(true) : undefined} />}
     </>
@@ -266,7 +266,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       // The second click of a double click never spends: the button may already be asking for something else.
       onClickCapture: (e) => { if (e.detail > 1 && (e.target as Element).closest('.ai-button')) { e.preventDefault(); e.stopPropagation(); } },
       onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mks-main:not(:disabled)')?.click(); } if (e.key === ' ' && step === 2 && !(e.target as Element).closest('button, input, textarea, select, a, [role="slider"]')) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click(); } } }}
-    headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise: keep it in the corner while you work"><WinMinimiseIcon /></button>}
+    headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise to the corner while you work"><WinMinimiseIcon /></button>}
     note={problem ? <span className="mks-problem" role="alert">{problem}</span> : <span role="status">{tell}</span>}
     actions={<>{step > 0 && !busy && <button type="button" className="btn" disabled={off} onClick={() => go((step - 1) as Step)}>Back</button>}{!(busy && step !== 0) && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{main}</span>}</>}>
     {steps}

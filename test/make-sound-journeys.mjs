@@ -6,7 +6,7 @@ const TALK = 'Mia: Good evening. Is breakfast at seven?\nReception: Yes, from se
 const calls = (p) => p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0));
 const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 const recordings = async (p) => Object.entries(await db(p)).filter(([k, v]) => /^users\/teacher1\/archive\/[^/]+$/.test(k) && v.kind === 'audio').map(([k, v]) => ({ id: k.split('/').pop(), ...v }));
-const kept = (p, title) => p.getByText(`“${title}” is kept.`, { exact: false }).first().waitFor();
+const kept = (p, title) => p.getByText(`“${title}” is saved.`, { exact: false }).first().waitFor();
 const added = (p) => p.getByRole('region', { name: 'Uploads and downloads' }).getByText('1 file added', { exact: true }).waitFor({ timeout: 90000 });
 const set = (p, k, v) => p.evaluate(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)), [k, v]);
 const fits = async (d, what) => assert(await d.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), what + ' is wider than the screen');
@@ -47,16 +47,16 @@ export const makeSoundJourneys = (session, BASE, axe) => {
   return {
     'Make a listening: from a lesson, with one line that fails, to the place the cursor was': async (b) => {
       const s = await session(b), { p } = s, d = await fromLesson(s, 'Make a listening');
-      await p.waitForFunction(() => /·/.test([...document.querySelectorAll('.mks .mks-f')].find((x) => /Who is it for/.test(x.textContent))?.textContent ?? ''), null, { timeout: 30000 });
+      await p.waitForFunction(() => /·/.test([...document.querySelectorAll('.mks .mks-f')].find((x) => /Which learners/.test(x.textContent))?.textContent ?? ''), null, { timeout: 30000 });
       assert.equal(await main(d, 'Write the script').isEnabled(), false, 'there is nothing to write about yet');
-      await d.getByRole('textbox', { name: 'What is it about?', exact: true }).fill('A guest asks reception about breakfast.');
+      await d.getByRole('textbox', { name: 'Topic', exact: true }).fill('A guest asks reception about breakfast.');
       await axe(p, 'Make a listening: topic');
       await main(d, 'Write the script').click(); await line(d, 12).waitFor({ timeout: 60000 });
       assert.equal(await d.getByRole('textbox', { name: 'Title', exact: true }).inputValue(), 'Moving the meeting'); await lineSettings(d, 1).filter({ hasText: 'Alex' }).waitFor();
       assert.equal(await calls(p), 0, 'nobody speaks before Make the voices is pressed');
       // Their own words in place of the draft: the draft can be put back.
       await d.getByRole('button', { name: 'Topic, done', exact: true }).click(); await ownScript(d, TALK);
-      await main(d, 'Put the last ones back').click(); await line(d, 12).waitFor(); await main(d, 'Put the last ones back').click(); await line(d, 12).waitFor({ state: 'detached' });
+      await main(d, 'Restore the old words').click(); await line(d, 12).waitFor(); await main(d, 'Restore the old words').click(); await line(d, 12).waitFor({ state: 'detached' });
       await d.getByRole('textbox', { name: 'Title', exact: true }).fill('At the hotel');
       await axe(p, 'Make a listening: words');
       // The third line fails. It is named, it says no credit went, and only it is made again.
@@ -119,7 +119,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4); assert(!Object.values(await db(p)).some((v) => v.coming), 'the mark goes');
       // A mark nobody can finish, from another device: the teacher is told what to do.
       const [k, v] = Object.entries(await db(p)).find(([k, v]) => k.includes('/media/') && v.title === 'At the hotel' && v.parts); await p.evaluate(([k, v]) => { const all = JSON.parse(localStorage.getItem('mockfs')); all[k] = { kind: 'audio', title: v.title, size: 0, public: true, coming: Date.now() - 11 * 60000 }; localStorage.setItem('mockfs', JSON.stringify(all)); }, [k, v]);
-      await teacher.reload(); await teacher.getByRole('button', { name: 'Try again', exact: true }).click(); await teacher.getByText('“At the hotel” didn’t arrive. Open ELT Suite in the browser you made it in, and it goes up from there. Or make it again.', { exact: true }).waitFor();
+      await teacher.reload(); await teacher.getByRole('button', { name: 'Try again', exact: true }).click(); await teacher.getByText('“At the hotel” didn’t arrive. To upload the sound, open ELT Suite in the browser where you made it. Or make the sound again.', { exact: true }).waitFor();
       const other = s.errors.filter((e) => !/A recording did not go up/.test(e)); assert.deepEqual(other, []); s.errors.length = 0; // the refusal this journey asked for
       return s;
     },
@@ -150,11 +150,11 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       // One changed line: only it needs a voice.
       const first = await line(d, 1).inputValue(); await line(d, 1).fill('Good evening. Is lunch at one?'); await main(d, 'Make 1 voice').waitFor(); await line(d, 1).fill(first); await main(d, 'Listen to it').waitFor();
       await main(d, 'All settings').click(); await d.getByRole('radio', { name: 'Careful', exact: true }).click();
-      const warning = d.getByRole('alert').filter({ hasText: 'This needs 4 new voices.' }); await warning.waitFor(); assert.match(await warning.innerText(), /That is 4 credits\./);
+      const warning = d.getByRole('alert').filter({ hasText: 'This change needs 4 new voices.' }); await warning.waitFor(); assert.match(await warning.innerText(), /The cost is 4 credits\./);
       await axe(p, 'Make a listening: another way of speaking'); await main(d, 'Go back to Natural').click(); await main(d, 'Listen to it').waitFor();
       // One person’s voice: only their lines.
       await d.getByRole('button', { name: 'Change Mia', exact: true }).click(); await d.getByRole('button', { name: 'Mia: voice', exact: true }).click(); await p.locator('.sel-list:visible').getByRole('option').last().click();
-      await d.getByRole('alert').filter({ hasText: 'This needs 2 new voices.' }).waitFor(); await main(d, 'Go back to the voices you had').click(); await main(d, 'Listen to it').waitFor();
+      await d.getByRole('alert').filter({ hasText: 'This change needs 2 new voices.' }).waitFor(); await main(d, 'Go back to the voices you had').click(); await main(d, 'Listen to it').waitFor();
       assert.equal(await calls(p), 4, 'changing your mind costs nothing');
       // A tablet folds the settings into the row, and they open over the window.
       await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet'); await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });

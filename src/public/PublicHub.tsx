@@ -98,7 +98,7 @@ export function PublicResourcesPage() {
       <main id="public-main" className="pub-page pubhub">
         <header className="pubhub-intro">
           <h1>Resource Hub</h1>
-          <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can use many more. Accounts are by invitation for now.'}</p>
+          <p className="ht-lede">Ready-made activities for English teachers, easy to adapt. Look through some of them here. {open ? 'Make a free account to use and keep up to 10 activities.' : 'Teachers with an account can use many more. Accounts are by invitation for now.'}</p>
         </header>
         <section className="pubhub-find" aria-label="Search and filters">
           <div className="rh-search" role="search">
@@ -123,14 +123,14 @@ export function PublicResourcesPage() {
             </ul>}
           </div>
         </section>
-        {failed && <p className="pubhub-note" role="status">We couldn’t load the activities just now. Check your connection and try again.</p>}
+        {failed && <p className="pubhub-note" role="status">We couldn’t load the activities. Check your connection and try again.</p>}
         {cards !== null && (results.length ? <ul className="pubhub-results">{results.map((c) => <ResultCard key={c.id} card={c} placeholder={placeholder} />)}</ul> : cards.length ? (
           <div className="pubhub-empty">
             {last ? <p>No activities match all your filters. Try removing one.</p> : <p>We couldn’t find “{query.trim()}”. Try fewer or simpler words.</p>}
             {!last && <button type="button" className="pub-secondary" onClick={() => setQuery('')}>Clear the search</button>}
             {last && <button type="button" className="pub-secondary" onClick={() => set(last, last === 'online' ? false : '')}>Remove “{chipText(last, f[last])}”</button>}
           </div>
-        ) : !failed && <div className="pubhub-empty"><p>No activities here yet. They’ll appear here as we add them.</p></div>)}
+        ) : !failed && <div className="pubhub-empty"><p>No activities here yet. We’re still adding them.</p></div>)}
       </main>
     </PublicLayout>
   );
@@ -172,7 +172,7 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
     <div className="pa-preview" role="dialog" aria-modal="true" aria-labelledby="pa-preview-title">
       <header>
         <div><span className="ht-label">As a learner</span><h2 id="pa-preview-title">{card.title}</h2></div>
-        <p className="pa-preview-note">This is a preview. Your answers aren’t kept.</p>
+        <p className="pa-preview-note">This is a preview. Your answers won’t be saved.</p>
         <button ref={close} type="button" className="pub-secondary" onClick={onClose}>Close the preview</button>
       </header>
       <div className="pa-preview-body"><ResourceLivePreview draft={draft} activeSectionId={first?.id ?? ''} collection={HUB_COLLECTIONS.find((c) => c.id === card.collectionId)} classLayout fixedView="learner" /></div>
@@ -251,7 +251,7 @@ export function PublicActivityPage() {
           <div className="pa-locked">
             <HubPagePreview card={card} big />
             <div className="pa-locked-copy">
-              <p>This activity is part of the full Resource Hub. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can print, adapt and teach it. Accounts are by invitation for now.'}</p>
+              <p>This activity is part of the full Resource Hub. {open ? 'Make a free account to use and keep up to 10 activities.' : 'Teachers with an account can print, adapt and teach it. Accounts are by invitation for now.'}</p>
               <MainButton />
             </div>
           </div>

@@ -46,9 +46,7 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 }
 .mini[data-game='popup'] .mini-hit[data-key]::before { top: 36%; }
 .mini[data-game='popup'][data-look='simple'] .mini-hit[data-key]::before { top: 46%; }
-/* What is pressed is larger than what is drawn there: the number stands on the balloon, and beside the word of a fruit and an animal. */
-.mini[data-game='balloon'][data-look='simple'] .mini-hit[data-key]::before { top: 16%; left: 15%; }
-.mini[data-game='fruit'][data-look='simple'] .mini-hit[data-key]::before { left: 11%; }
+/* What is pressed is larger than what is drawn there: the number stands beside the word of an animal. */
 .mini[data-game='safari'] .mini-hit[data-key]::before { top: 26%; left: 12%; }
 .mini[data-game='safari'][data-look='simple'] .mini-hit[data-key]::before { top: 18%; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) { counter-reset: answer; }
@@ -201,7 +199,7 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini .mini-note { padding: 8px 16px; border-radius: 18px; color: #fff; background: #17334acc; }
 .mini-votes { position: absolute; top: -8px; right: 4px; display: flex; gap: 4px; }
 .mini-hit .mini-votes { top: -4px; right: auto; left: 50%; transform: translateX(-50%); }
-.mini-votes i { padding: 2px 8px; border-radius: 10px; color: #fff; background: #2f5570; font: 700 13px/18px Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
+.mini-votes i { padding: 2px 8px; border-radius: 10px; color: #fff; background: #2f5570; font: 700 14px/18px Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
 .mini-choices button { position: relative; }
 .mini-sign { flex: none; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
 

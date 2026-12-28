@@ -7,7 +7,7 @@ import { rowsWillMove } from './rowMotion';
 export async function renameTheGroup(c: Chat) {
   const was = chatTitle(c, '');
   const name = await askText('Rename the group', was, { ok: 'Rename' });
-  if (name?.trim() && name.trim() !== was) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group just now. Check your connection and try again.'));
+  if (name?.trim() && name.trim() !== was) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group. Check your connection and try again.'));
 }
 export async function leaveTheGroup(c: Chat, me: string) {
   if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. ${leavingMeans(c, me)}`, { ok: 'Leave the group' }))) return false;

@@ -1,3 +1,4 @@
+import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
 import { useRowSwipe } from '../lib/touch';
 import { showUndo } from './UndoToast';
@@ -54,7 +55,7 @@ type RowData = { edits: boolean; sessions: Session[]; onMark?: (item: Item) => b
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
 const LIST = '.cw-topic, .cw-row';
-const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
+const failed = (what: string) => void tell(`We couldn’t ${what}. Check your connection and try again. Nothing has changed.`);
 
 // A choice in a ⋯ that opens a second list in the same place.
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
@@ -96,7 +97,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     if (!made) say(''); // the panel says why, with Try again
     busy.current = false;
   };
-  const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards goes too.' : 'Its tasks and your learners’ answers to it go too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
+  const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards will be deleted too.' : 'The tasks and your learners’ answers will be deleted too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
@@ -126,6 +127,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
     { label: 'Share…', icon: 'person', onClick: () => setWin('share') },
+    learnersLinkRow(item, topics),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -274,7 +276,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       { label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(rename, 0) },
       'sep',
       { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'eye' : 'hide', onClick: () => void close({ hidden: !t.hidden }) },
-      { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', hint: t.locked ? undefined : 'Everything in it', onClick: () => void close({ locked: !t.locked }) },
+      { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', hint: t.locked ? undefined : 'Everything in this topic', onClick: () => void close({ locked: !t.locked }) },
       'sep',
       { label: 'Move up', icon: 'moveUp', disabled: n <= 0, onClick: () => moveTopic(t, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: n >= sortedTopics.length - 1, onClick: () => moveTopic(t, 1) },
@@ -287,7 +289,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const nothing = !items.length && !topics.length;
   return (
     <div className="lessons">
-      {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. When the teacher adds them, they appear here.</p>}
+      {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} items={items} topics={topics} sessions={sessions} edits={teaches} />
       {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
@@ -328,7 +330,7 @@ function AddButton({ onOpen, primary, label = 'Add' }: { onOpen: (b: HTMLElement
 // A new class: what to do first. Each step goes once it is done.
 function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number; lessons: number; onLearners: () => void; onAdd: (b: HTMLElement) => void }) {
   return (
-    <section className="cw-first" aria-label="What to do first">
+    <section className="cw-first" aria-label="First steps">
       {!learners && (
         <div className="cw-step">
           <UiIcon name="groups" size={24} />
@@ -339,7 +341,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
       {!lessons && (
         <div className="cw-step">
           <UiIcon name="classes" size={24} />
-          <span><h2>Make your first lesson</h2><p>It opens ready to write in. It can be online, or face-to-face with devices or printouts. You can group lessons into topics now or later.</p></span>
+          <span><h2>Make your first lesson</h2><p>Start with an empty lesson. Teach it online or face-to-face, with devices or printouts. You can group lessons into topics now or later.</p></span>
           <AddButton onOpen={onAdd} primary={!!learners} label="Make a lesson" />
         </div>
       )}

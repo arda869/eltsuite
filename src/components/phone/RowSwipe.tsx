@@ -62,8 +62,14 @@ export function RowSwipe({ menu }: { menu: (key: string) => MenuItem[] }) {
       const t = e.target as Element;
       if (t.closest('.row-swipe')) return;
       // The press may be the start of moving the open row back; the tap it ends in opens nothing.
-      const tap = (c: Event) => { c.preventDefault(); c.stopPropagation(); shut.current(); };
-      document.addEventListener('click', tap, { capture: true, once: true }); window.setTimeout(() => document.removeEventListener('click', tap, true), 700);
+      // It comes after the finger lifts, however late on a busy phone; a new touch or key is a new press.
+      let late = 0;
+      const over = () => { window.clearTimeout(late); for (const [k, f] of ends) window.removeEventListener(k, f, true); };
+      const tap = (c: Event) => { if (!c.isTrusted) return; c.preventDefault(); c.stopPropagation(); over(); shut.current(); };
+      const lifted = () => { late = window.setTimeout(over, 1500); };
+      // On the window: this touch has passed it already, so only the next one ends the wait.
+      const ends: [string, (x: Event) => void][] = [['click', tap], ['pointerup', lifted], ['pointercancel', over], ['pointerdown', over], ['keydown', over]];
+      for (const [k, f] of ends) window.addEventListener(k, f, true);
       if (!open.el.contains(t)) shut.current();
     };
     for (const k of ['pointerdown', 'scroll']) document.addEventListener(k, away, true);

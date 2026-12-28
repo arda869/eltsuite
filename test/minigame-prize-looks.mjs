@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:5197', SHOTS = process.env.SHOTS, LOOKS = ['young', 'adult', 'simple'], GAMES = ['ladder', 'double'];
-const SIZES = { laptop: { width: 1060, height: 620 }, phone: { width: 390, height: 844 }, side: { width: 844, height: 390 } };
+const SIZES = { laptop: { width: 1060, height: 620 }, phone: { width: 390, height: 844 }, side: { width: 844, height: 390 }, board: { width: 1920, height: 1080 }, small: { width: 360, height: 640 }, wide: { width: 1400, height: 620 } }, USUAL = ['laptop', 'phone', 'side'];
 const LONG = ['had already left the platform without any of us | has already left the platform without any of us | was already leaving the platform | already leaves the platform', 'By the time we finally arrived at the busy railway station in the rain, the last train to Edinburgh ___.'];
 const SHORT = [['went | goes | gone | going', 'We ___ to the beach yesterday.'], ['much | many | few | lots', 'How ___ milk is there?'], ['than | that | then | as', 'My bag is heavier ___ yours.'], ['at | in | on | to', 'The film starts ___ eight.']];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -12,7 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 async function open({ game, look, size = 'laptop', start = true, items = SHORT, marks, saved, fill = true }, does) {
   const p = await browser.newPage({ viewport: SIZES[size] }); p.setDefaultTimeout(60000);
   await p.addInitScript(([marks, saved]) => { window.__miniQuality = 1; window.miniClock = 1.7e12 + 60000; if (marks && !localStorage['mini:looks']) localStorage['mini:looks'] = JSON.stringify({ k: 'mini', go: 1, a: marks, s: 1.7e12, e: 12 }); if (saved && !localStorage['mini:looks']) { localStorage['mini:looks'] = saved.play; window.miniClock = saved.clock; } }, [marks ?? null, saved ?? null]);
-  await p.goto(`${BASE}/test/minigames.html?${fill ? 'fill=1' : ''}${start ? '&start=1' : ''}&share=looks&me=me&people=me&seed=mini&sound=0&game=${game}&look=${look}&keep=${encodeURIComponent(JSON.stringify({ time: 600, lives: 3, shuffle: false, rush: false }))}&items=${encodeURIComponent(JSON.stringify(items.map(([w, c]) => ({ w, c }))))}`);
+  await p.goto(`${BASE}/test/minigames.html?${fill ? 'fill=1' : ''}${start ? '&start=1' : ''}&share=looks&me=me&people=me&seed=mini&sound=0&game=${game}&look=${look}&keep=${encodeURIComponent(JSON.stringify({ time: 600, lives: 3, shuffle: false, rush: false }))}&items=${encodeURIComponent(JSON.stringify(items.map(([w, c, cp]) => ({ w, c, ...(cp ? { cp } : {}) }))))}`);
   await p.waitForSelector(start ? '.mini.is-on' : '.mini-go'); await p.waitForTimeout(600);
   try { await does(p); } finally { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${game}-${look}-${size}-${start ? (marks ? 'later' : 'play') : 'before'}.png` }); await p.close(); }
 }
@@ -25,33 +25,63 @@ const apart = (p, one, two) => p.evaluate(([one, two]) => {
 }, [one, two]);
 const style = (p, s, k) => p.locator(s).first().evaluate((e, k) => getComputedStyle(e)[k], k);
 const checks = {};
-checks['the time bar is as wide as the card and starts where the card starts'] = async () => {
-  for (const game of GAMES) for (const look of LOOKS) await open({ game, look }, async (p) => { const t = await box(p, '.mini-time'), c = await box(p, '.mini-quiz-card'); assert.ok(Math.abs(t.x - c.x) < 2 && Math.abs(t.w - c.w) < 2, `${game}, ${look}: the bar is ${Math.round(t.x)} to ${Math.round(t.r)}, the card ${Math.round(c.x)} to ${Math.round(c.r)}`); });
+/** What is wrong with where things stand: one over another, outside the game, wider than its place, or smaller than 14 px. */
+export const wrongPlaces = (p) => p.evaluate(() => {
+  const root = document.querySelector('.mini'), R = root.getBoundingClientRect(), out = new Set(), over = root.querySelector('.mini-cover');
+  const seen = (e) => { for (let x = e; x && x !== root.parentElement; x = x.parentElement) { const s = getComputedStyle(x); if (+s.opacity < 0.05 || s.visibility === 'hidden' || s.display === 'none' || s.clipPath === 'inset(50%)') return false; } return e.getBoundingClientRect().width > 3; };
+  const all = [...root.querySelectorAll('.mini-tools button, .mini-pill, .mini-quiz-answers button, .mini-quiz-ask > div, .mini-quiz-note span, .mini-quiz-helps button, .tp-keep, .tp-first span, .tp-pips, .tp-told span, .mini-plate, .mini-hit, .mini-choices button, .pp-go, .pp-wait, .is-end, .is-end button')].filter((e) => !e.closest('.mini-said') && seen(e)).map((e) => ({ e, r: e.getBoundingClientRect(), say: `${e.className} “${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 24)}”` }));
+  for (const { e, r, say } of all) { if (r.left < R.left - 1.5 || r.top < R.top - 1.5 || r.right > R.right + 1.5 || r.bottom > R.bottom + 1.5) out.add(`outside: ${say}`); if (!e.matches('.mini-hit') && e.scrollWidth > e.clientWidth + 2) out.add(`wider than its place: ${say}`); }
+  if (!over) all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.e.contains(b.e) || b.e.contains(a.e)) return; if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) out.add(`${a.say} over ${b.say}`); }));
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n; (n = walk.nextNode());) { const e = n.parentElement, s = parseFloat(getComputedStyle(e).fontSize); if (n.textContent.trim() && !e.closest('.mini-said, [aria-hidden=true]') && seen(e) && s < 14) out.add(`${s} px: “${n.textContent.trim().slice(0, 24)}”`); }
+  return [...out];
+});
+/** Short words, long ones and pictures, at every size. */
+const placed = (games, counts = () => true) => async () => {
+  const wrong = [], PIC = ['1f431'].map((x) => `media:pic-${x}`);
+  for (const game of games) for (const look of LOOKS) for (const size of Object.keys(SIZES)) for (const [kind, items] of Object.entries(WORDS[game] ?? WORDS.words)) await open({ game, look, size, items: kind === 'pictures' ? items.map((x, i) => (i ? x : [...x, PIC])) : items }, async (p) => {
+    await go(p, 4); for (let i = 0; i < 12; i++) { await go(p, 0.2); await p.waitForTimeout(60); } await p.waitForTimeout(700);
+    const see = async (when = '') => wrong.push(...(await wrongPlaces(p)).filter(counts).map((x) => `${game}, ${look}, ${size}, ${kind}${when}: ${x}`)); await see();
+    // Noughts and crosses has its question once a square is chosen.
+    if (game === 'noughts' && (await p.locator('.mini-hit').count())) { await p.locator('.mini-hit').first().evaluate((e) => e.click()); for (let i = 0; i < 10; i++) { await go(p, 0.2); await p.waitForTimeout(60); } await p.waitForTimeout(500); await see(', the question'); }
+  });
+  assert.deepEqual(wrong, []);
 };
+const LONGWORDS = [['extraordinarily', 'Something that is much more than usual, in a way that surprises everybody who sees it.'], ['turn down an invitation', 'To say no when a friend asks you to come to a party.'], ['responsibilities', 'The things that you have to do because of your job.'], ['straightforwardness', 'Being easy.']];
+const WORDS = { words: { short: [['go', 'Move.'], ['ox', 'An animal.'], ['up', 'Not down.'], ['kitchen', 'You cook there.']], long: LONGWORDS, pictures: [['cat', 'It drinks milk.'], ['kitchen', 'You cook there.'], ['garden', 'Flowers grow there.']] } };
+WORDS.ladder = WORDS.double = { short: SHORT, long: [LONG, ...SHORT], pictures: [['cat | dog | cow | hen', 'What is this?'], ...SHORT] };
+checks['Top prize and Double or nothing: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['ladder', 'double']);
+checks['Word bridge and Pop-ups: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['bridge', 'popup']);
+WORDS.track = WORDS.ladder;
+checks['Track dash and Noughts and crosses: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['track', 'noughts']);
+// Their words go by: a word can still be pressed while its edge passes behind the clue or the foot, and minigames-more.test.mjs checks the rest.
+checks['Balloon pop and Fruit catch: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['balloon', 'fruit'], (x) => !/^(outside: mini-hit|mini-plate.* over mini-hit)/.test(x));
 checks['the words under Play can be read'] = async () => {
   for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.mini-how', 'color'), await style(p, '.mini-tells', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
 };
 /** One wrong answer to the only question left ends Top prize with nothing. */
 const lose = async (p) => { await p.waitForSelector('.mini-quiz-answers button:not([aria-disabled])'); await go(p, 1); await p.evaluate((right) => [...document.querySelectorAll('.mini-quiz-answers button')].find((b) => b.querySelector('.mini-quiz-word').textContent !== right).click(), LONG[0].split(' | ')[0]); for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 2); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700); };
 checks['a long question to look at again stays on the end card'] = async () => {
-  for (const size of Object.keys(SIZES)) for (const look of LOOKS) await open({ game: 'ladder', look, size, items: [LONG, ...SHORT] }, async (p) => {
+  for (const size of USUAL) for (const look of LOOKS) await open({ game: 'ladder', look, size, items: [LONG, ...SHORT] }, async (p) => {
     await lose(p); assert.match(await p.locator('.is-end h3').innerText(), /No coins this time/); const c = await box(p, '.is-end'), all = await p.locator('.is-end .mini-again li *').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
     assert.ok(all.every(([l, r]) => l >= c.x && r <= c.r), `${look}, ${size}: the card ends at ${Math.round(c.r)}, the words at ${Math.round(Math.max(...all.map(([, r]) => r)))}`);
   });
 };
 checks['the end card keeps its buttons whole, with room under them'] = async () => {
   // Out of time with nothing answered: as much to look at again as the card ever has. Then the same with a long question.
-  for (const size of Object.keys(SIZES)) for (const look of LOOKS) for (const items of [SHORT, [LONG, ...SHORT]]) await open({ game: 'double', look, size, items }, async (p) => {
+  for (const size of USUAL) for (const look of LOOKS) for (const items of [SHORT, [LONG, ...SHORT]]) await open({ game: 'double', look, size, items }, async (p) => {
     for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 610); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700);
     const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 10 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
   });
 };
-checks['Keep looks like a button on the card it stands on'] = async () => {
+checks['the button that keeps the coins names them, and can be read'] = async () => {
   const marks = { 0: { r: 1, t: 6, u: 'me', z: [1, 200, 200, 0] }, 1: { r: 1, t: 12, u: 'me', z: [2, 400, 400, 0] } };
-  for (const size of ['phone', 'laptop']) for (const look of LOOKS) await open({ game: 'double', look, size, marks }, async (p) => { await p.waitForSelector('[data-help=keep]'); const back = await style(p, '[data-help=keep]', 'backgroundColor'), on = await apart(p, back, await style(p, '.mini-quiz-card', 'backgroundColor')), ink = await apart(p, await style(p, '[data-help=keep]', 'color'), back), line = look === 'adult'; assert.ok(ink >= 4.5 && (line || on >= 3), `${look}, ${size}: the button is ${on.toFixed(1)} to 1 on the card, its words ${ink.toFixed(1)} to 1`); });
+  for (const size of ['phone', 'laptop']) for (const look of LOOKS) await open({ game: 'double', look, size, marks }, async (p) => {
+    await p.waitForSelector('.tp-keep'); for (let i = 0; i < 40 && !/400/.test(await p.locator('.tp-keep').innerText()); i++) { await go(p, 0.2); await p.waitForTimeout(80); } const back = await style(p, '.tp-keep', 'backgroundColor'), ink = await apart(p, await style(p, '.tp-keep', 'color'), back), b = await box(p, '.tp-keep'); assert.match(await p.locator('.tp-keep').innerText(), /^Keep 400 coins$/);
+    assert.ok(ink >= 4.5 && b.h >= 44, `${look}, ${size}: its words are ${ink.toFixed(1)} to 1, and it is ${Math.round(b.h)} high`); });
 };
 const ROOMS = [['kitchen', 'You cook there.'], ['garden', 'Flowers grow there.'], ['bathroom', 'You wash there.'], ['window', 'You look out of it.'], ['ceiling', 'It is over your head.'], ['cupboard', 'Plates are kept in it.']];
 const VERBS = [['make', 'made | maked | maden'], ['go', 'went | goed | gone'], ['eat', 'ate | eated | eaten'], ['buy', 'bought | buyed | boughted'], ['write', 'wrote | writed | written'], ['teach', 'taught | teached | taughted'], ['see', 'saw | seed | seen'], ['take', 'took | taked | taken'], ['find', 'found | finded | founded']];
+WORDS.noughts = { short: VERBS, long: [['put up with somebody', 'put up with somebody for a long time | putted up with somebody for a long time | puts up with somebody for a long time'], ['look forward to', 'looked forward to | look forwarded to | looks forward to'], ...VERBS], pictures: [['cat', 'cat | dog | cow'], ['kitchen', 'kitchen | garden | window'], ...VERBS] };
 /** Noughts and crosses to its end: the learner always answers right, or always wrong, and the computer plays too. Returns the game as it was before the last answer, for the looks that are slow to draw here. */
 const playNoughts = async (p, well = true) => {
   const right = new Set(VERBS.map((v) => v[1].split(' | ')[0])); let before = null;
@@ -67,7 +97,7 @@ const share = async (p, clip, like) => { const png = await p.screenshot({ clip }
 
 /** Go fish, Battleships and Secret picture have pages of their own, and the minigames' style files too. Which file comes last is not always the same, so both ways have to be right. */
 checks['the line at the top is in the middle of its place, whichever style file comes last'] = async () => {
-  for (const [name, path, top] of [['Battleships', 'grid.html?kind=ships', '.gg-plate'], ['Secret picture', 'grid.html?kind=secretPicture', '.gg-plate'], ['Go fish', 'fish.html?', '.gft-top']]) for (const size of Object.keys(SIZES)) {
+  for (const [name, path, top] of [['Battleships', 'grid.html?kind=ships', '.gg-plate'], ['Secret picture', 'grid.html?kind=secretPicture', '.gg-plate'], ['Go fish', 'fish.html?', '.gft-top']]) for (const size of USUAL) {
     const p = await browser.newPage({ viewport: SIZES[size] }); await p.goto(`${BASE}/test/${path}&look=simple&motion=0`); await p.waitForSelector(`${top} .mini-plate`, { timeout: 60000 }); await p.waitForTimeout(1200);
     for (const last of ['simple.css', name === 'Go fish' ? 'fishTable.css' : 'grid.css']) {
       const moved = await p.evaluate((last) => { const e = [...document.querySelectorAll('style')].find((x) => (x.dataset.viteDevId ?? '').endsWith('/' + last)); if (e) document.head.append(e); return !!e; }, last); assert.ok(moved, `${last} is not there`);
@@ -118,7 +148,7 @@ checks['the answers of What’s missing and Noughts and crosses: a number to see
 };
 checks['a long question leaves the score, the tries and how many in a row uncovered'] = async () => {
   const marks = { 0: { r: 1, t: 6, u: 'me' }, 1: { r: 1, t: 12, u: 'me' } }, long = ['to going out more often | going out more often | to go out more often', 'I am really looking forward ___ when the weather gets warmer.'];
-  for (const size of Object.keys(SIZES)) await open({ game: 'track', look: 'simple', size, marks, items: [...SHORT.slice(0, 2), long, SHORT[2]] }, async (p) => {
+  for (const size of USUAL) await open({ game: 'track', look: 'simple', size, marks, items: [...SHORT.slice(0, 2), long, SHORT[2]] }, async (p) => {
     await p.waitForSelector('.mini-plate'); for (let i = 0; i < 40 && !/looking forward/.test(await p.locator('.mini-plate').innerText()); i++) { await go(p, 0.5); await p.waitForTimeout(150); } await p.waitForTimeout(500);
     assert.match(await p.locator('.mini-facts').innerText(), /2 in a row/); assert.match(await p.locator('.mini-plate').innerText(), /looking forward/); const q = await box(p, '.mini-plate');
     for (const b of await p.locator('.mini-facts .mini-pill').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { say: e.textContent, x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width }; }))) assert.ok(!b.w || b.x >= q.r || b.r <= q.x || b.y >= q.b || b.b <= q.y, `${size}: the question ends at ${Math.round(q.r)}, “${b.say}” starts at ${Math.round(b.x)}`);
@@ -154,6 +184,6 @@ checks['Track dash, Adult: no lamp passes in front of an answer'] = async () => 
 };
 
 for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
-  try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }
+  try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 30).join('\n     ')}`); }
 }
 await browser.close();

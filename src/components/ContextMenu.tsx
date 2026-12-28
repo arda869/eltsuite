@@ -9,6 +9,7 @@ import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useLongPress } from './longPress';
+import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
@@ -24,7 +25,7 @@ import './lessonMode.css';
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now: a phone shows it too. */ why?: boolean; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
@@ -78,6 +79,7 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
   e.preventDefault();
   e.stopPropagation();
   pointed = null;
+  if (e.type === 'contextmenu') buzz('tick'); // held with a finger: a computer has nothing that vibrates
   setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet() });
 }
 
@@ -128,7 +130,7 @@ export function MenuHost() {
         items.push(
           { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
           { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} instead.`))) },
           'sep',
           { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
@@ -145,6 +147,7 @@ export function MenuHost() {
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
       e.preventDefault();
+      buzz('tick');
       setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet() });
     };
     document.addEventListener('contextmenu', fallback);
@@ -235,7 +238,7 @@ export function MenuHost() {
           >
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
-            {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.hint && <span className={'ctx-hint' + (it.why ? ' is-why' : '')}>{it.hint}</span>}
             {it.letter && <kbd className="ctx-letter">{it.letter}</kbd>}
             {it.next && <Chevron side size={12} />}
             {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}

@@ -37,7 +37,7 @@ export function CommentList({ notes, open, onOpen, onHover, placeKey, empty, acc
   return (
     <div className="cx-list">
       {live.length > 0 ? <ul>{live.map(row)}</ul> : <p className="cx-none">{empty}</p>}
-      {done.length > 0 && <button type="button" className="cx-doner" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}><UiIcon name="check" size={16} /> {showDone ? 'Hide' : 'Show'} done ({done.length})</button>}
+      {done.length > 0 && <button type="button" className="cx-doner" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}><UiIcon name="check" size={16} /> {showDone ? 'Hide' : 'Show'} resolved ({done.length})</button>}
       {showDone && done.length > 0 && <ul>{done.map(row)}</ul>}
     </div>
   );

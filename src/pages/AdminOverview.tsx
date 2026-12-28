@@ -146,12 +146,12 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
     <div className="hq-page">
       <PageHead title="Overview" lede={today()} />
       {fresh && start}
-      {!d.loading && !fresh && <Ledger items={items} go={go} calm="Every teacher has a class, every class has learners, nobody is short of space and no invitation is waiting long." />}
+      {!d.loading && !fresh && <Ledger items={items} go={go} calm="Every teacher has a class, every class has learners, no account is short of space and no invitation has been waiting for long." />}
       <Figures
         items={[
           { n: teachers.length, icon: 'person', label: 'Teachers', sub: [plural(org.adminEmails.length, 'admin'), org.allow?.trainers ? plural(trainers, 'trainer') : ''].filter(Boolean).join(', '), go: () => go({ tab: 'teachers' }) },
           { n: d.loading ? '…' : active.length, icon: 'classes', label: 'Classes', sub: !active.length ? 'None yet' : !learners ? 'No learners yet' : `About ${Math.round(learners / active.length)} learners a class`, go: () => go({ tab: 'classes' }) },
-          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Teachers add their names in a class' },
+          { n: d.loading ? '…' : learners, icon: 'groups', label: 'Learners', sub: teachers.length && learners ? `About ${Math.round(learners / teachers.length)} for each teacher` : learners ? undefined : 'Teachers add learners’ names in a class' },
           { n: fmtBytes(used), icon: 'archive', label: 'Space used', sub: `of ${fmtGb(org.limitGb)}`, go: () => go({ tab: 'space' }) },
           { n: waiting, icon: 'message', label: 'Invitations waiting', sub: waiting ? (old ? `${old} for more than a week` : 'All sent this week') : 'Nobody is waiting', go: () => go({ tab: 'invites' }) },
         ]}
@@ -186,7 +186,7 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
           )}
         </Panel>
         <Panel title="Recent activity" action={<button type="button" className="btn link small" onClick={() => go({ tab: 'activity' })}>All activity</button>} className="wide">
-          {recent.length ? <EventList list={recent} /> : <p className="hint">Invitations, new classes and changes show here as they happen.</p>}
+          {recent.length ? <EventList list={recent} /> : <p className="hint">Invitations, new classes and changes will show here.</p>}
         </Panel>
       </div>
     </div>
@@ -229,7 +229,7 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
   return (
     <div className="hq-page">
       <PageHead title="Overview" lede={today()} actions={<form className="hq-findt" role="search" onSubmit={(e) => { e.preventDefault(); go({ tab: 'teachers', q: findTeacher.trim() }); }}><Search value={findTeacher} onChange={setFindTeacher} placeholder="Find a teacher by name or email" label="Find a teacher by name or email" /></form>} />
-      {!d.loading && <Ledger items={items} go={go} calm="No account is full, every organisation has an admin and gives out only the space it has." />}
+      {!d.loading && <Ledger items={items} go={go} calm="No account is full. Every organisation has an admin and is within its space limit." />}
       <Figures
         items={[
           { n: teachers.length, icon: 'person', label: 'Teachers', sub: `${fresh} new this week`, go: () => go({ tab: 'teachers' }) },
@@ -241,7 +241,7 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
         ]}
       />
       <div className="hq-grid">
-        <Panel title="New teachers" action={<span className="hint">a bar a week</span>}>
+        <Panel title="New teachers" action={<span className="hint">one bar for each week</span>}>
           <Bars data={weeks} unit="teachers" />
         </Panel>
         <Panel title="Plans">

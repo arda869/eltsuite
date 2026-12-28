@@ -61,7 +61,7 @@ export async function learnerSheetHtml(activity: HubActivity, collection: HubCol
   return rows.length ? learnerPages(activity, rows, everyone ? { ...base, ownBrand: false } : base) : null;
 }
 
-const PREPARE: Record<string, string> = { 'No prep': 'Nothing to prepare.', 'Print and cut': 'Print the pages and cut them up.', Print: 'Print the pages.' };
+const PREPARE: Record<string, string> = { 'No prep': 'Nothing to prepare.', 'Print and cut': 'Print the pages and cut out the cards.', Print: 'Print the pages.' };
 /** What the activity says about itself, for the top of its teacher's notes. */
 function guideOf(activity: HubActivity): TeacherGuide {
   const facts: [string, string][] = [['Level', activity.level], ['Time', activity.minutes > 0 ? `${activity.minutes} minutes` : ''], ['Who', activity.interaction], ['Use it on', mediumOf(activity)]];
@@ -138,7 +138,7 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
         const canvas = window.document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
         const context = canvas.getContext('2d');
-        if (!context) throw new Error('The printable page could not be drawn.');
+        if (!context) throw new Error('We couldn’t make the printable page.');
         await page.render({ canvasContext: context, viewport } as Parameters<typeof page.render>[0]).promise;
         // Each page keeps its direction: a board stays a landscape page.
         const direction = viewport.width > viewport.height ? 'landscape' : 'portrait';

@@ -465,13 +465,13 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         const sh = shared[s];
         const room = G.bottom(s) - at;
         const where = l.kind === 'page' || G.cols === 1 ? 'a new page' : 'the next column';
-        next.push({ key: `b${l.at}`, kind: l.kind, left: G.dx(s), top: at + G.dy(s) + extraFor(s), width: G.width(s), height: room, note: room > 12 * MM ? `Not printed · what comes next starts ${where}` : '', title: sh ? `Not printed. ${Math.round(sh / MM)} mm shared out between the tasks above.` : `Not printed. What comes next starts ${where}.` });
+        next.push({ key: `b${l.at}`, kind: l.kind, left: G.dx(s), top: at + G.dy(s) + extraFor(s), width: G.width(s), height: room, note: room > 12 * MM ? `Not printed · the next item starts ${where}` : '', title: sh ? `Not printed. ${Math.round(sh / MM)} mm shared out between the tasks above.` : `Not printed. The next item starts ${where}.` });
         for (let e = s + 1; e < l.to; e++) next.push({ key: `b${l.at}-${e}`, kind: null, left: G.dx(e), top: G.top(e) + G.dy(e) + extraFor(e), width: G.width(e), height: G.bottom(e) - G.top(e), note: '', title: '' });
       }
       for (const n of noop) {
         const p = placed[n.at];
         if (!p) continue;
-        next.push({ key: `n${n.at}`, kind: n.kind, left: G.dx(p.slot), top: p.top + shift[n.at] + G.dy(p.slot) + extraFor(p.slot) - 4 * MM, width: G.width(p.slot), height: 0, note: '', title: 'Nothing comes before it here, so this break changes nothing.' });
+        next.push({ key: `n${n.at}`, kind: n.kind, left: G.dx(p.slot), top: p.top + shift[n.at] + G.dy(p.slot) + extraFor(p.slot) - 4 * MM, width: G.width(p.slot), height: 0, note: '', title: 'There’s nothing before this break, so it makes no difference.' });
       }
       const pagesNow = Math.max(endPage, last ? G.page(last.slot) : 0) + 1;
       setPages((n) => (n === pagesNow ? n : pagesNow));

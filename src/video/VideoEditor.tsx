@@ -202,7 +202,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           const long = item?.duration || m.duration || (await mediaInfo(await assetBlob(id))).duration;
           if (gone) return;
           oneClip(name, { id, duration: long } as VideoAsset);
-          say("This video’s project isn’t in your files, so it opens as one clip.");
+          say("We couldn’t find this video’s project, so it opens as one clip.");
         } else if (!given && routeId && routeId !== "new") return say("We couldn’t find this video. It may have been deleted. Go back to Media Editor and choose another one.");
         if (gone) return;
         setBusy("");
@@ -210,7 +210,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       } catch (e) {
         if (gone) return;
         setBusy("");
-        say(told(e, "We couldn’t open this video just now. Check your connection and try again."));
+        say(told(e, "We couldn’t open this video. Check your connection and try again."));
         setReady(true);
       }
     })();
@@ -274,7 +274,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   };
   const setClip = (patch: Partial<VideoClip>, together = "") => {
     if (patch.out !== undefined && pickedAsset && ["video", "audio"].includes(pickedAsset.kind) && pickedAsset.duration && patch.out > pickedAsset.duration + 0.01)
-      return say("The clip can’t go past the end of its file.");
+      return say("The clip can’t be longer than its file.");
     setTracks((t) => ({ ...t, clips: t.clips.map((c) => (c.id === selected ? { ...c, ...patch } : c)) }), together);
   };
   const trackFor = (kind: VideoTrack["kind"]) => p.tracks.find((t) => t.id === selectedTrack && t.kind === kind) || p.tracks.find((t) => t.kind === kind);
@@ -303,14 +303,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       const list: VideoAsset[] = [];
       for (const i of items) {
         const a = filed.find((x) => x.id === (i.home ? mediaAsset(i.home.classId, i.home.mediaId) : ""));
-        if (!a) throw Error(`“${i.name}” is a link, so it can’t go in a video.`);
+        if (!a) throw Error(`“${i.name}” is a link, so you can’t add it to a video.`);
         list.push(a.duration ? a : { ...a, duration: (await mediaInfo(await assetBlob(a.id))).duration });
       }
       if (!alive.current) return;
       addAssets(list);
       setAdding("");
     } catch (e) {
-      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
+      say(told(e, "We couldn’t add the file. Check your connection and try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -345,7 +345,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setAdding("");
       return true;
     } catch (e) {
-      say(to === "take" ? "We couldn’t add your voice-over just now. We’ve kept it in this browser." : told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
+      say(to === "take" ? "We couldn’t add your voice-over. We’ve kept it in this browser." : told(e, "We couldn’t add the file. Check your connection and try again. Your video is still here."));
       return false;
     } finally {
       setBusy("");
@@ -382,7 +382,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (!sel || locked) return;
     edit(cutStretch(p, sel.a, sel.b));
     engine.current?.seek(sel.a);
-    say(`Cut ${short(sel.a)} – ${short(sel.b)} from every track. ${keyLabel("Mod+Z")} puts it back.`);
+    say(`Cut ${short(sel.a)} – ${short(sel.b)} from every track. Press ${keyLabel("Mod+Z")} to undo the cut.`);
     setSel(null);
   };
   const keepPart = () => {
@@ -660,7 +660,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       chooseTrack(question.id);
       asked = true;
     } catch (e) {
-      say(told(e, "We couldn’t add the question just now. Try again. Your video is still here."));
+      say(told(e, "We couldn’t add the question. Try again. Your video is still here."));
     } finally {
       setBusy("");
       if (asked) typeWords(); // its words can be changed once nothing is busy
@@ -744,7 +744,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       }
       return true;
     } catch {
-      say("We couldn’t save this just now. Check your connection and try again. Your work is still here.");
+      say("We couldn’t save your video. Check your connection and try again. Your work is still here.");
       return false;
     } finally {
       setSaving(false);
@@ -754,7 +754,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   // The first Save asks what to call it, unless it has a name already.
   const pressSave = async () => {
     if (kept || projectRef.current.title.trim() !== blankProject().title) return save();
-    const title = (await askText("What should it be called?", "", { ok: "Save" }))?.trim().slice(0, 160);
+    const title = (await askText("Name of the video", "", { ok: "Save" }))?.trim().slice(0, 160);
     if (!title || !alive.current) return false;
     const project = { ...projectRef.current, title };
     projectRef.current = project;
@@ -768,7 +768,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (alive.current && dirtyRef.current) saveAgain.current?.();
   };
   const saveAsNew = async () => {
-    const title = (await askText("What should the new video be called?", nextVersion(p.title), { ok: "Save" }))?.trim().slice(0, 160);
+    const title = (await askText("Name of the new video", nextVersion(p.title), { ok: "Save" }))?.trim().slice(0, 160);
     if (!title) return;
     const id = newId(), project = { ...p, title };
     if (!(await save(true, { id, project }))) return;
@@ -788,8 +788,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const free = useUnloadWarning(dirty || !!making || recording || !!addingTake);
   const leave = async (go: () => void) => {
     if (making?.stage === "record") return;
-    if (recording && !(await ask("Leave while you’re recording? Your voice-over so far goes. You can’t undo this.", { ok: "Leave", danger: true }))) return;
-    if (addingTake && !(await ask("Leave while your voice-over is being added? We’ve kept it in this browser. Open this video here again to add it.", { ok: "Leave", danger: false }))) return;
+    if (recording && !(await ask("Leave while you’re recording? Your voice-over so far will be lost. You can’t undo this.", { ok: "Leave", danger: true }))) return;
+    if (addingTake && !(await ask("Leave while your voice-over is being added? It’s saved in this browser. Open this video here again to add it.", { ok: "Leave", danger: false }))) return;
     if (dirty) {
       const a = await askLeave("video");
       if (a === "stay" || (a === "save" && !(await save(false)))) return;
@@ -807,7 +807,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   // ---- Finishing
   const openFinish = () => {
     if (!ready || locked || !long) return;
-    if (making) return say("A video is still being made. You can finish again when it’s ready.");
+    if (making) return say("Your last video isn’t ready yet. You can make another when it is.");
     engine.current?.pause();
     setFinishing(true);
   };
@@ -852,7 +852,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       }
       if (made.mediaId && made.archiveId) onSaved?.({ mediaId: made.mediaId, archiveId: made.archiveId, title: project.title });
     } catch (e) {
-      const why = told(e, "We couldn’t finish the video just now. Try again. Your video is still here.");
+      const why = told(e, "We couldn’t finish the video. Try again. Your video is still here.");
       if (alive.current) say(why);
       else showToast(why);
     } finally {
@@ -1023,7 +1023,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         main={{ label: "Finish", icon: "export", tip: "Finish the video", disabled: !ready || locked || !long, onClick: openFinish }}
       />
       <input ref={sourceInput} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { void upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
-      {!recording && ready && <KeptTakes list={voices.list.filter((t) => t.id !== addingTake)} say={() => "It isn’t in the video yet. We’ve kept it in this browser."} again={locked ? undefined : (t) => void addVoice(t)} againLabel="Add it" drop={(t) => void voices.drop(t)} />}
+      {!recording && ready && <KeptTakes list={voices.list.filter((t) => t.id !== addingTake)} say={() => "Your voice-over isn’t in the video yet, but it’s saved in this browser."} again={locked ? undefined : (t) => void addVoice(t)} againLabel="Add it" drop={(t) => void voices.drop(t)} />}
       {!begun ? <VideoStart busy={busy} error={message} onUpload={() => sourceInput.current?.click()} onFiles={() => setAdding("files")} onVoice={() => void record()} /> : (
       <SidePaneLayout panels={panels} label="Settings" tabs={[["video", "Video"], ...(thing ? [["picked", thing] as ["picked", string]] : [])]} tab={paneTab} onTab={setPaneTab} pane={pane}>
       <main className="vx-centre">
@@ -1041,7 +1041,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         split={{ disabled: locked || !canSplit, onClick: split }}
         undo={{ disabled: locked || !past.current.length, onClick: undo }}
         redo={{ disabled: locked || !future.current.length, onClick: redo }}
-        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !stretch, tip: "Pick a clip or select a stretch first", onClick: zoomFit } }}
+        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !stretch, tip: "Select a clip or part of the timeline first", onClick: zoomFit } }}
       />
       <div className="sx-tl" ref={scroller} role="region" aria-label="Video timeline" onScroll={(e) => setScroll(e.currentTarget.scrollLeft)} onWheel={wheel}>
         <div className="sx-inner" style={{ width: width + HEAD_W }}>

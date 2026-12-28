@@ -93,7 +93,7 @@ export function validateResource(draft: HubResourceDraft): string[] {
   if (draft.resourceType !== 'lesson' && (!/^\d{1,3}$/.test(draft.number.trim()) || Number(draft.number) < 1)) errors.push('Use an activity number from 001 to 999.');
   if (!Number.isFinite(draft.minutes) || draft.minutes < 1 || draft.minutes > 240) errors.push('Set a time from 1 to 240 minutes.');
   if (!draft.sections.some(section => section.audience === 'learner' && (contentText(section.content).trim().length > 1 || hasAuthoredNode(section.content)))) errors.push('Add at least one learner task with content.');
-  if (draft.resourceType !== 'lesson' && !draft.sourceFile && !generatedAnswerLines(draft.sections).length && !draft.sections.some(section => section.audience === 'teacher' && section.kind === 'answer-key' && contentText(section.content).trim().length > 1)) errors.push('Add answers to the learner questions or write suggested responses in the answer key.');
+  if (draft.resourceType !== 'lesson' && !draft.sourceFile && !generatedAnswerLines(draft.sections).length && !draft.sections.some(section => section.audience === 'teacher' && section.kind === 'answer-key' && contentText(section.content).trim().length > 1)) errors.push('Add answers to the questions, or write suggested answers in the answer key.');
   if (draft.sections.some(section => !section.title.trim())) errors.push('Give every section a title.');
   for (const group of new Set(draft.sections.map(section => section.versionGroup).filter(Boolean))) {
     const versions = draft.sections.filter(section => section.versionGroup === group);
@@ -131,7 +131,7 @@ export async function saveResourceDraft(next: HubResourceDraft, expectedRevision
   return runTransaction(db, async tx => {
     const ref = draftRef(next.id), current = await tx.get(ref);
     if (!current.exists()) throw new Error('This draft has been deleted.');
-    if (current.data().revision !== expectedRevision) throw new Error('Someone else changed this draft. Open it again to see how it is now.');
+    if (current.data().revision !== expectedRevision) throw new Error('Someone else changed this draft. Open it again to see the latest version.');
     const saved = { ...next, state: 'draft' as const, revision: expectedRevision + 1, updatedAt: Date.now() };
     tx.set(ref, saved);
     return saved;
@@ -146,7 +146,7 @@ export async function publishResource(id: string, expectedRevision: number, uid:
     if (errors.length) throw new Error(errors.join(' '));
     const claimRef = draft.resourceType === 'lesson' ? null : numberRef(draft.collectionId, draft.number);
     const claim = claimRef ? await tx.get(claimRef) : null;
-    if (claim?.exists() && claim.data().resourceId !== draft.id) throw new Error('That activity number already belongs to another published resource. Choose an unused number.');
+    if (claim?.exists() && claim.data().resourceId !== draft.id) throw new Error('Another published resource already has that activity number. Choose a different one.');
     if (draft.publishedRevision != null) {
       const prior = await tx.get(publicRef(id));
       if (prior.exists() && ((draft.resourceType !== 'lesson' && prior.data().collectionId !== draft.collectionId) || (prior.data().resourceType ?? 'activity') !== (draft.resourceType ?? 'activity') || (draft.resourceType !== 'lesson' && String(prior.data().number).padStart(3, '0') !== draft.number.padStart(3, '0')))) throw new Error('A published activity’s type, collection and number can’t change. Make a new one instead.');
@@ -189,7 +189,7 @@ export async function saveCollectionDraft(next: HubCollectionDraft, expectedRevi
   if (JSON.stringify(next).length > 850_000) throw new Error('These images are too large for one collection edition. Upload smaller images.');
   return runTransaction(db, async tx => {
     const ref = collectionDraftRef(next.id), current = await tx.get(ref);
-    if ((current.exists() ? current.data().revision : 0) !== expectedRevision) throw new Error('Someone else changed this collection. Open it again to see how it is now.');
+    if ((current.exists() ? current.data().revision : 0) !== expectedRevision) throw new Error('Someone else changed this collection. Open it again to see the latest version.');
     const saved = { ...next, state: 'draft' as const, revision: expectedRevision + 1, updatedAt: Date.now() };
     tx.set(ref, saved); return saved;
   });
@@ -203,7 +203,7 @@ function checkCollectionPictures(draft: Pick<HubCollectionDraft, 'cover' | 'head
 /** What teachers see of a collection from now on: its name, promise, pictures, colours and whether it shows. The
  * draft may never have been saved (revision 0), when the look is published as it came with the app. */
 export async function publishCollection(draft: HubCollectionDraft, uid: string): Promise<HubCollectionDraft> {
-  if (!draft.title.trim() || !draft.promise.trim()) throw new Error('Add a name and a promise first.');
+  if (!draft.title.trim() || !draft.promise.trim()) throw new Error('Add a name and a summary first.');
   if (!/^#[0-9a-fA-F]{6}$/.test(draft.accent) || !/^#[0-9a-fA-F]{6}$/.test(draft.paperAccent)) throw new Error('Choose the two colours again.');
   checkCollectionPictures(draft);
   const after = await runTransaction(db, async tx => {

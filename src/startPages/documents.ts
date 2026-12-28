@@ -25,18 +25,18 @@ const scheme = () => [
   h(2, 'Week by week'),
   table(['Week', 'Topic', 'Language', 'Skills', 'Materials'], [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [String(n), '', '', '', n === 4 ? 'Review' : n === 8 ? 'Test and review' : ''])),
   h(2, 'How we’ll check progress'), checks(['A short test in week 4', 'A piece of writing in week 6', 'A talk with each learner in week 8']),
-  h(2, 'Changes on the way'), p('What took longer, what to leave out, what learners asked for.'),
+  h(2, 'Changes during the course'), p('What took longer, what to leave out, and learners’ requests.'),
 ];
 const week = () => [
   lab('Week starting'), lab('Classes'),
   h(2, 'This week'),
-  table(['Day', 'Lesson', 'What to get ready', 'Practice at home'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => [d, '', '', ''])),
+  table(['Day', 'Lesson', 'Things to prepare', 'Practice at home'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => [d, '', '', ''])),
   h(2, 'To do'), checks(['Copy worksheets', 'Give back marked work', 'Answer messages']),
   h(2, 'Learners to talk to'), p(),
   h(2, 'For next week'), p(),
 ];
 const cover = () => [
-  p('Thank you for taking this lesson. Everything you need is here.'),
+  p('Thank you for teaching this lesson. Everything you need is here.'),
   lab('Class'), lab('Level'), lab('Room and time'), lab('How many learners'),
   h(2, 'About the class'), p('What they enjoy, how they like to work, and anyone who needs extra help.'),
   h(2, 'What to do'),
@@ -46,7 +46,7 @@ const cover = () => [
   h(2, 'How did it go?'), p('Please leave me a line or two here after the lesson.'),
 ];
 const event = () => [
-  lab('What it is'), lab('Date and time'), lab('Place'), lab('Who it’s for'),
+  lab('Event'), lab('Date and time'), lab('Place'), lab('Which learners?'),
   h(2, 'Who does what'),
   table(['Job', 'Who', 'By when', 'Done'], [['Book the place', '', '', ''], ['Tell learners and families', '', '', ''], ['Get the materials ready', '', '', ''], ['Welcome people on the day', '', '', '']]),
   h(2, 'On the day'), table(['Time', 'What happens', 'Who leads'], [['', '', ''], ['', '', ''], ['', '', '']]),
@@ -54,17 +54,17 @@ const event = () => [
   h(2, 'Costs'), table(['Item', 'Cost'], [['', ''], ['Total', '']]),
 ];
 const comments = () => [
-  lab('Class'), lab('Term'), lab('Comments ready by'),
+  lab('Class'), lab('Term'), lab('Comments due'),
   h(2, 'Comments'),
-  table(['Learner', 'What’s going well', 'What to work on', 'Comment'], [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']]),
-  h(2, 'Phrases to start from'),
+  table(['Learner', 'What’s going well', 'What to improve', 'Comment'], [['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', ''], ['', '', '', '']]),
+  h(2, 'Useful phrases'),
   h(3, 'What’s going well'), list(['… takes part in every lesson and helps others.', '… has made clear progress in speaking this term.', '… writes with care and checks the work before handing it in.']),
-  h(3, 'What to work on'), list(['To go further, … could read a little in English every day.', 'It would help … to ask when something isn’t clear.', '… is ready to use longer sentences when speaking.']),
+  h(3, 'What to improve'), list(['To go further, … could read a little in English every day.', 'It would help … to ask when something isn’t clear.', '… is ready to use longer sentences when speaking.']),
   h(3, 'To finish'), list(['Well done on a good term.', 'I look forward to seeing …’s progress next term.']),
   h(2, 'Before you send them'), checks(['Every learner has a comment', 'Names are spelled correctly', 'A colleague has read them']),
 ];
 const progress = () => [
-  lab('Learner'), lab('Class'), lab('Started in'),
+  lab('Learner'), lab('Class'), lab('Start date'),
   h(2, 'What they want to do'), p('In the learner’s own words.'),
   h(2, 'Where they are now'),
   table(['Skill', 'Can do', 'Next step'], ['Speaking', 'Listening', 'Reading', 'Writing'].map((s) => [s, '', ''])),
@@ -96,11 +96,11 @@ export const DOC_TEMPLATES: DocTemplate[] = [
   { app: 'collab', id: 'plan', group: 'Planning', name: 'Lesson plan', about: 'Aims, stages and timings', content: roomy(block('plan')) },
   { app: 'collab', id: 'scheme', group: 'Planning', name: 'Scheme of work', about: 'Eight weeks on one page', content: roomy(scheme) },
   { app: 'collab', id: 'meeting', group: 'Working together', name: 'Meeting notes', about: 'Agenda, decisions and actions', content: roomy(block('meeting')) },
-  { app: 'collab', id: 'comments', group: 'Learners and families', name: 'Report comments', about: 'With phrases to start from', content: roomy(comments) },
+  { app: 'collab', id: 'comments', group: 'Learners and families', name: 'Report comments', about: 'With useful phrases', content: roomy(comments) },
   { app: 'collab', id: 'letter', group: 'Learners and families', name: 'Letter home', about: 'With a slip to sign and send back', content: roomy(letter) },
   { app: 'collab', id: 'group', group: 'Learners and families', name: 'Group writing', about: 'Learners plan and write together', content: roomy(group) },
   { app: 'collab', id: 'week', group: 'Planning', name: 'Week plan', about: 'Five days and a to-do list', content: roomy(week) },
-  { app: 'collab', id: 'cover', group: 'Planning', name: 'Cover lesson', about: 'Notes for whoever takes your class', content: roomy(cover) },
+  { app: 'collab', id: 'cover', group: 'Planning', name: 'Cover lesson', about: 'Notes for a cover teacher', content: roomy(cover) },
   { app: 'collab', id: 'observation', group: 'Working together', name: 'Observation notes', about: 'Timed notes and next steps', content: roomy(block('observation')) },
   { app: 'collab', id: 'progress', group: 'Learners and families', name: 'Progress notes', about: 'One learner, over time', content: roomy(progress) },
   { app: 'collab', id: 'event', group: 'Working together', name: 'Event or trip', about: 'Jobs, times, costs and checks', content: roomy(event) },

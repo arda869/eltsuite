@@ -1,3 +1,4 @@
+import { fileLinkRows } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
@@ -223,7 +224,7 @@ export function MediaArchive() {
     if (on) keys.forEach((k) => justMade('star' + k));
     setStarred((s) => (on ? [...new Set([...s, ...keys])] : s.filter((k) => !keys.includes(k))));
     for (const k of keys) { const e = pool.find((x) => x.key === k), a = e && appStar(e); if (a && on !== !!appStars[a]) void setStar(uid, a, on); }
-    void fsUpdate(fsDoc(db, 'users', uid), { starredFiles: on ? arrayUnion(...keys) : arrayRemove(...keys) }).catch(() => tell('We couldn’t save your star just now. Check your connection and try again.'));
+    void fsUpdate(fsDoc(db, 'users', uid), { starredFiles: on ? arrayUnion(...keys) : arrayRemove(...keys) }).catch(() => tell('We couldn’t save your star. Check your connection and try again.'));
   };
   const setFolder = (f: string, replace = false) => goTo({ section: 'media', folder: f, recent: false, starred: false }, replace);
   // From anywhere in My Files, such as its start page or the folders at the side.
@@ -587,7 +588,7 @@ export function MediaArchive() {
   const showPdf = (d: SharedDoc) => pdfJob(d.title, async (at) => (await import('../lib/folderExport')).documentPdf(d, pageOf(at)), (made) => (here.current && setPdf(made), here.current));
   const downloadAll = (list: Entry[], folders: string[] = []) => {
     const every = [...new Map([...list, ...entries.filter((e) => folders.some((f) => inTree(e.folder, f)))].filter(canDownload).map((e) => [e.key, e])).values()];
-    if (!every.length) return void tell('There’s nothing here to download. Open a hand-in or a video being made to download it.');
+    if (!every.length) return void tell('There’s nothing to download here. Open the hand-in or unfinished video first.');
     const alone = every.length === 1 && !folders.length ? every[0] : null;
     if (alone && (alone.cls || alone.doc?.kind === 'lesson')) return downloadOffline(alone);
     if (alone?.doc?.kind === 'file') return downloadDoc(alone.doc);
@@ -604,7 +605,7 @@ export function MediaArchive() {
       for (let i = 0; i < others.length; i++) {
         const e = others[i];
         say(i);
-        const cant = () => new CantDownload(`“${e.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
+        const cant = () => new CantDownload(`We couldn’t read “${e.name}”, so we didn’t download anything. Try again, or leave out that file.`);
         const out = await (e.doc ? sharedDocFiles(e.doc) : classLessonFiles(e.cls!)).catch(() => { throw cant(); });
         if (!out.length) throw cant();
         made.push(...out.map((f) => ({ folder: e.folder, name: f.name, data: f.data })));
@@ -627,7 +628,7 @@ export function MediaArchive() {
     if (top.some((f) => inTree(to, f))) return void tell('A folder can’t go inside itself. Choose another place.'), false;
     const dirs = top.map((from) => ({ from, to: to ? `${to}/${leafOf(from)}` : leafOf(from) })).filter((f) => f.from !== f.to);
     const taken = dirs.find((f) => allFolders.some((x) => x.toLocaleLowerCase() === f.to.toLocaleLowerCase()));
-    if (taken) return void tell(`${to ? `“${leafOf(to)}”` : 'My Files'} already has a folder called “${leafOf(taken.to)}”. Rename one of them first.`), false;
+    if (taken) return void tell(`${to ? `“${leafOf(to)}”` : 'My Files'} already has a folder called “${leafOf(taken.to)}”. Rename one of the folders first.`), false;
     const files = entries.filter((e) => ids.includes(e.key) && !fixed(e) && e.folder !== to && !top.some((f) => inTree(e.folder, f)));
     if (!files.length && !dirs.length) return true;
     const folders = allFolders, contents = dirs.map((d) => insideOf(d.from)), was = folder;
@@ -772,6 +773,7 @@ export function MediaArchive() {
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
+        ...fileLinkRows(en.doc),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
@@ -795,9 +797,9 @@ export function MediaArchive() {
   const renameF = async (f: string) => {
     if (!inClasses(f)) return setSel(new Set(['f:' + f])), setRenaming('f:' + f);
     const parts = f.split('/'), cls = classOfFolder(f);
-    if (parts.length < 2 || !cls) return void (await ask('The Classes folder keeps your lessons in step with your classes, so you can’t rename it here. Rename a class or a topic in the class, and its folder follows.', { ok: 'Got it', cancel: '' }));
+    if (parts.length < 2 || !cls) return void (await ask('The Classes folder follows your classes, so you can’t rename it here. Rename the class or topic instead.', { ok: 'Got it', cancel: '' }));
     const what = parts.length === 2 ? `the class “${parts[1]}”` : `the topic “${parts[parts.length - 1]}” in ${parts[1]}`;
-    if (await ask(`This folder follows ${what}. To rename it, rename it in the class: the folder changes with it.`, { ok: 'Open the class', cancel: 'Cancel' })) open(`/class/${cls.classId}`);
+    if (await ask(`This folder matches ${what}. To rename it, change the name in the class.`, { ok: 'Open the class', cancel: 'Cancel' })) open(`/class/${cls.classId}`);
   };
   const folderMenu = (f: string): MenuItem[] => sel.size > 1 && sel.has('f:' + f) ? manyMenu() : inClasses(f) ? [{ label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) }, ...(classOfFolder(f) ? [{ label: 'Open the class', icon: 'classes', onClick: () => open(`/class/${classOfFolder(f)!.classId}`) } as MenuItem] : [])] : [
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
@@ -862,7 +864,7 @@ export function MediaArchive() {
       if (last && here.current) open(`/doc/${id}`);
     } catch {
       if (id) void removeSharedDoc(id).catch(() => {});
-      void tell(`We couldn’t make “${f.name}” into a Collab document just now. Check your connection, then add it again.`);
+      void tell(`We couldn’t make “${f.name}” into a Collab document. Check your connection, then add it again.`);
     } finally {
       setPdfBusy('');
     }
@@ -1171,7 +1173,7 @@ export function MediaArchive() {
       {one && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, oneFolder ? folderMenu(oneFolder) : oneEntry ? entryMenu(oneEntry) : [])} />}
     </SelectionBar>
   );
-  const notLoaded = docsFailed && <div className="ma-full" role="alert"><b>We couldn’t load all your files just now.</b> Your files are safe. Check your connection and try again. <button type="button" className="btn small-btn" onClick={retryDocs}>Try again</button></div>;
+  const notLoaded = docsFailed && <div className="ma-full" role="alert"><b>We couldn’t load all your files.</b> Your files are safe. Check your connection and try again. <button type="button" className="btn small-btn" onClick={retryDocs}>Try again</button></div>;
   const showEverything = () => (setKinds([]), setPerson(''), setChanged(''), setClsF(''), setTag(null), setQ(''));
 
   return (
@@ -1236,7 +1238,7 @@ export function MediaArchive() {
               head={<h1 className="sr-only">My Files</h1>}
               make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
               tools={<>
-                {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
+                {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some{quota.org ? ` or ${quota.org} gives you more space` : ' or ask us for more space'}.</div>}
                 {notLoaded}
                 <div className="ma-toolline"><div className="ma-toolwrap">
                   {selectionBar}
@@ -1251,11 +1253,11 @@ export function MediaArchive() {
               ready={libraryReady}
               empty={filtering
                 ? <div className="ma-empty fh-empty"><strong>Nothing matches</strong><span className="hint">Try another type, person, time or class.</span><button type="button" className="btn" onClick={showEverything}>Show everything</button></div>
-                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">Files you make, add or teach appear here. {phone ? 'Make or add one with + New.' : 'Make one with + New, or drop files here to add them.'}</span></div>}
+                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">No files yet. {phone ? 'Make or add one with + New.' : 'Make one with + New, or drop files here to add them.'}</span></div>}
             />
           </main>
         )}
-        {section === 'library' && uid && <main className="ma-main">{openLibrary ? <Suspense fallback={<Loader label="Opening the library" />}><FolderPane key={openLibrary.id} f={openLibrary} uid={uid} me={{ uid, name: user?.displayName || 'Teacher' }} /></Suspense> : <div className="ma-empty"><strong>Nothing in {libName(myOrg)} yet</strong><span className="hint">Your organisation’s admins add its folders. They’ll appear here.</span></div>}</main>}
+        {section === 'library' && uid && <main className="ma-main">{openLibrary ? <Suspense fallback={<Loader label="Opening the library" />}><FolderPane key={openLibrary.id} f={openLibrary} uid={uid} me={{ uid, name: user?.displayName || 'Teacher' }} /></Suspense> : <div className="ma-empty"><strong>Nothing in {libName(myOrg)} yet</strong><span className="hint">Your organisation’s admins haven’t added any folders yet.</span></div>}</main>}
         {section === 'bin' && uid && <main className="ma-main"><FileBin uid={uid} docs={allDocs || []} items={allItems || []} /></main>}
         {section === 'docs' && uid && (
           <main className="ma-main">
@@ -1295,11 +1297,11 @@ export function MediaArchive() {
               {addNew}
               {/* Classes hold what the classes have; new things are made in My Files. */}
             </div>
-            {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
+            {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some{quota.org ? ` or ${quota.org} gives you more space` : ' or ask us for more space'}.</div>}
             {notLoaded}
             {/* The selection bar sits over the tools, so nothing below moves when files are picked. */}
             <div className="ma-toolline"><div className="ma-toolwrap">
-            {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose a personal folder to paste.':''}</span><button type="button" className="btn small-btn" disabled={inClasses(folder)} onClick={()=>void pasteCut()}>Paste items here</button><button type="button" className="btn small-btn" onClick={()=>setCut([])}>Cancel cut</button></div>}
+            {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose one of your own folders.':''}</span><button type="button" className="btn small-btn" disabled={inClasses(folder)} onClick={()=>void pasteCut()}>Paste items here</button><button type="button" className="btn small-btn" onClick={()=>setCut([])}>Cancel cut</button></div>}
             {selectionBar}
               {toolsRow(false)}
             </div>
@@ -1315,7 +1317,7 @@ export function MediaArchive() {
                 <div className="ma-empty">
                   <UiIcon name="archive" size={28} />
                   <strong>{starredView && !filtering ? 'Nothing starred yet' : entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'No files yet'}</strong>
-                  <span className="hint">{starredView && !filtering ? phone ? 'Press ••• beside a file and choose Star. Starred files appear here, wherever they are.' : 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? phone ? 'Make or add something with + New.' : 'Make something with + New, or drop files here to add them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
+                  <span className="hint">{starredView && !filtering ? phone ? 'Press ••• beside a file and choose Star. Starred files appear here, wherever they are.' : 'Right-click a file and choose Star to find it here quickly.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? phone ? 'Make or add something with + New.' : 'Make something with + New, or drop files here to add them.' : 'Pictures, recordings and videos from your tasks are here. You can also save tasks here to use again in other lessons.'}</span>
                   {filtering && <button type="button" className="btn" onClick={showEverything}>Show everything</button>}
                 </div>
               ) : view === 'list' ? (<div className="ma-swipes">
@@ -1395,7 +1397,7 @@ export function MediaArchive() {
         {pane && oneEntry && (oneEntry.hand || oneEntry.project) && (
           <FileFacts key={oneEntry.key} icon={<FileIcon kind={oneEntry.kind} size={40} />} title={oneEntry.name} kind={kindOf(oneEntry)} changed={oneEntry.at}
             where={oneEntry.hand ? `Classes › ${oneEntry.hand.className} › Handed in` : 'Media Editor'} onOpen={() => openE(oneEntry)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)}
-            note={oneEntry.hand ? `${oneEntry.hand.learner} handed it in.` : 'You’re still making this video. Open it to carry on or finish it.'} />
+            note={oneEntry.hand ? `${oneEntry.hand.learner} handed it in.` : 'You haven’t finished this video. Open it to carry on.'} />
         )}
         {pane && oneFolder && (
           <FolderDetail
@@ -1448,19 +1450,19 @@ export function MediaArchive() {
       </>}
     >
       {words.length > 1 && <p className="hint">{words.length - 1 === 1 ? 'There’s one more Word file after this one.' : `There are ${words.length - 1} more Word files after this one.`}</p>}
-      <p>You can write in it together with colleagues and learners, right here. Or keep the Word file as it is, to download and open in Word.</p>
+      <p>You can write in a Collab document with colleagues and learners, right here. If you keep the Word file, you can download it and open it in Word.</p>
               {word.lost === null ? (
                 <p className="hint">Reading the file…</p>
               ) : word.locked ? (
                 <WordPassword busy={word.locked === 'busy'} wrong={word.locked === 'wrong'} onOpen={(p) => void unlockWord(word.f, p)} />
               ) : word.failed ? (
-                <p className="ma-word-warn">We couldn’t read this Word file, so it can only be kept as it is.</p>
+                <p className="ma-word-warn">We couldn’t read this Word file, so you can only keep it as it is.</p>
               ) : (
                 <div className="ma-word-warn">
-                  <strong>Some things may not come across.</strong> Text and its look, lists, tables, pictures, links, headers and footers, notes, comments and tracked changes do. Check the new document against the Word file.
+                  <strong>Some things may be missing.</strong> The new document has the text and formatting, lists, tables, pictures, links, headers and footers, notes, comments and tracked changes. Check the document against the Word file.
                   {word.lost.length > 0 && (
                     <>
-                      <span className="ma-word-l">In this file, these won’t:</span>
+                      <span className="ma-word-l">These parts of the file won’t be in the document:</span>
                       <ul>
                         {word.lost.map((l) => (
                           <li key={l}>{l}</li>
@@ -1490,7 +1492,7 @@ export function MediaArchive() {
               </button>
       </>}
     >
-      <p>The colleagues you share it with edit the lesson in {sharingLesson.className} itself. Every change they make shows straight away in the class, for you and your learners.</p>
+      <p>The colleagues you share it with edit the lesson in {sharingLesson.className} itself. You and your learners see their changes straight away.</p>
     </Window>
       )}
       {sharingLesson && lessonWarned && dir && (
@@ -1613,7 +1615,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
         <div className="field">
           <span>Credits</span>
           <ul className="ma-credits">{item.credits.map((c) => <li key={c}>{c}</li>)}</ul>
-          <button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(item.credits!.join('\n')).then(() => setDl('Credits copied.'), () => setDl('We couldn’t copy the credits. Select them and copy them instead.'))}>Copy the credits</button>
+          <button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(item.credits!.join('\n')).then(() => setDl('Credits copied.'), () => setDl('We couldn’t copy the credits. Select and copy them yourself.'))}>Copy the credits</button>
         </div>
       )}
       <span className="ma-detail-acts">
@@ -1622,7 +1624,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           className="btn small-btn"
           onClick={async () => {
             setDl('Getting the file…');
-            await downloadItem(item).catch(() => setDl('We couldn’t download it. Try again.'));
+            await downloadItem(item).catch(() => setDl('We couldn’t download the file. Try again.'));
             setDl('');
           }}
         >
@@ -1647,7 +1649,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
       {item.kind !== 'image' && item.home && (
         <div className="field">
           <span>Karaoke script</span>
-          <span className="hint">{item.script?.length ? `${item.script.length} lines${item.script.some((l) => l.t !== null) ? ', timed' : ', not timed yet'}. Changes reach every lesson that uses it.` : 'No script yet.'}</span>
+          <span className="hint">{item.script?.length ? `${item.script.length} lines${item.script.some((l) => l.t !== null) ? ', timed' : ', not timed yet'}. If you change the script here, it changes in every lesson that uses it.` : 'No script yet.'}</span>
           <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={(e) => item.home && onOpen(recordingEditorUrl(item.home.classId, item.home.mediaId, item.id), e)}>
             <UiIcon name="script" size={14} /> {item.script?.length ? 'Edit the script and timing' : 'Add a script'}
           </button>
@@ -1700,9 +1702,9 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
       {uses && (
         <div className="ma-uses">
           {uses === 'loading' ? (
-            <span className="hint">Looking through your lessons…</span>
+            <span className="hint">Checking your lessons…</span>
           ) : uses.length === 0 ? (
-            <span className="hint">No lesson uses it right now.</span>
+            <span className="hint">Not used in any lesson.</span>
           ) : (
             [...new Map(uses.map((u) => [u.classId + u.itemId, u])).values()].map((u) => (
               <Link key={u.classId + u.itemId} to={`/class/${u.classId}/lesson/${u.itemId}`} className="ma-use">
@@ -1720,7 +1722,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
       )}
       {confirm ? (
         <span className="ma-confirm">
-          <span className="hint">Delete it from My Files? Lessons that use it keep it.</span>
+          <span className="hint">Delete the file from My Files? Lessons that already use it will keep it.</span>
           <button type="button" className="btn small-btn" onClick={() => setConfirm(false)}>
             Keep
           </button>
@@ -1765,9 +1767,9 @@ function ToOrgDialog({ d, folders, me, onClose }: { d: SharedDoc; folders: Drive
         <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={!to || !!busy} onClick={() => void go()}>Copy</button>
       </>}>
-        <span className="hint">A copy of “{d.title}” goes into the folder. Teachers who can see the folder can use it, and your own file stays as it is.</span>
+        <span className="hint">Teachers who can open the folder can use the copy of “{d.title}”. Your own file stays as it is.</span>
         <DestinationPicker label="Organisation folders" items={[...folders].sort((a,b) => {const ai = recent.indexOf(a.id),bi = recent.indexOf(b.id);return (ai < 0 ? 100 : ai) - (bi < 0 ? 100 : bi) || a.name.localeCompare(b.name);}).map(folder => ({id:folder.id,label:folder.name,detail:recent.includes(folder.id) ? 'Recently used' : 'Organisation library'}))} selected={to} onSelect={setTo} breadcrumbs="Organisation library"/>
-        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Visible to everyone with access to this organisation’s library, subject to the folder’s existing permissions.' : 'Visible to the people and groups already granted access to this folder.'} Your original stays in My Files.</div>}
+        {to && <div className="destination-summary"><strong>{folders.find(folder => folder.id === to)?.name}</strong><br/>{folders.find(folder => folder.id === to)?.access.all !== 'none' ? 'Everyone who can open this folder in the organisation’s library can see the copy.' : 'Only the people and groups with access to this folder can see the copy.'} Your original stays in My Files.</div>}
         {error && <p className="error" role="alert">{error}</p>}
     </Window>
   );

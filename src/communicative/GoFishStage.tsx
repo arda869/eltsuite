@@ -258,7 +258,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   </div>;
   else if (mover) doing = <div className="gf-build">
     <p className="gf-line">{step === 'answer' ? <><b>{nameOf(mover)}</b> is answering.</> : step === 'please' ? <><b>{nameOf(mover)}</b> asks for it politely.</> : step === 'give' ? <><b>{nameOf(mover)}</b> is choosing a card to give back.</> : <><b>{nameOf(mover)}</b> is choosing what to ask for.</>}</p>
-    {!me && !teacher && <p className="gf-tell">You get cards at the next deal.</p>}
+    {!me && !teacher && <p className="gf-tell">You’ll get cards in the next deal.</p>}
     {slow && me && !mover.computer && <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
   </div>;
 
@@ -295,7 +295,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
       </>}
       {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
       {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" data-next="" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
-      {!mine && mover && !me && !teacher && <p className="gft-tell">You get cards at the next deal.</p>}
+      {!mine && mover && !me && !teacher && <p className="gft-tell">You’ll get cards in the next deal.</p>}
       {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
     </>;
     const said = step === 'won' ? null : saidBy && !(building && pickedItem) && !(give && pickedItem) ? { by: saidBy.id === me?.id ? '' : saidBy.id, key: `${key}:said`, node: <>
@@ -381,11 +381,11 @@ export function FishHands({ c, s, colours, busy, send, classId }: { c: ActivityC
         <dl>{[...sets].sort((a, b) => b[1].length - a[1].length).map(([name, cards]) => <div key={name} className={cards.length === best && best > 2 ? 'near' : ''}><dt>{name}<span>{cards.length} of 4</span></dt><dd>{cards.map(i => <span key={i.id}>{fishArt(i) && <FishPicture item={i} classId={classId} />}{i.title}</span>)}</dd></div>)}</dl>
         {!x.computer && (now || x.who.length === 1) && <div className="gf-pane-acts">
           {now && <button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, x)}</button>}
-          {x.who.length === 1 && f.seats.filter(y => !y.computer).length > 1 && <button type="button" className="btn small-btn" disabled={busy} title="Everyone else gets new cards" onClick={() => send({ type: 'fishOut', id: x.who[0], out: true })}>Take out</button>}
+          {x.who.length === 1 && f.seats.filter(y => !y.computer).length > 1 && <button type="button" className="btn small-btn" disabled={busy} title="Everyone else gets new cards" onClick={() => send({ type: 'fishOut', id: x.who[0], out: true })}>Remove</button>}
         </div>}
       </li>;
     })}</ul>
     {away.length > 0 && <div className="gf-pane-away">{away.map(p => <div key={p.id}><span>{p.name} is out of the game</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => send({ type: 'fishOut', id: p.id, out: false })}>Bring back</button></div>)}</div>}
-    <p className="hint">Taking somebody out or bringing them back deals new cards to everyone.</p>
+    <p className="hint">If you remove someone or add them again, everyone gets new cards.</p>
   </section>;
 }

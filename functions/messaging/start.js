@@ -75,7 +75,7 @@ export async function startChatFor(db, auth, data, now = Date.now()) {
   if (!people.length || people.length > MOST || people.some((p) => !isKey(p.key))) refuse('invalid-argument', 'Choose who to write to.');
   const [profile, account] = await db.getAll(db.doc(`users/${uid}`), db.doc(`accounts/${uid}`));
   if (profile.get('role') !== 'teacher') refuse('permission-denied', 'Only teachers can start this chat.');
-  if (account.get('suspended') === true && !(await superAdmin(db, auth.token))) refuse('permission-denied', 'This account is paused, so it can’t start a chat.');
+  if (account.get('suspended') === true && !(await superAdmin(db, auth.token))) refuse('permission-denied', 'Your account is paused, so you can’t start a chat.');
   const others = [...new Map(people.filter((p) => p.key !== uid).map((p) => [p.key, p])).values()];
   if (!others.length) refuse('invalid-argument', 'Choose who to write to.');
   const chats = db.collection('chats');

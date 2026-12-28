@@ -64,7 +64,7 @@ export async function startRecording({ db, api, uid, classId, id, now = Date.now
   const item = live?.itemId ? await read(db, `classes/${classId}/items/${live.itemId}`) : null;
   // Only while teaching, and only an online lesson: the only kind with video.
   if (!live?.teaching || now - beat > LIVE_MS || !item) throw new RecordingError('failed-precondition', 'Start teaching the lesson first. Then you can record it.');
-  if ((item.type ?? 'lesson') !== 'lesson' || (item.mode ?? 'online') !== 'online') throw new RecordingError('failed-precondition', 'Only an online lesson can be recorded.');
+  if ((item.type ?? 'lesson') !== 'lesson' || (item.mode ?? 'online') !== 'online') throw new RecordingError('failed-precondition', 'You can only record an online lesson.');
   const room = cls.video?.room; // the class's main room, never a group room
   // On our own tool (functions/calls/classCall.js) nothing can be recorded: the class goes to its Daily room first.
   if (cls.video?.own) throw new RecordingError('failed-precondition', 'The class is moving to the room that can be recorded. Try again in a moment.');
@@ -96,7 +96,7 @@ export async function startRecording({ db, api, uid, classId, id, now = Date.now
     await api(`/rooms/${room}`, { properties: { enable_recording: null } }).catch(() => {});
     await doc.set({ status: 'failed', endedAt: now }, { merge: true });
     await marker.set({ on: false, id, at: now });
-    throw new RecordingError('unavailable', 'We couldn’t start the recording. Nothing was recorded. Try again in a moment.');
+    throw new RecordingError('unavailable', 'We couldn’t start the recording. Try again in a moment.');
   }
   return { id, at: now };
 }
@@ -154,7 +154,7 @@ export async function removeRecording({ db, api, id }) {
   if (!rec.dailyId) rec = (await settleRecording({ db, api, id })) ?? rec;
   if (rec.dailyId) {
     const r = await api(`/recordings/${rec.dailyId}`, undefined, 'DELETE');
-    if (!r.ok && r.status !== 404) throw new RecordingError('unavailable', 'We couldn’t delete the recording just now. Try again in a moment. It’s still here.');
+    if (!r.ok && r.status !== 404) throw new RecordingError('unavailable', 'We couldn’t delete the recording. Try again in a moment.');
   }
   await ref.delete();
   return true;
@@ -179,18 +179,18 @@ export async function recordingAction({ db, api, uid, data }) {
   }
   if (!safe(id)) throw new RecordingError('invalid-argument', 'Choose a recording.');
   const rec = (await recordingRef(db, id).get()).data();
-  if (!rec || rec.classId !== classId) throw new RecordingError('not-found', 'This recording isn’t here any more.');
+  if (!rec || rec.classId !== classId) throw new RecordingError('not-found', 'We couldn’t find this recording. It may have been deleted.');
   if (action === 'link') {
     const [cls, member] = await Promise.all([read(db, `classes/${classId}`), db.doc(`classes/${classId}/members/${uid}`).get()]);
     if (!teachesClass(cls, uid) && !(member.exists && rec.shared === true)) throw new RecordingError('permission-denied', 'This recording isn’t shared with you.');
     if (rec.status !== 'ready' || !rec.dailyId || rec.expiresAt <= Date.now()) throw new RecordingError('failed-precondition', 'This recording isn’t ready to watch.');
-    if (!api) throw new RecordingError('failed-precondition', 'Recordings can’t be opened just now. Try again later.');
+    if (!api) throw new RecordingError('failed-precondition', 'We can’t open recordings right now. Try again later.');
     const r = await api(`/recordings/${rec.dailyId}/access-link?valid_for_secs=${LINK_SECONDS}`);
     if (!r.ok || !r.j.download_link) throw new RecordingError('unavailable', 'We couldn’t open the recording. Try again in a moment.');
     return { url: r.j.download_link };
   }
   await classFor(db, uid, classId);
-  if (!api) throw new RecordingError('failed-precondition', 'Recordings can’t be changed just now. Try again later.');
+  if (!api) throw new RecordingError('failed-precondition', 'We can’t change recordings right now. Try again later.');
   if (action === 'stop') {
     const done = await endRecording({ db, api, id });
     return { status: done?.status ?? 'processing' };
