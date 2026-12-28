@@ -23,13 +23,15 @@ import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { PhoneMain, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { updateItem } from '../lib/classes';
+import { updateItem, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
+import { useOpenLearning } from '../lib/learning';
+import { learningPath } from '../lib/learningTab';
 import { SessionPop, sessionGo } from './timetable/SessionPop';
 import { CallPerson } from './timetable/CallPerson';
 import { CallHistoryPage } from './timetable/CallHistory';
@@ -65,6 +67,7 @@ const store = {
     }
   },
 };
+const HOUR_MS = 3600e3;
 const NARROW = '(max-width: 700px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)'; // a phone on its side too
 const narrowNow = () => window.matchMedia(NARROW).matches;
 function useNarrow() {
@@ -99,6 +102,7 @@ function Week() {
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
   const sessions = useTeacherSessions(uid, active.map((c) => c.id));
   const { items, live } = useClassDetails(active.map((c) => c.id));
+  const learning = useOpenLearning(uid); // classes where this teacher is a learner: only shown, never changed here
   const calls = useCalls();
   const dirx = calls.dir;
   const colleagues = dirx?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -212,12 +216,19 @@ function Week() {
     const waits = ownRoom(o) && isNow(o, 60) ? (inVideo[o.s.classId!] ?? []).length : 0;
     return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), deep: (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   });
+  // Their lessons as a learner, marked “Learning”. A click opens the class as its learner.
+  const learningIn = (a: number, b: number): GridEv[] => learning.filter((c) => !hidden.includes(c.id)).flatMap((c) => {
+    const its = c.items as unknown as Item[], lone = loneLessons(c.sessions, its, c.id, a, b)
+      .map((i): Occurrence => ({ s: { id: 'i:' + i.id, owner: '', ownerName: '', kind: 'class', title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: false }, start: i.schedule!.at, end: i.schedule!.at + HOUR_MS, week: 0 }));
+    return [...occurrences(c.sessions, a, b), ...lone].map((o) => ({ o, title: lessonOf(o, its)?.title ?? c.name, color: theme(c.themeColor).accent, sub: ['Learning', c.name].join(' · '), where: 'Learning', online: false, edit: false, key: `learn:${c.id}:${o.s.id}:${o.week}` }));
+  });
+  evs.push(...learningIn(from, to));
   const pickedKey = picked?.ev.key ?? null;
   // Dots in the small month: which days have something on.
   const busyDays = useMemo(() => {
     const a = addMonths(monthStart(anchor), -2);
-    return new Set(occurrences(sessions, a, addMonths(a, 5)).map((o) => startOfDay(o.start)));
-  }, [sessions, anchor]);
+    return new Set([...occurrences(sessions, a, addMonths(a, 5)), ...learning.flatMap((c) => occurrences(c.sessions, a, addMonths(a, 5)))].map((o) => startOfDay(o.start)));
+  }, [sessions, learning, anchor]);
 
   const closeAll = () => (setPending(null), setPicked(null), setMore(null), setPhoning(null));
   const go = (d: number) => (closeAll(), setDir(d), setAnchor((a) => step(view, a, d)));
@@ -381,9 +392,11 @@ function Week() {
   const savedAt = useRef(0);
   const doubled = () => Date.now() - savedAt.current < 500;
   const onCreate = (start: number, end: number, at: Anchor) => void (doubled() || (setPicked(null), setMore(null), setPending({ start, end, at })));
-  const onPick = (ev: GridEv, at: Anchor) => void (doubled() || (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at })));
+  const asLearner = (ev: GridEv) => (ev.key.startsWith('learn:') ? learningPath(ev.o.s.classId!) : '');
+  const onPick = (ev: GridEv, at: Anchor) => void (asLearner(ev) ? navigate(asLearner(ev)) : doubled() || (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at })));
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
+    if (asLearner(ev)) return [{ label: 'Open the class', icon: 'fullscreen', onClick: () => navigate(asLearner(ev)) }];
     const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o));
     return [
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
@@ -457,6 +470,13 @@ function Week() {
                 <span>{c.name}</span>
               </label>
             ))}
+            {learning.map((c) => (
+              <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
+                <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
+                <i aria-hidden="true" />
+                <span>{c.name} <small>Learning</small></span>
+              </label>
+            ))}
             <label className="ttb-cal" style={{ ['--ev' as string]: 'var(--ink)' } as CSSProperties}>
               <input type="checkbox" checked={!hidden.includes('meetings')} onChange={() => toggleHidden('meetings')} />
               <i aria-hidden="true" />
@@ -503,7 +523,7 @@ function Week() {
             </span>
           </header>
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (

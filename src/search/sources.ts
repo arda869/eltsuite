@@ -25,6 +25,8 @@ import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
 import { useThreads } from '../lib/discussion';
+import { useLearning } from '../lib/learning';
+import { learningPath } from '../lib/learningTab';
 
 // Everything search looks through, for the person signed in. Names come from what the app already
 // loads. The words inside messages and documents are kept in the browser (kv.ts) and topped up with
@@ -121,6 +123,8 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const [msgEntries, setMsgEntries] = useState<Entry[]>([]);
   const [textOf, setTextOf] = useState<Record<string, string>>({});
   const [classEntries, setClassEntries] = useState<Entry[]>([]);
+  const learning = useLearning(active && teacher ? uid : undefined);
+  const learningEntries = useMemo(() => (learning ?? []).map((c): Entry => ({ key: 'learning:' + c.id, group: 'Classes', title: c.name, sub: 'Learning', text: '', keys: `learner ${c.teacherName}`, to: learningPath(c.id), icon: 'classes' })), [learning]);
   // A lesson switched online or face-to-face while search is open (or in another tab) shows its new
   // icon at once, without fetching every class again.
   const [switched, setSwitched] = useState<Record<string, LessonMode>>({});
@@ -289,6 +293,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         seen.add(a.id);
         out.push({ key: 'hub:' + a.id, group: 'Resource Hub', title: a.title, sub: [a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · '), text: [a.summary, a.focus, a.tags.join(' '), a.worksheet.join(' ')].join('\n'), to: `/resource-hub?activity=${encodeURIComponent(a.id)}`, at: a.publishedAt, icon: 'resourcehub' });
       }
+      if (has('classes')) out.push(...learningEntries);
       out.push(...(has('classes') ? classEntries : []).map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], file: { kind: 'lesson' as const, sub: switched[e.key] }, keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...(has('files', 'media') ? videoEntries : []));
     } else {
       out.push(...classEntries);
@@ -300,7 +305,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);
-  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
+  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, learningEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
 
   const status = busy.length ? `Still looking through your ${busy.join(', ')}…` : '';
   return { entries, status };
