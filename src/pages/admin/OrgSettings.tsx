@@ -15,6 +15,7 @@ import {
   CEFR,
   EMAIL_CHOICES,
   NAME_CHOICES,
+  ORG_PLANS,
   PLANS,
   appDefault,
   appNames,
@@ -480,7 +481,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
         <input className="hq-in" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== org.name && void saveOrg(org.id, { name: name.trim() }).then(() => d.note('Renamed the organisation', name.trim()))} aria-label="Name of the organisation" maxLength={80} />
       </Setting>
       <Setting title="Plan">
-        <Select value={org.plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveOrg(org.id, { plan: v as Plan }).then(() => d.note('Changed the plan', PLANS.find((p) => p.k === v)?.label ?? v))} label="Plan" />
+        <Select value={org.plan} options={ORG_PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveOrg(org.id, { plan: v as Plan }).then(() => d.note('Changed the plan', PLANS.find((p) => p.k === v)?.label ?? v))} label="Plan" />
       </Setting>
       <Setting title="Space for the organisation">
         <GbInput value={org.limitGb} max={100000} onSave={(gb) => void saveOrg(org.id, { limitGb: gb }).then(() => d.note('Changed the space for the organisation', `${gb} GB`))} label="Space for the organisation in GB" />

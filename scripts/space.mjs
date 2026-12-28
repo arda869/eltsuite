@@ -18,7 +18,7 @@ catch (e) { console.error('Tracks of deleted recordings left for the next run: '
 try { console.log(`Comments: ${await purgeDeletedComments(db)} deleted ones gone for good.`); }
 catch (e) { console.error('Deleted comments left for the next run: ' + e.message); }
 const GB = 1024 ** 3;
-const PLAN_GB = { free: 1, teacher: 10, school: 50 };
+const PLAN_GB = { free: 1, teacher: 10, ai: 10, video: 10, school: 50 }; // src/lib/plans.ts, kept the same by test/plans.test.mjs
 
 const [teachers, accounts, orgs] = await Promise.all([
   db.collection('users').where('role', '==', 'teacher').get(),

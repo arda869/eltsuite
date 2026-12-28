@@ -1616,7 +1616,7 @@ service cloud.firestore {
     function validInviteGrants() {
       let data = request.resource.data;
       return data.get('aiAccess', false) is bool && data.get('teacherTrainer', false) is bool
-        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') == 'teacher' && isOwner() && data.get('org', null) == null))
+        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') in ['teacher', 'ai', 'video'] && isOwner() && data.get('org', null) == null))
         && (!data.get('aiAccess', false) || aiAdmin())
         && (!data.get('teacherTrainer', false) || (isOwner() && data.get('org', null) == null));
     }

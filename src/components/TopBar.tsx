@@ -1,3 +1,4 @@
+import { WeekBars, useWeekAmounts } from './WeekBars';
 import { wearAppColour } from '../lib/appTint';
 import { useBackCloses } from '../lib/touch';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
@@ -198,6 +199,8 @@ export function AccountMenu() {
   const isTeacher = profile?.role === 'teacher';
   const mine = useStatus(isTeacher && user ? [user.uid] : [])[user?.uid ?? ''];
   const set = useMySet();
+  // Its place is there as the menu opens; the figures fill in.
+  const week = useWeekAmounts(isTeacher ? user?.uid : undefined, open);
   const dot = statusOf(mine ? { ...mine, set } : undefined).dot;
   // Learners sign in with an address made for them: they see their name and class, not that address.
   const learnerAcct = isLearnerEmail(user?.email);
@@ -262,6 +265,11 @@ export function AccountMenu() {
                   </button>
                 ))}
               </div>
+            )}
+            {week.list.length > 0 && (
+              <Link role="menuitem" className="menu-link menu-week" to="/settings#set-group-plan" onClick={() => setOpen(false)}>
+                <WeekBars {...week} />
+              </Link>
             )}
             <Link role="menuitem" className="menu-link" to="/settings" onClick={() => setOpen(false)}>
               <UiIcon name="settings" size={15} />

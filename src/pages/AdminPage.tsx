@@ -239,7 +239,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'video-use' && <VideoUse teachers={teachers ?? []} />}
           {known === 'ai-routing' && <AiRoutingLab />}
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
-          {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
+          {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}

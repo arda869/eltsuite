@@ -13,8 +13,8 @@ type Releases={features:Feature[];states:Record<string,Release>;version:number};
 type Settings = { features:Feature[]; limits:Record<string,number|null>; testingAccess:string[]; counts:Record<string,number>; version:number; day:string; isAdmin:boolean };
 const request=async(data:Record<string,unknown>)=>(await httpsCallable<Record<string,unknown>,Settings>(getFunctions(app,'us-central1'),'adminAiUsage')(data)).data;
 const errorText=(e:unknown)=>e instanceof Error?e.message:'We couldn’t load the allowances. Try again.';
-export function AiUsage() {
- const [people,setPeople]=useState<Person[]>([]),[uid,setUid]=useState(''),[settings,setSettings]=useState<Settings|null>(null);
+export function AiUsage({who=''}:{who?:string}) {
+ const [people,setPeople]=useState<Person[]>([]),[uid,setUid]=useState(who),[settings,setSettings]=useState<Settings|null>(null);
  const [limits,setLimits]=useState<Record<string,number|null>>({}),[inputs,setInputs]=useState<Record<string,string>>({});
  const [testingAccess,setTestingAccess]=useState<string[]>([]),[releases,setReleases]=useState<Releases|null>(null);
  const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[note,setNote]=useState(''),[reload,setReload]=useState(0);

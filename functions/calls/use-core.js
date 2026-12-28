@@ -116,3 +116,16 @@ export async function tidyGroupCounts(db, now = Date.now()) {
   const d = new Date(now), oldest = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 13, 1)).toISOString().slice(0, 7);
   for (const ref of await db.collection('videoRoomUse').listDocuments()) if (ref.id < oldest) await ref.delete();
 }
+
+/** The start of the week a time is in: Monday, 00:00 UTC. */
+export const weekStart = (now) => { const d = new Date(now); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); };
+/** One teacher's video this week, counted the same way as the report. No costs and nobody else's use: teachers see it. */
+export async function videoUseOf(db, uid, now = Date.now()) {
+  const from = weekStart(now), months = new Set([from, now].map((t) => new Date(t).toISOString().slice(0, 7)));
+  const [calls, ...counts] = await Promise.all([
+    db.collection('callLogs').where('readers', 'array-contains', uid).where('startedAt', '>=', from).orderBy('startedAt', 'desc').limit(1000).get(),
+    ...[...months].map(async (m) => Object.values((await db.doc(`videoRoomUse/${m}`).get()).data()?.rooms ?? {})),
+  ]);
+  const mine = videoUse(calls.docs.map((d) => d.data()), counts.flat().filter((g) => g.by === uid && g.at >= from).map((g) => ({ ...g })), now).teachers.find((r) => r.uid === uid);
+  return { learnerHours: mine?.learnerHours ?? 0, calls: mine?.calls ?? 0, next: from + WEEK };
+}

@@ -302,7 +302,7 @@ export function SpaceBox({ ready, total, gb, bytes, parts }: { ready: boolean; t
         {shown.map((p) => <i key={p.label} style={{ width: `${Math.max(0.8, (p.bytes / limit) * 100)}%`, background: p.colour }} />)}
       </span>
       {shown.length > 0 && <span className="fh-store-key">{shown.map((p) => <span key={p.label} style={{ ['--d' as string]: p.colour }}>{p.label}</span>)}</span>}
-      <Link to="/settings#set-pictures-and-storage" className="fh-store-link">See what uses space</Link>
+      <Link to="/settings#set-what-uses-space" className="fh-store-link">See what uses space</Link>
     </div>
   );
 }

@@ -129,6 +129,27 @@ try {
   const bossFs = env.authenticatedContext('boss', { email: 'boss@example.com', email_verified: true }).firestore();
   for (const f of [who('tea').fs, bossFs]) { await assertFails(getDoc(doc(f, 'videoRoomUse', '2027-03'))); await assertFails(setDoc(doc(f, 'videoRoomUse', '2027-03'), { rooms: {} })); }
   await assertFails(getDoc(doc(bossFs, 'callLogs', 'v1')));
+  // Settings → Plan and usage: a teacher gets their own week, never anyone else's, and never a list or a name.
+  const { teacherVideoUseFor } = await import('../functions/calls/use.js'), me = (uid) => ({ uid, token: { email: `${uid}@example.com`, email_verified: true } });
+  for (const [uid, role] of [['tea', 'teacher'], ['tom', 'teacher'], ['mia', 'learner']]) await db.doc('users/' + uid).set({ role }, { merge: true });
+  assert.deepEqual(await teacherVideoUseFor(db, me('tea'), {}, day + 2 * hour), { learnerHours: 1, calls: 1, next: Date.parse('2027-03-15T00:00:00Z') });
+  assert.equal((await teacherVideoUseFor(db, me('tom'), { uid: 'tom' }, day + 2 * hour)).learnerHours, 3); assert.equal((await teacherVideoUseFor(db, boss, { uid: 'tea' }, day + 2 * hour)).learnerHours, 1);
+  assert.equal((await teacherVideoUseFor(db, me('tea'), null, Date.parse('2027-03-15T00:00:00Z'))).learnerHours, 0); // Monday: a new week
+  await no(teacherVideoUseFor(db, me('tom'), { uid: 'tea' }), 'permission-denied'); await no(teacherVideoUseFor(db, me('mia'), {}), 'permission-denied'); await no(teacherVideoUseFor(db, null, {}), 'unauthenticated'); await no(teacherVideoUseFor(db, me('tea'), { uid: 'a/b' }), 'invalid-argument');
+  ok('plan and usage: a teacher gets only their own week, and a learner none');
+
+  // A plan, space, allowances and notes: only a super admin writes them; codes with a plan are theirs too.
+  await db.doc('accounts/tea').set({ plan: 'free', usedBytes: 5 });
+  const teaFs = env.authenticatedContext('tea', { email: 'tea@example.com', email_verified: true }).firestore();
+  for (const x of [{ plan: 'video' }, { plan: 'ai' }, { limitGb: 99 }, { apps: { schwa: true } }, { teacherTrainer: true }, { usedBytes: 0 }]) { await assertFails(setDoc(doc(teaFs, 'accounts', 'tea'), x, { merge: true })); await assertFails(setDoc(doc(teaFs, 'accounts', 'tom'), x, { merge: true })); }
+  for (const f of [['aiPilot', 'tea'], ['aiAllowances', 'tea'], ['aiFeatureUsage', 'tea', 'days', '2027-03-10'], ['superAdmins', 'tea@example.com']]) await assertFails(setDoc(doc(teaFs, ...f), { on: true, enabled: true }));
+  await assertSucceeds(getDoc(doc(teaFs, 'accounts', 'tea'))); await assertFails(getDoc(doc(teaFs, 'accounts', 'tom')));
+  for (const plan of ['teacher', 'ai', 'video', 'free']) await assertSucceeds(setDoc(doc(bossFs, 'accounts', 'tea'), { plan, limitGb: 20 }, { merge: true }));
+  const planCode = (by, x) => ({ by, uses: 0, usedBy: {}, maxUses: 1, on: true, at: 1, ...x });
+  for (const plan of ['teacher', 'ai', 'video']) { await assertSucceeds(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODE' + plan), planCode('boss', { plan }))); await assertFails(setDoc(doc(teaFs, 'inviteCodes', 'TEACODE1' + plan), planCode('tea', { plan }))); }
+  await assertFails(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODEschool'), planCode('boss', { plan: 'school' })));
+  ok('plans: only a super admin sets a plan, space, apps or a code with a plan');
+
   await tidyGroupCounts(db, day + 500 * 24 * hour); assert.equal((await db.doc('videoRoomUse/2027-03').get()).exists, false);
   ok('use of video: only a super admin gets it, with numbers and no learners, and no browser reads the counts');
 

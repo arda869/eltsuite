@@ -42,7 +42,7 @@ import { HighlightTool } from '../editor/Highlight';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
-import { StorageCard } from '../components/StorageCard';
+import { MyPlan } from '../components/MyPlan';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
@@ -60,23 +60,25 @@ const SearchCtx = createContext('');
 type Group = { k: string; label: string; icon: string; first?: boolean };
 const GROUPS: Group[] = [
   { k: 'you', label: 'You', icon: 'person' },
+  { k: 'plan', label: 'Plan and usage', icon: 'board' },
   { k: 'look', label: 'Appearance', icon: 'design', first: true },
   { k: 'messages', label: 'Notifications and tips', icon: 'announce' },
   { k: 'lessons', label: 'Writing lessons', icon: 'edit', first: true },
   { k: 'spelling', label: 'Spelling', icon: 'check' },
   { k: 'calendar', label: 'Calendar', icon: 'calendar' },
-  { k: 'storage', label: 'Pictures and storage', icon: 'picture' },
+  { k: 'storage', label: 'Pictures', icon: 'picture' },
   { k: 'sounds', label: 'Sounds', icon: 'mic' },
   { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
   { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
-const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
+const TEACHER_ONLY = ['plan', 'lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
   const teacher = useAuth().profile?.role === 'teacher';
   return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
+  : /^Plan/.test(title) ? 'plan'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
   : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
@@ -87,7 +89,7 @@ const groupOf = (title: string) =>
   : /^Keyboard/.test(title) ? 'keys'
   : 'lessons';
 // The first part of a place needs no heading of its own: the place's name says it.
-const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
+const PLAIN = /^(Profile|Plan|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
 const GroupCtx = createContext('');
 function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
@@ -264,6 +266,8 @@ export function SettingsPage() {
           </div>
         </Section>
 
+        {teacher && user && <Section icon="board" title="Plan and usage"><MyPlan uid={user.uid} /></Section>}
+
         <Section icon="design" title="Appearance and this device">
           <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
@@ -339,7 +343,7 @@ export function SettingsPage() {
           </Section>
         )}
         {teacher && user && (
-          <Section icon="picture" title="Pictures and storage">
+          <Section icon="picture" title="Pictures">
             <Row title="Picture quality" hint={PIC_QUALITY.find((p) => p.k === quality)?.about}>
               <span className="seg small-seg">
                 {PIC_QUALITY.map((p) => (
@@ -349,7 +353,6 @@ export function SettingsPage() {
                 ))}
               </span>
             </Row>
-            <StorageCard uid={user.uid} />
           </Section>
         )}
 

@@ -1,5 +1,6 @@
 import { localDay } from '../../lib/days';
-import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { spaceOf } from '../../lib/plans';
+import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
 import { GB, daysSince, millis, plural } from './ui';
 
 // What needs an admin's attention, worked out from what is already there: nothing extra is stored.
@@ -50,7 +51,7 @@ export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
 export function limitGbOf(a: Account | undefined, orgs: Org[], uid: string) {
   const o = orgs.find((x) => x.id === a?.org);
   if (o) return orgGbOf(o, uid);
-  return a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1;
+  return spaceOf(a);
 }
 // An account someone paused, and one whose teacher asked for it to go or a super admin deleted (it stays listed until it is gone).
 export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested || !!a?.deleted;
