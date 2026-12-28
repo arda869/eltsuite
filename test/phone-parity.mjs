@@ -70,7 +70,7 @@ async function menus(s, BASE) {
   await d.goto(BASE + open); const task = d.locator('.task-more button'); await task.waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' });
   await task.tap(); const narrow = await rows(d); await shutMenu(d); await d.locator('.menu-anchor [aria-haspopup=menu]').first().tap();
   await d.locator('.pho-sheet [role=menuitem]').first().waitFor(); assert.ok(await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.every((b) => !b.offsetWidth || b.offsetHeight >= 48)), 'the lesson’s ••• has rows too small for a finger');
-  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => b.childNodes[0].textContent.trim()))); narrow.push('As a learner');
+  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => [...b.childNodes].map((n) => n.textContent.trim()).find(Boolean)))); narrow.push('As a learner');
   same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WRITING);
   await d.context().close();
 }

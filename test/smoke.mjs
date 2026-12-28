@@ -3110,9 +3110,9 @@ const J = {
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
-    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
-    same(await hold(r.x + 40, r.y + r.height + 40), ['New session here', 'Cancel'], 'A long press on an empty time');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove'], 'A long press on a session');
+    await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
     await c.close();
     return s;
@@ -6355,7 +6355,8 @@ const J = {
     const box = await sheet.boundingBox();
     if (!box || box.y + box.height < 844 - 48 || box.width < 360) throw new Error('The action sheet should sit at the bottom, full width: ' + JSON.stringify(box));
     await axe(s.p, 'My Files action sheet on a phone', A11Y_FOUND);
-    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+    if ((await sheet.getByRole('heading').innerText()) !== 'Term 2') throw new Error('The sheet should say what it is about.');
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await sheet.waitFor({ state: 'detached' });
     await s.p.getByRole('button', { name: 'New', exact: true }).click();
     await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'New folder', exact: true }).waitFor();

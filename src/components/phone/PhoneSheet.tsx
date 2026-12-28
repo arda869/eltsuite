@@ -5,6 +5,17 @@ import { UiIcon } from '../UiIcon';
 import { useWindowKeys, WinCloseIcon } from '../Window';
 import './phone.css';
 
+/** The top of every sheet: the bar to pull, its name and Close. A menu's sheet (ContextMenu.tsx) has it too. */
+export function SheetHead({ id, title, sub, onClose }: { id?: string; title: ReactNode; sub?: ReactNode; onClose: () => void }) {
+  return (
+    <header>
+      <span className="pho-grab" aria-hidden="true" />
+      <div><h2 id={id}>{title}</h2>{sub && <p>{sub}</p>}</div>
+      <button type="button" className="pho-x" aria-label="Close" onClick={onClose}><WinCloseIcon /></button>
+    </header>
+  );
+}
+
 // A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
 // (useWindowKeys has the last two, as for every window).
 export function PhoneSheet({ title, sub, onClose, children, className = '', style, clear }: {
@@ -22,11 +33,7 @@ export function PhoneSheet({ title, sub, onClose, children, className = '', styl
   return createPortal(
     <div ref={all} className={'pho-over' + (clear ? ' is-clear' : '')} style={style} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
       <section ref={box} className={'pho-sheet ' + className} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={keys}>
-        <header>
-          <span className="pho-grab" aria-hidden="true" />
-          <div><h2 id={id}>{title}</h2>{sub && <p>{sub}</p>}</div>
-          <button type="button" className="pho-x" aria-label="Close" onClick={onClose}><WinCloseIcon /></button>
-        </header>
+        <SheetHead id={id} title={title} sub={sub} onClose={onClose} />
         {children}
       </section>
     </div>,

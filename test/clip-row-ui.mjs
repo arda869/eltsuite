@@ -17,7 +17,7 @@ export const clipRowJourneys = ({ session, BASE, axe }) => ({
     const close = async () => { await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); };
     const look = () => row.evaluate((r) => {
       const m = r.closest('.ctx-menu'), cells = [...r.children].map((c) => c.getBoundingClientRect());
-      return { first: m.firstElementChild === r, width: Math.round(m.offsetWidth), cells: [...r.children].map((c) => c.offsetWidth), tops: new Set(cells.map((c) => Math.round(c.top))).size, x: [...r.children].map((c) => c.offsetLeft), words: [...r.querySelectorAll('.ctx-l')].map((w) => w.getClientRects().length > 0), line: parseFloat(getComputedStyle(r).borderBottomWidth) > 0 };
+      return { first: r.parentElement.firstElementChild === r, width: Math.round(m.offsetWidth), cells: [...r.children].map((c) => c.offsetWidth), tops: new Set(cells.map((c) => Math.round(c.top))).size, x: [...r.children].map((c) => c.offsetLeft), words: [...r.querySelectorAll('.ctx-l')].map((w) => w.getClientRects().length > 0), line: parseFloat(getComputedStyle(r).borderBottomWidth) > 0 };
     });
     await p.goto(url); await field.waitFor(); await p.waitForTimeout(800);
 
@@ -81,7 +81,7 @@ export const clipRowJourneys = ({ session, BASE, axe }) => ({
     await find.click({ button: 'right' }); await p.locator('.ctx-sheet .clip-row').waitFor();
     const phone = await look(); assert.deepEqual(phone.words, [true, true, true]); assert.ok(phone.first && phone.tops === 1);
     await shot('phone');
-    await cell('Cut').waitFor(); await menu.getByRole('menuitem', { name: 'Cancel' }).click();
+    await cell('Cut').waitFor(); await menu.getByRole('button', { name: 'Close', exact: true }).click();
     return s;
   },
 });

@@ -383,8 +383,8 @@ html:root :is(.wn, .tip-float, .sp-back > .sp, .rll-invite-dialog, dialog) { --p
 html:root .tip-float.below { --pop-from: -4px; }
 html:root .wn-back { animation: suite-fade-in var(--t-show) var(--e-out) backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
-/* A phone's action sheet keeps its own rise from the bottom edge. */
-html:root .ctx-menu.ctx-sheet { animation: ctx-rise var(--t-move) var(--e-out); }
+/* A menu's sheet on a phone rises from the bottom edge, as every sheet does. */
+html:root .ctx-menu.ctx-sheet { animation: pho-rise var(--t-pane) var(--e-out); } html:root .ctx-rows[role='menu'] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }

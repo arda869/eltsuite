@@ -9296,22 +9296,23 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .lh-sets a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); text-decoration: none; color: var(--ink); font-size: 13px; }
 .lh-practise { gap: 12px; flex-shrink: 0; min-height: max-content; scroll-margin-top: 72px; outline: none; }
 
-/* Phones: menus are action sheets that rise from the bottom (components/ContextMenu). */
+/* Phones: a menu is a sheet from the bottom like every other (components/ContextMenu, phone/phone.css). */
 @keyframes ask-fade { from { opacity: 0; } to { opacity: 1; } }
-.ctx-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
-.ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; transform-origin: bottom; animation: ctx-rise var(--t-show) var(--e-out); }
-.ctx-sheet .ctx-item { min-height: 48px; padding: 0 12px; gap: 12px; border-radius: 12px; }
+.ctx-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(38, 36, 32, .4); animation: ask-fade var(--t-show) var(--e-out); }
+.ctx-menu.ctx-sheet { position: fixed; display: block; min-width: 0; max-width: 640px; max-height: calc(100% - 56px - env(safe-area-inset-top)); padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; box-shadow: none; font-size: 16px; }
+.ctx-sheet h2 { overflow-wrap: anywhere; }
+.ctx-rows { display: flex; flex-direction: column; margin: 0 -8px; outline: none; }
+.ctx-sheet .ctx-item { min-height: 48px; padding: 4px 8px; gap: 14px; border-radius: 8px; font-weight: 500; }
+.ctx-sheet .ctx-l { white-space: normal; overflow-wrap: anywhere; }
+.ctx-sheet .ctx-ic { width: 22px; }
+.ctx-sheet .ctx-item.danger, .ctx-sheet .ctx-item.danger .ctx-ic { color: var(--wrong); }
+.ctx-sheet .ctx-sep { margin: 4px 8px; }
+.ctx-sheet .ctx-group { padding: 12px 8px 4px; font-size: 13px; }
 .ctx-sheet .ctx-hint:not(.is-why) { display: none; }
-.ctx-sheet .ctx-item:has(> .is-why) { flex-wrap: wrap; align-content: center; gap: 0 12px; padding-block: 4px; }
-.ctx-sheet .ctx-hint.is-why { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-left: 36px; font-size: 13px; }
-/* Cancel stays at the foot of a long menu. The rows go under it, and fade before they do. */
-.ctx-menu.ctx-sheet { padding-bottom: 0; scroll-padding-bottom: 72px; }
-.ctx-sheet .ctx-cancel { position: sticky; bottom: 0; z-index: 1; isolation: isolate; min-height: 56px; margin: 8px -8px 0; justify-content: center; border-radius: 0; font-weight: 700; }
-.ctx-sheet .ctx-cancel::before { content: ''; position: absolute; inset: -14px 0 0; z-index: -1; background: linear-gradient(var(--hair), var(--hair)) 0 14px / 100% 1px no-repeat, linear-gradient(transparent, var(--paper) 14px); pointer-events: none; }
-/* Keep the bottom action inside the safe area throughout the entrance. */
-@keyframes ctx-rise { from { transform: scaleY(.96); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .ctx-menu.ctx-sheet, .ctx-scrim { animation: none; } }
-.ctx-sheet .ctx-cancel .ctx-l { text-align: center; }
+.ctx-sheet .ctx-item:has(> .is-why) { flex-wrap: wrap; align-content: center; gap: 0 14px; }
+.ctx-sheet .ctx-item:has(> .is-why) > .ctx-l { flex: 1 1 calc(100% - 60px); }
+.ctx-sheet .ctx-hint.is-why { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-left: 36px; font-size: 14px; white-space: normal; }
+@media (orientation: landscape) and (max-height: 500px) { .ctx-menu.ctx-sheet { max-height: calc(100% - 12px); } }
 
 /* My Files on phones: a list like Drive, ⋮ on each row, and a round + for new things. */
 .ma-list.ma-phone { overflow: visible; }
