@@ -106,7 +106,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await p.getByRole('button', { name: 'AI allowances for a teacher', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Week teacher' }).click();
     const own = p.locator('.week-own'); await own.getByText('$0.46 of $2.00, 23%', { exact: false }).waitFor(); must(!(await p.getByText('Default (', { exact: false }).count()), 'The daily limits are still offered');
     await own.locator('summary').click(); await own.locator('li', { hasText: 'Lesson plans' }).getByText('$0.30', { exact: true }).waitFor();
-    await own.getByRole('checkbox', { name: 'An amount of their own', exact: true }).check(); await own.getByRole('textbox', { name: 'This teacher’s amount, dollars a week', exact: true }).fill('4.50');
+    await own.getByRole('checkbox', { name: 'An amount of their own', exact: true }).check(); must((await own.getByRole('checkbox', { name: 'An amount of their own', exact: true }).boundingBox()).width <= 24, 'The tick box is stretched'); await own.getByRole('textbox', { name: 'This teacher’s amount, dollars a week', exact: true }).fill('4.50');
     const songs = p.getByRole('switch', { name: 'Songs for this teacher', exact: true }); await songs.click(); must(await songs.getAttribute('aria-checked') === 'false', 'Songs didn’t turn off');
     await p.getByRole('button', { name: 'Save AI allowances', exact: true }).click(); await p.getByText('These allowances apply from the next request.', { exact: true }).waitFor();
     const one = await p.evaluate(() => JSON.parse(localStorage.mockfs)['aiAllowances/week-teacher']); must(one.weeklyMicroUsd === 4500000 && one.limits.song === 0, JSON.stringify(one));
