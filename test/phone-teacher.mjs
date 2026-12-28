@@ -7,7 +7,7 @@ const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${proce
 /** The same teacher, on a device they touch. Its own store starts as a copy of the first one's. */
 export async function device(s, width, height) {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
-  const ctx = await s.ctx.browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const ctx = await s.ctx.browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', deviceScaleFactor: process.env.PHONE_SHOTS ? 3 : 1 });
   await ctx.addInitScript(([l, x]) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); }, kept);
   const p = await ctx.newPage(); p.on('pageerror', (e) => s.errors.push(`Crash at ${width}: ${e.message}`));
   return p;
@@ -75,9 +75,11 @@ async function lessons(s, BASE) {
   const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You need a computer or a tablet to write lessons.' });
   const told = async (what) => { await said.waitFor({ timeout: 8000 }).catch(() => assert.fail(`${what}: nothing says a phone can’t`)); await pic(f, what.replace(/ /g, '-')); await said.getByRole('button', { name: 'Got it', exact: true }).tap(); await said.waitFor({ state: 'detached' }); assert.equal(await had(), n, `${what} made something`); };
   const make = f.getByRole('button', { name: 'Make', exact: true }); await f.goto(`${BASE}/`); await make.waitFor(); const n = await had();
-  await make.tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
+  // Make and New say it above the lessons, which come last and can't be pressed.
+  const says = async (what) => { await f.locator('.ctx-sheet .ctx-group', { hasText: 'You need a computer or a tablet to write lessons.' }).waitFor(); assert.ok(await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).isDisabled(), what); await f.getByRole('menuitem', { name: 'Cancel' }).tap(); };
+  await make.tap(); await says('Home, Make');
   assert.equal(new URL(f.url()).pathname, '/');
-  await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('My Files, New');
+  await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await says('My Files, New');
   await f.goto(`${BASE}/lessons`); // + Make opens the ways to start: blank, then the templates, then all of them.
   const make2 = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'), first = ways.locator('.mks-first');
   await make2.tap(); await first.tap(); await told('Lessons, blank'); if (!(await ways.count())) await make2.tap(); await ways.locator('.mk-card').first().tap(); await told('Lessons, a template');
