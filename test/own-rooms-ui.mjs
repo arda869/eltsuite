@@ -90,8 +90,8 @@ try {
     for (const n of ['Mia', 'Leo']) await on(x.l[n], (e) => { if (!e.engineState().cam) e.toggleCam(); });
     await on(x.p, (e) => { if (!e.engineState().cam) e.toggleCam(); });
     // On a phone the strip has one face; the whole class is one button away.
-    await x.l.Sara.getByRole('button', { name: 'See everyone' }).click();
-    await flows(x.p, ['Mia', 'Leo'], 'pictures'); await flows(x.l.Sara, ['Mia', 'Leo'], 'pictures');
+    for (const q of Object.values(x.l)) await q.getByRole('button', { name: 'See everyone' }).click();
+    for (const [n, q] of Object.entries({ Arda: x.p, ...x.l })) await flows(q, ['Arda', 'Mia', 'Leo'].filter((k) => k !== n), 'pictures');
     await wait(4000); await shot(x.p, 'small class teacher'); await shot(x.l.Mia, 'small class learner');
     const h = await heard(x.p); assert.ok(h.Mia.height > 0 && h.Mia.height <= 190, 'A small tile gets a small picture: ' + h.Mia.height);
     const s = await state(x.p); assert.equal(s.tiles.find((t) => t.local).owner, true); assert.ok(s.tiles.filter((t) => !t.local).every((t) => !t.owner && t.role === 'learner'));
@@ -149,6 +149,17 @@ try {
     const mia = (await state(x.p)).tiles.find((t) => t.name === 'Mia').id;
     await on(x.p, (e, c, o, id) => e.removeOther(id), mia); await till(x.p, 'Mia is out', (s) => s.tiles.length === 2, 12000); await till(x.l.Mia, 'on her page too', (s) => s.status === 'idle', 12000);
     await x.l.Mia.getByRole('button', { name: 'Join the video' }).click(); assert.match((await till(x.l.Mia, 'She can’t come back', (s) => s.status === 'error', 15000)).error, /can’t join this call again/);
+  });
+  await part('a camera that goes off before the microphone comes on: the same connection carries the sound', async () => {
+    const x = await classCall(['Mia']); await flows(x.p, ['Mia']);
+    for (let i = 0; i < 2; i++) { await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia']); }
+    await on(x.l.Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(x.p, ['Mia'], 'pictures'); await wait(2500);
+    // Only the small size is made, because nobody has asked for a larger one.
+    const made = await x.l.Mia.evaluate(async () => { const l = []; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') for (const t of pc.getTransceivers()) if (t.sender.track?.kind === 'video') l.push(...t.sender.getParameters().encodings.filter((e) => e.active).map((e) => e.rid)); return l; }); assert.deepEqual(made, ['q']);
+    await on(x.l.Mia, (e) => { if (e.engineState().cam) e.toggleCam(); });
+    await on(x.l.Mia, (e) => e.setMic(false)); await wait(15000); // nobody sends a sound or a picture, and nothing is wrong
+    await on(x.l.Mia, (e) => e.setMic(true)); await flows(x.p, ['Mia'], 'sound', 5000);
+    assert.deepEqual(again, [], 'No connection was made again');
   });
   await part('one learner’s network is cut, and the others go on: the words of today, and back by itself', async () => {
     const x = await classCall(['Mia', 'Leo'], { strict: ['Mia'] }); await everyone(x, 3); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']);

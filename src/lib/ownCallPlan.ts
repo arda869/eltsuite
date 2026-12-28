@@ -45,6 +45,13 @@ export function nextMove(o: { down: number; tries: number; since: number; online
 }
 /** How long a class call waits before it tries a connection again: at once, then a little longer each time. */
 export const retryAfter = (tries: number) => (tries <= 0 ? 0 : Math.min(1000 * 2 ** (tries - 1), 10_000));
+/** Whether a connection of a class call still works, by what it says itself: the answers to the browser's own checks (ICE),
+ *  which come every few seconds also when everybody is silent and no camera is on, and any byte at all. Never by sound or
+ *  pictures alone. A count can go down when the browser forgets an old way through, so any change is a sign. */
+export const signOfLife = (was: { answers: number; bytes: number }, now: { answers: number; bytes: number }) => now.answers !== was.answers || now.bytes !== was.bytes;
+/** `ever`: this connection has been up. A new one gets longer, or a slow computer would never finish making one.
+ *  `quietLooks`: times in a row we looked and there was no sign; a page that was too busy to look proves nothing. */
+export const isDead = (o: { up: boolean; ever: boolean; quietFor: number; quietLooks: number; downFor: number }) => (o.up ? o.quietFor > 9000 && o.quietLooks >= 4 : o.quietLooks >= 2 && o.downFor > (o.ever ? 4000 : 12000));
 /** Whose connection is gone. The other's page tells us it is there every few seconds: when that stops too, it is theirs. */
 export const whoseFault = (o: { online: boolean; heardAgo: number }): 'mine' | 'theirs' => (o.online && o.heardAgo > 16_000 ? 'theirs' : 'mine');
 
