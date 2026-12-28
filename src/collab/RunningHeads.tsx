@@ -89,9 +89,9 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   // Insert → Header, Footer or Page numbers, and Page setup: on the page you are looking at.
   const write = async (part: Part, number = false) => {
     if (!canEdit) return void (denied && tell(denied));
-    if (phone) return void tell('Headers and footers are at the top and bottom of pages, and this screen is too small to show pages. Open the document on a larger screen to write them.');
+    if (phone) return void tell('You need a larger screen to write headers and footers. Open the document on a computer.');
     if (!layout.paged) {
-      if (!(await ask('Headers and footers need pages. This document is pageless, so it has nowhere to put them. Switch it to pages? Your text stays the same.', { ok: 'Switch to pages' }))) return;
+      if (!(await ask('Headers and footers need pages, and this document is pageless. Turn pages on? Your text stays the same.', { ok: 'Switch to pages' }))) return;
       setLayout({ paged: true });
     }
     setRequest({ part, n: Date.now(), number });

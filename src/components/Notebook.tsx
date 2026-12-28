@@ -353,7 +353,7 @@ function MyNoteCard({ classId, n }: { classId: string; n: MyNote }) {
               <button type="button" className="btn link small" onClick={() => setEditing(true)}>
                 Edit
               </button>
-              <button type="button" className="btn link small" onClick={() => void ask('Take this out of your notebook? You can’t undo this.', { ok: 'Take it out' }).then((ok) => { if (ok) removeMyNote(classId, n.id); })}>
+              <button type="button" className="btn link small" onClick={() => void ask('Remove this note from your notebook? You can’t undo this.', { ok: 'Remove the note' }).then((ok) => { if (ok) removeMyNote(classId, n.id); })}>
                 Remove
               </button>
             </span>
@@ -413,7 +413,7 @@ function PageCard({ classId, c, me, e, topics, places }: { classId: string; c: C
               </NSelect>
             </label>
           </span>
-          <span className="hint">Write the rule, examples and, if you like, practice questions from the / menu. Learners can check them here.</span>
+          <span className="hint">Write the rule and some examples. Type / to add practice questions that learners can check here.</span>
           <span className="nb-form-foot">
             <button type="button" className="btn" onClick={() => setEditing(false)}>
               Cancel
@@ -499,7 +499,7 @@ function Settings({ c, roster }: { c: ClassDoc; roster: { id: string; name: stri
       <label className="switch-row">
         <span>
           Review before publishing
-          <span className="hint">Learners’ additions and changes wait for you to approve them</span>
+          <span className="hint">You approve learners’ additions and changes before the class sees them</span>
         </span>
         <input type="checkbox" checked={!!s.review} disabled={s.level === 'view'} onChange={() => set({ review: !s.review })} />
       </label>
@@ -693,7 +693,7 @@ export function Notebook({
             + Page
           </button>
         )}
-        {list.length === 0 && <p className="hint">{me.teacher ? `No pages yet. A page has a rule or a word group with examples, and can include practice questions.` : `Your teacher hasn’t added any ${bank === 'grammar' ? 'grammar' : 'vocabulary'} pages yet.`}</p>}
+        {list.length === 0 && <p className="hint">{me.teacher ? `No pages yet. Add one for a rule or a group of words, with examples and practice questions.` : `Your teacher hasn’t added any ${bank === 'grammar' ? 'grammar' : 'vocabulary'} pages yet.`}</p>}
         {groups.map((g) =>
           g.list.length ? (
             <section key={g.t?.id ?? 'none'} className="nb-topic">
@@ -721,7 +721,7 @@ export function Notebook({
       </div>
       {tab === 'class' && (
         <>
-          {mayAdd ? addBar(false) : !me.teacher && <span className="hint">Only your teacher writes here. Save entries to your own notebook with “Save to my notebook”.</span>}
+          {mayAdd ? addBar(false) : !me.teacher && <span className="hint">Only your teacher writes here. Choose “Save to my notebook” to copy entries to yours.</span>}
           {me.teacher && !adding && (
             <span className="nb-quizbar">
               {picking ? (
@@ -737,7 +737,7 @@ export function Notebook({
                     onClick={async () => {
                       setQuizBusy('Making…');
                       try {
-                        const title = (await askText('Name for the practice', 'Vocabulary practice', { ok: 'Make it' })) ?? 'Vocabulary practice';
+                        const title = (await askText('Name for the practice', 'Vocabulary practice', { ok: 'Make the practice' })) ?? 'Vocabulary practice';
                         await createVocabQuiz(classId, title, entries.filter((e) => picking.has(e.id)).map((e) => e.data));
                         setQuizBusy('Done. It’s under Practice on the class page.');
                         setPicking(null);
@@ -762,7 +762,7 @@ export function Notebook({
             </span>
           )}
           {filters}
-          {classList.length === 0 && <p className="hint">{entries.some((e) => e.type !== 'page') ? 'Nothing matches.' : 'Nothing here yet. Words and notes added in class appear here straight away.'}</p>}
+          {classList.length === 0 && <p className="hint">{entries.some((e) => e.type !== 'page') ? 'Nothing matches.' : 'Nothing here yet. Words and notes you add in class show here straight away.'}</p>}
           <div className="nb-list">
             {classList.map((e) => (
               <div key={e.id} className={'nb-row' + (picking ? ' picking' : '')}>
@@ -794,7 +794,7 @@ export function Notebook({
       {tab === 'vocab' && bankTab('vocab')}
       {tab === 'pending' && (
         <div className="nb-list">
-          {pending.length === 0 && <p className="hint">Nothing is waiting for review.</p>}
+          {pending.length === 0 && <p className="hint">Nothing to review.</p>}
           {pending.map((e) => (
             <EntryCard key={e.id} classId={classId} c={c} me={me} e={e} items={items} />
           ))}

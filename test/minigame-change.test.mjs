@@ -32,7 +32,7 @@ test('a clue is asked, never typed, and never becomes a group, a sound or a syll
   const g = game('popup', ...WORDS);
   assert.deepEqual(lines(to(g, 'noughts'))[0], ['You buy it to travel.', 'ticket']);
   for (const k of ['sort', 'safari', 'drums', 'missing', 'potato']) assert.deepEqual(lines(to(g, k)), WORDS.map(([w]) => [w, '']), k);
-  assert.match(G.changeSays(g, to(g, 'sort')), /^Speed sort needs a group for each word\. What you typed for Pop-ups is kept/);
+  assert.match(G.changeSays(g, to(g, 'sort')), /^Speed sort needs a group for each word\. What you typed for Pop-ups is saved/);
   assert.equal(G.changeSays(g, to(g, 'ladder')), '');
   // Clues that are groups already stay.
   const groups = game('popup', ['dog', 'Animal'], ['cat', 'Animal'], ['milk', 'Drink'], ['tea', 'drink']);
@@ -44,7 +44,7 @@ test('a set for Odd one out shows no star and no list in any other game', () => 
   assert.deepEqual(lines(to(g, 'bridge')), [['much', 'It goes with things you can’t count.'], ['carrot', '']]);
   assert.deepEqual(lines(to(g, 'ladder')), [['much | many | few | several', 'It goes with things you can’t count.'], ['carrot | apple | pear', 'Which one doesn’t belong?']]);
   for (const s of G.MINI_SETS.filter((x) => x.game === 'odd')) for (const k of ALL.filter((x) => x !== 'odd')) { const n = to(G.setGame(s), k); assert.ok(!lines(n).flat().some((x) => x.includes('*')), `${s.id} in ${k}`); }
-  const train = to(g, 'train'); assert.deepEqual(lines(train), []); assert.match(G.changeSays(g, train), /^Sentence train needs sentences\. What you typed for Odd one out is kept/);
+  const train = to(g, 'train'); assert.deepEqual(lines(train), []); assert.match(G.changeSays(g, train), /^Sentence train needs sentences\. What you typed for Odd one out is saved/);
 });
 test('a mistaken sentence is never a clue', () => {
   const g = game('bugs', ['I live in Birmingham.', 'I lives in Birmingham.']);

@@ -29,7 +29,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
     try {
       await inviteTeacher(c, email, role, (user?.displayName || 'The class owner').split(' ')[0]);
       setEmail('');
-      setMsg('Invitation sent. It appears on their Classes page when they sign in with that email.');
+      setMsg('Invitation sent. They’ll see it on their Classes page when they sign in with that email address.');
     } catch (e) {
       setMsg((e as Error).message);
     }
@@ -37,7 +37,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
   return (
     <div className="field">
       <span>Teachers</span>
-      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, for example an observer or a substitute preparing.</span>
+      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, so it suits an observer or a substitute teacher.</span>
       {cos.length > 0 && (
         <ul className="tp-list">
           {cos.map(([uid, t]) => (
@@ -50,7 +50,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
                   <option value="co">Co-teacher</option>
                   <option value="viewer">Viewer</option>
                 </NSelect>
-                <button type="button" className="btn link small" onClick={() => void ask(`Remove ${t.name} from this class? They can’t open it any more. You can add them again later.`, { ok: 'Remove teacher' }).then((ok) => { if (ok) removeCoTeacher(c, uid); })}>
+                <button type="button" className="btn link small" onClick={() => void ask(`Remove ${t.name} from this class? They won’t be able to open it. You can add them again later.`, { ok: 'Remove teacher' }).then((ok) => { if (ok) removeCoTeacher(c, uid); })}>
                   Remove
                 </button>
               </span>

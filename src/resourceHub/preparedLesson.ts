@@ -107,7 +107,7 @@ export function parsePreparedLesson(text: string): PreparedLesson {
     if (typeof hub.minutes !== 'number' || !Number.isFinite(hub.minutes) || hub.minutes < 1 || hub.minutes > 240) problems.push('The time should be from 1 to 240 minutes.');
     if (!isText(hub.interaction) || interactionList(hub.interaction).some(value => !INTERACTION_PATTERNS.includes(value))) problems.push(`The interaction should be from ${list(INTERACTION_PATTERNS)}.`);
     if (!PREPS.includes(hub.prep as string)) problems.push(`The preparation should be one of ${list(PREPS)}.`);
-    if (!MODES.includes(hub.mode as string)) problems.push(`“Works in” should be one of ${list(MODES)}.`);
+    if (!MODES.includes(hub.mode as string)) problems.push(`“Teaching mode” should be one of ${list(MODES)}.`);
     if (![1, 2, 3].includes(hub.energy as number)) problems.push('The energy should be 1 (calm), 2 (moving) or 3 (lively).');
     if (hub.lessonStyle !== undefined && !isLessonStyle(hub.lessonStyle)) problems.push('The Resource Hub style isn’t one we have.');
   }

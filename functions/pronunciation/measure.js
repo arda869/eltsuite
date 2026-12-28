@@ -91,9 +91,9 @@ export function readWav(bytes) {
   let rate = 0, channels = 1, bits = 0, o = 12;
   while (o + 8 <= bytes.length) {
     const kind = id(o), size = v.getUint32(o + 4, true);
-    if (kind === 'fmt ') { if (v.getUint16(o + 8, true) !== 1) throw Error('This kind of WAV recording can’t be read.'); channels = v.getUint16(o + 10, true); rate = v.getUint32(o + 12, true); bits = v.getUint16(o + 22, true); }
+    if (kind === 'fmt ') { if (v.getUint16(o + 8, true) !== 1) throw Error('We can’t read this kind of WAV recording.'); channels = v.getUint16(o + 10, true); rate = v.getUint32(o + 12, true); bits = v.getUint16(o + 22, true); }
     if (kind === 'data') {
-      if (bits !== 16 || !rate || channels < 1) throw Error('This kind of WAV recording can’t be read.');
+      if (bits !== 16 || !rate || channels < 1) throw Error('We can’t read this kind of WAV recording.');
       const n = Math.floor(Math.min(size, bytes.length - o - 8) / 2 / channels), out = new Float32Array(n);
       for (let i = 0; i < n; i++) { let s = 0; for (let c = 0; c < channels; c++) s += v.getInt16(o + 8 + (i * channels + c) * 2, true); out[i] = s / channels / 0x8000; }
       return { samples: out, rate };

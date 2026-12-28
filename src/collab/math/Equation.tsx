@@ -88,7 +88,7 @@ function EquationPanel({ node, update, editor, pos }: ElementProps) {
             if (e.key === 'Tab' && !e.shiftKey) { const at = text.indexOf('□', e.currentTarget.selectionEnd), first = at < 0 ? text.indexOf('□') : at; if (first >= 0 && (e.currentTarget.selectionStart !== first || at > 0)) { e.preventDefault(); e.currentTarget.setSelectionRange(first, first + 1); } }
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); editor.chain().focus().setTextSelection(pos + 1).run(); }
           }} />
-        <p className="hint" id="eq-how">{unknown.length ? `We don’t know ${unknown[0]}. Check its spelling, or use a button below.` : problems.length ? 'A bracket is still open.' : hasGap(of) && text ? 'Press Tab to go to the next box to fill in.' : 'Type 1/2, x^2, sqrt(x) or pi, or use the buttons. LaTeX works too.'}</p>
+        <p className="hint" id="eq-how">{unknown.length ? `We don’t know ${unknown[0]}. Check its spelling, or use a button below.` : problems.length ? 'Close the bracket.' : hasGap(of) && text ? 'Press Tab to go to the next empty box.' : 'Type 1/2, x^2, sqrt(x) or pi, or use the buttons. You can also use LaTeX.'}</p>
       </PSection>
       <PSection title="Add">
         <span className="el-field"><NSelect aria-label="What to add" value={group} onChange={(e) => setGroup(e.target.value)}>{PALETTE.map((p) => <option key={p.k} value={p.k}>{p.label}</option>)}</NSelect></span>
@@ -97,7 +97,7 @@ function EquationPanel({ node, update, editor, pos }: ElementProps) {
         </div>
       </PSection>
       <PSection title="Look">
-        <PSeg label="Where it goes" value={node.attrs.display ? 'own' : 'line'} options={[['line', 'With the words'], ['own', 'On its own line']]} set={(v) => setOwnLine(editor, pos, v === 'own')} />
+        <PSeg label="Position" value={node.attrs.display ? 'own' : 'line'} options={[['line', 'With the words'], ['own', 'On its own line']]} set={(v) => setOwnLine(editor, pos, v === 'own')} />
       </PSection>
     </>
   );

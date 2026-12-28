@@ -72,7 +72,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
             : over ? `The lesson is over, ${first}` : all ? `Well done, ${first}` : `You’ve reached the end, ${first}`}
           say={<>
             {view === 'wait' ? <p>Saving your answers…</p>
-              : view === 'stuck' ? <p>{saved === 'no' ? 'They are safe on this device. Check your internet, then try again.' : 'Your work is safe. Check your internet, then try again.'}</p>
+              : view === 'stuck' ? <p>{saved === 'no' ? 'Your answers are saved on this device. Check your internet, then try again.' : 'Your work is safe. Check your internet, then try again.'}</p>
                 : <p>
                     {all && !over ? `You’ve finished this ${noun}.` : ''}
                     {of > 0 && ` ${tasksSay(count)}.`}

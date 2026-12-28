@@ -18,7 +18,7 @@ export async function lessonOpens(s, base) {
   // It can't be fetched, and the page has just been loaded again for that (AppError.tsx): the window closes and says so.
   await p.unroute(url); const share = '**/src/components/ShareDialog.tsx*'; await p.route(share, (r) => r.abort()); await p.reload(); await text.waitFor(); await p.evaluate(() => sessionStorage.setItem('ll.reloadedAt', String(Date.now())));
   await menus.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share…', exact: true }).click();
-  await p.getByText('We couldn’t open that just now.').first().waitFor(); assert.ok(await text.isVisible());
+  await p.getByText('We couldn’t load this part of the page.').first().waitFor(); assert.ok(await text.isVisible());
   s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/ShareDialog|<Part>|Failed to fetch dynamically|ERR_FAILED/.test(e)));
 }
 

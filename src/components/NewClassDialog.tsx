@@ -79,7 +79,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
         <span><b>{name.trim() || 'Your new class'}</b><small>{training ? course.trim() || NO_COURSE : level}</small></span>
       </div>
       <ClassNameField value={name} onChange={setName} autoFocus />
-      {onlyTraining && <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span>}
+      {onlyTraining && <span className="hint">Teacher trainers like you make the teacher training classes. {currentOrg()?.name} makes the language classes.</span>}
       {!onlyTraining && trainer && pick}
       {!training ? <LevelPicker value={level} onChange={setLevel} /> : (
         <label className="field">
@@ -94,7 +94,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       </div>
       <button type="button" className="nc-more" aria-expanded={more} onClick={(e) => { const b = e.currentTarget; setMore(!more); if (!more) requestAnimationFrame(() => b.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}>
         <UiIcon name="next" size={16} />
-        <span><b>More details</b><small>Dates, about your learners and how lessons look. You can add them later.</small></span>
+        <span><b>More details</b><small>Dates, details about your learners and how lessons look. You can add them later.</small></span>
       </button>
       {more && <div className="nc-extra">
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
@@ -110,9 +110,9 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 export function trainingBlock(uid?: string, account?: Account | null): string {
   const org = currentOrg();
   if (!account) return 'Checking teacher-training access…';
-  if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You don’t need an organisation.';
+  if (!account.org) return account.teacherTrainer ? '' : 'Your account needs teacher trainer access. Ask ELT Suite support to turn it on. You don’t need an organisation.';
   if (!org || org.id !== account.org) return 'Loading your organisation’s teacher-training settings…';
-  if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes yet. Ask one of its admins to write to ELT Suite support, who can turn them on.`;
+  if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes yet. Ask one of its admins to email ELT Suite support, who can turn them on.`;
   if (!isTrainerIn(org, uid)) return `Ask an admin in ${org.name} to make you a teacher trainer.`;
   return '';
 }
@@ -132,7 +132,7 @@ export function ClassDatesFields({ start, end, setStart, setEnd }: { start: stri
           <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
         </label>
       </span>
-      <span className="hint">Optional. They show on the class, and on the home page while the course runs.</span>
+      <span className="hint">Optional. The dates show on the class, and on Home while the course runs.</span>
     </div>
   );
 }
@@ -143,17 +143,17 @@ export function ClassKindPicker({ kind, onChange, uid, inSettings = false }: { k
   const blocked = kind === 'training' ? '' : trainingBlock(uid, account);
   return (
     <div className="field">
-      <span>What kind of class</span>
-      <div className="ck" role="radiogroup" aria-label="What kind of class">
+      <span>Type of class</span>
+      <div className="ck" role="radiogroup" aria-label="Type of class">
         <button type="button" role="radio" aria-checked={kind === 'language'} className={'ck-o' + (kind === 'language' ? ' on' : '')} onClick={() => onChange('language')}>
           <b>A language class</b>
-          <span className="hint">Learners of English: lessons, tasks, live teaching, messages.</span>
+          <span className="hint">For learners of English: lessons, tasks, live teaching and messages.</span>
         </button>
         <button type="button" role="radio" aria-checked={kind === 'training'} aria-disabled={!!blocked || undefined} className={'ck-o' + (kind === 'training' ? ' on' : '') + (blocked ? ' blocked' : '')} onClick={() => !blocked && onChange('training')}>
           <b>
             Teacher training {blocked && <span className="ck-lock">Access needed</span>}
           </b>
-          <span className="hint">{blocked || 'Everything in a language class, and tools for training teachers.'}</span>
+          <span className="hint">{blocked || 'Everything in a language class, plus tools for training teachers.'}</span>
         </button>
       </div>
       {kind === 'training' && (

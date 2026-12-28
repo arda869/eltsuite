@@ -66,14 +66,14 @@ function BackToBoard(props: PairStageProps) {
           <small>{guesser ? <>{avatar(guesser, 24)}{guesser.name} is guessing {first ? 'first' : 'next'}.</> : 'Choose who guesses.'}</small>
           <div className="ca-tg-cover"><b>The word is covered</b><span>Show it when {teams && guesser ? `one of ${guesser.name}` : guesser?.name ?? 'the guesser'} is sitting with their back to the board.</span></div>
         </div>
-        <div className="ca-pair-foot"><p>No one sees the word until you show it. {teams ? 'After each word that’s guessed, the next team guesses. You can choose another team now.' : <>{c.settings.guesserChange === 'teacher' ? 'The guesser stays the same until you choose another.' : 'After each word that’s guessed, the next learner guesses.'} You can choose another guesser now.</>}</p>
+        <div className="ca-pair-foot"><p>No one sees the word until you show it. {teams ? 'The next team guesses after each correct word. You can choose another team now.' : <>{c.settings.guesserChange === 'teacher' ? 'The guesser stays the same until you choose another.' : 'The next learner guesses after each correct word.'} You can choose another guesser now.</>}</p>
           {!inPane && <button type="button" className="btn primary" disabled={!canAct || !guesser} onClick={() => send({ type: 'boardShow', at: b.at })}>Show the word</button>}</div>
       </> : <>
         <div className="ca-tg-board" aria-label="The word on the board">
           <small>{guesser ? <>{avatar(guesser, 24)}{guesser.name} is guessing. Explain the word without saying it.</> : 'Explain the word without saying it.'}</small>
           {word(item)}
         </div>
-        <div className="ca-pair-foot"><p>{teams ? 'A skip keeps the same team. If you choose another team now, this word is skipped, as they’ve seen it.' : 'The guesser’s phone never shows the word. A skip keeps the same guesser. If you choose another guesser now, this word is skipped, as they’ve seen it.'}</p>
+        <div className="ca-pair-foot"><p>{teams ? 'If you skip a word, the same team keeps guessing. If you choose another team now, this word is skipped, because they’ve seen it.' : 'The guesser never sees the word on their phone. If you skip a word, the guesser stays the same. If you choose another guesser now, this word is skipped, because they’ve seen it.'}</p>
           {!inPane && <><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'boardSkip', at: b.at })}>Skip</button>
           <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'boardGot', at: b.at })}>{guesser ? `${guesser.name} got it` : 'Got it'}</button></>}</div>
       </>}
@@ -144,7 +144,7 @@ function PairedCrossword(props: PairStageProps) {
       })}</ul>
       {(['a', 'b'] as const).every(r => byRole(r).length) ? null : <p className="hint" role="note">Everyone has the same half. Add a learner to the group, or restart with pairs.</p>}
       <div className="ca-tg-cw" style={grid}><Crossword id={`cw-${c.id}-host`} data={data(() => revealed || showKey, slot => slot.dir === 'across' ? 'Learner A explains this word' : 'Learner B explains this word')} value={{}} given={revealed || showKey ? key : {}} locked num={() => null} /></div>
-      {!revealed && !showKey && <p className="hint">The words stay off this screen, so you can show it on the board. Press Show the answers to see them.</p>}
+      {!revealed && !showKey && <p className="hint">The words don’t show here, so you can put this screen on the board. Press Show the answers to see them.</p>}
     </div>;
   }
 

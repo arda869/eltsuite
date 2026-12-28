@@ -20,7 +20,7 @@ export const groupWithout = (g: Group, key: string) => withNames(g, g.members.fi
 export const managesGroup = (g: { createdBy?: string; roles: Group['roles'] }, me: string) => g.createdBy === me && g.roles[me] === 'teacher';
 /** What leaving means for getting back in, for the question that asks first. */
 export function leavingMeans(g: Group & { createdBy?: string }, me: string): string {
-  if (managesGroup(g, me)) return g.members.length > 1 ? 'Only you can add people to it, so once you leave nobody can add you or anyone else. You can’t undo this.' : 'You’re the last person in it, so nobody can add you again. You can’t undo this.';
+  if (managesGroup(g, me)) return g.members.length > 1 ? 'If you leave, nobody can add you or anyone else, because only you can add people. You can’t undo this.' : 'You’re the last person in the group, so nobody can add you again. You can’t undo this.';
   const by = g.createdBy ?? '';
   return g.members.includes(by) && managesGroup(g, by) ? `Only ${g.names[by]?.split(' ')[0] || 'the teacher who started it'} can add you again.` : 'The teacher who started it has left, so nobody can add you again. You can’t undo this.';
 }

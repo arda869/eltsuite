@@ -33,7 +33,7 @@ function SubTaskView({ node, updateAttributes, editor, getPos, selected }: NodeV
         <b className="st-l" aria-label={`Sub-task ${letter}`}>
           {letter}
         </b>
-        <RichAttrField attrs={node.attrs} field="instr" update={updateAttributes} className="st-instr-input" label={`Instruction for sub-task ${letter}`} name={`sub-task ${letter} instruction`} placeholder="The instruction for this part" />
+        <RichAttrField attrs={node.attrs} field="instr" update={updateAttributes} className="st-instr-input" label={`Instruction for sub-task ${letter}`} name={`sub-task ${letter} instruction`} placeholder="Instruction for this part" />
       </div>
       {/* A paper instruction saved before tasks had one instruction: it still prints, so it is shown.
           Taking it away is an edit like any other (Ctrl+Z brings it back). */}

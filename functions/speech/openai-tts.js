@@ -54,7 +54,7 @@ async function performOpenAISpeech(key, request, { model = 'gpt-audio-1.5', acti
   // Both the recording editor and automated lesson-media worker consume 24 kHz
   // PCM. A successful probe must verify that contract before the model is ready.
   if (result.rate !== 24000) throw invalidAudio();
-  if (transcriptReadsDirection(transcript, prepared.spoken, prepared.cues)) throw Error('The voice read a delivery direction aloud. Create this take again; your script is still here.');
+  if (transcriptReadsDirection(transcript, prepared.spoken, prepared.cues)) throw Error('The voice read your directions aloud. Make this take again. Your script is still here.');
   return { ...result, transcript: transcript.trim() };
 }
 

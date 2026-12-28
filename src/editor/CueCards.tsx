@@ -149,7 +149,7 @@ export const CueCardsNode = Node.create({
 registerElement('cueCards', {
   name: 'Cue cards',
   choices: ({ node, update }) => [
-    { type: 'seg', label: 'On screen', value: cueAttrs(node.attrs).layout, options: [{ value: 'cards', label: 'All the cards' }, { value: 'deck', label: 'A deck, one at a time' }], set: (v) => update({ layout: v }) },
+    { type: 'seg', label: 'On screen', value: cueAttrs(node.attrs).layout, options: [{ value: 'cards', label: 'All the cards' }, { value: 'deck', label: 'One card at a time' }], set: (v) => update({ layout: v }) },
   ],
   Panel: ({ node, update }) => (
     <ElementPanel paper={<PSeg label="On paper" value={cueAttrs(node.attrs).print} options={[['inline', 'Print in place'], ['cutout', 'Print as cut-out cards']] as const} set={(v) => update({ print: v })} />} />

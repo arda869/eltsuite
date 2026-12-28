@@ -170,10 +170,10 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     </>
   );
   const SOURCES = [
-    { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures you have used before, in your folders. Opens where you were last time.' },
-    { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
-    ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe it, then check what we make.' }] : []),
-    { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
+    { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' },
+    { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is also saved in My Files.' },
+    ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe the picture you want, then check what we make.' }] : []),
+    { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with the credit line added for you.' },
     ...(stockOn ? [{ k: 'stock' as const, label: 'Stock pictures', icon: 'picture', about: 'Free photos and drawings from stock libraries, with a credit line added for you.' }] : []),
   ];
   return (
@@ -197,7 +197,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
           >
             <UiIcon name="upload" size={26} />
             <strong>{pick ? 'Choose a picture' : 'Choose pictures'}</strong>
-            <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. Choose several and they sit side by side.'}</span>
+            <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. If you choose several, they go side by side.'}</span>
           </div>
           <div className="field" style={{ gap: 6 }}>
             <span>Quality</span>
@@ -207,7 +207,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
               setQuality,
               'Quality',
             )}
-            <span className="hint">{PIC_QUALITY.find((q) => q.k === quality)?.about}. Smaller pictures leave more space for the rest of your media.</span>
+            <span className="hint">{PIC_QUALITY.find((q) => q.k === quality)?.about}. Smaller pictures use less of your space.</span>
           </div>
         </>
       ) : tab === 'ai' ? null

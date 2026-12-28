@@ -310,7 +310,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     const ref = db.doc(LIVE_ROUTING_DOCUMENT), updatedAt = Date.now();
     return db.runTransaction(async transaction => {
       const snap = await transaction.get(ref), version = snap.get('version') || 0;
-      if (version !== data.version) throw new HttpsError('aborted', 'The AI settings changed in another session. Reload the current settings before saving.', { conflict: true, version });
+      if (version !== data.version) throw new HttpsError('aborted', 'The AI settings changed in another session. Reload them before you save.', { conflict: true, version });
       const previousRoutes = snap.get('routes') || {};
       // Before these actions were separated, lesson recordings inherited the
       // recording voice. Preserve that effective choice atomically when the

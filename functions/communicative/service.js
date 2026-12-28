@@ -114,7 +114,7 @@ async function startRun(db, a, data, now, replace, only) {
   const { task, config } = await savedActivity(db, a, data);
   const [roster, live] = await Promise.all([a.root.collection('learners').get(), a.root.collection('live').doc('state').get()]);
   let people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
-  if (!people.length) throw new HttpsError('failed-precondition', 'There are no learners here yet. Share the code so they can join, then start the activity.');
+  if (!people.length) throw new HttpsError('failed-precondition', 'No learners here yet. Share the code so they can join, then start the activity.');
   // A maze, logic grid or form in a version only some learners have: its rooms hold those learners only, so
   // nobody is given another version's content. (Each learner's work there is their own.)
   if (task.get('restricted') && OWN_WORK_KINDS.includes(config.kind)) {
@@ -171,7 +171,7 @@ async function startRun(db, a, data, now, replace, only) {
 // `teams` and one room whose players are the teams. Only a teacher of the class gets here, and nothing is kept with a learner.
 const TEAMS_WAIT = { pending: true, teams: true, message: 'Your teacher will start the game. Watch it here or on the class board.' };
 const moved = (meta, rooms) => rooms.some(r => r.exists && r.get('state.seq') !== meta.get('startSeqs')?.[r.id]);
-const teamsWrong = () => new HttpsError('invalid-argument', 'Use two to six teams.');
+const teamsWrong = () => new HttpsError('invalid-argument', 'You can have two to six teams.');
 
 // The teams, for the next team game of this live lesson: with their names and their order (lib/live.ts, `teams`).
 const keepTeams = (tx, a, data, teams) => tx.set(a.root.collection('live').doc('state'), { teams: { itemId: data.itemId, list: teams.map(t => ({ id: t.id, name: t.name })) } }, { merge: true });
@@ -193,7 +193,7 @@ async function changeTeams(db, a, data, now) {
     if (teams && was && data.replace !== true) {
       if (JSON.stringify(teams) === JSON.stringify(was)) return { teams: true };
       if (rooms.length) {
-        if (was.some(t => !teams.some(x => x.id === t.id))) throw new HttpsError('failed-precondition', 'You can take a team out before the game starts, not while you play.');
+        if (was.some(t => !teams.some(x => x.id === t.id))) throw new HttpsError('failed-precondition', 'You can only remove a team before the game starts.');
         const room = rooms[0].data(), untouched = !moved(meta, rooms);
         for (const t of teams) {
           const player = room.state.people.find(p => p.id === t.id);
@@ -455,7 +455,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
         const room = loaded[n].data;
         if (data.revisions?.[snap.id] !== room.state.seq) throw new HttpsError('aborted', 'A group has updated. Wait for the update, then try again.');
         room.state = transition(room.config, room.state, data.command, { id: a.uid, teacher: true }, now);
-        if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
+        if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');
     writeRoom(tx, snap.ref, a.run, snap.id, room, a.context);
       }
       tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
@@ -496,7 +496,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     try { room.state = transition(room.config, room.state, command, { id: a.uid, teacher: a.teacher }, now); }
     catch (e) { throw new HttpsError('failed-precondition', e.message || 'Try the next step.'); }
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
-    if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
+    if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');
     writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context, meta.get('watchers'));
     // A new turn order is the order of the teams from now on, here and in the next team game.
     const order = meta.get('teams') && command.type === 'turnOrder' ? room.state.people.map(p => ({ id: p.id, name: p.name })) : null;

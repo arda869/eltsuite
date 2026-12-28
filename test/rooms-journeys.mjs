@@ -251,7 +251,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByRole('button', { name: 'Bring everyone back' }).click(); await p.locator('.rm-board').waitFor({ state: 'detached' });
     await put(p, Object.fromEntries([1, 2, 3, 4, 5, 6].map((i) => ['callRooms/r-' + i, { state: 'used' }])));
     await p.getByRole('tab', { name: 'Groups', exact: true }).click(); await p.getByRole('button', { name: 'Start groups' }).click();
-    await p.getByText(/Nobody has moved|No call room is free/).first().waitFor({ timeout: 30000 }); need(!Object.keys(await read(p)).some((k) => k.includes('/groupRooms/')), 'Somebody was moved to a room that isn’t there');
+    await p.getByText(/Everyone is still in the main room|call rooms are busy/).first().waitFor({ timeout: 30000 }); need(!Object.keys(await read(p)).some((k) => k.includes('/groupRooms/')), 'Somebody was moved to a room that isn’t there');
     await p.getByRole('button', { name: 'Got it', exact: true }).click();
     // The pane itself breaks: the call window takes over, in the same call, with its controls.
     const before = await stats(p); await put(p, { [`${d.C}/live/state`]: { compare: { taskId: 'meet-a', title: 'x', answers: null, at: Date.now() } } });
@@ -284,7 +284,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const a = await s.ctx.newPage(); await a.goto(`${BASE}/dev.html?as=teacher`); await a.waitForFunction(() => !!window.__mockReady); await a.goto(`${BASE}/admin?tab=apps`);
     const sw = a.getByRole('switch', { name: 'Call inside the lesson' }); await sw.waitFor(); need(await sw.getAttribute('aria-checked') === 'true', 'The new screen is not on to begin with');
     await axe(a, 'Rooms: the super admin switch', out);
-    await sw.click(); await a.getByText('Calls that are on now carry on.').waitFor();
+    await sw.click(); await a.getByText('Calls that have already started will carry on.').waitFor();
     // The lesson that is open changes over by itself, in the same call, and the earlier group rooms work.
     await p.locator('.rm-pane').waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Leave the call' }).first().waitFor();
     need((await stats(p)).joins.length === 1, 'The switch dropped the call');
@@ -305,7 +305,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
   'Rooms: the pane in a window of its own, in the same call (SOW-015)': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE);
     await teach(p, s.at); await here(p, d, { Mia: {}, Leo: {} }); await call(p);
-    const [w] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'Open in its own window' }).click()]);
+    const [w] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'Open in a separate window' }).click()]);
     await w.locator('.rm-pane').waitFor(); await w.getByRole('tab', { name: 'Groups', exact: true }).click(); await w.getByRole('button', { name: 'Start groups' }).waitFor();
     need(!(await p.locator('.rm-pane').count()), 'The pane is in both windows');
     await axe(w, 'Rooms: own window', out);

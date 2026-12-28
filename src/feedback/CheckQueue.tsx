@@ -33,7 +33,7 @@ export function CheckQueue({ rows: all, one, many, open, onOpen, onSend, own, as
   const send = async (ids: string[]) => {
     setBusy(true); setError(''); setSaid('');
     try { await onSend(ids); setTicked([]); setSaid(ids.length === 1 ? `Sent to ${rows.find((r) => r.id === ids[0])?.name}.` : `Sent to ${ids.length} learners.`); return true; }
-    catch (e) { console.error(e); const m = (e as { code?: string; message?: string }); setError(m.code === 'functions/invalid-argument' && m.message ? m.message : 'We couldn’t send that just now. Check your connection and try again. Your changes are still here.'); return false; }
+    catch (e) { console.error(e); const m = (e as { code?: string; message?: string }); setError(m.code === 'functions/invalid-argument' && m.message ? m.message : 'We couldn’t send your feedback. Check your connection and try again. Your changes are still here.'); return false; }
     finally { setBusy(false); }
   };
   const current = rows.find((r) => r.id === open);
@@ -53,7 +53,7 @@ export function CheckQueue({ rows: all, one, many, open, onOpen, onSend, own, as
   }
   const ready = rows.filter(canSend), chosen = ticked.filter((id) => ready.some((r) => r.id === id));
   const groups: [string, CheckRow[]][] = [
-    ['Look at these first', rows.filter((r) => r.state === 'waiting' && r.reasons.length > 0 && !r.opened)],
+    ['Check these first', rows.filter((r) => r.state === 'waiting' && r.reasons.length > 0 && !r.opened)],
     ['Ready to send', ready],
     [still, rows.filter((r) => r.state === 'none')],
     ['Sent', rows.filter((r) => r.state === 'given')],

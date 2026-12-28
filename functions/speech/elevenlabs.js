@@ -7,7 +7,7 @@ export const ELEVEN_SPEECH_MODELS = ['eleven_v4', 'eleven_v3', 'eleven_multiling
 // The models known to take a speed. The others keep their own pace, and only the turns and the mix change.
 const PACED = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_flash_v2'];
 const voiceId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{10,80}$/.test(value);
-const serviceError = () => Error('ElevenLabs could not complete this request. Ask a super admin to check the selected model, key permissions and allowance.');
+const serviceError = () => Error('ElevenLabs couldn’t finish this request. Ask a super admin to check the selected model, key permissions and allowance.');
 
 // Only provider default voices are exposed to teachers. Private voice clones and
 // account metadata never leave the server, and OpenAI voice names are not remapped.
@@ -34,7 +34,7 @@ async function generateElevenTake(key, request, { model, fetchImpl = trackedFetc
   const id = typeof request.voice === 'string' && request.voice.startsWith('elevenlabs:') ? request.voice.slice(11) : '';
   if (!voiceId(id)) throw Error('The voice provider has changed. Choose an ElevenLabs voice before creating this take.');
   if (verifyVoice && !(await elevenVoiceOptions(key, { fetchImpl, model })).some(voice => voice.id === request.voice)) {
-    throw Error('This ElevenLabs voice is no longer available. Choose another voice.');
+    throw Error('We couldn’t find this voice. Choose another one.');
   }
   const prepared = prepareSpeechScript(request.text);
   if (!prepared.spoken) throw Error('Add words to speak as well as delivery directions.');

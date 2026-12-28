@@ -35,7 +35,7 @@ export function TeamsList({ teams, set }: { teams: PlayTeam[]; set: (teams: Play
     <ul className="lr-teams" aria-label="Teams">{teams.map(t => <li key={t.id}>
       <PlayerPiece player={teamPlayer(t)} colour={TEAM_COLOURS[letterOf(t)]} size={28} />
       <TeamName team={t} set={name => set(teams.map(x => (x.id === t.id ? { ...x, name } : x)))} />
-      {teams.length > TEAM_COUNT.min && <button type="button" className="icon-btn" aria-label={`Take out ${t.name}`} data-tip={`Take out ${t.name}`} onClick={() => set(teams.filter(x => x.id !== t.id))}><WinCloseIcon /></button>}
+      {teams.length > TEAM_COUNT.min && <button type="button" className="icon-btn" aria-label={`Remove ${t.name}`} data-tip={`Remove ${t.name}`} onClick={() => set(teams.filter(x => x.id !== t.id))}><WinCloseIcon /></button>}
     </li>)}</ul>
     <AddTeam teams={teams} set={set} />
   </>;

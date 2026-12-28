@@ -86,13 +86,13 @@ export function LinesPart({ d, set }: Part) {
   return <>
     <div className="ps-grid">
       <label className="ps-field"><span>Line numbers</span><NSelect className="ps-sel" aria-label="Line numbers" value={n?.each ?? ''} onChange={(e) => set({ lineNumbers: e.target.value ? { every: n?.every ?? 1, each: e.target.value as 'page' } : null })}><option value="">Off</option><option value="page">From 1 on each page</option><option value="doc">Through the document</option></NSelect></label>
-      {n && <label className="ps-field"><span>Show</span><NSelect className="ps-sel" aria-label="Which line numbers show" value={n.every} onChange={(e) => set({ lineNumbers: { ...n, every: Number(e.target.value) } })}>{[...new Set([1, 5, 10, n.every])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x === 1 ? 'Every line' : `Every ${x} lines`}</option>)}</NSelect></label>}
+      {n && <label className="ps-field"><span>Show</span><NSelect className="ps-sel" aria-label="Line numbers to show" value={n.every} onChange={(e) => set({ lineNumbers: { ...n, every: Number(e.target.value) } })}>{[...new Set([1, 5, 10, n.every])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x === 1 ? 'Every line' : `Every ${x} lines`}</option>)}</NSelect></label>}
     </div>
-    <p className="ps-note">{n && !d.paged ? 'A pageless document is numbered straight through. ' : ''}Useful for a reading text, so everyone can find “line 12”. Tables, contents and notes have no numbers. To leave out a paragraph, use Page flow in the pane at the right.</p>
+    <p className="ps-note">{n && !d.paged ? 'A pageless document has one set of line numbers. ' : ''}Useful for a reading text, so everyone can find “line 12”. Tables, contents and notes have no numbers. To leave out a paragraph, use Page flow in the pane on the right.</p>
     <div className="ps-grid">
       <label className="ps-field"><span>Language of the text</span><NSelect className="ps-sel" aria-label="Language of the text" value={langOf(d) ?? ''} onChange={(e) => set({ language: e.target.value || null })}><option value="">Not set</option>{LANGUAGES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}{langOf(d) && !LANGUAGES.some(([k]) => k === d.language) && <option value={d.language!}>{d.language}</option>}</NSelect></label>
       <label className="ps-check"><input type="checkbox" checked={!!d.hyphenate} onChange={(e) => set({ hyphenate: e.target.checked || null, ...(e.target.checked && !langOf(d) ? { language: 'en-GB' } : {}) })} />Split long words at the end of a line</label>
     </div>
-    {d.hyphenate && !can && <p className="ps-note" role="status">This browser can’t split words in this language, so they stay whole here and when you print from it. Other browsers and the Word document can split them.</p>}
+    {d.hyphenate && !can && <p className="ps-note" role="status">This browser can’t split words in this language, on screen or in print. Try another browser, or download the Word document.</p>}
   </>;
 }

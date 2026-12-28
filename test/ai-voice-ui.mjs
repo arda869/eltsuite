@@ -59,8 +59,8 @@ try {
   await slow.getByRole('button', { name: 'Listen', exact: true }).click(); await slow.getByRole('button', { name: 'One moment…' }).waitFor(); await slow.getByText('2 plays left', { exact: false }).waitFor(); await shot(b, 'dictation-loading');
   await slow.getByText('1 play left', { exact: false }).waitFor();
   await t.evaluate(() => localStorage.setItem('mockSpoken', 'down')); await b.evaluate(() => { sessionStorage.clear(); }); await b.reload(); await slow.waitFor();
-  await slow.getByRole('button', { name: 'Listen', exact: true }).click(); await slow.getByText('We couldn’t get the sound just now. Try again.').waitFor(); await slow.getByText('2 plays left', { exact: false }).waitFor();
-  await two.getByRole('button', { name: 'Listen' }).first().click(); await two.getByText('We couldn’t get the sound just now. Try again.').waitFor(); await shot(b, 'dictation-no-sound');
+  await slow.getByRole('button', { name: 'Listen', exact: true }).click(); await slow.getByText('We couldn’t get the sound. Try again.').waitFor(); await slow.getByText('2 plays left', { exact: false }).waitFor();
+  await two.getByRole('button', { name: 'Listen' }).first().click(); await two.getByText('We couldn’t get the sound. Try again.').waitFor(); await shot(b, 'dictation-no-sound');
   await slow.getByRole('button', { name: 'Skip the sentence' }).click(); await slow.getByText('You skipped the sentence.', { exact: false }).waitFor();
   await two.getByRole('button', { name: 'Skip the word' }).click(); await two.getByRole('button', { name: 'bed', exact: true }).click();
   const kept = async () => t.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs')))); await until(async () => /"noSound":true/.test(await kept()), 'the skip to be kept');

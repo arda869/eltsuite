@@ -19,7 +19,7 @@ export function ClassInvite({ c, onDecline }: { c: ClassDoc; onDecline?: () => v
       else { await declineInvite(c, email); onDecline?.(); }
     } catch (e) {
       console.error('class invitation', e);
-      setError('We couldn’t save your answer just now. Check your connection and try again.');
+      setError('We couldn’t save your answer. Check your connection and try again.');
     }
     setBusy(false);
   };

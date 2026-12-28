@@ -63,10 +63,10 @@ const adaptNotes = (cls, lesson) => [cls.get('level') && cls.get('level') !== 'M
 export function validateResourceAdaptation(value) {
   if (!value || !Array.isArray(value.practiceA) || !Array.isArray(value.practiceB) || !Array.isArray(value.practiceC?.experiences) ||
       value.practiceA.length !== 10 || value.practiceB.length !== 10 || value.practiceC.experiences.length !== 10 ||
-      !value.title?.trim() || !value.leadIn?.trim() || !value.teacherNotes?.trim()) throw new Error('The adaptation is incomplete. Try again.');
-  for (const entry of value.practiceA) if (typeof entry.question !== 'string' || entry.question.split('___').length !== 2 || !entry.question.includes('Have you ever') || !entry.answer?.trim()) throw new Error('The adapted questions need review. Try again.');
+      !value.title?.trim() || !value.leadIn?.trim() || !value.teacherNotes?.trim()) throw new Error('The new version is missing some parts. Try again.');
+  for (const entry of value.practiceA) if (typeof entry.question !== 'string' || entry.question.split('___').length !== 2 || !entry.question.includes('Have you ever') || !entry.answer?.trim()) throw new Error('The new questions weren’t good enough to use. Try again.');
   const matches = value.practiceB.map(entry => entry.targetNumber);
-  if (new Set(matches).size !== 10 || matches.some(number => !Number.isInteger(number) || number < 1 || number > 10) || value.practiceB.some(entry => !entry.question?.trim())) throw new Error('The follow-up key is incomplete. Try again.');
+  if (new Set(matches).size !== 10 || matches.some(number => !Number.isInteger(number) || number < 1 || number > 10) || value.practiceB.some(entry => !entry.question?.trim())) throw new Error('Some answers are missing from the new version. Try again.');
   if (value.practiceC.experiences.some(line => !line?.trim()) || !value.practiceC.instructions?.trim() || !value.practiceC.firstModel?.startsWith('Have you ever') || !value.practiceC.secondStarter?.startsWith('Have you ever')) throw new Error('Practice C is incomplete. Try again.');
   if (!value.produce?.instructions?.trim() || !value.produce?.reportInstruction?.trim() || !Array.isArray(value.produce.followUpExamples) || value.produce.followUpExamples.length !== 3 || value.produce.followUpExamples.some(line => !line?.trim())) throw new Error('The mingle stage is incomplete. Try again.');
   return value;
@@ -77,7 +77,7 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
   // The built-in kit keeps its own five-stage adaptation; every published activity, and one communicative
   // activity inside a task, is adapted by changing its words.
   if (d.editionId !== undefined || d.nodeId !== undefined) return editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl });
-  if (d.resourceId !== 'otp-002') throw new HttpsError('invalid-argument', 'This activity is not available for adaptation yet.');
+  if (d.resourceId !== 'otp-002') throw new HttpsError('invalid-argument', 'You can’t adapt this activity yet.');
   if (typeof d.requestId !== 'string' || !/^[\w-]{8,100}$/.test(d.requestId)) throw new HttpsError('invalid-argument', 'Start a new adaptation request.');
   if (!Array.isArray(d.quickChanges) || d.quickChanges.length > 4 || d.quickChanges.some(choice => !choices.has(choice)) || new Set(d.quickChanges).size !== d.quickChanges.length) throw new HttpsError('invalid-argument', 'Choose supported changes.');
   if (typeof d.instruction !== 'string' || d.instruction.length > 1000 || (!d.quickChanges.length && !d.instruction.trim())) throw new HttpsError('invalid-argument', 'Describe at least one change in up to 1,000 characters.');
@@ -91,9 +91,9 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
   const existing = await db.runTransaction(async tx => {
     const [current, b] = await Promise.all([tx.get(job), tx.get(budget)]);
     if (current.exists) {
-      if (current.get('fingerprint') !== fingerprint) throw new HttpsError('failed-precondition', 'These changes differ from the saved request. Start a new adaptation.');
+      if (current.get('fingerprint') !== fingerprint) throw new HttpsError('failed-precondition', 'This request has changed. Start a new request.');
       if (current.get('status') === 'completed') return current.get('result');
-      throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This adaptation is still being prepared. Try again shortly.' : 'This adaptation did not finish. Start a new request.');
+      throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
     try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
@@ -114,7 +114,7 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
     const adaptation = validateResourceAdaptation(output.value);
     await db.runTransaction(async tx => {
       const [current, b] = await Promise.all([tx.get(job), tx.get(budget)]);
-      if (current.get('status') !== 'running') throw new HttpsError('aborted', 'This adaptation changed while it was being prepared.');
+      if (current.get('status') !== 'running') throw new HttpsError('aborted', 'This version changed while we were making it.');
       const settled = settleBudget(b.get('committedMicroUsd'), current.get('reserved'), [output.usage]);
       tx.update(budget, { committedMicroUsd: settled.balance });
       tx.update(job, { status: 'completed', result: adaptation, costMicroUsd: settled.cost, completedAt: Timestamp.now() });
@@ -129,7 +129,7 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
       tx.update(job, { status: 'failed', completedAt: Timestamp.now() });
     }).catch(() => {});
     if (error instanceof HttpsError) throw error;
-    throw new HttpsError('unavailable', 'The adaptation could not be prepared. Your original activity is unchanged. Start a new request to try again.');
+    throw new HttpsError('unavailable', 'We couldn’t adapt this activity. The original is still here. Start again.');
   }
 }
 
@@ -165,9 +165,9 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
   const existing = await db.runTransaction(async tx => {
     const [current, b] = await Promise.all([tx.get(job), tx.get(budget)]);
     if (current.exists) {
-      if (current.get('fingerprint') !== fingerprint) throw new HttpsError('failed-precondition', 'These changes differ from the saved request. Start a new adaptation.');
+      if (current.get('fingerprint') !== fingerprint) throw new HttpsError('failed-precondition', 'This request has changed. Start a new request.');
       if (current.get('status') === 'completed') return current.get('result');
-      throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This adaptation is still being prepared. Try again shortly.' : 'This adaptation did not finish. Start a new request.');
+      throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
     try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
@@ -189,11 +189,11 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
     });
     let checked;
     try { checked = checkHubAdaptation(source.sections, output.value); }
-    catch (error) { throw new HttpsError('unavailable', `${error.message} Your original activity is unchanged.`); }
+    catch (error) { throw new HttpsError('unavailable', `${error.message} Your original activity hasn’t changed.`); }
     const adaptation = { kind: 'edition', title: checked.title || source.title, changeSummary: checked.changeSummary, changes: checked.changes.map(({ path, before, after }) => ({ path, before, after })) };
     await db.runTransaction(async tx => {
       const [current, b] = await Promise.all([tx.get(job), tx.get(budget)]);
-      if (current.get('status') !== 'running') throw new HttpsError('aborted', 'This adaptation changed while it was being prepared.');
+      if (current.get('status') !== 'running') throw new HttpsError('aborted', 'This version changed while we were making it.');
       const settled = settleBudget(b.get('committedMicroUsd'), current.get('reserved'), [output.usage]);
       tx.update(budget, { committedMicroUsd: settled.balance });
       tx.update(job, { status: 'completed', result: adaptation, costMicroUsd: settled.cost, completedAt: Timestamp.now() });
@@ -208,6 +208,6 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
       tx.update(job, { status: 'failed', completedAt: Timestamp.now() });
     }).catch(() => {});
     if (error instanceof HttpsError) throw error;
-    throw new HttpsError('unavailable', 'The adaptation could not be prepared. Your original activity is unchanged. Start a new request to try again.');
+    throw new HttpsError('unavailable', 'We couldn’t adapt this activity. The original is still here. Start again.');
   }
 }

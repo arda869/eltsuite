@@ -36,7 +36,7 @@ export function PhoneMedia({ uid, list, menu, onRecord, onAll }: { uid: string; 
             </li>
           ))}</ul>
         </div>
-      ) : <p className="pm-none">No recordings yet. Press Record, and what you record appears here.</p>}
+      ) : <p className="pm-none">No recordings yet. Press Record to make one.</p>}
     </div>
   );
 }

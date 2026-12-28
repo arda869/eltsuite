@@ -12,9 +12,9 @@ import type { TextEditing } from './useTextEditing';
 
 const Ic = ({ d, size = 17 }: { d: string; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const PROBLEM: Record<string, string> = {
-  restricted: 'Whoever made this PDF has locked it, so its words can’t be changed. You can still add text boxes, highlights and comments on top.',
-  encrypted: 'This PDF is protected with a password, so its words can’t be changed. You can still add text boxes, highlights and comments on top.',
-  password: 'This PDF is protected with a password, so its words can’t be changed. You can still add text boxes, highlights and comments on top.',
+  restricted: 'This PDF is locked, so you can’t change its words. You can still add text boxes, highlights and comments on top.',
+  encrypted: 'This PDF has a password, so you can’t change its words. You can still add text boxes, highlights and comments on top.',
+  password: 'This PDF has a password, so you can’t change its words. You can still add text boxes, highlights and comments on top.',
   damaged: 'Part of this PDF is damaged, so we can’t change its words safely. You can still add text boxes, highlights and comments on top.',
 };
 
@@ -26,29 +26,29 @@ export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onT
       {!inTab && <header><Ic d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3" /><h2>Edit text</h2><button type="button" className="ne-btn" aria-label="Close Edit text" data-tip="Close (Esc)" onClick={onClose}><Ic d="M6 6l12 12M18 6 6 18" /></button></header>}
       {te.problem ? (
         <div className="pte-say" role="status">
-          <p>{PROBLEM[te.problem] ?? 'We couldn’t read the words of this PDF just now. Check your connection and try again. Your PDF is safe.'}</p>
+          <p>{PROBLEM[te.problem] ?? 'We couldn’t read the words in this PDF. Check your connection and try again. Your PDF is safe.'}</p>
           {!PROBLEM[te.problem] && <button type="button" className="btn small-btn" onClick={te.setProblemAgain}>Try again</button>}
         </div>
       ) : te.block && te.draft ? <Paragraph te={te} sees={sees} /> : te.picture && cur ? <PictureControls te={te} sees={sees} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
         : here.kind === 'scan' && (!here.read || !here.blocks.length || (here.conf ?? 100) < POOR) ? (
           <div className="pte-say" role="status">
-            {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change the words.'}</p>
-              : !here.blocks.length ? <p>We didn’t find any words on this page. To write something, put a text box on top.</p>
-              : <p>We couldn’t read this page well. The page may be faint, crooked, on its side, in handwriting, or in a language we can’t read yet. We read English best. Click a line to type the line again, or put a text box on top.</p>}
-            {onClean && (here.conf ?? 100) < POOR && <p>Clean up a scan makes a grey or crooked page clear.</p>}
+            {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan, which is a picture of a page. Read the text first, then you can change the words.'}</p>
+              : !here.blocks.length ? <p>We couldn’t find any words on this page. To write something, add a text box.</p>
+              : <p>We couldn’t read this page well. It may be faint, crooked or sideways, or have handwriting or a language we can’t read. We read English best. Click a line to type it again, or add a text box.</p>}
+            {onClean && (here.conf ?? 100) < POOR && <p>Use Clean up a scan for a grey or crooked page.</p>}
             <span className="pte-row">{onReadText && !here.read && !reading && <button type="button" className="btn small-btn primary" onClick={onReadText}>Read the text</button>}{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>
         ) : !here.blocks.length ? <p className="pte-lead">There are no words to change on this page.</p>
         : here.kind === 'scan' ? (
           <div className="pte-say">
             <p className="pte-lead">Click any line on this scanned page and type.</p>
-            <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like the old one. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
+            <p className="hint">Your words cover the old ones, in a similar font. The rest of the scan stays as it is.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' Check the words with a dotted line. We may have read them wrongly.' : ''}</p>
           </div>
-        ) : <p className="pte-lead">Click any words on the page and type. If the words get too long for their place, we make the letters a little smaller.</p>}
+        ) : <p className="pte-lead">Click any words on the page and type. If they don’t fit, we’ll make the letters a little smaller.</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
           {sees && te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
-          <p className="hint">We keep the PDF you uploaded as it was. People you share this file with may still be able to get the uploaded PDF. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture, under the cover. ' : ''}Don’t use Edit text to hide private details.</p>
+          <p className="hint">Your original PDF is kept, and people who can open this file may be able to get it. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture. ' : ''}Don’t use Edit text to hide private details.</p>
         </footer>
       )}
     </aside>
@@ -78,7 +78,7 @@ function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
     <>
       {(clash || none.length > 0) && (
         <div className="pte-warn" role="status">
-          <p>{none.length ? `None of our fonts has ${none.slice(0, 4).map((c) => `“${c}”`).join(', ')}. Delete that part, and the rest is saved.` : CLASH[clash!]}</p>
+          <p>{none.length ? `Our fonts don’t have ${none.slice(0, 4).map((c) => `“${c}”`).join(', ')}. Delete the missing characters to save the rest.` : CLASH[clash!]}</p>
           {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make the text fit</button>}
         </div>
       )}
@@ -90,14 +90,14 @@ function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
       </select>
       <WordControls look={{ size: r.size, bold: r.bold, italic: r.italic, u: r.u, colour: r.colour, align: d.align }} own={{ c: r.own, label: 'The page’s own colour' }} onSize={size} toggle={(k) => toggle(te, k)} onColour={(c) => te.dress({ c })} onAlign={b.scan ? undefined : (align) => te.shape({ align })} />
       {!b.scan && <>      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label></>}
-      {note && <p className="pte-font" role="status">{note.missing.length ? `This PDF doesn’t have ${note.missing.length === 1 ? 'the letter' : 'the letters'} ${note.missing.slice(0, 4).map((c) => `“${c}”`).join(', ')} in its font. We’ve used a close match, ${note.to}, for this paragraph.` : `We’ve used ${note.to}, a close match for this PDF’s font.`}</p>}
+      {note && <p className="pte-font" role="status">{note.missing.length ? `This PDF’s font doesn’t have ${note.missing.length === 1 ? 'the letter' : 'the letters'} ${note.missing.slice(0, 4).map((c) => `“${c}”`).join(', ')}. We’ve used a similar font, ${note.to}, for this paragraph.` : `We’ve used ${note.to}, a similar font.`}</p>}
       {sees && (changes.length > 0 || b.edit || b.scanEdit) && (
         <>
           <h3>You changed</h3>
           <div className="pte-changed">
             {changes.slice(0, 5).map((c, i) => <p key={i}>{c.old && <del>{c.old}</del>} {c.now && <ins>{c.now}</ins>}</p>)}
             {changes.length > 5 && <p className="hint">and {changes.length - 5} more</p>}
-            <button type="button" className="btn small-btn" onClick={te.putBack}><Ic d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" size={14} /> {changes.length ? 'Put the old words back' : 'Put the text back as it was'}</button>
+            <button type="button" className="btn small-btn" onClick={te.putBack}><Ic d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" size={14} /> {changes.length ? 'Restore the old words' : 'Restore the original text'}</button>
           </div>
         </>
       )}
@@ -111,12 +111,12 @@ function PictureControls({ te, sees }: { te: TextEditing; sees: boolean }) {
   return (
     <>
       <h3>This picture</h3>
-      <p className="pte-lead">Drag the picture to another place. Drag a corner to make the picture bigger or smaller.</p>
+      <p className="pte-lead">Drag the picture to move it. Drag a corner to change the size.</p>
       <div className="pte-row">
         <button type="button" className="btn small-btn" onClick={() => pick.current?.click()}>Replace</button>
         <button type="button" className="btn small-btn" onClick={() => te.dropPicture(p, page)}>Delete</button>
       </div>
-      {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Put the picture back as it was</button>}
+      {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Restore the original picture</button>}
       <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Choose a picture" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void te.replacePicture(p, page, f); }} />
     </>
   );

@@ -76,9 +76,9 @@ function TalkToCheck({ c, edit, change, unsaved }: { c: Talk; edit: Edit; change
         {isChoice(d) && d.kind === 'mark' && d.guide && <MarksToCheck d={d} edit={edit} change={change} />}
         <section className="chw-to">
           <h2>To {first}</h2>
-          <p>{c.state === 'given' ? 'You sent this. Change it and send it again if you need to.' : 'A first draft from AI. Change anything you like. Nothing goes until you send it.'}</p>
+          <p>{c.state === 'given' ? 'You’ve sent this feedback. You can still change it and send it again.' : 'This is a first draft from AI. Change anything you like. Your learner only sees the feedback when you press Send.'}</p>
           {isChoice(d) ? <ChoiceFields d={d} edit={edit} change={change} /> : <OldFields d={d} edit={edit} change={change} />}
-          {unsaved && <p role="alert">We couldn’t save your changes just now. They are still here, and go with the feedback when you send it.</p>}
+          {unsaved && <p role="alert">We couldn’t save your changes. They’re still here, and they’ll be included when you send the feedback.</p>}
         </section>
       </div>
     </div>
@@ -89,7 +89,7 @@ function MarksToCheck({ d, edit, change }: Fields<ChoiceFeedback>) {
   const first = d.crit ?? {}, value = { ...first, ...edit.crit }, guide = d.guide!, mark = shortMark(guide, value), note = shortNote(d.task, true);
   return (
     <section className="mkc">
-      <p className="mkc-head"><b>{mark ? (guide.scale === 'bands' ? `Band ${mark}` : mark) : 'No whole mark yet'}</b><span>{guide.name}. Our estimate, from the words only. You decide.</span></p>
+      <p className="mkc-head"><b>{mark ? (guide.scale === 'bands' ? `Band ${mark}` : mark) : 'No whole mark yet'}</b><span>{guide.name}. We estimated the mark from the words only. You decide.</span></p>
       {note && <p className="mkc-note">{note}</p>}
       <CriteriaFields guide={guide} first={first} value={value} why={d.why} onChange={(name, m) => change({ crit: { ...edit.crit, [name]: m } })} />
     </section>
@@ -97,18 +97,18 @@ function MarksToCheck({ d, edit, change }: Fields<ChoiceFeedback>) {
 }
 function Quotes({ label, all, kept, onChange }: { label: string; all: string[]; kept: string[]; onChange: (q: string[]) => void }) {
   if (!all.length) return null;
-  return <div className="chw-part"><b>{label}</b><ul>{all.map((q) => { const on = kept.includes(q); return <li key={q}><span style={on ? undefined : { textDecoration: 'line-through' }}>“{q}”</span><button type="button" className="btn link small" onClick={() => onChange(on ? kept.filter((x) => x !== q) : all.filter((x) => x === q || kept.includes(x)))}>{on ? 'Take it off' : 'Put it back'}</button></li>; })}</ul></div>;
+  return <div className="chw-part"><b>{label}</b><ul>{all.map((q) => { const on = kept.includes(q); return <li key={q}><span style={on ? undefined : { textDecoration: 'line-through' }}>“{q}”</span><button type="button" className="btn link small" onClick={() => onChange(on ? kept.filter((x) => x !== q) : all.filter((x) => x === q || kept.includes(x)))}>{on ? 'Remove' : 'Restore'}</button></li>; })}</ul></div>;
 }
 function ChoiceFields({ d, edit, change }: Fields<ChoiceFeedback>) {
   const fix = edit.fix === null ? null : d.fix, tip = taskTip(d.task, true);
   return <>
     <CheckText label="What went well" value={edit.well ?? d.well} onChange={(well) => change({ well })} />
     <Quotes label="Their words" all={d.quotes} kept={edit.quotes ?? d.quotes} onChange={(quotes) => change({ quotes })} />
-    {fix && <div className="chw-part"><b>Say it another way</b><ul><li><span>“{fix.said}”</span><button type="button" className="btn link small" onClick={() => change({ fix: null })}>Take it off</button></li></ul>
+    {fix && <div className="chw-part"><b>Say it another way</b><ul><li><span>“{fix.said}”</span><button type="button" className="btn link small" onClick={() => change({ fix: null })}>Remove</button></li></ul>
       <CheckText label="Better" rows={1} max={300} value={edit.fix?.better ?? fix.better} onChange={(better) => change({ fix: { ...edit.fix, better } })} />
       <CheckText label="Why" rows={1} max={300} value={edit.fix?.why ?? fix.why ?? ''} onChange={(why) => change({ fix: { ...edit.fix, why } })} /></div>}
-    {d.fix && !fix && <button type="button" className="btn small-btn" onClick={() => change({ fix: {} })}>Put the correction back</button>}
-    {(tip || edit.tip) && <CheckText label="The task" rows={1} max={300} value={edit.tip ?? tip} onChange={(v) => change({ tip: v })} hint="Leave it empty to say nothing." />}
+    {d.fix && !fix && <button type="button" className="btn small-btn" onClick={() => change({ fix: {} })}>Restore the correction</button>}
+    {(tip || edit.tip) && <CheckText label="The task" rows={1} max={300} value={edit.tip ?? tip} onChange={(v) => change({ tip: v })} hint="You can leave this box empty." />}
     <CheckText label="Try this next" value={edit.next ?? d.next} onChange={(next) => change({ next })} />
   </>;
 }
@@ -118,6 +118,6 @@ function OldFields({ d, edit, change }: Fields<OldFeedback>) {
     <Quotes label="Their words" all={d.evidence} kept={edit.evidence ?? d.evidence} onChange={(evidence) => change({ evidence })} />
     <CheckText label="How the conversation went" max={1200} value={edit.communication ?? d.communication} onChange={(communication) => change({ communication })} />
     <CheckText label="Try this next" max={1200} value={edit.nextStep ?? d.nextStep} onChange={(nextStep) => change({ nextStep })} />
-    <CheckText label="A way to start" rows={1} value={edit.retryPrompt ?? d.retryPrompt} onChange={(retryPrompt) => change({ retryPrompt })} />
+    <CheckText label="Suggested first line" rows={1} value={edit.retryPrompt ?? d.retryPrompt} onChange={(retryPrompt) => change({ retryPrompt })} />
   </>;
 }

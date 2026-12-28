@@ -25,9 +25,9 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
  const ref=job.collection('pictures').doc(id),old=await ref.get();
  if(d.action==='rebuildPictureStatus')return result(id,old.exists?old.data():{status:'notStarted'});
  if(old.exists)return result(id,old.data());
- if(j.get('createdItemId'))throw new HttpsError('failed-precondition','This import was already added. Recreate a picture from a new import.');
+ if(j.get('createdItemId'))throw new HttpsError('failed-precondition','You’ve already added this import. Start a new import to make the picture again.');
  const source=await readImportSource(job),original=source?.images[spec.sourceImage-1];
- if(!original)throw new HttpsError('invalid-argument','That source picture preview is unavailable. Choose a supplied page image.');
+ if(!original)throw new HttpsError('invalid-argument','We couldn’t load that picture from the source. Choose one of the page images.');
  if(source.answerKeyImageStart!==undefined&&spec.sourceImage>source.answerKeyImageStart)throw new HttpsError('invalid-argument','Choose an illustration from the worksheet, not an answer-key page.');
  const policy=await usageContext(db,req.auth),month=new Date().toISOString().slice(0,7),budget=db.doc((policy.isAdmin?'aiAdminBudgets/':'aiBudgets/')+month),deadline=Date.now()+350000;
  const imageModel=await liveMediaModelFor('import_picture','gpt-image-2.5-flare',{db});
@@ -48,8 +48,8 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
    const prompt=`Recreate ONLY the illustration inside this source-page region: x=${spec.x}%, y=${spec.y}%, width=${spec.width}%, height=${spec.height}%. The supplied image is the original reference, not a new creative brief. Match the original illustration as closely as possible. Preserve exact object counts, identity, colours, relative positions, actions, facial expressions and any labels needed to answer the activity. Clean scan noise and paper shadows while retaining the illustration's content and style. Do not draw a whole worksheet, surrounding questions, answer key, unrelated page content, borders or extra objects. Do not infer unreadable details. Retain attribution separately in the task text. Illustration details: ${spec.recreationPrompt}. ${attempt?'The previous version failed comparison. Correct these differences: '+quality.issues.join('; '):''}`;
    const sourceSize=jpegSize(Buffer.from(original.split(',')[1],'base64')),ratio=sourceSize.width*spec.width/(sourceSize.height*spec.height),size=ratio>1.25?'1536x1024':ratio<.8?'1024x1536':'1024x1024';
    const response=await routedImageResponse('import_picture',{apiKey,resolvedModel:imageModel,timeoutMs:Math.min(180000,deadline-Date.now()-30000),request:{model:'gpt-image-2.5-flare',images:[{image_url:original}],prompt,n:1,size,quality:'low',output_format:'jpeg',output_compression:65}});
-   if(!response.ok)throw Error('Picture recreation could not finish.');
-   const body=await response.json(),data=body.data?.[0]?.b64_json;if(typeof data!=='string'||data.length>820000)throw Error('The recreated image exceeds the storage limit.');
+   if(!response.ok)throw Error('We couldn’t make the picture again.');
+   const body=await response.json(),data=body.data?.[0]?.b64_json;if(typeof data!=='string'||data.length>820000)throw Error('The new picture is too large to save.');
    const bytes=Buffer.from(data,'base64');if(bytes.length<100||bytes.length>600000)throw Error('Invalid picture.');const dimensions=jpegSize(bytes);if(Math.max(dimensions.width,dimensions.height)>1536||Math.min(dimensions.width,dimensions.height)<1)throw Error('Invalid picture dimensions.');jpeg='data:image/jpeg;base64,'+bytes.toString('base64');
    await ref.update({jpeg,attempts:attempt+1});
    try{

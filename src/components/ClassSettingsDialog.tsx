@@ -138,7 +138,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
       onClose();
     } catch (err) {
       console.error(err);
-      setError('We couldn’t save these class settings. Please try again. If it keeps happening, contact support.');
+      setError('We couldn’t save these class settings. Try again. If the problem continues, contact support.');
       setBusy(false);
     }
   }
@@ -148,7 +148,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
       kicker={c.name} title="Class settings" label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
       onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
       note={leaving
-        ? <span className="cs-foot-msg" role="alert">Close without saving? Your changes to this class go. You can’t undo this.</span>
+        ? <span className="cs-foot-msg" role="alert">Close without saving? You’ll lose your changes to this class. You can’t undo this.</span>
         : error ? <span className="error cs-foot-msg" role="alert">{error}</span> : dirty ? 'You have unsaved changes.' : undefined}
       actions={leaving ? (
         <>
@@ -179,7 +179,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
         {c.kind === 'training' && kind === 'language' && (
           <span className="error" role="alert">
-            As a language class, the teacher training tools are hidden: language analysis cards, lesson plans, observation forms, video comments and loop input notes no longer show in lessons. They come back if you change it back.
+            In a language class, lessons don’t show the teacher training tools: language analysis cards, lesson plans, observation forms, video comments and loop input notes. To get them back, change this setting again.
           </span>
         )}
         {kind === 'language' ? (
@@ -196,7 +196,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
         </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-looks" aria-labelledby="cs-nav-looks" hidden={section !== 'looks'}>
-        <h3 className="cs-sec">How it looks</h3>
+        <h3 className="cs-sec">Style</h3>
         <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
         <div style={{ ['--accent' as string]: THEMES.find((t) => t.key === themeColor)?.accent }}>
           <CoverPicker classId={c.id} value={cover} onChange={setCover} />
@@ -230,9 +230,9 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
               </label>
             </div>
             <label className="field">
-              Learners see the link
+              When learners see the link
               <NSelect value={visibility} onChange={(e) => setVisibility(e.target.value as Meeting['visibility'])}>
-                <option value="live">Only while a lesson is live</option>
+                <option value="live">Only during a live lesson</option>
                 <option value="before15">From 15 minutes before the lesson</option>
                 <option value="always">Always</option>
               </NSelect>
@@ -248,14 +248,14 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="switch-row">
             <span>
               Show learners where I am
-              <span className="hint">{tr('Learners see which task you’re on')}</span>
+              <span className="hint">{tr('Learners see which task you’re teaching')}</span>
             </span>
             <input type="checkbox" checked={showMarker} onChange={() => setShowMarker((v) => !v)} />
           </label>
           <label className="switch-row">
             <span>
               Show me where learners are
-              <span className="hint">{tr('See which task each learner is on')}</span>
+              <span className="hint">{tr('See which task each learner is doing')}</span>
             </span>
             <input type="checkbox" checked={seeLearners} onChange={() => setSeeLearners((v) => !v)} />
           </label>
@@ -278,15 +278,15 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         <div className="field">
           <span>What to call people in this class</span>
           <span className="hint">The app uses these words in this class, for you and for them.</span>
-          <TermRow label="The people who learn" words={LEARNER_WORDS} one={terms.learner} many={terms.learners} onChange={(a, b) => setTerms({ ...terms, learner: a, learners: b })} />
-          <TermRow label="The people who teach" words={TEACHER_WORDS} one={terms.teacher} many={terms.teachers} onChange={(a, b) => setTerms({ ...terms, teacher: a, teachers: b })} />
+          <TermRow label="Name for learners" words={LEARNER_WORDS} one={terms.learner} many={terms.learners} onChange={(a, b) => setTerms({ ...terms, learner: a, learners: b })} />
+          <TermRow label="Name for teachers" words={TEACHER_WORDS} one={terms.teacher} many={terms.teachers} onChange={(a, b) => setTerms({ ...terms, teacher: a, teachers: b })} />
         </div>
         <div className="field cs-learners">
           <span>{tr('Learners')}</span>
           <label className="cs-row">
             <span>
               Messages
-              <span className="hint">{tr('Who learners in this class can write to')}</span>
+              <span className="hint">{tr('People learners can message')}</span>
             </span>
             <NSelect value={msgMode} onChange={(e) => setMsgMode(e.target.value as MessagingMode)}>
               <option value="off">No messages</option>
@@ -298,14 +298,14 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="switch-row">
             <span>
               {tr('Learners can send task elements in messages')}
-              <span className="hint">{tr('Questions, vocabulary boxes and other elements from + Add. When off, learners send text and pictures.')}</span>
+              <span className="hint">{tr('Questions, vocabulary boxes and other elements from + Add. When this setting is off, learners can only send text and pictures.')}</span>
             </span>
             <input type="checkbox" checked={learnerElements} onChange={() => setLearnerElements((v) => !v)} />
           </label>
           <label className="cs-row">
             <span>
               Profile pictures
-              <span className="hint">Photos are seen by everyone in the class</span>
+              <span className="hint">Everyone in the class can see the photos</span>
             </span>
             <NSelect value={photos ? 'photos' : 'icons'} onChange={(e) => setPhotos(e.target.value === 'photos')}>
               <option value="icons">Only the ready-made pictures</option>
@@ -321,7 +321,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
               {nameOk.includes('first') && <option value="first">First name only (Anna)</option>}
               {nameOk.includes('initial') && <option value="initial">First name and initial (Anna S.)</option>}
               {nameOk.includes('full') && <option value="full">Full name (Anna Silva)</option>}
-              {nameOk.includes('nick') && <option value="nick">{tr('A nickname I give each learner')}</option>}
+              {nameOk.includes('nick') && <option value="nick">{tr('A nickname from me')}</option>}
             </NSelect>
           </label>
           {names === 'nick' && (
@@ -344,7 +344,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="cs-row">
             <span>
               Email and Google sign-in
-              <span className="hint">{tr('Learners can link their account to sign in with Google, and add an email for message summaries')}</span>
+              <span className="hint">{tr('Learners can link a Google account to sign in, and add an email for message summaries')}</span>
             </span>
             {orgEmail && <span className="hint cs-org">{emailOk.length === 1 ? `Set by ${org?.name}` : `${org?.name} chooses which you can use`}</span>}
             <NSelect value={emailLink} disabled={emailOk.length === 1} onChange={(e) => setEmailLink(e.target.value as 'off' | 'optional' | 'required')}>
@@ -356,7 +356,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <div className="cs-row cs-tools-row">
             <span>
               Writing tools
-              <span className="hint">The tools {terms.learners} get when they write messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
+              <span className="hint">The tools {terms.learners} can use in messages, notes and shared documents. {LEARNER_TOOLS.filter((t) => tools[t.k]).length} of {LEARNER_TOOLS.length} on.</span>
             </span>
             <button type="button" className="btn small-btn" onClick={() => setShowTools((v) => !v)}>
               {showTools ? 'Done' : 'Choose…'}
@@ -370,7 +370,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
                   <span>{t.label}</span>
                 </label>
               ))}
-              <span className="hint">{tr('Pronunciation, grammar labels and definitions start off, so learners only see them when you want them to.')}</span>
+              <span className="hint">{tr('Pronunciation, grammar labels and definitions start switched off. Turn them on when learners are ready for them.')}</span>
             </div>
           )}
         </div>
@@ -419,14 +419,14 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="switch-row">
             <span>
               {tr('Learners can print lessons')}
-              <span className="hint">{tr('A Print button in each lesson makes a worksheet, like yours. Learners choose whether their answers are on it. Exams never print.')}</span>
+              <span className="hint">{tr('Learners get a Print button in each lesson, like yours, and choose whether to include their answers. Exams never print.')}</span>
             </span>
             <input type="checkbox" checked={printLearners} onChange={() => setPrintLearners((v) => !v)} />
           </label>
           <label className={'switch-row' + (printLearners ? '' : ' off')}>
             <span>
               {tr('Learners can print the answer key')}
-              <span className="hint">{printLearners ? tr('The key prints on its own page, so learners can see the answers before they check their work.') : tr('Turn on printing lessons first.')}</span>
+              <span className="hint">{printLearners ? tr('The key prints on a separate page, so learners can see the answers before they check their work.') : tr('Turn on printing lessons first.')}</span>
             </span>
             <input type="checkbox" checked={printLearners && printKey} disabled={!printLearners} onChange={() => setPrintKey((v) => !v)} />
           </label>
@@ -456,7 +456,7 @@ function TermRow({ label, words, one, many, onChange }: { label: string; words: 
       {own && (
         <span className="cs-term-own">
           <input value={one} placeholder="One: apprentice" maxLength={24} onChange={(e) => onChange(e.target.value.toLowerCase(), many)} aria-label="One person" />
-          <input value={many} placeholder="More than one: apprentices" maxLength={26} onChange={(e) => onChange(one, e.target.value.toLowerCase())} aria-label="More than one" />
+          <input value={many} placeholder="Plural: apprentices" maxLength={26} onChange={(e) => onChange(one, e.target.value.toLowerCase())} aria-label="More than one" />
         </span>
       )}
     </div>

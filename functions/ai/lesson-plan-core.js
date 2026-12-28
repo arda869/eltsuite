@@ -88,6 +88,6 @@ export function checkLessonPlan(value, input) {
     stages: once(v.stages, want.stages).map((s) => ({ id: s.id, aim: line(s.aim, 400) })).filter((s) => s.aim),
     tasks: once(v.tasks, want.tasks).map((t) => ({ id: t.id, minutes: whole(t.minutes, 180) })).filter((t) => t.minutes),
   };
-  if (!out.aim && !out.subaims && !out.assumptions && !out.problems.length && !out.language.length && !out.stages.length && !out.tasks.length) throw Error('Nothing came back that could be used.');
+  if (!out.aim && !out.subaims && !out.assumptions && !out.problems.length && !out.language.length && !out.stages.length && !out.tasks.length) throw Error('We couldn’t make any suggestions. Try again.');
   return out;
 }

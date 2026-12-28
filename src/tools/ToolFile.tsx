@@ -41,10 +41,10 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
   return (
     <div className="xt-file">
       {slot && createPortal(bar, slot)}
-      {canEdit && <SaveState className="xt-unsaved" status={status}>We couldn’t save that just now. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
+      {canEdit && <SaveState className="xt-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
       {map || chart ? (
         canEdit && !small ? (map ? <MapEditor key={d.id} page figure={map} onSave={(f) => change({ ...tool, figure: f })} /> : <ChartEditor page figure={chart!} onSave={(f) => change({ ...tool, figure: f })} />)
-          : <div className="xt-figure"><FigureCanvas figure={(map ?? chart)!} />{canEdit && <p>Open this on a bigger screen to change it.</p>}</div>
+          : <div className="xt-figure"><FigureCanvas figure={(map ?? chart)!} />{canEdit && <p>Use a larger screen to make changes.</p>}</div>
       ) : (
         <Suspense fallback={<p className="xt-wait" role="status">One moment…</p>}>
           {kind === 'talk' ? <TalkFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />

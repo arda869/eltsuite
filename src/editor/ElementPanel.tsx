@@ -197,8 +197,8 @@ export function PRichList({ label, list, attrs, parts, others, set, placeholder 
 export function PNotes({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
   return (
     <>
-      <PRich label="Hint" field="hint" attrs={attrs} update={update} placeholder="Shown when it’s wrong and they can try again" />
-      <PRich label="Feedback" field="feedback" attrs={attrs} update={update} placeholder="Shown with the correct answer when it’s wrong" />
+      <PRich label="Hint" field="hint" attrs={attrs} update={update} placeholder="Learners see the hint when they’re wrong and can try again" />
+      <PRich label="Feedback" field="feedback" attrs={attrs} update={update} placeholder="Learners see the feedback with the correct answer when they’re wrong" />
     </>
   );
 }

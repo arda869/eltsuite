@@ -19,7 +19,7 @@ export const dataUrl = (blob: Blob) => new Promise<string>((done, fail) => {
 });
 export const fetched = async (url: string) => {
   const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-  if (!r.ok) throw Error('It could not be fetched.');
+  if (!r.ok) throw Error('We couldn’t load the file.');
   return r.blob();
 };
 
@@ -50,7 +50,7 @@ export function holder(tooBig: string) {
 export async function part(file: string): Promise<string> {
   const text = await fetch('/offline-player/' + file).then((r) => (r.ok ? r.text() : ''), () => '');
   // A build without the player answers with the app’s own page.
-  if (!text || text.trimStart().startsWith('<!')) throw new CantDownload('We couldn’t make the file just now. Refresh the page, then try again.');
+  if (!text || text.trimStart().startsWith('<!')) throw new CantDownload('We couldn’t make the file. Refresh the page, then try again.');
   return text;
 }
 

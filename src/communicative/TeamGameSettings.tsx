@@ -8,7 +8,7 @@ import type { GridColumn } from './ItemGrid';
 // and the columns of their item grid. Their settings are in ActivitySettings.tsx.
 
 export const GAME_DEFAULTS: Record<GameKind, string> = {
-  backToBoard: 'One of you sits with your back to the board. Explain the word on the board without saying it.',
+  backToBoard: 'One of you sits with your back to the board. The others explain the word on the board without saying it.',
   pairedCrossword: 'Explain your words to your partner without saying them. Write in the words your partner explains.',
   hangman: 'Guess the word one letter at a time. Read the clue first.',
 };
@@ -27,7 +27,7 @@ const clue = (label: string, placeholder: string): GridColumn => ({ key: 'clue',
 export function gameGridColumns(kind: string): GridColumn[] {
   switch (kind as GameKind) {
     case 'backToBoard': return [main('Word', 'The word the class explains')];
-    case 'pairedCrossword': return [main('Word', 'For example: airport'), clue('Clue (optional)', 'Helps the learner explain it')];
+    case 'pairedCrossword': return [main('Word', 'For example: airport'), clue('Clue (optional)', 'Words to help the explainer')];
     case 'hangman': return [main('Word', 'For example: airport'), clue('Clue', 'A place where planes land')];
   }
   return [];

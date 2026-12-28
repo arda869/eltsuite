@@ -107,7 +107,7 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
         title="Activity"
         lede={
           <>
-            What people do when they come. Teachers: every visit, page and click (what they clicked, never what they typed). Learners: only when they came. Kept for 90 days. {today.length ? `${today.length} people came in the last 24 hours.` : ''}
+            What people do in ELT Suite. For teachers, we keep every visit, page and click, but never what they type. For learners, we only keep the times of their visits. We delete these records after 90 days. {today.length ? `${today.length} people came in the last 24 hours.` : ''}
           </>
         }
       />
@@ -132,11 +132,11 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
                 </button>
               </li>
             ))}
-            {sums && !list.length && <li className="hint us-none">{words ? 'Nobody matches.' : 'Nobody yet: activity starts with the next visit.'}</li>}
+            {sums && !list.length && <li className="hint us-none">{words ? 'Nobody matches.' : 'Nobody yet. Activity shows here from the next visit.'}</li>}
           </ul>
         </aside>
         <section className="us-main" aria-label="Their visits">
-          {cur ? <Visits uid={cur.uid} name={nameOf(cur)} role={cur.role} /> : <Empty title="Choose someone" text="Their visits appear here, newest first, with what they did in each." />}
+          {cur ? <Visits uid={cur.uid} name={nameOf(cur)} role={cur.role} /> : <Empty title="Choose someone" text="Their visits will show here, newest first, with what they did." />}
         </section>
       </div>
     </div>
@@ -148,7 +148,7 @@ function Visits({ uid, name, role }: { uid: string; name: string; role: 'teacher
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => setOpen(null), [uid]);
   if (!visits) return <span className="hint">Opening their visits…</span>;
-  if (!visits.length) return <Empty title={`${name} has no visits yet`} text="Visits are kept from now on, for 90 days." />;
+  if (!visits.length) return <Empty title={`${name} has no visits yet`} text="Visits are kept for 90 days, starting now." />;
   const first = open ?? visits[0].id;
   return (
     <div className="us-visits">

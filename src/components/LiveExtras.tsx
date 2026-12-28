@@ -38,7 +38,7 @@ function BigTime({ children, tone, onClose }: { children: string; tone: string; 
   // On the page itself: in the task it would be drawn as much larger as the task is.
   return createPortal(
     <dialog ref={ref} className={'timer-fill' + tone} aria-label="Timer" onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
-      <button type="button" autoFocus aria-label="Make the time small again" onClick={onClose}>
+      <button type="button" autoFocus aria-label="Make the timer small again" onClick={onClose}>
         <span role="timer" aria-live="off" style={{ ['--n' as string]: children.length }}>{children}</span>
       </button>
     </dialog>, document.body);
@@ -50,7 +50,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
   const rang = useRef(false);
   const [big, setBig] = useState(false);
   useEffect(() => { if (!timer) setBig(false); }, [!timer]);
-  const small = (ring: ReactNode, body: ReactNode) => (onStop ? <button type="button" className="timer-grow" aria-label="Fill the board with the time" data-tip="Fill the board" onClick={() => setBig(true)}>{ring}{body}</button> : <>{ring}{body}</>);
+  const small = (ring: ReactNode, body: ReactNode) => (onStop ? <button type="button" className="timer-grow" aria-label="Make the timer fill the board" data-tip="Fill the board" onClick={() => setBig(true)}>{ring}{body}</button> : <>{ring}{body}</>);
   const large = (text: string, tone = '') => big && <BigTime tone={tone} onClose={() => setBig(false)}>{text}</BigTime>;
   useEffect(() => {
     if (!timer) return;
@@ -154,7 +154,7 @@ export function TimerMenu({ timer, running, up, onStart, onCountUp, onAdd, onSto
     onStart(secs);
   };
   const quick = (
-    <span className="tm-quick" role="group" aria-label="Start a timer of">
+    <span className="tm-quick" role="group" aria-label="Start a timer">
       {[1, 2, 5, 10].map((m) => <button key={m} type="button" className="btn small-btn" onClick={() => start(m * 60)}>{m} min</button>)}
     </span>
   );
@@ -212,7 +212,7 @@ export function TimerMenu({ timer, running, up, onStart, onCountUp, onAdd, onSto
         </>
       ) : (
         <>
-          <span className="hint">A stopwatch everyone sees, counting up from 0:00. Good for “how long does it take you?”</span>
+          <span className="hint">Everyone sees a stopwatch counting up from 0:00. Useful for “How long does it take you?”</span>
           <button type="button" className="btn primary block" onClick={onCountUp}>
             Start counting up
           </button>

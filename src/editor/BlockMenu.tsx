@@ -404,7 +404,7 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
     <>
       {hover && node && (
         <>
-          <button type="button" className={'line-add' + cls} style={{ top: hover.below, left: hover.left }} aria-label="Add a line below" data-tip="Add a line below. Type / in it to add anything." tabIndex={visible ? 0 : -1} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); addLine(); }} onClick={(e) => { if (e.detail === 0) addLine(); }} onMouseEnter={keep} onMouseLeave={later}>
+          <button type="button" className={'line-add' + cls} style={{ top: hover.below, left: hover.left }} aria-label="Add a line below" data-tip="Add a line below. Type / to add anything." tabIndex={visible ? 0 : -1} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); addLine(); }} onClick={(e) => { if (e.detail === 0) addLine(); }} onMouseEnter={keep} onMouseLeave={later}>
             <UiIcon name="plus" />
           </button>
           <span className={'line-add-guide' + cls} style={{ top: hover.below }} aria-hidden="true" />

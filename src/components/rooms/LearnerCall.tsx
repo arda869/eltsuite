@@ -144,7 +144,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
           <div className="rm-st">
             <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <b>{c.name}</b>}</span>
             <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
-              {s.lost ? 'Your connection has gone. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
+              {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
             <CallControls s={s} call={open} small onLeave={leaveCall}
               extra={<button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>}
@@ -153,7 +153,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
           <FoldPictures folded={folded} onFold={setFolded} />
         </div>
         {mine?.listening && <div className="rm-note green" role="status"><span><Ic n={mine.listening.mode === 'join' ? 'talk' : 'ear'} s={18} /><span>{mine.listening.mode === 'join' ? <><b>{mine.listening.name} is here.</b> You can talk to your teacher.</> : <><b>{mine.listening.name} is listening.</b> Keep talking.</>}</span></span></div>}
-        {mine?.third && <div className="rm-note blue"><span><Ic n="eye" s={18} /><span>You are three. <b>You check the answer.</b> Listen to the other two. Then tell the class.</span></span></div>}
+        {mine?.third && <div className="rm-note blue"><span><Ic n="eye" s={18} /><span>There are three of you. <b>You check the answer.</b> Listen to the other two, then tell the class.</span></span></div>}
         {lost.length > 0 && <div className="rm-note" role="status"><span><Ic n="plug" s={18} /><span><b>{nameList(lost.map((m) => m.name))} lost the connection.</b> Wait here. Your answers are safe, and your teacher knows.</span></span></div>}
         {mine && broken === mine.url && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span><b>We couldn’t open your group’s room.</b> You are with your teacher now.</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => setBroken('')}>Try again</Btn></span></div>}
         {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span><b>The call stopped.</b> Your answers are safe.</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Join again</Btn></span></div>}

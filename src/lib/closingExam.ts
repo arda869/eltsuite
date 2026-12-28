@@ -22,7 +22,7 @@ export async function writingNow(items: Item[], runs: ExamRun[], examsIn: (itemI
 }
 export function closingWords(w: Writing[], what: 'Lock' | 'Hide') {
   const n = w.reduce((sum, x) => sum + x.names.length, 0), one = n === 1, timed = w.some((x) => x.timed), untimed = w.some((x) => !x.timed);
-  return `${one ? w[0].names[0] || 'A learner' : `${n} learners`} ${one ? 'is' : 'are'} writing ${w.length === 1 ? `the exam “${w[0].title}”` : 'exams'} now. ${what} it anyway? They can’t go on while it’s closed. What they wrote is saved.${timed ? ' Their time keeps running, and when it ends the exam is handed in.' : ''}${untimed ? ` ${timed ? 'Without a time limit, they' : 'They'} can go on when you open it again.` : ''}`;
+  return `${one ? w[0].names[0] || 'A learner' : `${n} learners`} ${one ? 'is' : 'are'} writing ${w.length === 1 ? `the exam “${w[0].title}”` : 'exams'} now. ${what} it anyway? They can’t continue while it’s closed. Their answers are saved.${timed ? ' Their time keeps running. When it ends, their exam is handed in.' : ''}${untimed ? ` ${timed ? 'Without a time limit, they' : 'They'} can continue when you open it again.` : ''}`;
 }
 /** Before a lesson or a topic is closed: true, or the teacher's answer when learners are writing an exam in it now. */
 export async function mayClose(classId: string, items: Item[], what: 'Lock' | 'Hide'): Promise<boolean> {
@@ -43,8 +43,8 @@ export async function mayCloseTasks(classId: string, item: Item, tasks: Task[], 
     const w = await writingNow([item], runs, async () => parts);
     if (!w.length) return true;
     const names = w.flatMap((x) => x.names), one = names.length === 1, who = `${one ? names[0] || 'A learner' : `${names.length} learners`} ${one ? 'is' : 'are'} writing`, several = parts.length > 1;
-    const words = what === 'Delete' ? `${who} ${item.type === 'exam' ? 'this exam' : w.length === 1 ? `the exam “${w[0].title}”` : 'exams'} now. Delete ${several ? 'these tasks' : 'this task'} anyway? Undo brings back what they wrote, but not the time they lose. An exam handed in before then is marked without ${several ? 'them' : 'it'}.`
-      : item.type !== 'exam' ? closingWords(w, what) : `${who} this exam now. ${what} ${several ? 'these tasks' : 'this task'} anyway? They can’t go on with ${several ? 'them while they’re' : 'it while it’s'} closed. What they wrote is saved.`;
+    const words = what === 'Delete' ? `${who} ${item.type === 'exam' ? 'this exam' : w.length === 1 ? `the exam “${w[0].title}”` : 'exams'} now. Delete ${several ? 'these tasks' : 'this task'} anyway? Undo restores their answers, but not the time they lose. An exam handed in before then is marked without ${several ? 'those tasks' : 'that task'}.`
+      : item.type !== 'exam' ? closingWords(w, what) : `${who} this exam now. ${what} ${several ? 'these tasks' : 'this task'} anyway? They can’t continue while ${several ? 'the tasks are' : 'the task is'} closed. Their answers are saved.`;
     return ask(words, { ok: `${what} ${several ? 'them' : 'it'}`, danger: true });
   } catch { return true; }
 }

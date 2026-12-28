@@ -30,9 +30,9 @@ type Room = { id: string; name: string; config: ActivityConfig; state: ActivityS
 type LearnerView = { pending?: boolean; /** Waiting for a game between teams. */ teams?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
 const call = httpsCallable<Record<string, unknown>, { seq?: number }>(getFunctions(app, 'us-central1'), 'communicativeActivity');
 /** Nobody has joined: the same words as the service (functions/communicative/service.js). */
-const NO_LEARNERS = 'There are no learners here yet. Share the code so they can join, then start the activity.';
+const NO_LEARNERS = 'No learners here yet. Share the code so they can join, then start the activity.';
 /** Why the service said no. Something missing in the activity is put right in the lesson, so it says where. */
-const whyNot = (e: unknown) => { const { message = '', details } = e as { message?: string; details?: { issues?: unknown[] } }; return details?.issues?.length ? `This activity isn’t finished. ${message} Edit the lesson to do this, then start it here.` : message; };
+const whyNot = (e: unknown) => { const { message = '', details } = e as { message?: string; details?: { issues?: unknown[] } }; return details?.issues?.length ? `This activity isn’t finished. ${message} Edit the lesson, then start the activity here.` : message; };
 const progress = (room: Room) => activityProgress(room.config, room.state);
 /** Which room pointing belongs to (src/lib/pointAt.ts). A timer is a tool, the same one with or without a room. */
 const pointRoom = (config: ActivityConfig, id?: string) => (config.kind === 'speaking' ? undefined : id);
@@ -150,7 +150,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       const answer = (await call({ ...base, op: 'teams', teams: list, ...(replace ? { replace } : {}) })).data as { played?: boolean; off?: boolean; started?: boolean };
       if (answer.off) { setAuto(!!answer.started); setRegroup(false); }
       if (!answer.played) return;
-      const yes = await ask(list ? 'Play in teams? The game learners have started goes, with their answers in it. You can’t undo this.' : 'Stop playing in teams? The teams’ game goes, with its score. You can’t undo this.', { ok: list ? 'Play in teams' : 'Stop playing in teams' });
+      const yes = await ask(list ? 'Play in teams? This deletes the game your learners have started, with their answers. You can’t undo this.' : 'Stop playing in teams? This deletes the teams’ game and its score. You can’t undo this.', { ok: list ? 'Play in teams' : 'Stop playing in teams' });
       if (yes) void saveTeams(list, true); else setAsTeams(null);
     }).catch(e => { setAsTeams(null); setError(whyNot(e) || 'We couldn’t change the teams. Check your connection and try again.'); });
     teamsSaving.current = job;
@@ -160,7 +160,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     if (saving.current) return;
     saving.current = true; setBusy(true); setError('');
     try { saved.current = { run: runNow, seq: (await call({ ...base, ...data })).data.seq ?? 0 }; }
-    catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your current progress is still here. Try again.'); }
+    catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your progress is still here. Try again.'); }
     finally { saving.current = false; setBusy(false); }
   }
   const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
@@ -185,7 +185,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     setQueue(rest);
     if (next.run === runNow) sendNow(next.action);
   }, [busy, queue, state?.seq, runNow]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!classId || !itemId || !taskId) return <div className="ca"><span className="eyebrow">{ACTIVITY_LABELS[config.kind]}</span><p>{config.instruction}</p><p className="hint">Save this activity in a class lesson to play it live. You can try it in its editor.</p></div>;
+  if (!classId || !itemId || !taskId) return <div className="ca"><span className="eyebrow">{ACTIVITY_LABELS[config.kind]}</span><p>{config.instruction}</p><p className="hint">Save this activity in a class lesson to play it live. You can try it in the editor first.</p></div>;
   if (teacher) {
     const many = rooms.length > 1, solo = room?.config.settings.mode === 'individual';
     const shareable = ['ranking', 'survey', 'strips', 'dominoes'].includes(config.kind);
@@ -197,17 +197,17 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const everyone = rooms.flatMap(r => r.state.people);
     const extras: PaneExtras | undefined = room && {
       top: teamSwitch,
-      menu: teamed ? [{ title: 'Teams', items: [{ label: 'Change the teams', note: 'Takes you back to the start. The score so far goes.', disabled: busy, onClick: () => { if (teams) void saveTeams(teams, true); } }] }] : [
+      menu: teamed ? [{ title: 'Teams', items: [{ label: 'Change the teams', note: 'The game starts again and the teams lose their scores.', disabled: busy, onClick: () => { if (teams) void saveTeams(teams, true); } }] }] : [
         ...(many ? [{ title: 'All groups', items: (['reveal', 'end', 'reset'] as const).map(type => ({ label: type === 'reveal' ? 'Compare all' : type === 'end' ? 'End all' : 'Reset all', disabled: busy, onClick: () => void request({ op: 'allRooms', command: { type }, revisions: Object.fromEntries(rooms.map(r => [r.id, r.state.seq])) }) })) }] : []),
         { title: 'Groups', items: [
           ...(shareable ? [{ label: many ? `Show ${room.name} to the class` : 'Show to the class', disabled: busy, onClick: () => void request({ op: 'spotlight', roomId: room.id }) }] : []),
           ...(config.kind === 'opinion' ? [{ label: 'Pair opposite views', disabled: busy, onClick: () => void request({ op: 'pairOpinions' }) }] : []),
           ...(way === 'groups' || config.settings.teamScoring ? [{ label: 'Manage pairs and groups', onClick: () => setGroupsOpen(true) }] : []),
-          { label: 'Restart with the current groups', note: 'Answers so far are cleared.', disabled: busy, onClick: restart },
+          { label: 'Restart with the current groups', note: 'The answers so far will be deleted.', disabled: busy, onClick: restart },
         ] },
       ],
       notices: <>
-        {regroup && <div className="lr-note" role="status"><p>The pairs or groups have changed. This game carries on with the old ones.</p><button type="button" className="btn small-btn" disabled={busy} onClick={restart}>Restart with these groups</button><p className="hint">Answers so far will be cleared.</p></div>}
+        {regroup && <div className="lr-note" role="status"><p>The pairs or groups have changed, but this game still uses the old ones.</p><button type="button" className="btn small-btn" disabled={busy} onClick={restart}>Restart with these groups</button><p className="hint">The answers so far will be deleted.</p></div>}
         {shown && <div className="lr-note" role="status"><p>{shown.who ? `Showing ${everyone.find(p => p.id === shown.who)?.name ?? 'a learner'}’s screen to the class.` : `Showing ${rooms.find(r => r.id === shown.roomId)?.name ?? 'a group'} to the class.`}</p><button type="button" className="btn small-btn" onClick={stop}>Stop showing</button></div>}
       </>,
       groups: many && !solo ? rooms.map(r => ({ id: r.id, name: r.name, people: r.state.people, progress: progress(r), done: r.state.phase === 'ended' || r.state.submitted })) : undefined,
@@ -229,7 +229,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
           : many ? <label className="lr-late" key={p.id}><span>{p.name}</span><NSelect aria-label={`Group for ${p.name}`} defaultValue="" disabled={busy} onChange={e => { if (e.target.value) void request({ op: 'join', learnerUid: p.id, roomId: e.target.value }); }}><option value="">Choose a group</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>
           : <div className="lr-late" key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id, roomId: room.id })} aria-label={`Add ${p.name} to the game`}>Add</button></div>)}</div>}
         {(['board', 'memory', 'taboo'].includes(room.config.kind) || teamed) && room.state.people.length > 1 && room.state.phase === 'running' && <details className="lr-fold lr-after"><summary>Change the turn order<Chevron /></summary><ol className="lr-order">{room.state.people.map((p, n, all) => { const move = (step: number) => { const ids = all.map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; send({ type: 'turnOrder', ids }); }; return <li key={p.id}><span>{p.name}</span><button type="button" aria-label={`Move ${p.name} earlier`} disabled={busy || n === 0} onClick={() => move(-1)}><Chevron className="is-up" /></button><button type="button" aria-label={`Move ${p.name} later`} disabled={busy || n === all.length - 1} onClick={() => move(1)}><Chevron /></button></li>; })}</ol></details>}
-        {many && <details className="lr-fold lr-after"><summary>What each group has<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
+        {many && <details className="lr-fold lr-after"><summary>Each group’s cards<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
       </>,
     };
     // Before it starts, the reason it can't is said beside the button. Once a learner is in, having none no longer applies.
@@ -240,7 +240,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {groupsOpen && <GroupsDialog classId={classId} roster={roster} here={here} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
       {unstarted ? <><div className="ca ca-start">{canStart
         ? <GameBox config={config} note={teams ? takeTurns(teams) : 'Starts for everyone in the class.'}><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare', ...(teams ? { teams } : {}) })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
-        : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div>{canTeam && canStart && <StartPane>{teamSwitch}{teams && <TeamsList teams={teams} set={next => void saveTeams(next)} />}</StartPane>}</> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
+        : <GameBox config={config} note="The activity starts when you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div>{canTeam && canStart && <StartPane>{teamSwitch}{teams && <TeamsList teams={teams} set={next => void saveTeams(next)} />}</StartPane>}</> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
         <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />
       </div>}
     </div>;

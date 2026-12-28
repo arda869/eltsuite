@@ -82,7 +82,7 @@ try {
   await page.goto(`${base}/resource-hub?activity=${made.number}`);
   await page.locator('.hb-pv').getByRole('button', { name: 'Add to a class', exact: true }).click();
   const add = page.getByRole('dialog', { name: 'Add to Demo class' }); await add.waitFor({ timeout: 20000 });
-  await add.getByRole('button', { name: 'Add to Demo class', exact: true }).click(); await page.locator('.fj li[data-state="done"]').getByText('It’s in Demo class').waitFor({ timeout: 20000 });
+  await add.getByRole('button', { name: 'Add to Demo class', exact: true }).click(); await page.locator('.fj li[data-state="done"]').getByText('The activity is in Demo class').waitFor({ timeout: 20000 });
   const lessonAt = () => page.evaluate(() => { const fs = JSON.parse(localStorage.mockfs), [path] = Object.entries(fs).filter(([k, v]) => /^classes\/[^/]+\/items\/[^/]+$/.test(k) && /^Two trees/.test(v.title ?? '')).sort((a, b) => (b[1].createdAt ?? 0) - (a[1].createdAt ?? 0))[0], [, c, , i] = path.split('/'); return { c, i, tasks: Object.entries(fs).filter(([k]) => k.startsWith(path + '/tasks/') && k.split('/').length === 6).map(([k, v]) => ({ id: k.split('/')[5], family: v.family ?? '', variant: v.variant ?? '', dist: v.dist ?? null })) }; });
   const placed = await lessonAt(), sets = Map.groupBy(placed.tasks.filter((t) => t.family), (t) => t.family);
   assert.deepEqual([placed.tasks.length, sets.size, [...sets.values()].map((s) => s.map((t) => t.variant).sort().join()).join('|')], [5, 2, 'Learner A,Learner B|Learner A,Learner B'], JSON.stringify(placed.tasks));

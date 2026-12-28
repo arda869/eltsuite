@@ -23,14 +23,14 @@ export function LargerPanel({ s, title, onClose }: { s: LargerState; title: stri
       <p className="sv-n" role="status">{o && !s.busy ? <><b>{o.sizes.length} {o.sizes.length === 1 ? 'page' : 'pages'} of {o.paper.toUpperCase()}</b>{o.from ? <>. Most words are {pt(o.from)} pt in the PDF and {pt(o.to)} pt here.</> : null}</> : 'Making the words larger…'}</p>
       <span className="pds-two"><button type="button" className="btn primary" disabled={off} onClick={() => printMade(() => o!.bytes)}><Ic n="print" size={16} /> Print</button><button type="button" className="btn" disabled={off} onClick={() => savePdf(o!.bytes, `${title} (larger print)`)}><Ic n="download" size={16} /> Download</button></span>
     </>}>
-      <p className="pds-lead">A copy with bigger words, for learners who need larger print. Your PDF isn’t changed.</p>
+      <p className="pds-lead">A copy with larger print for learners who need it. Your PDF stays the same.</p>
       <div className="pds-f"><span>Paper</span><Seg label="Paper" value={s.paper} set={s.setPaper} options={[{ k: 'a4', label: 'A4, more pages' }, { k: 'a3', label: 'A3' }]} /></div>
       {s.paper === 'a4' ? <><div className="pds-f"><span>How much bigger</span><Seg label="How much bigger" value={s.k} set={s.setK} options={[{ k: '1.25', label: 'A quarter' }, { k: '1.5', label: 'Half' }, { k: '2', label: 'Double' }]} /></div>
-        <p className="hint">Pages are divided only where they are white, and read in the same order. The line at the foot of each page is left out, and the new pages are numbered.</p></>
-        : <p className="hint">Every page is printed as it is, on a sheet twice the size. Your printer needs A3 paper.</p>}
-      <Switch label="Clearer font" hint="Atkinson Hyperlegible, where the words can be edited" on={s.clear} set={s.setClear} />
-      {o && !s.busy && s.clear && o.left > 0 && <p className="hint" role="status">{o.left === 1 ? 'One piece of text keeps' : `${o.left} pieces of text keep`} the page’s own font, because the clearer one doesn’t fit there or hasn’t got the letters.</p>}
-      {o && !s.busy && o.poor.length > 0 && <p className="pte-warn" role="status">{list(o.poor)} can’t be made larger well{s.paper === 'a4' ? ' on A4: part of the page is one wide or tall piece. Try A3, or a smaller step.' : ', because the page is large already.'}</p>}
+        <p className="hint">We only divide pages where there’s white space, and we keep the same order. We leave out the line at the foot of each page and number the new pages.</p></>
+        : <p className="hint">Every page prints as it is, on a sheet twice the size. Your printer needs A3 paper.</p>}
+      <Switch label="Clearer font" hint="Atkinson Hyperlegible, for words we can edit" on={s.clear} set={s.setClear} />
+      {o && !s.busy && s.clear && o.left > 0 && <p className="hint" role="status">{o.left === 1 ? 'One piece of text keeps' : `${o.left} pieces of text keep`} the original font, because the clearer one doesn’t fit or doesn’t have the right letters.</p>}
+      {o && !s.busy && o.poor.length > 0 && <p className="pte-warn" role="status">We can’t make {list(o.poor)} much larger{s.paper === 'a4' ? ' on A4, because part of it is one wide or tall piece. Try A3, or a smaller step.' : ', because it’s already a large page.'}</p>}
     </Panel>
   );
 }

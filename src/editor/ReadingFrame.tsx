@@ -163,7 +163,7 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
             </div>
           </div>
           {extra('intro', 'Write a short introduction…', 'bx-intro', { label: 'Introduction' })}
-          {(set || m.byline?.trim() || credit) && <div className="bx-by">{extra('byline', 'Words by…', 'bx-byline', { label: 'Who wrote it' })}{credit}</div>}
+          {(set || m.byline?.trim() || credit) && <div className="bx-by">{extra('byline', 'Words by…', 'bx-byline', { label: 'Writer’s name' })}{credit}</div>}
           {body()}
         </>,
       );
@@ -173,10 +173,10 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
           <div className="bx-cut-wrap">
             <div className="bx-cut" style={{ clipPath: paper ? undefined : cuttingEdge(m.edges) }}>
               {extra('paper', 'Name of the newspaper', 'bx-paper')}
-              {(set || attrs.meta || m.extra || m.price) && <div className="bx-dateline">{own('meta', 'Date', 'bx-date')}{extra('extra', 'Section', 'bx-sec')}{extra('price', 'Price', 'bx-cost', { label: 'What the newspaper cost' })}</div>}
+              {(set || attrs.meta || m.extra || m.price) && <div className="bx-dateline">{own('meta', 'Date', 'bx-date')}{extra('extra', 'Section', 'bx-sec')}{extra('price', 'Price', 'bx-cost', { label: 'Price of the newspaper' })}</div>}
               {own('label', 'Write a headline', 'bx-head', { heading: true })}
-              {extra('intro', 'A short line under it (you can leave this out)', 'bx-stand', { label: 'Line under the headline' })}
-              {extra('byline', 'By…', 'bx-byline', { label: 'Who wrote it' })}
+              {extra('intro', 'A short line below the headline (optional)', 'bx-stand', { label: 'Line under the headline' })}
+              {extra('byline', 'By…', 'bx-byline', { label: 'Writer’s name' })}
               {body()}
             </div>
           </div>,
@@ -209,7 +209,7 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
           {wrap(
             <>
               <div className="bx-title2">{own('meta', 'First part', 'bx-head', { label: 'First part of the heading' })}{own('label', 'and the second part?', 'bx-head2', { heading: true, label: 'Second part of the heading' })}</div>
-              {extra('intro', 'Tell learners what to do', 'bx-todo')}
+              {extra('intro', 'Instruction for learners', 'bx-todo')}
               {body()}
             </>,
           )}
@@ -220,12 +220,12 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
         <>
           {(src || photoPlace) && <div className="bx-side">{photo()}{credit}</div>}
           <div className="bx-main">
-            {own('meta', 'Film, book, place…', 'bx-kick', { label: 'What kind of review' })}
+            {own('meta', 'Film, book, place…', 'bx-kick', { label: 'Type of review' })}
             {own('label', 'What are you reviewing?', 'bx-head', { heading: true })}
             {(set || ratingOf(m) > 0 || m.extra?.trim()) && <div className="bx-rate"><Rating m={m} set={setMore} />{extra('extra', 'Type, length, age…', 'bx-facts', { label: 'Details' })}</div>}
             {body()}
             {m.verdictOn !== false && (set || m.verdict?.trim()) && <div className="bx-verdict"><span contentEditable={set ? false : undefined}>Verdict</span>{extra('verdict', 'In one sentence…', 'bx-verdict-t', { label: 'Verdict' })}</div>}
-            {extra('byline', 'Reviewed by…', 'bx-byline', { label: 'Who wrote it' })}
+            {extra('byline', 'Reviewed by…', 'bx-byline', { label: 'Writer’s name' })}
           </div>
         </>,
       );
@@ -234,12 +234,12 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
         <>
           <div className="bx-main">
             {extra('extra', 'Travel guide', 'bx-kick', { label: 'Small line at the top' })}
-            {own('meta', 'A short line', 'bx-hand', { label: 'Short line above the place' })}
+            {own('meta', 'A short line', 'bx-hand', { label: 'Line above the place name' })}
             {own('label', 'Place', 'bx-head', { heading: true })}
             <span className="bx-dash" aria-hidden="true" contentEditable={set ? false : undefined} />
             {body()}
           </div>
-          {(src || photoPlace) && <div className="bx-side">{photo()}{src && extra('caption', 'What the photo shows', 'bx-cap', { label: 'Words under the photo' })}{credit}</div>}
+          {(src || photoPlace) && <div className="bx-side">{photo()}{src && extra('caption', 'Photo caption', 'bx-cap', { label: 'Words under the photo' })}{credit}</div>}
         </>,
       );
     case 'postcard': {

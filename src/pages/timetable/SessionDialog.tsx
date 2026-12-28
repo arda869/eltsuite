@@ -176,13 +176,13 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               <span>Lesson to teach</span>
               <Select label="Lesson" value={s.itemId ?? ''} options={[{ v: '', label: 'Choose later' }, ...lessons.map((l) => ({ v: l.id, label: l.title }))]} onChange={(v) => set({ itemId: v || null })} />
             </div>
-            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : 'With a lesson, Start teaching opens it live, and learners see its time.'}</span>
+            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : 'If you choose a lesson, learners see the time and Start teaching opens the lesson live.'}</span>
           </div>
         ) : (
           <div className="field">
             <span>Who</span>
             <MultiSelect label="Colleagues" value={s.attendees ?? []} options={colleagues.map((p) => ({ v: p.key, label: p.name }))} onChange={(v) => set({ attendees: v })} none="Nobody yet" foot="" />
-            <span className="hint">They see it in their calendar, and are called when it starts.</span>
+            <span className="hint">They see the meeting in their calendar and get a call when it starts.</span>
             <GuestsField guests={guests} onChange={setGuests} />
           </div>
         )}
@@ -204,7 +204,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
             <Select label="How long" value={String(mins)} options={lengths.map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set({ mins: Number(v) })} />
           </div>
         </div>
-        {of?.which === 'one' ? <span className="hint">Only this time changes. The others stay as they are.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
+        {of?.which === 'one' ? <span className="hint">Only this session changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         <div className="field ttb-tzf">
           <span>Time zone</span>
           <Select label="Time zone" value={tz} options={zones} onChange={setTz} search />
@@ -213,7 +213,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               {[away ? `${shortDay(at)}, ${clock(at)} your time` : '', ...theirs].filter(Boolean).join(' · ')}
             </span>
           )}
-          {rep && <span className="hint">Each time it stays at {wallText(time)} on this clock, also when the clocks change.</span>}
+          {rep && <span className="hint">The session is always at {wallText(time)} on this clock, even when the clocks change.</span>}
         </div>
         <div className="field">
           <span>Where</span>
@@ -228,13 +228,13 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
           {s.online ? (
             <div className="ttb-video">
               <Select label="Video" value={vk} options={VIDEO_KINDS.map((v) => ({ v: v.k, label: v.label }))} onChange={pickVideo} />
-              {vk === 'eltsuite' && <span className="hint">{s.kind === 'class' ? (c?.video?.url ? 'In the class video room. Learners join from their home page, so there’s no link to send.' : 'In the class video room, which is made within a few minutes of the class.') : guests.length ? 'A video room opens when it starts. Guests get a link to join it, with no account needed.' : 'A video room opens when it starts. No link to send.'}</span>}
-              {vk === 'meet' && <span className="hint">{init.video?.kind === 'meet' && init.video.url ? `Google Meet: ${init.video.url.replace('https://', '')}` : google?.on ? 'A Google Meet link is made in your Google Calendar when you save, and learners see it on their home page.' : 'Google Meet links are made with your Google Calendar: turn on Add my classes and meetings to Google Calendar in Settings.'}</span>}
-              {vk === 'teams' && <span className="hint">{init.video?.kind === 'teams' && init.video.url ? 'The Teams meeting is ready. Learners see its link on their home page.' : 'A Teams meeting is made when you save. It needs a work or school Microsoft account.'}</span>}
+              {vk === 'eltsuite' && <span className="hint">{s.kind === 'class' ? (c?.video?.url ? 'In the class video room. Learners join from their home page, so you don’t need to send a link.' : 'In the class video room, which will be ready within a few minutes.') : guests.length ? 'A video room opens when the meeting starts. Guests can join with a link and don’t need an account.' : 'A video room opens when the meeting starts. You don’t need to send a link.'}</span>}
+              {vk === 'meet' && <span className="hint">{init.video?.kind === 'meet' && init.video.url ? `Google Meet: ${init.video.url.replace('https://', '')}` : google?.on ? 'When you save, a Google Meet link is made in your Google Calendar. Learners see it on their home page.' : 'To make Google Meet links, turn on Add my classes and meetings to Google Calendar in Settings.'}</span>}
+              {vk === 'teams' && <span className="hint">{init.video?.kind === 'teams' && init.video.url ? 'The Teams meeting is ready. Learners see its link on their home page.' : 'A Teams meeting is made when you save. You need a work or school Microsoft account.'}</span>}
               {(vk === 'zoom' || vk === 'link') && (
                 <>
                   <input value={vurl} onChange={(e) => (setVideoTouched(true), setVurl(e.target.value))} placeholder={vk === 'zoom' ? 'Your Zoom link, for example https://zoom.us/j/1234567890' : 'https://'} aria-label={vk === 'zoom' ? 'Zoom link' : 'Link'} inputMode="url" spellCheck={false} />
-                  {vk === 'zoom' && vurl && cleanUrl(vurl) && !looksZoom(cleanUrl(vurl)) && <span className="hint">That doesn’t look like a Zoom link, but it’ll work if it opens your meeting.</span>}
+                  {vk === 'zoom' && vurl && cleanUrl(vurl) && !looksZoom(cleanUrl(vurl)) && <span className="hint">Your link doesn’t look like a Zoom link. You can use it if it opens your meeting.</span>}
                   {cleanUrl(vurl) && cleanUrl(vurl) !== (vk === 'zoom' ? prefs.zoom : prefs.link) && (
                     <button type="button" className="btn link small ttb-keep" onClick={() => void saveVideoPrefs(me.uid, { ...prefs, kind: vk, [vk]: cleanUrl(vurl) })}>
                       Use this for my new sessions
@@ -351,7 +351,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
             )}
             {rep.end === 'until' && <input type="date" value={rep.until ?? ''} min={date} onChange={(e) => set({ until: e.target.value })} aria-label="The last day" />}
           </span>
-          {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' Shown for two years ahead.' : ''}</span>}
+          {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' Sessions show for the next two years.' : ''}</span>}
         </div>
       )}
     </div>
@@ -384,7 +384,7 @@ function GuestsField({ guests, onChange }: { guests: Guest[]; onChange: (g: Gues
           {guests.map((g) => (
             <span key={g.email} className="ttb-chip">
               {g.email}
-              <button type="button" aria-label={`Take ${g.email} off`} onClick={() => onChange(guests.filter((x) => x !== g))}>
+              <button type="button" aria-label={`Remove ${g.email}`} onClick={() => onChange(guests.filter((x) => x !== g))}>
                 ×
               </button>
             </span>
@@ -402,7 +402,7 @@ function GuestsField({ guests, onChange }: { guests: Guest[]; onChange: (g: Gues
         autoComplete="off"
         spellCheck={false}
       />
-      {err ? <span className="error">{err}</span> : <span className="hint">They get an email with the link and a calendar invitation, so it goes in their calendar. If you change or cancel it, they get an update.</span>}
+      {err ? <span className="error">{err}</span> : <span className="hint">They get an email with the link and a calendar invitation. If you change or cancel the session, they get another email.</span>}
     </div>
   );
 }

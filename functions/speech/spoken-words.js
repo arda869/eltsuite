@@ -80,8 +80,8 @@ export async function toMp3(pcm) {
 const down = new Map();
 const DOWN = { access: 600_000, credentials: 600_000, billing: 600_000, model_access: 600_000, rate_limit: 15_000, timeout: 20_000, connection: 20_000, provider: 20_000 };
 export const forgetDown = () => down.clear();
-const unavailable = () => Object.assign(Error('No AI voice can be had just now.'), { why: 'unavailable' });
-const wrong = () => Object.assign(Error('The recording was not what was asked for.'), { why: 'wrong' });
+const unavailable = () => Object.assign(Error('We couldn’t get an AI voice. Try again.'), { why: 'unavailable' });
+const wrong = () => Object.assign(Error('We couldn’t make the right recording. Try again.'), { why: 'wrong' });
 
 /** The take that says it, as PCM. Two tries that are heard and wrong are enough; a provider that can't answer isn't a try. */
 export async function sayIt(item, deps, now = Date.now) {
@@ -115,7 +115,7 @@ export async function sayIt(item, deps, now = Date.now) {
 }
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-const busy = () => new HttpsError('resource-exhausted', 'That’s all the new sounds for today. You can still hear the ones that are already made.');
+const busy = () => new HttpsError('resource-exhausted', 'You’ve reached today’s limit for new sounds. You can still hear sounds we’ve already made.');
 
 /** Counts what is about to be made. Returns how to give it back when nothing could be. */
 async function count(db, uid, role, made, letters, now) {

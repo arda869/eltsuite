@@ -131,5 +131,5 @@ test('on paper: pictures and marks beside the words, and a plain game prints as 
   assert.ok(all.some((r) => r.pic?.src === 'media:home' && r.pic.alt === 'A house')); assert.ok(all.some((r) => r.t === '…' && r.bold)); assert.equal(all.filter((r) => r.options).length, 2);
   const squares = Array.from({ length: 9 }, (_, i) => ({ w: 'What is it?', c: 'a' + i, p: ['media:p' + i] }));
   assert.equal(new Set(runs(print('noughts', squares)).flatMap((r) => (r.pic ? [r.pic.src] : []))).size, 9, 'each square has its own picture');
-  assert.match(print('popup', [{ w: 'a', c: 'b' }]).blocks[0].runs[0].t, /played on screen/);
+  assert.match(print('popup', [{ w: 'a', c: 'b' }]).blocks[0].runs[0].t, /only play .* on screen/);
 });

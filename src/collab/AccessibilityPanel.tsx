@@ -95,8 +95,8 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
   const count = issues.length;
   return <section ref={box} className="document-find document-check" role="dialog" aria-label="Accessibility check" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
     <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" className="win-x" aria-label="Close accessibility check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
-    <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this ${where}.` : `Nothing to fix in this ${where}. Pictures are described, headings go in order, links say where they go, tables have headings and text is easy to read.`}</p>
-    {!editable && count > 0 && <p className="document-check-note">You can see what to check. Only people who can edit can make the changes.</p>}
+    <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this ${where}.` : `Nothing to fix in this ${where}. Pictures have descriptions, headings are in order, links say what they open, tables have headings and the text is easy to read.`}</p>
+    {!editable && count > 0 && <p className="document-check-note">You can see what to check, but only people who can edit can make the changes.</p>}
     {done && <p className="document-check-done" role="status">{done}</p>}
     <ul className="document-check-list">
       {issues.map((i) => (
@@ -106,7 +106,7 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
           {i.text && i.rule !== 'link' && <q>{i.text.length > 60 ? i.text.slice(0, 60) + '…' : i.text}</q>}
           {writing?.id === i.id ? (
             <form className="document-check-write" onSubmit={(e) => { e.preventDefault(); (i.rule === 'image' ? describe : relink)(i, writing.text); }}>
-              <label>{i.rule === 'image' ? 'Describe the picture' : 'Words for the link'}<input autoFocus value={writing.text} maxLength={300} onChange={(e) => setWriting({ id: i.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setWriting(null); } }} /></label>
+              <label>{i.rule === 'image' ? 'Describe the picture' : 'Link text'}<input autoFocus value={writing.text} maxLength={300} onChange={(e) => setWriting({ id: i.id, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setWriting(null); } }} /></label>
               <span className="document-check-actions"><button type="button" onClick={() => setWriting(null)}>Cancel</button><button type="submit" className="primary" disabled={!writing.text.trim()}>Save</button></span>
             </form>
           ) : (

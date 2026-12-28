@@ -88,9 +88,9 @@ export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMar
       </>)}
       {fold('gaps', 'Gaps to repeat', '', spoken ? (
         <>
-          <span className="hint">A silence after each line, so learners can say it again.</span>
+          <span className="hint">A silence after each line for learners to repeat it.</span>
           <span className="lt-row">
-            <NSelect aria-label="How long each gap is" value={gap} onChange={(e) => setGap(e.target.value)}>
+            <NSelect aria-label="Length of each gap" value={gap} onChange={(e) => setGap(e.target.value)}>
               <option value="line">As long as the line</option>
               {Array.from({ length: 10 }, (_, i) => <option key={i} value={String(i + 1)}>{i + 1} {i ? 'seconds' : 'second'}</option>)}
             </NSelect>
@@ -108,11 +108,11 @@ export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMar
         </span>
       </>)}
       {onAgain && fold('again', 'Another way of speaking', '', <>
-        <span className="hint">The same talk, said another way. It is a new recording, and this one stays as it is.</span>
+        <span className="hint">The same talk, said another way. You get a new recording, and your original stays as it is.</span>
         <AiButton type="button" className="btn small-btn lt-fit" onClick={onAgain}>Make it again as…</AiButton>
       </>)}
       {fold('slower', 'Slower version', '', <>
-        <span className="hint">For a lower level. It is a new recording, and this one stays as it is.</span>
+        <span className="hint">For a lower level. You get a new recording, and your original stays as it is.</span>
         <button type="button" className="btn small-btn lt-fit" onClick={onSlower}>Make a slower version…</button>
       </>)}
     </div>
@@ -193,7 +193,7 @@ export function MarkerCard({ marker: m, question, at, full, onChange, onDelete, 
       <span className="sx-card-h"><strong>{m.pause ? 'Pause point' : 'Marker'} · {short(m.t)}</strong><button type="button" className="sx-x" onClick={onClose} aria-label="Close">×</button></span>
       <label className="field"><span>Name</span><input type="text" value={m.name} maxLength={80} onChange={(e) => onChange({ name: e.target.value }, 'mn' + m.id)} /></label>
       <label className={'switch-row' + (full && !m.pause ? ' off' : '')}><span>Pause point</span><input type="checkbox" role="switch" disabled={full && !m.pause} checked={!!m.pause} onChange={(e) => onChange({ pause: e.target.checked })} /></label>
-      {full && !m.pause && <span className="hint">This recording has 50 pause points, which is the most it can have.</span>}
+      {full && !m.pause && <span className="hint">This recording has 50 pause points, which is the maximum.</span>}
       {m.pause && (
         <>
           <label className="field"><span>Question for learners (optional)</span><textarea rows={2} maxLength={500} value={m.ask ?? ''} onChange={(e) => onChange({ ask: e.target.value }, 'mq' + m.id)} /></label>
@@ -201,7 +201,7 @@ export function MarkerCard({ marker: m, question, at, full, onChange, onDelete, 
             <NSelect aria-label="The player waits" value={m.wait ?? 0} onChange={(e) => onChange({ wait: Number(e.target.value) || undefined })}>{WAITS.map((w) => <option key={w.s} value={w.s}>{w.label}</option>)}</NSelect>
           </span>
           <label className="switch-row"><span>Learners write an answer</span><input type="checkbox" role="switch" checked={!!m.answer} onChange={(e) => onChange({ answer: e.target.checked || undefined })} /></label>
-          {m.answer && <span className="hint">One line, kept with their other answers. It isn’t marked.</span>}
+          {m.answer && <span className="hint">One line, saved with each learner’s other answers and not marked.</span>}
         </>
       )}
       <button type="button" className="btn small-btn lt-fit" onClick={onDelete}><UiIcon name="trash" size={13} /> Delete</button>
@@ -272,7 +272,7 @@ export function BeforeAfter({ off, load, ctx, rate, onStart, ready }: { /** What
           {[false, true].map((x) => <button key={String(x)} type="button" aria-pressed={after === x} className={after === x ? 'on' : ''} onClick={() => { setAfter(x); on.current?.show(x); }}>{x ? 'After' : 'Before'}</button>)}
         </span>
       )}
-      <span className={'hint' + (error ? ' warn' : '')} role={error ? 'alert' : undefined}>{error || off || (state === 'on' ? 'About six seconds of this track, round and round.' : 'Hear about six seconds of this track, from the playhead or the selection.')}</span>
+      <span className={'hint' + (error ? ' warn' : '')} role={error ? 'alert' : undefined}>{error || off || (state === 'on' ? 'About six seconds of this track, on repeat.' : 'Hear about six seconds of this track, from the playhead or the selection.')}</span>
     </span>
   );
 }

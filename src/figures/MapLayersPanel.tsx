@@ -112,7 +112,7 @@ export function MapLayersPanel({ items, selectedIds, onSelectIds, onChangeItems 
         </div>; })}
         </div>; })}
       </div>
-    </> : <p className="dz-layer-empty">Nothing on the map yet. Draw a line or add a place and it appears here.</p>}
+    </> : <p className="dz-layer-empty">Nothing on the map yet. Draw a line or add a place to start.</p>}
     <span className="dz-layer-announcement" role="status">{message}</span>
   </section>;
 }
@@ -141,7 +141,7 @@ export function MapArrange({ items, selectedIds, onChangeItems, onDelete }: Pick
     <strong>Line them up</strong>
     <div className="dz-layer-arrange">{arrangementButtons.filter(b => b.needs === 2).map(({ action, text }) => <button type="button" key={action} onClick={() => arrange(action)} disabled={unlockedCount < 2}>{text}</button>)}</div>
     {unlockedCount > 2 && <><strong>Space them evenly</strong><div className="dz-layer-arrange">{arrangementButtons.filter(b => b.needs === 3).map(({ action, text }) => <button type="button" key={action} onClick={() => arrange(action)}>{text}</button>)}</div></>}
-    <strong>Move them as one</strong>
+    <strong>Move the items together</strong>
     <div className="dz-layer-group-actions"><button type="button" onClick={grouped ? ungroup : group} disabled={unlockedCount < 2}>{grouped ? 'Ungroup' : 'Group'}</button><button type="button" onClick={onDelete}>Delete</button></div>
   </section>;
 }
@@ -153,7 +153,7 @@ export function MapMarkerKey({ items, onChangeItems }: { items: MapItem[]; onCha
     onChangeItems(items.map(item => item.kind === 'marker' ? { ...item, label: letterForIndex(index++) } : item));
   };
   return <section className="dz-map-marker-key" aria-label="Map letter key"><div className="dz-marker-heading"><strong>Letter key</strong><button type="button" onClick={labelInOrder} disabled={!markers.length}>Label A–Z in order</button></div>
-    {markers.length ? <><p>Use these letters in a Classes label-the-picture task. Put correct answers in that task’s answer key.</p><div className="dz-marker-key-list">{markers.map(item => <div key={item.id} aria-label={`Map marker ${item.label || 'unlabelled'}`}><span>{item.label || '·'}</span><small>Map marker</small></div>)}</div></> : <p>Add a letter marker to the map to make a key.</p>}
+    {markers.length ? <><p>Use these letters in a “label the picture” task. Put the correct answers in that task’s answer key.</p><div className="dz-marker-key-list">{markers.map(item => <div key={item.id} aria-label={`Map marker ${item.label || 'unlabelled'}`}><span>{item.label || '·'}</span><small>Map marker</small></div>)}</div></> : <p>Add a letter marker to the map to make a key.</p>}
   </section>;
 }
 

@@ -9,7 +9,7 @@ import { clearDirect, lookNow, setLayoutStep, setTextStyle, styleAt, undoOf, upd
 export type StyleActions = ReturnType<typeof styleActions>;
 export function styleActions(editor: Editor, doc: Y.Doc, layout: Layout) {
   const styles = layout.styles, set = (next: NonNullable<Layout['styles']>, what = Math.random() + '') => setLayoutStep(editor, doc, { styles: next }, false, what);
-  const named = (v: string, except?: string) => (!v.trim() ? 'Type a name.' : stylesOf(styles).some((s) => s.k !== except && s.label.toLowerCase() === v.trim().toLowerCase()) ? 'This document has a style with that name. Choose another.' : '');
+  const named = (v: string, except?: string) => (!v.trim() ? 'Type a name.' : stylesOf(styles).some((s) => s.k !== except && s.label.toLowerCase() === v.trim().toLowerCase()) ? 'This document already has a style with that name. Choose another.' : '');
   return {
     now: () => styleAt(editor, styles),
     label: (k: StyleKey) => styleLabel(k, styles),
@@ -17,7 +17,7 @@ export function styleActions(editor: Editor, doc: Y.Doc, layout: Layout) {
     update: () => {
       const k = styleAt(editor, styles);
       updateToMatch(editor, doc, layout, k);
-      void tell(`${styleLabel(k, styles)} now looks like this paragraph across the document.`);
+      void tell(`${styleLabel(k, styles)} now matches this paragraph throughout the document.`);
     },
     make: async () => {
       const name = await askText('Name the new style. It starts with how this paragraph looks.', freeName('My style', styles), { ok: 'Make style', title: 'Make a new style', check: (v) => named(v) });
@@ -27,12 +27,12 @@ export function styleActions(editor: Editor, doc: Y.Doc, layout: Layout) {
       return k;
     },
     rename: async (k: StyleKey) => {
-      const name = await askText('What should this style be called?', styleLabel(k, styles), { ok: 'Rename', title: 'Rename the style', check: (v) => named(v, k) });
+      const name = await askText('Style name', styleLabel(k, styles), { ok: 'Rename', title: 'Rename the style', check: (v) => named(v, k) });
       if (name) set({ ...styles, [k]: { ...styles?.[k], name: freeName(name, styles, k) } });
     },
     remove: async (k: StyleKey) => {
       const label = styleLabel(k, styles), base = styles?.[k]?.base, as = base && base !== 'p' ? styleLabel(base, styles) : 'Normal text';
-      if (!(await ask(`Delete the style “${label}”? Text that uses it stays, and becomes ${as}. Undo brings the style back.`, { ok: 'Delete style', danger: true }))) return false;
+      if (!(await ask(`Delete the style “${label}”? Text that uses it stays, but its style changes to ${as}. You can undo this.`, { ok: 'Delete style', danger: true }))) return false;
       const next = { ...styles };
       delete next[k];
       set(next);

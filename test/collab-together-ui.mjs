@@ -58,7 +58,7 @@ try {
       await until(() => lines(t).then((x) => x.at(-1)), '[-Last-]{+LAST+} line.', 'so is a change of case');
       const layout = () => ed(t, (e) => [...e.view.dom.querySelectorAll('strong, h2')].length + '/' + document.querySelectorAll('.pg-paper').length), before = await layout();
       await choose(l, 'mat'); await l.keyboard.press('Control+b');
-      await l.locator('.cd-save-status', { hasText: 'only changes to the words count' }).waitFor();
+      await l.locator('.cd-save-status', { hasText: 'you can only change the words' }).waitFor();
       assert.equal(await layout(), before, 'how it looks isn’t theirs');
       await l.getByRole('menuitem', { name: 'File', exact: true }).first().click(); await l.locator('.document-menu-popup').waitFor();
       assert.equal(await l.getByRole('menuitem', { name: 'Page setup…' }).count(), 0, 'nor is the page');
@@ -132,8 +132,8 @@ try {
       // A file whose first text is only made on its owner's page says so until then.
       const id = await t.evaluate(async () => { const id = await (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'From Word'); await (await import('/src/lib/fileStore.ts')).saveStart(id, '<p>From the Word file.</p>'); return id; });
       await share(id, 't-lena', 'suggest', 'Lena Park');
-      const w = await as('t-lena'); await open(w, id); await w.getByText('Nothing is here yet').waitFor();
-      await open(t, id); await until(() => lines(w).then((x) => x[0]), 'From the Word file.', 'there once somebody who can edit has opened it'); await w.getByText('Nothing is here yet').waitFor({ state: 'detached' });
+      const w = await as('t-lena'); await open(w, id); await w.getByText('Nothing here yet').waitFor();
+      await open(t, id); await until(() => lines(w).then((x) => x[0]), 'From the Word file.', 'there once somebody who can edit has opened it'); await w.getByText('Nothing here yet').waitFor({ state: 'detached' });
       await w.close();
     },
     'somebody who can only comment': async () => {
@@ -203,7 +203,7 @@ try {
     'a name another file has': async () => {
       await fresh('Exam tips'); await fresh('Exam plan', P('Words.'));
       const name = t.locator('.dp-bar input.file-name'); await name.click(); await name.fill('Exam tips'); await t.keyboard.press('Enter');
-      const says = t.getByRole('dialog').or(t.getByRole('alertdialog')).filter({ hasText: 'Another file in this folder is already called “Exam tips”' }); await says.waitFor();
+      const says = t.getByRole('dialog').or(t.getByRole('alertdialog')).filter({ hasText: 'already a file called “Exam tips”' }); await says.waitFor();
       assert.ok(!/connection/i.test(await says.innerText()), 'the connection isn’t blamed'); await says.getByRole('button').last().click();
       await until(() => name.inputValue(), 'Exam plan', 'it keeps the name it had');
       await name.click(); await name.fill('Exam plan 2'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); await t.reload(); await ready(t); assert.equal(await name.inputValue(), 'Exam plan 2');

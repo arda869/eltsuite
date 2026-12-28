@@ -77,7 +77,7 @@ function ReflectSettings({ attrs, update }: Setting) {
             return (
               <>
                 <PRich label="Question" field={`prompt.${it.id}`} text={it.prompt} attrs={attrs} update={update} placeholder="How well did you do?" set={(words, richWords) => update({ items: items.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
-                <PSelect label="They answer with" value={it.type} options={R_TYPES.map((t) => [t.key, t.label] as const)} set={(v) => patch(i, { ...newItem(v, it.prompt), id: it.id })} />
+                <PSelect label="How learners answer" value={it.type} options={R_TYPES.map((t) => [t.key, t.label] as const)} set={(v) => patch(i, { ...newItem(v, it.prompt), id: it.id })} />
                 {it.type === 'scale' && <>
                   <PSelect label="Points" value={it.points ?? 5} options={[3, 4, 5, 6, 7, 10].map((n) => [n, `1 to ${n}`] as const)} set={(n) => patch(i, { points: n })} />
                   <PField label="Low end" value={it.low ?? ''} set={(v) => patch(i, { low: v })} />
@@ -104,7 +104,7 @@ function ReflectSettings({ attrs, update }: Setting) {
               </span>
             ))}
           </> : <PHint>Add learners to the class to pair them.</PHint>)}
-          <PCheck on={!!attrs.share} tip="They see it in this task as soon as it’s written" set={(v) => update({ share: v })}>The classmate sees the feedback</PCheck>
+          <PCheck on={!!attrs.share} tip="They see the feedback in this task straight away" set={(v) => update({ share: v })}>The classmate sees the feedback</PCheck>
         </div></section>
       )}
     </>
@@ -130,7 +130,7 @@ export const Reflect = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-reflect]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-reflect': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection', { ownPanel: true, empty: (n) => (n.attrs.items?.length ? '' : 'Add questions in the settings. Learners answer them here, and only you read the answers.') })),
+  addNodeView: () => ReactNodeViewRenderer(withRest(ReflectView, 'Reflection', { ownPanel: true, empty: (n) => (n.attrs.items?.length ? '' : 'Add questions in the settings. Learners answer them here, and only you see the answers.') })),
 });
 
 export const newReflect = (about: 'self' | 'peer' = 'self') => ({ type: 'reflect', attrs: { id: newId(), about, title: '', items: [] } });

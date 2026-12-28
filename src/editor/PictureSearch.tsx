@@ -28,12 +28,12 @@ export const COMMONS: PicSource = {
     return r.blob();
   },
   none: () => 'Nothing found. Try another word.',
-  failed: () => 'We couldn’t search Wikimedia just now. Check your connection and try again.',
+  failed: () => 'We couldn’t search Wikimedia. Check your connection and try again.',
   notAdded: () => 'We couldn’t add this picture. Try another one.',
 };
 const KINDS: Record<PicKind, string> = { all: 'All', photo: 'Photos', drawing: 'Drawings', video: 'Videos' };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
-const NO_ROOM = 'We couldn’t add this picture. There may not be enough space left for it. Delete something you don’t need, then add it again.';
+const NO_ROOM = 'We couldn’t add this picture. You may not have enough space left. Delete something you don’t need, then add the picture again.';
 
 // find: words to look for as the tab opens (a flashcard's own word).
 // onTake: takes the result itself, in place of its bytes (a video, whose file goes into the library on our server).
@@ -98,9 +98,9 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
           <input value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="For example, a street market" />
         </label>
         <button className="btn" disabled={busy === 'add'}>Search</button>
-        {short && <p className="hint">Type what you’re looking for.</p>}
+        {short && <p className="hint">Describe the picture you want.</p>}
       </form>
-      <span className="seg small-seg" role="radiogroup" aria-label="What to look for">
+      <span className="seg small-seg" role="radiogroup" aria-label="Search words">
         {kinds.map((k) => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); if (found || error) void run(found?.q ?? q, k); }}>
             {KINDS[k]}

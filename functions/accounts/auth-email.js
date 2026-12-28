@@ -19,7 +19,7 @@ export const requestAccountEmail = onCall({ region: 'us-central1', maxInstances:
     return await queueAuthEmail(getFirestore(), req.data, ip);
   } catch (error) {
     console.error('Could not queue an account email:', error?.code || 'unknown');
-    throw new HttpsError('unavailable', 'We couldn’t send that link just now. Try again in a moment.');
+    throw new HttpsError('unavailable', 'We couldn’t send that link. Try again in a moment.');
   }
 });
 

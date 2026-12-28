@@ -84,7 +84,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
         {items.length === 0 ? (
           <div className="fb-empty">
             <b>{s ? `Nothing in My Files matches “${q.trim()}”.` : mine.length ? (pics ? 'No pictures in this folder.' : kind === 'media' ? 'Nothing for a video in this folder.' : 'No recordings or videos in this folder.') : pics ? 'No pictures in My Files yet.' : kind === 'media' ? 'No pictures, recordings or videos in My Files yet.' : 'No recordings or videos in My Files yet.'}</b>
-            <span>{s ? 'Try another word, or a folder above.' : 'Upload one and it’s kept here, ready to use again.'}</span>
+            <span>{s ? 'Try another word, or look in the folder above.' : 'Upload a file and it’s ready to use in any lesson.'}</span>
             {onUpload && !s && <button type="button" className="fb-up primary" onClick={onUpload}><UiIcon name="upload" size={15} /> Upload</button>}
           </div>
         ) : (
@@ -110,7 +110,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
       </div>
       {multiple && items.length > 0 && (
         <div className="fb-foot">
-          <span className="hint">{picked.length ? `${picked.length} chosen` : pics ? byTouch() ? 'Tap pictures to choose them.' : 'Click pictures to choose them. Double-click adds one straight away.' : byTouch() ? 'Tap to choose.' : 'Click to choose.'}</span>
+          <span className="hint">{picked.length ? `${picked.length} chosen` : pics ? byTouch() ? 'Tap pictures to choose them.' : 'Click to choose pictures. Double-click to add one straight away.' : byTouch() ? 'Tap to choose.' : 'Click to choose.'}</span>
           {picked.length > 0 && <button type="button" className="fb-up" onClick={() => setPicked([])}>Clear</button>}
           <button type="button" className="fb-add" disabled={!picked.length || busy} onClick={() => onPick(mine.filter((i) => picked.includes(i.id)))}>
             {addLabel ? addLabel(picked.length) : `Add ${picked.length > 1 ? picked.length : ''}`.trim()}

@@ -49,7 +49,7 @@ export function GameCard({ attrs, m, chatId, me, sender, two, onKeep, onLesson, 
   };
   const done = () => { const p = waiting.get(key) ?? play; if (p) void keep(endOf(game, p)); };
   const soon = miniNeeds(game), name = gameName(game);
-  const note = mine ? 'Only you see this score.' : kept === 'saving' ? 'Saving your score…' : kept === 'yes' ? `${sender} can see your best score.` : kept === 'no' ? 'We couldn’t save your score just now.' : '';
+  const note = mine ? 'Only you see this score.' : kept === 'saving' ? 'Saving your score…' : kept === 'yes' ? `${sender} can see your best score.` : kept === 'no' ? 'We couldn’t save your score.' : '';
   return (
     <>
       <GamePicture game={game}>

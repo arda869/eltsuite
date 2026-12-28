@@ -4,8 +4,8 @@ import { app } from '../lib/firebase';
 // A question our written answers didn't match on the device. The server looks through the same answers and sends
 // back the id of one, or says that none fits: it never writes an answer of its own.
 export type Back = { id?: string; off?: boolean; note?: string };
-const NONE: Back = { note: 'I don’t know that one.' };
-const RESTED: Back = { note: 'I’ve no more looking-up left today, but the answers I know are still here.' };
+const NONE: Back = { note: 'I don’t know the answer.' };
+const RESTED: Back = { note: 'I can’t look up any more questions today. I can still show the answers I know.' };
 
 export async function askServer(question: string): Promise<Back> {
   try {

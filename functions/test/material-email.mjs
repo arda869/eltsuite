@@ -95,8 +95,8 @@ await refused({ to: [{ key: 'stranger', name: 'Sam' }] }, 'permission-denied', /
 await refused({ to: [{ key: 'zoe', name: 'Zoe', classId: 'c2' }] }, 'permission-denied', /Zoe isn’t/);
 await refused({ to: [{ email: 'zoe@example.com' }], as: 'copy', files: [pdf] }, 'permission-denied', /can’t email zoe@example.com/);
 await refused({ to: [{ key: 'leo', name: 'Leo', classId: 'c1' }], as: 'copy', files: [pdf] }, 'failed-precondition', /Leo hasn’t added an email/);
-for (const email of ['x', 'a@b', 'a@b.com, c@d.com', 'a@b.com\r\nBcc: c@d.com', '"a b"@c.com', 'x.y@learners.lesson-lit.firebaseapp.com']) await refused({ to: [{ email }], as: 'copy', files: [pdf] }, 'invalid-argument', /look like an email/);
-await refused({ to: [] }, 'invalid-argument', /Add someone/); await refused({ to: Array.from({ length: 21 }, (_, i) => ({ email: `p${i}@x.org` })) }, 'invalid-argument', /up to 20/);
+for (const email of ['x', 'a@b', 'a@b.com, c@d.com', 'a@b.com\r\nBcc: c@d.com', '"a b"@c.com', 'x.y@learners.lesson-lit.firebaseapp.com']) await refused({ to: [{ email }], as: 'copy', files: [pdf] }, 'invalid-argument', /look like an email|email address doesn’t look right/);
+await refused({ to: [] }, 'invalid-argument', /Add at least one person/); await refused({ to: Array.from({ length: 21 }, (_, i) => ({ email: `p${i}@x.org` })) }, 'invalid-argument', /up to 20/);
 await db.doc('classes/c1').update({ accounts: { email: 'off' } }); await refused({ to: [{ key: 'mia', name: 'Mia', classId: 'c1' }] }, 'failed-precondition', /Email is off/); await db.doc('classes/c1').update({ accounts: { email: 'optional' } });
 pass('Learners and colleagues by the rule messages have; a learner without an email is said plainly');
 
@@ -105,7 +105,7 @@ await refused({ to: [{ email: 'friend@other.org' }] }, 'failed-precondition', /f
 await refused({ to: [{ key: 'kofi', name: 'Kofi' }] }, 'failed-precondition', /Kofi can’t open/);
 await refused({ material: { type: 'doc', id: 'school' }, to: [{ key: 'yuki', name: 'Yuki' }] }, 'failed-precondition', /Yuki/);
 await refused({ material: { type: 'share', id: 's2' }, to: [{ key: 'mia', name: 'Mia', classId: 'c1' }] }, 'failed-precondition', /Mia/);
-await refused({ material: { type: 'media', id: 'a1' } }, 'invalid-argument', /Only a copy/); await refused({ material: { type: 'share', id: 's1' }, as: 'copy', files: [pdf] }, 'invalid-argument', /Only a link/);
+await refused({ material: { type: 'media', id: 'a1' } }, 'invalid-argument', /only send a copy/); await refused({ material: { type: 'share', id: 's1' }, as: 'copy', files: [pdf] }, 'invalid-argument', /only send a link/);
 box = [];
 for (const [material, to, path] of [[{ type: 'doc', id: 'open' }, { email: 'friend@other.org' }, '/doc/open?share='], [{ type: 'doc', id: 'school' }, { key: 'kofi' }, '/doc/school?share='], [{ type: 'share', id: 's1' }, { key: 'lena' }, '/s/s1'], [{ type: 'share', id: 's2' }, { email: 'friend@other.org' }, '/s/s2'], [{ type: 'lesson', classId: 'c1', itemId: 'i1' }, { key: 'lena' }, '/class/c1/lesson/i1']]) {
   assert.deepEqual((await call({ material, to: [to] })).results, ['sent']); assert.ok(box.at(-1).html.includes('https://eltsuite.com' + path), path);

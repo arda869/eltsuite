@@ -34,7 +34,7 @@ export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, p
     <div className="fl-pane">
         {tab === 'every' && canEdit ? <Design cfg={cfg} onChange={onConfig} sample={card ?? cards[0]} cards={cards} />
           : tab === 'practise' ? <Practise {...{ set, cfg, cards, progress, starred, shared, records, classKnown, onPractise, onMode, onShare, onWall, owner }} />
-          : !card ? <p className="fl-none">{cards.length ? 'Choose a word in the list to see its card here.' : 'Your first card will show here as soon as you type a word.'}</p>
+          : !card ? <p className="fl-none">{cards.length ? 'Choose a word in the list to see its card.' : 'Type a word to see your first card here.'}</p>
           : <>
             <div className="fl-live">
               <FlashCard cfg={cfg} card={card} flipped={turned} onFlip={() => setTurned((t) => !t)} />
@@ -86,8 +86,8 @@ function ThisCard({ set, cfg, card, put, putField, onPicture, onDelete, focusIpa
       </Setting>
       {rich.map((f) => <Setting key={f.id} name={f.name}><FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => putField(card, f, v)} /></Setting>)}
       {id('example') && plainOf(val('example')) && <Setting name="The gap in the example"><GapPicker set={set} cfg={cfg} card={card} /></Setting>}
-      {id('word') && word && <Setting name="Other right answers" hint="Learners can write these too."><AlsoRight set={set} cfg={cfg} card={card} field={id('word')!} />{id('meaning') && plainOf(val('meaning')) && <span className="fl-also-m"><span className="hint">For the meaning</span><AlsoRight set={set} cfg={cfg} card={card} field={id('meaning')!} /></span>}</Setting>}
-      {others.length > 0 && <Setting name="More on this card">
+      {id('word') && word && <Setting name="Other right answers" hint="Learners can type these answers too."><AlsoRight set={set} cfg={cfg} card={card} field={id('word')!} />{id('meaning') && plainOf(val('meaning')) && <span className="fl-also-m"><span className="hint">For the meaning</span><AlsoRight set={set} cfg={cfg} card={card} field={id('meaning')!} /></span>}</Setting>}
+      {others.length > 0 && <Setting name="More details">
         {others.map((f) => <div key={f.id} className="fl-more"><FieldRow f={f}><FieldInput field={f} v={card.f[f.id] ?? null} onSave={(v) => putField(card, f, v)} /></FieldRow><CreditLine card={card} f={f} /></div>)}
       </Setting>}
       <button type="button" className="btn small-btn set-danger fl-del" onClick={() => onDelete(card)}>Delete this card</button>
@@ -118,16 +118,16 @@ function Practise({ set, cfg, cards, progress, starred, shared, records, classKn
       <Setting name="You" hint={`${k} known, ${l} still learning, ${cards.length - k - l} not started${starred ? `, ${starred} starred` : ''}`}>
         {bar(k, l)}
         <button type="button" className="btn primary fl-wide" onClick={onPractise}>Practise</button>
-        <span className="fl-hint">A few minutes that mix turning cards, listening and writing. Words you miss come back.</span>
-        {due > 0 && <button type="button" className="btn small-btn fsx-due" onClick={() => onMode('review')}>Review the {due === 1 ? 'word that’s' : `${due} words that are`} due</button>}
+        <span className="fl-hint">A few minutes of turning cards, listening and writing. You’ll see the words you miss again.</span>
+        {due > 0 && <button type="button" className="btn small-btn fsx-due" onClick={() => onMode('review')}>Review {due === 1 ? '1 word' : `${due} words`} due today</button>}
       </Setting>
-      <Setting name="One way at a time">
+      <Setting name="Choose one way to practise">
         <div className="fl-ways">
           {MODES.filter((m) => m.k !== 'review').map((m) => { const off = (m.k === 'match' && cards.length < 2) || (m.k === 'spell' && !heard.on); return <button key={m.k} type="button" className="fl-way" disabled={off} title={off && m.k === 'spell' ? heard.why : m.about} onClick={() => onMode(m.k)}><UiIcon name={m.icon} size={16} /> {m.label}</button>; })}
         </div>
         {!heard.on && heard.why && <span className="fl-hint" role="note">Spell is off. {heard.why}</span>}
       </Setting>
-      <Setting name="Your class" hint={shared.length ? undefined : 'Share the set and learners practise a copy of it. You see how well they know each word.'}>
+      <Setting name="Your class" hint={shared.length ? undefined : 'Share the set with a class. Learners practise a copy, and you see how well they know each word.'}>
         {shared.map((s) => <Link key={s.itemId} className="fl-cls" to={`/class/${s.classId}/lesson/${s.itemId}`}><b>{s.className}</b><span>{s.due ? `Due ${new Date(s.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}` : 'No due date'}</span><span className="fl-cls-r">See the results{((n) => (n && shared.length > 1 ? `. ${n === 1 ? '1 learner has' : `${n} learners have`} practised.` : ''))(records.filter((r) => r.itemId === s.itemId).length)}</span></Link>)}
         {classKnown && classKnown.learners > 0 && <>{bar(classKnown.known, classKnown.learning)}<span className="fl-hint">{classKnown.learners === 1 ? '1 learner has' : `${classKnown.learners} learners have`} practised. {classKnown.known} of {cards.length} words are known by most of them.</span></>}
         <span className="fl-set-r">

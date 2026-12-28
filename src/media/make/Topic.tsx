@@ -24,7 +24,7 @@ export function Topic({ kind, topic, onTopic, own, onOwn, who, onWho, classes, k
       <button type="button" className="btn mks-ic" disabled={disabled} aria-label={`Delete “${m.title}”`} data-tip="Delete" onClick={() => onForget(m)}><UiIcon name="trash" size={16} /></button>
     </div>)}
     {own === null ? <>
-      <h3 className="mks-q" id={kind + '-about'} tabIndex={-1}>What is it about?</h3>
+      <h3 className="mks-q" id={kind + '-about'} tabIndex={-1}>Topic</h3>
       <textarea className="mks-topic" aria-labelledby={kind + '-about'} value={topic} maxLength={2000} disabled={disabled} placeholder={song ? 'Things we did at the weekend, with the past simple.' : 'A hotel guest asks reception about breakfast and the wifi.'} onChange={(e) => onTopic(e.target.value)} />
       <AiExamples examples={EXAMPLES[kind]} disabled={disabled} onPick={onTopic} />
       <WhoFor who={who} onWho={onWho} classes={classes} song={song} disabled={disabled} />
@@ -33,14 +33,14 @@ export function Topic({ kind, topic, onTopic, own, onOwn, who, onWho, classes, k
       <textarea className="mks-topic is-long" aria-labelledby={kind + '-own'} aria-describedby={kind + '-how'} autoFocus value={own} maxLength={song ? 6000 : 60000} disabled={disabled} placeholder={song ? 'Every morning, here we go…' : 'Alex: I was going to— no, hang on. Friday works.\nSam: Friday? Um… yes, I think so.'} onChange={(e) => onOwn(e.target.value)} />
       <p className="mks-hint" id={kind + '-how'}>{song ? 'Write every word you want to hear, with the lines that repeat.' : 'One line each. Start a line with a name to say who speaks, like “Alex: Hello”.'}</p>
     </>}
-    <button type="button" className="mks-link" disabled={disabled} onClick={() => onOwn(own === null ? '' : null)}>{own === null ? (song ? 'I have my own lyrics' : 'I have my own script') : 'Write it with AI'}</button>
+    <button type="button" className="mks-link" disabled={disabled} onClick={() => onOwn(own === null ? '' : null)}>{own === null ? (song ? 'I have my own lyrics' : 'I have my own script') : 'Write with AI'}</button>
   </>;
 }
 
 function WhoFor({ who, onWho, classes, song, disabled }: { who: Who; onWho: (w: Who) => void; classes: ClassDoc[]; song: boolean; disabled: boolean }) {
   const picked = classes.find((c) => c.id === who.classId), known = !who.classId || !!picked;
   return <div className="mks-row">
-    <Field label="Who is it for?"><ClassSelect label="Who is it for?" disabled={disabled} classes={classes} last={classes.length ? 'Not for a class' : 'Any learners'} caption={known && who.classId ? [picked?.name, picked?.level].filter(Boolean).join(' · ') : undefined} value={known ? who.classId : ''} onChange={(id) => { const c = classes.find((x) => x.id === id); onWho(c ? whoIn(c) : { ...anyone, level: who.level, ageGroup: who.ageGroup, courseType: who.courseType }); }} /></Field>
+    <Field label="Which learners?"><ClassSelect label="Which learners?" disabled={disabled} classes={classes} last={classes.length ? 'Not for a class' : 'Any learners'} caption={known && who.classId ? [picked?.name, picked?.level].filter(Boolean).join(' · ') : undefined} value={known ? who.classId : ''} onChange={(id) => { const c = classes.find((x) => x.id === id); onWho(c ? whoIn(c) : { ...anyone, level: who.level, ageGroup: who.ageGroup, courseType: who.courseType }); }} /></Field>
     {!who.classId && <>
       <LevelField who={who} onWho={onWho} song={song} disabled={disabled} />
       <Field label="Age group"><NSelect aria-label="Age group" disabled={disabled} value={who.ageGroup} onChange={(e) => onWho({ ...who, ageGroup: e.target.value })}>{AGE_GROUPS.filter((a) => !song || a !== 'Mixed ages').map((a) => <option key={a}>{a}</option>)}</NSelect></Field>

@@ -9,7 +9,7 @@ export type MapPen = { id: string; kind: MapItemKind; style?: string; name: stri
 export const MAP_PENS: readonly MapPen[] = [
   { id: 'road', kind: 'road', style: 'outline', name: 'Road', about: 'Two lines, like a street on a town plan.' },
   { id: 'road-main', kind: 'road', style: 'main', name: 'Main road', about: 'Black, with a dashed white line down the middle.' },
-  { id: 'road-grey', kind: 'road', style: 'grey', name: 'Grey road', about: 'A grey band. Quiet on a busy plan.' },
+  { id: 'road-grey', kind: 'road', style: 'grey', name: 'Grey road', about: 'A grey band. Good for a busy plan.' },
   { id: 'road-track', kind: 'road', style: 'track', name: 'Narrow track', about: 'A lane, or a track across fields.' },
   { id: 'river', kind: 'river', style: 'band', name: 'River', about: 'A grey band that runs under roads and bridges.' },
   { id: 'river-waves', kind: 'river', style: 'waves', name: 'River with waves', about: 'Small waves along both banks.' },

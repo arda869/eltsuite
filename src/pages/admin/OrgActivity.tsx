@@ -14,7 +14,7 @@ export function orgEvents(d: OrgData): Ev[] {
   const out: Ev[] = d.log.map((l) => ({ id: 'l' + l.id, at: l.at, kind: 'change', who: l.byName, text: l.what, detail: l.detail }));
   for (const i of d.invites) {
     out.push({ id: 's' + i.id, at: i.at, kind: 'people', who: i.byName, text: `invited ${i.name || i.email}${i.admin ? ' as an admin' : ''}` });
-    if (i.answeredAt) out.push({ id: 'a' + i.id, at: i.answeredAt, kind: 'people', who: i.name || i.email, text: i.status === 'accepted' ? `joined ${d.org.name}` : 'said no to the invitation' });
+    if (i.answeredAt) out.push({ id: 'a' + i.id, at: i.answeredAt, kind: 'people', who: i.name || i.email, text: i.status === 'accepted' ? `joined ${d.org.name}` : 'declined the invitation' });
   }
   for (const c of d.classes) {
     const at = millis(c.createdAt);
@@ -78,12 +78,12 @@ export function OrgActivity({ d, params, go }: { d: OrgData; params: URLSearchPa
   const shown = all.filter((e) => f === 'all' || e.kind === f);
   return (
     <div className="hq-page">
-      <PageHead title="Activity" lede={`What happened in ${d.org.name}: what its admins changed, who joined and which classes began.`} />
+      <PageHead title="Activity" lede={`Recent changes in ${d.org.name}: settings, new teachers and new classes.`} />
       <div className="hq-tools">
         <Pills value={f} options={pills} onChange={(v) => go({ tab: 'activity', f: v === 'all' ? '' : v, replace: true })} label="Show" />
       </div>
       {!shown.length ? (
-        <Empty title="Nothing yet" text="Invitations, new classes and changes to rules, branding and the library show here as they happen." />
+        <Empty title="Nothing yet" text="Invitations, new classes and changes to rules, branding and the library will show here." />
       ) : (
         <>
           <EventList list={shown.slice(0, more)} />

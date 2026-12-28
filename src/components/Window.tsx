@@ -385,7 +385,7 @@ export function AssistWindow({ ask, see, seeLabel = 'Preview', credits, note, mi
       className={'wn-assist-win ' + (win.className ?? '')}
       bodyClassName={'wn-assist ' + (win.bodyClassName ?? '')}
       note={note ?? (credits !== undefined ? creditNote(credits) : undefined)}
-      headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise: keep it running in the corner while you work"><WinMinimiseIcon /></button>}
+      headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon /></button>}
     >
       <div className="wn-ask">{ask}</div>
       {/* The preview scrolls on its own, so it takes keyboard focus for when it holds nothing to focus. */}
@@ -523,7 +523,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   const list = (
     <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role={found.length ? 'listbox' : undefined} aria-label={found.length ? label : undefined} aria-multiselectable={found.length && !single && !popup ? true : undefined}>
       {loading && !found.length && <p className="wpp-empty" role="status">One moment…</p>}
-      {!loading && !found.length && <p className="wpp-empty">{s ? <>No one found for “{q.trim()}”.{emails ? ' Type a whole email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
+      {!loading && !found.length && <p className="wpp-empty">{s ? <>We couldn’t find “{q.trim()}”.{emails ? ' Type a full email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
       {groups.map((g, gi) => (
         <div key={g.name + gi} className="wpp-grp" role="group" aria-label={g.name || undefined}>
           {g.name && (

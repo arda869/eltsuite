@@ -56,7 +56,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
       await setLive(c.id, { videoRooms: out });
       setMenu(false);
     } catch (e) {
-      void tell(e instanceof NoRoomError ? 'There aren’t enough free video rooms for every group right now. Try again in a few minutes.' : callStartError(e, 'We couldn’t open the group rooms.'));
+      void tell(e instanceof NoRoomError ? 'There aren’t enough video rooms free for every group. Try again in a few minutes.' : callStartError(e, 'We couldn’t open the group rooms.'));
     } finally {
       setBusy(false);
     }
@@ -91,7 +91,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
                     </button>
                   ))}
                   <button role="menuitem" onClick={() => (void joinClassVideo(c, true), setMenu(false))}>
-                    Back to the main room, alone
+                    Go back to the main room alone
                   </button>
                   <button role="menuitem" onClick={() => void close()}>
                     <b>Bring everyone back</b>

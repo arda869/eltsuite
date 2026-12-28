@@ -17,7 +17,7 @@ try {
   check((await read(two)).title === prefix + ' (2)', 'duplicate creation keeps both files');
   let duplicate = false, said = '';
   try { await renameDoc(two, prefix.toUpperCase()); } catch (e) { duplicate = true; said = nameFailed(e); }
-  check(said.includes(`already called “${prefix.toUpperCase()}”`) && !/connection/.test(said), 'a name that is taken is explained, not blamed on the connection');
+  check(said.includes(`already a file called “${prefix.toUpperCase()}”`) && !/connection/.test(said), 'a name that is taken is explained, not blamed on the connection');
   check(duplicate && (await read(two)).title === prefix + ' (2)', 'duplicate rename rejects without modifying file');
   const image = await archiveAdd(owner.uid, { kind: 'image', name: prefix, folder: '', size: 2048, tags: [] });
   check((await archiveGet(owner.uid, image))?.name === prefix + ' (3)', 'names are unique across documents and media');

@@ -23,10 +23,10 @@ export async function resolveLearner(db, { code, name, address }) {
     db.doc(`classCodes/${code}`).get(),
   ]);
   if (all > Math.max(TRIES, (snap.data()?.roster?.length ?? 0) * 3) || (one.data()?.count ?? 0) > 5)
-    throw new HttpsError('resource-exhausted', 'Too many tries. Please wait a few minutes.');
+    throw new HttpsError('resource-exhausted', 'You’ve tried too many times. Wait a few minutes.');
   const match = learnerNamed(snap.data()?.roster ?? [], name);
   if (typeof match?.id !== 'string')
-    throw new HttpsError('not-found', 'We couldn’t match that class code and name. Check with your teacher.');
+    throw new HttpsError('not-found', 'We couldn’t find that class code and name. Check them with your teacher.');
   return { learnerId: match.id, className: String(snap.get('className') ?? '') };
 }
 

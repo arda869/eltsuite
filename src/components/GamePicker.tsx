@@ -24,11 +24,11 @@ export function GamePicker({ uid, space, onPick, onClose }: { uid: string; /** �
   const go = async () => {
     if (!on || busy) return;
     setBusy(true); setError('');
-    try { onPick(await on.get()); } catch (e) { console.error(e); setError(`We couldn’t add “${on.title}” just now. Check your connection and try again.`); setBusy(false); }
+    try { onPick(await on.get()); } catch (e) { console.error(e); setError(`We couldn’t add “${on.title}”. Check your connection and try again.`); setBusy(false); }
   };
   return (
     <Window title="Add a minigame" size="lg" steady onClose={onClose} closeDisabled={busy}
-      note={error ? <span className="error" role="alert">{error}</span> : on ? 'It goes in your message as a copy. Later changes to the file don’t change it.' : 'Choose a game'}
+      note={error ? <span className="error" role="alert">{error}</span> : on ? 'Your message gets a copy of the game. If you change the file later, the copy stays the same.' : 'Choose a game'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!on || busy} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to the message'}</button>
@@ -38,7 +38,7 @@ export function GamePicker({ uid, space, onPick, onClose }: { uid: string; /** �
         <h3 key={h} className="gp-h">{h}</h3>,
         rows.length ? <div key={h + 'g'} className="gp-grid" role="group" aria-label={h}>
           {rows.map((r) => <button key={r.id} type="button" className="gp-card" aria-pressed={on?.id === r.id} disabled={busy} onClick={() => setOn(r)}><img src={pictureOf(r.game.game, lookOf(r.game))} alt="" loading="lazy" /><b>{r.title}</b><span>{r.about}</span></button>)}
-        </div> : <p key={h + 'n'} className="hint">{files.mine === null ? 'Opening My Files…' : 'No minigames ready to play yet. The ones you make appear here.'}</p>,
+        </div> : <p key={h + 'n'} className="hint">{files.mine === null ? 'Opening My Files…' : 'No minigames ready to play yet. Minigames you make appear here.'}</p>,
       ])}
       {!!words && parts.every((x) => !x.rows.length) && <p className="hint">Nothing matches “{q.trim()}”. Try another word.</p>}
     </Window>

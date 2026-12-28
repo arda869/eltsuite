@@ -45,7 +45,7 @@ function SearchHostOn() {
     return () => { window.removeEventListener('keydown', key); window.removeEventListener(OPEN_SEARCH, ask); };
   }, []);
   // It is loaded when it is first opened. When that fails, the next press tries again.
-  const failed = () => { SearchPalette = load(); setOpen(null); showToast(isOffline() ? 'You’re offline, so we couldn’t open Search. Try again when you’re back online.' : 'We couldn’t open Search just now. Try again in a moment.'); };
+  const failed = () => { SearchPalette = load(); setOpen(null); showToast(isOffline() ? 'You’re offline, so we couldn’t open Search. Try again when you’re back online.' : 'We couldn’t open Search. Try again in a moment.'); };
   return open !== null ? <OverPage onFail={failed}><Suspense fallback={null}><SearchPalette initial={open} onClose={() => setOpen(null)} /></Suspense></OverPage> : null;
 }
 

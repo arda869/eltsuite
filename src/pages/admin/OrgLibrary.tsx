@@ -37,20 +37,20 @@ export function OrgDrives({ d }: { d: OrgData }) {
   };
   // Only the admin who made a folder can put its files in the bin: they are in that admin's space.
   const others = (list: DriveFolder[]) => [...new Set(list.filter((f) => f.owner !== me.uid).map((f) => org.teachers[f.owner ?? '']?.name || org.teachers[f.owner ?? '']?.email || 'Another admin'))];
-  const binned = (n: number) => (n ? ` ${n === 1 ? 'Its 1 file goes' : `Its ${n} files go`} to the recycle bin in your My Files for 30 days. Lessons teachers have copied stay.` : ' It has no files in it.');
+  const binned = (n: number) => (n ? ` ${n === 1 ? 'Its file goes' : `Its ${n} files go`} to the recycle bin in your My Files for 30 days. Any lessons teachers have copied stay with them.` : ' There are no files inside.');
   const removeFolder = async (f: DriveFolder) => {
     const [who] = others([f]);
-    if (who) return void tell(`${who} made “${f.name}”, so only they can delete it. To take it away from teachers now, open Who can see it and choose Hidden.`);
+    if (who) return void tell(`${who} made “${f.name}”, so only they can delete it. To hide it from teachers, open Who can see it and choose Hidden.`);
     const n = await countDriveFiles([f]).catch(() => null);
-    if (n === null) return void tell('We couldn’t open that folder just now. Check your connection and try again.');
+    if (n === null) return void tell('We couldn’t open that folder. Check your connection and try again.');
     if (!(await ask(`Delete “${f.name}” from the library?${binned(n)} You can’t undo this.`, { ok: 'Delete folder', danger: true }))) return;
-    await deleteDriveFolder(f).then(() => d.note('Deleted a library folder', f.name), () => tell('We couldn’t delete all of that folder just now. Check your connection and try again. Its files are safe.'));
+    await deleteDriveFolder(f).then(() => d.note('Deleted a library folder', f.name), () => tell('We couldn’t delete all of that folder. Check your connection and try again. Its files are safe.'));
   };
   const removeSection = async (k: string, x: Drive, list: DriveFolder[]) => {
     const who = others(list);
-    if (who.length) return void tell(`${who.join(' and ')} made some of the folders in “${x.name}”, so only they can delete those. Once they’re gone, you can delete the section.`);
+    if (who.length) return void tell(`${who.join(' and ')} made some of the folders in “${x.name}”, so only they can delete those. After that, you can delete the section.`);
     const n = await countDriveFiles(list).catch(() => null);
-    if (n === null) return void tell('We couldn’t open that section just now. Check your connection and try again.');
+    if (n === null) return void tell('We couldn’t open that section. Check your connection and try again.');
     if (!(await ask(`Delete the section “${x.name}”${list.length ? ` and its ${plural(list.length, 'folder')}` : ''}?${binned(n)} You can’t undo this.`, { ok: 'Delete section', danger: true }))) return;
     const { [k]: _, ...rest } = drives;
     void _;
@@ -59,7 +59,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
       await saveDrives(org, rest);
       d.note('Deleted a library section', x.name);
     } catch {
-      void tell('We couldn’t delete all of that section just now. Check your connection and try again. Its files are safe.');
+      void tell('We couldn’t delete all of that section. Check your connection and try again. Its files are safe.');
     }
   };
   return (
@@ -68,7 +68,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
         title="Library"
         lede={
           <>
-            Lessons and files for the whole of {org.name}, which teachers copy into their classes. Add them in {libName(org)}, in My Files. Here you decide who sees what.{' '}
+            Teachers at {org.name} can copy these lessons and files into their classes. Add them to {libName(org)} in My Files. Choose who can see each folder here.{' '}
             <a href="/library">Open it in My Files</a>
           </>
         }
@@ -114,7 +114,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
                   ))}
                 </div>
               ) : (
-                <p className="hint">No folders yet. Add one, then put lessons in it from My Files.</p>
+                <p className="hint">No folders yet. Add one here, then add lessons to it in My Files.</p>
               )}
               <NewFolder onMake={(name) => void newDriveFolder({ ...org, drives }, { uid: me.uid }, name, 'drive', k).then(() => d.note('Added a library folder', `${name}, in ${x.name}`))} />
             </div>
@@ -147,8 +147,8 @@ function LibNameRow({ d }: { d: OrgData }) {
   return (
     <div className="hq-set">
       <span className="hq-set-t">
-        <b>What teachers see in My Files, at the left</b>
-        <span>Leave it empty for “{libDefault(org)}”.</span>
+        <b>Name teachers see on the left in My Files</b>
+        <span>If you leave the box empty, teachers see “{libDefault(org)}”.</span>
       </span>
       <span className="hq-set-c">
         <input className="hq-in" value={v} placeholder={libDefault(org)} maxLength={40} aria-label="Name of the library" onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== (org.libraryName ?? '') && void saveOrg(org.id, { libraryName: v.trim() }).then(() => d.note('Renamed the library', v.trim() || libDefault(org)))} />
@@ -173,7 +173,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
         <span className="lib-follow">
           <span>Same as its section</span>
           <button type="button" className="btn link small" onClick={() => inherit.set(false)}>
-            Set it on its own
+            Choose separately
           </button>
         </span>
       </div>
@@ -253,7 +253,7 @@ function AccessEditor({ org, access, onSave, inherit }: { org: Org; access: Driv
       </span>
       <span className="hint lib-sum">
         {summary ? `So: ${summary}.` : ''}
-        {!tags.length ? ' Tags in Teachers set a whole group at once.' : ''}
+        {!tags.length ? ' Use a tag from Teachers to set access for a whole group.' : ''}
       </span>
     </div>
   );
@@ -300,7 +300,7 @@ function DriveFolderRow({ d, f, driveAccess, open, onToggle, onDelete }: { d: Or
             org={org}
             access={access}
             onSave={(a) => void saveDriveAccess(org, f, { uid: me.uid }, { tags: {}, ...a }, true).then(() => d.note('Changed who can see a folder', f.name))}
-            inherit={{ on: !own, set: (on) => void saveDriveAccess(org, f, { uid: me.uid }, on ? driveAccess : { tags: {}, ...driveAccess }, !on).then(() => d.note(on ? 'Set a folder to follow its section' : 'Gave a folder its own settings', f.name)) }}
+            inherit={{ on: !own, set: (on) => void saveDriveAccess(org, f, { uid: me.uid }, on ? driveAccess : { tags: {}, ...driveAccess }, !on).then(() => d.note(on ? 'Give a folder the same access as its section' : 'Gave a folder its own settings', f.name)) }}
           />
         </div>
       )}
@@ -320,7 +320,7 @@ const FIELD_KINDS: { v: FField['kind']; label: string }[] = [
   { v: 'check', label: 'Tick box' },
 ];
 const STARTERS: Record<string, { name: string; about: string; fields: [string, FField['kind']][] }> = {
-  feedback: { name: 'Feedback after teaching practice', about: 'The trainee reflects, then the trainer adds', fields: [['What went well', 'long'], ['What I would change', 'long'], ['Trainer comments', 'long'], ['Ready for the next stage', 'check']] },
+  feedback: { name: 'Feedback after teaching practice', about: 'The trainee reflects, then the trainer comments', fields: [['What went well', 'long'], ['What I would change', 'long'], ['Trainer comments', 'long'], ['Ready for the next stage', 'check']] },
   blank: { name: 'New form', about: '', fields: [['Question', 'short']] },
 };
 export function OrgForms({ d }: { d: OrgData }) {
@@ -354,7 +354,7 @@ export function OrgForms({ d }: { d: OrgData }) {
   );
   return (
     <div className="hq-page">
-      <PageHead title="Training forms" lede="Make feedback and planning forms for trainer-led lessons. Changes apply to new copies; lessons keep the form they have." actions={forms.length ? starters : undefined} />
+      <PageHead title="Training forms" lede="Make feedback and planning forms for trainer-led lessons. Changes apply to new copies. Lessons that already use a form keep it as it is." actions={forms.length ? starters : undefined} />
       {!forms.length ? (
         <Empty title="No forms yet" text="Start from a feedback form or a blank one, then change the questions." action={starters} />
       ) : (

@@ -4,7 +4,7 @@ export function Swatches({ label, of, on, set, ink = true, pressed = false }: { 
     <span className="pdf-opts" role={pressed ? 'group' : 'radiogroup'} aria-label={label}>
       {of.map((c) => {
         const is = on === c.k;
-        return <button key={c.k || 'own'} type="button" {...(pressed ? { 'aria-pressed': is } : { role: 'radio', 'aria-checked': is })} className={'pdf-sw' + (ink ? ' ink' : '') + (c.mine ? ' mine' : '') + (is ? ' on' : '')} style={{ background: c.c, ...(c.mine ? { color: c.c } : {}) }} aria-label={c.label} data-tip={c.mine ? 'My colour: everyone sees who drew what' : c.label} onMouseDown={(e) => e.preventDefault()} onClick={() => set(c.k)} />;
+        return <button key={c.k || 'own'} type="button" {...(pressed ? { 'aria-pressed': is } : { role: 'radio', 'aria-checked': is })} className={'pdf-sw' + (ink ? ' ink' : '') + (c.mine ? ' mine' : '') + (is ? ' on' : '')} style={{ background: c.c, ...(c.mine ? { color: c.c } : {}) }} aria-label={c.label} data-tip={c.mine ? 'My colour: everyone sees who drew each line' : c.label} onMouseDown={(e) => e.preventDefault()} onClick={() => set(c.k)} />;
       })}
     </span>
   );

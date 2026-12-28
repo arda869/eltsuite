@@ -31,7 +31,7 @@ export async function gameShare(s, base, axe, out) {
   await pick('Mia'); await share.getByText('Mia gets the game to play, in the chat with you.', { exact: false }).waitFor();
   assert.equal(await share.getByLabel(/can do$/).count(), 0, 'Nothing to choose for a learner: they only play');
   assert.equal(await share.getByRole('checkbox').count(), 0, 'The chat is where a learner plays it');
-  await pick('Lena'); await share.getByLabel('What colleagues can do').waitFor(); await share.getByText(/^Colleagues change this same file/).waitFor();
+  await pick('Lena'); await share.getByLabel('What colleagues can do').waitFor(); await share.getByText(/^Colleagues work in the same file as you/).waitFor();
   await share.getByRole('textbox', { name: 'Add a message' }).fill('Try this before Thursday.');
   if (axe) await axe(p, 'Sharing a minigame with a learner and a colleague', out); await shot('1-share-window');
   await send.click(); await share.getByText('Shared with Lena. Mia can play the game now, in the chat with you.').waitFor(); await shot('2-shared');
@@ -46,7 +46,7 @@ export async function gameShare(s, base, axe, out) {
   // ---- a colleague's own copy, and the game for a learner, together
   await p.evaluate(() => { const a = JSON.parse(localStorage.mockfs); a['sharedDocs/gs-one'].members = {}; a['sharedDocs/gs-one'].memberIds = []; localStorage.mockfs = JSON.stringify(a); });
   await openShare('gs-one'); await pick('Mia'); await pick('Lena'); await share.getByLabel('What colleagues can do').click(); await p.getByRole('option', { name: 'Get a copy' }).click();
-  await share.getByText(/^Colleagues get a copy of their own/).waitFor(); await share.getByRole('button', { name: 'Send a copy', exact: true }).click(); await share.getByText('Sent to Lena. They get a copy of their own, and yours stays the same. Mia can play', { exact: false }).waitFor();
+  await share.getByText(/^Colleagues each get their own copy/).waitFor(); await share.getByRole('button', { name: 'Send a copy', exact: true }).click(); await share.getByText('Sent to Lena. They have their own copy. Yours stays the same. Mia can play', { exact: false }).waitFor();
   assert.equal((await gamesIn(demo.miaChat)).length, 2); assert.ok((await fs())['sharedDocs/gs-one'].memberIds.every((k) => k === 't-lena'));
 
   // ---- Messages off in the learner's class: nobody is told, and nothing is given

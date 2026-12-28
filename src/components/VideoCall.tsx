@@ -31,11 +31,11 @@ export async function previewClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video
 // The button that opens it: shown once the class has its room.
 export function VideoButton({ c, teacher }: { c: ClassDoc; name?: string; teacher?: boolean }) {
   const open = useOpenCall();
-  if (!c.video?.url) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="We’re making this class’s video room. It takes a few minutes. You can teach without it."><UiIcon name="video" size={15} /> Start video</button> : null;
+  if (!c.video?.url) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="We’re making this class’s video room. It takes a few minutes. You can start teaching without it."><UiIcon name="video" size={15} /> Start video</button> : null;
   // The organisation has used its call minutes for this month: the room opens again on the 1st.
   if (c.video?.paused)
     return (
-      <span className="hint vc-soon" data-tip="Your organisation has used its call minutes for this month. The room opens again on the 1st, or when the limit is raised.">
+      <span className="hint vc-soon" data-tip="Your organisation has used its call minutes for this month. The room opens again on the 1st, or when ELT Suite raises the limit.">
         Video paused until next month
       </span>
     );

@@ -30,7 +30,7 @@ const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).joi
 export function whyNot(gone: Partial<Record<Part, number[]>>, count: number): string[] {
   const by = new Map<string, Part[]>();
   (Object.entries(gone) as [Part, number[]][]).forEach(([p, l]) => by.set(l.join(), [...(by.get(l.join()) ?? []), p]));
-  return [...by].map(([k, ps]) => { const l = k.split(',').map((n) => +n + 1), all = l.length === count && count > 1; return `${all ? 'Every page' : l.length === 1 ? `Page ${l[0]}` : `Pages ${list(l.map(String))}`} already ${all || l.length === 1 ? 'has' : 'have'} words where ${list(ps.map((p) => PART[p]))} ${ps.length > 1 ? 'go, so ours are' : 'goes, so ours is'} left off ${l.length === 1 || all ? 'there' : 'those pages'}.`; });
+  return [...by].map(([k, ps]) => { const l = k.split(',').map((n) => +n + 1), all = l.length === count && count > 1; return `${all ? 'Every page' : l.length === 1 ? `Page ${l[0]}` : `Pages ${list(l.map(String))}`} already ${all || l.length === 1 ? 'has' : 'have'} words in the place for ${list(ps.map((p) => PART[p]))}, so ours ${ps.length > 1 ? 'are' : 'is'} left off ${l.length === 1 || all ? 'there' : 'those pages'}.`; });
 }
 
 export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { header?: Header; set: (h: Header | undefined) => void; pages: PageSize[]; edges: Edges | null; onClose: () => void }) {
@@ -54,7 +54,7 @@ export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { heade
       <Switch label="All pages" on={!some} set={(v) => { setSome(!v); if (v) { setWhich(''); put({ pages: null }); } }} />
       {some && <label className="pds-f"><span>Pages, for example 1-3, 5</span><input value={which} inputMode="numeric" onChange={(e) => { setWhich(e.target.value); const l = parsePages(e.target.value, pages.length); if (l.length) put({ pages: l }); }} /></label>}
       {gone.length > 0 && !header.over && gone.map((t) => <p key={t} className="pte-warn" role="status">{t}</p>)}
-      {(gone.length > 0 || header.over) && <Switch label="Put ours there too" hint="The header or footer may print over the page’s own words" on={!!header.over} set={(over) => put({ over })} />}
+      {(gone.length > 0 || header.over) && <Switch label="Add ours there too" hint="The header or footer may print over the page’s own words" on={!!header.over} set={(over) => put({ over })} />}
     </Panel>
   );
 }

@@ -76,7 +76,7 @@ try {
     };
   });
   await dialog.getByRole('button', { name: 'Take a screenshot' }).click();
-  await dialog.getByRole('status').filter({ hasText: 'Bring the material into view' }).waitFor();
+  await dialog.getByRole('status').filter({ hasText: 'Put the material on your screen' }).waitFor();
   const crop = page.getByRole('dialog', { name: 'Choose the part to import' });
   await crop.waitFor({ timeout: 30000 });
   const image = await crop.getByRole('img', { name: 'The screenshot you took' }).boundingBox();
@@ -104,9 +104,9 @@ try {
   await dialog.getByLabel('I have permission to use and adapt these materials.').check();
   assert.ok(await dialog.getByRole('button', { name: 'Make the task' }).isEnabled());
   await dialog.getByRole('button', { name: 'Make the task' }).click();
-  await dialog.getByText('Review your rebuilt task and private key').waitFor({ timeout: 30000 });
+  await dialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
   await dialog.screenshot({ path: 'outputs/pr282/import-review.png' });
-  await dialog.getByLabel('I’ve checked the content, answer keys and import notes.').check();
+  await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
   await dialog.getByRole('button', { name: 'Add reviewed task' }).click();
   await dialog.waitFor({ state: 'detached', timeout: 30000 });
   const request = await page.evaluate(() => JSON.parse(localStorage.getItem('mockMaterialRequest')));
@@ -136,8 +136,8 @@ try {
   await noKeyDialog.getByRole('button', { name: 'Next: mark the part' }).click();
   await noKeyDialog.getByLabel('I have permission to use and adapt these materials.').check();
   await noKeyDialog.getByRole('button', { name: 'Make the task' }).click();
-  await noKeyDialog.getByText('Review your rebuilt task and private key').waitFor({ timeout: 30000 });
-  await noKeyDialog.getByLabel('I’ve checked the content, answer keys and import notes.').check();
+  await noKeyDialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
+  await noKeyDialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
   await noKeyDialog.getByRole('button', { name: 'Add reviewed task' }).click();
   await noKeyDialog.waitFor({ state: 'detached', timeout: 30000 });
   const noKeyRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('mockMaterialRequest')));

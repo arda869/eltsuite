@@ -15,7 +15,7 @@ let open: { at: string; tasks: Set<string>; off: () => void; until: number } | n
 export function remarkedSaid({ changed, exam }: Pick<Note, 'changed' | 'exam'>): string {
   const what = tr(changed === 1 ? '1 learner’s score changed.' : `${changed} learners’ scores changed.`);
   const them = changed === 1 ? 'They' : tr('Learners');
-  return exam === 'released' ? `${what} The results are released, so they can see the new ${changed === 1 ? 'score' : 'scores'}.`
+  return exam === 'released' ? `${what} You’ve released the results, so they can see the new ${changed === 1 ? 'score' : 'scores'}.`
     : exam === 'private' ? `${what} ${them} see ${changed === 1 ? 'it' : 'them'} when you release the results.` : what;
 }
 

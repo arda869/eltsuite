@@ -136,10 +136,10 @@ import { notesNow, versionsOf } from '../lib/versions';
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
   if (code.includes('permission-denied') && readProxy()?.token)
-    return 'Answers aren’t checked when you look at this as a learner from Super Admin. Sign in as the learner to check answers.';
+    return 'Answers aren’t checked when you view this as a learner from Super Admin. Sign in as the learner to check them.';
   if (code.includes('failed-precondition') && String((error as Error)?.message ?? '').includes('Check each part'))
     return 'Check each part of this activity separately.';
-  return 'Your answers are saved, but feedback could not load. Try loading feedback again.';
+  return 'Your answers are saved, but we couldn’t load the feedback. Try again.';
 }
 
 export function LearnerLesson() {
@@ -567,12 +567,12 @@ export function LearnerLesson() {
   const resubmit = async (qid: string) => {
     if (!base || !user) return;
     window.clearTimeout(timer.current);
-    if (!(await saves.flush(base.taskId))) { setCheckError('Your answer could not be saved. Retry the save before resubmitting.'); return; }
+    if (!(await saves.flush(base.taskId))) { setCheckError('We couldn’t save your answer. Save it again before you hand it in.'); return; }
     try {
       await saveResponses(classId, base, responses, checked);
       await resubmitCorrection(classId, base.taskId, qid);
     } catch {
-      setCheckError('Your answer could not be resubmitted. Check your connection and try again.');
+      setCheckError('We couldn’t hand in your answer again. Check your connection and try again.');
     }
   };
   function toggleFlag(id: string) {
@@ -661,12 +661,12 @@ export function LearnerLesson() {
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
       try { await assessCopy(classId, itemId, base.taskId, 'check'); }
-      catch { setCheckError('We couldn’t check your answers just now. They are still here. Check your connection and try again.'); }
+      catch { setCheckError('We couldn’t check your answers. They’re still here. Check your connection and try again.'); }
       finally { setBusy(false); }
       return true;
     }
     if (!(await saves.flush(base.taskId))) {
-      sayFor(base.taskId, task?.title ?? '', 'Your answers are still on this device. Reconnect and retry before handing them in.');
+      sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you hand them in.');
       setBusy(false);
       return true;
     }
@@ -690,7 +690,7 @@ export function LearnerLesson() {
     setCheckingPart(partId);
     setCheckError('');
     if (!(await saves.flush(base.taskId))) {
-      sayFor(base.taskId, task?.title ?? '', 'Your answers are still on this device. Reconnect and retry before checking this part.');
+      sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you check this part.');
       setCheckingPart('');
       return;
     }
@@ -711,8 +711,8 @@ export function LearnerLesson() {
         recordMistakes(classId, { learnerUid: base.learnerUid, learnerId }, itemId, base.taskId, task?.content ?? null, qs, result.key, responses).catch(() => {});
     } catch (error) {
       const reason = feedbackFailure(error);
-      sayFor(base.taskId, task?.title ?? '', !saved ? 'Could not save your answers. Check your connection and try again.'
-        : reason.startsWith('Your answers are saved') ? 'Could not check this part. Your answers are saved; please try again.'
+      sayFor(base.taskId, task?.title ?? '', !saved ? 'We couldn’t save your answers. Check your connection and try again.'
+        : reason.startsWith('Your answers are saved') ? 'We couldn’t check this part. Your answers are saved. Try again.'
           : reason);
     } finally {
       if (stillOn(base.taskId)) dirty.current = !saved;
@@ -733,13 +733,13 @@ export function LearnerLesson() {
       setCheckedParts([]);
       setKey(null);
     } catch {
-      setCheckError('Could not start another attempt. Your checked answers are still here; retry when connected.');
+      setCheckError('We couldn’t start a new try. Your checked answers are still here. Check your connection and try again.');
     }
   }
 
   // Everything saves by itself, so only a save that is held up says so.
   const notSaved = !copies.shared && (saves.status(current) === 'error' || saves.status(current) === 'waiting') && (
-    <span className="save-dot pending"><button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · Waiting for connection. Retry save' : ' · Not saved. Retry save'}</button></span>
+    <span className="save-dot pending"><button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · No connection. Try again' : ' · Not saved. Try again'}</button></span>
   );
   useCloseGuard(copies.shared ? !copies.settled : saves.hasUnsaved(current));
   const openQuestionIds = useMemo(() => {
@@ -831,7 +831,7 @@ export function LearnerLesson() {
       if (askingExam.current) return;
       askingExam.current = true;
       const empty = await emptyInExam();
-      const sure = await ask((scope.kind === 'item' ? 'Hand in the whole exam?' : 'Hand in this exam?') + (empty ? ` ${empty === 1 ? '1 answer is' : `${empty} answers are`} empty.` : '') + ' You can’t change your answers after this.');
+      const sure = await ask((scope.kind === 'item' ? 'Hand in the whole exam?' : 'Hand in this exam?') + (empty ? ` ${empty === 1 ? '1 answer is' : `${empty} answers are`} empty.` : '') + ' You can’t change your answers after you hand in.');
       askingExam.current = false;
       if (!sure || submittingExamRef.current) return;
     }
@@ -848,7 +848,7 @@ export function LearnerLesson() {
       // The time is over and the last words can't be saved any more: the exam goes in with what is saved.
       const without = !saved && (refused || over > EXAM_GRACE_MS) && navigator.onLine;
       if (!saved && !without) {
-        setCheckError(over >= 0 ? 'Your time is up. We’re still saving your last answers. Stay on this page and we’ll hand in your exam.' : 'The exam was not handed in because some answers could not be saved. Reconnect and try again.');
+        setCheckError(over >= 0 ? 'Your time is up. We’re still saving your last answers. Stay on this page and we’ll hand in your exam.' : 'We couldn’t save some of your answers, so your exam isn’t handed in yet. Check your connection and try again.');
         if (over >= 0) window.setTimeout(() => setExamTry((n) => n + 1), 3000);
         return;
       }
@@ -856,12 +856,12 @@ export function LearnerLesson() {
       // and the teacher may just have given more time.
       if ((await submitExam(classId, scope.id, user.uid, itemId, auto || (refused && over < 0))) === null) {
         if (auto && !refused) { window.setTimeout(() => setExamTry((n) => n + 1), 5000); return; }
-        setCheckError('The exam was not handed in because some answers could not be saved. Reconnect and try again.');
+        setCheckError('We couldn’t save some of your answers, so your exam isn’t handed in yet. Check your connection and try again.');
         return;
       }
       if (without) await showHandedIn();
     } catch {
-      setCheckError(auto ? 'Your time is up, but we couldn’t hand in your exam just now. Stay on this page and we’ll try again.' : 'Your answers were saved, but the exam was not handed in. Check your connection and try again.');
+      setCheckError(auto ? 'Your time is up, but we couldn’t hand in your exam. Stay on this page and we’ll try again.' : 'Your answers are saved, but your exam isn’t handed in yet. Check your connection and try again.');
       if (auto) window.setTimeout(() => setExamTry((n) => n + 1), 5000);
     } finally {
       submittingExamRef.current = false;
@@ -968,7 +968,7 @@ export function LearnerLesson() {
             <ItemTile item={item} />
             <h1 className="page-title">{item.title}</h1>
             {item.schedule?.at && <p className="hint">{new Date(item.schedule.at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
-            <p>{tr('This lesson is on paper. Your teacher gives you the pages in class.')}</p>
+            <p>{tr('This lesson is on paper. Your teacher will give it to you in class.')}</p>
             <span className="paper-lesson-acts">
               <Link className="btn primary" to="/">Back to your class</Link>
               {printing.print && <button type="button" className="btn" disabled={tasksLoading} onClick={() => setPrintOpen(true)}>Print this lesson</button>}
@@ -1041,11 +1041,11 @@ export function LearnerLesson() {
           <div className="locked-lesson">
             {examState === 'running' ? <>
               <strong>Your teacher has closed this exam for now.</strong>{' '}
-              {keptHere ? 'What you wrote last is kept on this device. Stay on this page.' : 'What you wrote is saved.'}{' '}
+              {keptHere ? 'Your last answers are saved on this device only. Stay on this page.' : 'What you wrote is saved.'}{' '}
               {left !== null ? `Your time is still running: ${fmt(left)}. When it ends, we hand in your exam.` : 'You can go on when your teacher opens it again.'}
             </> : examState === 'submitted' ? <><strong>Your exam is handed in.</strong> The lesson is closed for now.</> : <>
               <strong>This lesson is closed for now.</strong> Your teacher can open it again.
-              {keptHere && ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.'}
+              {keptHere && ' Your last answers are saved on this device only. When it’s open again, come back on this device and we’ll save them.'}
             </>}
           </div>
         )}
@@ -1130,7 +1130,7 @@ export function LearnerLesson() {
                 {synced && (
                   <div className="sync-banner" role="status">
                     <span className="live-dot" aria-hidden="true" />
-                    Following {live?.teacherName ?? tr('your teacher')}. Your screen moves with the class.
+                    You’re following {live?.teacherName ?? tr('your teacher')}. Your screen changes with the class.
                   </div>
                 )}
                 {over.waiting && (
@@ -1161,17 +1161,17 @@ export function LearnerLesson() {
                       <dt>Parts</dt>
                       <dd>{(() => { const parts = scope.kind === 'item' ? tasks.filter((t) => t.kind !== 'section').length : 1; return parts === 1 ? '1 part' : `${parts} parts`; })()}</dd>
                       <dt>Results</dt>
-                      <dd>{tr('When your teacher shares them. You won’t see the answers before then.')}</dd>
+                      <dd>{tr('Your teacher will share the answers. You won’t see them before then.')}</dd>
                     </dl>
-                    <p className="exam-note">When you hand it in{scope.minutes ? ' or the time is up' : ''}, your answers are locked.</p>
-                    <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam just now. Check your connection and try again.')); }}>
+                    <p className="exam-note">When you hand in the exam{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
+                    <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam. Check your connection and try again.')); }}>
                       Start the exam
                     </button>
                   </div>
                 ) : task.needsLevel && task.levels ? (
                   <div className="lvl-choose">
                     <span className="eyebrow">Choose your level</span>
-                    <p>Pick the one that feels right for you today.</p>
+                    <p>Choose the best level for you today.</p>
                     <span className="level-pick-row">
                       {task.levels.map((l) => (
                         <button key={l.id} type="button" className="level-card" onClick={() => user && chooseLevel(classId, task.family ?? task.id, user.uid, learnerId, l.id).then(() => setCurrent(l.id))}>
@@ -1233,7 +1233,7 @@ export function LearnerLesson() {
                     {left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && ` · ${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
-                  <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
+                  <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. We couldn’t save the last words you wrote. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status"><span className="foot-long">{tr(trainerDone ? 'Your teacher has filled in their part.' : 'Your teacher has your answers.')}</span><span className="foot-short">{trainerDone ? 'Your trainer has finished' : 'Handed in'}</span></span>
                 ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
@@ -1261,7 +1261,7 @@ export function LearnerLesson() {
                 )}
                 {askingNow ? <span className="foot-acts is-asking">
                   <button type="button" className="btn" disabled={busy} onClick={() => { setAsked({ ...asked!, open: false }); void (asked!.finish ? checkAndFinish() : check()); }}>{asked!.finish ? 'Finish anyway' : handsIn(task.content, qs) ? 'Hand in anyway' : 'Check anyway'}</button>
-                  <button type="button" className="btn primary" onClick={answerThem}>Answer them</button>
+                  <button type="button" className="btn primary" onClick={answerThem}>Answer the rest</button>
                 </span> : <span className="foot-acts">
                   <IconBtn icon="prev" label={synced ? tr('Your teacher is moving the class') : 'Previous task'} className="nav-arrow foot-prev" disabled={!prevOpen || synced} onClick={() => prevOpen && go(prevOpen.id)} />
                   {scope ? (
@@ -1306,7 +1306,7 @@ export function LearnerLesson() {
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
                 <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
-                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}{keptHere && ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.'}
+                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}{keptHere && ' Your last answers are saved on this device only. When the lesson is open again, come back on this device and we’ll save them.'}
                 </NotHere>
               </div>
             ) : tasksLoading ? (

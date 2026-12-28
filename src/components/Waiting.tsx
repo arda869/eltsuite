@@ -7,7 +7,7 @@ import { AppLogo } from './AppGrid';
 import { FileIcon } from './FileIcon';
 import './waiting.css';
 
-const SLOW = 'This is taking longer than usual. Keep this page open.';
+const SLOW = 'Loading is taking longer than usual. Keep this page open.';
 
 export function WaitingHost() {
   const w = useSyncExternalStore(waiting.watch, waiting.now);

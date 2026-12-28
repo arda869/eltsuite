@@ -133,7 +133,7 @@ test('standalone failures show actionable safe reasons rather than hiding every 
     assert.equal(failed.failureCode, reason);
     assert.ok(failed.error.endsWith(`[${reason}]`));
     if (reason !== 'editorial') assert.ok(failed.error.includes(expected));
-    assert.match(failed.error, /lesson is unchanged/);
+    assert.match(failed.error, /lesson hasn’t changed/);
     assert.doesNotMatch(failed.error, /PRIVATE-CANARY/);
   }
 });
@@ -143,7 +143,7 @@ test('unknown and forged failure reasons never disclose arbitrary exception text
   for (const original of [new Error('PRIVATE-CANARY'), { reason: 'credentials', message: 'PRIVATE-CANARY' }, tampered, null]) {
     assert.deepEqual(fileTaskFailure(original), {
       failureCode: 'unknown',
-      error: 'This draft could not finish. Your lesson is unchanged. Please try again. [unknown]',
+      error: 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again. [unknown]',
     });
   }
 });
@@ -281,11 +281,11 @@ test('duplicate draft requests resume their own status but cannot change the ope
   assert.deepEqual(existingFileTaskReply({ ...record, status: 'completed', ...encodeGenerationResult(result) }, binding), { status: 'completed', result, requestId: 'request1' });
   assert.deepEqual(existingFileTaskReply({ ...record, status: 'failed', error: 'Safe failure', failureCode: 'timeout' }, binding), { status: 'failed', error: 'Safe failure', failureCode: 'timeout' });
   for (const change of [{ direction: 'A different brief.' }, { minutes: 30 }, { mode: 'edit', taskId: 'task2' }, { fileId: 'another-lesson' }]) {
-    assert.throws(() => existingFileTaskReply(record, { ...binding, fingerprint: fileTaskRequestFingerprint({ ...request, ...change }) }), /changed brief/);
+    assert.throws(() => existingFileTaskReply(record, { ...binding, fingerprint: fileTaskRequestFingerprint({ ...request, ...change }) }), /brief has changed/);
   }
-  assert.throws(() => existingFileTaskReply({ ...record, action: 'activities' }, binding), /changed brief/);
-  assert.throws(() => existingFileTaskReply({ ...record, fileId: 'another-lesson' }, binding), /changed brief/);
-  assert.throws(() => existingFileTaskReply({ ...record, fingerprint: undefined }, binding), /changed brief/, 'unbound legacy jobs use status instead of accepting changed data');
+  assert.throws(() => existingFileTaskReply({ ...record, action: 'activities' }, binding), /brief has changed/);
+  assert.throws(() => existingFileTaskReply({ ...record, fileId: 'another-lesson' }, binding), /brief has changed/);
+  assert.throws(() => existingFileTaskReply({ ...record, fingerprint: undefined }, binding), /brief has changed/, 'unbound legacy jobs use status instead of accepting changed data');
   const version = { ...request, mode: 'differentiate', taskId: 'task1', variantLabel: 'Supported' };
   for (const change of [{ taskId: 'task2' }, { variantLabel: 'Stretch' }]) assert.notEqual(fileTaskRequestFingerprint(version), fileTaskRequestFingerprint({ ...version, ...change }));
   assert.equal(fileTaskRequestFingerprint(request), fileTaskRequestFingerprint({ ...request, requestId: 'another-id', variantLabel: 'Stretch' }), 'irrelevant UI fields do not change a creation request');

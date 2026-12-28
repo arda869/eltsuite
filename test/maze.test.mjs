@@ -62,7 +62,7 @@ test('after each edit the maze is checked again, and each problem is named plain
   assert.equal(countWaysOut(toggleWall(l, l.route[2], l.route[3]), l.route[0], l.route.at(-1)), 0);
   // A wrong turn cut off, and a wrong turn opened onto a second square.
   const w = l.cells.indexOf('eated'), [link] = mazeOpenings(l, w);
-  assert.match(mazeProblems(toggleWall(l, w, link.to), { label }).map(p => p.message).join(' '), /‘eated’ can’t be reached\./);
+  assert.match(mazeProblems(toggleWall(l, w, link.to), { label }).map(p => p.message).join(' '), /Learners can’t reach ‘eated’\./);
   const other = neighbours(w, l.rows, l.cols).find(n => n >= 0 && n !== link.to && l.cells[n] !== null);
   if (other !== undefined) assert.ok(mazeProblems(toggleWall(l, w, other), { label }).length > 0);
   // An opening into a closed square.

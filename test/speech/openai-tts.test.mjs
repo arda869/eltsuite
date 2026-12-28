@@ -69,7 +69,7 @@ test('missing transcript, malformed audio, partial audio and refusals cannot bec
 
 test('spoken delivery cues are rejected while matching words in the script remain valid', async () => {
   const withTranscript = transcript => json(output({ choices: [{ finish_reason: 'stop', message: { audio: { data: wav().toString('base64'), transcript } } }] }));
-  await assert.rejects(generateOpenAISpeech('test', { ...request, text: '(softly) Hello.' }, { fetchImpl: async () => withTranscript('Softly, hello.') }), /delivery direction aloud/);
+  await assert.rejects(generateOpenAISpeech('test', { ...request, text: '(softly) Hello.' }, { fetchImpl: async () => withTranscript('Softly, hello.') }), /read your directions aloud/);
   const result = await generateOpenAISpeech('test', { ...request, text: '(softly) Speak softly.' }, { fetchImpl: async () => withTranscript('Speak softly.') });
   assert.equal(result.transcript, 'Speak softly.');
 });

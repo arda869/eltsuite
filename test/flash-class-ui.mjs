@@ -177,7 +177,7 @@ const teacherPage = async (s, itemId) => {
 // One of the lists in “How it's used” (DeckUseSettings): what it says now, and choosing from it.
 const setting = (p, name) => p.getByRole('button', { name, exact: true });
 const choose = async (p, name, option) => { await setting(p, name).click(); await p.getByRole('option', { name: option, exact: true }).click(); };
-const WHEN = 'A learner is done when';
+const WHEN = 'A learner has finished when';
 // A button that is on or off (the ways to practise).
 const pressed = (button) => button.getAttribute('aria-pressed').then((x) => x === 'true');
 const clean = (t) => t.replace(/\s+/g, ' ').trim();
@@ -239,11 +239,11 @@ const cases = {
     // them: without Learn no one could finish, and the teacher is told.
     const learn = form.getByRole('button', { name: 'Learn', exact: true });
     assert.ok(await pressed(learn), 'Learn is on for a new set');
-    assert.equal(await form.getByText('no one can finish').count(), 0);
+    assert.equal(await form.getByText('Learners can’t finish').count(), 0);
     await learn.click();
-    await form.getByText('no one can finish').waitFor();
+    await form.getByText('Learners can’t finish').waitFor();
     await learn.click();
-    assert.equal(await form.getByText('no one can finish').count(), 0, 'the warning goes once a way with answers is on');
+    assert.equal(await form.getByText('Learners can’t finish').count(), 0, 'the warning goes once a way with answers is on');
     // A Test score: choosing it turns Test on, and the teacher sets the score.
     assert.equal(await pressed(form.getByRole('button', { name: 'Test', exact: true })), false);
     await choose(s.p, WHEN, 'A score in Test');
@@ -291,7 +291,7 @@ const cases = {
       assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
-      await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
+      await mia.getByRole('button', { name: 'Practise the 3 you’re still learning', exact: true }).click();
       const open = mia.locator('.st-bucket');
       await open.waitFor();
       assert.deepEqual((await open.locator('.st-bucket-f').allInnerTexts()).map(clean), ['customs', 'delay', 'aisle seat']);
@@ -506,7 +506,7 @@ const cases = {
     await s.p.locator('.deck-remind-b[data-tip^="You last sent a reminder on "]').waitFor();
     // Hidden cards can't be opened, so no reminder goes out for them.
     await s.p.evaluate(async ({ c, item }) => { const { updateItem } = await import('/src/lib/classes.ts'); await updateItem(c, item, { hidden: true }); }, { c, item });
-    await s.p.locator('.deck-remind-b[data-tip="These cards are hidden from learners. Show them first, then send a reminder."]').waitFor();
+    await s.p.locator('.deck-remind-b[data-tip="Learners can’t see these cards. Show them first, then send a reminder."]').waitFor();
     assert.ok(await remind.isDisabled());
   },
 
@@ -554,7 +554,7 @@ const cases = {
     // A quiz of one phrase has no choice to make: the teacher is told, and nothing can be saved.
     await dlg.getByRole('checkbox', { name: /^customs/ }).uncheck();
     await dlg.getByRole('checkbox', { name: /^boarding pass/ }).uncheck();
-    await dlg.getByText('A quiz needs at least two phrases, so there is a choice to make.').waitFor();
+    await dlg.getByText('A quiz needs at least two phrases, so learners have a choice.').waitFor();
     assert.ok(await dlg.getByRole('button', { name: 'Save as a new lesson draft', exact: true }).isDisabled());
     await dlg.getByRole('checkbox', { name: /^customs/ }).check();
     await dlg.getByRole('checkbox', { name: /^boarding pass/ }).check();
@@ -633,7 +633,7 @@ const cases = {
     assert.deepEqual(titles, ['Add flashcards · choose a set', 'Add flashcards · flashcards race']);
     await shot(s.p, '3.03-flashcards-group-in-add-to-the-task');
     // Search still finds each way by its name.
-    await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('flashcards match');
+    await add.getByRole('searchbox', { name: 'Search items to add' }).fill('flashcards match');
     await add.getByRole('option', { name: 'Add flashcards · match', exact: true }).click();
     const node = s.p.locator('.deck-node').last();
     await node.evaluate((x) => x.scrollIntoView({ block: 'center' }));
@@ -692,7 +692,7 @@ const cases = {
       // The learners are in the lesson before the teams are made.
       await s.p.waitForFunction(() => document.body.innerText.match(/(\d+) of \d+ in this lesson/)?.[1] >= 2, null, { timeout: 60000 }).catch(() => {});
       const dlg = await startRaceUi(s, 'Each learner on their phone');
-      await dlg.getByText('Each learner answers. A team scores the share of its members who are right.').waitFor();
+      await dlg.getByText('Each learner answers. A team’s score is the percentage of its learners with the right answer.').waitFor();
       await accessible(s.p, 'Setting up a race', '.race-setup');
       await shot(s.p, '3.03-race-setup');
       await dlg.getByRole('button', { name: 'Start the race', exact: true }).click();
@@ -889,7 +889,7 @@ const cases = {
       return s.p.getByRole('dialog', { name: 'Race in class' });
     };
     let win = await open();
-    await win.getByText('A race runs while you teach a lesson live, so the cards need to be in a lesson.').waitFor();
+    await win.getByText('You can only race while you teach a lesson live. Add the cards to a lesson').waitFor();
     await shot(s.p, 'race-no-lesson');
     await win.getByRole('button', { name: 'Add to a lesson', exact: true }).click();
     const add = s.p.getByRole('dialog', { name: 'Add to a lesson' });

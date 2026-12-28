@@ -80,7 +80,7 @@ export function FileFilters<K extends string>({ kinds, kindOptions, onKinds, per
       </span>
       <button type="button" className={'ma-tool wide' + (person ? ' on' : '')} aria-haspopup="menu" aria-expanded={menu === 'people'} onClick={(e) => pick('people', e.currentTarget, [
         choice('Anyone', !person, () => onPerson('')),
-        ...(people.length ? ['sep' as const, ...people.map((p) => choice(p, person === p, () => onPerson(p)))] : [{ label: 'No one else has a file with you yet', disabled: true, onClick: () => {} } as MenuItem]),
+        ...(people.length ? ['sep' as const, ...people.map((p) => choice(p, person === p, () => onPerson(p)))] : [{ label: 'Nobody has shared a file with you yet', disabled: true, onClick: () => {} } as MenuItem]),
       ])}>
         {person || 'People'}
         <Chevron open={menu === 'people'} size={14} />

@@ -39,7 +39,7 @@ export function CodesPanel({ side, codes, ready, onComment, onLeave, first }: { 
   return createPortal(
     <section className={'mk-codes' + (ready ? ' is-ready' : '') + (side.short ? ' letters-only' : '')} aria-label="Codes">
       <b>Codes</b>
-      <p className={asked && !ready ? 'hint' : 'sr-only'} role="status">{ready ? 'Press a code to put it on the words.' : asked ? 'Select words first, then press a code.' : ''}</p>
+      <p className={asked && !ready ? 'hint' : 'sr-only'} role="status">{ready ? 'Press a code to mark the words.' : asked ? 'Select words first, then press a code.' : ''}</p>
       <div ref={list} className="mk-codes-all" role="group" aria-label="Correction codes" onKeyDown={key}>
         {codes.map((c, i) => (
           <button key={c.code} ref={i === 0 ? first : undefined} type="button" tabIndex={i === Math.min(at, codes.length - 1) ? 0 : -1} aria-disabled={!ready} className={c.code.length > 5 ? 'plain' : c.code === '✓' ? 'good' : undefined}

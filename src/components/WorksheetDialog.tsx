@@ -67,7 +67,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   const setDensity = (d: Density) => {
     if (d === 'dense') notice(['dense']);
     setDensityState(d);
-    saveDensity(classId, itemId, d).catch(() => setExportError('We couldn’t save the density just now. It’s used for this print, so try again later to keep it.'));
+    saveDensity(classId, itemId, d).catch(() => setExportError('We couldn’t save the density. This print uses it, but you’ll need to choose it again next time.'));
   };
   const dense = density === 'dense';
   const columns = dense ? (2 as const) : (1 as const);
@@ -108,7 +108,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
         setLoadError(
           learner ? 'We couldn’t get the lesson ready to print. Check your connection and try again.'
           : (e as { code?: string }).code === 'permission-denied'
-            ? 'We couldn’t read the tasks. If a “view as a learner” tab is open, close it and try again.'
+            ? 'We couldn’t read the tasks. If you’re viewing the lesson as a learner in another tab, close that tab and try again.'
             : 'We couldn’t load the tasks. Check your connection and try again.',
         );
       });
@@ -171,7 +171,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       return await makeLessonCode({ classId: media, itemId, title: lesson!.title, accent: theme(cls?.themeColor).accent, items });
     } catch (e) {
       console.error(e);
-      setExportError('We couldn’t make the QR code just now, so these pages don’t have one. Check your connection and try again.');
+      setExportError('We couldn’t make the QR code, so these pages don’t have one. Check your connection and try again.');
       return null;
     }
   };
@@ -185,7 +185,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
     if (preview) return Object.fromEntries(games.map((g) => [g.id, { ...CODE_DRAWING, title: g.title, video: false, script: [] }]));
     const { miniPaperCodes } = await import('../minigames/share');
     const codes = await miniPaperCodes(games.map((g) => ({ id: g.id, title: g.title, place: { docId: classId.slice(5), taskId: g.taskId, gameId: g.id } })));
-    if (games.some((g) => !codes[g.id])) setExportError('We couldn’t make the QR code for every game just now. Check your connection and try again.');
+    if (games.some((g) => !codes[g.id])) setExportError('We couldn’t make a QR code for every game. Check your connection and try again.');
     return codes;
   };
   // The pages to print, make a PDF of or preview. The preview draws the code's place: a real code is
@@ -296,7 +296,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
             <PrintPreview draw={() => sheetHtml(true)} on={nothing ? '' : JSON.stringify([picked, mine, attempt, media, cover.length, look()])} />
             <WinActions note={busy}>
               {!learner && (
-                <button type="button" className="btn" disabled={nothing || !!busy} onClick={docx} data-tip={picked.length > 1 ? 'A Word file for each version. Activities like board games are only in the PDF.' : 'Activities like board games are only in the PDF.'}>
+                <button type="button" className="btn" disabled={nothing || !!busy} onClick={docx} data-tip={picked.length > 1 ? 'A Word file for each version. Activities like board games are only in the PDF.' : 'Activities such as board games are only in the PDF.'}>
                   Word file (.docx)
                 </button>
               )}

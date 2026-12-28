@@ -158,6 +158,6 @@ export async function keepForTeacher(db, realtime, auth, data) {
   if (!validId(classId) || (itemId != null && !validId(itemId)) || (taskIds != null && !(Array.isArray(taskIds) && taskIds.length <= 300 && taskIds.every(validId))))
     throw new HttpsError('invalid-argument', 'Choose a lesson.');
   const cls = await db.doc(`classes/${classId}`).get();
-  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw new HttpsError('permission-denied', 'This class is not available to you.');
+  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw new HttpsError('permission-denied', 'You don’t have access to this class.');
   return { kept: itemId ? await keepSharedAnswers(db, realtime, classId, itemId, taskIds ?? null) : await keepOldShared(db, realtime, classId) };
 }

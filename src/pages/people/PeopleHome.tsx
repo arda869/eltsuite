@@ -28,8 +28,8 @@ export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, grou
   const names = new Map((mates ?? []).map((m) => [m.id, m.name]));
   const h = new Date().getHours();
   const n = around.length;
-  const wait = waiting === 1 ? 'One person is waiting for you' : waiting ? `${inWords(waiting)} people are waiting for you` : '';
-  const here = n ? `${inWords(n)} ${n === 1 ? 'colleague is' : 'colleagues are'} around` : '';
+  const wait = waiting === 1 ? 'One person is waiting to hear from you' : waiting ? `${inWords(waiting)} people are waiting to hear from you` : '';
+  const here = n ? `${inWords(n)} ${n === 1 ? 'colleague is' : 'colleagues are'} online` : '';
   const line = wait && here ? `${wait}, and ${here[0].toLowerCase()}${here.slice(1)}.` : wait ? `${wait}.` : here ? `You’re up to date, and ${here[0].toLowerCase()}${here.slice(1)}.` : 'Your colleagues, your learners and your chats are here.';
   return (
     <article className="pp-home" aria-labelledby="pp-hello">
@@ -42,14 +42,14 @@ export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, grou
       {nudge && org && (
         <Link to="/settings" className="pp-box pp-nudge">
           <span className="pp-nudge-ic" aria-hidden="true"><UiIcon name="person" size={18} /></span>
-          <span className="pp-box-t"><b>Write your profile for {org.name}</b><span>Your colleagues see it here: a few lines about you, the languages you speak, what you love teaching.</span></span>
+          <span className="pp-box-t"><b>Write your profile for {org.name}</b><span>Tell your colleagues a little about yourself: the languages you speak and what you love teaching.</span></span>
         </Link>
       )}
 
       {mates && (!!mates.length || canInvite) && (
         <section aria-labelledby="pp-h-around">
-          <h3 className="pp-k" id="pp-h-around">Around now</h3>
-          {!n && <p className="pp-none">{mates.length ? 'No one else is around just now. Messages wait for them, and you’ll see here when they’re back.' : 'No colleagues yet. Send a teacher your link, and they’ll appear here when they say yes.'}</p>}
+          <h3 className="pp-k" id="pp-h-around">Online now</h3>
+          {!n && <p className="pp-none">{mates.length ? 'No other colleagues are online. You can still send them a message.' : 'No colleagues yet. Send a teacher your link to add one.'}</p>}
           <ul className="pp-cards">
             {around.map((m) => (
               <li key={m.id} className="pp-card">
@@ -76,7 +76,7 @@ export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, grou
 
       {!!mates?.length && (
         <section aria-labelledby="pp-h-lately">
-          <h3 className="pp-k" id="pp-h-lately">Shared with you lately</h3>
+          <h3 className="pp-k" id="pp-h-lately">Shared with you recently</h3>
           {lately.length ? (
             <ul className="pp-boxes">
               {lately.map((t) => (
@@ -89,7 +89,7 @@ export function PeopleHome({ first, waiting, mates, st, me, chatOf, lately, grou
               ))}
             </ul>
           ) : (
-            <p className="pp-none">Nothing yet. Lessons, tasks and files your colleagues share with you show here.</p>
+            <p className="pp-none">Nothing yet. Lessons, tasks and files your colleagues share with you will be here.</p>
           )}
         </section>
       )}

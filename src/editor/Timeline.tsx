@@ -246,7 +246,7 @@ function TimelineView({ node, updateAttributes, selected, getPos }: NodeViewProp
           </button>
         </div>
       ) : (
-        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it; drag it, or the ends of a line, along the timeline. Drag NOW to move it.' : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
+        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it. Drag a mark, or the ends of a line, along the timeline. Drag NOW to move it.' : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
       )}
       <RichAttrField attrs={node.attrs} field="sentence" update={updateAttributes} className="tl-sentence-in" label="Example sentence" placeholder="Example sentence, for example: I have been to Japan." />
     </NodeViewWrapper>
@@ -274,10 +274,10 @@ export const TimelineNode = Node.create({
 
 function TimelinePanel({ node, update }: ElementProps) {
   return (
-    <section className="el-sec" aria-label="What it shows">
-      <h4 className="el-sec-title">What it shows</h4>
+    <section className="el-sec" aria-label="Meaning">
+      <h4 className="el-sec-title">Meaning</h4>
       <PCheck on={node.attrs.showNow !== false} set={(on) => update({ showNow: on })}>NOW</PCheck>
-      <PCheck on={node.attrs.ends !== false} set={(on) => update({ ends: on })}>Past and future at the ends</PCheck>
+      <PCheck on={node.attrs.ends !== false} set={(on) => update({ ends: on })}>Show Past and Future at the ends</PCheck>
     </section>
   );
 }

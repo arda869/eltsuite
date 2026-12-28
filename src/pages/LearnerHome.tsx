@@ -175,7 +175,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {groups.length === 0 ? (
               <p className="sub" style={{ margin: 0 }}>
-                {section === 'lesson' ? tr('Your teacher hasn’t shared any lessons yet. They will appear here.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
+                {section === 'lesson' ? tr('No lessons yet. They’ll be here when your teacher shares them.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
               </p>
             ) : (
               groups.map(({ tp, list }) => (
@@ -505,12 +505,12 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
           </button>
         </span>
       ) : (
-        <span className="hint">Your new words will be here. In your class notebook, write a word and {phone ? 'press Flashcard' : 'tag it “New word”'}.</span>
+        <span className="hint">No new words yet. In your class notebook, write a word and {phone ? 'press Flashcard' : 'tag it “New word”'}.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">
           <b>{mistakes}</b>
-          <span className="hint">{mistakes === 1 ? 'mistake to look at again' : 'mistakes to look at again'}</span>
+          <span className="hint">{mistakes === 1 ? 'mistake to practise' : 'mistakes to practise'}</span>
           <button type="button" className="btn small-btn" disabled={open} onClick={onMistakes}>
             Practise mistakes
           </button>

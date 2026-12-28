@@ -203,7 +203,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'gap', label: 'Gap fill', hint: 'A blank inside a sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newGap()).run() },
   { key: 'lettergap', label: 'Letter gaps', hint: 'One line per letter, for a word or a whole sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('lettergap')).run() },
   { key: 'wordform', label: 'Word formation', hint: 'A gap with the stem word in capitals beside it', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('wordform')).run() },
-  { key: 'radio', label: 'Multiple choice, as a list', hint: 'Options listed under the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('radio')).run() },
+  { key: 'radio', label: 'Multiple choice, as a list', hint: 'Options under the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('radio')).run() },
   { key: 'dropdown', label: 'Multiple choice in line', hint: 'go / goes / going · learners circle one', group: 'Questions', run: (e) => e.chain().focus().insertContent(newChoice('dropdown')).run() },
   { key: 'truefalse', label: 'True or false', hint: 'True / False inside the sentence', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('truefalse')).run() },
   { key: 'notgiven', label: 'True, false or not given', hint: 'For reading tasks', group: 'Questions', run: (e) => e.chain().focus().insertContent(preset('notgiven')).run() },
@@ -232,7 +232,7 @@ const ALL_COMMANDS: Cmd[] = [
     },
   },
   { key: 'order', label: 'Word order', hint: 'Put the words in the right order', group: 'Questions', run: (e) => e.chain().focus().insertContent([newOrder(), { type: 'paragraph' }]).run() },
-  { key: 'collab', label: 'Shared document', hint: 'A document the class writes together, live: edit, suggest, comment', group: 'Questions', run: (e) => e.chain().focus().insertContent([newCollab(), { type: 'paragraph' }]).run() },
+  { key: 'collab', label: 'Shared document', hint: 'A document the class writes together, with live suggestions and comments', group: 'Questions', run: (e) => e.chain().focus().insertContent([newCollab(), { type: 'paragraph' }]).run() },
   { key: 'upload', label: 'File upload', hint: 'Learners hand in files: documents, photos, sound or video', group: 'Questions', run: (e) => e.chain().focus().insertContent([newUpload(), { type: 'paragraph' }]).run() },
   { key: 'writing', label: 'Long answer', hint: 'Writing with a word count; you mark it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newWriting(), { type: 'paragraph' }]).run() },
   { key: 'reflect', label: 'Self-reflection', hint: 'Learners rate how they did: stars, faces, scales, can-do lists', group: 'Questions', run: (e) => e.chain().focus().insertContent([newReflect('self'), { type: 'paragraph' }]).run() },
@@ -249,17 +249,17 @@ const ALL_COMMANDS: Cmd[] = [
     { key: 'map', label: 'Map', hint: 'A plan of a town, a building or a room, with roads, places, symbols and labels', group: 'Text', run: (e) => e.chain().focus().insertContent([drawNow(newMap()), { type: 'paragraph' }]).run() },
     { key: 'calendar', label: 'Calendar', hint: 'A day, a week or a month to read and talk about, with real dates or an undated week', group: 'Text', run: (e) => e.chain().focus().insertContent([newCalendar(), { type: 'paragraph' }]).run() },
     { key: 'calendar-q', label: 'Calendar question', hint: 'Learners fill in times on a calendar, or add their own events: arrange a meeting, plan a week', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-q'), { type: 'paragraph' }]).run() },
-    { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week, ask and answer, and agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-pair'), { type: 'paragraph' }]).run() },
+    { key: 'calendar-pair', label: 'Find a time together', hint: 'Two learners each see only their own week. They ask and answer, then agree the one time they are both free', group: 'Questions', run: (e) => e.chain().focus().insertContent([preset('calendar-pair'), { type: 'paragraph' }]).run() },
     { key: 'clock', label: 'Set the time', hint: 'Learners move the hands of a clock to show a time. The hour hand moves with the minutes', group: 'Questions', run: (e) => e.chain().focus().insertContent([newClock('set'), { type: 'paragraph' }]).run() },
-    { key: 'clock-show', label: 'Clock', hint: 'An analogue clock that shows a time, to read and talk about', group: 'Text', run: (e) => e.chain().focus().insertContent([newClock('show'), { type: 'paragraph' }]).run() },
-  { key: 'drawboard', label: 'Board', hint: 'A drawing board: draw, write and add pictures, live in class', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
+    { key: 'clock-show', label: 'Clock', hint: 'An analogue clock that shows a time, to read and discuss', group: 'Text', run: (e) => e.chain().focus().insertContent([newClock('show'), { type: 'paragraph' }]).run() },
+  { key: 'drawboard', label: 'Board', hint: 'A live drawing board: draw, write and add pictures', group: 'Blocks', run: (e) => e.chain().focus().insertContent([newDrawBoard(), { type: 'paragraph' }]).run() },
   { key: 'pq-fix', label: 'Find and fix the mistake', hint: 'Learners tap the wrong word, then correct it', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('fix' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-categorise', label: 'Categorise', hint: 'Sort words into labelled columns', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('categorise' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-transform', label: 'Key word transformation', hint: 'Rewrite a sentence using a given word', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('transform' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-highlight', label: 'Highlight', hint: 'Select correct words or phrases in a text or dialogue script', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('highlight' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-sentences', label: 'Order sentences', hint: 'Put sentences or paragraphs in order', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('sentences' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-label', label: 'Label the image', hint: 'Drag labels onto points on a picture', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('label' as PackKind), { type: 'paragraph' }]).run() },
-  { key: 'pq-odd', label: 'Odd one out', hint: 'Pick the word that doesn’t belong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('odd' as PackKind), { type: 'paragraph' }]).run() },
+  { key: 'pq-odd', label: 'Odd one out', hint: 'Choose the odd one out', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('odd' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-gapped', label: 'Gapped text', hint: 'Put removed sentences back into a text', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('gapped' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-matching', label: 'Multiple matching', hint: 'Match statements to texts A, B, C, D', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('matching' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-speaking', label: 'Speaking prompt', hint: 'A prompt card with photos, questions and a timer', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('speaking' as PackKind), { type: 'paragraph' }]).run() },
@@ -267,9 +267,9 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'pq-pairs', label: 'Minimal pairs', hint: 'Hear a word, pick it: ship / sheep', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('pairs' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-crossword', label: 'Crossword', hint: 'Made from words and clues', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('crossword' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'pq-wordsearch', label: 'Word search', hint: 'Find the words that match the clues', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('wordsearch' as PackKind), { type: 'paragraph' }]).run() },
-  { key: 'pq-snake', label: 'Word snake', hint: 'Find words hidden in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
-  { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers; anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
-  { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers carry points and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
+  { key: 'pq-snake', label: 'Word snake', hint: 'Find the hidden words in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
+  { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers, anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
+  { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers have points, and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
   // Flashcards: the element (src/flash/deck.ts), then the same element started with one way to use the
   // cards (INLINE). Import makes the element; the teacher can change its ways.
   FLASHDECK_CMD,
@@ -279,7 +279,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'drawcard', label: 'Draw a card', hint: 'Learners draw a random card from a pile', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('cards'), { type: 'paragraph' }]).run() },
   { key: 'wheel', label: 'Spin the wheel', hint: 'The same cards on a wheel learners spin', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('wheel'), { type: 'paragraph' }]).run() },
   { key: 'boxes', label: 'Open a box', hint: 'The same cards hidden in boxes learners open', group: 'Questions', run: (e) => e.chain().focus().insertContent([newRandomPick('boxes'), { type: 'paragraph' }]).run() },
-  { key: 'subtask', label: 'Sub-task (a, b, c)', hint: 'A part of the task with its own instruction: learners open the next part when they are ready', group: 'Text', run: (e) => {
+  { key: 'subtask', label: 'Sub-task (a, b, c)', hint: 'A part of the task with its own instruction. Learners open the next part when they’re ready', group: 'Text', run: (e) => {
       // Add it, then put the cursor inside it, ready to type.
       const from = e.state.selection.from;
       e.chain().focus().insertContent([newSubTask(), { type: 'paragraph' }]).run();
@@ -292,12 +292,12 @@ const ALL_COMMANDS: Cmd[] = [
     } },
   { key: 'reveal', label: 'Reveal box', hint: 'Hidden until a learner opens it: hints, answers', group: 'Text', run: (e) => e.chain().focus().insertContent([newReveal(), { type: 'paragraph' }]).run() },
   { key: 'speaking', label: 'AI conversation', hint: 'A private AI conversation for each learner, with lesson-focused feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newSpeaking(e), { type: 'paragraph' }]).run() },
-  { key: 'pronunciation', label: 'Pronunciation', hint: 'Learners listen, record and record again after your feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newPronunciation(), { type: 'paragraph' }]).run() },
-  { key: 'inline-video', label: 'Video in line', hint: 'Embed a video within text, tables, dialogues or any rich element', group: 'Text', run: e => e.chain().focus().insertContent(newInlineMedia()).run() },
+  { key: 'pronunciation', label: 'Pronunciation', hint: 'Learners listen, record, then record again after your feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newPronunciation(), { type: 'paragraph' }]).run() },
+  { key: 'inline-video', label: 'Video in line', hint: 'A video inside text, a table, a dialogue or another element', group: 'Text', run: e => e.chain().focus().insertContent(newInlineMedia()).run() },
   { key: 'media', label: 'Sound or video', hint: 'Record, upload or link, with a karaoke script', group: 'Text', run: (e) => { if (!askForMedia(e)) e.chain().focus().insertContent([newMedia(), { type: 'paragraph' }]).run(); } },
-  { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights on them', group: 'Text', run: (e) => void window.dispatchEvent(new CustomEvent('ll:add-pdf', { detail: e })) },
+  { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights', group: 'Text', run: (e) => void window.dispatchEvent(new CustomEvent('ll:add-pdf', { detail: e })) },
   { key: 'linkcard', label: 'Link card', hint: 'A YouTube video, audio file or web page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'linkCard', attrs: { url: '', title: '', note: '' } }, { type: 'paragraph' }]).run() },
-  { key: 'pagebreak', label: 'Page break', hint: 'On paper, what comes next starts a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
+  { key: 'pagebreak', label: 'Page break', hint: 'On paper, the next item starts on a new page', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'docPageBreak' }, { type: 'paragraph' }]).run() },
   { key: 'column', label: 'Next column', hint: 'Start the second column (two-column layout)', group: 'Text', run: (e) => e.chain().focus().insertContent([newColumnBreak(), { type: 'paragraph' }]).run() },
   { key: 'textbox', label: 'Reading text', hint: 'A sheet of paper with a torn edge: letters, stories and articles', group: 'Text', run: (e) => e.chain().focus().insertContent([newTextBox('paper'), { type: 'paragraph' }]).run() },
   ...READ_STYLES.map((style): Cmd => ({ key: 'read-' + style, label: READ_NAMES[style], hint: '', group: 'Text', run: (e) => e.chain().focus().insertContent([boxForLesson(e, readingBox(style)), { type: 'paragraph' }]).run() })),
@@ -334,7 +334,7 @@ const ALL_COMMANDS: Cmd[] = [
     } },
   { key: 'tt-analysis', label: 'Language analysis', hint: 'Meaning, form, pronunciation, concept questions, problems and solutions', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('analysis'), { type: 'paragraph' }]).run() },
   { key:'tt-rehearsal',label:'Microteaching rehearsal',hint:'Rehearse, observe, give feedback and try again',group:'Text',run:e=>e.chain().focus().insertContent([newTT('rehearsal'),{type:'paragraph'}]).run() },
-  { key:'tt-exam',label:'Exam practice debrief',hint:'Task demands, pacing, evidence and next practice',group:'Text',run:e=>e.chain().focus().insertContent([newTT('exam'),{type:'paragraph'}]).run() },
+  { key:'tt-exam',label:'Exam practice debrief',hint:'Task demands, pacing, evidence and what to practise next',group:'Text',run:e=>e.chain().focus().insertContent([newTT('exam'),{type:'paragraph'}]).run() },
   { key: 'tt-observe', label: 'Observation form', hint: 'Watch a lesson: criteria, evidence, strengths and action points', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('observe'), { type: 'paragraph' }]).run() },
   { key:'tt-reflection',label:'Reflective inquiry',hint:'Evidence, interpretation, a change and follow-up',group:'Text',run:e=>e.chain().focus().insertContent([newTT('reflection'),{type:'paragraph'}]).run() },
   { key: 'tt-plan', label: 'Lesson plan', hint: 'Aims, assumptions and stages, from a framework', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('plan'), { type: 'paragraph' }]).run() },
@@ -345,12 +345,12 @@ const ALL_COMMANDS: Cmd[] = [
     group: 'Text',
     run: (e) => {
       const forms = Object.values(currentOrg()?.ttForms ?? {});
-      if (!forms.length) return void tell('Your organisation has no forms of its own yet. Its admins add them in Organisation admin.');
+      if (!forms.length) return void tell('Your organisation hasn’t added any forms. Its admins can add them in Organisation admin.');
       const at = e.view.coordsAtPos(e.state.selection.from);
       openMenu({ clientX: at.left, clientY: at.bottom + 4, preventDefault() {}, stopPropagation() {} } as unknown as MouseEvent, forms.map((f) => ({ label: f.name, hint: f.about, icon: '', onClick: () => e.chain().focus().insertContent([newTTCustom(f), { type: 'paragraph' }]).run() })));
     },
   },
-  { key: 'tt-loop', label: 'Loop input: step back', hint: 'What you just modelled, and why; trainees open it after', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('loop'), { type: 'paragraph' }]).run() },
+  { key: 'tt-loop', label: 'Loop input: step back', hint: 'What you’ve just modelled, and why. Trainees open the note afterwards', group: 'Text', run: (e) => e.chain().focus().insertContent([newTT('loop'), { type: 'paragraph' }]).run() },
   { key: 'phonchart', label: 'Phonemic chart', hint: 'The sounds of English, British or American; tap to hear', group: 'Text', run: (e) => e.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run() },
   { key: 'phoncard', label: 'Sound card', hint: 'One sound, in its colour, with an example word', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('sound')).run() },
   { key: 'phonhow', label: 'How a sound is made', hint: 'Place and manner, or tongue and lips, for one sound', group: 'Text', run: (e) => e.chain().focus().insertContent(newPhonCard('how')).run() },
@@ -725,7 +725,7 @@ export function IdleToolRow() {
   if (!editor || rowOwner()) return null;
   const none = { open: false, run: () => {} };
   return (
-    <div className="toolbar tb-compact tb-idle" role="toolbar" aria-label="Formatting" aria-orientation="horizontal" aria-disabled="true" data-tip="Choose a task to edit, and its text tools work here">
+    <div className="toolbar tb-compact tb-idle" role="toolbar" aria-label="Formatting" aria-orientation="horizontal" aria-disabled="true" data-tip="Choose a task first. Then you can use its text tools.">
       <ToolSlots tools={formatTools(editor, { field: false, textOnly: false, idle: true, add: none })} place={place} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
     </div>
   );
@@ -1002,7 +1002,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         const map = await carryMedia(clip.space, to, [content]);
         content = remap(content, map) as JSONContent[];
       } catch {
-        void tell('The recording in this selection could not be copied. Your task is unchanged. Please try again.');
+        void tell('We couldn’t copy the recording in this selection. Your task is as it was. Try again.');
         return;
       }
     }
@@ -1216,7 +1216,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           host={addHost}
           start={gallery.start}
           query={gallery.query}
-          where={addHost === 'message' ? 'It goes where your cursor is.' : taskTitle ? `It goes where your cursor is, in “${taskTitle}”.` : 'It goes where your cursor is.'}
+          where={addHost === 'message' ? 'The answer is added at your cursor.' : taskTitle ? `The new item is added at your cursor, in “${taskTitle}”.` : 'The answer is added at your cursor.'}
           goto={addHost === 'lesson' ? lessonGoTo(editor, () => setGallery(null), () => setDefOpen(true)) : []}
           suggest={addPlaceSuggest(editor, (k) => COMMANDS.some((c) => c.key === k))}
           blocked={(k) => blockedHere(editor, k)}

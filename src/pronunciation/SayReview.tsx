@@ -36,7 +36,7 @@ export const keptOwn = (classId: string, file: string): Draft | null => { try { 
 export const refused = (message: string) => Object.assign(new Error(message), { code: 'functions/invalid-argument' });
 /** What is still to do before it can go, in words; '' when it can. */
 export function draftMissing(d: Draft, chosen: string[], mark: boolean): string {
-  if (d.work.some((p) => p.ask && !p.out)) return 'We weren’t sure about one point. Listen, then keep it or leave it out.';
+  if (d.work.some((p) => p.ask && !p.out)) return 'We weren’t sure about one point. Listen, then keep or remove the point.';
   if (mark && chosen.some((w) => d.words[w] === undefined)) return 'Say which words were clear.';
   if (!(mark && chosen.some((w) => typeof d.words[w] === 'boolean')) && ![d.clear, ...d.work].some((p) => !p.out && p.text.trim())) return 'Write something first.';
   return '';
@@ -71,8 +71,8 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
   };
   const point = (id: string, p: Partial<Point>) => change(id === 'clear' ? { clear: { ...draft.clear, ...p } } : { work: draft.work.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   const from: From = { classId, file: last }, ex = soundFor(a, ''), times = suggested?.times;
-  const ask = async () => { setBusy('suggest'); setSending(false); setError(''); try { await suggest(w, last.id); } catch (e) { setError((e as { code?: string }).code?.match(/resource-exhausted|failed-precondition/) ? (e as Error).message : 'We couldn’t listen to this one just now. Please listen to it yourself, or try again.'); } setBusy(''); };
-  const press = async () => { setBusy('send'); setSending(true); setError(''); try { await send(); } catch (e) { console.error(e); setError('We couldn’t send that just now. Check your connection and try again. Your words are still here.'); } setBusy(''); };
+  const ask = async () => { setBusy('suggest'); setSending(false); setError(''); try { await suggest(w, last.id); } catch (e) { setError((e as { code?: string }).code?.match(/resource-exhausted|failed-precondition/) ? (e as Error).message : 'We couldn’t check this recording. Listen to it yourself, or try again.'); } setBusy(''); };
+  const press = async () => { setBusy('send'); setSending(true); setError(''); try { await send(); } catch (e) { console.error(e); setError('We couldn’t send your feedback. Check your connection and try again. Your words are still here.'); } setBusy(''); };
   const marked = draft.work.filter((p) => !p.out).flatMap((p) => p.words);
   return (
     <div className="sy-review">
@@ -82,23 +82,23 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
       <HowItSounded a={a} where={w} fileId={last.id} from={from} sounds={suggested?.poor ? undefined : suggested?.sounds} written={written} about={done ? sent!.work.flatMap((x) => x.words) : marked} />
       {ex && <Sound from={{ space: classId, media: ex.media }} who="An example" when={voiceLine(ex)} chosen={chosen} />}
       {files.length > 1 && <Sound from={{ classId, file: files[0] }} who="The first try" when={when(files[0].at)} chosen={chosen} />}
-      {done ? <><h3>What {who} got back</h3><BackBand a={a} back={sent!} /><BackWords back={sent!} /><BackWork a={a} back={sent!} /><div className="sy-send"><span>{sent!.again ? `Sent ${when(sent!.at)}. ${who} can record again.` : `Sent ${when(sent!.at)}.`}</span><button type="button" className="btn" onClick={() => setChanging(true)}>Change it</button></div></> : <>
-        <h3>What {who} will read</h3>
-        {queue && sent && <p className="sy-hint">You sent this. Change it and send it again if you need to.</p>}
-        {can && !suggested && !own && !sent && (can.ready ? <p className="sy-off">We can listen first and suggest what to say. You check it before {who} sees it. <AiButton type="button" className="btn small-btn" disabled={!!busy} onClick={() => void ask()}>{busy === 'suggest' ? 'Listening…' : 'Suggest feedback'}</AiButton></p>
-          : <p className="sy-off">Suggested feedback isn’t switched on yet. Listen, then write what you want to say. Everything else works.</p>)}
+      {done ? <><h3>Feedback for {who}</h3><BackBand a={a} back={sent!} /><BackWords back={sent!} /><BackWork a={a} back={sent!} /><div className="sy-send"><span>{sent!.again ? `Sent ${when(sent!.at)}. ${who} can record again.` : `Sent ${when(sent!.at)}.`}</span><button type="button" className="btn" onClick={() => setChanging(true)}>Change it</button></div></> : <>
+        <h3>Feedback for {who}</h3>
+        {queue && sent && <p className="sy-hint">You’ve sent this feedback. You can still change it and send it again.</p>}
+        {can && !suggested && !own && !sent && (can.ready ? <p className="sy-off">We can listen first and suggest feedback. You check it before {who} sees it. <AiButton type="button" className="btn small-btn" disabled={!!busy} onClick={() => void ask()}>{busy === 'suggest' ? 'Listening…' : 'Suggest feedback'}</AiButton></p>
+          : <p className="sy-off">Suggested feedback isn’t switched on yet. Listen, then write your own.</p>)}
         {suggested?.status === 'pending' && <p className="sy-off" role="status">Listening… You can write your own while you wait.</p>}
-        {suggested?.poor && <p className="sy-off">We couldn’t hear this well, so we don’t suggest anything. Listen yourself, or ask for a new recording.</p>}
-        {suggested?.status === 'failed' && !busy && <p className="sy-off">We couldn’t listen to this one. Please listen to it yourself. {can?.ready && <button type="button" className="btn small-btn" onClick={() => void ask()}>Try again</button>}</p>}
+        {suggested?.poor && <p className="sy-off">We couldn’t hear the recording well, so we haven’t suggested anything. Listen yourself, or ask for a new recording.</p>}
+        {suggested?.status === 'failed' && !busy && <p className="sy-off">We couldn’t check this recording. Listen to it yourself. {can?.ready && <button type="button" className="btn small-btn" onClick={() => void ask()}>Try again</button>}</p>}
         {error && !sending && <p className="sy-poor" role="alert">{error}</p>}
         {marking && <p className="sy-hint">The mark counts these words, never the accent. A word that isn’t in the recording isn’t counted.</p>}
         {marking && <ul className="sy-marks" aria-label="Which words were clear?">{chosen.map((word) => <li key={word}><span>{word}</span><span className="sy-starts" role="group" aria-label={word}>{([[true, 'Clear'], [false, 'Not yet'], [null, 'Not said']] as const).map(([v, label]) => <button key={label} type="button" className={'btn small-btn' + (draft.words[word] === v ? ' primary' : '')} aria-pressed={draft.words[word] === v} onClick={() => change({ words: { ...draft.words, [word]: v } })}>{label}</button>)}</span></li>)}</ul>}
         <Card point={draft.clear} name="This was clear" from={from} times={times} set={(p) => point('clear', p)} placeholder="“Live” and “station” were easy to understand." />
         {draft.work.map((p, i) => <Card key={p.id} work point={p} name={draft.work.length > 1 ? `Work on this, ${i + 1}` : 'Work on this'} from={from} times={times} set={(x) => point(p.id, x)} placeholder="Hold the sound in “leave” a little longer: leeeave." />)}
-        {draft.work.filter((p) => !p.out).length < MOST && <div><button type="button" className="btn small-btn" onClick={() => change({ work: [...draft.work, { id: `own${Date.now()}`, text: '', words: [] }] })}><UiIcon name="plus" size={16} /> Add something to work on</button></div>}
+        {draft.work.filter((p) => !p.out).length < MOST && <div><button type="button" className="btn small-btn" onClick={() => change({ work: [...draft.work, { id: `own${Date.now()}`, text: '', words: [] }] })}><UiIcon name="plus" size={16} /> Add a point</button></div>}
         <div className="sy-send">{!exam && <label><input type="checkbox" checked={draft.again} onChange={(e) => change({ again: e.target.checked })} /> Ask {who} to record again</label>}
           {!queue && <button type="button" className="btn primary" disabled={!!busy || !!lack} onClick={() => void press()}>{busy === 'send' ? 'Sending…' : `Send to ${who}`}</button>}{lack && <p>{lack}</p>}</div>
-        {unsaved && <p className="sy-poor" role="alert">We couldn’t save your changes just now. They are still here, and go with the feedback when you send it.</p>}
+        {unsaved && <p className="sy-poor" role="alert">We couldn’t save your changes. They’re still here, and they’ll be included when you send the feedback.</p>}
       </>}
       {error && (sending || done) && <p className="sy-poor" role="alert">{error}</p>}
     </div>
@@ -110,7 +110,7 @@ function Card({ point: p, name, work, from, times, set, placeholder }: { point: 
   return <section className={'sy-sug' + (work ? ' try' : '') + (p.out ? ' is-out' : '')} aria-label={name}>
     <header><b>{name}</b>{p.ask && !p.out && <em>Not sure. Please listen.</em>}{p.out && <span>Left out</span>}</header>
     {writing && !p.out ? <textarea rows={2} maxLength={600} aria-label={name} placeholder={placeholder} value={p.text} onChange={(e) => { setOpen(true); /* the box stays from the first letter on */ set({ text: e.target.value, ask: false }); }} /> : <p>{p.text}</p>}
-    <footer>{p.out ? <button type="button" className="btn small-btn" onClick={() => set({ out: false, ask: false })}>Put it back</button> : <>
+    <footer>{p.out ? <button type="button" className="btn small-btn" onClick={() => set({ out: false, ask: false })}>Restore</button> : <>
       {at && <button type="button" className="btn small-btn" onClick={() => void toggle({ s: at.s, e: at.e })}><UiIcon name={state === 'on' ? 'videoStop' : 'videoPlay'} size={16} /> Hear “{at.w.toLowerCase()}”</button>}
       {p.ask && <button type="button" className="btn small-btn" onClick={() => set({ ask: false })}>Keep it</button>}
       {!writing && <button type="button" className="btn small-btn" onClick={() => setOpen(true)}>Change the words</button>}
@@ -122,10 +122,10 @@ function Card({ point: p, name, work, from, times, set, placeholder }: { point: 
 export function OnlyForYou({ classId, taskId, nodeId, learnerUid, who, fileId, words, a }: Where & { who: string; fileId?: string; /** The words a mark counts here. */ words: string[]; a: SayAttrs }) {
   const s = useSuggested({ classId, taskId, learnerUid, nodeId })[fileId ?? ''], phrases = usePhrases(a, s?.sounds), all = useBefore(classId, learnerUid), same = words.join(' '), marked = all.filter((x) => x.of && x.words === same).slice(-4), first = all[0], last = all.at(-1);
   return <aside className="sy-only"><h2>Only for you</h2>
-    {s?.status === 'ready' && !s.poor && <section><b>Heard, and left alone</b>{s.alone?.length ? <ul>{s.alone.map((x, i) => <li key={i}><span>{x.what}</span><PhraseWith phrases={phrases} word={x.word} /><small>{x.why}</small></li>)}</ul> : <p>Nothing else to tell you.</p>}</section>}
+    {s?.status === 'ready' && !s.poor && <section><b>Heard, but left out</b>{s.alone?.length ? <ul>{s.alone.map((x, i) => <li key={i}><span>{x.what}</span><PhraseWith phrases={phrases} word={x.word} /><small>{x.why}</small></li>)}</ul> : <p>Nothing else to add.</p>}</section>}
     <section><b>How {who} is getting on</b>
-      {marked.length > 1 && <><div className="sy-line">{marked.map((x, i) => <span key={i}><i style={{ height: 24 + Math.round((x.right! / x.of!) * 72) }}>{x.right}/{x.of}</i><small>{when(x.at)}</small></span>)}</div><small>Clear words, out of the same ones each time: {words.join(', ')}</small></>}
-      {all.length > 1 && first && last ? <div className="sy-pair"><Hear classId={classId} x={first} name="First" /><Hear classId={classId} x={last} name="Latest" /></div> : <p>{all.length ? 'This is the first recording. The next ones show here beside it.' : 'No recordings yet.'}</p>}
+      {marked.length > 1 && <><div className="sy-line">{marked.map((x, i) => <span key={i}><i style={{ height: 24 + Math.round((x.right! / x.of!) * 72) }}>{x.right}/{x.of}</i><small>{when(x.at)}</small></span>)}</div><small>Clear words, from the same list each time: {words.join(', ')}</small></>}
+      {all.length > 1 && first && last ? <div className="sy-pair"><Hear classId={classId} x={first} name="First" /><Hear classId={classId} x={last} name="Latest" /></div> : <p>{all.length ? 'This is the first recording. New recordings will show beside it.' : 'No recordings yet.'}</p>}
     </section></aside>;
 }
 function Hear({ classId, x, name }: { classId: string; x: { file: SayAnswer['files'][number]; at: number }; name: string }) {

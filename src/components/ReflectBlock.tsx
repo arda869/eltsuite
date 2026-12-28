@@ -79,7 +79,7 @@ export function ReflectBlock({ about, title, items, value, onChange, disabled, c
         </div>
       ) : about === 'peer' && (
         <div className="rf-peer">
-          <span className="rf-q">Who are you giving feedback to?</span>
+          <span className="rf-q">Choose a classmate for your feedback</span>
           <span className="rf-people" role="radiogroup" aria-label="Classmate">
             {others.length === 0 && <span className="hint">The class list will appear here.</span>}
             {others.map((c) => (

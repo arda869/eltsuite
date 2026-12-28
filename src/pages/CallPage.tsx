@@ -108,7 +108,7 @@ function Waiting({ code, title, by, onReady }: { code: string; title: string; by
     <div className="kp-card">
       <h1>{title}</h1>
       <p>The meeting hasn’t started yet.</p>
-      <p className="hint">Keep this page open: it lets you in as soon as {by.split(' ')[0] || 'the organiser'} starts it. You don’t need an ELT Suite account.</p>
+      <p className="hint">Keep this page open. You’ll join when {by.split(' ')[0] || 'the organiser'} starts the meeting. You don’t need an ELT Suite account.</p>
     </div>
   );
 }
@@ -145,7 +145,7 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
         ) : (
           <label className="field">
             <span>Your name</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="As the others should see it" autoComplete="name" />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="The name others will see" autoComplete="name" />
           </label>
         )}
         <button type="submit" className="btn primary kp-go" disabled={!name.trim()}>

@@ -4,7 +4,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
-const denied = () => new HttpsError('permission-denied', 'This script is not available here.');
+const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
 const priority = { none: 0, after: 1, button: 2, karaoke: 2 };
 
 // A recording can occur more than once in a task. The strictest placement wins so

@@ -28,7 +28,7 @@ export async function startWriting(id: string, from: number, to: number) {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(infoRef(id)), i = snap.data() as { rev?: number; at?: number; writing?: number; writingAt?: number } | undefined;
     if (!i) return;
-    if ((i.writing && Date.now() - (i.writingAt ?? 0) < 60_000) || ((i.rev || 0) !== from && Date.now() - (i.at ?? 0) < 20_000)) throw new PagesBusy('This PDF’s pages are being changed in another window, or by a colleague. Wait a moment, then try again. Nothing is lost.');
+    if ((i.writing && Date.now() - (i.writingAt ?? 0) < 60_000) || ((i.rev || 0) !== from && Date.now() - (i.at ?? 0) < 20_000)) throw new PagesBusy('This PDF’s pages are being changed in another window, or by a colleague. Wait a moment, then try again.');
     tx.update(infoRef(id), { writing: to, writingAt: Date.now() });
   });
 }

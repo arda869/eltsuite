@@ -269,7 +269,7 @@ test('a game block inside a task: learners play at their own pace, answers sit w
   assert.equal(w.read(`quizLive/${runId}/phase`), 'self');
   assert.equal(w.data.get('classes/c1/live/state').games.g1.mode, 'self');
   assert.equal(w.data.get('classes/c1/live/state').liveQuiz, undefined, 'own-pace games show no live banner');
-  await assert.rejects(call(auth('teacher'), { action: 'next', runId }), /move on by themselves/);
+  await assert.rejects(call(auth('teacher'), { action: 'next', runId }), /go to the next question themselves/);
   const me = await call(learner, { action: 'join', runId }, 2000);
   const first = await call(null, { action: 'self-next', runId, pid: me.pid, token: me.token }, 3000);
   assert.equal(first.q.kind, 'choice');

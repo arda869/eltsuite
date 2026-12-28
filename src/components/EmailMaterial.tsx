@@ -118,8 +118,8 @@ export function EmailMaterial({ name, thing, start, startNote, me, people, allow
       if (!failed.length && !maybe.length) return onClose(`Your email is on its way to ${names(went)}.`);
       setError([
         went.length ? `Your email is on its way to ${names(went)}.` : '',
-        failed.length ? `We couldn’t send it to ${names(failed)}. Press Send again: only they get it.` : '',
-        maybe.length ? `We can’t tell if it reached ${names(maybe)}, so we won’t send it again. Ask if it arrived.` : '',
+        failed.length ? `We couldn’t send the email to ${names(failed)}. Press Send again, and only they will get the email.` : '',
+        maybe.length ? `We can’t tell if the email reached ${names(maybe)}, so we won’t send it again. Ask if the email arrived.` : '',
       ].filter(Boolean).join(' '));
     } catch (e) {
       console.error(e);
@@ -143,33 +143,33 @@ export function EmailMaterial({ name, thing, start, startNote, me, people, allow
       </>}
     >
       <div className="sem-row"><span className="sem-l">From</span><span className="sem-from">{me.name} via ELT Suite<small>Replies go to {mine}</small></span></div>
-      {unsure && <div className="sem-say" role="alert"><p>We need to know your email address is yours before you can send email. Sign out, then sign in with Google or an email link.</p></div>}
+      {unsure && <div className="sem-say" role="alert"><p>Confirm your email address before you send email. Sign out, then sign in with Google or an email link.</p></div>}
       <div className="sem-row to">
         <span className="sem-l" aria-hidden="true">To</span>
         <PeoplePicker popup emails label="To" placeholder={thing.teachersOnly ? 'A colleague, or any email address…' : 'A name, or any email address…'} loading={loading || !addresses}
           options={options.map((o) => (o.disabled ? { ...o, meta: undefined } : o)).filter((o) => o.person?.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(o.key))}
           picked={picked.map((p) => ({ ...p, face: p.person ? <PersonFace id={p.key} name={p.name} size={22} /> : undefined }))} onPick={pick} onUnpick={(k) => setTo((l) => l.filter((x) => x !== k))} />
       </div>
-      {without.length > 0 && <div className="sem-say" role="status"><p>{names(without.map((p) => p.name))} {without.length > 1 ? 'have' : 'has'} no email address. Learners who sign in with a PIN don’t need one. Take {without.length > 1 ? 'them' : 'this learner'} out, and share it in Messages instead.</p></div>}
-      {to.length > MOST && <div className="sem-say" role="status"><p>You can send one email to up to {MOST} people. Take some out.</p></div>}
+      {without.length > 0 && <div className="sem-say" role="status"><p>{names(without.map((p) => p.name))} {without.length > 1 ? 'have' : 'has'} no email address. Learners who sign in with a PIN don’t need one. Remove {without.length > 1 ? 'them' : 'this learner'}, and share in Messages instead.</p></div>}
+      {to.length > MOST && <div className="sem-say" role="status"><p>You can send one email to up to {MOST} people. Remove some people.</p></div>}
       <div className="sem-row"><label className="sem-l" htmlFor="sem-subject">Subject</label><input id="sem-subject" type="text" maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} /></div>
       <textarea className="s2-note" aria-label="Message" rows={5} maxLength={5000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Write a message" />
       <div className="sem-att" role="group" aria-label="What you’re sending">
         {thing.icon === 'folder' ? <FolderIcon size={36} /> : <FileIcon kind={thing.icon as FileKind} size={36} sub={thing.sub} />}
         <span className="sem-att-t">
           <b>{copying && Array.isArray(files) ? files.map((f) => f.name).join(', ') : name}</b>
-          <span role="status">{!copying ? `They open it in ELT Suite. ${thing.linkNote ?? ''}`.trim() : files === 'making' ? 'Making the copy…' : files === 'failed' ? 'We couldn’t make the copy just now.' : tooBig ? `${sizeText(size)}. The most is 10 MB, so send a link.` : `${sizeText(size)} · Attached to the email. Yours stays as it is.`}</span>
+          <span role="status">{!copying ? `They open the link in ELT Suite. ${thing.linkNote ?? ''}`.trim() : files === 'making' ? 'Making the copy…' : files === 'failed' ? 'We couldn’t make the copy.' : tooBig ? `${sizeText(size)}. The limit is 10 MB, so send a link.` : `${sizeText(size)} · Attached to the email. Yours stays as it is.`}</span>
         </span>
-        {thing.copies.length > 0 && <NSelect className="s2-sel" aria-label="Send it as" value={as} disabled={busy} onChange={(e) => setAs(e.target.value)}>
+        {thing.copies.length > 0 && <NSelect className="s2-sel" aria-label="Link or copy" value={as} disabled={busy} onChange={(e) => setAs(e.target.value)}>
           <option value="link">A link</option>
           {thing.copies.map((c) => <option key={c.k} value={c.k}>{c.label}</option>)}
         </NSelect>}
         {copying && files === 'failed' && <button type="button" className="btn small-btn" onClick={() => setAgain((n) => n + 1)}>Try again</button>}
         {copy?.key && <label className="s2-check"><input type="checkbox" checked={withKey} disabled={busy} onChange={(e) => setWithKey(e.target.checked)} />Include the answer key</label>}
       </div>
-      {shut && <div className="sem-say" role="status"><p>{names(typed.map((p) => p.name))} can’t open this link: only the people you share it with can.{thing.copies.length ? '' : ' Share it with a colleague by name instead.'}</p>{instead}</div>}
+      {shut && <div className="sem-say" role="status"><p>{names(typed.map((p) => p.name))} can’t open this link. Only people you’ve added can.{thing.copies.length ? '' : ' Share by name with a colleague instead.'}</p>{instead}</div>}
       {outside && <div className="sem-say"><p>To open the link, {names(typed.map((p) => p.name))} will need to sign in to ELT Suite. Without an account, only a copy opens.</p>{instead}</div>}
-      {to.length > 1 && <p className="s2-msg">Each person gets an email of their own. They don’t see who else got it.</p>}
+      {to.length > 1 && <p className="s2-msg">Each person gets a separate email and can’t see the other people.</p>}
     </Window>
   );
 }

@@ -54,7 +54,7 @@ const plainDoc = (text: string): JSONContent => ({ type: 'doc', content: [text ?
 // Anything plain text can't keep: a mark, or a node such as IPA, word stress, a symbol or linking.
 const hasRich = (doc?: JSONContent | null) => !!doc && /"marks"|"type":"(?!doc"|paragraph"|text")/.test(JSON.stringify(doc));
 const instructionNodes = (nodes: JSONContent[]): JSONContent[] => {
-  if (nodes.some(node => node.type !== 'paragraph' && node.type !== 'media')) throw new Error('This instruction supports text and inline audio or video. Put full activities in task content.');
+  if (nodes.some(node => node.type !== 'paragraph' && node.type !== 'media')) throw new Error('You can add text, audio and video to an instruction. Add activities below it.');
   return nodes.map(node => node.type === 'media'
     ? { type: 'paragraph', content: [{ type: 'inlineMedia', attrs: node.attrs }] }
     : node);

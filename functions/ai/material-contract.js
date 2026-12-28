@@ -24,7 +24,7 @@ export function rebuildSchemaForClass(training){
 export function jpegSize(bytes) {
   if(bytes[0]!==255||bytes[1]!==216)throw Error('Use JPEG page previews.');
   for(let i=2;i+8<bytes.length;){if(bytes[i++]!==255)continue;let marker=bytes[i++];while(marker===255)marker=bytes[i++];if(marker===217||marker===218)break;if(marker===0||marker===216||marker>=208&&marker<=215)continue;const n=bytes.readUInt16BE(i);if(n<2||i+n>bytes.length)break;if([192,193,194].includes(marker))return {height:bytes.readUInt16BE(i+3),width:bytes.readUInt16BE(i+5)};i+=n;}
-  throw Error('That page preview could not be read. Upload it again.');
+  throw Error('We couldn’t read that page preview. Upload it again.');
 }
 export function materialSource(d) {
   if(d.rightsAccepted!==true||d.rightsVersion!==RIGHTS_VERSION)throw Error('Confirm that you have permission to upload and adapt these materials.');
