@@ -13,7 +13,8 @@ const add = ([k, name, line, words, group, type, where, label, onPaper]) => {
   const own = where === 'doc', ask = `“${low(type)}”`, pick = `choose ${bare(label)}.`, mini = k.startsWith('mini-');
   const how = own ? `Open a Collab document, then Insert, and choose Everything you can add. Type ${ask} and ${pick}`
     : `Open ${where === 'training' ? 'a lesson in a teacher training class' : 'a lesson'}, press Add to task, type ${ask} and ${pick}`;
-  const steps = [...(own ? ['@doc', 'menu:Insert', 'item:Everything you can add…'] : ['@lesson', 'button:Add to task']), `type:${low(type)}`, `add:${label}`];
+  // Only a teacher training class has these, and Schwa can’t know which class that is.
+  const steps = where === 'training' ? [] : [...(own ? ['@doc', 'menu:Insert', 'item:Everything you can add…'] : ['@lesson', 'button:Add to task']), `type:${low(type)}`, `add:${label}`];
   return entry(`add:${k}`, name, `How do I add “${bare(name)}”?`, words, line, how, steps, [`In the group ${group}.`, onPaper && `On paper: ${onPaper}`, mini && 'The game can also be made in the Minigames app and shared with a link.'].filter(Boolean).join(' '));
 };
 const IN = { lesson: ['a lesson', '@lesson'], doc: ['a Collab document', '@doc'], pdf: ['a PDF', '@pdffile'], cards: ['a flashcard set', '@cards'], recording: ['a recording in Media Editor', '@media'], video: ['a video in Media Editor', '@media'] };

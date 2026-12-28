@@ -12,10 +12,12 @@ export function lastOf(d, clean) {
   if (!l || typeof l.question !== 'string' || !l.question.trim()) return null;
   return { question: clean(l.question), ids: (Array.isArray(l.ids) ? l.ids : []).filter((i) => typeof i === 'string' && entryOf(i)).slice(0, 4) };
 }
-/** The facts a question may be answered from: those of the last answer first, then the nearest. */
+// What may help with a question about English or teaching itself: always sent, for “explain the present perfect”.
+const HELPS = ['definition', 'ai-task', 'minigame', 'games', 'hub', 'contact'];
+/** The facts a question may be answered from: those of the last answer first, then the nearest, and those that help with English. */
 export function factsFor(question, last) {
-  const list = [...(last?.ids ?? []).map(entryOf), ...facts(question, last?.question, MOST_FACTS)], seen = new Set();
-  return list.filter((e) => e && !seen.has(e.id) && seen.add(e.id)).slice(0, MOST_FACTS);
+  const ids = [...new Set([...(last?.ids ?? []), ...facts(question, last?.question, MOST_FACTS).map((e) => e.id)])], also = HELPS.filter((i) => !ids.slice(0, MOST_FACTS - HELPS.length).includes(i));
+  return [...ids.filter((i) => !also.includes(i)).slice(0, MOST_FACTS - also.length), ...also].map(entryOf).filter(Boolean);
 }
 export const schwaInput = (question, last, sent) => ({
   question, ...(last ? { before: { question: last.question, facts: last.ids } } : {}),

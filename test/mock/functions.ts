@@ -391,7 +391,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const value = /register/.test(q) ? { kind: 'answer', id: 'attendance' }
       : /football|capital of|weather/.test(q) ? near()
       : /present perfect/.test(q) ? near('definition', 'ai-task', 'games')
-      : /on paper/.test(q) && before ? { kind: 'write', text: before.more?.replace(/^.*On paper: /, 'On paper, ') || before.a, uses: [before.id], id: 'print' }
+      : /on paper/.test(q) && before ? { kind: 'write', text: before.more?.replace(/^.*On paper: (.)/, (_, c: string) => 'On paper: ' + c.toLowerCase()) || before.a, uses: [before.id], id: 'print' }
       : /colour of the gaps/.test(q) ? { kind: 'write', text: 'Open the Paint panel and choose a colour.', uses: ['paint-panel'], id: '' } // made up: never shown
       : { kind: 'unsure', near: [] };
     return { data: checkReply(value, sent) };

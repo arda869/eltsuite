@@ -98,11 +98,17 @@ export function facts(question, before = '', most = 40) {
   for (let i = 0; list.length < most && (i < out.length || i < both.length); i++) for (const x of [both[i], out[i]]) if (x && !ids.has(x.r.e.id) && list.length < most) { ids.add(x.r.e.id); list.push(x.r.e); }
   return list;
 }
-/** The questions most like an answer, for the quiet rows under it. */
+/** The questions most like an answer, for the quiet rows under it: for a thing to add, others of its group; else answers about the same thing. */
+const PLAIN = new Set(['add', 'chang', 'show', 'see', 'open', 'work', 'find', 'lesson', 'learner', 'task', 'clas', 'question', 'not', 'colleagu']);
+const groupOf = (e) => e.more?.match(/^In the group [^.]+\./)?.[0];
 export function related(id, most = 2) {
-  const e = ROWS.find((r) => r.e.id === id)?.e;
-  if (!e) return [];
-  const steps = e.show.slice(0, -1).join('|');
-  return rank([...new Set(wordsOf(`${e.name ?? e.q} ${e.q}`))]).filter((r) => r.r.e.id !== id && r.r.written && r.r.e.show.join('|') !== e.show.join('|') && r.share > 0.15)
-    .map((r) => ({ e: r.r.e, n: r.score + (steps && r.r.e.show.join('|').startsWith(steps) ? 0.1 : 0) })).sort((a, b) => b.n - a.n).slice(0, most).map((r) => r.e);
+  const me = ROWS.find((r) => r.e.id === id);
+  if (!me) return [];
+  const group = groupOf(me.e), of = (r, w) => (r.own.has(w) ? 1 : r.keys.has(w) ? 0.4 : 0), key = me.e.show.join('|');
+  const pool = group ? ROWS.filter((r) => groupOf(r.e) === group && !r.e.id.includes('/')) : ROWS.filter((r) => r.written);
+  return pool.filter((r) => r.e.id !== id && (group ? !id.startsWith(r.e.id + '/') : true)).map((r) => {
+    const shared = [...me.own].filter((w) => !PLAIN.has(w) && r.own.has(w)).length;
+    const n = [...new Set([...me.own, ...me.keys])].reduce((t, w) => t + (PLAIN.has(w) ? 0.1 : 1) * rare(w) * of(me, w) * of(r, w), 0);
+    return { e: r.e, n: (group || shared || (key && key.startsWith('@') && r.e.show.slice(0, 2).join('|') === me.e.show.slice(0, 2).join('|')) ? n + 0.01 : 0) / Math.sqrt(r.own.size + r.keys.size) };
+  }).filter((r) => r.n > 0).sort((x, y) => y.n - x.n).slice(0, most).map((r) => r.e);
 }

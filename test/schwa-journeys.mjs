@@ -123,7 +123,7 @@ async function knows({ p, demo }, BASE, { axe }) {
   await has('type “timeline” and choose Timeline.');
   must(!(await sent()), 'A question with a sure answer was sent');
   // “and on paper?” goes with the question before it, and nothing else does.
-  await ask(p, 'and on paper?'); await has(/^On paper,/);
+  await ask(p, 'and on paper?'); await has(/^On paper:/);
   must(JSON.stringify((await sent()).last) === JSON.stringify({ question: 'how do I add a timeline', ids: ['add:timeline'] }), `The question before was not sent: ${JSON.stringify(await sent())}`);
   await axe(p, 'An answer the server wrote');
   await ask(p, 'what is the capital of France'); await has('I only know ELT Suite');

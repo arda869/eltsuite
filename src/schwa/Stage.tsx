@@ -178,7 +178,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
               {phone && said.answer && needsWide(said.answer) && <p className="hint">These steps need a computer or a tablet.</p>}
               {!!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
             {said.kind === 'near' && <><p>{said.note}{said.near?.length ? ' These answers are the closest:' : ''}</p>
-              {list([...said.near!, ...(said.unsure ? these(['contact']) : [])])}</>}
+              {list(said.unsure ? [...said.near!.filter((a) => a.id !== 'contact'), ...these(['contact'])] : said.near!)}</>}
           </div>
         </div>
         {next.length > 0 && rows > 0 && <ul className="sw-list sw-next" aria-label="Related questions">{next.slice(0, rows).map((a) => <li key={a.id}><button type="button" onClick={() => open(a)}>{a.q}</button></li>)}</ul>}

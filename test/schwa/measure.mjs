@@ -1,6 +1,7 @@
 // How well Schwa does on the questions in questions.txt: node test/schwa/measure.mjs [--all]
 //   right at once: answered on the teacher's device; to the server: asked there; wrong: a sure answer that isn't right.
 // For the server, whether a fact that answers the question is among those it sends the model.
+import { factsFor } from '../../functions/schwa/reply.js';
 import { readFileSync } from 'node:fs';
 import { facts, look, match } from '../../functions/schwa/match.js';
 import { entryOf } from '../../functions/schwa/known.js';
@@ -11,7 +12,7 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').spli
 });
 /** The questions the answers and the matcher were made with, and those written afterwards. */
 export const QUESTIONS = read('./questions.txt'), NEW = read('./questions-new.txt');
-export function measure({ questions = QUESTIONS, matcher = match, most = 40 } = {}) {
+export function measure({ questions = QUESTIONS, matcher = match } = {}) {
   const r = { all: questions.length, right: [], server: [], wrong: [], told: [], found: 0, needed: 0, missing: [] };
   for (const x of questions) {
     const got = matcher(x.q), id = got.answer?.id, ok = (i) => x.ids.includes(i);
@@ -19,7 +20,7 @@ export function measure({ questions = QUESTIONS, matcher = match, most = 40 } = 
     else if (got.kind === 'off') (x.kind === 'off' ? r.right : r.told).push(x.q);
     else r.server.push(x.q);
     const wants = x.ids.filter((i) => !['off', 'none'].includes(i));
-    if (x.kind === 'answer') { r.needed++; if (facts(x.q, '', most).some((e) => ok(e.id))) r.found++; else r.missing.push(`${x.q} (${wants.join(', ')})`); }
+    if (x.kind === 'answer') { r.needed++; if (factsFor(x.q, null).some((e) => ok(e.id))) r.found++; else r.missing.push(`${x.q} (${wants.join(', ')})`); }
   }
   return r;
 }
