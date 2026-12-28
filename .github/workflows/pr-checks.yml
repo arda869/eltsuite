@@ -48,7 +48,7 @@ jobs:
           echo "$failed of 5 runs failed"
           test "$failed" = 0
 
-  # The checks between the screens and the deploy, before a release starts. They are read from deploy.yml.
+  # The checks between the screens and the deploy, before a release starts. The list is .github/release-checks.yml.
   release:
     name: Release checks (${{ matrix.part }} of 4)
     if: ${{ inputs.release }}
