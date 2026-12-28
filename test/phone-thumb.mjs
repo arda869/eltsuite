@@ -175,6 +175,24 @@ async function edges(s, BASE) {
   }
 }
 
+async function listening(s, BASE) {
+  const { demo: d } = s;
+  const media = await s.p.evaluate(async (c) => { const { saveSound } = await import('/src/lib/archive.ts'), { encodeMp3 } = await import('/src/lib/audioEncode.ts'); return (await saveSound(c, await encodeMp3(Float32Array.from({ length: 16000 * 4 }, (_, i) => Math.sin(i / 12) * 0.3), 16000, 'small'), { title: 'At the harbour', script: [{ who: 'Ana', text: 'Where did you go?', t: 0 }, { who: 'Ben', text: 'We went to the harbour.', t: 2 }], duration: 4 })).mediaId; }, d.classId);
+  await put(s.p, { [`classes/${d.classId}/items/${d.itemId}/tasks/heard`]: { kind: 'task', title: 'Listen', instructions: 'Listen and write.', order: 900, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'media', attrs: { media, kind: 'audio', title: 'At the harbour', scriptMode: 'button', plays: 0 } }, gap('h1', 'went')] } } });
+  for (const width of [390, 320]) {
+    const f = await device(s, width, 844); await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await f.goto(`${BASE}/learn/${d.itemId}?task=heard`); await f.locator('.mp-play').waitFor(); await f.waitForTimeout(900); await pic(f, `listening-${width}`); await room(f, '.mp button', `A recording at ${width} px`);
+    assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await f.context().close();
+  }
+  // The teacher's notes while teaching: the field and Done.
+  const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await f.locator('.pt-strip').tap(); const notes = f.getByRole('dialog', { name: 'Your notes' }); await notes.waitFor(); await notes.locator('[contenteditable=true]').waitFor(); await f.waitForTimeout(450); await pic(f, 'notes-writing');
+  assert.deepEqual((await notes.locator('.pt-notes button:visible').allInnerTexts()), ['Done']); const done = await notes.getByRole('button', { name: 'Done' }).boundingBox(); assert.ok(done.width > 300 && done.height >= 44, 'Done is as wide as the sheet');
+  // Nothing is written smaller than 12 px, on the screens a teacher opens most.
+  const tiny = () => f.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = new Set(); for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement; if (!t.data.trim() || e.closest('svg, script, style, sup, .task-body, .sr-only, [aria-hidden=true], .hm-paper, .ws') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue; const r = e.getBoundingClientRect(), px = parseFloat(getComputedStyle(e).fontSize); if (r.width > 1 && px < 12) out.add(`${e.className || e.tagName} ${px} “${t.data.trim().slice(0, 20)}”`); } return [...out]; });
+  for (const path of ['/', '/classes', `/class/${d.classId}`, `/class/${d.classId}?tab=learners`, `/class/${d.classId}?tab=reports`, `/class/${d.classId}/lesson/${d.itemId}?teach=1`, '/timetable', '/people', '/my-files?show=files']) { await f.goto(BASE + path); await f.waitForTimeout(1500); assert.deepEqual(await tiny(), [], `${path}: words under 12 px`); }
+  await f.context().close();
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
@@ -184,4 +202,5 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
   'A thumb on a phone: Your class while teaching has one button for a learner': seen('yourClass', yourClass),
   'A thumb on a phone: circles and gap lines can be seen, light and dark, in every lesson style': seen('edges', edges),
+  'A thumb on a phone: a recording’s buttons, the notes while teaching, and no words under 12 px': seen('listening', listening),
 };

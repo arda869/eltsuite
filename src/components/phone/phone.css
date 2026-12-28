@@ -99,6 +99,15 @@ html:root body:has(> .pho-over) :is(.sel-list, .ctx-scrim, .ctx-menu) { z-index:
 .pho-apps > a { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; border-radius: 12px; color: var(--ink); font: 500 13px/1.25 var(--sans); text-align: center; text-decoration: none; }
 .pho-apps > a[aria-current] { font-weight: 700; } .pho-apps > a:active { background: var(--menu-hover); }
 .pho-apps-h { margin: 0; padding: 14px 12px 6px; border-top: 1px solid var(--hair-strong); color: var(--muted); font: 600 13px/20px var(--sans); }
+/* A recording: every control is 44 px to press. Play, its line and the time are one row, and the rest is under them. */
+html:root[data-phone] .mp-bar { flex-wrap: wrap; gap: 8px; } html:root[data-phone] .mp-bar .mp-wave { flex: 1 1 calc(100% - 180px); }
+html:root[data-phone] .mp-play { width: 48px; height: 48px; }
+html:root[data-phone] .mp-rate { box-sizing: border-box; height: 44px; min-width: 44px; font-size: 14px; }
+html:root[data-phone] .mp-spk, html:root[data-phone] .mp-script-btn, html:root[data-phone] .mp-bar .btn { min-height: 44px; font-size: 14px; }
+html:root[data-phone] .mp-speed-menu button { min-height: 44px; font-size: 16px; }
+html:root[data-phone] .mp-vol-row input { height: 44px; } html:root[data-phone] .pp-write input { height: 44px; }
+/* Nothing on a phone is smaller than 12 px, apart from the raised numbers and pictures of a page inside a task. */
+html[data-phone] :is(.menu-label, .rd-title, .av-label, .tm-lab, .mp-speed-head, .tt-count, .avatar-fallback:not(.dock-face *)) { font-size: 12px; }
 @keyframes pho-fade { from { opacity: 0; } }
 @keyframes pho-rise { from { transform: translateY(100%); } }
 @media print { .pho-bar, .pho-main, .pho-over { display: none; } }
