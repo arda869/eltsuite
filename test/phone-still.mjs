@@ -24,6 +24,7 @@ async function phoneStill(s, BASE) {
     const make = p.locator('.pho-main'); await make.waitFor(); await p.waitForTimeout(1500); await pinchOut(p);
     assert.equal(await scale(p), 1, 'A pinch zoomed Home on a phone.');
 
+    await p.waitForFunction(() => document.scrollingElement.scrollHeight > innerHeight + 300); // Home is all there, so it can go down
     const wide = (await make.boundingBox()).width;
     const widths = (to) => p.evaluate((y) => new Promise((done) => {
       const el = document.querySelector('.pho-main'), out = [], from = performance.now(); document.scrollingElement.scrollTop = y;
