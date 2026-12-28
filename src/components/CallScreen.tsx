@@ -665,7 +665,7 @@ export function CallScreen({ page }: { page?: boolean }) {
               <b>{call.title}</b>
               <span>
                 {call.sub ? `${call.sub} · ` : ''}
-                {people_ < 2 && calling.waiting ? (call.kind === 'audio' ? 'Audio call' : 'Video call') : sub}
+                {(people_ < 2 && calling.waiting) || (call.kind === 'audio' && people_ < 3) ? (call.kind === 'audio' ? 'Audio call' : 'Video call') : sub}
               </span>
             </span>
             <span style={{ flex: 1 }} />
