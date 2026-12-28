@@ -14,7 +14,7 @@ import { callStartError } from '../../lib/calls';
 import type { ClassDoc } from '../../lib/classes';
 import { familyOf, type GroupSet } from '../../lib/groups';
 import { changeGroups, endGroups, groupsNow, LIVE_SET, startGroups, tellGroup, useReady, useRooms } from '../../lib/groupRooms';
-import { setLive, type LiveState } from '../../lib/live';
+import { isLive, micsStartOff, setLive, type LiveState } from '../../lib/live';
 import { isOnline, type Presence } from '../../lib/presence';
 import { cachedKey, loadKey, openCopy, type AnswerDoc } from '../../lib/tasks';
 import type { AnswerKey } from '../../lib/questions';
@@ -23,7 +23,8 @@ import { arrivals, checkPlan, clockText, DEFAULT_MINUTES, firstName, groupOf, gr
 import { setSignal, type Signal } from '../../lib/session';
 import { Avatar } from '../avatars';
 import { TaskRenderer } from '../TaskRenderer';
-import { useCallKeys, Voices } from '../CallScreen';
+import { PersonSwitch, useCallKeys, Voices } from '../CallScreen';
+import { UiIcon } from '../UiIcon';
 import { joinClassVideo } from '../VideoCall';
 import { ClassVideo, useVideoFolded, useVideoHost, VideoSlot, whoNow } from './ClassVideo';
 import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RTile, Sheet, workOf, type Choice } from './parts';
@@ -100,7 +101,8 @@ export function LessonCall(p: Props) {
     return () => window.clearInterval(t);
   }, []);
 
-  // ---- who is here
+  // ---- who is here. One number everywhere: the learners in the lesson, as in the bar and on learners' screens.
+  const hereNow = `${presence.filter((x) => x.itemId === itemId && isOnline(x)).length} here`;
   const rooms = useRooms(c.id, true);
   const ready = useReady(c.id, true);
   const running = !!live?.groupsOn && Object.values(rooms).some((r) => r.itemId === itemId);
@@ -203,10 +205,15 @@ export function LessonCall(p: Props) {
       setBusy('');
     }
   };
+  // The teacher's microphone is off while groups work, and comes back as it was before them.
+  const micNow = useRef(s.mic), micBefore = useRef(false);
+  micNow.current = s.mic;
   const start = () =>
     guard('Opening the rooms…', async () => {
+      const was = micNow.current;
       await startGroups(lesson, plan, (n) => setBusy(n === 1 ? 'Opening the room…' : `Opening ${n} rooms…`));
       setLeft([]);
+      micBefore.current = was;
       setMic(false);
       setStage('board');
       setTab('groups');
@@ -215,6 +222,8 @@ export function LessonCall(p: Props) {
   const waiting = running ? arrivals(groups, people, sheets).filter((a) => !left.includes('late:' + a.id)) : [];
   const alone = running ? leftAlone(groups, people, sheets).filter((a) => !left.includes('alone:' + a.id)) : [];
   const handIds = Object.values(signals).filter((x) => x.hand).map((x) => x.learnerId);
+  const stuckIds = Object.values(signals).filter((x) => x.stuck).map((x) => x.learnerId);
+  const sign = (id: string) => (handIds.includes(id) ? <span className="rm-sign"><Ic n="hand" s={14} />Hand up</span> : stuckIds.includes(id) ? <span className="rm-sign"><UiIcon name="stuck" size={14} />Stuck</span> : null);
 
   // ---- going to a group: one room at a time, on the same call
   const at = here ? open?.group ?? null : null;
@@ -234,10 +243,15 @@ export function LessonCall(p: Props) {
     void tellGroup(c.id, rooms, null, null).catch(() => {});
     await joinClassVideo(c, true, undefined, { micOff: true });
   };
+  const micBack = async () => {
+    const on = micBefore.current;
+    if (at) await joinClassVideo(c, true, undefined, { micOff: !on });
+    else if (on) setMic(true);
+  };
   const bringBack = () =>
     guard('Bringing everyone back…', async () => {
       await endGroups(c.id, rooms);
-      if (at) await joinClassVideo(c, true, undefined, { micOff: true });
+      await micBack();
       setStage('task');
       setTab('task');
     }, 'We couldn’t bring everyone back just now. Check your connection and press it again.');
@@ -262,9 +276,10 @@ export function LessonCall(p: Props) {
       if (stage === 'task') (setStage('board'), setTab('groups'));
       if (at) setStage('listen');
     }
+    const ended = seen.current && !running;
     seen.current = running;
     if (!running && (stage === 'board' || stage === 'listen')) setStage('task');
-    if (!running && at) void joinClassVideo(c, true, undefined, { micOff: true });
+    if ((ended || (!running && at)) && here && isLive(live)) void micBack();
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!live?.compare && stage === 'compare') setStage('task');
@@ -290,7 +305,7 @@ export function LessonCall(p: Props) {
     if (!running) void setLive(c.id, { show: 'teacher' }).catch(() => {});
     setStage('video');
   };
-  const micsOff = (live?.mics ?? (roster.length > 3 ? 'off' : 'on')) === 'off';
+  const micsOff = micsStartOff(live, roster.length);
   const mics = (v: 'off' | 'on', cmd: 'mute' | 'askMic') => {
     void setLive(c.id, { mics: v }).catch(() => {});
     host(cmd);
@@ -360,23 +375,22 @@ export function LessonCall(p: Props) {
   );
   const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: c.video!.url, title: c.name } : open} now={now} />;
 
-  // Everyone, when the faces above don't show them all; otherwise only those with something to know.
-  const all = stage === 'video' || s.tiles.length > 11 || running;
+  // Everyone in the call: a hand, somebody stuck or a problem first.
   const about = (id: string) => {
     const x = people[id];
-    return x?.voice === 'blocked' ? 'Microphone blocked' : x?.voice === 'listening' ? 'Listening only' : x?.weak ? 'Weak connection' : '';
+    // “Blocked” comes from the learner's own screen while the steps are open there (LearnerCall).
+    return x?.voice === 'blocked' ? `Microphone blocked. ${name(id)} can see how to fix this.` : x?.voice === 'listening' ? 'Listening only' : x?.weak ? 'Weak connection' : '';
   };
+  const turn = (id: string) => (handIds.includes(id) ? 0 : stuckIds.includes(id) ? 1 : about(id) ? 2 : 3);
+  const inCall = [...hereList].sort((a, b) => turn(a.id) - turn(b.id));
   const peoplePane = (
     <>
-      {learnersWatch && stage !== 'video' && (
-        <div className="rm-row"><Ic n="eye" s={16} /><span className="g">Learners see you large</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>
-      )}
       {handsPart}
       {missingPart}
-      {(all ? hereList : hereList.filter((l) => about(l.id))).length > 0 && (
+      {inCall.length > 0 && (
         <section>
-          <span className="rm-k">{all ? `Here · ${hereList.length}` : 'Microphones and connections'}</span>
-          {(all ? hereList : hereList.filter((l) => about(l.id))).map((l) => {
+          <span className="rm-k">In the call</span>
+          {inCall.map((l) => {
             const t = s.tiles.find((x) => x.key === l.id);
             const mic = t ? t.audio : !!ready[l.id]?.mic;
             const g = groupOf(groups, l.id);
@@ -384,8 +398,9 @@ export function LessonCall(p: Props) {
             return (
               <div className="rm-row" key={l.id}>
                 {face(l.id, 28)}
-                <span className="g"><b>{name(l.id)}</b>{why && <small>{why}</small>}</span>
-                <span className={mic ? 'rm-on' : 'rm-faint'} role="img" aria-label={mic ? 'Microphone on' : 'Microphone off'}><Ic n={mic ? 'mic' : 'micOff'} s={16} /></span>
+                <span className="g"><b>{name(l.id)}{sign(l.id)}</b>{why && <small className={['blocked', 'listening'].includes(people[l.id]?.voice) ? 'w' : ''}>{why}</small>}</span>
+                <PersonSwitch what="mic" on={mic} name={name(l.id)} id={t?.id} />
+                {t && <PersonSwitch what="cam" on={t.video} name={name(l.id)} id={t.id} />}
               </div>
             );
           })}
@@ -393,12 +408,15 @@ export function LessonCall(p: Props) {
       )}
     </>
   );
+  // Off for the class, but somebody has turned theirs on: whose.
+  const talking = s.tiles.filter((t) => !t.local && t.audio && people[t.key ?? '']).map((t) => firstName(t.name));
+  const onNow = talking.length > 3 ? `${talking.length} learners’ microphones are on.` : talking.length ? `${nameList(talking.map((x) => `${x}’s`))} ${talking.length > 1 ? 'microphones are' : 'microphone is'} on.` : '';
   const micsRow = (
     <div className="rm-row rm-muted rm-foot">
       <Ic n={micsOff ? 'micOff' : 'mic'} s={16} />
-      <span className="g">{micsOff ? 'Microphones are off while you explain' : 'Learners’ microphones start on'}</span>
+      <span className="g">{!micsOff ? 'Learners join with microphones on' : onNow ? `${onNow} The others are off while you explain.` : 'Microphones are off while you explain'}</span>
       <Menu size="sm" up name="Change learners’ microphones" label="Change" chevron={false} className="end" items={[
-        { k: 'off', label: 'Turn everyone’s off', go: () => mics('off', 'mute') },
+        { k: 'off', label: 'Turn off everyone’s', go: () => mics('off', 'mute') },
         { k: 'on', label: 'Ask everyone to turn theirs on', go: () => mics('on', 'askMic') },
       ]} />
     </div>
@@ -446,10 +464,10 @@ export function LessonCall(p: Props) {
     if (x.kind === 'alone')
       return (
         <div className="rm-note" key={checkKey(x)}>
-          <span><Ic n="warn" s={18} /><span><b>{name(x.id)} has nobody to talk to.</b>{x.move && ' '}{x.move && (x.why?.kind === 'voice' ? `${name(x.why.id)} can’t speak yet, so Group ${n(x.move.to)} needs a second voice too.` : `Group ${n(x.move.to)} can be a group of three.`)}</span></span>
+          <span><Ic n="warn" s={18} /><span><b>{name(x.id)} has no partner.</b>{x.move && ' '}{x.move && (x.why?.kind === 'voice' ? `${name(x.why.id)} can’t speak yet, so Group ${n(x.move.to)} needs someone else who can.` : `Group ${n(x.move.to)} can be a group of three.`)}</span></span>
           <span className="rm-acts">
             {x.move && <Btn primary size="sm" onClick={() => edit(moveTo(plan.groups, x.id, x.move!.to, x.move!.sheet, sheets))}>Move {name(x.id)} to Group {n(x.move.to)}{x.move.sheet !== null && `, sheet ${letterOf(x.move.sheet)}`}</Btn>}
-            <Btn size="sm" onClick={skip}>{x.waitFor.length ? `Wait for ${nameList(x.waitFor.map(name))}` : 'Leave it'}</Btn>
+            <Btn size="sm" onClick={skip}>{x.waitFor.length ? `Wait for ${nameList(x.waitFor.map(name))}` : 'Keep the group as it is'}</Btn>
           </span>
         </div>
       );
@@ -471,6 +489,14 @@ export function LessonCall(p: Props) {
     );
   };
   const can = startable(plan.groups, people).length > 0;
+  // Under the groups while something needs a look first, so the groups keep their room; else over the button.
+  const timeRow = (
+    <div className="rm-row">
+      <Ic n="clock" s={16} />
+      <span className="g">{minutesText(plan.minutes)}</span>
+      <Menu size="sm" up name="Change the time" label="Change" chevron={false} className="end" items={[3, 5, 8, 10, 15, 20, 0].map((m) => ({ k: String(m), label: minutesText(m), on: plan.minutes === m, go: () => setPlan({ ...plan, minutes: m }) }))} />
+    </div>
+  );
   const planPane = (
     <>
       <div className="rm-row">
@@ -492,16 +518,14 @@ export function LessonCall(p: Props) {
           </div>
         )}
       </div>
-      {checks.slice(0, 2).map(checkNote)}
+      {checks.length > 0 && timeRow}
     </>
   );
   const planFoot = (
     <div className="rm-foot rm-start">
-      <div className="rm-row">
-        <Ic n="clock" s={16} />
-        <span className="g">{minutesText(plan.minutes)}</span>
-        <Menu size="sm" up name="Change the time" label="Change" chevron={false} className="end" items={[3, 5, 8, 10, 15, 20, 0].map((m) => ({ k: String(m), label: minutesText(m), on: plan.minutes === m, go: () => setPlan({ ...plan, minutes: m }) }))} />
-      </div>
+      {!checks.length && timeRow}
+      {checks.length > 0 && checkNote(checks[0])}
+      {checks.length > 1 && <span className="rm-soft c">And {checks.length - 1} more {checks.length > 2 ? 'groups' : 'group'} to look at</span>}
       <Btn primary size="big" disabled={!!busy || !can} onClick={() => void start()}>{busy || 'Start groups'}</Btn>
       <span className="rm-soft c" role="status">{can ? 'Nobody moves until you press this.' : 'Learners need to join the call first.'}</span>
     </div>
@@ -512,13 +536,13 @@ export function LessonCall(p: Props) {
     const w = g.seats.map((x) => work(x.id, x.sheet));
     const best = [...g.seats].sort((a, b) => work(b.id, b.sheet).answered - work(a.id, a.sheet).answered)[0];
     const done = groupState(w);
-    const need = needsTeacher(g, people, handIds);
+    const need = needsTeacher(g, people, [...handIds, ...stuckIds]);
     const right = w.find((x) => x.right !== null)?.right ?? null;
     const typing = g.seats.find((x) => now - (work(x.id, x.sheet).at ?? 0) < 6000);
     return { g, best, done, need, right, typing, any: w.some((x) => x.answered > 0) };
   });
   const pill = (x: (typeof states)[number]) =>
-    x.need === 'hand' || x.need === 'quiet' ? <span className="rm-pill need"><Ic n={x.need === 'hand' ? 'hand' : 'warn'} s={14} />Needs you</span> : x.need === 'alone' ? <span className="rm-pill bad">One learner left</span> : x.done === 'submitted' ? <span className="rm-pill fin">Finished</span> : x.done === 'working' ? <span className="rm-pill">Working</span> : <span className="rm-pill">Waiting</span>;
+    x.need === 'hand' || x.need === 'quiet' ? <span className="rm-pill need">{x.need === 'hand' && !x.g.seats.some((y) => handIds.includes(y.id)) ? <UiIcon name="stuck" size={14} /> : <Ic n={x.need === 'hand' ? 'hand' : 'warn'} s={14} />}Needs you</span> : x.need === 'alone' ? <span className="rm-pill bad">{x.g.seats.length > 1 ? 'One learner left' : 'Only one learner'}</span> : x.done === 'submitted' ? <span className="rm-pill fin">Finished</span> : x.done === 'working' ? <span className="rm-pill">Working</span> : <span className="rm-pill">No answer yet</span>;
   const elsewhere = (id: string, sheet: number | null, key: string): Choice[] => groups.filter((g) => groupOf(groups, id)?.id !== g.id).map((g) => ({ k: key + g.id, label: `Group ${numberOf(groups, g.id)}`, go: () => void put(id, g.id, sheet !== null && sheets > 1 ? neededSheet(g.seats.filter((x) => people[x.id]?.here), sheets) : sheet) }));
   const late = [
     ...waiting.map((a) => {
@@ -539,10 +563,10 @@ export function LessonCall(p: Props) {
     ...alone.map((a) => (
       <div className="rm-note blue row" role="status" key={'alone:' + a.id}>
         {face(a.id, 28)}
-        <span className="g"><b>{name(a.id)} is on their own.</b> {nameList(a.lost.map(name))} lost the connection.</span>
+        <span className="g"><b>{name(a.id)} is on their own.</b>{a.lost.length > 0 && ` ${nameList(a.lost.map(name))} lost the connection.`}</span>
         <span className="rm-acts">
           <Btn primary size="sm" disabled={!!busy} onClick={() => void put(a.id, a.to, a.sheet)}>Move {name(a.id)} to Group {numberOf(groups, a.to)}{a.sheet !== null && `, sheet ${letterOf(a.sheet)}`}</Btn>
-          <Btn size="sm" onClick={() => setLeft((l) => [...l, 'alone:' + a.id])}>Wait for {nameList(a.lost.map(name))}</Btn>
+          <Btn size="sm" onClick={() => setLeft((l) => [...l, 'alone:' + a.id])}>{a.lost.length ? `Wait for ${nameList(a.lost.map(name))}` : 'Keep the group as it is'}</Btn>
         </span>
       </div>
     )),
@@ -563,7 +587,7 @@ export function LessonCall(p: Props) {
               return (
                 <span key={y.id}>
                   {face(y.id, 22)}{name(y.id)}<Sheet n={y.sheet} />
-                  {handIds.includes(y.id) && <span className="rm-on" role="img" aria-label="Hand up"><Ic n="hand" s={14} /></span>}
+                  {sign(y.id)}
                   {q?.lost ? <small className="bad">Lost connection</small> : q?.voice === 'blocked' ? <small className="w">Microphone blocked</small> : q?.voice === 'listening' ? <small className="w">Listening only</small> : q?.weak ? <small>Weak connection</small> : null}
                 </span>
               );
@@ -666,7 +690,7 @@ export function LessonCall(p: Props) {
       <div className="rm-card rm-taskbar">
         <span className="rm-ico"><Ic n="doc" s={20} /></span>
         <span className="g"><b className="rm-h">{task.title || 'This task'}</b><span className="rm-soft">{place > 0 && `Task ${place} of ${mainTasks.length}`}{family.length > 1 && !running && ` · ${nameList(family.map((_, i) => letterOf(i)))} sheets`}{!running && ` · ${learnersWatch ? 'learners are still looking at you' : 'learners can see the task'}`}</span></span>
-        <Btn size="bar" onClick={() => setStage('task')}>Open for me</Btn>
+        <Btn size="bar" onClick={() => setStage('task')}>Open the task just for me</Btn>
         {!running && <Btn size="bar" primary onClick={showTask}>Show the task to the class</Btn>}
       </div>
     </div>
@@ -719,8 +743,8 @@ export function LessonCall(p: Props) {
   const showVideo = !!p.only || stage !== 'video';
   const seats = visited && s.status === 'joined' ? visited.seats : null;
   const classVideo = (
-    <ClassVideo folded={folded} onFold={setFolded} now={visited ? `Group ${numberOf(groups, visited.id)} · ${whoNow(s, firstName)}` : whoNow(s, firstName)}
-      line={visited ? (s.status === 'joined' ? `Group ${numberOf(groups, visited.id)}` : '') : running ? 'The main room' : `${s.tiles.length} here`}
+    <ClassVideo folded={folded} onFold={setFolded} now={visited ? `Group ${numberOf(groups, visited.id)} · ${whoNow(s, firstName, hereNow)}` : whoNow(s, firstName, hereNow)}
+      line={visited ? (s.status === 'joined' ? `Group ${numberOf(groups, visited.id)}` : '') : running ? 'The main room' : hereNow}
       controls={p.only ? controls(true) : undefined} tools={<CallControls s={s} call={open} small plain onLeave={leave} />}>
       {visited && !seats ? <span className="rm-soft" role="status">Going to Group {numberOf(groups, visited.id)}…</span> : (
         <div className={'rm-grid' + (seats && seats.length < 3 ? ' few' : '')}>
@@ -729,21 +753,22 @@ export function LessonCall(p: Props) {
             return t ? <RTile key={x.id} t={t} s={s} name={name(x.id)} hand={handIds.includes(x.id)} sheet={x.sheet} /> : <span key={x.id} className="rm-tile"><span className="rm-off">{face(x.id, 36)}</span><span className="rm-name">{name(x.id)}</span><Sheet n={x.sheet} /><span className="rm-over"><Ic n="plug" s={13} />Not in the room</span></span>;
           })}
           {!seats && s.tiles.slice(0, 11).map((t) => <RTile key={t.id} t={t} s={s} name={tileName(t)} hand={handOf(t)} />)}
-          {!seats && !running && !p.strip && !p.only && <button type="button" className="rm-tile rm-switch" onClick={videoFirst}><Ic n="grid" s={18} />Video first</button>}
         </div>
       )}
       {!seats && s.tiles.length > 11 && <span className="rm-soft cv-more">And {s.tiles.length - 11} more, listed in People</span>}
+      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
     </ClassVideo>
   );
 
   const pane = (
     <div className="rm-pane">
       {!p.strip && <RecordingNotice call={open} />}
-      <PaneTabs tabs={p.tools ? ['people', 'groups', 'task', 'tools'] : ['people', 'groups', 'task']} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={hands.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
+      <PaneTabs tabs={p.tools ? ['people', 'groups', 'task', 'tools'] : ['people', 'groups', 'task']} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={handIds.length + stuckIds.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
       {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>Your connection has gone.</b> We’re trying to get it back. The lesson and answers are safe.</span></span></div>}
       {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span>{s.error || 'The call stopped.'}</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Join again</Btn></span></div>}
       {s.status === 'joined' && (note || s.error) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{s.error && !note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
       {showVideo && <VideoSlot host={videoHost} />}
+      {learnersWatch && stage !== 'video' && <div className="rm-row rm-see"><Ic n="eye" s={16} /><span className="g">Learners see you in a large window</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>}
       <div className="rm-body" role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'groups' ? 'Groups' : tab === 'tools' ? 'Tools' : p.taskName ?? 'Task'}>
         {s.status === 'joining' && !open.group && <span className="rm-soft" role="status">Joining the call…</span>}
         {tab === 'tools' ? p.tools : hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
@@ -761,7 +786,7 @@ export function LessonCall(p: Props) {
       <Voices tiles={s.tiles} />
       {showVideo && createPortal(classVideo, videoHost)}
       {p.pane && createPortal(p.only ? <div className="rm-pane">{!p.own && <RecordingNotice call={open} />}<VideoSlot host={videoHost} /></div> : pane, p.pane)}
-      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : visited ? 'You’re with this group' : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : `${hereList.length} here`} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? s.tiles[0]} s={s} label={tileName} controls={(extra) => controls(true, extra)} open={p.classOpen} onOpen={p.onClass}>{pane}</PhoneStrip>, p.strip)}
+      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : stuckIds.length ? `${nameList(stuckIds.map(name))} ${stuckIds.length === 1 ? 'is' : 'are'} stuck` : visited ? (mode === 'listen' ? 'Listening' : 'You’re with this group') : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : hereNow} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? s.tiles[0]} s={s} label={tileName} controls={(extra) => controls(true, extra)} open={p.classOpen} onOpen={p.onClass}>{pane}</PhoneStrip>, p.strip)}
       {p.center && stageNode && createPortal(stageNode, p.center)}
     </>
   );
@@ -781,17 +806,25 @@ function lastGroups(sets: GroupSet[], given: Record<string, number> | undefined,
 // Your microphone is on only while this is held, with the mouse, a finger or the space bar.
 function Hold() {
   const [on, setOn] = useState(false);
-  const live = useRef(false);
+  const [quick, setQuick] = useState(0); // let go at once: they were not heard
+  const live = useRef(false), from = useRef(0);
+  useEffect(() => {
+    if (!quick) return;
+    const t = window.setTimeout(() => setQuick(0), 2500);
+    return () => window.clearTimeout(t);
+  }, [quick]);
   const set = (v: boolean) => {
     if (live.current === v) return;
     live.current = v;
+    if (v) from.current = Date.now();
+    setQuick(!v && Date.now() - from.current < 500 ? Date.now() : 0);
     setOn(v);
     setMic(v);
   };
   useEffect(() => () => void (live.current && setMic(false)), []);
   return (
     <Btn primary size="big" icon="talk" className={'rm-hold' + (on ? ' on' : '')} aria-pressed={on} onPointerDown={(e) => (e.currentTarget.setPointerCapture?.(e.pointerId), set(true))} onPointerUp={() => set(false)} onPointerCancel={() => set(false)} onBlur={() => set(false)} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), set(true))} onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && set(false)}>
-      {on ? 'They can hear you' : 'Hold to talk'}
+      <span role="status">{on ? 'They can hear you' : quick ? 'Keep pressing while you talk' : 'Hold to talk'}</span>
     </Btn>
   );
 }
