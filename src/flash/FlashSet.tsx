@@ -1,5 +1,5 @@
 import { useWeekOn } from '../ai/week';
-import { Opening } from '../components/Opening';
+import { Opening, useDrawn } from '../components/Opening';
 import { notice } from '../schwa/store';
 import { useSchwaCards } from '../schwa/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -337,6 +337,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
   useShortcutPlace(['flashset']);
+  useDrawn(!!cards);
   if (!cards) return <Opening kind="flash" />;
   const title = d.title || 'Flashcards';
   const opts = studyOptions();

@@ -64,7 +64,7 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
-import { Opening } from '../components/Opening';
+import { Opening, useDrawn } from '../components/Opening';
 import { Fragment, lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -2738,6 +2738,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               popoutBlocked={popoutBlocked}
             />
           ) : null;
+  // Its task is on the screen, or there is none to wait for.
+  useDrawn(!!item && !!(planShown || boardView || (task && draft && editorKey.startsWith(task.id + ':'))));
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
   const editing = mode === 'edit' && !boardView && !nb.open;
