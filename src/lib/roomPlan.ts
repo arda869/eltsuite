@@ -152,12 +152,12 @@ export function arrivals(groups: PlanGroup[], people: People, sheets: number): A
       return best ? [{ id, to: best.group.id, sheet: best.sheet, why: best.why }] : [];
     });
 }
-// Someone left on their own because their partner's connection went.
+// Someone with nobody to work with: their partner's connection went, or they were given nobody.
 export function leftAlone(groups: PlanGroup[], people: People, sheets: number): (Move & { lost: string[] })[] {
   return groups.flatMap((g) => {
     const now = here(g, people);
     const lost = g.seats.filter((s) => !now.includes(s)).map((s) => s.id);
-    if (now.length !== 1 || !lost.length) return [];
+    if (now.length !== 1) return [];
     const best = bestGroup(groups.filter((x) => here(x, people).length > 1), people, sheets, g.id);
     return best ? [{ id: now[0].id, to: best.group.id, sheet: best.sheet, lost }] : [];
   });
@@ -171,11 +171,11 @@ export function groupState(work: Work[]): GroupState {
   if (withQuestions.some((w) => w.answered >= w.of)) return 'submitted';
   return withQuestions.some((w) => w.answered > 0) ? 'working' : 'waiting';
 }
-// A group needs the teacher for a plain reason: a hand up, one voice left, or nobody who can speak.
+// A group needs the teacher for a plain reason: a hand up or somebody stuck, one voice, or nobody who can speak.
 export function needsTeacher(g: PlanGroup, people: People, hands: string[]): 'hand' | 'alone' | 'quiet' | null {
   if (g.seats.some((s) => hands.includes(s.id))) return 'hand';
   const now = here(g, people);
-  if (g.seats.length > 1 && now.length < 2) return 'alone';
+  if (now.length < 2) return 'alone';
   if (now.filter((s) => canSpeak(people[s.id])).length < 2 && now.length > 1) return 'quiet';
   return null;
 }
