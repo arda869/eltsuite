@@ -99,10 +99,10 @@ async function tasks(s, BASE) {
   const list = () => d.evaluate(([c, i]) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(`^classes/${c}/items/${i}/tasks/[^/]+$`).test(k)).map(([k, t]) => ({ id: k.split('/').at(-1), ...t })).filter((t) => !t.deletedAt).sort((a, b) => a.order - b.order), [classId, itemId]);
   const act = async (name) => { await more.tap(); await d.getByRole('menuitem', { name, exact: true }).tap(); };
   await d.goto(`${BASE}/class/${classId}/lesson/${itemId}`); await more.waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' });
-  const was = await list(), first = was[0].id, name = await title(); assert.ok(was.length > 1);
-  await act('Hide from learners'); await until(d, 'the task isn’t hidden', async () => (await list())[0].hidden); await d.locator('.task-more').getByText('Hidden').waitFor(); await inReach(d, '.frame-head', 'the task’s ••• at 360 px'); await pic(d, 'task-hidden');
-  await act('Show to learners'); await until(d, 'the task stays hidden', async () => !(await list())[0].hidden); await act('Lock'); await until(d, 'the task isn’t locked', async () => (await list())[0].locked); await act('Unlock');
-  await act('Move down'); await until(d, 'the task didn’t move', async () => (await list())[1].id === first); await d.getByText(/^Moved “.*” down$/).waitFor(); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await list())[0].id === first);
+  const first = await d.locator('[data-open-task-id]').first().getAttribute('data-open-task-id'), name = await title(), one = async () => (await list()).find((t) => t.id === first), place = async () => (await list()).findIndex((t) => t.id === first), was = await place();
+  await act('Hide from learners'); await until(d, 'the task isn’t hidden', async () => (await one()).hidden); await d.locator('.task-more').getByText('Hidden').waitFor(); await inReach(d, '.task-more', 'the task’s ••• at 360 px'); await pic(d, 'task-hidden');
+  await act('Show to learners'); await until(d, 'the task stays hidden', async () => !(await one()).hidden); await act('Lock'); await until(d, 'the task isn’t locked', async () => (await one()).locked); await act('Unlock');
+  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^Moved “.*” down$/).waitFor(); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
   await act('Delete'); await until(d, 'the task is still open', async () => (await title()) !== name); await d.getByRole('button', { name: 'Undo' }).tap(); await until(d, 'Undo doesn’t bring the task back', async () => (await list()).some((t) => t.id === first) && (await title()) === name);
   await d.context().close();
 }
@@ -120,15 +120,18 @@ async function messages(s, BASE) {
 async function larger(s, BASE) {
   const { demo: { classId, itemId } } = s, id = await s.p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'chart', 'Sales chart'));
   const d = await phone(s, 360, 740); await d.goto(`${BASE}/doc/${id}`); const open = d.getByRole('button', { name: /^View larger/ }).first(); await open.waitFor({ timeout: 60000 });
-  await inReach(d, '.suite-topbar', 'the chart’s bar at 360 px'); await wide(d, 'the chart'); await open.tap();
+  await inReach(d, '.dp-bar', 'the chart’s bar at 360 px'); await wide(d, 'the chart'); await open.tap();
   const view = d.locator('.picture-viewer'), size = () => view.locator('.picture-viewer-art').evaluate((e) => e.offsetWidth); await view.waitFor(); const was = await size(); assert.ok(was > 360, `the chart opens no larger than the page: ${was}`);
   await view.getByRole('button', { name: 'Zoom in' }).tap(); await until(d, 'Zoom in does nothing', async () => (await size()) > was); await view.getByRole('button', { name: 'Fit' }).tap(); await until(d, 'Fit does nothing', async () => (await size()) <= 360); await pic(d, 'chart-larger');
   await d.goBack(); await view.waitFor({ state: 'detached' }); assert.ok(d.url().endsWith(id), 'Back left the chart'); await d.locator('.cw-more').first().tap(); await d.getByRole('menuitem', { name: 'Download' }).waitFor(); await shutMenu(d);
   // The lesson is on: the teacher started it on a computer.
   const task = await d.evaluate(async ([c, i]) => { const [k] = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(`^classes/${c}/items/${i}/tasks/[^/]+$`).test(k)).sort((a, b) => a[1].order - b[1].order)[0]; const taskId = k.split('/').at(-1);
     await (await import('/src/lib/live.ts')).setLive(c, { teaching: true, itemId: i, taskId, teacherUid: 'teacher1', teacherName: 'Arda' }); return k; }, [classId, itemId]);
-  const hidden = () => d.evaluate((k) => !!JSON.parse(localStorage.mockfs)[k].hidden, task), more = async (row) => { await d.getByRole('button', { name: 'Tools', exact: true }).tap(); await d.locator('.pho-sheet').getByRole('button', { name: /^More/ }).tap(); await d.locator('.pho-sheet').getByRole('button', { name: row }).tap(); };
-  await d.goto(`${BASE}/class/${classId}/lesson/${itemId}?teach=1`); await d.getByRole('button', { name: 'Tools', exact: true }).waitFor({ timeout: 60000 });
+  let on = '';
+  const hidden = () => d.evaluate((k) => !!JSON.parse(localStorage.mockfs)[k].hidden, task.replace(/[^/]+$/, on)), more = async (row) => { await d.getByRole('button', { name: 'Tools', exact: true }).tap(); await d.locator('.pho-sheet').getByRole('button', { name: /^More/ }).tap(); await d.locator('.pho-sheet').getByRole('button', { name: row }).tap(); };
+  await d.goto(`${BASE}/class/${classId}/lesson/${itemId}?teach=1`); const back = d.getByRole('button', { name: 'Back to teaching live' }), tools = d.getByRole('button', { name: 'Tools', exact: true });
+  await back.or(tools).first().waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' }); if (await back.count()) await back.tap(); await tools.waitFor();
+  on = await d.locator('[data-open-task-id]').first().getAttribute('data-open-task-id');
   await more(/^Hide from learners/); await until(d, 'the task isn’t hidden during the lesson', hidden); await more(/^Show to learners/); await until(d, 'the task stays hidden', async () => !(await hidden()));
   await d.context().close();
 }
