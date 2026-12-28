@@ -132,3 +132,14 @@ test('Balloon pop and Fruit catch give up to four words, the right one always, n
     }
   }
 });
+test('Balloon pop and Fruit catch: on every screen a word can be pressed at the same moments, and stands at the same place of its own part', () => {
+  const usual = FIELDS.find((f) => f.name === 'laptop'), way = (p, f, game, i) => { const { foot, clue } = m.wayOf(f), top = game === 'fruit' ? m.topOf(f) - (i < 2 ? 0 : 0.8) : clue; return [p.x / f.lane, (p.y - foot) / (top - foot), p.y >= foot && p.y <= clue]; };
+  for (const [game, at, round] of [['balloon', m.balloonAt, m.RISE], ['fruit', m.fruitAt, (m.FLIGHT + 0.35) * 2]]) for (const f of FIELDS) for (let i = 0; i < 4; i++) {
+    let open = 0; for (let n = 0; n < round * 100; n++) {
+      const t = 30 + n / 100, a = at(t, i, false, usual), b = at(t, i, false, f), where = `${game}, ${f.name}, word ${i}, ${t} s`; assert.equal(!a, !b, where); if (!a) continue;
+      const [x, y, can] = way(a, usual, game, i), [X, Y, could] = way(b, f, game, i); assert.ok(Math.abs(x - X) < 1e-6 && Math.abs(y - Y) < 1e-6, `${where}: ${[x, y, X, Y]}`); if (could) open += 0.01; if (can !== could) assert.ok(Math.min(Math.abs(y), Math.abs(y - 1)) < 1e-6, where);
+    }
+    // As long as it always was: its speed on a laptop hasn't changed.
+    assert.ok(Math.abs(open - (game === 'balloon' ? 6.09 : i < 2 ? 3.79 : 3.71)) < 0.03, `${game}, ${f.name}, word ${i}: ${open} s`);
+  }
+});
