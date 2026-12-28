@@ -98,6 +98,8 @@ import { phoneStartJourneys } from './phone-start.mjs';
 import { phoneRecordJourneys } from './phone-record.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
+import { phoneBuzzJourneys } from './phone-buzz.mjs';
+import { phoneStillJourneys } from './phone-still.mjs';
 import { endingJourneys } from './endings.mjs';
 import { fullScreenJourneys } from './full-screen-live.mjs';
 import { markingCodeJourneys } from './marking-codes.mjs';
@@ -1641,7 +1643,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -4074,8 +4076,8 @@ const J = {
       await p.route('https://upload.wikimedia.org/test/500px-test-market.png', (route) => route.fulfill({ body: png, contentType: 'image/png' }));
     };
     const choose = async (p) => {
-      await p.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).click();
-      await p.getByLabel('Search Wikimedia Commons').fill('market');
+      await p.getByRole('tab', { name: 'Find a picture', exact: true }).click();
+      await p.getByLabel('Search for pictures').fill('market');
       await p.getByRole('button', { name: 'Search', exact: true }).click();
       await p.locator('.inline-image-list button').filter({ hasText: 'Market' }).click();
       await p.getByRole('dialog', { name: 'Add pictures' }).waitFor({ state: 'detached' });
@@ -9667,6 +9669,99 @@ const J = {
     refusedOnly(s, /permission-denied/);
     return s;
   },
+  'People: ask a question': async (b) => {
+    const s = await session(b); const d = await seedPeople(s.p, BASE), p = s.p;
+    const go = async (page) => {
+      await page.goto(`${BASE}/people?c=g-class`);
+      const plus = page.locator('.chat-plus'); await plus.click();
+      await page.getByRole('menuitem', { name: 'Question to answer…', exact: true }).click();
+      const win = page.getByRole('dialog', { name: 'Ask a question', exact: true }); await win.waitFor();
+      const text = win.getByRole('textbox', { name: 'Question', exact: true }); await text.waitFor();
+      return { win, text, plus, option: (l) => win.getByRole('textbox', { name: `Option ${l}`, exact: true }), kind: (n) => win.getByRole('group', { name: 'Kind of question' }).getByRole('button', { name: n, exact: true }) };
+    };
+    const size = (win) => win.evaluate((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.width)}×${Math.round(r.height)}`; });
+    // A message half written stays in the box, whatever is asked.
+    await p.goto(`${BASE}/people?c=g-class`); await p.locator('.chat-box .ProseMirror').click(); await p.keyboard.type('Half a message'); await p.waitForTimeout(400);
+    let a = await go(p);
+    // Straight on Multiple choice, ready to type; a blank above it stays a blank.
+    await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Question');
+    await p.keyboard.type('She ___ to work.');
+    for (const [l, w] of [['a', 'goes'], ['b', 'go'], ['c', 'going']]) { await a.option(l).click(); await p.keyboard.type(w); }
+    const big = await size(a.win);
+    await a.win.getByRole('button', { name: 'Send to the group', exact: true }).click();
+    await a.win.getByText('Mark the right answer.', { exact: false }).waitFor();
+    await a.win.getByRole('button', { name: 'Mark option a as correct', exact: true }).click();
+    // The right answer goes with its option.
+    await a.win.getByRole('button', { name: 'Move option a', exact: true }).click(); await p.getByRole('menuitem', { name: 'Move down', exact: true }).click();
+    await a.win.getByRole('button', { name: 'Move option b', exact: true }).waitFor();
+    if (!/goes/.test(await a.win.locator('.c-opt-edit.right').innerText())) throw Error('The right answer did not move with its option');
+    await axe(p, 'Ask a question', A11Y_FOUND);
+    // Another kind takes the question's words, and coming back finds everything.
+    for (const k of ['Gap', 'Matching', 'Put in order']) { await a.kind(k).click(); await a.win.getByText('She ___ to work.').first().waitFor(); if (await size(a.win) !== big) throw Error(`The window changed its size for ${k}: ${await size(a.win)}, not ${big}`); }
+    await a.kind('Multiple choice').click(); await a.win.locator('.c-opt-edit.right').filter({ hasText: 'goes' }).waitFor();
+    // As a learner.
+    await a.win.getByRole('button', { name: 'As a learner', exact: true }).click();
+    await a.win.locator('.opt', { hasText: 'goes' }).click(); await a.win.getByRole('button', { name: 'Check', exact: true }).click(); await a.win.getByText('Right. Well done.', { exact: true }).waitFor();
+    if (await size(a.win) !== big) throw Error('The window changed its size for As a learner');
+    await axe(p, 'Ask a question, as a learner', A11Y_FOUND);
+    // Closed, the question waits above the box, and focus is on the +.
+    await p.keyboard.press('Escape'); await a.win.waitFor({ state: 'detached' });
+    if (!await a.plus.evaluate((el) => el === document.activeElement)) throw Error('Focus did not go back to the +');
+    await p.getByText('Your question isn’t sent yet', { exact: true }).waitFor(); await axe(p, 'A question not sent yet', A11Y_FOUND);
+    await p.reload(); await p.getByRole('button', { name: 'Open the question', exact: true }).click(); await a.win.locator('.c-opt-edit.right').filter({ hasText: 'goes' }).waitFor();
+    // Two questions in one message, sent with the keys that send a message.
+    await a.win.getByRole('button', { name: 'Add another question', exact: true }).click();
+    await a.win.getByRole('button', { name: 'Question 2', exact: true }).waitFor(); await a.win.getByRole('button', { name: 'Remove question 2', exact: true }).click();
+    await a.option('c').click(); await p.keyboard.press('Control+Enter'); await a.win.waitFor({ state: 'detached' });
+    const mine = p.locator('.bub.mine', { hasText: 'to work.' }).last(); await mine.getByText('Nobody has answered yet', { exact: true }).waitFor();
+    if (!/Half a message/.test(await p.locator('.chat-box .ProseMirror').innerText())) throw Error('The message in the box was lost');
+    if (await p.getByText('Your question isn’t sent yet').count()) throw Error('A question that was sent still waits');
+    // The class answers: right, right, wrong.
+    await p.evaluate(async () => {
+      const { saveAnswer } = await import('/src/lib/chat.ts'), { questionIds, scoreTask } = await import('/src/lib/questions.ts');
+      const fs = JSON.parse(localStorage.mockfs), [path, m] = Object.entries(fs).find(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks), c = fs['chats/g-class'], qs = questionIds(m.content);
+      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner').slice(1, 4).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
+    });
+    await mine.getByText('3 of 5 answered · 2 right', { exact: true }).waitFor();
+    const counts = await mine.locator('.opt .opt-n').evaluateAll((l) => l.map((x) => x.firstChild.textContent)); if (counts.join() !== '1,2,0') throw Error(`Counts beside the options: ${counts}`);
+    await axe(p, 'How the class answered', A11Y_FOUND);
+    await mine.getByRole('button', { name: 'See each learner', exact: true }).click();
+    const each = p.getByRole('dialog', { name: 'Each learner’s answers', exact: true }); await each.waitFor();
+    if (await each.getByText('Not answered yet', { exact: true }).count() !== 2 || await each.getByText('Right', { exact: true }).count() !== 2) throw Error('Each learner’s answers are not all there');
+    await axe(p, 'Each learner’s answers', A11Y_FOUND); await p.keyboard.press('Escape');
+    // A task from a lesson, with its answers.
+    a = await go(p); await a.win.getByRole('button', { name: 'Use a question from a lesson…', exact: true }).click();
+    const pick = p.getByRole('dialog', { name: 'From another lesson', exact: true }); await pick.getByText('Complete the email', { exact: true }).click(); await axe(p, 'A question from a lesson', A11Y_FOUND);
+    await pick.getByRole('button', { name: 'Copy', exact: true }).click(); await pick.waitFor({ state: 'detached' });
+    await a.win.getByRole('button', { name: 'Send to the group', exact: true }).click(); await a.win.waitFor({ state: 'detached' });
+    if (!await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('chats/g-class/msgs/') && v.blocks).some(([, v]) => Object.values(v.key).some((x) => x.kind === 'drop' || x.kind === 'dropgap' || x.kind === 'gap')))) throw Error('The task from the lesson came without its answers');
+    // On a phone: one size, everything large enough for a finger, and Settings in place of the right side.
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await s.ctx.storageState() }), f = await ctx.newPage();
+    try {
+      await f.goto(`${BASE}/dev.html?as=teacher`); await f.waitForFunction(() => !!window.__mockDone, null, { timeout: 60000 });
+      a = await go(f); await a.option('a').waitFor();
+      const small = await a.win.evaluate((w) => [...w.querySelectorAll('.aq-kind, .aq-see, .aq-another, .c-grip, .c-add, .aq-send .btn')].filter((x) => x.getBoundingClientRect().height < 44).map((x) => x.className)); if (small.length) throw Error(`Too small for a finger: ${small}`);
+      const tall = await size(a.win);
+      await a.win.getByRole('button', { name: 'Settings', exact: true }).click(); await a.win.getByRole('checkbox', { name: 'Learners see how the class answered', exact: true }).uncheck();
+      if (await size(a.win) !== tall) throw Error('The window changed its size for Settings');
+      await axe(f, 'Ask a question, settings on a phone', A11Y_FOUND);
+      await a.win.getByRole('button', { name: 'Settings', exact: true }).click(); await a.kind('Gap').click(); await a.text.click(); await f.keyboard.type('They ___ here.');
+      await a.win.locator('.gap-node .gap-chip').click(); await f.keyboard.type('live');
+      await axe(f, 'Ask a question on a phone', A11Y_FOUND);
+      await a.win.getByRole('button', { name: 'Send to the group', exact: true }).click(); await a.win.waitFor({ state: 'detached' });
+      const sent = await f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks).map(([, v]) => [v.shareAnswers, JSON.stringify(v.key)]).pop());
+      if (sent[0] !== false || !sent[1].includes('live')) throw Error(`The question was sent as ${sent}`);
+    } finally { await ctx.close(); }
+    // A learner: the whole option, one button, the result in its place.
+    await p.goto(`${BASE}/dev.html?as=Leo`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
+    await p.goto(`${BASE}/people?c=g-class`);
+    const bub = p.locator('.bub', { hasText: 'She ___ to work.' }); await bub.getByText('Answer to see everyone’s answers.', { exact: true }).waitFor();
+    if (await bub.locator('.opt-n').count()) throw Error('A learner saw how the class answered before answering');
+    const opt = bub.locator('.opt', { hasText: 'goes' }), box = await opt.boundingBox(); if (box.height < 44) throw Error(`An option is ${box.height} px high`);
+    await p.mouse.click(box.x + box.width - 6, box.y + box.height / 2); await bub.getByRole('button', { name: 'Check', exact: true }).click();
+    await bub.getByText('Right. Well done.', { exact: true }).waitFor(); await bub.locator('.opt-n').first().waitFor(); await axe(p, 'A question answered', A11Y_FOUND);
+    return s;
+  },
   'People: a learner’s answers that couldn’t be sent': async (b) => {
     const s = await session(b); const d = await seedPeople(s.p, BASE);
     await s.p.evaluate(async (id) => {
@@ -9677,15 +9772,15 @@ const J = {
     await s.p.goto(`${BASE}/dev.html?as=Mia`);
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
     await s.p.goto(`${BASE}/people?c=${d.miaChat}`);
-    const bub = s.p.locator('.bub', { hasText: 'to work.' }).last(), go = bub.getByRole('button', { name: 'Send my answers', exact: true });
+    const bub = s.p.locator('.bub', { hasText: 'to work.' }).last(), go = bub.getByRole('button', { name: 'Check', exact: true });
     await bub.locator('input').first().click(); await s.p.keyboard.type('goes');
     await s.p.evaluate((id) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `chats/${id}/msgs/`, count: 1, code: 'unavailable' }])), d.miaChat);
     await go.click();
     const notice = s.p.getByRole('alertdialog').or(s.p.getByRole('dialog')).filter({ hasText: 'We couldn’t send your answers.' }).filter({ hasText: 'Check your connection and try again. Your answers are still here.' });
     await notice.waitFor(); if (process.env.SMOKE_SHOT) await s.p.screenshot({ path: process.env.SMOKE_SHOT }); await axe(s.p, 'Answers that couldn’t be sent', A11Y_FOUND);
     await notice.getByRole('button').last().click();
-    if (await bub.locator('input').first().inputValue() !== 'goes' || await bub.getByText('1 of 1').count()) throw Error('Answers that weren’t sent must stay in the box, with no marks yet');
-    await go.click(); await bub.getByText('1 of 1', { exact: true }).waitFor();
+    if (await bub.locator('input').first().inputValue() !== 'goes' || await bub.getByText('Right. Well done.').count()) throw Error('Answers that weren’t sent must stay in the box, with no marks yet');
+    await go.click(); await bub.getByText('Right. Well done.', { exact: true }).waitFor();
     refusedOnly(s, /unavailable/);
     return s;
   },

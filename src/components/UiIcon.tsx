@@ -130,6 +130,8 @@ const P: Record<string, ReactNode> = {
   gap: <><path d="M3.5 15.5h3M17.5 15.5h3" /><path d="M9 15.5h6" strokeWidth="2.2" /><path d="M4.5 9.5h4M15.5 9.5h4" /></>,
   dragGap: <><rect x="4" y="5" width="9" height="6" rx="2" /><path d="M8 18h11M16 14l-2-3M15.5 8.5 19 12" /></>,
   choice: <><circle cx="6" cy="7" r="2" /><circle cx="6" cy="17" r="2" /><circle cx="6" cy="17" r=".6" fill="currentColor" /><path d="M10.5 7h9M10.5 17h9" /></>,
+  matching: <><path d="M4 7h4l8 10h4" /><path d="M4 17h4l2.200-2.800M13.800 9.800 16 7h4" /></>,
+  inOrder: <><path d="M11 6h9M11 12h9M11 18h9" /><path d="M5.500 5v13.500M3 16l2.500 2.500L8 16" /></>,
   unlink: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-.6.6M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l.6-.6" /><path d="M4 4l16 16" /></>,
   share: <><path d="M12 14.5v-11M8 7l4-3.5 4 3.5" /><path d="M8 10.5H6A1.5 1.5 0 0 0 4.5 12v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-2" /></>,
   open: <><path d="M13.5 4.5h6v6M19.5 4.5 11 13" /><path d="M17.5 13.5v4.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5h4.5" /></>,

@@ -9,6 +9,7 @@ import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useLongPress } from './longPress';
+import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
@@ -78,6 +79,7 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
   e.preventDefault();
   e.stopPropagation();
   pointed = null;
+  if (e.type === 'contextmenu') buzz('tick'); // held with a finger: a computer has nothing that vibrates
   setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet() });
 }
 
@@ -145,6 +147,7 @@ export function MenuHost() {
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
       e.preventDefault();
+      buzz('tick');
       setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet() });
     };
     document.addEventListener('contextmenu', fallback);

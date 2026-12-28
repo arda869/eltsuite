@@ -19,6 +19,7 @@ import { inkColour, inkName, type Tool } from './tools';
 import type { Me, Page } from './data';
 import { isMac } from '../lib/keys';
 import { pinch } from '../lib/touch';
+import { within } from '../lib/buzz';
 
 const sizeKeys = isMac ? 'Command and Shift' : 'Ctrl and Shift';
 
@@ -248,7 +249,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
 
   // Zoom with Ctrl and the wheel, or two fingers, towards the pointer.
   const zoomAt = useCallback((z: number, cx: number, cy: number) => {
-    const el = scroller.current!, r = el.getBoundingClientRect(), old = now.current.zoom, next = Math.max(0.3, Math.min(3, z));
+    const el = scroller.current!, r = el.getBoundingClientRect(), old = now.current.zoom, next = within(old, z, 0.3, 3);
     const px = (el.scrollLeft + cx - r.left) / old, py = (el.scrollTop + cy - r.top) / old;
     now.current.zoom = next; setZoom(next);
     requestAnimationFrame(() => { el.scrollLeft = px * next - (cx - r.left); el.scrollTop = py * next - (cy - r.top); });
