@@ -15,6 +15,7 @@ import { useRoom } from '../useRoom';
 import { across, againstComputer, GRID_WAIT, gridSpoken, moverOf, sameWords, saidBy, sideOf, speakerOf, type SideId } from './game';
 import type { GridPress } from './GridTable';
 import { slipText } from './hear';
+import './grid-plan.css';
 import { badDrawing, nextPoint, SECRET } from './secret';
 import { canDraw } from '../../lib/canDraw';
 import { cellAt, cellId, GRID_TENSES, sentenceAt, shortAnswer, type GridWords } from './sentences';
