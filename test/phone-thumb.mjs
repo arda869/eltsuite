@@ -159,6 +159,16 @@ async function yourClass(s, BASE) {
   }
 }
 
+async function comeBack(s, BASE) {
+  const { demo: d } = s, f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), at = async () => (await f.locator('.suite-topbar').innerText()).match(/Task (\d+) of/)?.[1];
+  await f.goto(`${url}?teach=1`); await bar.waitFor(); await until(f, 'It starts at the first task', async () => (await at()) === '1');
+  for (const n of ['2', '3']) { await bar.getByRole('button', { name: 'Next', exact: true }).tap(); await until(f, `Task ${n}`, async () => (await at()) === n); } await f.waitForTimeout(600);
+  const on = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k].taskId, `classes/${d.classId}/live/state`), left = await on();
+  await f.goto(`${BASE}/classes`); await f.getByRole('link', { name: 'Back to the lesson' }).first().tap(); await bar.waitFor(); await f.waitForTimeout(1200); assert.equal(await at(), '3', 'Back to the lesson opens another task than the one you left');
+  assert.equal(await on(), left, 'the class was moved to another task');
+  await f.context().close();
+}
+
 async function edges(s, BASE) {
   const Q = { id: 'edge', title: 'What can be seen', content: [{ type: 'choice', attrs: { id: 'e1', display: 'radio', options: ['one', 'two'], answer: null } }, { type: 'dropgap', attrs: { id: 'e2', answer: '' } }, { type: 'gap', attrs: { id: 'e3', answers: [] } }] };
   for (const style of ['adult', 'young', 'exam']) for (const theme of ['light', 'dark']) {
@@ -201,6 +211,7 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
   'A thumb on a phone: Your class while teaching has one button for a learner': seen('yourClass', yourClass),
+  'A thumb on a phone: Back to the lesson opens the task you left': seen('comeBack', comeBack),
   'A thumb on a phone: circles and gap lines can be seen, light and dark, in every lesson style': seen('edges', edges),
   'A thumb on a phone: a recording’s buttons, the notes while teaching, and no words under 12 px': seen('listening', listening),
 };
