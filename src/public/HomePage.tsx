@@ -178,7 +178,7 @@ function Questions() {
   const open = useSignUpOpen();
   const list = [
     ['How do I get an account?', open ? <>Choose “Sign up free” and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. Ask for one, and we’ll email you when there’s a place.</>],
-    ['What does it cost?', <>You can start free, for as long as you like. The Teacher plan is £10 a month, VAT included, with unlimited classes and lessons, the full Resource Hub and AI credits every month. <Link to="/pricing">See what’s in each plan</Link>.</>],
+    ['What does it cost?', <>You can start free, for as long as you like. The Teacher plan is £5 a month, VAT included, with unlimited classes and lessons and the full Resource Hub. With AI, the price is £8 a month. Paid plans aren’t open yet. <Link to="/pricing">See what’s in each plan</Link>.</>],
     ['What do my learners need?', <>A phone, tablet or computer with a browser. You add their names, and they sign in with your class code and a PIN. There’s no app to download.</>],
     ['Can I use it only for printing?', <>Yes. Make a lesson, then print it or save it as a PDF. Your learners don’t need an account.</>],
     ['What happens to my learners’ work?', <>We keep learners’ work with your class until you delete it. We don’t sell information or show adverts. <Link to="/privacy/learners">Read how we look after learners’ work</Link>.</>],
