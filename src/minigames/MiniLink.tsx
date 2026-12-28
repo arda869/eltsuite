@@ -84,7 +84,7 @@ export function MiniLink({ place, uid, title, game, needs, sure, before }: { pla
               <button type="button" className="btn small-btn" disabled={busy} onClick={() => void clear()}>Delete the scores</button>
             </>
           )}
-          <p className="hint">Each score is deleted after 30 days. Scores never count as marks.</p>
+          <p className="hint">Each score is deleted after 30 days. These scores don’t count as marks.</p>
         </section>
       )}
     </div>
