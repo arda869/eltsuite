@@ -29,7 +29,7 @@ async function look(style) {
   const m = await c.newPage(); m.setDefaultTimeout(60000);
   await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
   for (const x of all) {
-      await m.goto(`${B}/learn/${id}?task=${x.id}`); await m.locator('.task-body :is(.ca, .one-look)').first().waitFor(); if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 30000 }); /* the frame it plays in, which a slow computer gives late; Speaking has none */
+      const there = m.locator('.task-body :is(.ca, .one-look)').first(); await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor().catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor(); }); /* a page that hung while loading is opened once more */ if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 30000 }); /* the frame it plays in, which a slow computer gives late; Speaking has none */
       if (x.id.startsWith('ca-')) await m.locator('.task-body .fb-on').first().waitFor({ timeout: 6000 }).catch(() => {}); /* fitted to its frame */ await m.waitForTimeout(700);
       seen[x.id] = await m.evaluate((style) => {
         const f = document.querySelector('.task-frame');
