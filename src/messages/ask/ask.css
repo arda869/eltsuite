@@ -32,6 +32,8 @@
 .aq-add { box-sizing: border-box; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent-text, var(--ink)); font: 600 13.5px var(--sans); cursor: pointer; }
 .aq-add:hover { background: var(--surface); }
 
+.aq-from-lesson { align-self: flex-start; }
+
 /* The settings: what learners see afterwards, then the lesson editor's own for the question. */
 .aq-pane { flex: none; box-sizing: border-box; width: 264px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--hair); }
 .aq-pane > .el-sec { padding: 16px; border-bottom: 1px solid var(--hair); }
@@ -60,6 +62,7 @@
   .aq-kind { flex: none; height: 44px; }
   .aq-q, .aq-q button, .aq-add, .aq-another.aq-another { height: 44px; min-height: 44px; }
   .aq-q .aq-q-x { width: 44px; }
+  .aq-from-lesson { min-height: 44px; }
   .aq-see { width: 44px; height: 44px; padding: 0; justify-content: center; }
   .aq-another { align-self: flex-start; border-radius: 10px; }
   .aq-pane { width: 100%; border-left: 0; }

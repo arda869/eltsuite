@@ -607,7 +607,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       </div>
       </>}
       {asking && (
-        <AskQuestion draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={me.name.split(' ')[0]} onSend={sendAsked} onClose={() => setAsking(false)}
+        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={me.name.split(' ')[0]} onSend={sendAsked} onClose={() => setAsking(false)}
           sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
           group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
       )}

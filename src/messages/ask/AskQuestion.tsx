@@ -16,6 +16,8 @@ import { newId, type Responses } from '../../lib/tasks';
 import { QuestionFoot } from './QuestionFoot';
 import { IN_SENTENCE, missingIn, plain, stemOf, trimmed, wrote, type AskDraft, type AskOne } from './ask';
 import { ANYTHING, FRONT, kindName, REST, startOf } from './kinds';
+import { ImportTasksDialog } from '../../components/ImportTasksDialog';
+import { fitsMessage, tasksAsQuestions } from './fromLesson';
 import './ask.css';
 
 type Props = {
@@ -30,6 +32,10 @@ type Props = {
   group: 'learners' | 'people' | null;
   space: string;
   people: { id: string; name: string }[];
+  /** A teacher can take a question from a lesson. */
+  teacher: boolean;
+  /** The chat’s own class, where its lessons are looked for first. */
+  fromClass: string;
   /** Sends it. It says why it couldn't, or '' when it did. */
   onSend: (content: JSONContent, share: boolean) => Promise<string>;
   onClose: () => void;
@@ -42,7 +48,7 @@ const newOne = (kind = 'radio', stem: JSONContent[] = []): AskOne => {
 
 /** “Ask a question”: one window for the questions in a message. They are written with the lesson editor's own parts,
  *  its settings are the lesson editor's settings, and “As a learner” is what learners get. */
-export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, people, onSend, onClose }: Props) {
+export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, people, teacher, fromClass, onSend, onClose }: Props) {
   const phone = usePhone();
   const [state, setState] = useState<AskDraft>(() => draft ?? { qs: [newOne()], at: 0, share: true });
   const { qs, at, share } = state, q = qs[at] ?? qs[0], now = q.kinds[q.kind];
@@ -80,6 +86,15 @@ export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, peo
   const go = (i: number) => { setSettings(false); setState((s) => ({ ...s, at: i })); typeNow(); };
   const another = () => { setSeeing(false); setSettings(false); setState((s) => ({ ...s, qs: [...s.qs, newOne(q.kind === ANYTHING ? 'radio' : q.kind)], at: s.qs.length })); typeNow(); };
   const remove = (i: number) => { setSettings(false); setState((s) => ({ ...s, qs: s.qs.filter((_, k) => k !== i), at: Math.max(0, s.at >= i ? s.at - 1 : s.at) })); typeNow(); };
+
+  // Tasks from a lesson: each is a question of the message. The first takes the place of a question with nothing written in it.
+  const [picking, setPicking] = useState(false);
+  const useTasks = async (classId: string, itemId: string, ids: string[]) => {
+    const docs = await tasksAsQuestions(classId, itemId, ids, space);
+    const more = docs.map((doc): AskOne => ({ id: newId(), kind: ANYTHING, kinds: { [ANYTHING]: { doc, blank: plain({ type: 'doc', content: [] }) } } }));
+    setState((s) => { const qs = s.qs.filter((x) => x.id !== q.id || wrote(x)); return { ...s, qs: [...qs, ...more], at: qs.length }; });
+    typeNow();
+  };
 
   // A kind the editor makes by itself is put under the question's words once the editor is there.
   const stem = useRef<JSONContent[]>([]);
@@ -172,6 +187,7 @@ export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, peo
               content={now?.doc ?? { type: 'doc', content: [{ type: 'paragraph' }] }} onChange={wroteDoc(q.id, q.kind)} onApi={got(q.kind, q.id)} />
             {addOne && <button type="button" className="aq-add" onMouseDown={(e) => e.preventDefault()} onClick={() => (q.kind === ANYTHING ? api.current?.gallery('questions') : api.current?.add(q.kind))}><UiIcon name="plus" size={16} />{addOne}</button>}
           </div>
+          {teacher && !wrote(q) && <button type="button" className="aq-from-lesson btn link small" onClick={() => setPicking(true)}>Use a question from a lesson…</button>}
           {phone && more}
         </div>
       </div>
@@ -182,6 +198,8 @@ export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, peo
           </PSection>
         )}
       </Settings>
+      {picking && <ImportTasksDialog classId={fromClass} itemId="" title="" onClose={() => setPicking(false)} onStart={() => async () => {}}
+        take={{ hint: 'Copy tasks with questions from any lesson or self-practice in your classes. Their pictures, sounds and answers come too.', empty: 'This lesson has no tasks that fit in a message.', fits: fitsMessage, use: useTasks }} />}
     </Window>
   );
 }

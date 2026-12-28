@@ -9726,6 +9726,12 @@ const J = {
     const each = p.getByRole('dialog', { name: 'Each learner’s answers', exact: true }); await each.waitFor();
     if (await each.getByText('Not answered yet', { exact: true }).count() !== 2 || await each.getByText('Right', { exact: true }).count() !== 2) throw Error('Each learner’s answers are not all there');
     await axe(p, 'Each learner’s answers', A11Y_FOUND); await p.keyboard.press('Escape');
+    // A task from a lesson, with its answers.
+    a = await go(p); await a.win.getByRole('button', { name: 'Use a question from a lesson…', exact: true }).click();
+    const pick = p.getByRole('dialog', { name: 'From another lesson', exact: true }); await pick.getByText('Complete the email', { exact: true }).click(); await axe(p, 'A question from a lesson', A11Y_FOUND);
+    await pick.getByRole('button', { name: 'Copy', exact: true }).click(); await pick.waitFor({ state: 'detached' });
+    await a.win.getByRole('button', { name: 'Send to the group', exact: true }).click(); await a.win.waitFor({ state: 'detached' });
+    if (!await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('chats/g-class/msgs/') && v.blocks).some(([, v]) => Object.values(v.key).some((x) => x.kind === 'drop' || x.kind === 'dropgap' || x.kind === 'gap')))) throw Error('The task from the lesson came without its answers');
     // On a phone: one size, everything large enough for a finger, and Settings in place of the right side.
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await s.ctx.storageState() }), f = await ctx.newPage();
     try {
