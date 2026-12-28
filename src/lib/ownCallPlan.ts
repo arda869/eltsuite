@@ -59,5 +59,9 @@ export const quality = (lossShare: number, roundTripMs: number): 'good' | 'warni
 
 /** Turned off by the teacher, and not turned on again by its owner since. */
 export const heldOff = (offAt: number | undefined, onAt: number | undefined) => !!offAt && offAt >= (onAt ?? 0);
+/** Whether the server closed this line of ours (`v`), as when a teacher turns a microphone off. `now`: what the record has for that
+ *  kind. `had`: every line of ours it has ever had. The record can come before we know the line's name, or still be the one from
+ *  before it, so a line that isn't there is closed only if it once was. */
+export const closedByServer = (v: string, now: string | undefined, had: ReadonlySet<string>) => !!v && now === undefined && had.has(v);
 /** Which of the two makes the connection: the same answer on both sides. */
 export const leads = (mine: string, theirs: string) => mine < theirs;
