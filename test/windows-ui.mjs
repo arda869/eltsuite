@@ -120,7 +120,7 @@ try {
 
   await p.getByRole('button', { name: 'Open picker', exact: true }).click();
   const picker = p.getByRole('dialog', { name: 'Add a PDF' });
-  await picker.getByRole('tablist', { name: 'Where from' }).waitFor();
+  await picker.getByRole('tablist', { name: 'Source' }).waitFor();
   await shot(p, '5.03-layout-picker');
   await p.keyboard.press('Escape');
   await picker.waitFor({ state: 'detached' });
@@ -344,7 +344,7 @@ try {
   await settings.getByLabel('Class name', { exact: true }).fill('Demo class, evenings');
   await settings.getByText('You have unsaved changes.').waitFor();
   await p.keyboard.press('Escape');
-  await settings.getByText('Close without saving? Your changes to this class go. You can’t undo this.').waitFor();
+  await settings.getByText('Close without saving? You’ll lose your changes to this class. You can’t undo this.').waitFor();
   await p.keyboard.press('Escape');
   await settings.getByRole('button', { name: 'Save changes', exact: true }).waitFor();
   assert.equal(await settings.getByLabel('Class name', { exact: true }).inputValue(), 'Demo class, evenings', 'Escape twice keeps the changes');
@@ -438,13 +438,13 @@ try {
   await gallery.locator('.gallery-card').first().waitFor();
   const galleryHeights = [Math.round((await gallery.boundingBox()).height)];
   await shot(p, '5.03-add-to-the-task');
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('match');
+  await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('match');
   await gallery.getByText(/match(es)?$/).first().waitFor();
   galleryHeights.push(Math.round((await gallery.boundingBox()).height));
   assert.equal(new Set(galleryHeights).size, 1, 'Add to the task keeps one height while you search: ' + galleryHeights.join(', '));
   // The Add window (SOW-016): Escape clears a search first, then closes.
   await p.keyboard.press('Escape');
-  assert.equal(await gallery.getByRole('searchbox', { name: 'Search what you can add' }).inputValue(), '', 'Escape clears the search first');
+  assert.equal(await gallery.getByRole('searchbox', { name: 'Search items to add' }).inputValue(), '', 'Escape clears the search first');
   await p.keyboard.press('Escape');
   await gallery.waitFor({ state: 'detached' });
   assert.equal(await p.locator('.task-editor .ProseMirror').first().evaluate((el) => el.contains(document.activeElement)), true, 'Focus goes back to the task text');
@@ -457,12 +457,12 @@ try {
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
   const importSteps = importTask.getByRole('tab'); await importSteps.first().waitFor();
-  assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Review task and key']);
+  assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Check the task and key']);
   assert.equal(await importSteps.nth(1).isDisabled(), true, 'Mark the part waits for a source');
   const importHeights = [Math.round((await importTask.boundingBox()).height)];
   await importTask.getByRole('textbox', { name: 'Or paste text' }).fill('1 Yesterday I ____ (go) to the park.\n2 She ____ (see) a film.');
   await importTask.getByRole('button', { name: 'Next: mark the part', exact: true }).click();
-  await importTask.getByText('1 credit · nothing is added until you check it').waitFor().catch(() => importTask.locator('#mi-requirement').waitFor());
+  await importTask.getByText('1 credit · you check the task before you add it').waitFor().catch(() => importTask.locator('#mi-requirement').waitFor());
   importHeights.push(Math.round((await importTask.boundingBox()).height));
   assert.equal(new Set(importHeights).size, 1, 'Import a task keeps one height: ' + importHeights.join(', '));
   await shot(p, '5.03-import-a-task');
@@ -477,8 +477,8 @@ try {
   // 12. The AI windows, from Tools: one box to ask in, the task as it is beside it, the cost on the button.
   await menuPick(p, 'Tools', 'Edit with AI…');
   const edit = p.getByRole('dialog', { name: 'Edit with AI', exact: true });
-  await edit.getByText(/Nothing changes until you use it\./).waitFor();
-  await edit.getByRole('region', { name: 'Your task now' }).locator('.ai-task-card').waitFor();
+  await edit.getByText(/Your task stays as it is until you use the new version\./).waitFor();
+  await edit.getByRole('region', { name: 'Your current task' }).locator('.ai-task-card').waitFor();
   const change = edit.getByRole('button', { name: 'Change the task', exact: true });
   assert.equal(await change.isDisabled(), true, 'Say what to change first');
   await edit.getByRole('textbox', { name: 'What would you like?' }).fill('Make the instructions shorter.');
@@ -490,7 +490,7 @@ try {
   await edit.waitFor({ state: 'detached' });
   await menuPick(p, 'Tools', 'Make a task with AI…');
   const make = p.getByRole('dialog', { name: 'Make a task with AI' });
-  await make.getByText(/Nothing changes until you add it\./).waitFor();
+  await make.getByText(/Nothing changes until you use the new version\./).waitFor();
   const ideas = make.getByRole('button', { name: 'Give me two ideas', exact: true });
   await ideas.getByTitle('Uses 1 AI credit', { exact: true }).waitFor();
   assert.equal(await ideas.isEnabled(), true, 'Ideas need no words from the teacher');

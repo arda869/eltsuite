@@ -107,9 +107,9 @@ try {
   if (await gallery.locator('.gallery-card:has([data-preview="clock"])').count()) throw Error('Set the time is still its own entry in the Add window.');
   await t.waitForTimeout(300);
   await shot(t, '4.16-clock-gallery');
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('clock');
+  await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('clock');
   await gallery.getByRole('option', { name: 'Add clock', exact: true }).waitFor();
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('set the time');
+  await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('set the time');
   await gallery.getByRole('option', { name: /^Add clock · set the time/ }).first().click();
   await gallery.waitFor({ state: 'detached' });
   // Its name is on its settings and Delete in its small bar's ⋯ menu.

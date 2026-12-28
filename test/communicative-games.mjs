@@ -142,7 +142,7 @@ test('Counters: a counter moves only after the group accepts the language', () =
   assert.deepEqual(new Set(Object.values(s.counters)), new Set(['s0']));
   const mover = current(s), voters = people.filter(p => p.id !== mover).map(p => p.id);
   assert.throws(() => act(c, s, { type: 'counterPropose', counter: `${voters[0]}:1`, to: 's1' }, as(voters[0])), /Wait for your turn/);
-  assert.throws(() => propose(c, s, 's4'), /can move to/);
+  assert.throws(() => propose(c, s, 's4'), /can’t move there/);
   s = propose(c, s, 's1');
   assert.equal(s.counters[`${mover}:1`], 's0', 'it waits for the group');
   const moveId = s.counterMove.id;

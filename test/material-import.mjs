@@ -51,7 +51,7 @@ try {
     const buffer = Buffer.from(zipSync(Object.fromEntries(Object.entries(f.entries).map(([name, value]) => [name, strToU8(value)]))));
     await dialog.getByLabel('Upload existing materials').setInputFiles({ name: f.name, mimeType: 'application/octet-stream', buffer });
     await dialog.getByRole('region', { name: 'Selected source' }).getByText(f.name).waitFor();
-    await dialog.getByText('Review extracted text and page previews').click();
+    await dialog.getByText('Check the text and page previews').click();
     assert.match(await dialog.locator('.mi-source').innerText(), new RegExp(f.expected));
     await dialog.getByRole('button', { name: 'Remove source' }).click();
   }

@@ -46,16 +46,16 @@ try {
   await teacher.getByRole('button', { name: /Long and short vowels/ }).first().click();
   const form = teacher.locator('.sy-form'); await form.waitFor();
   assert.equal(await form.getByLabel('What learners record').inputValue(), 'They live near the station, but they leave early.');
-  // What learners get back: three choices, general first.
-  const kinds = form.getByRole('radiogroup', { name: 'What learners get back' }).getByRole('radio');
+  // Feedback for learners: three choices, general first.
+  const kinds = form.getByRole('radiogroup', { name: 'Feedback for learners' }).getByRole('radio');
   assert.equal(await kinds.count(), 3); assert.equal(await kinds.nth(0).getAttribute('aria-checked'), 'true');
   await kinds.nth(1).click(); await form.getByRole('button', { name: 'Long and short vowels', exact: true }).last().click();
-  await kinds.nth(2).click(); assert.match(await kinds.nth(2).innerText(), /never counts their accent/); await shot(teacher, 'practice, a mark');
+  await kinds.nth(2).click(); assert.match(await kinds.nth(2).innerText(), /never the learner’s accent/); await shot(teacher, 'practice, a mark');
   await kinds.nth(0).click();
   // The teacher's own voice as the examples.
   for (const w of ['live', 'leave', 'The sentence']) {
     await form.getByRole('button', { name: `Record ${w} yourself` }).click(); await form.getByRole('button', { name: 'Stop recording' }).waitFor(); await teacher.waitForTimeout(4700); await form.getByRole('button', { name: 'Stop recording' }).click();
-    await form.getByRole('button', { name: `Take out the example of ${w}` }).waitFor();
+    await form.getByRole('button', { name: `Remove the example of ${w}` }).waitFor();
   }
   await teacher.getByRole('radio', { name: 'They practise' }).click(); await shot(teacher, 'practice');
   await teacher.waitForTimeout(1500);
@@ -98,13 +98,13 @@ try {
   // The teacher, with no speech service: listens, types what they heard, writes and sends.
   await go(teacher, `/pronunciation/check/${at.classId}/${at.itemId}/${at.taskId}/${at.nodeId}`);
   const page = teacher.locator('.k-check'), list = page.locator('.chq-list'), openMia = () => list.getByRole('button', { name: /Mia Chan/ }).click(), toList = page.getByRole('button', { name: 'All recordings', exact: true });
-  await page.getByRole('region', { name: 'Still to listen to' }).getByText('A recording', { exact: false }).waitFor(); await list.getByText(/Not recorded yet: Ana Silva/).waitFor(); await shot(teacher, 'the list, no suggestions', { fullPage: true });
-  await openMia(); await page.getByRole('heading', { name: 'How it sounded' }).waitFor();
+  await page.getByRole('region', { name: 'Not heard yet' }).getByText('A recording', { exact: false }).waitFor(); await list.getByText(/Not recorded yet: Ana Silva/).waitFor(); await shot(teacher, 'the list, no suggestions', { fullPage: true });
+  await openMia(); await page.getByRole('heading', { name: 'What we heard' }).waitFor();
   await page.getByText('/ðeɪ ˈlɪv ˈnɪə ðə ˈsteɪʃən/').waitFor(); assert.match(await page.locator('.sy-ipa').innerText(), /bət ðeɪ ˈliːv‿ˈɜːli/); assert.doesNotMatch(await page.locator('.sy-ipa').innerText(), /Sounded like/);
   await page.getByRole('button', { name: 'Type what you hear' }).click(); await page.getByLabel('What you hear').fill('deɪ ˈlɪv ˈnɪə ðə ˈsteɪʃən | bət ðeɪ ˈlɪv');
   await page.locator('.ipa-key', { hasText: '‿' }).click(); assert.match(await page.getByLabel('What you hear').inputValue(), /‿$/); await page.getByLabel('What you hear').press('End'); await page.getByLabel('What you hear').pressSequentially('ˈɜːli');
   await shot(teacher, 'check, typing symbols', { fullPage: true });
-  await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('You wrote this one.', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('You wrote these symbols.', { exact: false }).waitFor();
   assert.deepEqual(await page.locator('.sy-ipa .sy-diff').allInnerTexts(), ['ð', 'd', 'iː', 'ɪ']);
   await page.getByRole('textbox', { name: 'This was clear' }).click(); await teacher.keyboard.type('“Station” was easy to understand.', { delay: 15 }); assert.equal(await page.getByRole('textbox', { name: 'This was clear' }).inputValue(), '“Station” was easy to understand.', 'the cursor stays in the box');
   await page.getByRole('textbox', { name: 'Work on this' }).click(); await teacher.keyboard.type('Hold the sound in “leave” for longer.', { delay: 15 }); assert.equal(await page.getByRole('textbox', { name: 'Work on this' }).inputValue(), 'Hold the sound in “leave” for longer.', 'the cursor stays in the box');

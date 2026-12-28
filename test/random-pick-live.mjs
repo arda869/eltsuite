@@ -10,7 +10,7 @@ const BASE=process.env.BASE_URL??'http://localhost:5197',SHOTS=process.env.PICK_
 const browser=await chromium.launch({headless:true,...(process.platform==='darwin'?{channel:'chrome'}:{})});
 const ctx=await browser.newContext({viewport:{width:1440,height:900},deviceScaleFactor:SHOTS?2:1}),T=await ctx.newPage(),errors=[];
 ctx.on('page',pg=>pg.on('pageerror',e=>errors.push(e.message)));T.on('pageerror',e=>errors.push(e.message));
-const SETTINGS=['Each card once','Cards can repeat','Each learner alone','Only I draw','Any learner','How it’s played','Card back','Who plays'];
+const SETTINGS=['Each card once','Cards can repeat','Each learner alone','Only I draw','Any learner','Drawing cards','Card back','Who plays'];
 const until=async(what,f)=>{for(let i=0;i<80;i++){if(await f())return;await T.waitForTimeout(150);}assert.fail(what);};
 let L;
 try {

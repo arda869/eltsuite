@@ -302,7 +302,7 @@ const cases = {
     assert.ok(await go.isDisabled(), 'nothing to send yet');
     assert.equal(await go.locator('.ai-credit').getAttribute('title'), 'Uses 1 AI credit', 'the cost is on the button before it runs');
     assert.equal(await s.p.evaluate(() => localStorage.getItem('mockFlashcardRuns')), null, 'opening the window spends nothing');
-    await ask.getByLabel('What should the cards teach?').fill('Travel phrases for a weekend away, with examples');
+    await ask.getByLabel('Topic or language for the cards').fill('Travel phrases for a weekend away, with examples');
     await ask.getByRole('button', { name: 'How many cards', exact: true }).click();
   await s.p.getByRole('option', { name: '8', exact: true }).click();
     await accessible(s.p, 'Make cards with AI');
@@ -369,7 +369,7 @@ const cases = {
     await accessible(s.p, 'Fill with AI');
     await shot(s.p, 'ai-fill-cost-before-it-runs');
     await go.click();
-    const dlg = s.p.getByRole('dialog', { name: 'Check what AI suggests' });
+    const dlg = s.p.getByRole('dialog', { name: 'Check the suggestions' });
     await dlg.locator('.dr-row').first().waitFor();
     const sent = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockFlashcardDrafts')));
     assert.deepEqual(sent, { action: 'fill', level: 'B1', want: ['meaning', 'example', 'picture'], cards: [
@@ -400,7 +400,7 @@ const cases = {
     await shot(s.p, 'ai-fill-two-accepted');
     await phoneShot(s.p, 'ai-fill-two-accepted-phone');
     await dlg.getByRole('button', { name: 'Add to 2 cards', exact: true }).click();
-    await dlg.getByText('2 cards have what you ticked. Nothing else in the set changed.').waitFor();
+    await dlg.getByText('We updated 2 cards with what you ticked. The rest of the set is the same.').waitFor();
     const after = await cardsOf(s.p, id);
     assert.deepEqual(after[0].f, { word: 'make a decision', meaning: 'choose what to do after thinking about it', example: 'I can’t make a decision about the job.' });
     assert.deepEqual(after[0].gap, { field: 'example', text: 'make a decision', at: 8 }, 'the new example hides the expression');

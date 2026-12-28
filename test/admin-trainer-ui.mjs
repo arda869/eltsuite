@@ -19,7 +19,7 @@ try {
  await p.goto(base+'/admin');await p.getByRole('heading',{name:'Overview',exact:true}).waitFor();console.log('Admin overview loaded');
  await p.locator('.hq-findt input').fill('Arda');await p.locator('.hq-findt input').press('Enter');await p.locator('.hq-table tbody tr').first().click();
  const trainer=p.getByRole('switch',{name:/can make teacher training classes$/}),isTrainer=on=>p.waitForFunction(on=>[...document.querySelectorAll('[role=switch]')].some(e=>/can make teacher training classes$/.test(e.getAttribute('aria-label')||'')&&e.getAttribute('aria-checked')===on),String(on));
- await trainer.waitFor();await isTrainer(false);await trainer.click();await isTrainer(true);await p.getByText('Turning it off keeps the training classes they have.',{exact:true}).waitFor();console.log('Grant saved');
+ await trainer.waitFor();await isTrainer(false);await trainer.click();await isTrainer(true);await p.getByText('If you turn this setting off, the teacher keeps their training classes.',{exact:true}).waitFor();console.log('Grant saved');
  await p.reload();await trainer.waitFor();await isTrainer(true);
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='teacher@example.com';localStorage.setItem('mockauth',JSON.stringify(a));});
  await p.goto(base+'/classes');await p.getByRole('button',{name:'Make a class',exact:true}).click();
@@ -35,7 +35,7 @@ try {
  await p.getByRole('textbox',{name:'Task title',exact:true}).fill(taskTitle);
  await p.locator('.lesson-tools-row .tb-add').first().click();
  const gallery = p.getByRole('dialog',{name:'Add to task',exact:true});
- await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('Language analysis');
+ await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('Language analysis');
  await gallery.getByRole('option',{name:/^Add language analysis/}).click();
  const target = p.getByRole('textbox',{name:'Target language',exact:true});
  const sentence = 'She has visited London.';

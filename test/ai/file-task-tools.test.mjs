@@ -281,11 +281,11 @@ test('duplicate draft requests resume their own status but cannot change the ope
   assert.deepEqual(existingFileTaskReply({ ...record, status: 'completed', ...encodeGenerationResult(result) }, binding), { status: 'completed', result, requestId: 'request1' });
   assert.deepEqual(existingFileTaskReply({ ...record, status: 'failed', error: 'Safe failure', failureCode: 'timeout' }, binding), { status: 'failed', error: 'Safe failure', failureCode: 'timeout' });
   for (const change of [{ direction: 'A different brief.' }, { minutes: 30 }, { mode: 'edit', taskId: 'task2' }, { fileId: 'another-lesson' }]) {
-    assert.throws(() => existingFileTaskReply(record, { ...binding, fingerprint: fileTaskRequestFingerprint({ ...request, ...change }) }), /changed brief/);
+    assert.throws(() => existingFileTaskReply(record, { ...binding, fingerprint: fileTaskRequestFingerprint({ ...request, ...change }) }), /brief has changed/);
   }
-  assert.throws(() => existingFileTaskReply({ ...record, action: 'activities' }, binding), /changed brief/);
-  assert.throws(() => existingFileTaskReply({ ...record, fileId: 'another-lesson' }, binding), /changed brief/);
-  assert.throws(() => existingFileTaskReply({ ...record, fingerprint: undefined }, binding), /changed brief/, 'unbound legacy jobs use status instead of accepting changed data');
+  assert.throws(() => existingFileTaskReply({ ...record, action: 'activities' }, binding), /brief has changed/);
+  assert.throws(() => existingFileTaskReply({ ...record, fileId: 'another-lesson' }, binding), /brief has changed/);
+  assert.throws(() => existingFileTaskReply({ ...record, fingerprint: undefined }, binding), /brief has changed/, 'unbound legacy jobs use status instead of accepting changed data');
   const version = { ...request, mode: 'differentiate', taskId: 'task1', variantLabel: 'Supported' };
   for (const change of [{ taskId: 'task2' }, { variantLabel: 'Stretch' }]) assert.notEqual(fileTaskRequestFingerprint(version), fileTaskRequestFingerprint({ ...version, ...change }));
   assert.equal(fileTaskRequestFingerprint(request), fileTaskRequestFingerprint({ ...request, requestId: 'another-id', variantLabel: 'Stretch' }), 'irrelevant UI fields do not change a creation request');

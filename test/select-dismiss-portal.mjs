@@ -18,7 +18,7 @@ const fixture = `
         <button onClick={() => setOpen(!open)}>Message settings</button>
         {open && <span className="menu msg-set-menu" role="menu">
           <label className="field">When they stay unread for
-            <NSelect aria-label="When they stay unread for" value={after} onChange={event => setAfter(Number(event.target.value))}>
+            <NSelect aria-label="How long to wait before sending" value={after} onChange={event => setAfter(Number(event.target.value))}>
               <option value={15}>15 minutes</option>
               <option value={60}>1 hour</option>
               <option value={240}>4 hours</option>
@@ -44,7 +44,7 @@ test('a portaled Select choice remains clickable inside a dismissable phone menu
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     await page.getByRole('button', { name: 'Message settings' }).click();
     const menu = page.getByRole('menu');
-    const delay = page.getByRole('button', { name: 'When they stay unread for' });
+    const delay = page.getByRole('button', { name: 'How long to wait before sending' });
     await delay.click();
     await page.getByRole('option', { name: '15 minutes' }).click();
     assert.equal(await delay.innerText(), '15 minutes');

@@ -28,10 +28,10 @@ async function closedLesson(s, BASE) {
   await M.evaluate((path) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path, count: 99, code: 'permission-denied' }])), answers);
   await gap.fill('went'); await M.waitForTimeout(1200); await change(T, at, { locked: true });
   const notice = M.locator('.locked-lesson'); await notice.waitFor();
-  assert.equal((await notice.innerText()).trim(), 'This lesson is closed for now. Your teacher can open it again. What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.');
+  assert.equal((await notice.innerText()).trim(), 'This lesson is closed for now. Your teacher can open it again. Your last answers are saved on this device only. When it’s open again, come back on this device and we’ll save them.');
   assert.equal(await gap.count(), 0, 'a closed lesson still has a box to write in');
   // It stays through a new visit, and goes in when the lesson opens.
-  await M.reload(); await notice.waitFor(); assert.match(await notice.innerText(), /kept on this device/); assert.deepEqual(await saved(), ['wen']);
+  await M.reload(); await notice.waitFor(); assert.match(await notice.innerText(), /saved on this device/); assert.deepEqual(await saved(), ['wen']);
   if (process.env.SMOKE_SHOT) await M.screenshot({ path: process.env.SMOKE_SHOT });
   await M.evaluate(() => sessionStorage.removeItem('mockfs-faults')); await change(T, at, { locked: false });
   await gap.waitFor(); assert.equal(await gap.inputValue(), 'went'); await until(M, 'the word kept on the device was not saved', async () => (await saved())[0] === 'went');

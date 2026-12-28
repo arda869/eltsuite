@@ -93,7 +93,7 @@ export async function neverLost(s, base, axe, out) {
   const offer = await q.innerText();
   assert.match(offer, /Carry on with your unsaved recording\?/);
   assert.match(offer, /We kept what you were doing today at \d\d:\d\d: “Two of us”, 1 track, 0:12\./);
-  assert.match(offer, /Kept in this browser until it’s in My Files, or you start again\./);
+  assert.match(offer, /The recording is kept in this browser until it’s in My Files, or you start again\./);
   await axe(p, 'Recording editor: the draft question', out);
   await button(p, 'Carry on').click(); await editor(p);
   assert.equal(await clips(p), 2, 'the split came back');
@@ -191,7 +191,7 @@ export async function controlsInReach(s, base, axe, out) {
   await plays('after Escape leaves a text box');
   // A switch worked with the mouse gives Space back; reached with Tab, Space turns it.
   await p.keyboard.press('Escape'); await tab(p, 'Sound').click();
-  const tick = p.getByRole('switch', { name: 'As loud as it can be' }), on = await tick.isChecked();
+  const tick = p.getByRole('switch', { name: 'Maximum volume' }), on = await tick.isChecked();
   await tick.click(); await p.waitForTimeout(100); assert.equal(await tick.isChecked(), !on);
   await plays('after a click on a switch');
   await tick.focus(); await p.keyboard.press('Space'); assert.equal(await tick.isChecked(), on); await body(p);
@@ -260,7 +260,7 @@ export async function replacing(s, base, axe, out) {
   await p.keyboard.press('Control+s');
   const q = askBox(p); await q.waitFor();
   const text = await q.innerText();
-  assert.match(text, /Save the new version in 1 place\?/); assert.match(text, /Learners will hear it here instead of the old one:/); assert.match(text, /“Listening”/); assert.match(text, /You can’t undo this\./);
+  assert.match(text, /Save the new version in 1 place\?/); assert.match(text, /Learners will hear it instead of the old one here:/); assert.match(text, /“Listening”/); assert.match(text, /You can’t undo this\./);
   await button(q, 'Save as a new recording').waitFor();
   assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.ask')), true, 'the question has the focus');
   for (const b of await q.locator('button').all()) { assert.ok(await contrast(b) >= 4.5, `${await b.innerText()} is hard to read`); await reachable(p, b, await b.innerText()); }

@@ -24,8 +24,8 @@ await withDocument(async ({ d, editor, text, set, at, menu, shot, print, word })
   // 2. The second list goes on from the first, or starts again where the teacher says.
   await at('Match the'); await menu('Format', 'Bullets and numbering', 'Continue numbering');
   await until(async () => (await nums('li')).slice(3, 5).join() === '2.,3.' || nums('li'), 'going on');
-  await text.getByRole('checkbox', { name: 'Continue from the list before' }).click();
-  await text.getByLabel('Start at', { exact: true }).fill('7'); await d.keyboard.press('Enter');
+  await text.getByRole('checkbox', { name: 'Continue from the previous list' }).click();
+  await text.getByLabel('First number', { exact: true }).fill('7'); await d.keyboard.press('Enter');
   await until(async () => (await nums('li')).slice(3, 5).join() === '7.,8.' || nums('li'), 'start at 7');
 
   // 3. Bullets.

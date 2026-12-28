@@ -44,12 +44,12 @@ export async function lessonSure(s, base) {
   await menu(0, /^Show|^Unhide/); await row(1).locator('.task-pick').click(); await shows('Activity 1 (copy)');
   const now = await names();
   await writes({ code: 'unavailable', delay: 200 });
-  for (const [what, item, text] of [['move', /^Move down/, /We couldn’t move/], ['hide', /^Hide/, /We couldn’t hide/], ['copy', /^Duplicate/, /We couldn’t copy/]]) {
+  for (const [what, item, text] of [['move', /^Move down/, /We couldn’t move/], ['hide', /^Hide/, /We couldn’t hide/], ['copy', /^Duplicate/, /We couldn’t make the copy/]]) {
     await menu(1, item); await said(text); assert.deepEqual(await names(), now, `after a ${what} that wasn’t kept`); await p.getByRole('button', { name: 'Got it' }).click();
   }
   // An added task that couldn't be kept comes back with its words. It is refused once they are written.
   await writes({ code: 'unavailable', delay: 1500 });
-  await newTask(); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
+  await newTask(); await p.keyboard.type('Kept name'); await said(/We couldn’t add the task/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
   const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];
@@ -128,7 +128,7 @@ export async function lessonSeveral(s, base) {
   await p.getByText('Deleted 3 tasks and 1 section heading.').waitFor(); await p.waitForFunction(([root, id]) => !JSON.parse(localStorage.mockfs)[root + id], [root, ids[1]]); assert.ok((await kept()).includes('Well done'), 'the answer isn’t deleted with its task');
   await undo(); await is(all); await same('the tasks, their answer keys, notes and versions, and the learner’s answer, are exactly as they were');
   // Refused: they come back, and it says so.
-  await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, delay: 300, code: 'unavailable' }]))); await row(ids[0]).locator('.ma-pick').click(); await row(ids[5]).locator('.ma-pick').click(); await bar.getByRole('button', { name: 'Delete' }).click(); await is('2 3 Version B 4 After reading 5'); await p.getByText('We couldn’t delete 2 tasks just now.').waitFor(); await is(all); await p.getByRole('button', { name: 'Got it' }).click(); await same('refused, nothing changed');
+  await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, delay: 300, code: 'unavailable' }]))); await row(ids[0]).locator('.ma-pick').click(); await row(ids[5]).locator('.ma-pick').click(); await bar.getByRole('button', { name: 'Delete' }).click(); await is('2 3 Version B 4 After reading 5'); await p.getByText('We couldn’t delete 2 tasks.').waitFor(); await is(all); await p.getByRole('button', { name: 'Got it' }).click(); await same('refused, nothing changed');
 
   // Only while the lesson is being built.
   await row(ids[0]).locator('.ma-pick').click(); await p.getByRole('button', { name: 'As a learner' }).first().click(); await p.locator('.task-picks, .task-row .ma-pick').first().waitFor({ state: 'detached' });

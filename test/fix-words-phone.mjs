@@ -71,7 +71,7 @@ async function corrects(s, BASE) {
   // The letter still tries the answer, as for a learner.
   await f.locator('.mcq-q .opt .letter').first().tap(); assert.ok(await f.locator('.mcq-q input').first().isChecked()); assert.equal(await sheet.count(), 0);
   // What a phone leaves alone says so, and opens nothing.
-  for (const [text, why, name] of [['been to Japan.', 'This line has answers in it. Change this on a computer.', '4-on-a-computer'], ['gone', 'This is in a table. Change this on a computer.']]) {
+  for (const [text, why, name] of [['been to Japan.', 'This line has answers in it. Use a computer to make this change.', '4-on-a-computer'], ['gone', 'This line is in a table. Use a computer to make this change.']]) {
     await f.locator('.frame-body').getByText(text).tap(); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Got it' }).tap(); await x.undo.waitFor({ state: 'detached' });
   }
   // Cancel, and a tap beside it: only words nobody has changed go away.
@@ -147,7 +147,7 @@ async function keeps(s, BASE) {
   await until(f, 'one of the two is lost', async () => { const c = (await x.task()).content.content; return words(c[1]) === 'Before you read' && c[3].attrs.prompt === 'Which word is right?'; });
   // The same line: it says so, nothing is replaced, and the words typed stay to be read.
   await B.getByText('Before you read', { exact: true }).waitFor(); await tapOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
-  await sheet.getByText('This line has just been changed by someone else.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
+  await sheet.getByText('Someone else has just changed this line.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
   // Almost at the same moment: the teacher chooses, as in the editor.
   for (const z of [x, y]) { await tapOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }

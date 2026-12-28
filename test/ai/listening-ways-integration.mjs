@@ -102,7 +102,7 @@ try {
   breaks = null; await call({ action: 'taskToolsRetryMedia', requestId: broken, assetId: 't0_m0' }); await work(broken); assert.equal((await asset(broken)).status, 'ready'); assert.equal(said.length, 5, 'the finished lines are not made again'); assert.equal(await aside(), 8, 'five lines, then the three left');
   assert.equal(await credits(), had + 1, 'trying again uses no second credit');
   const good = await sound(broken); had = await credits(); said = []; breakAt(3); await again(broken, 'natural'); await work(broken);
-  b = await listed(broken); assert.equal(b.status, 'ready'); assert.equal(b.way, 'messy'); assert.deepEqual(b.againFailed, { way: 'natural', error: 'We couldn’t make it again just now.', paid: true });
+  b = await listed(broken); assert.equal(b.status, 'ready'); assert.equal(b.way, 'messy'); assert.deepEqual(b.againFailed, { way: 'natural', error: 'We couldn’t make the recording again. Try again in a moment.', paid: true });
   let now = await sound(broken); assert.deepEqual(now.wav, good.wav); assert.deepEqual(now.m, good.m); assert.deepEqual(now.script, good.script); assert.deepEqual(now.tracks, good.tracks); assert.equal(await credits(), had + 1);
   breaks = null; await again(broken, 'natural'); await work(broken); assert.equal(said.length, 5, 'it carries on from the line that failed'); assert.equal(await credits(), had + 1, 'and uses no second credit'); assert.equal((await listed(broken)).way, 'natural'); assert.equal((await listed(broken)).againFailed, undefined);
   assert.equal(await aside(), 8 + 5 + 2); await budget.set({ committedMicroUsd: 0 });

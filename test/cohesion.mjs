@@ -21,7 +21,7 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await p.locator('.sx-menus').getByRole('menuitem',{name:'Add',exact:true}).click();await p.getByRole('menuitem',{name:'Make a song…',exact:true}).click();const d=maker(p,'Make a song');
   await d.waitFor();await choose(p,d,'Age group','Young learners');await choose(p,d,'Music style','Pop');
   assert.equal(await main(d,'Write the lyrics').isEnabled(),false,'There is nothing to write about yet');
-  await d.getByRole('textbox',{name:'What is it about?',exact:true}).fill('Parts of the body song');
+  await d.getByRole('textbox',{name:'Topic',exact:true}).fill('Parts of the body song');
   await p.evaluate(()=>sessionStorage.setItem('mockSongDelayMs','3000'));await main(d,'Write the lyrics').click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});
   const dock=p.getByRole('region',{name:'AI activity',exact:true});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>getComputedStyle(el).colorScheme),await p.locator('.sx').first().evaluate(el=>getComputedStyle(el).colorScheme),'AI activity must match the recording editor around it');

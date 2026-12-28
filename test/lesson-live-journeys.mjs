@@ -100,7 +100,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
       await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'View', exact: true }).click();
       await p.getByRole('menu', { name: 'View', exact: true }).getByRole('menuitem', { name: 'Density', exact: true }).click();
       const row = p.getByRole('menuitemradio', { name: new RegExp('^' + name) }); await row.waitFor();
-      if (name === 'Dense') { need(/closer together/i.test(await row.innerText()), 'Dense doesn’t say what it does'); await axe(p, 'View menu: Density', out); }
+      if (name === 'Dense') { need(/less space on screen/i.test(await row.innerText()), 'Dense doesn’t say what it does'); await axe(p, 'View menu: Density', out); }
       await row.click(); await p.locator(`main.task-frame[data-density="${name.toLowerCase()}"]`).waitFor(); await p.waitForTimeout(300);
     };
     for (const [style, least] of [['adult', 0.12], ['young', 0.06], ['exam', 0.06]]) {
@@ -183,7 +183,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     // The class follows the teacher: a link to another task opens at the teacher's.
     await p.locator('.task-list').getByText('Again talk').first().click(); await p.getByRole('button', { name: 'Follow me' }).click();
     await m.locator('.task-title').filter({ hasText: 'Again talk' }).waitFor();
-    await m.goto(`${BASE}/learn/${s.demo.itemId}?task=${ids[0]}`); await m.getByText('Your screen moves with the class.').waitFor(); await m.waitForTimeout(800);
+    await m.goto(`${BASE}/learn/${s.demo.itemId}?task=${ids[0]}`); await m.getByText('Your screen changes with the class.').waitFor(); await m.waitForTimeout(800);
     need(/Again talk/.test(await m.locator('.task-title').first().innerText()), 'A learner who came by a link is not where the class is');
 
     await p.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click(); await p.getByRole('button', { name: 'Tell your class', exact: true }).click();

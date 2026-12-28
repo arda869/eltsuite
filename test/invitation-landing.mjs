@@ -37,14 +37,14 @@ try {
     await page.goto(base+'/?code=INVALID');
     await page.getByRole('alert').filter({hasText:'We couldn’t find this invitation'}).waitFor();
     // An invitation that can’t be used says so, and never “You’re invited”.
-    for(const [route,said] of [['/?code=USED-EF23','This invitation has already been used'],['/?code=ENDS-EF23','This invitation has run out'],['/?code=STAP-EF23','This invitation has been turned off'],['/invite/yes','This invitation has already been used']]) {
+    for(const [route,said] of [['/?code=USED-EF23','This invitation has already been used'],['/?code=ENDS-EF23','This invitation has expired'],['/?code=STAP-EF23','This invitation has been turned off'],['/invite/yes','This invitation has already been used']]) {
       await page.goto(base+route);
       await page.getByRole('heading',{level:1,name:said}).waitFor();
       assert.equal(await page.getByText('You’re invited').count(),0);
       assert.equal(await page.getByRole('button',{name:'Sign in',exact:true}).count(),1);
     }
     await page.goto(base+'/invite/missing');
-    await page.getByText('This invitation isn’t there any more').waitFor();
+    await page.getByText('This invitation is no longer available').waitFor();
     await page.goto(base);
     await page.locator('.pub-design-home').waitFor();
     assert.deepEqual(errors,[]);

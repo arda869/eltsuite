@@ -148,7 +148,7 @@ export async function minigameLink(s, base, axe, found) {
   await p.getByLabel('Title of the game').or(p.locator('input.dp-title')).first().fill('Rooms at home'); await p.keyboard.press('Enter');
   await p.getByRole('tab', { name: 'Link', exact: true }).click(); await axe(p, 'A minigame’s link, off', found);
   // The server can't be reached: it says so and nothing changes. Then it is on, with the words just typed.
-  await p.evaluate(() => localStorage.setItem('mock.minigameLinkFails', '1')); await turnOn.click(); await p.getByText('We couldn’t turn the link on just now.', { exact: false }).waitFor();
+  await p.evaluate(() => localStorage.setItem('mock.minigameLinkFails', '1')); await turnOn.click(); await p.getByText('We couldn’t turn the link on.', { exact: false }).waitFor();
   await p.evaluate(() => localStorage.removeItem('mock.minigameLinkFails')); await turnOn.click();
   const box = p.getByLabel('Link to play', { exact: true }); await box.waitFor(); const url = await box.inputValue();
   if (!/\/g\/[2-9a-z]{12}$/.test(url)) throw Error('The link should be a short one: ' + url);
@@ -194,7 +194,7 @@ export async function minigameLink(s, base, axe, found) {
   // The teacher sees them without doing anything.
   const scores = p.getByRole('region', { name: 'Scores', exact: true }); await scores.getByText('Played 2 times').waitFor();
   if (await scores.locator('tbody tr').count() !== 2 || !/Mia/.test(await scores.locator('tbody').innerText()) || await scores.locator('.mini-missed li').count() !== 1) throw Error('The scores should be there, with the word missed: ' + await scores.innerText());
-  await scores.getByText('Scores never count as marks.', { exact: false }).waitFor(); await axe(p, 'A minigame’s scores', found);
+  await scores.getByText('These scores don’t count as marks.', { exact: false }).waitFor(); await axe(p, 'A minigame’s scores', found);
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await sideways(p, 'The link on a phone'); await p.setViewportSize({ width: 1440, height: 900 });
 
   // On paper: a black code 20 mm wide, that opens the link, with the address under it.

@@ -138,7 +138,7 @@ try {
       assert.equal((await jobs()).some((x) => x.includes('.pdf')), false, 'and then it is on the screen, not in the list');
       await t.keyboard.press('Escape'); await t.waitForTimeout(300);
       await t.evaluate(() => { window.__open = window.open; window.open = () => null; });
-      await pick(t, 'File', 'Print'); await t.getByText('Your browser stopped the page to print from opening.').waitFor();
+      await pick(t, 'File', 'Print'); await t.getByText('Your browser stopped the print page from opening.').waitFor();
     },
     'on the start page and in the File menu, what is done shows at once': async () => {
       await fresh('Start page', P('Words.')); await t.goto(base + '/collab'); const row = () => t.locator('.af-row, .af-card, [data-pick]').filter({ hasText: /Start page|New name/ }).first();
@@ -147,7 +147,7 @@ try {
       assert.match(await row().innerText(), /New name/, 'the new name is there before it is kept'); await t.waitForTimeout(1900);
       await slow(1, 'unavailable'); await row().click({ button: 'right' }); await t.getByRole('menuitem', { name: 'Delete' }).click(); await t.waitForTimeout(300);
       assert.equal(await row().count(), 0, 'gone at once'); await t.locator('.undo-toast', { hasText: 'Deleted “New name”.' }).waitFor();
-      await t.getByText('We couldn’t delete “New name” just now.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click();
+      await t.getByText('We couldn’t delete “New name”.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click();
       assert.equal(await row().count(), 1, 'back, because it could not be kept'); assert.equal(await t.locator('.undo-toast').count(), 0);
       await faults('mockfs-faults'); await t.waitForTimeout(300);
     },
@@ -157,7 +157,7 @@ try {
       const members = () => t.evaluate((id) => JSON.parse(localStorage.mockfs)['sharedDocs/' + id], id).then((d) => [d.memberIds.includes('t-lena'), d.members['t-lena']?.role]);
       const item = (name) => t.getByRole('menuitem', { name }).or(t.getByRole('menuitemradio', { name })).or(t.getByRole('option', { name })).last();
       await faults('mockfs-faults', { op: 'update', path: 'sharedDocs/' + id, count: 9, code: 'unavailable' });
-      await role.click(); await item(/view/i).click(); await t.getByText('We couldn’t change what Lena Park can do just now.').waitFor(); await faults('mockfs-faults'); await t.locator('.ask-scrim').getByRole('button').last().click();
+      await role.click(); await item(/view/i).click(); await t.getByText('We couldn’t change what Lena Park can do.').waitFor(); await faults('mockfs-faults'); await t.locator('.ask-scrim').getByRole('button').last().click();
       assert.deepEqual(await members(), [true, 'edit']);
       await role.click(); await item(/Remove/).click(); await until(members, [false, null], 'access goes at once');
       await t.locator('.undo-toast', { hasText: 'You’ve stopped sharing “Sharing” with Lena Park.' }).getByRole('button', { name: 'Undo' }).click();
@@ -170,7 +170,7 @@ try {
       const marks = () => ed(t, (e) => { let n = 0; e.state.doc.descendants((x) => { if (x.marks.some((m) => m.type.name === 'comment')) n++; }); return n; }); const lit = await marks(); assert.ok(lit > 0);
       await t.getByRole('tab', { name: /^Comments/ }).click(); await t.waitForTimeout(300);
       await faults('mockrtdb-faults', { path: `collab/${key}/c/`, count: 1, delay: 500, code: 'unavailable' });
-      await t.getByText('Which cat?').click(); await t.getByRole('button', { name: /done|resolve/i }).first().click(); await t.getByText('We couldn’t mark the comment as done just now.').waitFor();
+      await t.getByText('Which cat?').click(); await t.getByRole('button', { name: /done|resolve/i }).first().click(); await t.getByText('We couldn’t mark the comment as done.').waitFor();
       await until(marks, lit, 'it is on its words again');
     },
     'tabs move by dragging, from the keyboard and from their menu, with Undo, for people who can edit': async () => {
@@ -220,7 +220,7 @@ try {
       await t.locator('.undo-toast', { hasText: 'Deleted the comment.' }).getByRole('button', { name: 'Undo' }).click(); await until(kept, was, 'its author, words, times, answer and reaction');
       await item.first().waitFor(); assert.equal(await marks(), lit, 'on its words again');
       // It can’t be kept: it is back, and says so.
-      await t.evaluate(() => sessionStorage.setItem('mockDeleted', 'down')); await del(); await t.getByText('We couldn’t delete the comment just now.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click(); await t.evaluate(() => sessionStorage.removeItem('mockDeleted'));
+      await t.evaluate(() => sessionStorage.setItem('mockDeleted', 'down')); await del(); await t.getByText('We couldn’t delete the comment.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click(); await t.evaluate(() => sessionStorage.removeItem('mockDeleted'));
       assert.deepEqual(await kept(), was); assert.equal(await marks(), lit); assert.ok(await item.count()); assert.equal(await t.locator('.undo-toast').count(), 0);
     },
     'My Files: a document opens in the viewer, several download, and a copy says it is being made': async () => {

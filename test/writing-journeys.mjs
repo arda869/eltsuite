@@ -165,7 +165,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       const topic = w.getByRole('button', { name: /Topic/ }).or(w.getByRole('combobox', { name: /Topic/ })).first(); await topic.waitFor();
       want(/Food/.test(await topic.innerText()), 'The topic it came from is not chosen: ' + await topic.innerText());
       await w.getByLabel('New lesson name').fill('From the Hub'); await w.getByRole('button', { name: /^Add to / }).last().click();
-      await w.waitFor({ state: 'detached' }); await p.locator('.fj li[data-state="done"]').getByText(/^It’s in/).waitFor({ timeout: 15000 }); // the copy goes on in the panel
+      await w.waitFor({ state: 'detached' }); await p.locator('.fj li[data-state="done"]').getByText(/^The activity is in/).waitFor({ timeout: 15000 }); // the copy goes on in the panel
       const made = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).find((v) => v?.title === 'From the Hub')?.topicId);
       want(made === 'empty', 'The lesson went to topic ' + made);
       await p.goto(`${BASE}/timetable`); await p.locator('[data-occ]', { hasText: 'Online on its own' }).first().click();
@@ -194,12 +194,12 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       const s = await session(b), p = s.p;
       const made = (kind, tool) => p.evaluate(async ({ kind, tool }) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, '', '', tool ? { tool } : {}), { kind, tool });
       await p.goto(`${BASE}/doc/${await made('say')}`);
-      const form = p.locator('.sy-form'), text = form.getByLabel('What learners record'), talk = form.getByLabel('Then they talk about'); await form.waitFor();
+      const form = p.locator('.sy-form'), text = form.getByLabel('What learners record'), talk = form.getByLabel('Topic to discuss next'); await form.waitFor();
       await text.click(); await p.keyboard.type('They live here now', { delay: 30 }); await talk.click(); await p.keyboard.type('Your week and mine', { delay: 30 });
       want(await text.inputValue() === 'They live here now' && await talk.inputValue() === 'Your week and mine', 'Spaces went: ' + await text.inputValue() + ' / ' + await talk.inputValue());
-      await form.getByRole('button', { name: 'Add two words' }).click(); await form.getByLabel('Words 1, the first word').waitFor(); await p.waitForTimeout(200);
-      await p.keyboard.type('live'); await form.getByLabel('Words 1, the second word').fill('leave');
-      want(await form.getByLabel('Words 1, the first word').inputValue() === 'live', 'The new row does not have the cursor.');
+      await form.getByRole('button', { name: 'Add two words' }).click(); await form.getByLabel('Pair 1, the first word').waitFor(); await p.waitForTimeout(200);
+      await p.keyboard.type('live'); await form.getByLabel('Pair 1, the second word').fill('leave');
+      want(await form.getByLabel('Pair 1, the first word').inputValue() === 'live', 'The new row does not have the cursor.');
       await p.getByRole('radio', { name: 'They practise' }).click();
       want(!/Listen to the words/.test(await p.locator('body').innerText()), 'Learners are told to listen with no examples.');
       // A ready-made practice gets a row too.
@@ -244,7 +244,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       await p.goto(`${BASE}/`);
       const card = p.locator('main').getByRole('link', { name: new RegExp(`${mia.name} recorded`) }); await card.first().waitFor();
       want(await card.count() === 1 && /recorded “Live or leave\?” again/.test(await card.innerText()), 'Home says: ' + await card.allInnerTexts());
-      await card.click(); await p.waitForURL(/\/pronunciation\/check\//); await p.getByRole('heading', { name: 'How it sounded' }).or(p.locator('.chw')).first().waitFor();
+      await card.click(); await p.waitForURL(/\/pronunciation\/check\//); await p.getByRole('heading', { name: 'What we heard' }).or(p.locator('.chw')).first().waitFor();
       // The class: Mark them opens the same page.
       await p.goto(`${BASE}/class/${classId}`); await p.locator('.cw-needs').filter({ hasText: 'to mark' }).click(); await p.waitForURL(/\/pronunciation\/check\//);
       const at = new URL(p.url()).pathname;
@@ -283,7 +283,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
         return { said, check: (await getDoc(doc({}, 'classes', classId, 'feedbackChecks', 'talk_quiet'))).exists() };
       }, { classId });
       want(kept.said.silent && !kept.check, 'Nothing was said, but a teacher is asked to check it: ' + JSON.stringify(kept));
-      await p.getByText('We didn’t hear you say anything.').waitFor(); want(!await p.getByText('Well done.', { exact: false }).count(), 'It says well done.');
+      await p.getByText('We didn’t hear you.').waitFor(); want(!await p.getByText('Well done.', { exact: false }).count(), 'It says well done.');
       await p.getByRole('button', { name: 'Practise again' }).waitFor();
       if (s.errors.length) throw Error(s.errors.join('; '));
       return s;

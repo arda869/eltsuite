@@ -108,7 +108,7 @@ try {
   await q.p.waitForTimeout(1500);
   assert.equal(await q.p.getByRole('button', { name: 'Use mine' }).count(), 0, 'not asked again while they write');
   assert.ok((await saved()).includes(`[${t2}]`));
-  await q.p.getByRole('button', { name: 'Retry save' }).click();
+  await q.p.getByRole('button', { name: 'Try again' }).click();
   await q.p.getByRole('button', { name: 'Keep theirs' }).click();
   await savedHas('theirs stays, and my other change goes in', `[${t2}]`, 'ONLY ');
   assert.ok((await versions()).some((v) => /not chosen/.test(v.by) && JSON.stringify(v.content).includes(m2)));

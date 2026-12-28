@@ -109,7 +109,7 @@ export async function startPagesFiles(s, base, axe, found) {
   await p.reload(); await p.locator('.af-card').first().waitFor(); await p.getByRole('button', { name: 'A list', exact: true }).click(); await row('Book list').waitFor();
   // The list can't be read: it says so, and Try again brings it back.
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'listen', path: 'sharedDocs', count: 2, code: 'unavailable' }])));
-  await p.reload(); await p.getByText('We couldn’t load your documents just now').waitFor(); await axe(p, 'Collab, not loaded', found);
+  await p.reload(); await p.getByText('We couldn’t load your documents').waitFor(); await axe(p, 'Collab, not loaded', found);
   await p.getByRole('button', { name: 'Try again', exact: true }).click(); await row('Book list').waitFor();
   // A PDF dropped on the page is uploaded and opens; another kind of file says where it can go.
   await p.goto(base + '/pdf'); await p.locator('.af-empty').waitFor();

@@ -125,7 +125,7 @@ test('a reading text’s photo arrives as Class media, and the text arrives even
   assert.equal(away.content[0].attrs.suiteRef, undefined);
   assert.deepEqual(away.content[0].content[0].content, words);
   assert.equal(away.warnings.length, 2);
-  assert.match(away.warnings[0], /photo in this text is unavailable here/);
+  assert.match(away.warnings[0], /photo in this text isn’t available here/);
   // A typed-in place for the photo beside the reference is never trusted.
   const typed = await resolveSuiteScriptContent([{ ...text, attrs: { ...text.attrs, src: 'media:someone-elses' } }], { mode: 'class', classId: 'class-1' });
   assert.doesNotMatch(JSON.stringify(typed.content), /someone-elses/);

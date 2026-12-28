@@ -130,7 +130,7 @@ export async function longerParagraph(s, base) {
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' After work she goes swimming, then she cooks dinner for the whole family and watches the news before bed.');
   await p.keyboard.press('Escape');
-  await p.getByText('We made the letters a little smaller, so the text fits its place.').waitFor({ timeout: 30000 });
+  await p.getByText('We made the letters a little smaller to fit the text on the page.').waitFor({ timeout: 30000 });
   for (let i = 0; i < 40 && !(await records(p, id))[0]?.fit; i++) await p.waitForTimeout(250);
   const [e] = await records(p, id);
   assert.ok(e.fit < 1 && e.fit >= 0.75, `a little smaller: ${e.fit}`);
@@ -148,7 +148,7 @@ export async function longerParagraph(s, base) {
   await p.keyboard.press('Control+End');
   await p.keyboard.insertText(' She has a long day and she writes about it in her diary every night.'.repeat(9));
   await p.keyboard.press('Escape');
-  await p.getByText('This text is too long for its place.', { exact: false }).waitFor({ timeout: 40000 });
+  await p.getByText('This text is too long.', { exact: false }).waitFor({ timeout: 40000 });
   for (let i = 0; i < 40 && !(await records(p, id)).length; i++) await p.waitForTimeout(250);
   assert.equal((await records(p, id))[0].fit ?? 1, 1);
 

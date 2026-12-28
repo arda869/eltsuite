@@ -146,7 +146,7 @@ const crossword = (settings = {}) => ({ id: 'pcw', kind: 'pairedCrossword', inst
 test('4.13 a paired crossword needs words across and down', () => {
   assert.deepEqual(validateActivity(crossword()), []);
   const flat = { ...crossword(), items: [{ id: 'a', title: 'CAT' }, { id: 'b', title: 'DOG' }] };
-  assert.ok(validateActivity(flat).some(issue => /across and down/.test(issue.message)));
+  assert.ok(validateActivity(flat).some(issue => /cross each other/.test(issue.message)));
   const twice = crossword(); twice.items[2].title = 'airport';
   assert.ok(validateActivity(twice).some(issue => /each word once/.test(issue.message)));
   // The way is the task's Interaction now, worked out for the kind, so a way the kind can't be done falls back.

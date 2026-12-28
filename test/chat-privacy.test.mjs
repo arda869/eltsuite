@@ -38,7 +38,7 @@ test('a group nobody named is called after who is in it now; a name somebody typ
 
 test('leaving a group says who can add you again', () => {
   const g = { createdBy: 'ana', members: ['ana', 'tom', 'lena'], names: { ana: 'Ana Diaz', tom: 'Tom Lee', lena: 'Lena Park' }, roles: { ana: 'teacher', tom: 'teacher', lena: 'teacher' } };
-  assert.match(leavingMeans(g, 'ana'), /^Only you can add people to it, so once you leave nobody can add you/);
+  assert.match(leavingMeans(g, 'ana'), /^If you leave, nobody can add you or anyone else/);
   assert.match(leavingMeans({ ...g, members: ['ana'] }, 'ana'), /^You’re the last person/);
   assert.equal(leavingMeans(g, 'tom'), 'Only Ana can add you again.');
   assert.match(leavingMeans({ ...g, members: ['tom', 'lena'] }, 'tom'), /has left, so nobody can add you again/);

@@ -186,13 +186,13 @@ const journeys = {
     const { context, page } = await open({ speed: 4 });
     const live = page.locator('.ai-live'), go = async job => { await page.goto(`${base}/test/live-ai.html?job=${job}`); }, click = name => page.getByRole('button', { name }).first().click();
     const jobs = [
-      ['cards', 'pack a suitcase', async () => { await page.getByLabel('What should the cards teach?').fill('Travel'); await click('Make the cards'); }],
+      ['cards', 'pack a suitcase', async () => { await page.getByLabel('Topic or language for the cards').fill('Travel'); await click('Make the cards'); }],
       ['game', 'She ___ noodles', async () => { await click('Write questions with AI'); await page.getByRole('textbox').first().fill('Past simple'); await click('Write questions'); }],
       ['definition', 'We sat on the river bank.', async () => { await click('Suggest with AI'); }],
-      ['song', 'Every morning, here we go!', async () => { await page.getByRole('textbox', { name: 'What is it about?' }).fill('School mornings'); await click('Write the lyrics'); }],
-      ['dialogue', 'Of course. I meant this Friday', async () => { await page.getByRole('textbox', { name: 'What is it about?' }).fill('Two friends meet'); await click('Write the script'); }],
+      ['song', 'Every morning, here we go!', async () => { await page.getByRole('textbox', { name: 'Topic' }).fill('School mornings'); await click('Write the lyrics'); }],
+      ['dialogue', 'Of course. I meant this Friday', async () => { await page.getByRole('textbox', { name: 'Topic' }).fill('Two friends meet'); await click('Write the script'); }],
       ['import', 'Read the invitation', async () => { await page.getByLabel(/Or paste text/).fill('Would you like to come on Saturday? Which day?'); await click(/^Next/); await page.getByRole('checkbox').first().check(); await click('Make the task'); }],
-      ['analysis', 'Alternative interpretations', async () => { await click('Select evidence for AI'); await page.getByRole('checkbox').first().check(); await click(/^Confirm evidence/); }],
+      ['analysis', 'Alternative interpretations', async () => { await click('Choose evidence for AI'); await page.getByRole('checkbox').first().check(); await click(/^Confirm evidence/); }],
       ['video', 'Meet the shopkeeper', async () => { await page.getByLabel('Video brief').fill('A fox buys fruit'); await click('Suggest scenes and script'); }],
       ['lesson', 'What happened, what was happening', async () => { const box = page.locator('.ai-assistant form textarea:visible'); await box.first().waitFor(); for (let i = 0; i < await box.count(); i++) await box.nth(i).fill('Tell a story'); await page.locator('form .ai-button:visible').last().click(); }],
       ['picture', '', async () => { await page.getByRole('textbox').first().fill('A red boat on a calm river'); await page.locator('.ai-button').last().click(); }],
