@@ -69,7 +69,9 @@ const FIELDS = 'input:not([type=radio], [type=checkbox], [type=button]), textare
 const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02;
 /** Something under the finger, inside `root`, that has gestures of its own. */
 export function ownTouch(target: Element | null, root: Element): boolean {
-  if (target?.closest(FIELDS)) return true;
+  const field = target?.closest(FIELDS);
+  // A gap nobody is writing in is a line in the text: a task full of gaps still swipes.
+  if (field && !(field.matches('.gap-input') && field !== document.activeElement)) return true;
   for (let el = target; el && el !== root; el = el.parentElement) {
     const css = getComputedStyle(el);
     if (!el.hasAttribute('data-swiped') && !/^(auto|manipulation)?$/.test(css.touchAction)) return true;
