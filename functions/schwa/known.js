@@ -28,7 +28,7 @@ function menus() {
   });
 }
 const CLASS = ['@class', 'button:Class actions', 'item:Class settings'];
-const setting = ([name, group, hint, words]) => entry(`set:${name}`, name, `Where is the setting “${name}”?`, `${words} setting settings`, hint && `${name}: ${low(hint).replace(/\.$/, '')}.`, group === name ? `Open Settings, then ${group}.` : `Open Settings, then ${group}. ${name} is there.`, ['@settings', `button:${group}`]);
+const setting = ([name, group, hint, words]) => entry(`set:${name}`, name, `Where is the setting “${name}”?`, `${words} setting settings`, hint && `${name}: ${low(hint).replace(/\.$/, '')}.`, group === name ? `Open Settings, then ${group}.` : `Open Settings, then ${group}. ${name} is there.`, ['@settings', group === 'You' ? 'css:.stg-place.is-you | Choose your name.' : `button:${group}`]);
 const classSetting = ([section, rows, words]) => [
   entry(`cls:${section}`, `Class settings, ${section}`, `What is in Class settings, under ${section}?`, `class settings ${words}`, rows.length ? `${section} has: ${rows.join(', ')}.` : '', `Open the class, then Class actions, Class settings and ${section}.`, [...CLASS, `button:${section}`]),
   ...rows.map((r) => entry(`cls:${section}/${r}`, r, `Where is the class setting “${r}”?`, 'class setting settings', '', `Open the class, then Class actions, Class settings and ${section}. ${r} is there.`, [...CLASS, `button:${section}`])),
@@ -41,7 +41,7 @@ const shortcut = ([k, label, keys, mac, places]) => {
 };
 const style = (s) => entry(`style:${s}`, `${s} style`, `What is the lesson style ${s}?`, 'lesson style look design theme', `${s} is a lesson style. It changes only the look, on screen and on paper.`, 'Open the class, then Class actions, Class settings and Looks.', [...CLASS, 'button:Looks']);
 const kinds = () => entry('file:kinds', 'Files', 'What can I keep in My Files?', DATA.kinds.map(([, l]) => l).join(', '), `My Files keeps everything you make or upload: ${list(DATA.kinds.filter(([k]) => !['game', 'file', 'pd'].includes(k)).map(([, l]) => (/^(PDF|AI|Collab)/.test(l) ? l : low(l))))}, and other files.`, 'Press New in My Files to make one.', ['@files', 'button:+ New']);
-const imports = () => entry('import:kinds', 'Import', 'Which kinds of task can I import?', DATA.imports.map(([, l]) => l).join(', '), 'Import a task reads a PDF, a Word file, a photo or pasted text. It makes questions, reading texts, tables, charts, maps, writing, speaking and communicative activities.', 'Open the lesson, press Add a task and choose Import a task.', ['@lesson', 'button:Add a task', 'button:Import a task*']);
+const imports = () => entry('import:kinds', 'Import', 'Which kinds of task can I import?', DATA.imports.map(([, l]) => l).join(', '), 'Import a task reads a PDF, a Word file, a photo or pasted text. It makes questions, reading texts, tables, charts, maps, writing, speaking and communicative activities.', 'Open the lesson, press Add a task and choose Import a task.', ['@lesson', 'button:Add a task*', 'button:Import a task*']);
 
 const taken = new Set(ANSWERS.map((x) => x.show.filter((s) => !s.startsWith('@')).join('|')).filter((s) => s.startsWith('menu:')));
 export const KNOWN = [

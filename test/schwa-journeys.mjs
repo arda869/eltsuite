@@ -1,6 +1,7 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
 import { ANSWERS } from '../functions/schwa/answers.js';
 import { KNOWN } from '../functions/schwa/known.js';
+import { PDFDocument } from 'pdf-lib';
 import { device } from './phone-teacher.mjs';
 
 const say = (p) => p.locator('.sw-line .sw-says').innerText({ timeout: 5000 }).catch(() => '');
@@ -15,6 +16,7 @@ const still = (p, ms = 25_000) => wait(p, async () => { const a = await ring(p);
 export async function follow(p, steps, title) {
   await start(p, steps, title);
   const last = steps.filter((s) => !s.startsWith('@')).at(-1);
+  if (!last) return (await wait(p, async () => (await state(p)) === 'doze', 20_000)) ? '' : 'did not end at the place';
   for (let n = 0; n < 9; n++) {
     const at = await still(p), line = await say(p);
     if (!at) { if (!last && (await state(p)) === 'doze') return ''; return `pointed at nothing (${line || (await state(p))})`; }
@@ -48,6 +50,14 @@ export async function rested(p) {
 }
 export async function everyPlace(p, only) {
   const wrong = [];
+  // AI is on for this teacher, and there is a PDF to open.
+  await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot', 'teacher1'), { enabled: true }); });
+  if (ANSWERS.some((a) => a.show[0] === '@pdffile' && (!only || only.includes(a.id)))) {
+    const pdf = await PDFDocument.create(); pdf.addPage([595, 842]).drawText('The weather in Oslo', { x: 60, y: 760 });
+    const at = new URL(p.url()).origin; await p.goto(`${at}/pdf`);
+    await p.getByLabel('Upload a PDF', { exact: true }).last().setInputFiles({ name: 'Weather.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    await p.getByRole('menubar', { name: 'PDF menus' }).waitFor({ timeout: 60_000 }); await open(p, `${at}/`);
+  }
   for (const a of ANSWERS) {
     if ((only && !only.includes(a.id)) || !a.show.length) continue;
     const at = Date.now(), why = await follow(p, a.show, a.q).catch((e) => String(e.message).slice(0, 200));
