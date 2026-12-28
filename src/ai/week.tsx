@@ -128,7 +128,7 @@ export function AiWeekLine({ uses = [] }: { uses?: AiUse[] }) {
     <span className={'aw-line' + (why ? ' is-stop' : '')} role={why ? 'status' : undefined}>
       {why ? <span>{stopWords(week, uses, why)}</span> : <>
         {needs !== null && <span>{usesWords(needs)}.{picture !== null && ` Each picture with it adds about ${pct(picture)}.`}</span>}
-        {used >= 80 && <span>{week.shared ? 'This class has' : 'You’ve'} used {gone(used)}. {again()}</span>}
+        {used >= 80 && <span>Most of {week.shared ? 'this class’s AI for this week' : 'this week’s AI'} is used. {again()}</span>}
       </>}
       {!week.none && <a href={AI_WEEK_HREF} target="_blank" rel="noreferrer" className="aw-see" aria-label={`${week.shared ? 'This class’s AI this week' : 'Your AI this week'}: ${gone(used)} used. Opens in a new tab`}><WeekBar percent={used} next={why ? 0 : needs ?? 0} /><span>{gone(used)} used</span></a>}
     </span>

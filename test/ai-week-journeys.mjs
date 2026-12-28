@@ -3,10 +3,11 @@
 //   node test/smoke.mjs --a11y --only="The week of AI"
 const START = 1150000;
 const must = (ok, why) => { if (!ok) throw Error(why); };
-const sharp = async (page) => { if (!process.env.AI_WEEK_SHOTS) return; const c = await page.context().newCDPSession(page); await c.send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 900, deviceScaleFactor: 2, mobile: false }); };
+// For the pictures only: twice the size.
+const sharp = (b) => process.env.AI_WEEK_SHOTS ? { newContext: (o) => b.newContext({ deviceScaleFactor: 2, ...o }) } : b;
 export const aiWeekJourneys = (session, openComposer) => ({
   'The week of AI: a button says its share, the end is said before anything starts, and a learner sees no figures': async (b, BASE, axe) => {
-    const s = await session(b), p = s.p, dir = process.env.AI_WEEK_SHOTS; await sharp(p);
+    const s = await session(sharp(b)), p = s.p, dir = process.env.AI_WEEK_SHOTS;
     const pic = async (page, name) => { if (dir) { await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${name}.png` }); } };
     // Off until a super admin turns it on: today's words and today's limits.
     const set = (page, week, on = true) => page.evaluate(([w, start, isOn]) => {
@@ -39,7 +40,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
 
     // Near the end: a gentle note, and only what fits can start.
     await set(p, { used: 0.84 * START });
-    d = await listening(p); await d.locator('.aw-line').getByText('You’ve used 84%. It starts again on Monday.', { exact: false }).waitFor(); await pic(p, '3-window-84');
+    d = await listening(p); await d.locator('.aw-line').getByText('Most of this week’s AI is used. It starts again on Monday.', { exact: false }).waitFor(); await pic(p, '3-window-84');
     // What can't fit is said before anything starts: some of the week left but not enough, more than a whole week, none left.
     const words = await p.evaluate(async () => { const w = await import('/src/ai/week.tsx'), jobs = { taskMake: [12.6, 0], videoScene: [0, 10.44] }, at = (usedPercent) => ({ on: true, usedPercent, jobs });
       return { left: w.stopWords(at(92), ['taskMake']), never: w.stopWords(at(0), [['videoScene', 10]]), five: w.stopFor(at(0), [['videoScene', 5]]), over: w.stopFor(at(100), ['taskMake']), days: ['UTC', 'Europe/Istanbul', 'America/Los_Angeles'].map((z) => w.startsDay(z, Date.parse('2026-12-30T12:00:00Z'))).join(), fits: w.thatFit(at(0), [[['videoScene', 5]], [['videoScene', 5]]]), none: w.stopFor(null, ['taskMake']) }; });
@@ -83,8 +84,8 @@ export const aiWeekJourneys = (session, openComposer) => ({
     return s;
   },
   'The week of AI: a super admin looks back, sets the amounts and turns it on; one teacher gets an amount of their own': async (b, BASE, axe) => {
-    const s = await session(b, { owner: true }), p = s.p, dir = process.env.AI_WEEK_SHOTS; await sharp(p);
-    const pic = async (name) => { if (dir) { await p.waitForTimeout(400); await p.screenshot({ path: `${dir}/${name}.png`, fullPage: true }); } };
+    const s = await session(sharp(b), { owner: true }), p = s.p, dir = process.env.AI_WEEK_SHOTS;
+    const pic = async (box, name) => { if (dir) { await p.waitForTimeout(400); await box.screenshot({ path: `${dir}/${name}.png` }); } };
     const saved = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['aiWeeklySettings/control']);
     await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); fs['users/week-teacher'] = { role: 'teacher', displayName: 'Week teacher', email: 'week@example.test' }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
     await p.goto(`${BASE}/admin?tab=ai`);
@@ -92,12 +93,12 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const teacher = panel.getByRole('textbox', { name: 'Teacher plan, dollars a week', exact: true }); await teacher.waitFor(); must(await teacher.inputValue() === '1.15', 'It doesn’t start at $1.15');
     await panel.getByText('1% is about 1.15¢.', { exact: false }).first().waitFor();
     await panel.getByRole('button', { name: 'Look at the last four weeks', exact: true }).click();
-    await panel.getByRole('cell', { name: '$1.48', exact: true }).waitFor(); must(await panel.locator('tbody tr').count() === 4, 'Not four weeks'); must(!(await saved()), 'Looking back changed something');
+    await panel.getByRole('cell', { name: '$1.48', exact: true }).waitFor(); must(await panel.locator('tbody tr').count() === 4, 'Not four weeks'); must(!(await saved()), 'Looking back changed something'); await pic(panel, '8-super-admin-off');
     // An amount that isn't one can't be saved.
     const save = panel.getByRole('button', { name: 'Save the amounts', exact: true });
     await teacher.fill('lots'); must(await save.isDisabled(), 'Words can be saved as money');
     await teacher.fill('2'); await save.click(); await panel.getByText('Saved.', { exact: false }).waitFor(); must((await saved()).plans.teacher === 2000000 && (await saved()).on === false, 'The amount wasn’t saved');
-    await axe(p, 'Super Admin, weekly allowance'); await pic('8-super-admin-off');
+    await axe(p, 'Super Admin, weekly allowance');
     // Turning it on asks first.
     const sw = panel.getByRole('switch'); await sw.click(); await p.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click(); must((await saved()).on === false, 'It turned on without a yes');
     await sw.click(); await p.getByRole('dialog').getByRole('button', { name: 'Turn it on', exact: true }).click(); await panel.getByText('Teachers use their week.', { exact: false }).waitFor(); must((await saved()).on === true, 'It didn’t turn on');
@@ -109,7 +110,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const songs = p.getByRole('switch', { name: 'Songs for this teacher', exact: true }); await songs.click(); must(await songs.getAttribute('aria-checked') === 'false', 'Songs didn’t turn off');
     await p.getByRole('button', { name: 'Save AI allowances', exact: true }).click(); await p.getByText('These allowances apply from the next request.', { exact: true }).waitFor();
     const one = await p.evaluate(() => JSON.parse(localStorage.mockfs)['aiAllowances/week-teacher']); must(one.weeklyMicroUsd === 4500000 && one.limits.song === 0, JSON.stringify(one));
-    await own.getByText('$0.46 of $4.50, 10%', { exact: false }).waitFor(); await axe(p, 'Super Admin, one teacher’s week'); await pic('9-super-admin-teacher');
+    await own.getByText('$0.46 of $4.50, 10%', { exact: false }).waitFor(); await axe(p, 'Super Admin, one teacher’s week'); await own.evaluate((e) => e.scrollIntoView({ block: 'center' })); await pic(p, '9-super-admin-teacher');
     return s;
   },
 });
