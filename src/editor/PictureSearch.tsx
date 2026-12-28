@@ -33,6 +33,7 @@ export const COMMONS: PicSource = {
 };
 const KINDS: Record<PicKind, string> = { all: 'All', photo: 'Photos', drawing: 'Drawings', video: 'Videos' };
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const PAUSE = 700; // ms without typing before it searches by itself
 const NO_ROOM = 'We couldn’t add this picture. You may not have enough space left. Delete something you don’t need, then add the picture again.';
 
 // find: words to look for as the tab opens (a flashcard's own word).
@@ -46,11 +47,17 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
   const [error, setError] = useState('');
   // A video plays, without sound, while the pointer or the keyboard is on it.
   const [playing, setPlaying] = useState('');
+  const typed = useRef(0), looking = useRef(''), [now, setNow] = useState(''); // the words being looked for
   const asked = useRef(0), list = useRef<HTMLDivElement>(null), focusAt = useRef(-1);
   const run = async (words: string, k: PicKind, page = 1) => {
     const w = words.trim();
     if (w.length < (source.shortest ?? 1) || busy === 'add') return;
+    window.clearTimeout(typed.current);
+    const ask = `${w}|${k}|${page}`;
+    if (looking.current === ask) return; // already on its way
+    looking.current = ask;
     const me = ++asked.current;
+    setNow(w);
     setBusy(page > 1 ? 'more' : 'search');
     setError('');
     try {
@@ -65,10 +72,20 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
       if (page === 1) setFound(null);
       setError(source.failed(e));
     } finally {
-      if (me === asked.current) setBusy('');
+      if (me === asked.current) { looking.current = ''; setBusy(''); }
     }
   };
   useEffect(() => { if (find.trim()) void run(find, kind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(typed.current), []);
+  // A pause in the typing searches, so nobody has to find the button. Search and Enter do it at once.
+  const type = (words: string) => {
+    setQ(words);
+    window.clearTimeout(typed.current);
+    const w = words.trim();
+    if (w.length >= Math.max(3, source.shortest ?? 1) && w !== found?.q) typed.current = window.setTimeout(() => void latest.current(w), PAUSE);
+  };
+  const latest = useRef((_: string) => {});
+  latest.current = (w) => void run(w, kind);
   // After Show more, the keyboard is on the first new picture.
   useEffect(() => {
     if (focusAt.current < 0) return;
@@ -95,7 +112,7 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
       <form className="commons-form" onSubmit={(e) => { e.preventDefault(); void run(q, kind); }}>
         <label className="commons-find">
           {source.label}
-          <input value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="For example, a street market" />
+          <input value={q} maxLength={100} onChange={(e) => type(e.target.value)} placeholder="For example, a street market" />
         </label>
         <button className="btn" disabled={busy === 'add'}>Search</button>
         {short && <p className="hint">Describe the picture you want.</p>}
@@ -107,16 +124,17 @@ export function PictureSearch({ source, onPick, onTake, find = '' }: { source: P
           </button>
         ))}
       </span>
-      {(busy === 'search' || busy === 'add') && <p role="status">{busy === 'add' ? 'Adding…' : 'One moment…'}</p>}
+      {(busy === 'search' || busy === 'add') && <p role="status" className="ps-now"><span className="ps-spin" aria-hidden="true" />{busy === 'add' ? 'Adding the picture…' : `Searching for “${now}”…`}</p>}
       {error && <p role="alert">{error}</p>}
-      {!!from.length && (
+      {!!from.length && busy !== 'search' && (
         <p className="hint">
           From {from.map((name, i) => <span key={name}>{i > 0 && ' and '}{source.homes?.[name] ? <a href={source.homes[name]} target="_blank" rel="noreferrer noopener">{name}</a> : name}</span>)}.
           {!from.includes('Pexels') && ' Safe search is on.'}
         </p>
       )}
       <div className="inline-image-list" ref={list} aria-busy={busy === 'search' || undefined}>
-        {pics.map((p) => (
+        {busy === 'search' && Array.from({ length: 8 }, (_, i) => <span key={i} className="ps-blank" aria-hidden="true"><i /><b /><b /></span>)}
+        {busy !== 'search' && pics.map((p) => (
           <button type="button" className="btn" key={p.id} aria-disabled={busy ? true : undefined} onClick={() => void add(p)} {...(p.preview ? { onMouseEnter: () => setPlaying(p.id), onMouseLeave: () => setPlaying(''), onFocus: () => setPlaying(p.id), onBlur: () => setPlaying('') } : {})}>
             <span className="ps-pic">
               <img src={p.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />

@@ -93,6 +93,7 @@ export function missingSheets(g: PlanGroup, people: People, sheets: number): num
 export type Move = { id: string; to: string; sheet: number | null };
 export type Check =
   | { kind: 'alone'; group: string; id: string; waitFor: string[]; move?: Move; why?: { kind: 'voice'; id: string } | { kind: 'three' } }
+  | { kind: 'apart'; group: string; ids: string[]; moves: Move[] }
   | { kind: 'missing'; group: string; sheets: number[]; fix?: { id: string; sheet: number } }
   | { kind: 'quiet'; group: string; ids: string[] };
 
@@ -117,13 +118,46 @@ export function bestGroup(groups: PlanGroup[], people: People, sheets: number, n
   return { group: from[0], sheet: neededSheet(here(from[0], people), sheets), why: { kind: 'three' } };
 }
 
-// What to look at before the groups start.
-export function checkPlan(groups: PlanGroup[], people: People, sheets: number): Check[] {
-  const out: Check[] = [];
+// Learners who each have nobody to work with, put together: in the first one's group, on a sheet each.
+export type Apart = { ids: string[]; group: string; moves: Move[] };
+const single = (g: PlanGroup, people: People) => here(g, people).length === 1;
+// With two or more alone, the best partner is another of them. One left over is offered another group; with no
+// other group, they join the last pair. `not`: learners the teacher has answered for already.
+export function apart(groups: PlanGroup[], people: People, sheets: number, not: string[] = []): Apart[] {
+  const alone = groups.filter((g) => single(g, people)).map((g) => ({ group: g.id, ...here(g, people)[0] })).filter((x) => !not.includes(x.id));
+  const size = Math.max(2, sheets), sets: (typeof alone)[] = [];
+  for (let i = 0; i < alone.length; i += size) sets.push(alone.slice(i, i + size));
+  if (sets.length > 1 && sets[sets.length - 1].length === 1 && !groups.some((g) => here(g, people).length > 1)) sets[sets.length - 2].push(...sets.pop()!);
+  return sets.filter((x) => x.length > 1).map(([first, ...rest]) => {
+    const seats: Seat[] = [{ id: first.id, sheet: first.sheet }];
+    const moves = rest.map(({ id, sheet }) => {
+      const mine = sheets > 1 && (sheet === null || seats.some((s) => s.sheet === sheet)) ? neededSheet(seats, sheets) : sheet;
+      seats.push({ id, sheet: mine });
+      return { id, to: first.group, sheet: mine };
+    });
+    return { ids: seats.map((s) => s.id), group: first.group, moves };
+  });
+}
+export function putTogether(groups: PlanGroup[], a: { ids: string[]; group: string; moves: Move[] }, sheets: number): PlanGroup[] {
+  const at = groups.some((g) => g.id === a.group) ? groups : moveTo(groups, a.ids[0], 'new', sheets > 1 ? 0 : null, sheets);
+  const to = groupOf(at, a.ids[0])!.id;
+  return a.moves.reduce((g, m) => moveTo(g, m.id, to, m.sheet, sheets), at);
+}
+// Someone here with no group yet, looked at as a group of one that the plan doesn't have.
+export const LOOSE = 'loose:';
+const looseOnes = (groups: PlanGroup[], people: People, sheets: number): PlanGroup[] =>
+  groups.length ? unplaced(groups, Object.keys(people)).filter((id) => people[id].here).map((id) => ({ id: LOOSE + id, seats: [{ id, sheet: sheets > 1 ? 0 : null }] })) : [];
+
+// What to look at before the groups start. `not`: learners the teacher has said to leave as they are.
+export function checkPlan(plan: PlanGroup[], people: People, sheets: number, not: string[] = []): Check[] {
+  const groups = [...plan, ...looseOnes(plan, people, sheets)];
+  const pairs = apart(groups, people, sheets, not), paired = pairs.flatMap((x) => x.ids);
+  const out: Check[] = pairs.map((x) => ({ kind: 'apart', ...x }));
   for (const g of groups) {
     const now = here(g, people);
     if (!now.length) continue;
     if (now.length === 1) {
+      if (paired.includes(now[0].id) || not.includes(now[0].id)) continue;
       const best = bestGroup(groups.filter((x) => here(x, people).length > 1), people, sheets, g.id);
       out.push({ kind: 'alone', group: g.id, id: now[0].id, waitFor: g.seats.filter((s) => s.id !== now[0].id).map((s) => s.id), ...(best ? { move: { id: now[0].id, to: best.group.id, sheet: best.sheet }, why: best.why.kind === 'voice' ? best.why : { kind: 'three' as const } } : {}) });
       continue;
@@ -144,20 +178,26 @@ export const startable = (groups: PlanGroup[], people: People): PlanGroup[] => g
 
 // While groups work: who has arrived without a group, and where they would help.
 export type Arrival = { id: string; to: string; sheet: number | null; why: { kind: 'sheet'; sheet: number } | { kind: 'voice'; id: string } | { kind: 'three' } };
-export function arrivals(groups: PlanGroup[], people: People, sheets: number): Arrival[] {
+// Each is worked out as if the one before had gone to their group, so no place is offered twice.
+export function arrivals(groups: PlanGroup[], people: People, sheets: number, not: string[] = []): Arrival[] {
+  let now = groups;
   return unplaced(groups, Object.keys(people))
-    .filter((id) => people[id].here && !people[id].lost)
+    .filter((id) => people[id].here && !people[id].lost && !not.includes(id))
     .flatMap((id) => {
-      const best = bestGroup(groups, people, sheets);
-      return best ? [{ id, to: best.group.id, sheet: best.sheet, why: best.why }] : [];
+      const best = bestGroup(now, people, sheets);
+      if (!best) return [];
+      now = moveTo(now, id, best.group.id, best.sheet, sheets);
+      return [{ id, to: best.group.id, sheet: best.sheet, why: best.why }];
     });
 }
-// Someone with nobody to work with: their partner's connection went, or they were given nobody.
-export function leftAlone(groups: PlanGroup[], people: People, sheets: number): (Move & { lost: string[] })[] {
+// Someone with nobody to work with: their partner's connection went, or they were given nobody. Two of them are
+// put together instead (apart).
+export function leftAlone(groups: PlanGroup[], people: People, sheets: number, not: string[] = []): (Move & { lost: string[] })[] {
+  const paired = [...not, ...apart(groups, people, sheets, not).flatMap((x) => x.ids)];
   return groups.flatMap((g) => {
     const now = here(g, people);
     const lost = g.seats.filter((s) => !now.includes(s)).map((s) => s.id);
-    if (now.length !== 1) return [];
+    if (now.length !== 1 || paired.includes(now[0].id)) return [];
     const best = bestGroup(groups.filter((x) => here(x, people).length > 1), people, sheets, g.id);
     return best ? [{ id: now[0].id, to: best.group.id, sheet: best.sheet, lost }] : [];
   });

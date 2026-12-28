@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { flushSync } from 'react-dom';
 import { byTouch, doubleTap, glide, pinch, swipe, useBackCloses, type Way } from '../lib/touch';
 import { UiIcon } from './UiIcon';
+import { within } from '../lib/buzz';
 import './picture-viewer.css';
 
 // A picture, larger, over the page: the one enlarger in ELT Suite. Two frames share it: pictures in a
@@ -82,7 +83,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
     const area = stage.current, pic = art.current;
     if (!area || !pic) return;
     const a = pic.getBoundingClientRect(), fx = (x - dx - a.left) / a.width, fy = (y - dy - a.top) / a.height;
-    flushSync(() => setZoom(Math.max(1, Math.min(MOST, next))));
+    flushSync(() => setZoom(within(zoom, next, 1, MOST)));
     const b = pic.getBoundingClientRect();
     area.scrollLeft += b.left + fx * b.width - x;
     area.scrollTop += b.top + fy * b.height - y;

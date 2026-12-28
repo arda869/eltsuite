@@ -1,7 +1,7 @@
 // A teacher's phone screens: the places along the bottom, teaching with one thumb, a class's page. Real touches.
 // Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { device } from './phone-teacher.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
@@ -73,9 +73,9 @@ async function teaching(s, BASE, axe) {
     L.forEach(([k, v], i) => { fs[`classes/${d.classId}/presence/pt-${i}`] = { name: v.displayName, learnerId: k.split('/')[3], itemId: d.itemId, taskId: 'one', at: { __ts: Date.now() + 6e6 } }; });
     localStorage.mockfs = JSON.stringify(fs);
   }, { root, d, KEYS });
-  const f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), press = (name) => bar.getByRole('button', { name, exact: true });
+  const f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), press = (name) => bar.getByRole('button', { name, exact: true });
   const top = f.locator('.suite-topbar'), sheet = (name) => f.getByRole('dialog', { name, exact: true }), close = (box) => box.getByRole('button', { name: 'Close', exact: true }).tap(), live = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k], `classes/${d.classId}/live/state`);
-  await f.goto(url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Live · 2 here').waitFor();
+  await teachOnPhone(f, url); await bar.waitFor(); await top.getByText('Task 1 of 2', { exact: true }).waitFor(); await top.getByText('Live · 2 here').waitFor();
   assert.deepEqual((await bar.locator('button:visible').allInnerTexts()).map((t) => t.trim()), ['Previous', 'Your class', 'Show answers', 'Tools', 'Next']);
   assert.ok(await press('Previous').isDisabled(), 'there is nothing before the first'); assert.equal(await f.locator('.frame-foot, .tb-teach').count(), 0, 'each thing is in one place');
   // Who needs you.

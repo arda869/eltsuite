@@ -113,9 +113,9 @@ test('no stretch of time holds more than the limit, across every edge', async ()
   assert.ok(used.length > 90 * 4, String(used.length));
 });
 
-test('each teacher has 60 searches an hour, and another teacher is not held up', async () => {
+test('each teacher has 200 searches an hour, and another teacher is not held up', async () => {
   const { search, db } = setup({ documents: { 'users/teacher-2': { role: 'teacher' } } });
-  for (let i = 0; i < 60; i++) await search({ words: 'rain' });
+  for (let i = 0; i < 200; i++) await search({ words: 'rain' });
   await refusedWith(search({ words: 'rain' }), 'resource-exhausted', 'busy');
   await search({ words: 'rain' }, NOW, { uid: 'teacher-2', token: {} });
   await search({ words: 'rain' }, NOW + HOUR + HOUR / 6);

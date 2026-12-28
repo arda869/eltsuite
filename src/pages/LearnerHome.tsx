@@ -3,14 +3,14 @@ import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
-import { VideoButton } from '../components/VideoCall';
+import { joinLiveLesson, VideoButton } from '../components/VideoCall';
 import { SharedRecordings } from '../components/Recordings';
 import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -59,6 +59,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   useClassTerms(classId);
   useServerOffset();
   usePresenceBeat(classId, user?.uid, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : '', itemId: '', taskId: '', avatar: profile?.avatar });
+  const navigate = useNavigate();
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const [topicsData, setTopics] = useState<Topic[] | null>(null);
   const [itemsData, setItems] = useState<Item[] | null>(null);
@@ -262,8 +263,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   Join call
                 </a>
               )}
-              {hasVideoRoom(modeOfItem(liveNow)) && c?.video?.url && <VideoButton c={c} name={name} />}
-              <Link className="btn primary" to={`/learn/${liveNow.id}`}>
+              <Link className="btn primary" to={`/learn/${liveNow.id}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
                 Join lesson
               </Link>
             </section>

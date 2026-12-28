@@ -35,7 +35,7 @@ import { useHasRecordings } from '../components/Recordings';
 import type { Stage } from '../components/rooms/LessonCall';
 import { Safe } from '../components/rooms/Safe';
 import { useLessonScreen } from '../lib/roomsSwitch';
-import { useOpenCall } from '../lib/calls';
+import { callElsewhere, leaveCall, useOpenCall, wasInVideo } from '../lib/calls';
 import { clearReady, endGroups, useRooms } from '../lib/groupRooms';
 import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
@@ -43,7 +43,8 @@ import { LIVE_BEAT } from '../lib/live';
 import { ask, askChoice, tell } from '../lib/ask';
 import { mayCloseTasks } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
-import { useMedia, usePhone } from '../lib/useMedia';
+import { onPhone, useMedia, usePhone } from '../lib/useMedia';
+import { teachNeedsRoom } from '../lib/lessonRoom';
 import { PresenterNotes, useFoldEmpty, usePresenterNotes } from '../components/PresenterNotes';
 import { headingKeys } from '../editor/headingKeys';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
@@ -73,7 +74,9 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
-import { joinClassVideo } from '../components/VideoCall';
+import { askToJoin, joinClassVideo, previewTeaching } from '../components/VideoCall';
+import { external } from '../lib/meetings';
+import { isNow, isSeries, occurrences, useClassSessionsState } from '../lib/sessions';
 import {
   addTask,
   deleteTask,
@@ -345,7 +348,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [pollOpen, setPollOpen] = useState(false);
   const [copiesOpen, setCopiesOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
-  const [raceWanted, setRaceWanted] = useState(false);
+  const [raceWanted, setRaceWanted] = useState(false), [asOpen, setAsOpen] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [nbPrefill, setNbPrefill] = useState<Prefill | null>(null);
   const [nbFocus, setNbFocus] = useState<string | null>(null);
@@ -556,6 +559,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   useEffect(() => { if (!cls) return; return onSnapshot(liveRef(cls), (s) => setLiveState(s.exists() ? (s.data() as LiveState) : null), () => {}); }, [cls]);
   const teachingHere = isLive(live) && live?.itemId === itemId;
+  const sessions = useClassSessionsState(videoHere && !teachingHere ? cls : undefined); // where this lesson is now, for its video
   // A lesson file taught live, in its hidden class (lib/lessonSession.ts): the same screen, with a code for
   // learners to join, no video call, and an end that closes the code.
   const session = c?.session;
@@ -624,10 +628,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       select(t);
       return;
     }
-    if (params.get('teach') === '1' && selected && live !== undefined && item !== undefined) {
-      if (params.get('race') === '1') setRaceWanted(true); // Race in class, from a flashcard set
+    if (params.get('teach') === '1' && selected && live !== undefined && item !== undefined && (!videoHere || teachingHere || (classDoc && sessions))) {
+      if (params.get('race') === '1' && (teachingHere || !onPhone())) setRaceWanted(true); // Race in class, from a flashcard set
       setParams({}, { replace: true });
-      if (!teachingHere && !session?.endedAt && item?.type === 'lesson' && canTeachLive(lessonMode)) toggleTeaching();
+      if (!teachingHere && !session?.endedAt && item?.type === 'lesson' && canTeachLive(lessonMode)) void startTeaching(params.get('video') === 'no');
       return;
     }
     // Print on Home opens the lesson with its print window.
@@ -1027,6 +1031,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const phoneView = useRef(false);
   useEffect(() => {
     if (phone && !preview && !(teachingHere && !editWhileTeaching)) (phoneView.current = true, setEditWhileTeaching(false), setPreview(true));
+    // Opening a lesson that is on now goes back to teaching, once the class says so. As a learner, chosen while teaching, stays.
+    if (phone && teachingHere && preview && phoneView.current && !viewer) { phoneView.current = false; setPreview(false); return; }
     if (!phone && phoneView.current) { phoneView.current = false; if (!viewer) setPreview(false); }
   }, [phone, preview, teachingHere, editWhileTeaching, viewer]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
@@ -1061,13 +1067,35 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [viewer, mode, item, itemId, classId, loadedTaskScope, keptTasks.length, steps.length]);
   // One press starts the lesson with the class's usual settings. The only thing asked first: whether to
   // take the class from a colleague who is teaching it now.
-  async function startTeaching() {
+  // Online, the video starts with the lesson: the teacher sees themselves first, and one press starts both. Not when
+  // the class meets in a room or in another tool now, and not when they are in the class's video already.
+  async function startTeaching(noVideo = false) {
     if (teachingHere || item?.type !== 'lesson') return true;
+    if (teachNeedsRoom()) return false;
     if (isLive(live) && live?.teacherUid && live.teacherUid !== user?.uid
       && !(await ask(`${live.teacherName || 'A colleague'} is teaching this class now. Start this lesson instead? Learners will follow you here, and the other lesson will end.`, { ok: 'Start teaching' }))) return false;
-    await toggleTeaching();
+    const now = occurrences(sessions ?? [], Date.now() - 6 * 3600e3, Date.now() + 3600e3).find((o) => isNow(o, 20) && (isSeries(o.s) || !o.s.itemId || o.s.itemId === itemId));
+    const room = !noVideo && !viewer && videoHere && !!c?.video?.url && !item.schedule?.url && !(now && (!now.s.online || external(now.s)));
+    const here = callOpen?.classId === classId, there = callElsewhere()?.classId === classId;
+    let video = here;
+    if (room && !here && c.video?.paused) showToast('The lesson is on without video. Your organisation has used its call minutes for this month.');
+    else if (room && !here) {
+      if (there) await joinClassVideo(c, true);
+      const how = there ? 'video' : await previewTeaching(c);
+      if (!how) return false;
+      video = how === 'video';
+    }
+    try {
+      await toggleTeaching(video);
+    } catch (e) {
+      console.error(e);
+      if (video && !here) leaveCall();
+      setCopyMsg('We couldn’t start the lesson. Check your connection and try again.');
+      return false;
+    }
     return true;
   }
+  useEffect(() => () => askToJoin(null), [itemId]); // the preview goes with the lesson it is for
   // The button in the bar asks first when learners are here, or when a colleague is the one teaching.
   async function askEnd() {
     if (session) return endSession();
@@ -1129,14 +1157,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       setPresent(false);
       setPreview(true);
     } else {
-      if (!(await startTeaching())) return;
+      if (!(await startTeaching())) return void (m === 'present' && document.fullscreenElement && document.exitFullscreen().catch(() => {}));
       setPreview(false);
       setEditWhileTeaching(false);
       setPresent(m === 'present');
     }
   }
-  async function toggleTeaching() {
-    if (!teachingHere && !canTeachLive(lessonMode)) return; // a lesson with printouts is never live
+  async function toggleTeaching(video = false) {
+    if (!teachingHere && (!canTeachLive(lessonMode) || onPhone())) return; // never from a phone; a lesson with printouts is never live
     // Always come back to the read-only teaching view, not an editing or preview state left over.
     if (!(await flush())) return;
     setEditWhileTeaching(false);
@@ -1150,7 +1178,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       await setLive(classId, {
         sync: false,
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
-        teaching: true,
+        teaching: true, video, // learners are told once: the lesson, with its video if the teacher is in it
         itemId,
         taskId: selected,
         teacherName: (user?.displayName || user?.email?.split('@')[0] || tr('Your teacher')).split(' ')[0],
@@ -2272,8 +2300,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
     </>
   ) : null;
+  // A phone starts no live lesson: Teach live is a row that says so, and seeing it as one of the learners is beside it.
+  const onlyOpens = phone && !viewer && !teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode);
+  const viewAs = task && !session && classmates.length ? <ViewAsLearner list classId={classId} classCode={c?.classCode ?? ''} roster={classmates} path={`/learn/${itemId}?task=${task.id}`} /> : undefined;
   const moreRows = (role?: 'menuitem') => (
     <>
+      {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>Teach live</button>}
+      {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>
+        View as a learner…
+        <span className="hint" style={{ display: 'block' }}>Open this task in a new tab, signed in as one of your learners</span>
+      </button>}
+      {onlyOpens && asOpen && viewAs}
       {!viewer && (
         <button role={role} onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
           Groups
@@ -2328,7 +2365,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => { if (callHere) { closeTools(); setPhoneSheet(null); } }, [callHere]); // eslint-disable-line react-hooks/exhaustive-deps
   const pollNow = !!(live?.poll?.open || live?.liveQuiz);
   // Where the video will be: over every tab of the pane until the call starts.
-  const videoStart = c && videoHere && !callDocked ? <TeacherLiveVideo c={c} live={live} teachingHere groupSets={groupSets} itemId={itemId} docked={callDocked} only="buttons" /> : null;
+  const videoStart = c && videoHere && !callDocked ? <TeacherLiveVideo c={c} live={live} teachingHere groupSets={groupSets} docked={callDocked} only="buttons" /> : null;
   const classToolList: ClassTool[] = [
     { id: 'timer', icon: 'timer', label: 'Timer', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
     { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
@@ -2572,6 +2609,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const titleEditable = !!item && !session && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
   const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" next=".frame-head input.task-title" value={item.title} onSave={(title) => updateItem(classId, itemId, { title })} /> : item.title;
   // Teaching from a phone, the bar says which task is on, and pressing it lists the lesson's tasks.
+  const backToVideo = phone && teachScreen && !!videoStart && !callOpen && wasInVideo(classId); // the page was opened again in the middle: the way back stands where the video was
   const phoneTeach = phone && teachScreen, taskCount = taskList.filter((x) => !isVariant(x)).length;
   const phoneTask = phone && teachScreen && task ? (
     <button type="button" className="pt-task" aria-haspopup="menu" aria-label={`Task ${taskNo} of ${taskCount}, ${task.title || 'Untitled task'}. Choose a task`} onClick={(e) => openMenuAt(e.currentTarget, tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t, i) => ({ label: `${i + 1}. ${t.title || 'Untitled task'}`, checked: t.id === task.id, onClick: () => { copies.open(null); void select(t.id); } })))}>
@@ -2607,7 +2645,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar ? null : phoneTeach ? <>{onSide && wayPicker}<NeedYou n={signalUids.filter((u) => signals[u]?.hand || signals[u]?.stuck).length} onOpen={() => setPhoneSheet('need')} />{status !== 'saved' && saveState}</> : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : besideName}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
-        {c && !viewer && (!menuBar || teachingHere) && videoHere && !!c.video?.url && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing || teachScreen} />}
+        {c && !viewer && (!menuBar || teachingHere) && videoHere && !!c.video?.url && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} docked={callDocked || callEditing || teachScreen} />}
         {!teachOverTask && !phoneTeach && teachTools}
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, make an easier or harder version, or see how learners did.' : undefined} /></div></details>}
@@ -2635,7 +2673,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
             // Nothing live in a lesson with printouts: its main action is printing.
             <button type="button" className="btn primary" onClick={() => void whenSaved(() => { setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
-          ) : (
+          ) : onlyOpens ? null : (
             <ModeMenu
               primary
               mode={mode === 'present' ? 'teach' : mode}
@@ -2645,7 +2683,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               live={teachingHere}
               online={inLesson.length}
               onMode={changeMode}
-              viewAs={task && !session && classmates.length ? <ViewAsLearner list classId={classId} classCode={c?.classCode ?? ''} roster={classmates} path={`/learn/${itemId}?task=${task.id}`} /> : undefined}
+              viewAs={viewAs}
             />
           )}
         </span>
@@ -2880,6 +2918,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             {!preview && !settingsEmpty && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? nbShown ? 'the class and the page settings' : 'the live answers' : nbShown ? 'the page settings' : 'the task settings'} />}
           </div>
           {callDocked && phone && !popout && <div ref={setCallStrip} />}
+          {backToVideo && <div className="rm-back">{videoStart}</div>}
           {callDocked && <div className="rm-center" ref={setCallCenter} hidden={callStage === 'task'} />}
           {nb.open && canNotebook && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher', teacher: true }} item={item} archived={c?.status !== 'active'} page={nb.page} onPage={nb.setPage} onBack={nb.back} pane={nbPane} onPane={() => { if (!panels.right) panels.toggleRight(); }} />}
           {planShown && planLesson && <main className="task-frame lplan-frame">
@@ -3097,7 +3136,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           onPrev={prevTask && (() => void select(prevTask.id, true))} onNext={nextTask && (() => void select(nextTask.id, true))}
           onClass={() => panels.toggleRight()} classOpen={panels.right}
           answers={qCount > 0 && !boardView && !nb.open ? { shown: revealN, total: qCount, some: revealN !== 0 || singles.length > 0, onShow: setReveal, onHide: hideAnswers } : null}
-          tools={classToolList} toolsNote={toolsNote} follow={!!live?.sync} onFollow={toggleSync} who={whoFollows} video={videoStart}
+          tools={classToolList} toolsNote={toolsNote} follow={!!live?.sync} onFollow={toggleSync} who={whoFollows} video={!backToVideo && videoStart}
           more={moreTools} timer={timerSettings} poll={<PollPane classId={classId} poll={live?.poll} here={inLesson.length} />}
           taskName={task.title || 'Untitled task'}
           notes={boardView || nb.open ? null : { first: notesFor === task.id ? notes.trim().split('\n')[0] : '', view: <NotesView doc={notesDoc} text={notes} />, edit: notesEditor('pn-editor', 'Add notes') }}

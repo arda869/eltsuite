@@ -164,7 +164,7 @@ async function keeps(s, BASE) {
     await f.goto(x.url); await f.locator('.frame-body').getByText('Which word is right?').waitFor(); await f.waitForTimeout(800); assert.equal(await f.locator('.fix-spot').count(), n, `in a class that is ${status}`);
   }
   // Nor while it is taught.
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
+  await teachOnPhone(f, f.url()); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
   await x.ctx.close();
 }
 

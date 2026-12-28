@@ -192,7 +192,7 @@ export function HomePage() {
     </div>
   );
   const lessonActs = (c: ClassDoc, i: Item, o?: Occurrence) => {
-    const mode = modeOfItem(i), teach = canTeachLive(mode);
+    const mode = modeOfItem(i), teach = canTeachLive(mode) && !phone;
     return <>
       {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       <Link className={'btn' + (teach ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>

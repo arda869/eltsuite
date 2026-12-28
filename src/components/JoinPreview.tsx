@@ -5,6 +5,7 @@ import { useDismiss } from '../lib/useDismiss';
 import { Avatar } from './avatars';
 import { I, MoreMenu, Video } from './CallScreen';
 import { UiIcon } from './UiIcon';
+import type { JoinAsk, JoinHow } from './VideoCall';
 import { Window } from './Window';
 
 // Before joining: yourself on camera, with the call's own microphone, camera and More. What is set here is
@@ -33,7 +34,7 @@ export function usePreview(call: OpenCall) {
   };
 }
 
-export function PreviewPicture({ p, name }: { p: Preview; name?: string }) {
+export function PreviewPicture({ p, name, go = 'Join' }: { p: Preview; name?: string; go?: string }) {
   const { s, call, mic, cam } = p, me = callMe(), track = s.tiles.find((t) => t.local)?.videoTrack;
   const [more, setMore] = useState(false);
   const moreRef = useDismiss<HTMLSpanElement>(more, () => setMore(false));
@@ -56,17 +57,17 @@ export function PreviewPicture({ p, name }: { p: Preview; name?: string }) {
           </span>
         </span>
       </div>
-      {blocked && <Blocked what={blocked} onAgain={p.again} />}
+      {blocked && <Blocked what={blocked} go={go} onAgain={p.again} />}
       {!blocked && s.error && <p className="kp-say" role="status">{s.error}</p>}
     </div>
   );
 }
 
-function Blocked({ what, onAgain }: { what: string; onAgain: () => Promise<void> }) {
+function Blocked({ what, go, onAgain }: { what: string; go: string; onAgain: () => Promise<void> }) {
   const [trying, setTrying] = useState(false);
   return (
     <div className="kp-blocked" role="alert">
-      <b>Your {what} {what.includes(' and ') ? 'are' : 'is'} blocked.</b> You can still join.
+      <b>Your {what} {what.includes(' and ') ? 'are' : 'is'} blocked.</b> You can still {go.toLowerCase()}.
       <AllowSteps what={what} />
       <button type="button" className="btn small-btn" disabled={trying} onClick={() => { setTrying(true); void onAgain().finally(() => setTrying(false)); }}>{trying ? 'One moment…' : 'Try again'}</button>
     </div>
@@ -82,19 +83,26 @@ export const AllowSteps = ({ what }: { what: string }) => (
   </ol>
 );
 
-/** A learner, before a lesson's video: themselves first, then Join. Closing it joins nothing. */
-export function JoinVideo({ call, quiet, onClose }: { call: OpenCall; quiet: boolean; onClose: () => void }) {
+/** Before a call: themselves first, then in. Closing it joins nothing. What the buttons say, and what else happens, comes with the ask. */
+export function JoinVideo({ ask, onClose }: { ask: JoinAsk; onClose: () => void }) {
+  const { call, quiet, title = 'Join the video', go = 'Join', without, done } = ask;
   const p = usePreview(call), other = useOpenCall();
-  const join = () => {
-    if (other) leaveCall(); // one call at a time
-    openCall({ ...call, ...p.start });
+  const end = (how: JoinHow) => {
+    if (how === 'video') {
+      if (other) leaveCall(); // one call at a time
+      openCall({ ...call, ...p.start });
+    }
     onClose();
+    done?.(how);
   };
   return (
-    <Window title="Join the video" kicker={call.title} size="md" className="kp-window" onClose={onClose} initial=".kp-go" outsideCloses={false}
+    <Window title={title} kicker={call.title} size="md" className="kp-window" onClose={() => end(null)} initial=".kp-go" outsideCloses={false}
       note={quiet && !p.mic ? 'Microphones are off now. You can turn yours on later.' : undefined}
-      actions={<button type="button" className="btn primary kp-go" onClick={join}>Join</button>}>
-      <PreviewPicture p={p} />
+      actions={<>
+        {without && <button type="button" className="btn kp-without" onClick={() => end('plain')}>{without}</button>}
+        <button type="button" className="btn primary kp-go" onClick={() => end('video')}>{go}</button>
+      </>}>
+      <PreviewPicture p={p} go={go} />
     </Window>
   );
 }
