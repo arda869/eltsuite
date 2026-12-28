@@ -1,0 +1,49 @@
+/* Questions in a message (pages/MessagesPage.tsx) and in “As a learner” (AskQuestion.tsx): the lesson's own
+   question, with each option a box to press, one button under it, and how the class answered. */
+.aq-card { font-family: var(--serif); }
+.bub-doc.aq-card.has-blocks { box-sizing: border-box; width: 100%; min-width: min(420px, 60vw); }
+.dock-chat .bub-doc.aq-card.has-blocks { min-width: 0; }
+.aq-card .stacked-choice { display: flex; gap: 8px; margin: 8px 0 0; }
+.aq-card .para:is(.q-lead, .q-follow) .stacked-choice { margin-left: 0; }
+.aq-card .stacked-choice .stack { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.aq-card .stacked-choice .stack-num { padding-top: 12px; }
+.aq-card .stacked-choice .stack-num:empty { display: none; }
+.aq-card .stacked-choice .opt { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); text-decoration: none; }
+.aq-card .stacked-choice .opt > span:not(.radio, .opt-n) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.aq-card .stacked-choice .opt:not(.on):has(input:not(:disabled)):hover { background: var(--surface); }
+.aq-card .stacked-choice .opt:has(input:focus-visible) { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: 2px; }
+.aq-card .stacked-choice .opt:has(input:disabled) { cursor: default; }
+.aq-card .stacked-choice .opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.aq-card .stacked-choice .opt.right { border-color: #7f9c84; background: color-mix(in srgb, #7f9c84 14%, var(--paper)); }
+.aq-card .stacked-choice .opt.wrong { border-color: #d9aaa3; }
+/* The sender's own message only says which is right: nobody has missed it there. */
+.aq-card.is-asker .opt.right.missed .radio { border-style: solid; box-shadow: inset 0 0 0 4px var(--paper); background: #7f9c84; }
+.aq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-family: var(--sans); }
+.aq-foot:focus { outline: none; }
+.aq-foot .btn { box-sizing: border-box; }
+.aq-foot .aq-go { flex: 1 1 100%; justify-content: center; height: 44px; min-height: 44px; border-radius: 10px; font: 600 15px var(--sans); }
+.aq-result { flex: 1 1 auto; font: 700 14px/1.4 var(--sans); color: var(--ink); }
+.aq-result.is-right { color: var(--right); }
+.aq-result.is-wrong { color: var(--ink); }
+.aq-sum { flex: 1 1 auto; min-width: 0; font: 600 13px/1.4 var(--sans); color: var(--muted); }
+.aq-who-sees { font: 12px/1.4 var(--sans); }
+
+/* Who answered what. */
+.aq-people { list-style: none; margin: 0; padding: 0; }
+.aq-people > li + li { border-top: 1px solid var(--hair); }
+.aq-person { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 14px/1.35 var(--sans); text-align: left; }
+button.aq-person { cursor: pointer; border-radius: 8px; }
+button.aq-person:hover { background: var(--surface); }
+button.aq-person:focus-visible { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: -2px; }
+.aq-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.aq-who b { font-weight: 600; overflow-wrap: anywhere; }
+.aq-said { font: 14.5px/1.4 var(--serif); overflow-wrap: anywhere; }
+.aq-mark { flex: none; font: 600 13px var(--sans); color: var(--muted); }
+.aq-mark.is-right { color: var(--right); }
+.aq-mark.is-wrong { color: var(--wrong); }
+.aq-theirs { padding: 4px 4px 16px 48px; }
+@media (max-width: 640px) { .aq-theirs { padding-left: 4px; } }
+
+/* A question written and not sent yet, above the writing box. */
+.aq-waits > span:first-child { flex: 1 1 auto; min-width: 0; }
+.aq-waits .icon-btn { flex: none; }

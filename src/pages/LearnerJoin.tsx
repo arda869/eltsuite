@@ -7,7 +7,8 @@ import { learnerEmail, learnerPassword } from '../lib/learners';
 import { joinLessonSession, noSuchCode } from '../lib/lessonSession';
 import { quizApi, saveSeat, type Seat } from '../quiz/live';
 import { LEARNER_NAME_MAX } from '../lib/joining';
-import { BAD_CODE, CodeChip, CodeStep, JoinFrame, NO_PIN, NameField, NameStep, PinBoxes, codeKind, codeWords, joinProblem, nameGap, readCode, secretGap } from './JoinParts';
+import { BAD_CODE, CodeChip, CodeStep, JoinFrame, NO_PIN, NameField, NameStep, PinBoxes, codeKind, codeWords, joinProblem, nameGap, noMatch, readCode, secretGap } from './JoinParts';
+import { buzz } from '../lib/buzz';
 
 function lastCode() {
   try {
@@ -54,7 +55,7 @@ export function LearnerJoin(_: { home?: boolean }) {
       catch (e) { if (!noSuchCode(e)) throw e; lesson = e; }
       try { const r = await quizApi<Seat>('join', { code, name: name.trim() }); saveSeat({ runId: r.runId, pid: r.pid, token: r.token, name: r.name, member: r.member }); nav(`/game/${code}`); }
       catch (e) { throw noSuchCode(e) && /ended|finished/.test((lesson as Error).message) ? lesson : e; }
-    } catch (e) { setError(noSuchCode(e) && !/ended|finished/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite. Check your connection and try again.'); } finally { setBusy(false); }
+    } catch (e) { if (noSuchCode(e)) buzz('no'); setError(noSuchCode(e) && !/ended|finished/.test((e as Error).message) ? 'We couldn’t find that code. Check it with your teacher.' : (e as Error).message || 'We couldn’t reach ELT Suite. Check your connection and try again.'); } finally { setBusy(false); }
   }
 
   async function submit(e: FormEvent) {
@@ -78,7 +79,9 @@ export function LearnerJoin(_: { home?: boolean }) {
         /* ignore */
       }
     } catch (err) {
-      setError(joinProblem((err as { code?: string }).code ?? '', usePassword));
+      const c = (err as { code?: string }).code ?? '';
+      if (noMatch(c)) buzz('no');
+      setError(joinProblem(c, usePassword));
       setPin(NO_PIN);
       setPassword('');
       setTried(false);
@@ -87,7 +90,7 @@ export function LearnerJoin(_: { home?: boolean }) {
     }
   }
 
-  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else setError(raw ? BAD_CODE : 'Type the code first.'); }} /></JoinFrame>;
+  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else { if (raw) buzz('no'); setError(raw ? BAD_CODE : 'Type the code first.'); } }} /></JoinFrame>;
   const again = () => { setOpen(false); setCode(''); setError(''); };
   if (codeKind(code) === 'number') return <JoinFrame><NameStep raw={code} onChangeCode={again} name={name} onName={setName} busy={busy} error={error} missing={tried && !name.trim() ? 'Type your name.' : ''} onJoin={() => void byNumber()} /></JoinFrame>;
   return (

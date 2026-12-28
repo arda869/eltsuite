@@ -28,6 +28,7 @@ import { AppSetupDialog, usePush } from '../components/AppSetup';
 import { TextSizes } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
 import { ThemeChoice } from '../lib/theme';
+import { buzz, buzzOn, canBuzz, setBuzz } from '../lib/buzz';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
 import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
@@ -149,7 +150,7 @@ export function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [enter, setEnter] = useState(enterSendOn());
   const lessonStartHidden = useLessonStartHidden();
-  const [sounds, setS] = useState(soundsOn());
+  const [sounds, setS] = useState(soundsOn()), [vibrates, setVibrates] = useState(buzzOn);
   const push = usePush();
   const [naming, setNaming] = useState(false);
   const [nameSaid, setNameSaid] = useState('');
@@ -268,6 +269,9 @@ export function SettingsPage() {
           <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
           </Row>
+          {canBuzz() && <Row title="Vibration" hint="Your phone vibrates when you hold, move or finish something.">
+            <Toggle label="Vibration" on={vibrates} onChange={(v) => { setBuzz(v); setVibrates(v); buzz('tick'); }} />
+          </Row>}
           {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="ELT Suite then opens like an app">
             <button type="button" className="btn small-btn" onClick={() => setAppOpen(true)}>
               Show me how

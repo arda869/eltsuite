@@ -19,7 +19,10 @@ async function starts(s, BASE, axe) {
     // A finger to the left shows Share and Delete; a touch elsewhere puts the row back and opens nothing.
     const swipe = async (t) => { await row(t).evaluate((x) => x.scrollIntoView({ block: 'center' })); const b = await row(t).boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); };
     await swipe('Term plan'); const act = (n) => d.locator('.row-swipe').getByRole('button', { name: n }); await act('Delete').waitFor(); await fingers(d, '.row-swipe', `Share and Delete ${at}`); await pic(d, `swipe-${w}`);
-    await row('Book list').locator('.af-open').tap(); await act('Delete').waitFor({ state: 'detached' }); await d.waitForTimeout(300); assert.match(d.url(), /\/collab$/, `closing the row opened a file ${at}`);
+    // The finger goes where the row is: moving the page to it first would put the open row back by itself.
+    const next = await row('Book list').locator('.af-open').boundingBox(), spot = [next.x + 24, next.y + next.height / 2];
+    assert.ok(await d.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.af-row'), spot), `the row beside the open one is out of reach ${at}`);
+    await d.touchscreen.tap(...spot); await act('Delete').waitFor({ state: 'detached' }); await d.waitForTimeout(300); assert.match(d.url(), /\/collab$/, `closing the row opened a file ${at}`);
     await swipe('Term plan'); await act('Share').tap(); await d.locator('.wn').first().waitFor(); await d.goBack(); await d.locator('.wn').first().waitFor({ state: 'detached' });
     await swipe('Term plan'); await act('Delete').tap(); await row('Term plan').waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row('Term plan').waitFor();
     // Hold one, tap another: what to do is at the foot, each with its name. Back clears.

@@ -133,6 +133,7 @@ import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import { shortName } from '../lib/shortNames';
 import { notesNow, versionsOf } from '../lib/versions';
+import { afterCheck, buzz } from '../lib/buzz';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -170,7 +171,7 @@ export function LearnerLesson() {
   // The next try at handing in an exam whose time is up, and whether its last words came too late.
   const [examTry, setExamTry] = useState(0);
   const [examCut, setExamCut] = useState(false);
-  const submittingExamRef = useRef(false), pressedCheck = useRef('');
+  const submittingExamRef = useRef(false), pressedCheck = useRef(''), answerDue = useRef('');
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
   const [liveKnown, setLiveKnown] = useState(false);
@@ -660,16 +661,17 @@ export function LearnerLesson() {
   async function check(released?: unknown): Promise<boolean> {
     if (!base || busy) return false;
     if (released !== true && !(await handInShort(task?.content))) return false;
-    setBusy(true);setCheckError('');pressedCheck.current = current;
+    setBusy(true);setCheckError('');pressedCheck.current = current;answerDue.current = released === true ? '' : current;
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
       try { await assessCopy(classId, itemId, base.taskId, 'check'); }
-      catch { setCheckError('We couldn’t check your answers. They’re still here. Check your connection and try again.'); }
+      catch { answerDue.current = ''; setCheckError('We couldn’t check your answers. They’re still here. Check your connection and try again.'); }
       finally { setBusy(false); }
       return true;
     }
     if (!(await saves.flush(base.taskId))) {
       sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you hand them in.');
+      answerDue.current = '';
       setBusy(false);
       return true;
     }
@@ -679,6 +681,7 @@ export function LearnerLesson() {
     try {
       await finishCheck();
     } catch (error) {
+      answerDue.current = '';
       sayFor(base.taskId, task?.title ?? '', feedbackFailure(error));
     } finally {
       if (stillOn(base.taskId)) dirty.current = false;
@@ -706,6 +709,8 @@ export function LearnerLesson() {
       const result = await checkSubTask(classId, itemId, base.taskId, partId);
       if (stillOn(base.taskId)) {
         marking();
+        const part = qs.filter((q) => partQuestionIds[partIds.indexOf(partId)]?.includes(q.id)), felt = afterCheck({ exam: !!scope, told: showScore, ...scoreTask(part, keyWithSame(task?.content, result.key), responses) });
+        if (felt) buzz(felt);
         setCheckedParts(result.checkedParts);
         setKey(result.key);
         setChecked(result.complete);
@@ -862,6 +867,7 @@ export function LearnerLesson() {
         setCheckError('We couldn’t save some of your answers, so your exam isn’t handed in yet. Check your connection and try again.');
         return;
       }
+      buzz('done'); // handed in, whatever the answers are
       if (without) await showHandedIn();
     } catch {
       setCheckError(auto ? 'Your time is up, but we couldn’t hand in your exam. Stay on this page and we’ll try again.' : 'Your answers are saved, but your exam isn’t handed in yet. Check your connection and try again.');
@@ -913,6 +919,14 @@ export function LearnerLesson() {
   }, [looking, task?.content, responses, withShared]);
   // The way on comes where Check was: a second tap on Check is not a tap on it. A task that opens checked has no such tap.
   useEffect(() => { if (checked && pressedCheck.current === current) justChecked.current = performance.now(); pressedCheck.current = ''; }, [checked, current]);
+  // The phone answers this learner's own Check once the marks show. In a group the key comes a moment after. Never in an exam.
+  useEffect(() => {
+    if (answerDue.current !== current) { answerDue.current = ''; return; } // they went to another task
+    if (!checked || !key) return;
+    answerDue.current = '';
+    const felt = afterCheck({ exam: !!scope || item?.type === 'exam', told: showScore && !neutralResult, score: result.score, total: result.total });
+    if (felt) buzz(felt);
+  }, [checked, key, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const onwards = (then: () => void) => { if (!phone || performance.now() - justChecked.current > 1000) then(); };
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
   const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect' || isGame(q))));

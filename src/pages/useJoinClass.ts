@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import type { ClassDoc } from '../lib/classes';
 import { joinClass, reasonOf, type Joined } from '../lib/learning';
-import { NO_PIN, codeKind, codeWords, joinProblem, nameGap, readCode, secretGap } from './JoinParts';
+import { NO_PIN, codeKind, codeWords, joinProblem, nameGap, noMatch, readCode, secretGap } from './JoinParts';
+import { buzz } from '../lib/buzz';
 
 const OWN = 'You teach this class. To see it as your learners do, open it and choose “As a learner”.';
 
@@ -28,6 +29,7 @@ export function useJoinClass({ classes, myName, given = '' }: { classes: ClassDo
 
   function next(raw = code) {
     if (codeKind(raw) === 'number') return wrong('code', 'That’s the code of a lesson or a quiz. A class code looks like ABC-123.');
+    if (codeKind(raw) !== 'class' && raw) buzz('no');
     if (codeKind(raw) !== 'class') return wrong('code', raw ? 'A class code looks like ABC-123. Check it and try again.' : 'Type the code first.');
     if (teaches(raw)) return wrong('code', OWN);
     clear();
@@ -45,6 +47,7 @@ export function useJoinClass({ classes, myName, given = '' }: { classes: ClassDo
       setStep('in');
     } catch (e) {
       const why = reasonOf(e);
+      if (noMatch((e as { code?: string }).code ?? '')) buzz('no');
       wrong('secret', why === 'own' ? OWN : why === 'many' ? (e as Error).message : joinProblem((e as { code?: string }).code ?? '', usePassword));
       setPin(NO_PIN);
       setPassword('');

@@ -62,6 +62,7 @@ export function PinBoxes({ value, onChange, boxes, wrong }: { value: string[]; o
 // The code, the name or the PIN was wrong. The learner sees one message for all of them, so nobody can
 // find out from this page which names or codes are real.
 const NO_MATCH = new Set(['functions/not-found', 'functions/invalid-argument', 'auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/user-disabled']);
+export const noMatch = (code: string) => NO_MATCH.has(code);
 /** Why joining didn't work, wherever someone joins with a class code, a name and a PIN. */
 export const joinProblem = (code: string, usePassword: boolean) =>
   code === 'functions/resource-exhausted' || code === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'

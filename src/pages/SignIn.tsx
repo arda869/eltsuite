@@ -18,6 +18,7 @@ import { useSignUp } from '../lib/signup';
 import './welcome.css';
 import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
 import { Loader } from '../components/Loader';
+import { buzz } from '../lib/buzz';
 
 type Mode = 'signin' | 'create' | 'reset' | 'link' | 'code';
 
@@ -132,6 +133,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       const c = await readCode(text);
       if (!c) {
         if (fromLink) return setOver({ title: 'We couldn’t find this invitation', body: 'Check the code and try again. Codes look like ABCD-EF23. If the code still doesn’t work, ask the person who sent it for a new one.' });
+        buzz('no');
         return setError('We couldn’t find that code. Check it and try again. Codes look like ABCD-EF23.');
       }
       const problem = codeProblem(c);
@@ -140,6 +142,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         setMode('signin');
         return setOver({ title: codeState(c) === 'used' ? 'This invitation has already been used' : codeState(c) === 'expired' ? 'This invitation has expired' : 'This invitation has been turned off', body: 'If you already have an account, sign in. If not, ask the person who sent it for a new one.' });
       }
+      if (problem) buzz('no');
       if (problem) return setError(problem + ' Ask whoever invited you for a new one.');
       keepCode(c.code);
       setOver(null);
