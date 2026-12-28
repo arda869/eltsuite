@@ -85,8 +85,7 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     await p.evaluate(async (id) => { const { doc, deleteDoc } = await import('/test/mock/firestore.ts'); await deleteDoc(doc({}, 'sessions/' + id)); }, inv.id);
     await v.getByRole('heading', { name: 'This link has stopped working' }).waitFor({ timeout: 20000 });
     await axe(v, 'A class’s link that has stopped', out);
-    if (s.errors.length) throw Error(s.errors.join('; '));
-    await s.ctx.close();
+    return s;
   },
   'Visitors: formatted notes in the calendar, and older plain notes as they were': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE);
@@ -106,7 +105,6 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByText('Changed “').first().waitFor(); await p.waitForTimeout(800); await row.click(); // a click straight after saving is left out
     await card.locator('strong', { hasText: 'Bring dice' }).waitFor();
     need(!(await mails(p)).length, 'Nobody is invited, so nothing is sent');
-    if (s.errors.length) throw Error(s.errors.join('; '));
-    await s.ctx.close();
+    return s;
   },
 });
