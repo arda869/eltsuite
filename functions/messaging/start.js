@@ -11,7 +11,7 @@ const isKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 128 &&
 const words = (v, most) => (typeof v === 'string' ? v.trim().slice(0, most) : '');
 const refuse = (code, message) => { throw new HttpsError(code, message); };
 
-async function superAdmin(db, token) {
+export async function superAdmin(db, token) {
   const email = String(token?.email ?? '').toLowerCase();
   if (!email) return false;
   return email === OWNER || (token.email_verified === true && (await db.doc(`superAdmins/${email}`).get()).exists);
