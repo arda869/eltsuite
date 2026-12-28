@@ -584,11 +584,11 @@ export function SuperApps({ d }: { d: SuperData }) {
       <Panel title="Pronunciation feedback">
         <PronunciationSwitch />
       </Panel>
-      <Panel title="What runs calls">
-        <CallTools />
-      </Panel>
       <Panel title="Rooms in online lessons">
         <LessonScreenSwitch />
+      </Panel>
+      <Panel title="What runs calls">
+        <CallTools />
       </Panel>
     </div>
   );

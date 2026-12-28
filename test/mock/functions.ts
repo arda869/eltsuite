@@ -361,6 +361,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'startCallRoom') {
     const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
     if (own) return { data: own };
+    const mine = d.forWhats?.[0]?.startsWith('breakout:') ? await (await import('./own-calls')).startGroups(d.forWhats) : null;
+    if (mine) return { data: { rooms: mine } };
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));

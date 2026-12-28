@@ -1153,6 +1153,7 @@ service cloud.firestore {
     // Calls on our own tool, their passes for the relay, and what a month used: written by functions/calls only.
     // A super admin sees the month in Super Admin.
     match /ownCalls/{id} { allow read, write: if false; }
+    match /ownRooms/{classId} { allow read, write: if false; }
     match /relayPasses/{id} { allow read, write: if false; }
     match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).

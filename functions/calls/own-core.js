@@ -5,6 +5,7 @@
 //
 //   admin/calls              which tool each kind of call uses, set by a super admin. Nothing there: Daily
 //   ownCalls/{id}            Firestore, server only: the call, its two people and its passes
+//   ownRooms/{classId}       which of them is a class's call now (classCall.js)
 //   ownCalls/{id}            Realtime Database, while it is on:
 //     who/{uid}              who the server let in, and as what (server only)
 //     off/{uid}, gone/{uid}  a microphone or camera turned off, a person removed (server only)
@@ -27,11 +28,11 @@ export const FREE_GB = 1000; // Cloudflare's, each month, for the relay and the 
 const PASSES = 200; // for one call: joining again after a bad connection takes one
 const MOST_BYTES_A_SECOND = 750_000;
 const KEEP_MS = 30 * 864e5;
-const refuse = (code, message) => { throw new CallRefused(code, message); };
-const ENDED = 'This call has ended.';
-const okId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,140}$/.test(v);
-const read = async (db, path) => (await db.doc(path).get()).data();
-const newId = () => 'o-' + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+export const refuse = (code, message) => { throw new CallRefused(code, message); };
+export const ENDED = 'This call has ended.';
+export const okId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,140}$/.test(v);
+export const read = async (db, path) => (await db.doc(path).get()).data();
+export const newId = () => 'o-' + [...crypto.getRandomValues(new Uint8Array(20))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 export const monthOf = (at) => new Date(at).toISOString().slice(0, 7);
 
 /** Which tool a kind of call uses: ours only where a super admin chose it and the relay has its key. */
@@ -66,7 +67,7 @@ export async function reserveOwnCall(db, { uid, key, learner, chatId, chat, conn
   return { url: OWN + id, name: id };
 }
 
-async function caller(db, uid) {
+export async function caller(db, uid) {
   const [user, account] = await Promise.all([read(db, `users/${uid}`), read(db, `accounts/${uid}`)]);
   if (!['teacher', 'learner'].includes(user?.role)) refuse('permission-denied', 'This account can’t use calls.');
   if (account?.suspended === true) refuse('permission-denied', 'This account is paused, so it can’t use calls.');
@@ -78,11 +79,12 @@ async function theCall(db, id) {
   if (!c) refuse('not-found', ENDED);
   return c;
 }
-const live = (rtdb, id, path = '') => rtdb.ref(`ownCalls/${id}${path && '/' + path}`);
+export const live = (rtdb, id, path = '') => rtdb.ref(`ownCalls/${id}${path && '/' + path}`);
 
 /** Into the call. A pass for one of its two people; for anyone else with its link, the call goes on in a Daily room. */
 export async function joinOwnCall({ db, rtdb, turn, daily, uid, data, now = Date.now() }) {
   const id = data?.call, c = await theCall(db, id);
+  if (c.kind !== 'oneToOne') refuse('invalid-argument', 'Choose a call.');
   if (c.state === 'moved') return { moved: c.movedTo };
   if (c.state !== 'on' || now - c.at > CALL_MS) refuse('failed-precondition', ENDED);
   const me = uid ? await caller(db, uid).catch(() => null) : null;
@@ -167,7 +169,7 @@ export async function removeOne({ db, rtdb, turn, uid, data }) {
   return { done: true };
 }
 
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+export const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 /** What a call used, from what each browser noted: how long it lasted, everyone's minutes, and what the relay sent them. */
 export function usedBy(use, start, now) {
   let from = Infinity, to = 0, ms = 0, bytes = 0;
@@ -190,6 +192,7 @@ async function addUse(db, at, org, kind, { length = 0, minutes = 0, bytes = 0, c
 }
 
 /** Closes a call and counts it, once. Its people's names go; what is left says when it was and between which accounts. */
+// (A class's call has no list of people: classCall.js.)
 export async function finishOwnCall({ db, rtdb, id, now = Date.now() }) {
   const ref = db.doc(`ownCalls/${id}`);
   const use = (await live(rtdb, id, 'use').get()).val();
@@ -199,14 +202,14 @@ export async function finishOwnCall({ db, rtdb, id, now = Date.now() }) {
     const activeRef = db.doc(`callActiveReservations/${was.by}`), active = await tx.get(activeRef);
     const rooms = { ...(active.get('rooms') ?? {}) };
     if (rooms[id]) { delete rooms[id]; tx.set(activeRef, { rooms }); }
-    tx.update(ref, { counted: true, state: was.state === 'moved' ? 'moved' : 'over', endedAt: now, users: {}, people: Object.fromEntries(Object.entries(was.people).map(([k, p]) => [k, { role: p.role }])) });
+    tx.update(ref, { counted: true, state: was.state === 'moved' ? 'moved' : 'over', endedAt: now, users: {}, people: Object.fromEntries(Object.entries(was.people ?? {}).map(([k, p]) => [k, { role: p.role }])) });
     return was;
   });
   if (!c) return false;
   const used = usedBy(use, c.at, now);
-  await addUse(db, now, c.org, 'oneToOne', { ...used, calls: used.minutes ? 1 : 0 });
+  await addUse(db, now, c.org, c.kind, { ...used, calls: used.minutes ? 1 : 0 });
   await live(rtdb, id).remove();
-  if (c.state === 'on') {
+  if (c.state === 'on' && c.chatId) {
     const chat = db.doc(`chats/${c.chatId}`), call = (await chat.get()).data()?.call;
     if (call?.room === id && !call.ended) await chat.update({ 'call.ended': now });
   }
@@ -276,12 +279,25 @@ export async function relayUsed({ db, uid, data, now = Date.now() }) {
 }
 
 /** For a super admin: which keys the server has, and with `check`, a pass for two minutes to try the relay with. */
-export async function callTools({ turn, keys, data }) {
+export async function callTools({ turn, sfu, keys, data }) {
   const missing = [!keys.id && 'CLOUDFLARE_TURN_KEY_ID', !keys.token && 'CLOUDFLARE_TURN_KEY_TOKEN'].filter(Boolean);
-  if (data?.do !== 'check' || !turn) return { ready: !!turn, missing };
+  const classMissing = [!keys.appId && 'CLOUDFLARE_SFU_APP_ID', !keys.appToken && 'CLOUDFLARE_SFU_APP_TOKEN'].filter(Boolean);
+  const base = { ready: !!turn, missing, classReady: !!sfu, classMissing };
+  if (data?.do !== 'check') return base;
+  let out = base;
+  if (turn) try { out = { ...out, ice: (await turn.servers(120)).ice }; } catch (e) { out = { ...out, refused: [401, 403, 404].includes(e?.status), problem: true }; }
+  if (sfu) out = { ...out, ...(await trySfu(sfu, data)) };
+  return out;
+}
+/** A class call with nobody in it: this browser sends a sound to Cloudflare and is sent it back. Step by step, as `data.step` says. */
+async function trySfu(sfu, { step, send, take, offer, mid, answer }) {
   try {
-    return { ready: true, missing, ice: (await turn.servers(120)).ice };
+    if (step === 'send') { const s = await sfu.open(), name = newId(), p = await sfu.publish(s, String(offer), [{ mid: String(mid), trackName: name }]); return { class: { send: s, name, answer: p.answer } }; }
+    if (step === 'take') { const s = await sfu.open(), t = await sfu.take(s, [{ sessionId: String(send), trackName: String(take) }]); return { class: { take: s, offer: t.offer } }; }
+    if (step === 'answer') return { class: { done: await sfu.answer(String(take), String(answer)) } };
+    return {};
   } catch (e) {
-    return { ready: true, missing, refused: [401, 403, 404].includes(e?.status), problem: true };
+    console.error('The check of class calls failed.', e?.message);
+    return { classProblem: e?.refused ? 'refused' : 'down' };
   }
 }

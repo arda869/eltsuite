@@ -54,10 +54,11 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
   - name: Calls on our own tool, who may be in one and what is counted
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-own-calls "node test/own-calls-access.mjs"
-  - name: Calls on our own tool, two real pages through a stand-in relay
+  - name: Calls on our own tool, real pages through a stand-in relay and a stand-in SFU
     run: |
       npx playwright install --with-deps chromium
       node test/own-calls-ui.mjs
+      node test/own-rooms-ui.mjs
   - name: Class recording script privacy, QR access and migration
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs"
   - name: Learner discussion timeline and access

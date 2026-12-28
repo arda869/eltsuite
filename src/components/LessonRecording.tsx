@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { ask, tell } from '../lib/ask';
 import { useAuth } from '../lib/auth';
-import { callElsewhere, openCallNow, type OpenCall } from '../lib/calls';
+import { callElsewhere, moveToSpareRoom, openCallNow, type OpenCall } from '../lib/calls';
+import { isOwnClass } from '../lib/callEngine';
 import { db } from '../lib/firebase';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -77,12 +78,13 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
   if (!may || !online || compact || inGroupRoom(call)) return null;
   async function start() {
     const yes = await ask(
-      `Record this lesson? Everyone in the call sees “This lesson is being recorded” the whole time, and so does anyone who joins later. It records the main room: sound, cameras and shared screens. Group rooms are never recorded. The recording is kept with the lesson for ${RECORDING_DAYS} days, then deleted. Only the class’s teachers can watch it, until you share it.`,
+      `Record this lesson? Everyone in the call sees “This lesson is being recorded” the whole time, and so does anyone who joins later. It records the main room: sound, cameras and shared screens. Group rooms are never recorded. The recording is kept with the lesson for ${RECORDING_DAYS} days, then deleted. Only the class’s teachers can watch it, until you share it.${isOwnClass(call.url) ? ' The class goes to its other video room first. The call stops for a moment and starts again by itself.' : ''}`,
       { ok: 'Start recording' },
     );
     if (!yes) return;
     setBusy(true);
     try {
+      await moveToSpareRoom(); // only from our own tool, where nothing can be recorded
       await askRecording({ action: 'start', classId, id: crypto.randomUUID() });
     } catch (e) {
       void tell(recordingError(e, 'We couldn’t start the recording. Nothing was recorded. Check your connection and try again.'));

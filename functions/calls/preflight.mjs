@@ -1,4 +1,4 @@
-// Are the relay's two secrets in Secret Manager for the ownCall function? Metadata only, never a value.
+// Are Cloudflare's secrets in Secret Manager for the ownCall function: two for the relay, two for class calls? Metadata only, never a value.
 // Without them the function is still deployed and every call stays on Daily: a release never fails for this.
 import { applicationDefault } from 'firebase-admin/app';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,9 @@ const there = async (name) => {
     return false;
   }
 };
-const id = await there('CLOUDFLARE_TURN_KEY_ID'), token = await there('CLOUDFLARE_TURN_KEY_TOKEN');
+const names = { TURN_ID: 'CLOUDFLARE_TURN_KEY_ID', TURN_TOKEN: 'CLOUDFLARE_TURN_KEY_TOKEN', SFU_ID: 'CLOUDFLARE_SFU_APP_ID', SFU_TOKEN: 'CLOUDFLARE_SFU_APP_TOKEN' };
+const has = Object.fromEntries(await Promise.all(Object.entries(names).map(async ([k, name]) => [k, await there(name)])));
 const file = 'functions/.env.lesson-lit';
-writeFileSync(file, readFileSync(file, 'utf8').replace(/^ELT_CALLS_TURN_(ID|TOKEN)=.*\n?/gm, '') + `ELT_CALLS_TURN_ID=${id}\nELT_CALLS_TURN_TOKEN=${token}\n`);
-console.log(id && token ? 'The call relay’s keys are there: our own calls can be turned on in Super Admin.' : 'The call relay’s keys aren’t all there: every call stays on Daily.');
+writeFileSync(file, readFileSync(file, 'utf8').replace(/^ELT_CALLS_\w+=.*\n?/gm, '') + Object.entries(has).map(([k, v]) => `ELT_CALLS_${k}=${v}\n`).join(''));
+console.log(has.TURN_ID && has.TURN_TOKEN ? 'The call relay’s keys are there: our own calls can be turned on in Super Admin.' : 'The call relay’s keys aren’t all there: every call between two people stays on Daily.');
+console.log(has.SFU_ID && has.SFU_TOKEN ? 'The keys for class calls are there: classes can be chosen in Super Admin.' : 'The keys for class calls aren’t all there: every class stays on Daily.');

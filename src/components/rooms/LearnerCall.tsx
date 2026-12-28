@@ -10,7 +10,7 @@ import { clockText, nameList, type Voice } from '../../lib/roomPlan';
 import { setSignal, useMySignal } from '../../lib/session';
 import { Avatar } from '../avatars';
 import { useCallKeys, Video, Voices } from '../CallScreen';
-import { joinClassVideo } from '../VideoCall';
+import { classRoomUrl, joinClassVideo } from '../VideoCall';
 import { UiIcon } from '../UiIcon';
 import { FoldPictures, useVideoFolded } from './ClassVideo';
 import { CompareCards } from './LessonCall';
@@ -44,11 +44,11 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const quiet = listenOnly || !!s.micBlocked;
   useEffect(() => {
     if (!here || !on || !open) return;
-    const want = target?.url ?? c.video!.url;
+    const want = target?.url ?? classRoomUrl(c);
     if (open.url === want) return;
     if (target) openCall({ url: target.url, title: target.name, sub: c.name, kind: 'audio', classId: c.id, group: target.group, micOff: quiet, camOff: true });
-    else void joinClassVideo(c, false, undefined, { micOff: micsOff || quiet });
-  }, [target?.url, on, here, open?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+    else void joinClassVideo(c, false, undefined, open.group ? { micOff: micsOff || quiet } : { micOff: !s.mic, camOff: !s.cam }); // the class moved to its other room
+  }, [target?.url, on, here, open?.url, c.video?.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (here && open?.group && s.status === 'error') setBroken(open.url);
   }, [here, open?.group, s.status]); // eslint-disable-line react-hooks/exhaustive-deps

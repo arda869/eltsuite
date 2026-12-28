@@ -1,6 +1,6 @@
 import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { engineState, isOwn, onEngineEnded, onEngineMoved, startEngine, stopEngine } from './callEngine';
+import { engineState, isOwn, isOwnClass, onEngineEnded, onEngineMoved, startEngine, stopEngine } from './callEngine';
 import { setActivity } from './status';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { app, auth, db } from './firebase';
@@ -126,11 +126,22 @@ onEngineEnded(() => {
   say({ t: 'gone' });
 });
 // The same call, in another room: nobody has to do anything.
-onEngineMoved((url) => {
+const goOn = (url: string) => {
   if (!current) return;
-  set({ ...current, url });
+  const s = engineState(), was = s.status === 'joined' ? { micOff: !s.mic, camOff: !s.cam } : {}; // as this person had them
+  set({ ...current, ...was, url });
   void startEngine(current);
-});
+};
+onEngineMoved(goOn);
+/** A class on our own tool goes to its Daily room, everyone in it together, for the rest of the lesson. Returns when this page is in it. */
+export async function moveToSpareRoom() {
+  const c = current;
+  if (!c || !isOwnClass(c.url)) return;
+  const { url } = (await httpsCallable<unknown, { url: string }>(getFunctions(app, 'us-central1'), 'ownCall')({ do: 'spare', call: c.url.slice(4) })).data;
+  if (current && current.url !== url) goOn(url);
+  for (let i = 0; i < 100 && !(engineState().call?.url === url && engineState().status !== 'joining'); i++) await new Promise((r) => setTimeout(r, 250));
+  if (engineState().status !== 'joined') throw Error('The other room did not open');
+}
 export const openCallNow = () => current;
 declare const __BUILD__: string;
 if (__BUILD__ === 'dev') (window as unknown as { __openCall: typeof openCall }).__openCall = openCall;

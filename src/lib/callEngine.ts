@@ -73,6 +73,8 @@ let moved: ((url: string) => void) | null = null;
 export const onEngineMoved = (f: (url: string) => void) => void (moved = f);
 /** On our own tool (ownCall.ts), not Daily. The server chooses when a call starts. */
 export const isOwn = (url: string) => url.startsWith('own:');
+/** A class's call on our own tool. */
+export const isOwnClass = (url: string) => url.startsWith('own:class-');
 const subs = new Set<(s: EngineState) => void>();
 const emit = (p: Partial<EngineState>) => {
   st = { ...st, ...p };
@@ -166,7 +168,7 @@ declare const __BUILD__: string;
 // development and tests the stand-in for rooms called “mock:”.
 async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
   if (isOwn(url)) {
-    const own = new (await import('./ownCall')).OwnCall(code);
+    const own = url.startsWith('own:class-') ? new (await import('./ownRoom')).OwnRoom(code) : new (await import('./ownCall')).OwnCall(code);
     own.onMoved = (to) => moved?.(to);
     return own as unknown as DailyCall;
   }
@@ -216,9 +218,11 @@ export function startEngine(call: OpenCall) {
     // call object, so going from a room with one to a room without starts a new object instead.
     const from = st.call;
     const token = call.token ?? (await hostKeyFor(call.url));
-    if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && (token || !lastToken)) {
+    if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && !isOwn(from.url) && !isOwn(call.url) && (token || !lastToken)) {
       if (await switchTo(call, token)) return;
     }
+    // From one tool to the other, or on our own: a call object of its own for each room, just as quick there.
+    if (co && st.status === 'joined' && !from?.group && call.group && from?.classId === call.classId) mainCam = co.localVideo();
     // Coming back to the class from a group: the camera is as this person had it, never on by itself.
     if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
     await stopNow();

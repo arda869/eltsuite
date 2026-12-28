@@ -36,7 +36,7 @@ export type ClassDoc = {
   session?: import('./lessonSession').LessonSession;
   learnerCount?: number;
   dates?: { start?: string | null; end?: string | null };
-  video?: { url: string; room: string; at?: number; paused?: boolean } | null; // paused: the organisation has used its call minutes this month
+  video?: { url: string; room: string; at?: number; paused?: boolean; own?: string | null } | null; // paused: the organisation has used its call minutes this month
   // the class's own video room (Daily), made by scripts/video.mjs // the course's first and last day, as YYYY-MM-DD
   meeting?: Meeting | null;
   createdAt?: Timestamp;

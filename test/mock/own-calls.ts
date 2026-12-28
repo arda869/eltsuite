@@ -1,6 +1,7 @@
 // The server's own code for calls on our own tool (functions/calls), on the stand-in databases. The relay is
 // test/relay.mjs: `mockrelay` in localStorage is the address of its key service. Without it there is no key.
-// `mockrelaydown` = the relay's service refuses the key.
+// `mockrelaydown` = the relay's service refuses the key. `mocksfu` is the address of test/sfu.mjs, for class calls;
+// `mocksfudown` = it refuses the key.
 import { adminDb, adminRtdb } from './quiz-admin';
 import { getAuth } from './auth';
 import { doc, getDoc, getDocs, collection, updateDoc } from './firestore';
@@ -8,6 +9,10 @@ import { doc, getDoc, getDocs, collection, updateDoc } from './firestore';
 import * as core from '../../functions/calls/own-core.js';
 // @ts-expect-error the server's own file, without types
 import { turnService } from '../../functions/calls/turn.js';
+// @ts-expect-error the server's own file, without types
+import * as cls from '../../functions/calls/classCall.js';
+// @ts-expect-error the server's own file, without types
+import { sfuService } from '../../functions/calls/sfu.js';
 
 const me = () => getAuth().currentUser?.uid as string | undefined;
 const turn = () => { const host = localStorage.getItem('mockrelay'); return host ? turnService({ keyId: 'key', token: localStorage.getItem('mockrelaydown') ? 'wrong' : 'secret', host, fetcher: (u: string, o: RequestInit) => fetch(u, o) }) : null; };
@@ -24,8 +29,21 @@ export async function startOwn(what: string) {
   const user = await read(`users/${uid}`), learner = user?.role === 'learner';
   return core.reserveOwnCall(adminDb, { uid, key: learner ? user!.learnerId : uid, learner, chatId: id, chat: await read(`chats/${id}`), connected: !!turn() }) as Promise<{ url: string; name: string } | null>;
 }
+const sfu = () => { const host = localStorage.getItem('mocksfu'); return host ? sfuService({ appId: 'app', token: localStorage.getItem('mocksfudown') ? 'wrong' : 'secret', host, fetcher: (u: string, o: RequestInit) => fetch(u, o) }) : null; };
+/** Rooms for the groups of a class that is on our own tool; null when it is on Daily. */
+export async function startGroups(whats: string[]) {
+  const [, classId] = whats[0].split(':'), c = await read(`classes/${classId}`);
+  return (await cls.classOnOwn(adminDb, classId, c)) ? cls.openGroups(adminDb, { uid: me(), classId, cls: c, groups: whats.map((w) => w.split(':')[2]) }) : null;
+}
 export async function ownCall(data: any) {
-  const run = { join: core.joinOwnCall, left: core.leaveOwnCall, off: core.turnOff, remove: core.removeOne, studio: core.relayForStudio, used: core.relayUsed, tools: core.callTools, check: core.callTools }[data.do as string];
+  const it = { db: adminDb, rtdb: adminRtdb, turn: turn(), sfu: sfu(), daily, uid: me(), data, keys: { id: !!turn(), token: !!turn(), appId: !!sfu(), appToken: !!sfu() } };
+  const inClass = !!cls.classOf(data.call), away = data.in === 'class';
+  // As in functions/calls/index.js.
+  const run = {
+    join: inClass ? cls.joinClassCall : core.joinOwnCall, left: inClass ? cls.leaveClassCall : core.leaveOwnCall, off: away ? cls.classOff : core.turnOff, remove: away ? cls.classRemove : core.removeOne,
+    send: cls.sendTracks, stop: cls.stopTracks, take: cls.takeTracks, answer: cls.answerTracks, sizes: cls.sizeTracks, spare: cls.spareRoom, class: cls.chooseClass, classes: cls.chosenClasses,
+    studio: core.relayForStudio, used: core.relayUsed, tools: core.callTools, check: core.callTools,
+  }[data.do as string];
   await new Promise((r) => setTimeout(r, 40));
-  return run({ db: adminDb, rtdb: adminRtdb, turn: turn(), daily, uid: me(), data, keys: { id: !!turn(), token: !!turn() } });
+  return run(it);
 }

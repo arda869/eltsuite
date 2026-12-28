@@ -115,5 +115,61 @@ try {
   assert.equal((await core.relayUsed(it('tea', { pass: s.pass, bytes: 5e5 }))).counted, true); assert.equal((await core.relayUsed(it('tea', { pass: s.pass, bytes: 4e5 }))).counted, false); await no(core.relayUsed(it('tom', { pass: s.pass, bytes: 9e5 })), 'permission-denied');
   assert.equal((await db.doc('ownCallUse/' + core.monthOf(Date.now())).get()).data().kinds.together.bytes, 5e5);
   ok('Record together: the relay for its own people only, as before without it, and its data is counted');
+
+  // ---- a class
+  const K = await import('../functions/calls/classCall.js');
+  for (const [k, v] of Object.entries({
+    'classes/c1': { teacherId: 'tea', coTeachers: { tom: { role: 'viewer' } }, name: 'B1', classCode: 'B1-AAA', learnerCount: 2, status: 'active', org: 'o1', video: { url: 'https://daily.example/c-1', room: 'c-1' } }, 'classes/c2': { teacherId: 'out', learnerCount: 1, status: 'active', video: { url: 'https://daily.example/c-2', room: 'c-2' } },
+    'classes/big': { teacherId: 'tea', learnerCount: 15, status: 'active', video: { url: 'https://daily.example/c-3', room: 'c-3' } }, 'classCodes/B1-AAA': { classId: 'c1' }, 'classes/c1/members/u-mia': { learnerId: 'mia' }, 'classes/c1/members/u-leo': { learnerId: 'leo' }, 'users/u-ana': { role: 'learner', learnerId: 'ana' },
+  })) await db.doc(k).set(v);
+  const did = []; let sn = 0;
+  const sfu = { open: async () => 'ses-' + ++sn, publish: async (s, o, t) => (did.push(['publish', s, ...t.map((x) => x.trackName)]), { answer: 'v=0 answer', names: t.map((x) => x.trackName) }), take: async (s, l) => (did.push(['take', s, ...l.map((x) => x.sessionId + ' ' + x.trackName)]), { offer: 'v=0 offer', tracks: l.map((x, i) => ({ ...x, mid: String(i) })) }), answer: async () => true, layer: async (s, l) => (did.push(['layer', s, l]), true), close: async (s, m) => (did.push(['close', s, ...m]), true) };
+  const cit = (uid, data, more = {}) => ({ db, rtdb, sfu, turn, uid, data, ...more }), call = 'class-c1', own = async (id = 'c1') => (await db.doc('classes/' + id).get()).get('video').own ?? null, sdp = 'v=0'.padEnd(40, ' ');
+  await no(K.chooseClass(cit('', { class: 'big', on: true })), 'failed-precondition'); await no(K.chooseClass(cit('', { code: 'nope', on: true })), 'not-found'); await no(K.chooseClass(cit('', { class: 'c1', on: true }, { sfu: null })), 'failed-precondition');
+  assert.deepEqual(await K.joinClassCall(cit('tea', { call })), { moved: 'https://daily.example/c-1' }, 'Daily until it is chosen');
+  assert.equal((await K.chooseClass(cit('', { code: 'b1-aaa', on: true }))).now, 'own'); assert.equal(await own(), 'own:class-c1');
+  const [jt, jm] = await Promise.all([K.joinClassCall(cit('tea', { call })), K.joinClassCall(cit('u-mia', { call }))]);
+  assert.equal(jt.call, jm.call, 'Two who come together get one call'); assert.deepEqual([jt.host, jm.host, jm.role], [true, false, 'learner']); assert.equal((await K.joinClassCall(cit('tom', { call }))).host, false, 'A teacher who only views the class isn’t its host');
+  for (const u of ['out', 'u-ana', 'off']) await no(K.joinClassCall(cit(u, { call })), 'permission-denied'); await no(K.joinClassCall(cit(undefined, { call })), 'unauthenticated');
+  ok('a class is chosen by a super admin, and its call is for its own teachers and learners only');
+
+  const id = jt.call, mark = (u, sid) => set(R(who(u), id, 'here/' + u), seat(sid)); await K.joinClassCall(cit('u-leo', { call })); await mark('tea', 'a'); await mark('u-mia', 'b'); await mark('u-leo', 'c');
+  const send = (uid, sid, kinds, more = {}) => K.sendTracks(cit(uid, { call: id, sid, fresh: true, offer: sdp, tracks: kinds.map((kind, i) => ({ kind, mid: String(i) })), ...more }));
+  await send('u-mia', 'b', ['audio', 'video']); await send('tea', 'a', ['audio']);
+  await no(send('u-mia', 'z', ['screen'], { fresh: false }), 'failed-precondition'); await no(send('out', 'z', ['audio']), 'permission-denied'); await no(send('u-mia', 'b', ['audio', 'audio']), 'invalid-argument');
+  const r = await K.takeTracks(cit('u-leo', { call: id, sid: 'c', fresh: true, want: [{ uid: 'u-mia', kind: 'audio' }, { uid: 'u-mia', kind: 'video', layer: 1 }, { uid: 'tea', kind: 'video' }, { uid: 'nobody', kind: 'audio' }] }));
+  assert.deepEqual(r.got.map((x) => x.uid + x.kind), ['u-miaaudio', 'u-miavideo']); assert.ok(!/ses-|audio-|video-/.test(JSON.stringify(r)), 'No name of Cloudflare’s reaches a page');
+  for (const u of [mia, tea]) { await assertFails(get(R(u, id, 'sfu'))); await assertFails(set(R(u, id, 'on/u-leo/audio'), 'x')); await assertSucceeds(get(R(u, id, 'on'))); } await assertFails(get(R(who('out'), id, 'on')));
+  // Another class's call: its people can't be asked for from here, and this pass opens nothing there.
+  await db.doc('classes/c2/members/u-ana').set({ learnerId: 'ana' }); await K.chooseClass(cit('', { class: 'c2', on: true })); const j2 = await K.joinClassCall(cit('u-ana', { call: 'class-c2' }));
+  await no(K.takeTracks(cit('u-ana', { call: id, sid: 'x', fresh: true, want: [] })), 'permission-denied'); assert.deepEqual((await K.takeTracks(cit('u-ana', { call: j2.call, sid: 'x', fresh: true, want: [{ uid: 'u-mia', kind: 'audio' }] }))).got, []);
+  await no(K.sizeTracks(cit('u-leo', { call: id, sid: 'other', sizes: [] })), 'failed-precondition'); did.length = 0; await K.sizeTracks(cit('u-leo', { call: id, sid: 'c', sizes: [{ mid: '1', layer: 2 }, { mid: '9', layer: 2 }] })); assert.deepEqual(did[0][2], [{ mid: '1', layer: 2 }], 'Only one’s own lines');
+  ok('sound and pictures are asked for by person, inside one call, and Cloudflare’s names stay on the server');
+
+  for (const f of [K.classOff, K.classRemove]) for (const u of ['u-leo', 'tom']) await no(f(cit(u, { call: id, who: 'u-mia', what: 'audio' })), 'permission-denied');
+  did.length = 0; await K.classOff(cit('tea', { call: id, who: ['u-mia', 'u-leo', 'tea'], what: 'audio' })); assert.deepEqual(did.map((x) => x[0]), ['close']); assert.equal((await get(R(mia, id, 'on/u-mia/audio'))).val(), null); assert.ok((await get(R(mia, id, 'off/u-mia/audio'))).val()); assert.equal((await get(R(mia, id, 'off/tea'))).val(), null);
+  did.length = 0; await K.classRemove(cit('tea', { call: id, who: 'u-leo' })); assert.ok(did.some((x) => x[0] === 'close'), 'They are sent nothing more'); await no(K.joinClassCall(cit('u-leo', { call })), 'permission-denied'); await no(send('u-leo', 'c', ['audio']), 'permission-denied'); await assertFails(get(R(leo, id, 'here')));
+  ok('a teacher’s off and out are done at Cloudflare by the server');
+
+  // Groups: each has a call of its own, and a learner is let into theirs only.
+  await db.doc('classes/c1/groupRooms/mia').set({ group: 'g1' }); await db.doc('classes/c1/groupRooms/ana').set({ group: 'g2' }); await db.doc('classes/c1/members/u-ana').set({ learnerId: 'ana' });
+  await no(K.openGroups(db, { uid: 'tea', classId: 'c1', cls: {}, groups: ['a/b'] }), 'invalid-argument');
+  const rooms = await K.openGroups(db, { uid: 'tea', classId: 'c1', cls: (await db.doc('classes/c1').get()).data(), groups: ['g1', 'g2'] }); assert.equal(rooms[0].url, 'own:class-c1/g1');
+  const ga = await K.joinClassCall(cit('u-mia', { call: 'class-c1/g1' })), gb = await K.joinClassCall(cit('u-ana', { call: 'class-c1/g2' })); assert.equal(new Set([ga.call, gb.call, id]).size, 3);
+  await no(K.joinClassCall(cit('u-mia', { call: 'class-c1/g2' })), 'permission-denied'); await no(K.joinClassCall(cit('u-leo', { call: 'class-c1/g1' })), 'permission-denied'); await no(K.joinClassCall(cit('tea', { call: 'class-c1/g9' })), 'failed-precondition');
+  await no(send('u-mia', 'b', ['audio']), 'permission-denied'); await assertFails(get(R(mia, id, 'on'))); assert.equal((await K.joinClassCall(cit('tea', { call: 'class-c1/g2' }))).call, gb.call);
+  await db.doc('classes/c1/groupRooms/mia').set({ group: 'g2' }); assert.equal((await K.joinClassCall(cit('u-mia', { call: 'class-c1/g2' }))).call, gb.call); await assertFails(get(R(mia, ga.call, 'here')));
+  // A group whose call was closed while nobody was in it opens again.
+  await core.finishOwnCall({ db, rtdb, id: gb.call }); assert.notEqual((await K.joinClassCall(cit('u-mia', { call: 'class-c1/g2' }))).call, gb.call); assert.equal((await K.joinClassCall(cit('u-mia', { call }))).call, id);
+  // A teacher who writes our tool into their own class, without a super admin's choice, is on Daily.
+  await db.doc('classes/big').update({ 'video.own': 'own:class-big' }); assert.deepEqual(await K.joinClassCall(cit('tea', { call: 'class-big' })), { moved: 'https://daily.example/c-3' });
+  ok('groups: one’s own only, one room at a time, and only classes a super admin chose');
+
+  await no(K.spareRoom(cit('u-mia', { call })), 'permission-denied'); assert.equal((await K.chooseClass(cit('', { class: 'c1', on: false }))).now, 'later', 'A call that is on keeps its tool'); assert.equal(await own(), 'own:class-c1'); await K.chooseClass(cit('', { class: 'c1', on: true }));
+  await K.spareRoom(cit('tea', { call })); assert.equal((await get(R(mia, id, 'moved'))).val(), 'https://daily.example/c-1'); assert.equal(await own(), null); assert.deepEqual(await K.joinClassCall(cit('u-mia', { call })), { moved: 'https://daily.example/c-1' });
+  const now = Date.now(); await core.tidyOwnCalls({ db, rtdb, now: now + 600000 }); await K.tidyClasses({ db, rtdb, connected: true, now: now + 600000 }); assert.equal(await own(), null); await K.tidyClasses({ db, rtdb, connected: true, now: now + 4 * 3600e3 }); assert.equal(await own(), 'own:class-c1');
+  await db.doc('classes/c1').update({ 'video.paused': true }); await no(K.joinClassCall(cit('tea', { call })), 'resource-exhausted'); await db.doc('classes/c1').update({ 'video.paused': false, status: 'archived' }); await no(K.joinClassCall(cit('tea', { call })), 'failed-precondition'); await db.doc('classes/c1').update({ status: 'active' });
+  const again = (await K.joinClassCall(cit('tea', { call }))).call; for (let i = 0; i < 15; i++) await rtdb.ref(`ownCalls/${again}/here/p${i}`).set({ sid: 'p' + i, beat: Date.now() }); assert.deepEqual(await K.joinClassCall(cit('u-mia', { call })), { moved: 'https://daily.example/c-1' }, 'The sixteenth takes everyone to Daily');
+  ok('the spare room, the next lesson, a paused or closed class, and one person too many');
   console.log(`${n} checks passed.`);
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await env.cleanup(); process.exit(); }

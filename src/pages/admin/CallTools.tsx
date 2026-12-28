@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { askToolState, dataWarning, FREE_GB, saveCallTools, tryRelay, watchCallMonth, watchCallTools, type CallMonth, type CallTools as Tools, type ToolState } from '../../lib/callTools';
+import { askClasses, askToolState, chooseClass, dataWarning, FREE_GB, saveCallTools, tryClassCalls, tryRelay, watchCallMonth, watchCallTools, type CallMonth, type CallTools as Tools, type ChosenClass, type ToolState } from '../../lib/callTools';
 import { Setting, Switch } from './ui';
 
 const SAID = {
@@ -9,6 +9,14 @@ const SAID = {
   down: 'We couldn’t reach the relay just now. Try again in a few minutes. Calls carry on with Daily.',
   blocked: 'The key works, but no sound came through on this network. Try again on another network.',
 };
+
+const CLASS_SAID = {
+  works: 'It works. Sound went to Cloudflare as in a class call, and came back.',
+  refused: 'Cloudflare refused the app. Check that its ID and its secret belong together, save them again and release again.',
+  down: 'We couldn’t reach Cloudflare just now. Try again in a few minutes. Classes carry on with Daily.',
+  blocked: 'The app works, but no sound came through on this network. Try again on another network.',
+};
+const missingText = (what: string, stays: string, names: string[]) => `${what} set up yet, so ${stays} Daily. Missing from the server’s secrets: ${names.join(' and ')}. Add ${names.length > 1 ? 'them' : 'it'}, then release again.`;
 
 // Which tool each kind of call uses. Daily unless it is changed here; the server reads it as a call starts.
 export function CallTools() {
@@ -28,12 +36,12 @@ export function CallTools() {
   const warn = dataWarning(month.bytes ?? 0);
   return (
     <>
-      <p className="hint">Daily runs every call unless you turn on our own tool here. A call that’s already on keeps the tool it started with. Classes, groups, meetings and calls with a link stay on Daily.</p>
+      <p className="hint">Daily runs every call unless you turn on our own tool here. A call that’s already on keeps the tool it started with. Meetings, group chats and calls with a link stay on Daily.</p>
       {row('oneToOne', 'Calls between two people', 'Calls in a chat between two people. If a third person joins, the call moves to Daily by itself. With a learner in the call, neither person’s device sees the other’s internet address. There are no backgrounds yet.')}
       {row('together', 'Record together', 'Colleagues on a school network that blocks calls can hear each other too.')}
       {state && !ready && (
         <span className="hint" role="status">
-          {state === 'unknown' ? 'We couldn’t check our own tool just now. Every call uses Daily.' : `Our own tool isn’t set up yet, so every call uses Daily. Missing from the server’s secrets: ${state.missing.join(' and ')}. Add ${state.missing.length > 1 ? 'them' : 'it'}, then release again.`}
+          {state === 'unknown' ? 'We couldn’t check our own tool just now. Every call uses Daily.' : missingText('Our own calls between two people aren’t', 'they use', state.missing)}
         </span>
       )}
       {ready && (
@@ -42,7 +50,49 @@ export function CallTools() {
         </Setting>
       )}
       {said && <span className="hint" role="status">{said}</span>}
+      <SmallClasses state={state === 'unknown' ? null : state} />
       {warn && <span className="error" role="alert">{warn}</span>}
+      {error && <span className="error" role="alert">{error}</span>}
+    </>
+  );
+}
+
+// The classes that use our own tool for their lessons, each chosen here. The rest stay on Daily.
+function SmallClasses({ state }: { state: ToolState | null }) {
+  const [list, setList] = useState<ChosenClass[] | null>(null), [code, setCode] = useState(''), [busy, setBusy] = useState(''), [said, setSaid] = useState(''), [error, setError] = useState('');
+  useEffect(() => { let here = true; askClasses().then((x) => here && setList(x), () => here && setList([])); return () => { here = false; }; }, []);
+  const ready = !!state?.classReady;
+  const change = async (which: { class: string } | { code: string }, on: boolean) => {
+    setBusy('class'); setError(''); setSaid('');
+    try {
+      const r = await chooseClass(which, on);
+      setList(r.classes);
+      if (on) setCode('');
+      setSaid(r.now === 'later' ? 'Saved. Someone is in this class’s video room now, so it changes after they leave.' : on ? 'Saved. This class’s next lesson starts on our own tool.' : 'Saved. This class is back on Daily.');
+    } catch (e) { setError((e as Error).message && !/internal/i.test((e as Error).message) ? (e as Error).message : 'We couldn’t save that just now. Check your connection and try again.'); }
+    setBusy('');
+  };
+  return (
+    <>
+      <Setting title="Small classes" about="Lessons of the classes you choose here run on our own tool, for up to 14 learners and a teacher. Each class’s Daily room stays ready: the teacher can move everyone there from the call’s More menu. Its groups use our own tool too. Recorded lessons use Daily. There are no backgrounds yet.">
+        <form style={{ display: 'flex', gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (code.trim()) void change({ code: code.trim() }, true); }}>
+          <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Class code" aria-label="Class code" disabled={!ready || !!busy} style={{ width: 128 }} />
+          <button type="submit" className="btn" style={{ height: 36 }} disabled={!ready || !!busy || !code.trim()}>Add the class</button>
+        </form>
+      </Setting>
+      {list?.map((c) => (
+        <Setting key={c.id} title={c.name} about={`${c.teacher ? `${c.teacher} · ` : ''}${c.learners === 1 ? '1 learner' : `${c.learners} learners`} · ${c.own ? 'On our own tool' : 'On Daily until its room is empty'}`}>
+          <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => void change({ class: c.id }, false)} aria-label={`Move ${c.name} back to Daily`}>Back to Daily</button>
+        </Setting>
+      ))}
+      {list && !list.length && ready && <span className="hint">No classes yet. Type a class’s code and it’ll appear here.</span>}
+      {state && !ready && <span className="hint" role="status">{missingText('Our own class calls aren’t', 'every class uses', state.classMissing ?? [])}</span>}
+      {ready && (
+        <Setting title="Check class calls" about="Sends a sound to Cloudflare as a class call does, and back to you.">
+          <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => { setBusy('check'); setSaid(''); void tryClassCalls().then((r) => (setSaid(CLASS_SAID[r]), setBusy(''))); }}>{busy === 'check' ? 'Checking…' : 'Check class calls'}</button>
+        </Setting>
+      )}
+      {said && <span className="hint" role="status">{said}</span>}
       {error && <span className="error" role="alert">{error}</span>}
     </>
   );

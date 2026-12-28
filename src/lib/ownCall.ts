@@ -12,10 +12,13 @@ import { heldOff, leads, LOST_AFTER, mayTell, nextMove, quality, SCREEN_BITS, se
 // way through is looked for on the same connection, and then a new connection is made, for as long as the
 // call is open. One of the two (`leads`) makes the offers, so the two never talk across each other.
 
-export type Pass = { uid: string; name: string; role: 'teacher' | 'learner'; key: string; host: boolean; relay: boolean; ice: RTCIceServer[]; seconds: number; moved?: string };
-type Who = Record<string, { key: string; name: string; role: 'teacher' | 'learner'; host: boolean }>;
-type Here = { sid: string; at: number; beat: number; mic: boolean; cam: boolean; screen: boolean; micAt?: number; camAt?: number; avatar?: string; photo?: string };
-type Sig = { from: string; s: string; to: string; n: number; k: 'offer' | 'answer' | 'ice' | 'again' | 'size' | 'say' | 'bye'; d: string };
+export type Pass = { uid: string; name: string; role: 'teacher' | 'learner'; key: string; host: boolean; relay: boolean; ice: RTCIceServer[]; seconds: number; moved?: string; call?: string };
+const OWN = 'own:';
+/** A track as Daily's call object describes one. */
+export const line = (on: boolean, t?: MediaStreamTrack | null, wait = false) => (on && t ? { state: wait ? 'loading' : 'playable', persistentTrack: t } : on ? { state: 'loading' } : { state: 'off' });
+export type Who = Record<string, { key: string; name: string; role: 'teacher' | 'learner'; host: boolean }>;
+export type Here = { sid: string; at: number; beat: number; mic: boolean; cam: boolean; screen: boolean; micAt?: number; camAt?: number; avatar?: string; photo?: string };
+export type Sig = { from: string; s: string; to: string; n: number; k: 'offer' | 'answer' | 'ice' | 'again' | 'size' | 'say' | 'bye'; d: string };
 type Kind = 'audio' | 'video';
 type Off = Record<string, { audio?: number; video?: number }>;
 
@@ -200,42 +203,45 @@ export class OwnCall {
   layer = 2; // how large the other person is drawn here
   /** The engine is told when the call goes on somewhere else. */
   onMoved: ((url: string) => void) | null = null;
-  private id = '';
-  private on_: Record<string, Handler[]> = {};
-  private want = { audio: false, video: false };
-  private pick: { audio?: string; video?: string } = {};
-  private noise = true;
-  private hall: Who = {};
-  private here: Record<string, Here> = {};
-  private off: Off = {};
-  private link: Link | null = null;
-  private stops: (() => void)[] = [];
-  private at = 0;
-  private userData: Record<string, unknown> = {};
-  private lost = false;
-  private heard = Date.now();
-  private lastBeat = -1;
-  private speaker = '';
-  private passAt = 0;
-  private renewing: Promise<void> | null = null;
-  private jobs: Record<Kind, Promise<void>> = { audio: Promise.resolve(), video: Promise.resolve() };
+  protected id = '';
+  private address = ''; // what the pages call it: a class's call has a name of its own for each lesson
+  protected on_: Record<string, Handler[]> = {};
+  protected want = { audio: false, video: false };
+  protected pick: { audio?: string; video?: string } = {};
+  protected noise = true;
+  protected hall: Who = {};
+  protected here: Record<string, Here> = {};
+  protected off: Off = {};
+  protected link: Link | null = null;
+  protected stops: (() => void)[] = [];
+  protected at = 0;
+  protected userData: Record<string, unknown> = {};
+  protected lost = false;
+  protected net: 'good' | 'warning' | 'bad' = 'good'; // our own sending, where it is known
+  protected heard = Date.now();
+  protected lastBeat = -1;
+  protected speaker = '';
+  protected passAt = 0;
+  protected renewing: Promise<void> | null = null;
+  protected jobs: Record<Kind, Promise<void>> = { audio: Promise.resolve(), video: Promise.resolve() };
   constructor(private code?: string) {}
 
   on(e: string, f: Handler) { (this.on_[e] ??= []).push(f); return this; }
-  private emit(e: string, ev: object = {}) { for (const f of this.on_[e] ?? []) f({ action: e, ...ev }); }
+  protected emit(e: string, ev: object = {}) { for (const f of this.on_[e] ?? []) f({ action: e, ...ev }); }
   changed() { this.emit('participant-updated'); }
-  private path(p: string) { return ref(rtdb, `ownCalls/${this.id}/${p}`); }
+  protected path(p: string) { return ref(rtdb, `ownCalls/${this.id}/${p}`); }
   tell(uid: string, m: Omit<Sig, 'from'>) { if (!this.over) void push(this.path(`sig/${uid}`), { from: this.pass!.uid, ...m }); }
 
   async join(o: { url: string; userName?: string; userData?: Record<string, unknown>; startVideoOff?: boolean; startAudioOff?: boolean }) {
-    this.id = o.url.replace(/^own:/, '');
+    this.id = this.address = o.url.replace(/^own:/, '');
     this.userData = o.userData ?? {};
     let pass: Pass;
-    try { pass = await ask<Pass>({ do: 'join', call: this.id, ...(this.code ? { code: this.code } : {}) }); }
+    try { pass = await ask<Pass>({ do: 'join', call: this.address, ...(this.code ? { code: this.code } : {}) }); }
     catch (e) { throw new CallError(say(e, 'We couldn’t join the call. Check your connection and try again.')); }
     if (pass.moved) throw new CallMoved(pass.moved);
     if (this.over) return;
     this.pass = pass;
+    if (pass.call) this.id = pass.call;
     this.passAt = Date.now();
     this.at = Date.now();
     this.want = { audio: !o.startAudioOff, video: !o.startVideoOff };
@@ -244,9 +250,9 @@ export class OwnCall {
     if (this.want.video) void this.use('video');
     this.emit('joined-meeting');
   }
-  private move(url: string) { if (this.moved || this.over) return; this.moved = true; this.onMoved?.(url); }
-  private moved = false;
-  private follow() {
+  protected move(url: string) { if (this.moved || this.over) return; this.moved = true; this.onMoved?.(url); }
+  protected moved = false;
+  protected follow() {
     const me = this.pass!.uid;
     // Turned down by the server: removed from the call, or its time is up.
     const shut = () => { if (!this.over) { this.finish(); this.emit('left-meeting'); } };
@@ -286,7 +292,7 @@ export class OwnCall {
     listen((navigator as unknown as { connection?: EventTarget }).connection, 'change', () => this.poke());
     listen(document, 'visibilitychange', () => !document.hidden && this.back());
     listen(window, 'pageshow', () => this.back());
-    listen(window, 'pagehide', () => { this.leaving = true; this.link?.bye(); this.stand(); });
+    listen(window, 'pagehide', () => { this.leaving = true; this.wave(); this.stand(); });
     listen(navigator.mediaDevices, 'devicechange', () => void this.again());
     let last = Date.now(), n = 0;
     const t = window.setInterval(() => {
@@ -294,19 +300,19 @@ export class OwnCall {
       last = now;
       n++;
       if (slept) this.back(); // the device was asleep, or the page was paused
-      this.link?.look();
+      this.look();
       this.tellLost();
       this.meet();
       if (n % 2 === 0) void this.measure();
       if (slept || n % (BEAT / 1000) === 0) this.beat();
-      if (now - this.passAt > this.pass!.seconds * 800) void this.renew().then(() => this.link?.renewed(), () => {});
+      if (now - this.passAt > this.pass!.seconds * 800) void this.renew().then(() => this.renewed(), () => {});
     }, 1000);
     this.stops.push(() => window.clearInterval(t));
   }
-  private seat: number | undefined; // when the database says we sat down
-  private leaving = false;
+  protected seat: number | undefined; // when the database says we sat down
+  protected leaving = false;
   // ---- being here
-  private sit() {
+  protected sit() {
     const me = this.path(`here/${this.pass!.uid}`);
     void onDisconnect(me).remove();
     const pic = (k: string, most: number) => (typeof this.userData[k] === 'string' && (this.userData[k] as string).length <= most ? { [k]: this.userData[k] } : {});
@@ -314,23 +320,23 @@ export class OwnCall {
     void set(this.path(`use/${this.pass!.uid}/${this.sid}`), { from: this.start ?? serverTimestamp(), to: serverTimestamp(), got: this.got() }).catch(() => {});
     if (!this.start) this.stops.push(onValue(this.path(`use/${this.pass!.uid}/${this.sid}/from`), (s) => { const v = s.val(); if (typeof v === 'number') this.start = v; }, () => {}));
   }
-  private start: number | undefined;
-  private spent = 0;
-  private got() { return Math.round(this.spent + (this.link?.got ?? 0)); }
-  private beat() {
+  protected start: number | undefined;
+  protected spent = 0;
+  protected got() { return Math.round(this.spent + (this.link?.got ?? 0)); }
+  protected beat() {
     if (!this.online || this.over) return;
     void update(this.path(`here/${this.pass!.uid}`), { beat: serverTimestamp() }).catch(() => {});
     void update(this.path(`use/${this.pass!.uid}/${this.sid}`), { to: serverTimestamp(), got: this.got() }).catch(() => {});
   }
-  private state() { return { mic: this.want.audio && !!this.mine.mic, cam: this.want.video && !!this.mine.cam, screen: !!this.mine.screen }; }
+  protected state() { return { mic: this.want.audio && !!this.mine.mic, cam: this.want.video && !!this.mine.cam, screen: !!this.mine.screen }; }
   // When the microphone and camera were last turned on, by the database's clock.
-  private marks() { const h = this.here[this.pass!.uid], own = h?.sid === this.sid ? h : undefined, s = this.state(); return { ...(s.mic || own?.micAt ? { micAt: own?.micAt ?? serverTimestamp() } : {}), ...(s.cam || own?.camAt ? { camAt: own?.camAt ?? serverTimestamp() } : {}) }; }
-  private show(marks: object = {}) {
+  protected marks() { const h = this.here[this.pass!.uid], own = h?.sid === this.sid ? h : undefined, s = this.state(); return { ...(s.mic || own?.micAt ? { micAt: own?.micAt ?? serverTimestamp() } : {}), ...(s.cam || own?.camAt ? { camAt: own?.camAt ?? serverTimestamp() } : {}) }; }
+  protected show(marks: object = {}) {
     if (this.over || !this.pass) return;
     if (this.seat !== undefined) void update(this.path(`here/${this.pass.uid}`), { ...this.state(), ...marks }).catch(() => {});
     this.changed();
   }
-  private stand() {
+  protected stand() {
     const me = this.pass?.uid;
     this.leaving = true;
     if (!me) return;
@@ -339,12 +345,17 @@ export class OwnCall {
     if (!this.here[me] || this.here[me].sid === this.sid) void remove(this.path(`here/${me}`)).catch(() => {});
   }
   // The same person opened the call somewhere else: it goes on there.
-  private elsewhere() {
+  protected elsewhere() {
     this.finish(false);
     this.emit('error', { errorMsg: 'You’re in this call on another tab or device.' });
   }
-  // ---- the other person
-  private meet() {
+  // ---- the other person. A class's call (ownRoom.ts) has many, and its own ways to do each of these.
+  protected look() { this.link?.look(); }
+  protected renewed() { this.link?.renewed(); }
+  protected wave() { this.link?.bye(); }
+  protected cut() { this.link?.close(); }
+  protected dress(): Promise<void> | void { return this.link?.dress(); }
+  protected meet() {
     const me = this.pass?.uid;
     if (!me || this.over) return;
     const uid = Object.keys(this.here).filter((u) => u !== me && this.hall[u] && !this.gone.has(this.here[u].sid)).sort((a, b) => this.here[b].at - this.here[a].at)[0];
@@ -366,9 +377,9 @@ export class OwnCall {
       this.changed();
     }
   }
-  private last: Here | null = null;
-  private gone = new Set<string>(); // seats whose people said goodbye
-  private part() {
+  protected last: Here | null = null;
+  protected gone = new Set<string>(); // seats whose people said goodbye
+  protected part() {
     const l = this.link;
     if (!l) return;
     this.spent += l.got;
@@ -379,7 +390,7 @@ export class OwnCall {
     this.tellLost();
     this.emit('participant-left', { participant: { session_id: l.sid } });
   }
-  private hear(m: Sig) {
+  protected hear(m: Sig) {
     const l = this.link;
     if (!l || m.s !== l.sid || m.from !== l.uid) {
       // Their first words can come before we have seen them sit down.
@@ -390,12 +401,13 @@ export class OwnCall {
     if (m.k === 'say') return this.emit('app-message', { data: JSON.parse(m.d) as unknown, fromId: m.s });
     this.queue = this.queue.then(() => l.hear(m));
   }
-  private queue: Promise<void> = Promise.resolve();
+  protected queue: Promise<void> = Promise.resolve();
   // ---- keeping the connection
-  private poke() { if (!this.over) this.link?.look(true); }
-  private back() { this.leaving = false; if (this.here[this.pass!.uid]) this.beat(); else if (this.online) this.sit(); void this.again(); if (this.link && !this.link.up) this.poke(); }
+  protected poke() { if (!this.over) this.link?.look(true); }
+  protected back() { this.leaving = false; if (this.here[this.pass!.uid]) this.beat(); else if (this.online) this.sit(); void this.again(); this.wake(); }
+  protected wake() { if (this.link && !this.link.up) this.poke(); }
   linkChanged() { this.tellLost(); this.changed(); }
-  private tellLost() {
+  protected tellLost() {
     const l = this.link, down = !!l?.ever && !l.up && Date.now() - l.downSince > LOST_AFTER;
     const mine = (down && whoseFault({ online: this.online, heardAgo: Date.now() - this.heard }) === 'mine') || (!this.online && !l?.up && this.seat !== undefined);
     if (mine === this.lost) return;
@@ -406,8 +418,10 @@ export class OwnCall {
   renew() {
     return (this.renewing ??= (async () => {
       try {
-        const p = await ask<Pass>({ do: 'join', call: this.id });
+        const p = await ask<Pass>({ do: 'join', call: this.address });
         if (p.moved) return this.move(p.moved);
+        // The class's call ended while this device was away, and another has begun: into that one, from the start.
+        if (p.call && p.call !== this.id) return this.move(OWN + this.address);
         this.pass = p;
         this.passAt = Date.now();
       } catch (e) {
@@ -416,7 +430,7 @@ export class OwnCall {
       } finally { this.renewing = null; }
     })());
   }
-  private async measure() {
+  protected async measure() {
     const l = this.link;
     if (!l) return;
     const net = l.net;
@@ -428,8 +442,8 @@ export class OwnCall {
     this.speaker = now || this.speaker;
   }
   // ---- our own microphone, camera and screen
-  private use(kind: Kind) { return (this.jobs[kind] = this.jobs[kind].then(() => this.open(kind))); }
-  private async open(kind: Kind) {
+  protected use(kind: Kind) { return (this.jobs[kind] = this.jobs[kind].then(() => this.open(kind))); }
+  protected async open(kind: Kind) {
     const k = kind === 'audio' ? 'mic' : 'cam';
     if (this.over) return;
     if (!this.want[kind]) return void this.shut(kind);
@@ -452,21 +466,21 @@ export class OwnCall {
       this.show();
     }
   }
-  private shut(kind: Kind) {
+  protected shut(kind: Kind) {
     const k = kind === 'audio' ? 'mic' : 'cam', t = this.mine[k];
     // The camera is let go of, so its light goes out. The microphone sends nothing, but is ready at once.
     if (kind === 'audio' && t) t.enabled = false;
     else { t?.stop(); this.mine[k] = null; }
-    void this.link?.dress();
+    void this.dress();
   }
-  private async sent(kind: Kind) {
-    await this.link?.dress();
+  protected async sent(kind: Kind) {
+    await this.dress();
     this.show({ [kind === 'audio' ? 'micAt' : 'camAt']: serverTimestamp() });
   }
   // A device was pulled out, or the phone took the camera while the page was away.
-  private async again() {
+  protected async again() {
     for (const [kind, k] of [['audio', 'mic'], ['video', 'cam']] as const) if (this.want[kind] && this.mine[k]?.readyState === 'ended') { this.mine[k] = null; await this.use(kind); }
-    await this.link?.dress();
+    await this.dress();
   }
   localAudio() { return this.want.audio; }
   localVideo() { return this.want.video; }
@@ -491,7 +505,7 @@ export class OwnCall {
       v.addEventListener('ended', () => this.mine.screen === v && this.stopScreenShare());
       this.mine.screen = v;
       this.mine.screenSound = s.getAudioTracks()[0] ?? null;
-      void this.link?.dress();
+      void this.dress();
       this.show();
     }, () => {}); // closed without choosing
   }
@@ -499,21 +513,24 @@ export class OwnCall {
     this.mine.screen?.stop();
     this.mine.screenSound?.stop();
     this.mine.screen = this.mine.screenSound = null;
-    void this.link?.dress();
+    void this.dress();
     this.show();
   }
   // ---- what the engine asks for
-  participants() {
+  participants(): Record<string, unknown> {
     const p = this.pass;
     if (!p || this.over) return {};
-    const line = (on: boolean, t?: MediaStreamTrack | null, wait = false) => (on && t ? { state: wait ? 'loading' : 'playable', persistentTrack: t } : on ? { state: 'loading' } : { state: 'off' });
     const m = this.mine;
     const all: Record<string, unknown> = {
       local: {
-        session_id: this.sid, user_name: p.name, local: true, owner: p.host, userData: { ...this.userData, key: p.key, role: p.role }, networkQualityState: this.lost ? 'bad' : 'good', joined_at: new Date(this.at),
+        session_id: this.sid, user_name: p.name, local: true, owner: p.host, userData: { ...this.userData, key: p.key, role: p.role }, networkQualityState: this.lost ? 'bad' : this.net, joined_at: new Date(this.at),
         tracks: { audio: { state: this.want.audio ? 'playable' : 'off' }, video: line(this.want.video, m.cam), screenVideo: line(!!m.screen, m.screen), screenAudio: { state: 'off' } },
       },
     };
+    this.others(all);
+    return all;
+  }
+  protected others(all: Record<string, unknown>) {
     const l = this.link, h = this.last, w = l && this.hall[l.uid];
     if (l && h && w) {
       const off = this.off[l.uid], wait = !l.up;
@@ -523,9 +540,8 @@ export class OwnCall {
         tracks: { audio: line(h.mic && !heldOff(off?.audio, h.micAt), l.track('audio')), video: line(h.cam && !heldOff(off?.video, h.camAt), l.track('video'), wait), screenVideo: line(h.screen, l.track('screenVideo'), wait), screenAudio: line(h.screen, l.track('screenAudio')) },
       };
     }
-    return all;
   }
-  sendAppMessage(data: unknown) { const l = this.link; if (l) this.tell(l.uid, { s: this.sid, to: l.sid, n: 0, k: 'say', d: JSON.stringify(data) }); }
+  sendAppMessage(data: unknown): void { const l = this.link; if (l) this.tell(l.uid, { s: this.sid, to: l.sid, n: 0, k: 'say', d: JSON.stringify(data) }); }
   updateParticipants(list: Record<string, { setAudio?: boolean; setVideo?: boolean }>) {
     const l = this.link, x = l && list[l.sid];
     if (!x) return;
@@ -541,16 +557,16 @@ export class OwnCall {
     if (!l || l.sid !== id || !o.eject) return;
     void ask({ do: 'remove', call: this.id, who: l.uid }).then(() => { this.gone.add(l.sid); if (this.link === l) this.part(); }, (e) => console.warn('The server couldn’t remove them', e));
   }
-  async updateReceiveSettings(want: Record<string, { video: { layer: number } }>) { const l = this.link; if (l && want[l.sid]) l.sizeThem((this.layer = want[l.sid].video.layer)); return {}; }
+  async updateReceiveSettings(want: Record<string, { video: { layer: number } }>): Promise<object> { const l = this.link; if (l && want[l.sid]) l.sizeThem((this.layer = want[l.sid].video.layer)); return {}; }
   meetingSessionSummary() { return { id: 'own' }; }
-  private quiet() { for (const t of Object.values(this.mine)) t?.stop(); this.mine = { mic: null, cam: null, screen: null, screenSound: null }; }
-  private finish(stand = true) {
+  protected quiet() { for (const t of Object.values(this.mine)) t?.stop(); this.mine = { mic: null, cam: null, screen: null, screenSound: null }; }
+  protected finish(stand = true) {
     if (this.over) return;
-    if (this.pass) { this.link?.bye(); if (stand) this.stand(); }
+    if (this.pass) { this.wave(); if (stand) this.stand(); }
     this.over = true;
     this.stops.forEach((f) => f());
     this.stops = [];
-    this.link?.close();
+    this.cut();
     this.quiet();
   }
   async leave() { const was = !this.over && !!this.pass; this.finish(); if (was) this.emit('left-meeting'); }

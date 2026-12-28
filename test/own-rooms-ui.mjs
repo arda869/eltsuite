@@ -1,0 +1,179 @@
+// A small class on our own tool: seven real pages (a teacher and six learners) in one lesson, their sound and
+// pictures going through a stand-in for Cloudflare's SFU (test/sfu.mjs) with real WebRTC behind it, and the server's
+// own code on the stand-in databases. Nothing leaves this computer.
+// Run with: node test/own-rooms-ui.mjs (SHOTS_DIR keeps pictures, ONLY=name runs one part)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { startRelay } from './relay.mjs';
+import { startSfu } from './sfu.mjs';
+import { call, learner, lesson, put, teach } from './rooms-journeys.mjs';
+
+const port = process.env.OWN_ROOMS_PORT || '6432', BASE = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
+const up = () => fetch(BASE + '/dev.html').then((r) => r.ok, () => false);
+const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+const relay = await startRelay(), net = relay.net, calm = () => Object.assign(net, { cut: false, loss: 0, delay: 0, most: 0 });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const OWNER = 'ardanurioglu@gmail.com';
+let browser, other, sfu, failed = 0; const errors = [], again = [];
+const shot = (p, name) => shots && p.screenshot({ path: join(shots, name + '.png') });
+const state = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), s = engineState(); return { status: s.status, error: s.error, lost: !!s.lost, mic: s.mic, cam: s.cam, note: s.note, url: s.call?.url, speaker: s.speaker, hands: Object.keys(s.hands).length, tiles: s.tiles.map((t) => ({ id: t.id, name: t.name, local: t.local, owner: t.owner, audio: t.audio && (t.local || !!t.audioTrack), video: t.video && !!t.videoTrack, screen: t.screen && !!t.screenTrack, role: t.role, net: t.network })) }; });
+const till = async (p, what, f, ms = 60000) => { const end = Date.now() + ms; let s; do { s = await state(p); if (f(s)) return s; await wait(250); } while (Date.now() < end); assert.fail(`${what}: ${JSON.stringify(s)}`); };
+// What has come from each person so far: packets of sound, pictures and their height.
+const heard = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), out = {}; const by = {}; for (const pc of window.__pcs) if (pc.connectionState !== 'closed') for (const r of (await pc.getStats()).values()) if (r.type === 'inbound-rtp') by[r.trackIdentifier] = r; for (const t of engineState().tiles) if (!t.local) out[t.name] = { sound: by[t.audioTrack?.id]?.packetsReceived ?? 0, pictures: by[t.videoTrack?.id]?.framesDecoded ?? 0, height: by[t.videoTrack?.id]?.frameHeight ?? 0, shown: by[t.screenTrack?.id]?.framesDecoded ?? 0 }; return out; });
+const flows = async (p, names, k = 'sound', ms = 60000) => { const end = Date.now() + ms; let a = await heard(p), b; while (Date.now() < end) { await wait(900); b = await heard(p); if (names.every((n) => (b[n]?.[k] ?? 0) > (a[n]?.[k] ?? 0))) return b; a = b; } assert.fail(`No ${k} from everyone: ${JSON.stringify(b)}`); };
+const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
+const on = (p, f, arg) => p.evaluate(async ([f, arg]) => { const e = await import('/src/lib/callEngine.ts'), c = await import('/src/lib/calls.ts'), o = await import('/src/lib/ownCall.ts'); return new Function('e', 'c', 'o', 'arg', `return (${f})(e, c, o, arg)`)(e, c, o, arg); }, [f.toString(), arg]);
+
+const LEARNERS = ['Mia', 'Leo', 'Sara', 'Ken', 'Ana', 'Tom'];
+// An online lesson being taught, in a class a super admin chose; as many learners as asked for, each in the lesson.
+async function classCall(names, { strict = [], chosen = true } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone', 'camera'] });
+  await ctx.addInitScript(() => { const P = window.RTCPeerConnection; window.__pcs = []; window.RTCPeerConnection = class extends P { constructor(c) { super(sessionStorage.strict ? { ...c, iceTransportPolicy: 'relay' } : c); window.__pcs.push(this); } }; });
+  ctx.on('page', (p) => { p.setDefaultTimeout(60000); p.on('console', (m) => /made again/.test(m.text()) && again.push(m.text())); p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React|CallError|class call|track could not/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 300))); });
+  const p = await ctx.newPage(), s = { p, ctx };
+  await p.goto(BASE + '/dev.html?seed'); await p.waitForFunction(() => window.__mockDone && localStorage.getItem('mockdemo'), null, { timeout: 180000 });
+  const d = await lesson(s, BASE);
+  await p.evaluate(([a, b]) => { localStorage.mockrelay = a; localStorage.mocksfu = b; }, [relay.address, sfu.address]);
+  await put(p, Object.fromEntries(LEARNERS.flatMap((n) => [[`users/u-${n}`, { role: 'learner', displayName: n, learnerId: d.ids[n], classId: d.classId }], [`${d.C}/members/u-${n}`, { learnerId: d.ids[n] }], [`${d.C}/learners/${d.ids[n]}`, { uid: `u-${n}`, authUid: `u-${n}` }]])));
+  await p.evaluate((names) => { const a = JSON.parse(localStorage.mockauth); for (const n of names) a[`u-${n}`] = { uid: `u-${n}`, email: '', displayName: n }; localStorage.mockauth = JSON.stringify(a); }, LEARNERS);
+  await put(p, { [`${d.C}/live/state`]: { mics: 'on' }, [d.C]: { learnerCount: 6 } });
+  const choose = (on) => p.evaluate(async ([id, on]) => { const { adminDb, adminRtdb } = await import('/test/mock/quiz-admin.ts'), { chooseClass } = await import('/functions/calls/classCall.js'); return (await chooseClass({ db: adminDb, rtdb: adminRtdb, sfu: {}, data: { class: id, on } })).now; }, [d.classId, on]);
+  if (chosen) assert.equal(await choose(true), 'own');
+  if (strict.includes('teacher')) await p.evaluate(() => (sessionStorage.strict = '1'));
+  await teach(p, s.at); await call(p);
+  if (chosen) { await till(p, 'The teacher is in', (x) => x.status === 'joined' && x.url === `own:class-${d.classId}`); await on(p, (e) => { if (e.engineState().cam) e.toggleCam(); }); }
+  const l = {};
+  const join1 = async (n) => {
+    const [q] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open('about:blank'))]);
+    await q.evaluate(([n, strict]) => { sessionStorage.clear(); sessionStorage.mockuid = 'u-' + n; if (strict) sessionStorage.strict = '1'; }, [n, strict.includes(n)]);
+    await q.setViewportSize({ width: 390, height: 844 }); await q.goto(`${BASE}/learn/${d.itemId}`);
+    await q.getByRole('button', { name: 'Join the video' }).click();
+    // Learners come in with their microphones off while the teacher explains.
+    await till(q, `${n} is in`, (x) => x.status === 'joined'); await on(q, (e) => { e.setMic(true); if (e.engineState().cam) e.toggleCam(); });
+    return (l[n] = q);
+  };
+  for (const n of names) await join1(n);
+  return { ctx, p, s, d, l, join: join1, choose, names };
+}
+const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => till(q, 'Everyone is there with sound', (s) => s.status === 'joined' && s.tiles.length === n && s.tiles.every((t) => t.local || t.audio))));
+const part = async (name, f) => {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
+  calm(); sfu.asked.length = again.length = 0; const t = Date.now();
+  try { await f(); console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) {
+    failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 1500), '\n', JSON.stringify(sfu.asked.filter((x) => x.error).slice(0, 6)));
+    if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {});
+  } finally { for (const c of browser.contexts()) await c.close(); }
+};
+try {
+  for (let i = 0; i < 600 && !(await up()); i++) await wait(500);
+  const args = ['--use-fake-device-for-media-stream=fps=8', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'], executablePath = process.env.SMOKE_BROWSER_PATH || undefined;
+  [browser, other] = await Promise.all([chromium.launch({ executablePath, args }), chromium.launch({ executablePath, args })]);
+  sfu = await startSfu(other);
+
+  await part('seven people: everyone hears and sees everyone, each sending once, in the size each is drawn', async () => {
+    const x = await classCall(LEARNERS), all = [x.p, ...Object.values(x.l)];
+    await everyone(x, 7);
+    const names = (q) => state(q).then((s) => s.tiles.filter((t) => !t.local).map((t) => t.name));
+    for (const q of all) await flows(q, await names(q));
+    // Cameras on for three; the rest are heard only.
+    for (const n of ['Mia', 'Leo']) await on(x.l[n], (e) => { if (!e.engineState().cam) e.toggleCam(); });
+    await on(x.p, (e) => { if (!e.engineState().cam) e.toggleCam(); });
+    await flows(x.p, ['Mia', 'Leo'], 'pictures'); await flows(x.l.Sara, ['Mia', 'Leo'], 'pictures');
+    await wait(4000); await shot(x.p, 'small class teacher'); await shot(x.l.Mia, 'small class learner');
+    const h = await heard(x.p); assert.ok(h.Mia.height <= 370, 'A small tile gets a small picture: ' + h.Mia.height);
+    const s = await state(x.p); assert.equal(s.tiles.find((t) => t.local).owner, true); assert.ok(s.tiles.filter((t) => !t.local).every((t) => !t.owner && t.role === 'learner'));
+    // Each person sends on one connection, once, whoever watches.
+    assert.equal(sfu.asked.filter((a) => a.path.endsWith('/sessions/new') || a.path.includes('/sessions/new')).length, 14 + again.length, 'Two connections for each of seven people: ' + again.join(' '));
+    assert.ok(again.length < 4, again.join(' '));
+    assert.deepEqual(sfu.asked.filter((a) => a.status >= 400), [], 'Every step is taken in its order');
+    // Nothing of Cloudflare's names is anywhere a page can read.
+    const { rt } = await db(x.p), live = Object.values(rt.ownCalls)[0]; for (const k of ['here', 'who', 'on', 'off']) assert.ok(!/audio-|video-|[0-9a-f]{8}-/.test(JSON.stringify(live[k] ?? {})), `${k} gives a name away`);
+    // Hands go to everyone.
+    await on(x.l.Ken, (e) => e.raiseHand(true)); await till(x.p, 'Ken’s hand', (v) => v.hands === 1); await till(x.l.Mia, 'Ken’s hand for Mia', (v) => v.hands === 1);
+    // One leaves by closing the page.
+    await x.l.Tom.close(); delete x.l.Tom; await till(x.p, 'Tom has gone', (v) => v.tiles.length === 6, 20000);
+  });
+  await part('the teacher turns off everyone’s microphone at the server, and removes one', async () => {
+    const x = await classCall(['Mia', 'Leo']); await everyone(x, 3); await flows(x.p, ['Mia', 'Leo']);
+    // Mia's page takes no notice of the teacher.
+    await x.l.Mia.evaluate(async () => { const { OwnRoom } = await import('/src/lib/ownRoom.ts'), was = OwnRoom.prototype.setLocalAudio; OwnRoom.prototype.setLocalAudio = function (on) { if (on) was.call(this, on); }; });
+    await on(x.p, (e) => e.host('mute')); await till(x.p, 'Both are silent', (s) => s.tiles.every((t) => t.local || !t.audio), 8000); await till(x.l.Leo, 'Leo’s own microphone is off', (s) => !s.mic, 8000);
+    assert.ok(sfu.asked.filter((a) => a.path.endsWith('/tracks/close')).length >= 2, 'Their lines are closed at the server');
+    await wait(3000); assert.ok(!(await state(x.l.Leo)).tiles.find((t) => t.name === 'Mia').audio, 'Leo doesn’t hear Mia either');
+    await on(x.l.Leo, (e) => e.setMic(true)); await till(x.p, 'Leo is on again', (s) => s.tiles.find((t) => t.name === 'Leo').audio); await flows(x.p, ['Leo']);
+    // A learner can do neither, and can't take part in another call with this one's pass.
+    const id = Object.keys((await db(x.p)).rt.ownCalls)[0];
+    for (const act of [{ do: 'off', in: 'class', who: 'teacher1', what: 'audio' }, { do: 'remove', in: 'class', who: 'teacher1' }]) assert.match(await on(x.l.Leo, (e, c, o, a) => o.ask(a).then(() => 'done', (y) => y.message), { ...act, call: id }), /Only the class’s teachers/);
+    assert.match(await on(x.l.Leo, (e, c, o, a) => o.ask(a).then(() => 'done', (y) => y.message), { do: 'take', call: 'o-another', sid: 'x', fresh: true, want: [] }), /has ended/);
+    const mia = (await state(x.p)).tiles.find((t) => t.name === 'Mia').id;
+    await on(x.p, (e, c, o, id) => e.removeOther(id), mia); await till(x.p, 'Mia is out', (s) => s.tiles.length === 2, 12000); await till(x.l.Mia, 'on her page too', (s) => s.status === 'idle', 12000);
+    await x.l.Mia.getByRole('button', { name: 'Join the video' }).click(); assert.match((await till(x.l.Mia, 'She can’t come back', (s) => s.status === 'error', 15000)).error, /can’t join this call again/);
+  });
+  await part('one learner’s network is cut, and the others go on: the words of today, and back by itself', async () => {
+    const x = await classCall(['Mia', 'Leo'], { strict: ['Mia'] }); await everyone(x, 3); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']);
+    net.cut = true; await till(x.l.Mia, 'Mia is told', (s) => s.lost, 25000); await x.l.Mia.getByText('Your connection has gone. Wait here…').waitFor(); await shot(x.l.Mia, 'small class lost');
+    await flows(x.p, ['Leo']); assert.equal((await state(x.p)).lost, false); assert.equal((await state(x.l.Leo)).lost, false);
+    await wait(12000); net.cut = false; await till(x.l.Mia, 'Mia is back', (s) => !s.lost, 50000); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']); await flows(x.l.Leo, ['Mia']);
+    assert.equal((await state(x.p)).tiles.length, 3);
+    // A slow and lossy network: heard, and shown as weak to nobody else.
+    Object.assign(net, { most: 260_000, delay: 100, loss: 0.03 }); await wait(8000); await flows(x.p, ['Mia']); assert.equal((await state(x.l.Mia)).status, 'joined'); calm();
+    // Opened again: in the same call, once.
+    await x.l.Leo.reload(); await x.l.Leo.getByRole('button', { name: 'Join the video' }).click(); await till(x.l.Leo, 'Leo is in', (s) => s.status === 'joined'); await on(x.l.Leo, (e) => e.setMic(true)); await till(x.l.Leo, 'Leo is back', (s) => s.status === 'joined' && s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await till(x.p, 'and there once', (s) => s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await flows(x.p, ['Leo']);
+  });
+  await part('groups: each in a room of its own, back again, and a shared screen in the class', async () => {
+    const x = await classCall(['Mia', 'Leo', 'Sara', 'Ken']); await everyone(x, 5);
+    await on(x.p, (e) => e.toggleShare()); await flows(x.l.Mia, ['Arda'], 'shown'); await till(x.l.Ken, 'Ken sees the screen', (s) => s.tiles.some((t) => t.screen)); await shot(x.p, 'small class screen');
+    await on(x.p, (e) => e.toggleShare()); await till(x.l.Mia, 'The screen is gone', (s) => s.tiles.every((t) => !t.screen));
+    const rooms = await x.p.evaluate(async (id) => (await import('/src/lib/calls.ts')).takeRooms([`breakout:${id}:g1`, `breakout:${id}:g2`]), x.d.classId);
+    assert.deepEqual(rooms.map((r) => r.url), ['g1', 'g2'].map((g) => `own:class-${x.d.classId}/${g}`));
+    const sets = [['Mia', 'Leo'], ['Sara', 'Ken']];
+    await put(x.p, Object.fromEntries(sets.flatMap((g, i) => g.map((n) => [`${x.d.C}/groupRooms/${x.d.ids[n]}`, { group: `g${i + 1}`, name: `Group ${i + 1}`, url: rooms[i].url, itemId: x.d.itemId, taskId: 'meet-a', sheet: 0, third: false, mates: g.filter((m) => m !== n).map((m) => ({ id: x.d.ids[m], name: m })), listening: null, at: Date.now() }]))));
+    await put(x.p, { [`${x.d.C}/live/state`]: { groupsOn: { at: Date.now(), taskId: 'meet-a' } } });
+    for (const [i, g] of sets.entries()) for (const n of g) await till(x.l[n], `${n} is in the group`, (s) => s.status === 'joined' && s.url === rooms[i].url && s.tiles.length === 2 && s.tiles.every((t) => t.local || t.audio));
+    await flows(x.l.Mia, ['Leo']); await flows(x.l.Ken, ['Sara']); await till(x.p, 'The teacher is alone in the class', (s) => s.tiles.length === 1); await shot(x.l.Mia, 'small class group');
+    await x.p.evaluate(async ([id, url]) => { (await import('/src/lib/calls.ts')).openCall({ url, title: 'Group 1', sub: '', kind: 'video', classId: id, group: 'g1' }); }, [x.d.classId, rooms[0].url]);
+    await till(x.p, 'The teacher visits a group', (s) => s.status === 'joined' && s.tiles.length === 3); await flows(x.p, ['Mia', 'Leo']);
+    // Everyone back.
+    await x.p.evaluate(async ([C, ids]) => { const { doc, deleteDoc, setDoc } = await import('/test/mock/firestore.ts'); for (const i of ids) await deleteDoc(doc({}, `${C}/groupRooms/${i}`)); await setDoc(doc({}, `${C}/live/state`), { groupsOn: null }, { merge: true }); }, [x.d.C, Object.values(x.d.ids)]);
+    for (const n of ['Mia', 'Leo', 'Sara', 'Ken']) await till(x.l[n], `${n} is back`, (s) => s.status === 'joined' && s.url === `own:class-${x.d.classId}` && s.tiles.length >= 4);
+    assert.match(await on(x.l.Mia, (e, c, o, a) => o.ask(a).then(() => 'in', (y) => y.message), { do: 'join', call: `class-${x.d.classId}/g1` }), /another group/);
+  });
+  await part('the teacher moves the class to its Daily room, and the next lesson is on ours again', async () => {
+    const x = await classCall(['Mia', 'Leo']); await everyone(x, 3);
+    await x.p.locator('.rm-pane').getByRole('button', { name: 'More', exact: true }).last().click(); await shot(x.p, 'small class more');
+    await x.p.getByRole('menuitem', { name: 'Move the class to its other room' }).click(); await x.p.getByRole('button', { name: 'Move the class', exact: true }).click();
+    for (const q of [x.p, ...Object.values(x.l)]) await till(q, 'In the Daily room', (s) => s.url === 'mock:/class' && s.status === 'joined' && s.tiles.length === 3, 25000);
+    assert.equal((await db(x.p)).fs[x.d.C].video.own, null);
+    await x.join('Sara'); await till(x.l.Sara, 'A latecomer comes to the Daily room too', (s) => s.url === 'mock:/class' && s.status === 'joined');
+    const tidy = (later) => x.p.evaluate(async (later) => { const { adminDb, adminRtdb } = await import('/test/mock/quiz-admin.ts'), { tidyClasses } = await import('/functions/calls/classCall.js'), { tidyOwnCalls } = await import('/functions/calls/own-core.js'); await tidyOwnCalls({ db: adminDb, rtdb: adminRtdb, now: Date.now() + later }); return tidyClasses({ db: adminDb, rtdb: adminRtdb, connected: true, now: Date.now() + later }); }, later);
+    assert.equal(await tidy(60000), 0, 'Not while this lesson is on'); assert.equal(await tidy(4 * 3600e3), 1); assert.equal((await db(x.p)).fs[x.d.C].video.own, `own:class-${x.d.classId}`);
+    const use = Object.entries((await db(x.p)).fs).find(([k]) => k.startsWith('ownCallUse/'))[1]; assert.ok(use.kinds.classes.minutes > 0 && use.kinds.classes.bytes > 10000, JSON.stringify(use));
+  });
+  await part('a class changes tool only when its room is empty, and without a key it is on Daily', async () => {
+    const x = await classCall(['Mia'], { chosen: false }); await till(x.p, 'On Daily', (s) => s.url === 'mock:/class' && s.status === 'joined'); await till(x.l.Mia, 'Mia too', (s) => s.url === 'mock:/class' && s.status === 'joined');
+    await put(x.p, { [`${x.d.C}/presence/u-Mia`]: { name: 'Mia', learnerId: x.d.ids.Mia, itemId: x.d.itemId, taskId: '', video: true, at: Date.now() } });
+    assert.equal(await x.choose(true), 'later'); await wait(1500); assert.equal((await state(x.p)).url, 'mock:/class'); assert.equal((await state(x.l.Mia)).url, 'mock:/class');
+    const later = await x.p.evaluate(async (id) => { const { adminDb, adminRtdb } = await import('/test/mock/quiz-admin.ts'), { joinClassCall } = await import('/functions/calls/classCall.js'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'classes', id), { 'video.own': 'own:class-' + id }); return joinClassCall({ db: adminDb, rtdb: adminRtdb, sfu: null, turn: null, uid: 'teacher1', data: { call: 'class-' + id } }); }, x.d.classId);
+    assert.deepEqual(later, { moved: 'mock:/class' });
+  });
+  await part('Super Admin: choosing a class by its code, what is missing, and the check', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }), t = await ctx.newPage(); t.setDefaultTimeout(60000);
+    await t.goto(BASE + '/dev.html?seed'); await t.waitForFunction(() => window.__mockDone && localStorage.getItem('mockdemo'), null, { timeout: 180000 });
+    const code = await t.evaluate((mail) => { const d = JSON.parse(localStorage.mockdemo), fs = JSON.parse(localStorage.mockfs), a = JSON.parse(localStorage.mockauth); a.teacher1.email = mail; localStorage.mockauth = JSON.stringify(a); Object.assign(fs['classes/' + d.classId], { video: { url: 'mock:/class', room: 'class', at: 1 } }); localStorage.mockfs = JSON.stringify(fs); return fs['classes/' + d.classId].classCode; }, OWNER);
+    const open = async () => { await t.goto(BASE + '/admin?tab=apps'); await t.getByText('Small classes', { exact: true }).waitFor(); };
+    await open(); await t.getByText(/CLOUDFLARE_SFU_APP_ID and CLOUDFLARE_SFU_APP_TOKEN/).waitFor(); assert.equal(await t.getByLabel('Class code').isDisabled(), true);
+    await t.evaluate(([a, b]) => { localStorage.mockrelay = a; localStorage.mocksfu = b; }, [relay.address, sfu.address]); await open();
+    await t.getByLabel('Class code').fill('NOTHING-1'); await t.getByRole('button', { name: 'Add the class' }).click(); await t.getByText('We couldn’t find that class.').waitFor();
+    await t.getByLabel('Class code').fill(code.toLowerCase()); await t.getByRole('button', { name: 'Add the class' }).click(); await t.getByText(/On our own tool$/).waitFor(); await t.getByText('Saved. This class’s next lesson starts on our own tool.').waitFor();
+    await t.getByRole('button', { name: 'Check class calls' }).click(); await t.getByText('It works. Sound went to Cloudflare as in a class call, and came back.').waitFor(); await t.getByText('What runs calls').scrollIntoViewIfNeeded(); await shot(t, 'switch and classes');
+    await t.evaluate(() => (localStorage.mocksfudown = '1')); await t.getByRole('button', { name: 'Check class calls' }).click(); await t.getByText(/Cloudflare refused the app/).waitFor();
+    await t.getByRole('button', { name: /back to Daily$/ }).click(); await t.getByText('Saved. This class is back on Daily.').waitFor();
+  });
+  assert.deepEqual(errors, []); assert.equal(failed, 0, 'parts failed');
+  console.log('Small classes on our own tool: every part passed.');
+} catch (e) { console.error(e, errors); process.exitCode = 1; } finally {
+  await sfu?.close(); await browser?.close(); await other?.close(); relay.close();
+  if (server) try { process.kill(-server.pid); } catch { /* gone */ }
+}

@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { callKeys } from '../calls/keys.js';
 import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
+import { classOnOwn, openGroups } from '../calls/classCall.js';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
@@ -22,7 +23,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
   if (!teacher && !learner) throw new HttpsError('permission-denied', 'This account cannot start a call.');
   const [kind, id, extra] = forWhat.split(':');
   if (!limited(id) || (extra && !limited(extra))) throw new HttpsError('invalid-argument', 'Choose a call to start.');
-  let chat = null, chatKey = '';
+  let chat = null, chatKey = '', ownClass = null;
   if (kind === 'chat' && !extra) {
     chat = (await db.doc(`chats/${id}`).get()).data();
     chatKey = learner ? user.learnerId : uid;
@@ -37,6 +38,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     const cls = (await db.doc(`classes/${id}`).get()).data();
     if (cls?.teacherId !== uid && cls?.coTeachers?.[uid]?.role !== 'co')
       throw new HttpsError('permission-denied', 'This classroom is unavailable.');
+    if (await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
   const account = (await db.doc(`accounts/${uid}`).get()).data();
@@ -47,8 +49,10 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     if (typeof cap === 'number' && cap >= 0 && (org?.usage?.callMinutes ?? 0) >= cap)
       throw new HttpsError('resource-exhausted', 'The organisation has used its call minutes for this month.');
   }
+  const said = e => { throw e instanceof CallRefused ? new HttpsError(e.code, e.message) : e; };
+  if (ownClass) return openGroups(db, { uid, classId: id, cls: ownClass, groups: forWhats.map(what => what.split(':')[2]) }).catch(said);
   // Two people in a chat, where a super admin chose our own tool. A call that is on keeps the tool it started with.
-  const own = chat && many === 1 ? await reserveOwnCall(db, { uid, key: chatKey, learner, chatId: id, chat, connected }).catch(e => { throw e instanceof CallRefused ? new HttpsError(e.code, e.message) : e; }) : null;
+  const own = chat && many === 1 ? await reserveOwnCall(db, { uid, key: chatKey, learner, chatId: id, chat, connected }).catch(said) : null;
   return own ? [own] : takeDailyRooms(db, uid, forWhats, learner);
 }
 

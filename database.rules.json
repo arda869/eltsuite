@@ -362,6 +362,9 @@
         "who": {
           ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
         },
+        "on": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
+        },
         "off": {
           ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
         },

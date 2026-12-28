@@ -323,6 +323,13 @@ Database; its rules keep each to their own part. The key is two Firebase secrets
 `CLOUDFLARE_TURN_KEY_TOKEN`; without them the function is live, the switch says what is missing and Daily carries on
 (`functions/calls/preflight.mjs`). Check with `test/own-calls-access.mjs` and `test/own-calls-ui.mjs`: real calls between two
 pages through a small relay of our own (`test/relay.mjs`), with the network cut, slow and lossy.
+Small classes a super admin chooses by class code (`admin/calls.classes`, up to 15 people) use Cloudflare's SFU
+(`src/lib/ownRoom.ts`, `functions/calls/classCall.js`, `sfu.js`; secrets `CLOUDFLARE_SFU_APP_ID`, `CLOUDFLARE_SFU_APP_TOKEN`).
+`classes/{id}.video.own` is there while the class uses ours; `video.url` is always its Daily room, which the teacher can move
+everyone to, and where the class goes by itself when a recording starts, a sixteenth person comes or the key is missing. A
+class changes tool only when nobody is in its rooms. Every step to Cloudflare goes through our function, and no page is ever
+told a session or track name. Groups of such a class each have a call of their own. Check with `test/own-rooms-ui.mjs`,
+which has seven real pages and a stand-in for the SFU (`test/sfu.mjs`).
 
 ## Recording an online lesson
 

@@ -17,6 +17,8 @@ export function nextMove(o: { down: number; tries: number; since: number; online
   if (o.since < Math.min(6000 + 1500 * o.tries, 15000)) return 'wait';
   return o.tries < 2 ? 'ice' : 'fresh';
 }
+/** How long a class call waits before it tries a connection again: at once, then a little longer each time. */
+export const retryAfter = (tries: number) => (tries <= 0 ? 0 : Math.min(1000 * 2 ** (tries - 1), 10_000));
 /** Whose connection is gone. The other's page tells us it is there every few seconds: when that stops too, it is theirs. */
 export const whoseFault = (o: { online: boolean; heardAgo: number }): 'mine' | 'theirs' => (o.online && o.heardAgo > 16_000 ? 'theirs' : 'mine');
 
