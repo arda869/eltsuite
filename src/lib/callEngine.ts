@@ -68,6 +68,11 @@ let queue: Promise<unknown> = Promise.resolve();
 let me: Me = { name: 'Guest', role: 'guest' };
 let ended: (() => void) | null = null;
 export const onEngineEnded = (f: () => void) => void (ended = f);
+// A call on our own tool goes on in a Daily room when a third person comes or our tool can't carry it.
+let moved: ((url: string) => void) | null = null;
+export const onEngineMoved = (f: (url: string) => void) => void (moved = f);
+/** On our own tool (ownCall.ts), not Daily. The server chooses when a call starts. */
+export const isOwn = (url: string) => url.startsWith('own:');
 const subs = new Set<(s: EngineState) => void>();
 const emit = (p: Partial<EngineState>) => {
   st = { ...st, ...p };
@@ -157,8 +162,14 @@ async function devices() {
 }
 
 declare const __BUILD__: string;
-// A call object: Daily's, or in development and tests the stand-in for rooms called “mock:”.
-async function makeCall(url: string): Promise<DailyCall> {
+// A call object: Daily's; our own (ownCall.ts), which has the same surface, for calls called “own:”; or in
+// development and tests the stand-in for rooms called “mock:”.
+async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
+  if (isOwn(url)) {
+    const own = new (await import('./ownCall')).OwnCall(code);
+    own.onMoved = (to) => moved?.(to);
+    return own as unknown as DailyCall;
+  }
   if (__BUILD__ === 'dev' && url.startsWith('mock:')) return new (await import('./callStandIn')).StandInCall() as unknown as DailyCall;
   const Daily = (await import('@daily-co/daily-js')).default;
   await Daily.getCallInstance()?.destroy();
@@ -213,7 +224,7 @@ export function startEngine(call: OpenCall) {
     await stopNow();
     emit({ ...blank(), status: 'joining', call });
     try {
-      co = await makeCall(call.url);
+      co = await makeCall(call);
       // Typed as Daily documents it: our own connection dropping and coming back.
       co.on('network-connection', (ev) => emit({ lost: ev.event === 'interrupted' }));
       co.on('camera-error', (ev) => {
@@ -276,8 +287,9 @@ export function startEngine(call: OpenCall) {
       settle(call);
     } catch (e) {
       if (e === GIVEN_UP) return; // the next step in the queue follows at once
+      if (e instanceof Error && 'url' in e && isOwn(call.url)) return moved?.(String(e.url));
       console.error(e);
-      emit({ status: 'error', error: 'We couldn’t join the call. Check your connection and try again.' });
+      emit({ status: 'error', error: e instanceof Error && 'say' in e ? e.message : 'We couldn’t join the call. Check your connection and try again.' });
     }
   });
   return queue;
@@ -291,7 +303,7 @@ function settle(call: OpenCall) {
   void devices();
   if (recall('ll.callNoise', '1') === '1') void setNoise(true);
   const bg = recall('ll.callBg', 'none');
-  if (bg !== 'none' && call.kind === 'video') void setBackground(bg);
+  if (bg !== 'none' && call.kind === 'video' && !isOwn(call.url)) void setBackground(bg);
 }
 let mainCam = true; // whether the camera was on in the main room, for coming back to it
 let lastToken: string | undefined;

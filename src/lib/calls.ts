@@ -1,6 +1,6 @@
 import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { onEngineEnded, startEngine, stopEngine } from './callEngine';
+import { engineState, isOwn, onEngineEnded, onEngineMoved, startEngine, stopEngine } from './callEngine';
 import { setActivity } from './status';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { app, auth, db } from './firebase';
@@ -16,6 +16,8 @@ export type ChatCall = { url: string; room: string; kind: CallKind; by: string; 
 export const RING_MS = 45_000;
 export const CALL_MAX_MS = 8 * 3600e3;
 export const finishReservedRoom = (url: string) => {
+  // On our own tool the server looks whether anyone is still in it, and counts it if not.
+  if (isOwn(url)) return void (auth.currentUser && httpsCallable(getFunctions(app, 'us-central1'), 'ownCall')({ do: 'left', call: url.slice(4), sid: engineState().tiles.find((t) => t.local)?.id }).catch(() => {}));
   const room = url.split('/').filter(Boolean).pop() ?? '';
   if (!room.startsWith('r-') || !auth.currentUser) return;
   void httpsCallable<{ room: string }, { finished: boolean }>(getFunctions(app, 'us-central1'), 'endCallRoom')({ room }).catch(() => {});
@@ -122,6 +124,12 @@ onEngineEnded(() => {
   if (current && !current.group) finishReservedRoom(current.url);
   set(null);
   say({ t: 'gone' });
+});
+// The same call, in another room: nobody has to do anything.
+onEngineMoved((url) => {
+  if (!current) return;
+  set({ ...current, url });
+  void startEngine(current);
 });
 export const openCallNow = () => current;
 declare const __BUILD__: string;

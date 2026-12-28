@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { callLinkUrl, leaveCall, popOutCall, ringPerson, useOpenCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { BACKGROUNDS, callMe, clearAsk, clearError, host, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
+import { BACKGROUNDS, callMe, clearAsk, clearError, host, isOwn, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
@@ -437,6 +437,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
         Reduce background noise
       </button>
+      {!isOwn(call.url) && <>
       <span className="ks-k">Background</span>
       <div className="ks-bgs" role="radiogroup" aria-label="Background">
         <button type="button" role="radio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
@@ -464,6 +465,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         />
       </div>
       {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
+      </>}
       {call.code && (
         <>
           <span className="ks-k">Link</span>
