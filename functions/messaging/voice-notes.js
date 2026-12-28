@@ -36,7 +36,7 @@ async function soundOf(chat, mid, voice) {
   return { refs, bytes: async () => Buffer.concat((await chat.firestore.getAll(...refs.slice(1))).map((p) => Buffer.from(String(p.get('data') ?? ''), 'base64'))) };
 }
 
-/** Whether the sender has agreed to use AI, and their organisation lets words be written down. A learner's is their class's. */
+/** Whether the sender, or a learner's teacher, has agreed to use AI, and their organisation lets words be written down. A learner's is their class's. */
 async function wordsAllowed(db, chat, msg) {
   let org = null;
   const who = msg.role === 'learner' ? await db.collection('users').where('learnerId', '==', msg.by).limit(1).get() : null;

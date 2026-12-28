@@ -30,6 +30,6 @@ test('the browser asks the server about words and never has the list', () => {
 });
 test('an email about a report has no names and none of its words', () => {
   const r = { kind: 'message', className: 'B1 Evening', orgName: 'Harbour School', org: 'o1', reason: REASONS[0], by: { name: 'Mia' }, about: { name: 'Leo' }, note: 'Every day', copy: [{ text: 'You are stupid' }] };
-  for (const suite of [true, false]) for (const late of [true, false]) assert.ok(!/Mia|Leo|stupid|Every day/.test(JSON.stringify(reportEmail({ ...r, late }, suite))));
-  assert.match(reportEmail(r, false).link, /org-admin\?org=o1&tab=reports$/); assert.match(reportEmail(r, true).link, /\/admin\?tab=reports$/);
+  for (const suite of ['suite', 'org', 'class']) for (const late of [true, false]) assert.ok(!/Mia|Leo|stupid|Every day/.test(JSON.stringify(reportEmail({ ...r, late }, suite))));
+  assert.match(reportEmail(r, 'org').link, /org-admin\?org=o1&tab=reports$/); assert.match(reportEmail(r, 'suite').link, /\/admin\?tab=reports$/);
 });

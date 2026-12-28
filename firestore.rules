@@ -2018,7 +2018,8 @@ service cloud.firestore {
     // Reports (functions/safety/reports.js): written and answered by the server. The organisation's admins read theirs, and
     // the ELT Suite team those that came to it. The person who sent one hears how it ended in reportNews.
     match /reports/{id} {
-      function reads(r) { return (r.org is string && adminOfOrg(r.org)) || (r.suite == true && isOwner()); }
+      function reads(r) { return (r.org is string && adminOfOrg(r.org)) || (r.suite == true && isOwner())
+        || (signedIn() && request.auth.token.get('proxyBy', null) == null && request.auth.uid in r.get('teachers', [])); }
       allow read: if reads(resource.data);
       allow write: if false;
       match /media/{mediaId} {
@@ -2037,7 +2038,7 @@ service cloud.firestore {
       allow get: if isSelf(uid);
       allow list, delete: if false;
       allow create, update: if isSelf(uid) && request.auth.token.get('proxyBy', null) == null
-        && request.resource.data.keys().hasOnly(['answer', 'at', 'v']) && request.resource.data.answer in ['yes', 'later']
+        && request.resource.data.keys().hasOnly(['answer', 'at', 'v']) && request.resource.data.answer in ['yes', 'later', 'told']
         && request.resource.data.at == request.time && request.resource.data.v is int;
     }
 

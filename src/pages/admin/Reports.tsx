@@ -11,7 +11,7 @@ import type { Reason, ReportOf } from '../../lib/safety';
 import { ago, dateStr, Empty, PageHead, Panel, Pills, plural } from './ui';
 import './reports.css';
 
-// What people have reported. An organisation's admins read theirs, and the ELT Suite team those with no organisation,
+// What people have reported. A class's teachers read reports about their learners, an organisation's admins read theirs, and the ELT Suite team those with no organisation,
 // about an admin or somebody outside, or that waited a day. The copy was made by our server (functions/safety/reports.js).
 
 type Who = { key: string; name: string; role: 'teacher' | 'learner' };
@@ -23,12 +23,13 @@ export type Report = {
 };
 const answer = (d: { id: string; action: 'down' | 'stop' | 'lift' | 'close'; days?: number }) => httpsCallable(getFunctions(app, 'us-central1'), 'answerReport')(d);
 
-export function useReports(org?: string) {
+/** Whose: an organisation's, the ELT Suite team's, or the ones about learners in a teacher's own classes. */
+export function useReports({ org, teacher }: { org?: string; teacher?: string }) {
   const [list, setList] = useState<Report[] | null>(null), [error, setError] = useState(false);
   useEffect(() => {
     setList(null); setError(false);
-    return onSnapshot(query(collection(db, 'reports'), org ? where('org', '==', org) : where('suite', '==', true)), (s) => setList(s.docs.map((d) => ({ ...(d.data() as Omit<Report, 'id'>), id: d.id })).sort((a, b) => b.at - a.at)), () => setError(true));
-  }, [org]);
+    return onSnapshot(query(collection(db, 'reports'), teacher ? where('teachers', 'array-contains', teacher) : org ? where('org', '==', org) : where('suite', '==', true)), (s) => setList(s.docs.map((d) => ({ ...(d.data() as Omit<Report, 'id'>), id: d.id })).sort((a, b) => b.at - a.at)), () => setError(true));
+  }, [org, teacher]);
   return { list, error };
 }
 
@@ -37,19 +38,28 @@ const THING: Record<ReportOf['kind'], string> = { message: 'A message', person: 
 const first = (n: string) => n.split(' ')[0] || 'this person';
 
 export function Reports({ org, wordsToo }: { org?: { id: string; name: string }; wordsToo?: React.ReactNode }) {
-  const { list, error } = useReports(org?.id), [show, setShow] = useState<'open' | 'closed'>('open');
-  const open = (list ?? []).filter((r) => r.status === 'open'), closed = (list ?? []).filter((r) => r.status === 'closed'), shown = show === 'open' ? open : closed;
   return (
     <div className="hq-page">
       <PageHead title="Reports" lede={org ? 'What teachers and learners have reported. The person who is reported isn’t told who sent the report.' : 'Reports with no organisation, about an admin or somebody from outside, and reports nobody answered in 24 hours.'} />
-      {!!list?.length && <Pills label="Which reports" value={show} onChange={(v) => setShow(v as 'open' | 'closed')} options={[{ v: 'open', label: 'To answer', n: open.length }, { v: 'closed', label: 'Closed', n: closed.length }]} />}
-      {error ? <Panel><p className="error" role="alert">{org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports. Check your connection and try again.'}</p></Panel>
-        : !list ? <Panel><p role="status">One moment…</p></Panel>
-        : !shown.length ? <Panel><Empty title={show === 'open' ? 'No reports to answer' : 'No closed reports'} text={show === 'open' ? 'When someone reports a message, a person or a post, the report appears here.' : 'Reports you’ve answered stay here for 90 days.'} /></Panel>
-        : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org} /></li>)}</ul>}
-      <p className="hint rq-info"><UiIcon name="info" size={15} /> <span>{org ? 'New reports also come to the admins by email. If nobody answers in 24 hours, the report comes to the ELT Suite team. Closed reports are deleted after 90 days.' : 'New reports also come to super admins by email. Closed reports are deleted after 90 days.'}</span></p>
+      <ReportList org={org} />
+      <p className="hint rq-info"><UiIcon name="info" size={15} /> <span>{org ? 'The class’s teachers read reports about their learners too. New reports also come by email. If nobody answers in 24 hours, the report comes to the ELT Suite team. Closed reports are deleted after 90 days.' : 'New reports also come to super admins by email. Closed reports are deleted after 90 days.'}</span></p>
       {wordsToo}
     </div>
+  );
+}
+
+/** The reports themselves, to answer and closed. */
+export function ReportList({ org, teacher }: { org?: { id: string; name: string }; teacher?: string }) {
+  const { list, error } = useReports({ org: org?.id, teacher }), [show, setShow] = useState<'open' | 'closed'>('open');
+  const open = (list ?? []).filter((r) => r.status === 'open'), closed = (list ?? []).filter((r) => r.status === 'closed'), shown = show === 'open' ? open : closed;
+  return (
+    <>
+      {!!list?.length && <Pills label="Which reports" value={show} onChange={(v) => setShow(v as 'open' | 'closed')} options={[{ v: 'open', label: 'To answer', n: open.length }, { v: 'closed', label: 'Closed', n: closed.length }]} />}
+      {error ? <Panel><p className="error" role="alert">{teacher ? 'We couldn’t open the reports. Check your connection and try again.' : org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports. Check your connection and try again.'}</p></Panel>
+        : !list ? <Panel><p role="status">One moment…</p></Panel>
+        : !shown.length ? <Panel><Empty title={show === 'open' ? 'No reports to answer' : 'No closed reports'} text={show === 'open' ? 'When someone reports a message, a person or a post, the report appears here.' : 'Reports you’ve answered stay here for 90 days.'} /></Panel>
+        : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org && !teacher} /></li>)}</ul>}
+    </>
   );
 }
 

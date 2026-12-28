@@ -44,20 +44,21 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       await menuOf(p, 's1'); await row(p, 'Delete').waitFor(); want(!await row(p, 'Report this message…').count(), 'Your own message can be reported.'); await p.keyboard.press('Escape');
       await menuOf(p, 's2'); await row(p, 'Report this message…').click();
       const win = p.getByRole('dialog', { name: 'Report this message' }); await win.waitFor();
-      await win.getByText(`Harbour School reads your report. ${leo} doesn’t see it.`).waitFor();
-      want(await win.getByRole('button', { name: 'Send the report' }).isDisabled(), 'It can be sent before a reason is chosen.');
+      await win.getByText(`Your report goes to your teacher and Harbour School. ${leo} doesn’t see it.`).waitFor();
+      want(await win.getByRole('button', { name: 'Send', exact: true }).isDisabled(), 'It can be sent before a reason is chosen.');
       await axe(p, 'Reporting a message');
-      await win.getByRole('radio', { name: 'It’s unkind or it scares me' }).focus(); await p.keyboard.press('Space');
+      await win.getByRole('radio', { name: 'Unkind or scary' }).focus(); await p.keyboard.press('Space');
       await win.getByRole('textbox').fill('He says this every day.');
-      await win.getByRole('button', { name: 'Send the report' }).click();
-      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Harbour School will read your report.').waitFor(); await done.getByText('tell an adult you trust now').waitFor();
+      await win.getByRole('button', { name: 'Send', exact: true }).click();
+      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Your report is with your teacher and Harbour School.').waitFor(); await done.getByText('tell a grown-up you trust now').waitFor();
       await axe(p, 'A report is sent'); await done.getByRole('button', { name: 'Close' }).last().click();
       const [r] = await reports(p);
       want(r.org === 'o1' && !r.suite && r.about.key === d.leo && r.by.key === d.sara && r.note === 'He says this every day.', 'The report is not the school’s: ' + JSON.stringify(r).slice(0, 300));
       want(r.copy.length === 3 && r.copy[2].target && r.copy[2].text.includes('Tom') && r.copy[1].text === 'Can I work with Tom?', 'The copy hasn’t the message and the two before it.');
-      // Leo is told nothing; the class's teacher is told that there is a report.
+      // Leo is told nothing; the class's teacher reads it, from the notice above the chats.
       await as(s, d.leoUid, '/messages'); await p.locator('.pp-row').first().waitFor(); want(!await p.locator('.rn-one').count(), 'The reported person was told.');
-      await as(s, 'teacher1', '/people'); await p.locator('.rn-one', { hasText: 'sent a report. Harbour School is reading it.' }).waitFor(); await axe(p, 'A notice about a report');
+      await as(s, 'teacher1', '/people'); await p.locator('.rn-one', { hasText: 'There is a report about a learner in your class.' }).waitFor(); await axe(p, 'A notice about a report');
+      await button(p, 'Read the report').click(); const mine = p.getByRole('dialog', { name: 'Reports from your classes' }); await mine.getByText('Unkind or threatening').waitFor(); await axe(p, 'Reports from your classes'); await p.keyboard.press('Escape'); await mine.waitFor({ state: 'detached' });
       // The admins read it, on a phone too, where the email leads.
       await p.setViewportSize(PHONE); await p.goto(`${BASE}/org-admin?org=o1&tab=reports`);
       const one = p.locator('.rq-one'); await one.getByText('Unkind or threatening').waitFor(); await one.getByText('Can I work with Tom?').waitFor();
@@ -84,11 +85,11 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       // The teacher runs the school here, so a learner's report about them goes past the school.
       await as(s, d.saraUid, '/messages?c=g-class'); await p.locator('[data-mid="g-class-1"]').waitFor();
       await menuOf(p, 'g-class-1'); await row(p, 'Report this message…').click();
-      let win = p.getByRole('dialog', { name: 'Report this message' }); await win.getByText('The ELT Suite team reads your report.').waitFor(); want(!await win.getByRole('checkbox').count(), 'A learner can block their own teacher.');
+      let win = p.getByRole('dialog', { name: 'Report this message' }); await win.getByText('Your report goes to the ELT Suite team.').waitFor(); want(!await win.getByRole('checkbox').count(), 'A learner can block their own teacher.');
       await win.getByRole('button', { name: 'Cancel' }).click();
       // A person, from the chat's More menu.
       await p.goto(`${BASE}/messages?c=${d.dm}`); await button(p, 'More').last().click(); await row(p, `Report ${leo}…`).click();
-      win = p.getByRole('dialog', { name: `Report ${d.leoName}` }); await win.getByRole('radio').last().check(); await win.getByRole('button', { name: 'Send the report' }).click();
+      win = p.getByRole('dialog', { name: `Report ${d.leoName}` }); await win.getByRole('radio').last().check(); await win.getByRole('button', { name: 'Send', exact: true }).click();
       await p.getByRole('dialog', { name: 'Your report is sent' }).getByRole('button', { name: 'Close' }).last().click();
       // A post in the class discussion.
       await p.evaluate(async ({ classId, leo, leoUid, leoName }) => {
@@ -99,7 +100,7 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       await p.goto(`${BASE}/discuss/th1`); const open = p.getByRole('button', { name: 'More for this discussion' });
       await open.or(p.getByText('Your weekend')).first().waitFor(); if (!await open.count()) await p.getByText('Your weekend').first().click();
       await open.click(); await row(p, 'Report this post…').click();
-      win = p.getByRole('dialog', { name: 'Report this post' }); await win.getByRole('radio').first().check(); await win.getByRole('button', { name: 'Send the report' }).click(); await p.getByRole('dialog', { name: 'Your report is sent' }).waitFor();
+      win = p.getByRole('dialog', { name: 'Report this post' }); await win.getByRole('radio').first().check(); await win.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByRole('dialog', { name: 'Your report is sent' }).waitFor();
       want((await reports(p)).map((r) => r.kind).sort().join() === 'person,post', 'Both reports are there.');
       // A call, from its card in the chat.
       await p.evaluate(async ({ dm, leo, leoName }) => { const { doc, setDoc, updateDoc } = await import('/test/mock/firestore.ts'), at = Date.now() - 6e4; await setDoc(doc({}, 'chats', dm, 'msgs', 'call1'), { by: leo, name: leoName, role: 'learner', at, text: 'Started a video call', call: { kind: 'video', at }, content: null, blocks: 0, mentions: [], key: {} }); await updateDoc(doc({}, 'chats', dm), { lastAt: at, last: { id: 'call1', by: leo, name: leoName, text: 'Started a video call', mentions: [] } }); }, d);
@@ -151,9 +152,14 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       // Agree: the job that asked goes on, and nobody is asked again.
       went = ask(); await win.waitFor(); await win.getByRole('button', { name: 'Agree' }).click(); want(await went === 'ran', 'Agree didn’t carry on.'); want(await toggle.getAttribute('aria-checked') === 'true', 'Settings doesn’t say yes.');
       want(await ask() === 'ran' && !await win.count(), 'They were asked twice.'); await toggle.click(); await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['aiAgreements/teacher1'].answer === 'later');
-      // A learner, in simple words, on a phone.
-      await p.setViewportSize(PHONE); await as(s, await p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.learnerId === id)[0].slice(6), d.mia), '/messages');
-      await p.locator('.pp-row').first().waitFor(); went = ask(); await p.getByRole('dialog', { name: 'Can AI help you here?' }).waitFor(); await axe(p, 'Can AI help you here?'); await p.keyboard.press('Escape'); want(await went === 'not sent', 'Escape counted as yes.');
+      // A learner is never asked. While their teacher hasn't agreed, nothing is sent; once the teacher has, they are told once.
+      await p.setViewportSize(PHONE); const mia = await p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.learnerId === id)[0].slice(6), d.mia);
+      const line = () => p.evaluate(async () => { const { aiCallable } = await import('/src/lib/aiYes.ts'); return aiCallable('flashcardDrafts')({ requestId: 'x', words: ['cat'] }).then(() => 'ran', (e) => (/^AI is off/.test(e.message) ? e.message : 'ran')); });
+      await as(s, mia, '/messages'); await p.locator('.pp-row').first().waitFor(); want(await line() === 'AI is off in your class. You can do the rest.', 'The learner’s words went without the teacher’s yes.'); want(!await p.getByRole('button', { name: 'Agree' }).count(), 'A learner is asked to agree.');
+      await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiAgreements', 'teacher1'), { answer: 'yes', v: 1 }); });
+      went = line(); const told = p.getByRole('dialog', { name: 'AI can help you here' }); await told.getByText('AI is a computer. It is not a person.').waitFor(); want(!await p.getByRole('button', { name: /Agree|Not now/ }).count(), 'A learner is asked to agree.'); await axe(p, 'AI can help you here'); await told.getByRole('button', { name: 'Go on' }).click();
+      want(await went === 'ran', 'It didn’t go on.'); want((await db(p, `aiAgreements/${mia}`)).answer === 'told' && await line() === 'ran' && !await told.count(), 'The learner is told twice.');
+      await p.goto(`${BASE}/settings#set-ai`); const off = p.getByRole('switch', { name: 'AI can help me' }); await off.waitFor(); want(await off.getAttribute('aria-checked') === 'true', 'Settings says AI is off.'); await off.click(); await p.waitForFunction((u) => JSON.parse(localStorage.getItem('mockfs'))[`aiAgreements/${u}`].answer === 'later', mia); want(/^AI is off for you/.test(await line()), 'Off isn’t kept.');
       void calls;
       return quiet(s);
     },

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { needAiYes, needsAsking, saidYes } from '../functions/ai/permission.js';
+import { aiWaits, needAiYes, needsAsking, saidYes } from '../functions/ai/permission.js';
 
 const files = (dir, ext) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => f.name === 'node_modules' ? [] : f.isDirectory() ? files(join(dir, f.name), ext) : ext.test(f.name) ? [join(dir, f.name)] : []);
 // The jobs that send words, work or voices to an AI company.
@@ -24,13 +24,18 @@ test('pages call AI jobs only with aiCallable or liveCallable', () => {
   assert.match(readFileSync('src/lib/aiYes.ts', 'utf8'), /withAiYes\(\(\) => \(made/);
 });
 
-test('our server asks before anything is sent, and only a yes from the person counts', async () => {
-  const db = (answer) => ({ doc: (p) => ({ get: async () => ({ exists: !!answer, get: (k) => (p === 'aiAgreements/ana' && k === 'answer' ? answer : undefined), data: () => (answer ? { answer } : undefined) }) }) });
-  assert.equal(await saidYes(db('yes'), 'ana'), true);
+test('our server asks before anything is sent, and only a teacher’s yes counts, for them and for their class', async () => {
+  const db = (docs) => ({ doc: (p) => ({ get: async () => ({ exists: !!docs[p], get: (k) => docs[p]?.[k], data: () => docs[p] }) }) });
+  const world = (teacher, learner) => db({ 'users/ana': { role: 'teacher' }, 'users/u-mia': { role: 'learner', classId: 'c1' }, 'classes/c1': { teacherId: 'ana' }, ...(teacher ? { 'aiAgreements/ana': { answer: teacher } } : {}), ...(learner ? { 'aiAgreements/u-mia': { answer: learner } } : {}) });
+  assert.equal(await saidYes(world('yes'), 'ana'), true);
   for (const a of ['later', undefined]) {
-    assert.equal(await saidYes(db(a), 'ana'), false);
-    await assert.rejects(needAiYes(db(a), 'ana'), (e) => e.code === 'failed-precondition' && e.details.reason === 'ai-permission');
+    assert.equal(await saidYes(world(a), 'ana'), false);
+    await assert.rejects(needAiYes(world(a), 'ana'), (e) => e.code === 'failed-precondition' && e.details.reason === 'ai-permission' && e.details.who === 'ask');
   }
+  // A learner: the teacher's answer counts, the learner is told first, and can turn AI off. A learner's own yes opens nothing.
+  assert.equal(await aiWaits(world('yes', 'told'), 'u-mia'), ''); assert.equal(await aiWaits(world('yes'), 'u-mia'), 'tell'); assert.equal(await aiWaits(world('yes', 'later'), 'u-mia'), 'off');
+  for (const a of ['later', undefined]) for (const l of ['yes', 'told', undefined]) assert.equal(await aiWaits(world(a, l), 'u-mia'), 'teacher');
+  assert.equal(await aiWaits(db({}), undefined), 'ask'); assert.equal(await aiWaits(db({}), 'a/b'), 'ask');
   assert.equal(needsAsking('lessonDraft'), true);
   assert.equal(needsAsking('aiRoutingCheck'), false);
 });

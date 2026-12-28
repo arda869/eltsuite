@@ -22,7 +22,7 @@ try {
   const learner = (id) => ({ role: 'learner', learnerId: id, classId: 'c1', displayName: id });
   const dm = (a, b, roles, more) => ({ kind: 'dm', createdBy: a, classId: 'c1', members: [a, b], names: { [a]: a, [b]: b }, roles, lastAt: 1, ...more });
   await put({
-    'users/ana': { role: 'teacher' }, 'users/ben': { role: 'teacher' }, 'users/eve': { role: 'teacher' }, 'users/solo': { role: 'teacher' },
+    'users/ana': { role: 'teacher', email: 'ana@example.com' }, 'users/ben': { role: 'teacher' }, 'users/eve': { role: 'teacher' }, 'users/solo': { role: 'teacher' },
     'accounts/ana': { org: 'school' }, 'accounts/ben': { org: 'school' }, 'accounts/eve': { org: 'school' }, 'accounts/solo': {},
     'users/u-mia': learner('mia'), 'users/u-leo': learner('leo'), 'users/u-kai': learner('kai'),
     'classes/c1': { name: 'B1 Evening', teacherId: 'ana', coTeachers: { ben: { role: 'co', name: 'Ben' } }, org: 'school', messaging: { mode: 'free' } },
@@ -126,9 +126,9 @@ try {
   const report = (uid, d) => sendReportFor(db, auth(uid), { reason: 'unkind', ...d }), reports = async () => (await db.collection('reports').get()).docs.map((d) => ({ id: d.id, ...d.data() }));
   await assertSucceeds(send('u-mia', 'dm_leo_mia', 'r1', 'One')); await assertSucceeds(send('u-leo', 'dm_leo_mia', 'r2', 'Two')); await assertSucceeds(send('u-leo', 'dm_leo_mia', 'r3', 'You are stupid'));
   // Asking who would read it says so, and sends nothing.
-  assert.deepEqual((await report('u-mia', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3', who: true })).to, 'Harbour School'); assert.equal((await reports()).length, 0);
+  assert.deepEqual((await report('u-mia', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3', who: true })).to, 'your teacher and Harbour School'); assert.equal((await reports()).length, 0);
   const said = await report('u-mia', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3', note: 'Every day', text: 'something the page made up', copy: ['x'] });
-  assert.equal(said.to, 'Harbour School');
+  assert.equal(said.to, 'your teacher and Harbour School');
   let [r] = await reports();
   assert.deepEqual(r.copy.map((x) => x.text), ['One', 'Two', 'You are stupid']); assert.equal(r.org, 'school'); assert.equal(r.suite, false); assert.equal(r.about.key, 'leo');
   await report('u-mia', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3' });
@@ -142,14 +142,20 @@ try {
   // Who reads it, and who hears of it.
   const mine = (uid, f, v) => getDocs(query(collection(as(uid), 'reports'), where(f, '==', v)));
   await assertSucceeds(getDoc(doc(as('eve'), `reports/${r.id}`))); assert.equal((await assertSucceeds(mine('eve', 'org', 'school'))).size, 1);
-  for (const who of ['ana', 'u-leo', 'u-mia', 'boss', 'solo']) await assertFails(getDoc(doc(as(who), `reports/${r.id}`)));
+  // The class's teachers read a report about their learner, and nobody standing in for them does.
+  for (const who of ['ana', 'ben']) { await assertSucceeds(getDoc(doc(as(who), `reports/${r.id}`))); assert.equal((await assertSucceeds(getDocs(query(collection(as(who), 'reports'), where('teachers', 'array-contains', who))))).size, 1); }
+  await assertFails(getDoc(doc(env.authenticatedContext('ana', { ...token('ana'), proxyBy: 'boss' }).firestore(), `reports/${r.id}`)));
+  await assertFails(getDocs(query(collection(as('solo'), 'reports'), where('teachers', 'array-contains', 'ana'))));
+  for (const who of ['u-leo', 'u-mia', 'boss', 'solo']) await assertFails(getDoc(doc(as(who), `reports/${r.id}`)));
   await assertFails(updateDoc(doc(as('eve'), `reports/${r.id}`), { status: 'closed' })); await assertFails(setDoc(doc(as('u-mia'), 'reports/x'), { org: 'school' }));
   const news = (uid) => getDocs(query(collection(as(uid), 'reportNews'), where('to', '==', keyOf(uid))));
-  for (const who of ['ana', 'ben']) { const n = (await assertSucceeds(news(who))).docs[0].data(); assert.equal(n.kind, 'class'); assert.ok(!JSON.stringify(n).match(/leo|mia/i)); }
+  for (const who of ['ana', 'ben']) assert.equal((await assertSucceeds(news(who))).size, 0);
   assert.equal((await news('u-leo')).size, 0); await assertFails(getDocs(query(collection(as('u-leo'), 'reportNews'), where('to', '==', 'mia'))));
-  // About one of the class's teachers: its teachers hear nothing. About an admin, or somebody outside: the ELT Suite team.
+  // About one of the class's teachers: its teachers hear nothing, and can't read it. About an admin, or somebody outside: the ELT Suite team.
   await report('u-kai', { kind: 'person', key: 'ana', classId: 'c1' });
-  assert.equal((await news('ben')).size, 1); assert.equal((await news('ana')).size, 1);
+  assert.equal((await news('ben')).size, 0); assert.equal((await news('ana')).size, 0);
+  r = (await reports()).find((x) => x.about.key === 'ana'); assert.deepEqual(r.teachers, []); await assertFails(getDoc(doc(as('ana'), `reports/${r.id}`))); await assertSucceeds(getDoc(doc(as('eve'), `reports/${r.id}`)));
+  await assert.rejects(answerReportFor(db, auth('ana'), { id: r.id, action: 'close' }), code('permission-denied'));
   await report('ben', { kind: 'person', key: 'eve' });
   r = (await reports()).find((x) => x.about.key === 'eve'); assert.equal(r.suite, true); assert.equal(r.org, null);
   await assertFails(getDoc(doc(as('eve'), `reports/${r.id}`))); await assertSucceeds(getDoc(doc(as('boss'), `reports/${r.id}`)));
@@ -161,8 +167,8 @@ try {
   r = (await reports()).find((x) => x.kind === 'post');
   assert.deepEqual(r.copy.map((x) => x.text), ['Travel\nWhat do you think?', 'I like trains', 'Your idea is silly']);
   assert.deepEqual(Object.keys((await db.doc('classes/c1/threads/t1/posts/p2').get()).get('reported')), ['someone']);
-  await assert.rejects(answerReportFor(db, auth('ana'), { id: r.id, action: 'down' }), code('permission-denied'));
-  await answerReportFor(db, auth('eve'), { id: r.id, action: 'down' });
+  await assert.rejects(answerReportFor(db, auth('solo'), { id: r.id, action: 'down' }), code('permission-denied'));
+  await answerReportFor(db, auth('ana'), { id: r.id, action: 'down' }); // the class's teacher
   assert.equal((await db.doc('classes/c1/threads/t1/posts/p2').get()).get('body'), '');
   await assertFails(updateDoc(doc(as('u-leo'), 'classes/c1/threads/t1/posts/p2'), { body: 'Back again', edited: 2 }));
   await report('u-mia', { kind: 'board', classId: 'c1', boardId: 'b1', postId: 'n1' });
@@ -188,7 +194,7 @@ try {
 
   // ---- the emails, a day without an answer, and ninety days
   const out = []; await mailReports(db, async (to, m) => out.push({ to, ...m }));
-  assert.ok(out.some((m) => m.to === 'eve@example.com') && out.some((m) => m.to === 'ardanurioglu@gmail.com'));
+  assert.ok(out.some((m) => m.to === 'eve@example.com') && out.some((m) => m.to === 'ardanurioglu@gmail.com')); assert.ok(out.some((m) => m.to === 'ana@example.com' && /people\?reports$/.test(m.link)));
   assert.ok(!JSON.stringify(out).match(/stupid|ugly|silly|Leo|Mia/), 'An email has a name or the words in it.');
   const n = out.length; await mailReports(db, async (to) => out.push({ to })); assert.equal(out.length, n);
   assert.equal((await reportsRound(db)).late, 0);
@@ -200,7 +206,7 @@ try {
 
   // ---- the AI permission: only the person's own account, and only an answer
   const agree = (uid, x) => setDoc(doc(as(uid), `aiAgreements/${x?.uid ?? uid}`), { answer: 'yes', at: serverTimestamp(), v: 1, ...x?.d });
-  await assertSucceeds(agree('ana')); await assertSucceeds(agree('u-mia', { d: { answer: 'later' } })); await assertSucceeds(getDoc(doc(as('ana'), 'aiAgreements/ana')));
+  await assertSucceeds(agree('ana')); await assertSucceeds(agree('u-mia', { d: { answer: 'later' } })); await assertSucceeds(agree('u-mia', { d: { answer: 'told' } })); await assertSucceeds(getDoc(doc(as('ana'), 'aiAgreements/ana')));
   await assertFails(agree('ana', { uid: 'ben' })); await assertFails(agree('ana', { d: { answer: 'no' } })); await assertFails(agree('ana', { d: { at: 5 } })); await assertFails(agree('ana', { d: { extra: 1 } })); await assertFails(getDoc(doc(as('boss'), 'aiAgreements/ana')));
   const standingIn = env.authenticatedContext('ana', { ...token('ana'), proxyBy: 'boss' }).firestore();
   await assertFails(setDoc(doc(standingIn, 'aiAgreements/ana'), { answer: 'yes', at: serverTimestamp(), v: 1 }));

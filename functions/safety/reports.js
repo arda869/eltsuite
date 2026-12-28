@@ -1,7 +1,8 @@
 // Reports: somebody tells the people who look after their school about a message, a person, a post or a call. The page
 // says only which one. The copy is read here, from the database, with the two messages before it, and it is the one
 // thing that stays when the message itself goes. Closed reports are deleted after REPORT_DAYS.
-//   reports/{id}              the report. org: the organisation whose admins read it. suite: the ELT Suite team reads it.
+//   reports/{id}              the report. org: the organisation whose admins read it. teachers: the class's teachers, who read a report about a
+//                             learner. suite: the ELT Suite team reads it.
 //   reports/{id}/media/{n}    the pictures and sound of the reported message
 //   reportNews/{id}           a short notice for one person: how their report ended, or that a class has one
 //   writingStops/{person}     until when somebody can't write in chats, class discussions and boards
@@ -161,7 +162,12 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   const what = [me.key, data.kind, about.key, ...Object.values(seen.where), ...(['person', 'call'].includes(data.kind) ? [new Date(now).toISOString().slice(0, 10)] : [])].join('|');
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(what)));
   const id = [...hash.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''), ref = db.doc(`reports/${id}`);
-  const to = await audience(db, me, about, auth.token?.email), who = to.org ? to.orgName : 'the ELT Suite team', done = { sent: true, to: who || 'your school' };
+  const to = await audience(db, me, about, auth.token?.email), inside = seen.classId ?? me.classId;
+  const c = isKey(inside) ? await db.doc(`classes/${inside}`).get() : null, mine = me.classId && me.classId !== inside ? await db.doc(`classes/${me.classId}`).get() : c;
+  // The class's teachers read a report about a learner. About one of them, they don't, and aren't told.
+  const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : own.filter((t) => t !== me.uid && mine.get('coTeachers')?.[t]?.role !== 'viewer');
+  const read = about.role === 'learner' ? teachers : [];
+  const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), to.org ? to.orgName || 'your school' : 'the ELT Suite team'].join(' and '), done = { sent: true, to: who };
   if (asking) return { to: done.to, name: about.name };
   if ((await ref.get()).exists) return done;
   const day = new Date(now).toISOString().slice(0, 10), use = db.doc(`reportUse/${me.key}`);
@@ -171,18 +177,15 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
     tx.set(use, { day, n: n + 1 });
   });
   const held = await copyMedia(db, ref, seen.media);
-  const inside = seen.classId ?? me.classId, c = isKey(inside) ? await db.doc(`classes/${inside}`).get() : null;
   await ref.set({
     kind: data.kind, reason: data.reason, note: words(data.note, 500), at: now, status: 'open', result: null, closedAt: null, late: false,
     by: { key: me.key, name: words(me.role === 'learner' && me.classId ? (await db.doc(`classes/${me.classId}/learners/${me.key}`).get()).get('name') || me.name : me.name, 120), role: me.role, classId: me.classId },
-    about, where: seen.where, classId: c?.exists ? c.id : null, className: words(c?.get('name'), 120), copy: seen.copy, gone: seen.gone === true, ...held, ...to, mail: 'waiting', tries: 0,
+    about, where: seen.where, classId: c?.exists ? c.id : null, className: words(c?.get('name'), 120), copy: seen.copy, gone: seen.gone === true, ...held, ...to, teachers: read, mail: 'waiting', tries: 0,
   });
-  // The class's teachers hear that there is a report, and nothing else. Not when it is about one of them.
-  const mine = me.classId === inside && c?.exists ? c : me.classId ? await db.doc(`classes/${me.classId}`).get() : c, teachers = mine?.exists ? teachersOf(mine.data()) : [];
-  if (!teachers.includes(about.key))
-    for (const t of teachers) if (t !== me.uid && mine.get('coTeachers')?.[t]?.role !== 'viewer') await db.doc(`reportNews/${id}_${t}`).set({ to: t, kind: 'class', className: words(mine.get('name'), 120), school: to.org ? to.orgName : '', report: id, at: now });
+  // A report they don't read (it is about a colleague): the class's teachers hear that there is one, and nothing else.
+  if (!read.length) for (const t of teachers) await db.doc(`reportNews/${id}_${t}`).set({ to: t, kind: 'class', className: words(mine.get('name'), 120), school: to.org ? to.orgName : '', report: id, at: now });
   // In a discussion the teacher sees “Reported” on the post, as before: never who said so.
-  if (seen.mark && !teachers.includes(about.key)) await seen.mark.update({ 'reported.someone': now }).catch(() => {});
+  if (seen.mark && !own.includes(about.key)) await seen.mark.update({ 'reported.someone': now }).catch(() => {});
   return done;
 }
 
@@ -210,14 +213,15 @@ async function takeDown(db, r) {
   return was.exists;
 }
 
-/** An organisation's admin, or a super admin, does something about a report, or closes it. */
+/** The class's teacher, an organisation's admin, or a super admin, does something about a report, or closes it. */
 export async function answerReportFor(db, auth, data, now = Date.now()) {
   if (!auth?.uid || auth.token?.proxyBy) no('unauthenticated', 'Sign in with your own account.');
   if (!isKey(data?.id)) no('invalid-argument', 'Choose a report.');
   const ref = db.doc(`reports/${data.id}`), r = (await ref.get()).data();
   const org = r?.org ? await db.doc(`orgs/${r.org}`).get() : null;
   const asAdmin = !!r?.org && r.about.key !== auth.uid && (org.get('adminEmails') ?? []).map(lower).includes(lower(auth.token?.email));
-  if (!r || !(asAdmin || (r.suite && await isSuper(db, auth.token)))) no('permission-denied', 'Only the people who read this report can answer it.');
+  const asTeacher = !!r?.teachers?.includes(auth.uid);
+  if (!r || !(asAdmin || asTeacher || (r.suite && await isSuper(db, auth.token)))) no('permission-denied', 'Only the people who read this report can answer it.');
   const by = { uid: auth.uid, name: words(auth.token?.name, 120), at: now }, patch = {};
   if (data.action === 'down') {
     await takeDown(db, r);
@@ -225,7 +229,7 @@ export async function answerReportFor(db, auth, data, now = Date.now()) {
   } else if (data.action === 'stop') {
     if (!STOP_DAYS.includes(data.days)) no('invalid-argument', 'Choose for how long.');
     const until = now + data.days * DAY, stop = db.doc(`writingStops/${r.about.key}`);
-    await db.runTransaction(async (tx) => { const was = await tx.get(stop); tx.set(stop, { until: Math.max(until, Number(was.get('until') ?? 0)), at: now, from: r.org ? r.orgName : 'the ELT Suite team' }); });
+    await db.runTransaction(async (tx) => { const was = await tx.get(stop); tx.set(stop, { until: Math.max(until, Number(was.get('until') ?? 0)), at: now, from: asTeacher ? 'your teacher' : r.org ? r.orgName : 'the ELT Suite team' }); });
     Object.assign(patch, { result: ['down', 'both'].includes(r.result) ? 'both' : 'stopped', stop: { ...by, days: data.days, until } });
   } else if (data.action === 'lift') {
     await db.doc(`writingStops/${r.about.key}`).delete();
@@ -277,9 +281,11 @@ export async function mailReports(db, send, now = Date.now()) {
     const r = d.data(), toSuite = r.suite === true;
     const claimed = await db.runTransaction(async (tx) => { if ((await tx.get(d.ref)).get('mail') !== 'waiting') return false; tx.update(d.ref, { mail: 'sending', mailAt: now }); return true; });
     if (!claimed) continue;
-    const to = toSuite ? await superEmails(db) : ((await db.doc(`orgs/${r.org}`).get()).get('adminEmails') ?? []).map(lower);
+    const admins = (toSuite ? await superEmails(db) : (await db.doc(`orgs/${r.org}`).get()).get('adminEmails') ?? []).map(lower), to = admins.map((email) => [email, toSuite ? 'suite' : 'org']);
+    // The class's teachers get theirs when the report is new. One who is an admin too gets one email.
+    if (!r.late) for (const t of r.teachers ?? []) { const email = lower((await db.doc(`users/${t}`).get()).get('email')); if (email && !admins.includes(email)) to.push([email, 'class']); }
     try {
-      for (const email of to) await send(email, reportEmail(r, toSuite));
+      for (const [email, as] of to) await send(email, reportEmail(r, as));
       await d.ref.update({ mail: 'sent' });
       sent++;
     } catch (e) {
@@ -291,8 +297,8 @@ export async function mailReports(db, send, now = Date.now()) {
   return sent;
 }
 const THING = { message: 'a message', person: 'a person', post: 'a post in a class discussion', board: 'a post on a class board', call: 'a call' };
-export function reportEmail(r, toSuite) {
-  const link = `https://eltsuite.com/${toSuite ? 'admin?tab=reports' : `org-admin?org=${r.org}&tab=reports`}`;
+export function reportEmail(r, as) {
+  const link = `https://eltsuite.com/${as === 'suite' ? 'admin?tab=reports' : as === 'class' ? 'people?reports' : `org-admin?org=${r.org}&tab=reports`}`;
   return {
     subject: r.late ? 'A report has waited for a day' : 'Someone sent a report', title: r.late ? 'A report has waited for a day' : 'Someone sent a report', link,
     said: [

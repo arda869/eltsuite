@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ask, tell } from '../lib/ask';
 import { sendReport, setBlocked, whoReads, type Reason, type ReportOf } from '../lib/safety';
 import { showToast, Window } from './Window';
+import { UiIcon } from './UiIcon';
 import type { MenuItem } from './ContextMenu';
 import './report.css';
 
@@ -14,11 +15,12 @@ let show: ((a: Asked) => void) | null = null;
 export const openReport = (a: Asked) => show?.(a);
 
 const THING: Record<ReportOf['kind'], string> = { message: 'this message', person: '', post: 'this post', board: 'this post', call: 'this call' };
-const REASONS: [Reason, string, string][] = [
-  ['unkind', 'It’s unkind or it scares me', 'It’s unkind or threatening'],
-  ['rude', 'It has rude words or pictures', 'It has rude words or pictures'],
-  ['private', 'It asks for private things', 'It asks for private things'],
-  ['other', 'It’s something else', 'It’s something else'],
+// For learners, who may read little: a picture and a word or two. For teachers, a line.
+const REASONS: [Reason, string, string, string][] = [
+  ['unkind', 'react', 'Unkind or scary', 'It’s unkind or threatening'],
+  ['rude', 'discuss', 'Rude', 'It has rude words or pictures'],
+  ['private', 'lock', 'Asks about private things', 'It asks for private things'],
+  ['other', 'help', 'Something else', 'It’s something else'],
 ];
 const first = (n: string) => n.split(' ')[0];
 
@@ -42,7 +44,6 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
     return () => { on = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sent) done.current?.focus(); }, [sent]);
-  const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
   const send = async () => {
     if (!of || !reason || busy) return;
     setBusy(true); setError('');
@@ -59,8 +60,8 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
   };
   if (sent) return (
     <Window size="sm" className="rpw" title="Your report is sent" onClose={onClose} initial=".rpw-ok" actions={<button type="button" className="btn primary rpw-ok" onClick={onClose}>Close</button>}>
-      <p ref={done} tabIndex={-1} role="status">Thank you. {cap(sent)} will read your report.{alsoBlock && canBlock ? ` You also blocked ${first(canBlock.name)}.` : ''}</p>
-      <p>{a.learner ? 'If you don’t feel safe, tell an adult you trust now.' : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>
+      <p ref={done} tabIndex={-1} role="status">Thank you. Your report is with {sent}.{alsoBlock && canBlock ? ` You also blocked ${first(canBlock.name)}.` : ''}</p>
+      <p>{a.learner ? 'If you don’t feel safe, tell a grown-up you trust now.' : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>
     </Window>
   );
   const what = a.of.kind === 'person' ? `Report ${name}` : `Report ${THING[a.of.kind]}`;
@@ -69,7 +70,7 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
       onSubmit={() => void send()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn primary" disabled={!reason || !of || busy}>{busy ? 'Sending…' : 'Send the report'}</button>
+        <button type="submit" className="btn primary" disabled={!reason || !of || busy}>{busy ? 'Sending…' : a.learner ? 'Send' : 'Send the report'}</button>
       </>}>
       {a.who && a.who.length > 1 && (
         <fieldset className="rpw-set">
@@ -79,23 +80,23 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
       )}
       <fieldset className="rpw-set">
         <legend>What’s wrong?</legend>
-        {REASONS.map(([k, learner, teacher]) => <label key={k} className="rpw-row"><input type="radio" name="rpw-why" checked={reason === k} onChange={() => setReason(k)} /> <span>{a.learner ? learner : teacher}</span></label>)}
+        {REASONS.map(([k, icon, learner, teacher]) => <label key={k} className={'rpw-row' + (a.learner ? ' rpw-tile' : '')}><input type="radio" name="rpw-why" checked={reason === k} onChange={() => setReason(k)} /> {a.learner && <UiIcon name={icon} size={22} />} <span>{a.learner ? learner : teacher}</span></label>)}
       </fieldset>
       <label className="field rpw-note">
-        <span>Anything to add? (you don’t have to)</span>
+        <span>{a.learner ? 'Say more, if you want' : 'Anything to add? (you don’t have to)'}</span>
         <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {canBlock && <label className="rpw-row rpw-block"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} /> <span>Block {first(canBlock.name)} too</span></label>}
-      <p className="hint rpw-who" role="status">{to ? `${cap(to)} reads your report. ` : ''}{name ? `${first(name)} doesn’t see it.` : 'The person you report doesn’t see it.'}</p>
+      <p className="hint rpw-who" role="status">{to ? `Your report goes to ${to}. ` : ''}{name ? `${first(name)} doesn’t see it.` : 'The person you report doesn’t see it.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </Window>
   );
 }
 
 /** Block or unblock, from any menu. */
-export async function askToBlock(p: { key: string; name: string }, on: boolean) {
+export async function askToBlock(p: { key: string; name: string }, on: boolean, learner = false) {
   const f = first(p.name);
-  if (on && !(await ask(`Block ${p.name}? You and ${f} can’t write to each other or call each other. In groups, ${f}’s messages are folded. ${f} isn’t told. You can unblock ${f} in Settings.`, { ok: 'Block', danger: true }))) return;
+  if (on && !(await ask(learner ? `Block ${p.name}? ${f} can’t write to you or call you. You can’t write to ${f}. ${f} isn’t told. You can unblock ${f} in Settings.` : `Block ${p.name}? You and ${f} can’t write to each other or call each other. In groups, ${f}’s messages are folded. ${f} isn’t told. You can unblock ${f} in Settings.`, { ok: 'Block', danger: true }))) return;
   try {
     await setBlocked({ key: p.key, name: p.name, on });
     showToast(on ? `You blocked ${p.name}` : `You unblocked ${p.name}`);
@@ -108,7 +109,7 @@ export async function askToBlock(p: { key: string; name: string }, on: boolean) 
 /** The rows about one person: Report, and Block or Unblock. `own`: a learner's own teacher, who can't be blocked. */
 export function safetyRows(p: { key: string; name: string }, { blocked, own, learner, at }: { blocked: boolean; own: boolean; learner: boolean; at: { chatId?: string; classId?: string } }): MenuItem[] {
   return [
-    ...(own ? [] : [{ label: blocked ? `Unblock ${first(p.name)}` : `Block ${first(p.name)}…`, icon: blocked ? 'unlock' : 'lock', onClick: () => void askToBlock(p, !blocked) }]),
+    ...(own ? [] : [{ label: blocked ? `Unblock ${first(p.name)}` : `Block ${first(p.name)}…`, icon: blocked ? 'unlock' : 'lock', onClick: () => void askToBlock(p, !blocked, learner) }]),
     { label: `Report ${first(p.name)}…`, icon: 'flag', onClick: () => openReport({ of: { kind: 'person', key: p.key, name: p.name, ...at }, name: p.name, learner, block: own || blocked ? null : p }) },
   ] as MenuItem[];
 }

@@ -82,7 +82,7 @@ export function useMyStop(me?: string) {
   }, [until]);
   return until > Date.now() ? until : 0;
 }
-export const stopLine = (until: number) => `You can’t write to people until ${new Date(until).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. If you think this is a mistake, talk to your school.`;
+export const stopLine = (until: number) => `You can’t write to people until ${new Date(until).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. If you think this is a mistake, talk to your teacher or your school.`;
 export const WORDS_LINE = 'This message has words we don’t allow. Change the message and send it again.';
 /** What to say when the rules refused some words; null when it was something else (no connection, for one). */
 export async function whyRefused(e: unknown, text: string, name = ''): Promise<string | null> {

@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { saidYes } from '../ai/permission.js';
+import { aiWaits } from '../ai/permission.js';
 import { heardRight } from './heard-right.js';
 import { itemKey, sayItem, waysToSay } from './say-text.js';
 import { trimTake } from './talk.js';
@@ -194,8 +194,10 @@ export async function spokenWordsService(db, who, data, deps, now = Date.now) {
   if (who.role === 'guest') return { sounds: (await lookFor(db, items)).map(s => (s.sound ? s : { why: 'unavailable' })) };
   // A teacher's words, or a learner's own (data.own), are sent to an AI company only when that person has agreed. What was
   // made before is theirs to hear all the same. A game's link and a learner hearing their teacher's words aren't asked.
-  if (!who.may && (who.role === 'teacher' || data.own === true) && !(await saidYes(db, who.uid)))
-    return { sounds: (await lookFor(db, items)).map(s => (s.sound ? s : { why: 'ask' })) };
+  if (!who.may && (who.role === 'teacher' || data.own === true)) {
+    const waits = await aiWaits(db, who.uid);
+    if (waits) return { sounds: (await lookFor(db, items)).map(s => (s.sound ? s : { why: waits === 'off' || waits === 'teacher' ? 'off' : 'ask' })) };
+  }
   let full = false;
   const sounds = await Promise.all(items.map(async item => {
     if (!item || !allowed(item) || (item.passing && who.may)) return { why: 'wrong' };
