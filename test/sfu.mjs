@@ -12,14 +12,14 @@ function sfuPage() {
   // Chromium sends a camera in three sizes on one line but takes only one size on a line. So this page is shown three
   // lines (q, h, f) in place of that one: the mark each packet carries, saying which size it is, is read as its line.
   const MID = 'urn:ietf:params:rtp-hdrext:sdes:mid', RID = 'urn:ietf:params:rtp-hdrext:sdes:rtp-stream-id', LAYERS = ['q', 'h', 'f'];
-  const parts = (sdp) => sdp.split(/(?=^m=)/m), midOf = (m) => /^a=mid:(\S+)/m.exec(m)?.[1], off = (m) => /^m=\w+ 0 /.test(m), drop = (m, re) => m.replace(re, '');
+  const parts = (sdp) => sdp.split(/(?=^m=)/m), midOf = (m) => /^a=mid:(\S+)/m.exec(m)?.[1], off = (m) => /^m=\w+ 0 /.test(m), still = (m) => /^a=inactive\r?$/m.test(m),  drop = (m, re) => m.replace(re, '');
   const bundle = (head, mids) => head.replace(/^a=group:BUNDLE.*$/m, 'a=group:BUNDLE ' + mids.join(' '));
   // The offer as this page is shown it. `s.slots` keeps the order of its lines.
   const spread = (s, sdp) => {
     const [head, ...lines] = parts(sdp), slots = (s.slots ??= []), sims = (s.sims ??= new Set());
     lines.forEach((m, i) => { if (m.includes('a=simulcast:send')) sims.add(midOf(m)); const sim = sims.has(midOf(m)); if (sim ? !slots.some((x) => x.cam) : !slots.some((x) => x.i === i)) slots.push(sim ? { cam: true } : { i }); });
-    const cam = lines.filter((m) => sims.has(midOf(m)) && !off(m)).at(-1), out = slots.flatMap((x) => {
-      if (!x.cam) { const m = lines[x.i]; if (!sims.has(midOf(m))) x.last = drop(m, new RegExp(`^a=extmap:\\d+ ${MID}.*\\r\\n`, 'm')); return [sims.has(midOf(m)) ? x.last.replace(/^(m=\w+) \d+/, '$1 0') : x.last]; }
+    const cam = lines.filter((m) => sims.has(midOf(m)) && !off(m) && !still(m)).at(-1), out = slots.flatMap((x) => {
+      if (!x.cam) { const m = lines[x.i]; if (!sims.has(midOf(m))) x.last = drop(m, new RegExp(`^a=extmap:\\d+ (${MID}|${RID}|urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id).*\\r\\n`, 'gm')); return [sims.has(midOf(m)) ? x.last.replace(/^(m=\w+) \d+/, '$1 0') : x.last]; }
       if (cam) x.last = LAYERS.map((l) => cam.replace(new RegExp(`^a=extmap:\\d+ (${MID}|urn:ietf:params:rtp-hdrext:sdes:repaired-rtp-stream-id).*\\r\\n`, 'gm'), '').replace(RID, MID).replace(/^a=(rid|simulcast|msid):.*\r\n/gm, '').replace(/^a=mid:.*$/m, `a=mid:${l}`).replace(/^a=sendonly$/m, `a=sendonly\r\na=msid:- camera-${l}`).replace(/\r?\r\n/g, '\r\n'));
       return cam ? x.last : x.last.map((m) => m.replace(/^a=sendonly$/m, 'a=inactive'));
     });
@@ -32,7 +32,9 @@ function sfuPage() {
       if (off(m)) return `m=${/^m=(\w+)/.exec(m)[1]} 0 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\na=mid:${mid}\r\na=inactive\r\n`;
       if (!s.sims.has(mid)) return lines.find((x) => midOf(x) === mid);
       const midExt = new RegExp(`^a=extmap:(\\d+) ${MID}`, 'm').exec(m)?.[1];
-      return lines.find((x) => midOf(x) === 'q').replace(new RegExp(`^(a=extmap:\\d+) ${MID}(.*)$`, 'm'), `$1 ${RID}$2\r\na=extmap:${midExt} ${MID}`).replace(/^a=mid:.*$/m, `a=mid:${mid}`).replace(/\r?\r\n/g, '\r\n').replace(/(\r\n)?$/, '\r\n') + LAYERS.map((l) => `a=rid:${l} recv\r\n`).join('') + `a=simulcast:recv ${LAYERS.join(';')}\r\n`;
+      const m2 = lines.find((x) => midOf(x) === 'q').replace(new RegExp(`^(a=extmap:\\d+) ${MID}(.*)$`, 'm'), `$1 ${RID}$2\r\na=extmap:${midExt} ${MID}`).replace(/^a=mid:.*$/m, `a=mid:${mid}`).replace(/\r?\r\n/g, '\r\n').replace(/(\r\n)?$/, '\r\n');
+      // A camera that is off now: its line stays, and nothing goes on it.
+      return still(m) ? m2.replace(/^a=(recvonly|sendrecv|sendonly)\r?$/m, 'a=inactive\r').replace(/\r+\n/g, '\r\n') : m2 + LAYERS.map((l) => `a=rid:${l} recv\r\n`).join('') + `a=simulcast:recv ${LAYERS.join(';')}\r\n`;
     });
     return bundle(head, out.filter((m) => !off(m)).map(midOf)) + out.join('');
   };
