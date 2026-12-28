@@ -300,11 +300,12 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
     return () => view.removeEventListener('keydown', key);
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const phone = usePhone();
   usePullDown(panel, () => pane?.onClose?.(), !!pane?.onClose);
 
   return (
     <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>
-      {pane?.onClose && !tabs && <div className="lp-over"><b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
+      {pane?.onClose && !tabs && <div className="lp-over">{phone && <span className="pho-grab" aria-hidden="true" />}<b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
       <ActivitySideSlot />
 
       {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onClose={pane.onClose} onPopOut={pane.onClose ? undefined : onPopOut} popLabel="Open in a separate window" />}
@@ -407,8 +408,8 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
             const visited = !!copies?.visited && copies.visited.id === (g ? g.id : `l-${l.authUid}`);
             const openAll = () => (g ? copies?.open(g.id) : setDetail(l));
             return (
-              <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} role="group" aria-label={l.displayName}>
-                <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · see all their answers'}>
+              <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} {...(phone ? { role: 'button', tabIndex: 0, onClick: openAll, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAll(); } }, 'aria-label': `${l.displayName}: ${qs.filter((q) => isAnswered(a?.responses?.[q.id])).length} of ${qs.length} answered${statusOf(l.id) === 'answered' ? ', handed in' : ''}. Open all their answers` } : { role: 'group', 'aria-label': l.displayName })}>
+                <span {...(phone ? {} : { role: 'button', tabIndex: 0, onClick: openAll, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') openAll(); } })} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · see all their answers'}>
                   {g ? <Faces size={20} max={3} people={g.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <><span className="lg-dot" aria-hidden="true" /><Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} /></>}
                   <span className="lg-first">{g ? l.displayName : shortName(l.displayName, everyone)}</span>
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
@@ -423,9 +424,11 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
                   const k = answerKey[q.id];
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
-                  return (
-                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. ${byTouch() ? 'Open all their answers' : 'Open the response'}`} onClick={() => byTouch() ? openAll() : setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
-                      {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : <><i className="lg-m" aria-hidden="true">{state === 'right' ? <Tick /> : state === 'wrong' ? <Cross /> : q.type === 'writing' && isAnswered(r) ? <UiIcon name="edit" size={13} /> : null}</i><span className="lg-t">{text || (isAnswered(r) ? 'Answered' : '')}</span></>}
+                  const cell = 'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : ''), inside = q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : <><i className="lg-m" aria-hidden="true">{state === 'right' ? <Tick /> : state === 'wrong' ? <Cross /> : q.type === 'writing' && isAnswered(r) ? <UiIcon name="edit" size={13} /> : null}</i><span className="lg-t">{text || (isAnswered(r) ? 'Answered' : '')}</span></>;
+                  // On a phone the whole row is one button: its boxes only show how it goes.
+                  return phone ? <span key={q.id} className={cell} aria-hidden="true">{inside}</span> : (
+                    <button key={q.id} type="button" className={cell} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. ${byTouch() ? 'Open all their answers' : 'Open the response'}`} onClick={() => byTouch() ? openAll() : setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
+                      {inside}
                     </button>
                   );
                 })}

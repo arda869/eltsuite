@@ -138,6 +138,27 @@ async function account(s, BASE) {
   }
 }
 
+const gap = (n, w) => ({ type: 'paragraph', content: [{ type: 'text', text: 'We ' }, { type: 'gap', attrs: { id: n, answers: [w] } }, { type: 'text', text: ' there.' }] });
+async function yourClass(s, BASE) {
+  const { p, demo: d } = s, root = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+  await p.evaluate(({ root, d, content }) => {
+    const fs = JSON.parse(localStorage.mockfs); for (const k in fs) if (k.startsWith(root)) delete fs[k];
+    fs[root + 'one'] = { kind: 'task', title: 'Where did you go?', instructions: 'Write one word in each gap.', order: 0, hidden: false, locked: false, content }; fs[`${root}one/private/key`] = { g1: { kind: 'gap', answers: ['went'] }, g2: { kind: 'gap', answers: ['stayed'] } };
+    Object.entries(fs).filter(([k]) => k.startsWith(`classes/${d.classId}/learners/`) && k.split('/').length === 4).slice(0, 3).forEach(([k, v], i) => { if (i === 0) v.displayName = 'Alexandria Montgomery-Fitzgerald'; fs[`classes/${d.classId}/presence/pt-${i}`] = { name: v.displayName, learnerId: k.split('/')[3], itemId: d.itemId, taskId: 'one', at: { __ts: Date.now() + 6e6 } }; });
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { root, d, content: { type: 'doc', content: [gap('g1', 'went'), gap('g2', 'stayed')] } });
+  for (const width of [390, 320]) {
+    const f = await device(s, width, width === 320 ? 568 : 844), pane = f.locator('.live-panel'), rows = pane.locator('.lgrid .lg-row');
+    await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
+    await f.evaluate(async (c) => { const { setSignal } = await import('/src/lib/session.ts'), fs = JSON.parse(localStorage.mockfs), who = fs[`classes/${c}/presence/pt-0`]; await setSignal(c, 'pt-0', { name: who.name, learnerId: who.learnerId, hand: true, handAt: Date.now() - 6e4 }); }, d.classId);
+    await f.getByRole('button', { name: 'Your class', exact: true }).tap(); await rows.first().waitFor(); await pane.getByRole('button', { name: /^Seen/ }).waitFor(); await f.waitForTimeout(500); await pic(f, `your-class-${width}`);
+    assert.equal(await rows.locator('button, [role=button]').count(), 0, 'a learner’s row is one button'); assert.equal(await rows.first().getAttribute('role'), 'button'); assert.match(await rows.first().getAttribute('aria-label'), /: 0 of 2 answered/);
+    const got = await pane.evaluate((e) => { const R = (x) => x.getBoundingClientRect(), h = R(e.querySelector('.pho-grab')), over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, seen = R(e.querySelector('.pseen')); return { handle: Math.round(h.top - R(e).top) <= 16 && h.width > 30, covered: [...e.querySelectorAll('.pname, .psig, .person')].filter((x) => !x.contains(e.querySelector('.pseen')) && over(R(x), seen)).map((x) => x.innerText), low: [...e.querySelectorAll('.lg-row')].filter((r) => R(r).height < 44).length }; });
+    assert.deepEqual(got, { handle: true, covered: [], low: 0 }, `Your class at ${width} px`); await room(f, '.live-panel button', 'Your class');
+    const b = await rows.first().boundingBox(); await f.touchscreen.tap(b.x + b.width - 20, b.y + b.height / 2); await f.locator('.detail-dialog').waitFor(); await f.context().close();
+  }
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
@@ -145,4 +166,5 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
+  'A thumb on a phone: Your class while teaching has one button for a learner': seen('yourClass', yourClass),
 };
