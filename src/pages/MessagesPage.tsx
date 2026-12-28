@@ -307,6 +307,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     setEdKey((k) => k + 1);
     setTyping(c.id, me.key, false);
   };
+  // A phone's Back takes away the reply, or the message being changed, before it leaves the chat.
+  const changed = !!editing && plainOf(content) !== plainOf(editing.content ? mergeKey(editing.content, editing.key ?? {}) : EMPTY);
+  useBackCloses(!!(replyTo || editing), () => (editing ? void closeUnlessTyped(changed, putBack) : setReplyTo(null)));
   const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setTyping(c.id, me.key, false));
   // Others see that I am typing (sent at most every few seconds).
   const typedAt = useRef(0);
