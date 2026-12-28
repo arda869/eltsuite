@@ -94,8 +94,8 @@ async function tasks(s, BASE) {
   // Never in an exam, where handing in is quiet until the last part.
   const e = await learner(s, BASE, { exam: true }); await e.f.goto(`${BASE}/learn/${e.it}`); await e.f.getByRole('button', { name: 'Start the exam' }).tap(); await e.f.locator('.task-frame .task-title').waitFor(); await e.f.waitForTimeout(500);
   await e.touch([[[330, 560], [60, 565]]]); assert.equal(await e.title(), 'Three gaps', 'an exam has only its buttons');
-  const quiet = () => e.f.getByRole('button', { name: 'Hand in the exam' }).evaluate((b) => !b.classList.contains('primary')); assert.ok(await quiet()); await pic(e.f, 'exam-part');
-  for (let i = 0; i < 5; i++) { await e.f.locator('.foot-next').tap(); await e.f.waitForTimeout(250); } assert.equal(await quiet(), false);
+  const hand = e.f.getByRole('button', { name: 'Hand in the exam' }), part = e.f.getByRole('button', { name: 'Next part' }); assert.equal(await hand.count(), 0, 'handing in is on the last part'); assert.ok(await part.evaluate((b) => b.classList.contains('primary'))); await pic(e.f, 'exam-part');
+  for (let i = 0; i < 5; i++) { await part.tap(); await e.f.waitForTimeout(250); } assert.ok(await hand.evaluate((b) => b.classList.contains('primary')));
   await e.ctx.close();
 }
 

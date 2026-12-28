@@ -14,7 +14,12 @@ export function EndPage({ young = false, ring, cheer = false, title, say, lists 
   /** When this changes the heading is read again. */ now: string;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); heading.current?.closest('.le')?.scrollIntoView({ block: 'nearest' }); }, [now]);
+  // It opens at its top, whatever was scrolled in the task before it.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    for (let box = heading.current?.parentElement; box; box = box.parentElement) if (box.scrollTop) box.scrollTop = 0;
+    window.scrollTo(0, 0);
+  }, [now]);
   const r = 44, c = 2 * Math.PI * r, tick = ring === 'tick';
   return (
     <section className="le" aria-labelledby="le-h">

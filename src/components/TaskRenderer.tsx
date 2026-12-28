@@ -59,6 +59,7 @@ import { splitFeedback } from '../feedback/written';
 import { CriteriaList, FeedbackBand, TaskTip, TryNext, shortMark } from '../feedback/Given';
 import { criteriaOf, guideOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
+import { Marked, TheAnswer, TICK } from './TheAnswer';
 import { answerFromKey } from '../lib/pack';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DefCard, type DefData } from '../editor/Definition';
@@ -171,12 +172,6 @@ type Props = {
   numberAs?: Record<string, { n: number; listed?: boolean }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
   reviewAllParts?: boolean; // author review: inspect every part without changing learner progression
 };
-
-const TICK = (
-  <svg className="tick" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-label="correct">
-    <path d="M5 12l5 5 9-10" />
-  </svg>
-);
 
 function DefWord({ word, data, children, space }: { word: string; data: DefData; children: ReactNode; space?:string }) {
   const [open, setOpen] = useState(false);
@@ -529,9 +524,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const resultText = (key: string, id: string, shown: string, right: boolean | null, fix?: string) => (
     <span key={key} className="gap-result" data-qid={id}>
       {num(id)}
-      <span className={right === null ? 'ans' : right ? 'ans right' : 'ans wrong'}>{shown || '—'}</span>
-      <span className="sr-only">{right === null ? (shown ? 'Your teacher will check this one.' : 'No answer.') : right ? 'Correct.' : 'Not right.'}{right === false && !hidden(id) && fix ? ' The answer is' : ''}</span>
-      {right === true ? TICK : right === false && !hidden(id) && fix && <span className="fix">{fix}</span>}
+      <Marked given={shown} right={right} fix={hidden(id) ? undefined : fix} />
     </span>
   );
 
@@ -572,9 +565,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const optionState = (id: string, i: number, chosen: number[], correct: number[]) => {
     if (!checkedId(id)) return chosen.includes(i) ? 'on' : '';
     if (scoreQuestion(results?.[id], responses[id]).max === 0) return chosen.includes(i) ? 'on' : '';
-    // The right answer a learner didn't choose is only outlined; what they chose is filled in. A teacher looking at
-    // the answers of a question nobody has answered sees them filled in.
-    if (correct.includes(i) && (!hidden(id) || chosen.includes(i))) return chosen.includes(i) || (teacher && !chosen.length) ? 'right' : 'right missed';
+    // The right answer a learner didn't choose is outlined in ink and says “The answer”; what they chose is filled in.
+    // A teacher looking at the answers of a question nobody has answered sees them filled in.
+    if (correct.includes(i) && (!hidden(id) || chosen.includes(i))) return chosen.includes(i) || (teacher && !chosen.length) ? 'right' : 'missed';
     return chosen.includes(i) ? 'wrong' : '';
   };
 
@@ -601,9 +594,10 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           )}
           <span>
             <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
-            {checkedId(id) && optionState(id, i, chosen, correct).startsWith('right') && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+            {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
+          {optionState(id, i, chosen, correct) === 'missed' && <TheAnswer />}
           {optionCount(id, i)}
         </label><FixSpot node={attrs?.fix as string | undefined} field={`options.${i}`} choice /></Fragment>
       ) : null,
@@ -646,7 +640,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   onClick={() => pick(i)}
                 >
                   <AttrWords attrs={a} field={`options.${i}`} text={o} classId={classId} />
-                  {checkedId(id) && state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+                  {checkedId(id) && (state === 'missed' ? <TheAnswer /> : state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>)}
                   {optionCount(id, i)}
                 </button>
                 {isOk && TICK}
@@ -746,9 +740,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
-                      <span className={unkeyed ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{c >= 0 ? LETTERS[c] : '—'}</span>
-                      <span className="sr-only">{unkeyed ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && !hidden(id) && map[i] >= 0 ? ' The answer is' : ''}</span>
-                      {ok ? TICK : !hidden(id) && map[i] >= 0 && <span className="fix">{LETTERS[map[i]]}</span>}
+                      <Marked given={c >= 0 ? LETTERS[c] : ''} right={unkeyed ? null : ok} fix={!hidden(id) && map[i] >= 0 ? LETTERS[map[i]] : undefined} />
                     </span>
                   ) : (
                     <span key={pf(id)} className={'match-slot' + (c >= 0 ? ' filled' : '') + pf(id)} aria-label={c >= 0 ? `Matched with ${LETTERS[c]}` : 'Not matched yet'}>
@@ -877,9 +869,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       return (
         <div key={key} className="order-q" data-qid={id}>
           {num(id)}
-          <span className={score.max === 0 ? 'ans' : ok ? 'ans right' : 'ans wrong'}>{placed.join(' ') || '—'}</span>
-          <span className="sr-only">{score.max === 0 ? 'Your teacher will check this one.' : ok ? 'Correct.' : 'Not right.'}{!ok && score.max > 0 && !hidden(id) && entry?.kind === 'order' ? ' The answer is' : ''}</span>
-          {ok ? TICK : score.max > 0 && !hidden(id) && entry?.kind === 'order' && <span className="fix">{entry.answer}</span>}
+          <Marked given={placed.join(' ')} right={score.max === 0 ? null : ok} fix={!hidden(id) && entry?.kind === 'order' ? entry.answer : undefined} says />
           {notesFor(node)}
         </div>
       );

@@ -26,7 +26,7 @@
 .ck-cap { fill: var(--ink); pointer-events: none; }
 .ck-digital { min-width: 96px; height: 36px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 8px; background: var(--card, #fff); color: var(--ink); font: 700 20px/34px var(--sans); font-variant-numeric: tabular-nums; text-align: center; box-sizing: border-box; }
 .ck-how { margin: 0; color: var(--muted); font: 500 13px var(--sans); }
-.ck-key { margin: 0; color: var(--right, #3f8a5c); font: 600 13px var(--sans); }
+.ck-key { margin: 0; color: var(--ink); font: 600 13px var(--sans); }
 .ck-right { margin: 0; color: var(--right, #3f8a5c); font: 600 13px var(--sans); }
 /* Editing */
 .ck-node { display: grid; gap: 8px; }

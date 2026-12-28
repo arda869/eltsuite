@@ -1,5 +1,6 @@
 import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
+import { BrokenLine, Marked, TheAnswer } from './TheAnswer';
 import { carry } from '../lib/touch';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -131,8 +132,7 @@ function Fix({ id, data, value, onChange, result, locked, num, hideAnswers, attr
           <span className="hint">Correction</span>
           {result ? (
             <span className="gap-result">
-              <span className={s && s.got === 2 ? 'ans right' : 'ans wrong'}>{fix || '—'}</span>
-              {s && s.got === 2 ? TICK : !hideAnswers && <span className="fix">{k?.fixes?.[0]}</span>}
+              <Marked given={fix} right={s?.got === 2} fix={hideAnswers ? undefined : k?.fixes?.[0]} says />
             </span>
           ) : (
             <GapInput min={8} aria-label="The correction" value={fix} disabled={locked} onChange={(e) => onChange?.({ pick, fix: e.target.value })} />
@@ -156,7 +156,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
     setPicked(null);
   };
   const want = result ? packWant(result, a) : [];
-  const state = (i: number) => (!result ? '' : a[i] === want[i] ? ' right' : ' wrong');
+  const state = (i: number) => (!result ? '' : a[i] === want[i] ? ' right' : a[i] < 0 ? '' : ' wrong');
   const chip = (i: number) => (
     <button
       key={i}
@@ -169,7 +169,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
       onClick={() => !locked && (a[i] >= 0 && picked === null ? put(i, -1) : setPicked(picked === i ? null : i))}
     >
       <ListWords attrs={attrs} list="item" text={items[i]} classId={classId} />
-      {result && a[i] !== want[i] && !hideAnswers && <span className="pq-belongs"> → <ListWords attrs={attrs} list="cat" text={cats[want[i]] ?? ''} classId={classId} /></span>}
+      {result && a[i] !== want[i] && !hideAnswers && <span className="pq-belongs"> {a[i] < 0 ? <TheAnswer /> : '→'} <ListWords attrs={attrs} list="cat" text={cats[want[i]] ?? ''} classId={classId} /></span>}
     </button>
   );
   return (
@@ -210,8 +210,7 @@ function Transform({ id, data, value, onChange, result, locked, num, hideAnswers
         <AttrWords attrs={attrs} field="before" text={String(data.before ?? '')} classId={classId} />{' '}
         {result ? (
           <span className="gap-result">
-            <span className={s?.max === 0 ? 'ans' : s?.got ? 'ans right' : 'ans wrong'}>{v || '—'}</span>
-            {s?.max === 0 ? <span className="sr-only">Your teacher will check this one.</span> : s?.got ? TICK : !hideAnswers && <span className="fix">{result.k.answers?.[0]}</span>}
+            <Marked given={v} right={s?.max === 0 ? null : !!s?.got} fix={hideAnswers ? undefined : result.k.answers?.[0]} />
           </span>
         ) : (
           <GapInput min={14} className="pq-tr-input" aria-label="Your answer" value={v} disabled={locked} onChange={(e) => onChange?.(e.target.value)} />
@@ -256,14 +255,16 @@ function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswer
             </Fragment>
           );
         })}</span></p>)}</div>
+      {!!result && !hideAnswers && [...target].some((i) => !pick.includes(i)) && <BrokenLine />}
       {data.penalty && !result && !locked && <span className="hint">Be careful: you lose a point if you tap a wrong word.</span>}
     </div>
   );
 }
 
-function Sentences({ id, data, value, onChange, result, locked, num, attrs, classId }: Props) {
+function Sentences({ id, data, value, onChange, result, locked, num, hideAnswers, attrs, classId }: Props) {
   const items: string[] = data.items ?? [];
-  const order: number[] = Array.isArray(value) && value.length === items.length ? value : items.map((_, i) => i);
+  // Never moved: the order they came in isn't the learner's answer, right or wrong.
+  const theirs = Array.isArray(value) && value.length === items.length, order: number[] = theirs ? value : items.map((_, i) => i);
   const [drag, setDrag] = useState<number | null>(null);
   const want = result ? packWant(result, order) : [];
   const move = (from: number, to: number) => {
@@ -281,7 +282,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, attrs, clas
       </span>
       <ol className="pq-sent-list">
         {order.map((it, pos) => {
-          const st = result ? (want[pos] === it ? ' right' : ' wrong') : '';
+          const st = result && theirs ? (want[pos] === it ? ' right' : ' wrong') : '', place = want.indexOf(it) + 1;
           return (
             <li
               key={it}
@@ -304,7 +305,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, attrs, clas
                   </button>
                 </span>
               )}
-              {result && want[pos] === it && TICK}
+              {st === ' right' ? TICK : result && !hideAnswers && place > 0 && <TheAnswer>{place}</TheAnswer>}
             </li>
           );
         })}
@@ -336,7 +337,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
       <div className={'pq-label-stage size-' + (data.imageSize ?? 'l')}>
         {url ? <img src={url} alt="" draggable={false} /> : <div className="pq-noimg">Picture</div>}
         {pts.map((p, i) => {
-          const st = result ? (a[i] === want[i] ? ' right' : ' wrong') : '';
+          const st = !result ? '' : a[i] === want[i] ? ' right' : a[i] < 0 ? '' : ' wrong';
           return (
             <button
               key={i}
@@ -351,7 +352,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
             >
               <span className="pq-pin-n">{i + 1}</span>
               {a[i] >= 0 && <span className="pq-pin-label"><ListWords attrs={attrs} list="label" text={labels[a[i]] ?? ''} classId={classId} /></span>}
-              {result && a[i] !== want[i] && !hideAnswers && <span className="pq-pin-fix"><ListWords attrs={attrs} list="label" text={labels[want[i]] ?? ''} classId={classId} /></span>}
+              {result && a[i] !== want[i] && !hideAnswers && <span className="pq-pin-fix">{a[i] < 0 && <><TheAnswer /> </>}<ListWords attrs={attrs} list="label" text={labels[want[i]] ?? ''} classId={classId} /></span>}
             </button>
           );
         })}
@@ -385,6 +386,7 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attr
           return (
             <button key={i} type="button" className={'pq-odd-chip' + st} disabled={locked} aria-pressed={on} onClick={() => onChange?.({ ...v, pick: on ? null : i })}>
               <ListWords attrs={attrs} list="word" text={w} classId={classId} />
+              {st === ' missed' && <TheAnswer />}
             </button>
           );
         })}
@@ -425,7 +427,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
               const m = /^\{\{(\d+)\}\}$/.exec(part);
               if (!m) return <span key={k}>{part}</span>;
               const g = Number(m[1]) - 1;
-              const st = result ? (a[g] === want[g] ? ' right' : ' wrong') : '';
+              const st = !result ? '' : a[g] === want[g] ? ' right' : a[g] < 0 ? '' : ' wrong';
               return (
                 <button
                   key={k}
@@ -439,7 +441,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
                 >
                   <span className="pq-gslot-n">{g + 1}</span>
                   {a[g] >= 0 ? <span className="pq-gslot-letter">{L[a[g]]}</span> : null}
-                  {result && a[g] !== want[g] && !hideAnswers && <span className="fix">{L[want[g]]}</span>}
+                  {result && a[g] !== want[g] && !hideAnswers && <>{a[g] < 0 && <TheAnswer />}<span className="fix">{L[want[g]]}</span></>}
                 </button>
               );
             })}
@@ -504,6 +506,7 @@ function Matching({ id, data, value, onChange, result, locked, num, hideAnswers,
                 );
               })}
             </span>
+            {result && !hideAnswers && result.k.map[i] >= 0 && a[i] !== result.k.map[i] && <TheAnswer>{opts[result.k.map[i]]}</TheAnswer>}
           </li>
         ))}
       </ol>
@@ -639,10 +642,11 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
       ) : (
         <div className="pq-dict-result">
           <span className="pq-dict-typed">
-            {diff!.typed.length ? diff!.typed.map((w, i) => <span key={i} className={'ans ' + (w.ok ? 'right' : 'wrong')}>{w.w} </span>) : <span className="ans wrong">—</span>}
+            {diff!.typed.length ? diff!.typed.map((w, i) => <span key={i} className={'ans ' + (w.ok ? 'right' : 'wrong')}>{w.w} </span>) : <span className="sr-only">No answer.</span>}
           </span>
           {!hideAnswers && (
             <span className="pq-dict-exp">
+              {!v.trim() || diff!.expected.some((w) => !w.ok) || diff!.typed.some((w) => !w.ok) ? <TheAnswer /> : null}{' '}
               {diff!.expected.map((w, i) => (
                 <span key={i} className={w.ok ? '' : 'missed-word'}>
                   {w.w}{' '}
@@ -686,6 +690,7 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
             return (
               <button key={oi} type="button" className={'pq-odd-chip' + st} disabled={locked || !!result} aria-pressed={on} onClick={() => put(i, on ? -1 : oi)}>
                 {o}
+                {st === ' missed' && <TheAnswer />}
               </button>
             );
           })}
@@ -744,7 +749,7 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
             if (!g) return <span key={k} className="pq-cw-black" />;
             const dir = active !== null && g.clues.includes(active) ? clues[active].dir : clues[g.clues[0]].dir;
             return (
-              <span key={k} data-point={k} className={'pq-cw-cell' + (active !== null && g.clues.includes(active) ? ' lit' : '') + (result ? (ok(k) ? ' right' : ' wrong') : '')}>
+              <span key={k} data-point={k} className={'pq-cw-cell' + (active !== null && g.clues.includes(active) ? ' lit' : '') + (!result ? '' : ok(k) ? ' right' : cells[k] ? ' wrong' : ' none')}>
                 {g.n && <i className="pq-cw-n">{g.n}</i>}
                 {result ? (
                   <b className={ok(k) ? '' : 'pen'}>{cells[k] ?? ''}</b>
@@ -780,6 +785,7 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
             );
           })}
         </div>
+        {result && !hideAnswers && [...inGrid.keys()].some((k) => !ok(k)) && <span className="the-answer is-note">The letters in black are the answers.</span>}
         <div className="pq-cw-clues">
           {(['across', 'down'] as const).map((dir) => {
             const list = clues.map((c, i) => ({ c, i })).filter((x) => x.c.dir === dir).sort((a, b) => a.c.n - b.c.n);
@@ -920,6 +926,7 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
           ))}
         </ol>
       </div>
+      {[...toShow].some((i) => !good.has(i)) && <BrokenLine>The answers</BrokenLine>}
       {!done && <p className="hint pq-help" role="status">{start !== null ? 'Now tap the last letter of the word.' : 'Drag along a word, or tap its first letter and then its last. Do the same again to remove the mark.'}</p>}
       {found.length > 0 && !done && (
         <button type="button" className="btn link small" onClick={() => onChange?.([])}>

@@ -12,7 +12,7 @@ import type { Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
 import { EndPage } from './EndPage';
 
-// After the last task: what is done, what is still to do, and the way back to the class. It says
+// After the last task: what is done, what is still to do (the first of it is the main button), and the way back to the class. It says
 // nothing is done until the learner's last answers are saved, and finishing locks nothing.
 // `over`: the teacher has ended the live lesson.
 export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, saves, young, over = false, onBack }: {
@@ -62,6 +62,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   const first = name.trim().split(' ')[0];
   const noun = isSelfPractice(item.type) ? 'self-practice' : 'lesson';
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
+  const todoFirst = view === 'ready' && !over ? todo[0]?.t : undefined;
   const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` });
   return (
     <div className="frame-inner">
@@ -87,8 +88,9 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
           ] : []}
           acts={<>
             {view === 'stuck' && <button type="button" className="btn primary" onClick={() => (error ? window.location.reload() : setTurn((n) => n + 1))}>Try again</button>}
-            {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' ? ' primary' : '')} to="/">Back to my class</Link>}
-            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
+            {todoFirst && <Link className="btn primary le-next" to={row(todoFirst, '').to}>Go to {todoFirst.title.trim() ? `“${todoFirst.title.trim()}”` : row(todoFirst, '').label}</Link>}
+            {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' && !todoFirst ? ' primary' : '')} to="/">Back to my class</Link>}
+            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' && !todoFirst ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
           </>} />
       </div>
     </div>
