@@ -112,9 +112,39 @@ const refresh = () => {
   // You first, then the others in the order they came.
   const tiles = all.map(tileOf).sort((a, b) => Number(b.local) - Number(a.local));
   const me = tiles.find((t) => t.local);
+  sizeSoon();
   emit({ tiles, mic: co.localAudio(), cam: co.localVideo(), sharing: !!me?.screen });
   void logTick();
 };
+
+// How big each person's picture is on this screen, so the call sends no more of it than is seen: a small
+// one, a middle one or the full one. Someone sending fewer sizes gives the nearest there is.
+export const layerFor = (pixels: number) => (pixels <= 200 ? 0 : pixels <= 400 ? 1 : 2);
+const shown = new Map<string, Map<Element, number>>();
+let asked: Record<string, number> = {};
+let sizing = 0;
+function sizes() {
+  sizing = 0;
+  if (!co || st.status !== 'joined') return;
+  const want: Record<string, { video: { layer: number } }> = {};
+  for (const t of st.tiles) {
+    const seen = t.local ? undefined : shown.get(t.id);
+    if (!seen?.size) continue;
+    const layer = layerFor(Math.max(...seen.values()));
+    if (asked[t.id] !== layer) want[t.id] = { video: { layer: (asked[t.id] = layer) } };
+  }
+  const from = co;
+  if (Object.keys(want).length) void (async () => from.updateReceiveSettings(want))().catch(() => Object.keys(want).forEach((id) => delete asked[id]));
+}
+const sizeSoon = () => { if (!sizing) sizing = window.setTimeout(sizes, 400); };
+/** A person's picture is drawn here. Returns what to run when it no longer is. */
+export function pictureAt(id: string, el: HTMLElement): () => void {
+  const all = shown.get(id) ?? new Map<Element, number>();
+  shown.set(id, all);
+  const ro = new ResizeObserver(() => { all.set(el, el.clientHeight * Math.min(window.devicePixelRatio || 1, 2)); sizeSoon(); });
+  ro.observe(el);
+  return () => { ro.disconnect(); all.delete(el); if (!all.size) shown.delete(id); sizeSoon(); };
+}
 
 async function devices() {
   if (!co) return;
@@ -256,6 +286,7 @@ export function startEngine(call: OpenCall) {
 // Once in a room: who is here, the devices, and this person's own noise and background choices. Each
 // can fail by itself; the call goes on.
 function settle(call: OpenCall) {
+  asked = {};
   refresh();
   void devices();
   if (recall('ll.callNoise', '1') === '1') void setNoise(true);

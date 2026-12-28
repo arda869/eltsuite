@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { callLinkUrl, leaveCall, popOutCall, ringPerson, useOpenCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
+import { BACKGROUNDS, callMe, clearAsk, clearError, host, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
@@ -74,7 +74,8 @@ const clock = (ms: number) => {
 };
 
 // A video track, drawn. Our own camera is mirrored, as in a mirror; a shared screen is not.
-export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain' }) {
+// of: whose camera it is, so the call sends a picture of the size drawn here.
+export function Video({ track, mirror, fit = 'cover', of }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain'; of?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -82,6 +83,7 @@ export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTra
     v.srcObject = track ? new MediaStream([track]) : null;
     if (track) void v.play().catch(() => {});
   }, [track]);
+  useEffect(() => (of && ref.current ? pictureAt(of, ref.current) : undefined), [of]);
   return <video ref={ref} className={'ks-v' + (mirror ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
 }
 // The others' voices: a call object leaves playing them to us.
@@ -113,7 +115,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
   const speaking = s.speaker === t.id && t.audio && !t.local;
   return (
     <div className={'ks-tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '') + (t.video ? '' : ' novideo')}>
-      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <Face t={t} big={big} />}
+      {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} of={t.local ? undefined : t.id} /> : <Face t={t} big={big} />}
       <span className="ks-name">
         {!t.audio && (
           <span className="ks-muted" role="img" aria-label="Microphone off">
