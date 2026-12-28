@@ -117,7 +117,9 @@ export async function known() {
   }
   const apps = valueOf('src/components/AppGrid.tsx', 'APPS', { APP_COLOURS: any, TOOL_COLOURS: any, HOME_COLOR: '' }).filter((a) => !a.only && a.to).map((a) => [a.k, a.name, a.about, valueOf('src/search/sources.ts', 'OLD_NAMES')[a.k] ?? '', a.to]);
   const kinds = valueOf('src/lib/sharedDocs.ts', 'KIND_LABEL');
-  const menus = Object.entries(MENUS).flatMap(([place, [p, start]]) => menusOf(p, start ?? ((f) => constOf(f, 'menus'))).map((r) => [place, r.at, r.name, r.keys.join(', ')]));
+  // In these menus only while a document is read, not written; the same rows are in Tools and Insert for the rest.
+  const READING = ['doc/File/Word count', 'doc/View/Read aloud', 'doc/Edit/Comment'];
+  const menus = Object.entries(MENUS).flatMap(([place, [p, start]]) => menusOf(p, start ?? ((f) => constOf(f, 'menus'))).map((r) => [place, r.at, r.name, r.keys.join(', ')])).filter(([place, at, name]) => !READING.includes([place, ...at, name].join('/')));
   const shortcuts = Object.entries(keys.SHORTCUTS).map(([k, s]) => [k, s.label, s.keys, (s.mac ?? []), s.places.map((x) => keys.PLACES[x].title)]);
   const data = {
     add, apps, kinds: Object.entries(kinds), menus, settings: settings(), classSettings: classSettings(), shortcuts,
