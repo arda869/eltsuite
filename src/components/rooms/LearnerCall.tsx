@@ -5,12 +5,12 @@ import { openCall, leaveCall, useDockCall, useOpenCall } from '../../lib/calls';
 import { checkMic, clearAsk, clearError, retryMic, setMic, startEngine, turnOn, useEngine } from '../../lib/callEngine';
 import type { ClassDoc } from '../../lib/classes';
 import { useMyRoom, useSayReady, type MyRoom } from '../../lib/groupRooms';
-import type { LiveState } from '../../lib/live';
+import { micsStartOff, type LiveState } from '../../lib/live';
 import { clockText, nameList, type Voice } from '../../lib/roomPlan';
-import { setSignal, useMySignal } from '../../lib/session';
 import { Avatar } from '../avatars';
 import { useCallKeys, Video, Voices } from '../CallScreen';
-import { joinClassVideo } from '../VideoCall';
+import { AllowSteps } from '../JoinPreview';
+import { joinClassVideo, previewClassVideo } from '../VideoCall';
 import { UiIcon } from '../UiIcon';
 import { FoldPictures, useVideoFolded } from './ClassVideo';
 import { CompareCards } from './LessonCall';
@@ -20,9 +20,9 @@ import { Btn, CallControls, Ic, RTile } from './parts';
 // the screen. With groups, the learner's own record (lib/groupRooms) says which room to be in; when it
 // goes, they are back with their teacher. If a group's room won't open, they stay with the teacher.
 
-type Props = { c: ClassDoc; live: LiveState | null; itemId: string; uid?: string; learnerId: string; name: string; openTask: (id: string) => void; onStrip: (on: boolean) => void };
+type Props = { c: ClassDoc; live: LiveState | null; itemId: string; uid?: string; learnerId: string; openTask: (id: string) => void; onStrip: (on: boolean) => void };
 
-export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, onStrip }: Props) {
+export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip }: Props) {
   const open = useOpenCall();
   const s = useEngine();
   const on = !!live?.video && !!c.video?.url;
@@ -33,7 +33,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const mine: MyRoom | null = room && live?.groupsOn && room.itemId === itemId ? room : null;
   const [listenOnly, setListenOnly] = useState(false);
   const [broken, setBroken] = useState(''); // a group room that wouldn't open on this device
-  const micsOff = (live?.mics ?? ((c.learnerCount ?? 0) > 3 ? 'off' : 'on')) === 'off';
+  const micsOff = micsStartOff(live, c.learnerCount);
   useEffect(() => {
     onStrip(here);
     return () => onStrip(false);
@@ -84,7 +84,6 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const voice: Voice = listenOnly ? 'listening' : s.micBlocked ? 'blocked' : s.micBlocked === false || s.mic ? 'ok' : 'unknown';
   useSayReady(c.id, uid, here ? { learnerId, voice, mic: s.mic, net: s.lost ? 'lost' : net === 'bad' ? 'weak' : 'good', inCall: true, away } : null);
 
-  const signal = useMySignal(c.id, uid);
   const [all, setAll] = useState(false);
   const [folded, setFolded] = useVideoFolded();
   const [now, setNow] = useState(serverNow());
@@ -107,7 +106,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
           <div className="lv-bar" role="status">
             <span className="vc-live" aria-hidden="true" />
             <span><b>{live?.teacherName ?? 'Your teacher'} is in the video room</b>{mine && <span className="hint"> · your group: {mine.name}</span>}</span>
-            <button type="button" className="btn small-btn primary" onClick={() => void joinClassVideo(c, false, undefined, { micOff: micsOff })}><UiIcon name="video" size={14} /> Join the video</button>
+            <button type="button" className="btn small-btn primary" onClick={() => void previewClassVideo(c)}><UiIcon name="video" size={14} /> Join the video</button>
           </div>
         )}
         {card}
@@ -127,8 +126,6 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const screen = s.tiles.find((t) => t.screen && !t.local && t.screenTrack);
   const watch = !mine && live?.show === 'teacher' && teacher?.video ? teacher : null;
   const row = [gone ? null : lead ?? me, ...(me && lead ? [me] : []), ...others.filter((t) => t !== lead)].filter((t): t is NonNullable<typeof t> => !!t);
-  const hand = !!signal?.hand;
-  const send = (up: boolean) => uid && setSignal(c.id, uid, { name, learnerId, hand: up, handAt: serverNow() });
   const again = async () => {
     setTrying(true);
     if ((await retryMic()) && micsOff && !mine) setMic(false); // it works; it stays off while the teacher explains
@@ -145,16 +142,13 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
           {row.slice(0, 4).map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} face={40} />)}
           </div>
           <div className="rm-st">
-            <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <><b>{c.name}</b>{` · ${s.tiles.length} here`}</>}</span>
+            <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <b>{c.name}</b>}</span>
             <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
               {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
             <CallControls s={s} call={open} small onLeave={leaveCall}
-              extra={<button type="button" className={hand ? 'on' : ''} aria-pressed={hand} aria-label={hand ? 'Lower your hand' : 'Raise your hand'} data-tip={hand ? 'Lower your hand' : 'Raise your hand'} onClick={() => send(!hand)}><Ic n="hand" s={17} /></button>}
-              more={<>
-                <button type="button" role="menuitemcheckbox" aria-checked={all} onClick={() => setAll((v) => !v)}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>
-                <button type="button" role="menuitem" onClick={leaveCall}><span className="ks-tick" />Leave the call</button>
-              </>} />
+              extra={<button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>}
+              more={<button type="button" role="menuitemcheckbox" aria-checked={all} onClick={() => setAll((v) => !v)}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>} />
           </div>
           <FoldPictures folded={folded} onFold={setFolded} />
         </div>
@@ -175,7 +169,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
         <div className="rm-help" role="dialog" aria-label="Can your group hear you?">
           <b className="rm-h">{mine || micsOff ? 'Can your group hear you?' : 'Can your class hear you?'}</b>
           <p>{mates.length ? `You will talk to ${nameList(mates.map((m) => m.name))}. ` : 'You will talk to other learners soon. '}Your microphone is blocked.</p>
-          <ol><li>{phoneSettings()}</li><li>Turn on the microphone.</li><li>Come back here.</li></ol>
+          <AllowSteps what="microphone" />
           <Btn primary size="big" disabled={trying} onClick={() => void again()}>{trying ? 'One moment…' : 'Try again'}</Btn>
           <Btn size="big" onClick={() => setListenOnly(true)}>I can only listen today</Btn>
         </div>
@@ -183,5 +177,3 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
     </>
   );
 }
-// Safari on a phone keeps the setting in a different place.
-const phoneSettings = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'Tap the button on the left of the web address. Then tap Website Settings.' : 'Tap the lock next to the web address.');

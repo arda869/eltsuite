@@ -40,7 +40,7 @@ export type Me = { name: string; key?: string; role: 'teacher' | 'learner' | 'gu
 export type HostCmd = 'mute' | 'camOff' | 'askMic' | 'askCam';
 export type Device = { id: string; label: string; kind: 'audioinput' | 'videoinput' | 'audiooutput' };
 export type EngineState = {
-  status: 'idle' | 'joining' | 'joined' | 'error';
+  status: 'idle' | 'preview' | 'joining' | 'joined' | 'error';
   error?: string;
   call: OpenCall | null;
   tiles: Tile[];
@@ -57,11 +57,12 @@ export type EngineState = {
   cams?: string;
   ask?: { what: 'mic' | 'cam'; by: string } | null; // a teacher asked you to turn something on
   micBlocked?: boolean; // the browser doesn't let this page use the microphone
+  camBlocked?: boolean; // or the camera (known before joining: startPreview)
   lost?: boolean; // our own connection has gone and is being made again
   note?: string | null; // a short note: "Your teacher turned off your microphone"
 };
 
-const blank = (): EngineState => ({ status: 'idle', call: null, tiles: [], mic: true, cam: false, sharing: false, bg: 'none', noise: true, hands: {}, devices: [], error: undefined, speaker: undefined, lost: false, note: null, ask: null, micBlocked: undefined });
+const blank = (): EngineState => ({ status: 'idle', call: null, tiles: [], mic: true, cam: false, sharing: false, bg: 'none', noise: true, hands: {}, devices: [], error: undefined, speaker: undefined, lost: false, note: null, ask: null, micBlocked: undefined, camBlocked: undefined });
 let st: EngineState = blank();
 let co: DailyCall | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -138,7 +139,7 @@ async function makeCall(url: string): Promise<DailyCall> {
 // The microphone, before it is needed: asked for in the main room, so a learner finds out there, not
 // alone in a group. Safari and Firefox may only answer by asking, so this asks and lets go at once.
 export async function checkMic(): Promise<boolean> {
-  if (__BUILD__ === 'dev' && st.call?.url.startsWith('mock:')) {
+  if (__BUILD__ === 'dev' && (st.call?.url ?? trying).startsWith('mock:')) {
     const blocked = sessionStorage.getItem('mockmic') === 'blocked';
     emit({ micBlocked: blocked });
     return !blocked;
@@ -164,6 +165,57 @@ export async function retryMic(): Promise<boolean> {
   return true;
 }
 
+// Before joining: this person's own camera and microphone, on the call object the call will use. The same
+// controls and choices work on it, and the call starts with them as they are (startEngine). Nobody is in
+// a room yet, so nobody else sees or hears anything.
+let trying = '';
+export function startPreview(call: OpenCall) {
+  trying = call.url;
+  queue = queue.then(async () => {
+    if (st.call || st.status === 'preview') return;
+    await stopNow();
+    emit({ ...blank(), status: 'preview', mic: !call.micOff, cam: false });
+    try {
+      const c = (co = await makeCall(call.url));
+      c.on('camera-error', (ev) => {
+        const err = ev.error;
+        const no = (what: 'audio' | 'video') => (err.type === 'permissions' ? err.blockedMedia.includes(what) : ev.errorMsg[what === 'audio' ? 'audioOk' : 'videoOk'] === false);
+        if (no('video')) (c.setLocalVideo(false), emit({ camBlocked: true }));
+        if (no('audio')) (c.setLocalAudio(false), emit({ micBlocked: true }));
+        refresh();
+      });
+      for (const e of ['participant-updated', 'track-started', 'track-stopped', 'started-camera'] as const) c.on(e, () => co === c && refresh());
+      // Not waited for: the browser may be asking, and Join and Close work meanwhile.
+      void c.startCamera({ startVideoOff: call.kind === 'audio' || !!call.camOff, startAudioOff: !!call.micOff })
+        .then(() => {
+          if (co !== c || st.status !== 'preview') return;
+          settle(call);
+          if (call.micOff) void checkMic(); // it starts off, and still has to work when it is turned on
+        })
+        .catch(() => co === c && refresh());
+    } catch (e) {
+      console.warn('No preview: joining still works', e);
+    }
+  });
+}
+/** After the browser has been told to allow it. */
+export async function retryPreview(what: 'mic' | 'cam', on = true) {
+  if (what === 'mic') return void ((await retryMic()) && !on && setMic(false));
+  if (!co) return;
+  emit({ camBlocked: false });
+  await co.setInputDevicesAsync({ videoDeviceId: st.cams ?? 'default' }).catch(() => {});
+  co.setLocalVideo(true);
+  refresh();
+}
+/** Closed without joining: the camera and its light go off. */
+export function stopPreview() {
+  queue = queue.then(async () => {
+    if (st.status !== 'preview') return;
+    await stopNow();
+    emit({ ...blank() });
+  });
+}
+
 // Leaving, or going elsewhere, while a room is still opening: that room is given up.
 let giveUp: (() => void) | null = null;
 const GIVEN_UP = new Error('Gave up');
@@ -180,10 +232,12 @@ export function startEngine(call: OpenCall) {
     }
     // Coming back to the class from a group: the camera is as this person had it, never on by itself.
     if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
-    await stopNow();
-    emit({ ...blank(), status: 'joining', call });
+    // From the preview: the same call object, with the camera, microphone and background as they are there.
+    const kept = co && st.status === 'preview' ? st : null;
+    if (!kept) await stopNow();
+    emit({ ...blank(), ...(kept && { bg: kept.bg, noise: kept.noise, devices: kept.devices, mics: kept.mics, cams: kept.cams, micBlocked: kept.micBlocked }), status: 'joining', call });
     try {
-      co = await makeCall(call.url);
+      co = kept ? co! : await makeCall(call.url);
       // Typed as Daily documents it: our own connection dropping and coming back.
       co.on('network-connection', (ev) => emit({ lost: ev.event === 'interrupted' }));
       co.on('camera-error', (ev) => {
@@ -243,7 +297,8 @@ export function startEngine(call: OpenCall) {
       await Promise.race([co.join(joinAs(call, token)), new Promise((_, no) => (giveUp = () => no(GIVEN_UP)))]).finally(() => (giveUp = null));
       lastToken = token;
       emit({ status: 'joined', startedAt: Date.now() });
-      settle(call);
+      if (kept) follow(call);
+      settle(call, !!kept);
     } catch (e) {
       if (e === GIVEN_UP) return; // the next step in the queue follows at once
       console.error(e);
@@ -255,9 +310,10 @@ export function startEngine(call: OpenCall) {
 
 // Once in a room: who is here, the devices, and this person's own noise and background choices. Each
 // can fail by itself; the call goes on.
-function settle(call: OpenCall) {
+function settle(call: OpenCall, chosen = false) {
   refresh();
   void devices();
+  if (chosen) return; // made in the preview, and still on
   if (recall('ll.callNoise', '1') === '1') void setNoise(true);
   const bg = recall('ll.callBg', 'none');
   if (bg !== 'none' && call.kind === 'video') void setBackground(bg);
@@ -271,6 +327,12 @@ const within = <T>(ms: number, p: Promise<T>) => new Promise<T>((yes, no) => {
   p.then((v) => (clearTimeout(t), yes(v)), (e) => (clearTimeout(t), no(e)));
 });
 const joinAs = (call: OpenCall, token?: string) => ({ url: call.url, userName: me.name, userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff, startAudioOff: !!call.micOff });
+// The microphone and camera follow the room even where the call object kept its last setting.
+function follow(call: OpenCall) {
+  if (!co) return;
+  if (co.localAudio() !== !call.micOff && !st.micBlocked) co.setLocalAudio(!call.micOff);
+  if (co.localVideo() !== !(call.kind === 'audio' || call.camOff)) co.setLocalVideo(!(call.kind === 'audio' || call.camOff));
+}
 async function switchTo(call: OpenCall, token?: string): Promise<boolean> {
   if (!co) return false;
   switching = true;
@@ -285,9 +347,7 @@ async function switchTo(call: OpenCall, token?: string): Promise<boolean> {
     lastToken = token;
     emit({ status: 'joined', startedAt: Date.now() });
     settle(call);
-    // The microphone and camera follow the room even where the call object kept its last setting.
-    if (co.localAudio() !== !call.micOff && !st.micBlocked) co.setLocalAudio(!call.micOff);
-    if (co.localVideo() !== !(call.kind === 'audio' || call.camOff)) co.setLocalVideo(!(call.kind === 'audio' || call.camOff));
+    follow(call);
     return true;
   } catch (e) {
     console.warn('Starting a new call object for this room', e);

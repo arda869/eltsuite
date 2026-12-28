@@ -4,8 +4,8 @@ import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';
 import { createPortal } from 'react-dom';
-import { callLinkUrl, leaveCall, popOutCall, ringPerson, useOpenCall, type OpenCall } from '../lib/calls';
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
+import { callLinkUrl, leaveCall, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
+import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
@@ -53,7 +53,7 @@ const P: Record<string, ReactNode> = {
   leave: <path d="M3.6 13.6c4.6-4.4 12.2-4.4 16.8 0 .5.5.5 1.3 0 1.8l-1.8 1.7a1 1 0 0 1-1.3.1l-2.3-1.6a1 1 0 0 1-.4-.9l.1-1.6c-2.2-.8-4.6-.8-6.8 0l.1 1.6a1 1 0 0 1-.4.9l-2.3 1.6a1 1 0 0 1-1.3-.1l-1.8-1.7a1.3 1.3 0 0 1 0-1.8z" />,
   float: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><rect x="11.5" y="11" width="7" height="6" rx="1" /></>,
   full: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
-  mini: <><path d="M5 19h14" /><path d="M8 15l4-4 4 4" transform="rotate(180 12 13)" /></>,
+  mini: <path d="M5 12.5h14" />,
   tab: <><path d="M14 4h6v6M20 4l-8 8M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4" /></>,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   chev: <path d="M7 10l5 5 5-5" />,
@@ -129,7 +129,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
           <I n="hand" s={15} />
         </span>
       )}
-      {t.network === 'bad' && <span className="ks-net" data-tip="Weak connection" aria-label="Weak connection" />}
+      {t.network === 'bad' && <span className="ks-net">Weak connection</span>}
       {teacher && !t.local && (
         <span className="ks-tmenu" ref={menuRef}>
           <button type="button" className="ks-tbtn" aria-label={`Options for ${t.name}`} onClick={() => setMenu((m) => !m)}>
@@ -140,6 +140,14 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
       )}
     </div>
   );
+}
+// One person's microphone or camera, in a list of people: how it is now, and for a teacher the button that
+// turns it off or asks for it. The same in a call's window and in a lesson (rooms/LessonCall).
+export function PersonSwitch({ what, on, name, id }: { what: 'mic' | 'cam'; on: boolean; name: string; /** Who to turn off or ask; without it, it only shows. */ id?: string }) {
+  const word = what === 'mic' ? 'microphone' : 'camera', icon = <I n={on ? what : `${what}Off`} s={18} />;
+  if (!id) return <span className={'person-sw' + (on ? '' : ' off')} role="img" aria-label={`${what === 'mic' ? 'Microphone' : 'Camera'} ${on ? 'on' : 'off'}`}>{icon}</span>;
+  const label = on ? `Turn off ${name}’s ${word}` : `Ask ${name} to turn on their ${word}`;
+  return <button type="button" className={'person-sw' + (on ? '' : ' off')} aria-label={label} data-tip={label} onClick={() => host(on ? (what === 'mic' ? 'mute' : 'camOff') : what === 'mic' ? 'askMic' : 'askCam', id)}>{icon}</button>;
 }
 function Face({ t, big }: { t: Tile; big?: boolean }) {
   const size = big ? 96 : 64;
@@ -184,7 +192,7 @@ const callMeIsOwner = () => ownerNow;
 
 // The tiles, laid out for the space: a shared screen large with the cameras beside it; two people
 // with yourself small in the corner; more in the grid that fits them best.
-function Stage({ s, teacher, compact }: { s: EngineState; teacher: boolean; compact?: boolean }) {
+function Stage({ s, teacher, compact, waiting, voice }: { s: EngineState; teacher: boolean; compact?: boolean; waiting?: string; /** A voice call: whose it is and what is happening, or for how long. */ voice?: { name: string; line: string } }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
   useLayoutEffect(() => {
@@ -223,7 +231,7 @@ function Stage({ s, teacher, compact }: { s: EngineState; teacher: boolean; comp
     body = (
       <div className="ks-solo">
         <TileView t={me} s={s} big teacher={teacher} />
-        <div className="ks-alone">Waiting for others to join</div>
+        <div className="ks-alone" role="status">{waiting ?? 'Waiting for others to join'}</div>
       </div>
     );
   } else if (remote.length === 1 && me) {
@@ -244,14 +252,29 @@ function Stage({ s, teacher, compact }: { s: EngineState; teacher: boolean; comp
       const w = Math.min(size.w / cols, ((size.h / rows) * 16) / 9);
       if (w * w > best.area) best = { cols, area: w * w };
     }
+    // On a phone held upright: two beside each other, between a square and a portrait so heads stay whole. More scroll.
+    const tall = size.w < 600 && size.h > size.w, w = (size.w - 8) / 2, rows = Math.ceil(n / 2);
+    const h = Math.min(w * 1.3, Math.max(w * 0.95, (size.h - (rows - 1) * 8) / rows));
+    if (tall) best = { cols: 2, area: 0 };
     body = (
-      <div className="ks-grid" style={{ ['--cols' as string]: best.cols, ['--rows' as string]: Math.ceil(n / best.cols) }}>
+      <div className={'ks-grid' + (tall && h * rows + (rows - 1) * 8 > size.h ? ' scrolls' : '')} style={{ ['--cols' as string]: best.cols, ['--rows' as string]: Math.ceil(n / best.cols), ...(tall && { ['--tile-h' as string]: `${h}px` }) }}>
         {tiles.map((t) => (
           <TileView key={t.id} t={t} s={s} teacher={teacher} />
         ))}
       </div>
     );
   }
+  // A voice call between two people: the other person, quietly, until somebody turns a camera on.
+  const them = tiles.find((t) => !t.local);
+  if (voice && tiles.length <= 2 && !tiles.some((t) => t.video || t.screenTrack)) body = (
+    <div className={'ks-voice' + (them && s.speaker === them.id ? ' speaking' : '')}>
+      <span className="ks-voice-face">{them?.photo && !them.avatar ? <img src={them.photo} alt="" referrerPolicy="no-referrer" width={128} height={128} /> : <Avatar k={them?.avatar} name={them?.name ?? voice.name} size={128} />}</span>
+      <b>{them?.name ?? voice.name}</b>
+      <span role="status">{voice.line}</span>
+      {them && !them.audio && <span className="ks-voice-note"><I n="micOff" s={15} />{them.name.split(' ')[0]}’s microphone is off</span>}
+      {them?.network === 'bad' && <span className="ks-voice-note">Weak connection</span>}
+    </div>
+  );
   return (
     <div className="ks-stage" ref={box}>
       {body}
@@ -365,41 +388,14 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
             <span className="ks-p-face">{t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={32} height={32} /> : <Avatar k={t.avatar} name={t.name} size={32} />}</span>
             <span className="ks-p-t">
               <b>{t.local ? `${t.name} (you)` : t.name}</b>
-              <span className="hint">{t.role === 'teacher' ? 'Teacher' : t.role === 'learner' ? 'Learner' : 'Guest'}</span>
+              <span className="hint">{t.role === 'teacher' ? 'Teacher' : t.role === 'learner' ? 'Learner' : 'Guest'}{t.network === 'bad' && ' · Weak connection'}</span>
             </span>
             {s.hands[t.id] && (
               <span className="ks-p-hand" aria-label="Hand raised">
                 <I n="hand" s={16} />
               </span>
             )}
-            <span className={'ks-p-st' + (t.audio ? '' : ' off')} role="img" aria-label={t.audio ? 'Microphone on' : 'Microphone off'}>
-              <I n={t.audio ? 'mic' : 'micOff'} s={16} />
-            </span>
-            <span className={'ks-p-st' + (t.video ? '' : ' off')} role="img" aria-label={t.video ? 'Camera on' : 'Camera off'}>
-              <I n={t.video ? 'cam' : 'camOff'} s={16} />
-            </span>
-            {teacher && !t.local && (
-              <span className="ks-p-acts">
-                {t.audio ? (
-                  <button type="button" onClick={() => host('mute', t.id)} data-tip="Turn off their microphone" aria-label={`Turn off ${t.name}’s microphone`}>
-                    <I n="micOff" s={15} />
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => host('askMic', t.id)} data-tip="Ask them to turn on their microphone" aria-label={`Ask ${t.name} to turn on their microphone`}>
-                    <I n="mic" s={15} />
-                  </button>
-                )}
-                {t.video ? (
-                  <button type="button" onClick={() => host('camOff', t.id)} data-tip="Turn off their camera" aria-label={`Turn off ${t.name}’s camera`}>
-                    <I n="camOff" s={15} />
-                  </button>
-                ) : (
-                  <button type="button" onClick={() => host('askCam', t.id)} data-tip="Ask them to turn on their camera" aria-label={`Ask ${t.name} to turn on their camera`}>
-                    <I n="cam" s={15} />
-                  </button>
-                )}
-              </span>
-            )}
+            {(['mic', 'cam'] as const).map((what) => <PersonSwitch key={what} what={what} on={what === 'mic' ? t.audio : t.video} name={t.name} id={teacher && !t.local ? t.id : undefined} />)}
           </li>
         ))}
       </ul>
@@ -477,7 +473,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
   );
 }
 
-function Controls({ s, call, people, setPeople, compact }: { s: EngineState; call: OpenCall; people: boolean; setPeople: (v: boolean) => void; compact?: boolean }) {
+function Controls({ s, call, people, setPeople, compact, page }: { page?: boolean; s: EngineState; call: OpenCall; people: boolean; setPeople: (v: boolean) => void; compact?: boolean }) {
   const [more, setMore] = useState(false);
   const moreRef = useDismiss<HTMLSpanElement>(more, () => setMore(false));
   const me = s.tiles.find((t) => t.local);
@@ -485,10 +481,10 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
   const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phoneNow();
   return (
     <div className="ks-ctrl" role="toolbar" aria-label="Call controls">
-      <button type="button" className={'ks-b' + (s.mic ? '' : ' off')} onClick={toggleMic} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'}>
+      <button type="button" className={'ks-b' + (s.mic ? '' : ' off')} onClick={toggleMic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'}>
         <I n={s.mic ? 'mic' : 'micOff'} />
       </button>
-      <button type="button" className={'ks-b' + (s.cam ? '' : ' off')} onClick={toggleCam} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')}>
+      <button type="button" className={'ks-b' + (s.cam ? '' : ' off')} onClick={toggleCam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')}>
         <I n={s.cam ? 'cam' : 'camOff'} />
       </button>
       {!compact && canShare && (
@@ -496,7 +492,7 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
           <I n="share" />
         </button>
       )}
-      {!compact && (
+      {!compact && (hand || !!call.classId || s.tiles.length > 2) && (
         <button type="button" className={'ks-b' + (hand ? ' on' : '')} onClick={() => raiseHand(!hand)} aria-pressed={hand} aria-label={hand ? 'Lower your hand' : 'Raise your hand'} data-tip={hand ? 'Lower your hand' : 'Raise your hand'}>
           <I n="hand" />
         </button>
@@ -513,7 +509,9 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
             <I n="more" />
           </button>
           {more && (
-            <MoreMenu s={s} call={call} close={() => setMore(false)} />
+            <MoreMenu s={s} call={call} close={() => setMore(false)}>
+              {!page && !phoneNow() && <button type="button" role="menuitem" onClick={() => (setMore(false), popOutCall())}><span className="ks-tick"><I n="tab" s={14} /></span>Open in a separate tab</button>}
+            </MoreMenu>
           )}
         </span>
       )}
@@ -549,6 +547,25 @@ export function useCallKeys(call: OpenCall | null, s: EngineState) {
     return () => window.clearTimeout(t);
   }, [note]);
   return note;
+}
+
+// Calling one person: what is happening until they are here, in words, and since when they are.
+function useCalling(call: OpenCall | null, s: EngineState, now: number): { waiting?: string; since?: number } {
+  const [chat, setChat] = useState<{ kind?: string; members?: string[]; names?: Record<string, string>; call?: ChatCall } | null>(null);
+  const id = call?.chatId;
+  useEffect(() => {
+    setChat(null);
+    if (id) return onSnapshot(doc(db, 'chats', id), (x) => setChat(x.data() ?? null), () => {});
+  }, [id]);
+  const other = s.tiles.find((t) => !t.local);
+  const [met, setMet] = useState<{ id?: string; at: number } | null>(null);
+  useEffect(() => { if (other && met?.id !== id) setMet({ id, at: Date.now() }); }, [!!other, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const since = met && met.id === id ? met.at : undefined;
+  const mine = callMe().key, them = chat?.kind === 'dm' ? chat.members?.find((k) => k !== mine) : undefined;
+  if (!them) return { since: s.startedAt };
+  const first = (chat?.names?.[them] ?? call!.title).split(' ')[0], k = chat?.call;
+  if (since || k?.by !== mine) return { since, waiting: since ? `${first} left the call` : undefined };
+  return { waiting: k?.declined?.includes(them) ? `${first} can’t talk now` : now - k!.at > RING_MS ? `${first} didn’t answer` : `Calling ${first}…` };
 }
 
 // The whole call screen. In the app it floats; on its own page (mode 'page') it fills the page.
@@ -611,8 +628,10 @@ export function CallScreen({ page }: { page?: boolean }) {
     window.addEventListener('pointerup', up);
   };
   const people_ = useMemo(() => s.tiles.length, [s.tiles.length]);
+  const calling = useCalling(call, s, now);
+  const phone = phoneNow();
   if (!call) return null;
-  const sub = s.status === 'joining' ? 'Joining…' : s.status === 'error' ? 'Not connected' : `${people_} ${people_ === 1 ? 'person' : 'people'}${s.startedAt ? ' · ' + clock(now - s.startedAt) : ''}`;
+  const sub = s.status === 'joining' ? 'Joining…' : s.status === 'error' ? 'Not connected' : people_ < 2 && calling.waiting ? calling.waiting : `${people_} ${people_ === 1 ? 'person' : 'people'}${calling.since ? ' · ' + clock(now - calling.since) : ''}`;
   const copy = () => {
     if (!call.code) return;
     void copyText(callLinkUrl(call.code));
@@ -629,14 +648,14 @@ export function CallScreen({ page }: { page?: boolean }) {
       {m === 'mini' ? (
         <div className="ks-minibar" onDoubleClick={() => setMode('float')}>
           <span className="ks-live" aria-hidden="true" />
-          <span className="ks-mini-t">
+          <button type="button" className="ks-mini-t" onClick={() => setMode(phone ? 'full' : 'float')} aria-label={`Open the call: ${call.title}`}>
             <b>{call.title}</b>
             <span>{speaker ? `${speaker.name} is speaking` : sub}</span>
-          </span>
-          <Controls s={s} call={call} people={false} setPeople={() => {}} compact />
-          <button type="button" className="ks-h" onClick={() => setMode(phoneNow() ? 'full' : 'float')} aria-label="Larger" data-tip="Larger">
-            <I n="float" s={17} />
           </button>
+          <Controls s={s} call={call} people={false} setPeople={() => {}} compact />
+          {!phone && <button type="button" className="ks-h" onClick={() => setMode('float')} aria-label="Larger" data-tip="Larger">
+            <I n="float" s={17} />
+          </button>}
         </div>
       ) : (
         <>
@@ -646,23 +665,20 @@ export function CallScreen({ page }: { page?: boolean }) {
               <b>{call.title}</b>
               <span>
                 {call.sub ? `${call.sub} · ` : ''}
-                {sub}
+                {(people_ < 2 && calling.waiting) || (call.kind === 'audio' && people_ < 3) ? (call.kind === 'audio' ? 'Audio call' : 'Video call') : sub}
               </span>
             </span>
             <span style={{ flex: 1 }} />
-            {call.code && (
+            {call.code && !phone && (
               <button type="button" className="ks-h" onClick={copy} aria-label="Copy the call’s link" data-tip={copied ? 'Copied' : 'Copy the call’s link'}>
                 <I n={copied ? 'check' : 'link'} s={17} />
               </button>
             )}
             {!page && (
               <>
-                <button type="button" className="ks-h" onClick={() => popOutCall()} aria-label="Open in a separate tab" data-tip="Open in a separate tab">
-                  <I n="tab" s={17} />
-                </button>
-                <button type="button" className="ks-h" onClick={() => setMode(mode === 'full' ? 'float' : 'full')} aria-label={mode === 'full' ? 'Smaller window' : 'Whole screen'} data-tip={mode === 'full' ? 'Smaller window' : 'Whole screen'}>
+                {!phone && <button type="button" className="ks-h" onClick={() => setMode(mode === 'full' ? 'float' : 'full')} aria-label={mode === 'full' ? 'Smaller window' : 'Whole screen'} data-tip={mode === 'full' ? 'Smaller window' : 'Whole screen'}>
                   <I n={mode === 'full' ? 'float' : 'full'} s={17} />
-                </button>
+                </button>}
                 <button type="button" className="ks-h" onClick={() => setMode('mini')} aria-label="Shrink to the corner" data-tip="Shrink to the corner">
                   <I n="mini" s={17} />
                 </button>
@@ -670,7 +686,7 @@ export function CallScreen({ page }: { page?: boolean }) {
             )}
           </header>
           <div className="ks-body">
-            <Stage s={s} teacher={teacher} />
+            <Stage s={s} teacher={teacher} waiting={calling.waiting} voice={call.kind === 'audio' ? { name: call.title, line: people_ < 2 ? calling.waiting ?? 'Waiting for others to join' : calling.since ? clock(now - calling.since) : '' } : undefined} />
             {people && <People s={s} teacher={teacher} call={call} onClose={() => setPeople(false)} />}
           </div>
           {s.ask && (
@@ -691,7 +707,7 @@ export function CallScreen({ page }: { page?: boolean }) {
               {note || s.error}
             </div>
           )}
-          <Controls s={s} call={call} people={people} setPeople={setPeople} />
+          <Controls s={s} call={call} people={people} setPeople={setPeople} page={page} />
           <span className="ks-rec">This call keeps a record of who was there.</span>
           {m === 'float' && ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => <span key={d} className={'ks-rz ks-rz-' + d} onPointerDown={(e) => dragFrom(e, d)} aria-hidden="true" />)}
         </>
