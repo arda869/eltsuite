@@ -20,7 +20,7 @@ test('no plan takes space away, and a plan that gives more gives it', () => {
   }
   assert.equal(spaceAfter({ plan: 'free' }, 'teacher'), undefined); assert.equal(spaceAfter({ plan: 'free', limitGb: 1 }, 'video'), undefined); assert.equal(spaceAfter({ plan: 'school', limitGb: 50 }, 'teacher'), 50); assert.equal(spaceAfter({ plan: 'teacher' }, 'free'), 10);
 });
-test('the AI words promise no number and no credits', () => { for (const w of Object.values(AI_WORDS)) assert.doesNotMatch(w, /\d|credit/i); });
+test('the AI words promise no number, no credits and nothing by the week', () => { for (const w of Object.values(AI_WORDS)) assert.doesNotMatch(w, /\d|credit|week/i); });
 test('the line says which amount is nearly used, or used, and never that anything stopped', () => {
   const line = (ai, video) => weekLine([ai !== undefined && { name: 'AI', used: ai }, video !== undefined && { name: 'Video', used: video }].filter(Boolean), 1, () => 'Monday');
   assert.equal(line(.42, .4), 'This week. Starts again on Monday.'); assert.equal(line(undefined, .79), 'This week. Starts again on Monday.');

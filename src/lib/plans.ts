@@ -6,12 +6,13 @@ export type PlanInfo = { k: Plan; label: string; price: string; gb: number; abou
 
 /** A week of video in the plan with video, in learner hours. */
 export const VIDEO_WEEK = 30;
-/** The AI allowance in words. The owner hasn't chosen the amount yet: when it is chosen, change it here. */
+/** AI in words. They promise no allowance by the week while the weekly allowance is off (functions/ai/weekly.js), and
+ * no amount before the owner chooses one: when that changes, change them here. */
 export const AI_WORDS = {
-  gives: 'An AI allowance every week',
-  cell: 'An allowance every week',
+  gives: 'AI to help you make lessons',
+  cell: 'Included',
   question: 'How much can I make with AI?',
-  answer: 'You get an allowance every week for making things with AI, such as tasks, pictures and dialogues. We’ll show you how much is in it before the plan opens.',
+  answer: 'There’s a limit on how much you can make with AI. We’ll show you what it is before the plan opens.',
 };
 
 /** What a teacher on their own can have. */
