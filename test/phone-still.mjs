@@ -11,9 +11,9 @@ async function pinchOut(p) {
   await p.waitForTimeout(300); await cdp.detach();
 }
 async function phoneStill(s, BASE) {
-  const kept = await s.p.evaluate(() => ({ ...localStorage }));
+  const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
   const c = await s.ctx.browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await c.addInitScript((l) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); }, kept);
+  await c.addInitScript(([l, x]) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); }, kept);
   const p = await c.newPage();
   p.on('pageerror', (e) => s.errors.push(`Crash: ${e.message}`));
   try {
@@ -21,7 +21,7 @@ async function phoneStill(s, BASE) {
     assert.ok(await scale(p) > 1.2, `A public page can't be zoomed on a phone (${await scale(p)}).`);
 
     await p.goto(`${BASE}/`);
-    const make = p.locator('.pho-main'); await make.waitFor({ timeout: 25000 }).catch(async (e) => { if (process.env.SMOKE_SHOT) { await p.screenshot({ path: `${process.env.SMOKE_SHOT}.png` }); console.log(p.url(), await p.evaluate(() => [document.documentElement.outerHTML.slice(0, 400), innerWidth, document.body.innerText.slice(0, 300)])); } throw e; }); await p.waitForTimeout(1500); await pinchOut(p);
+    const make = p.locator('.pho-main'); await make.waitFor(); await p.waitForTimeout(1500); await pinchOut(p);
     assert.equal(await scale(p), 1, 'A pinch zoomed Home on a phone.');
 
     const wide = (await make.boundingBox()).width;
