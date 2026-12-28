@@ -279,10 +279,12 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const tells = !teacher || (!!prefs.ready && receipts);
   useEffect(() => {
     if (away) return; // on another tab nothing has been read
-    const look = () => void (document.visibilityState === 'visible' && markRead(c, me.key, tells));
+    // The page the chat is on: in a lesson it can be a window of its own, still in sight behind another tab.
+    const page = end.current?.ownerDocument ?? document;
+    const look = () => void (page.visibilityState === 'visible' && markRead(c, me.key, tells));
     look();
-    document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
+    page.addEventListener('visibilitychange', look);
+    return () => page.removeEventListener('visibilitychange', look);
   }, [c.lastAt, tells, away]); // eslint-disable-line react-hooks/exhaustive-deps
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
@@ -571,7 +573,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           if (e.key !== 'Enter' || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
           const cmd = e.metaKey || e.ctrlKey;
           // Not while a menu (insert, tagging) is open: Enter picks from it.
-          const menuOpen = !!document.querySelector('.slash-float, .mention-menu');
+          const menuOpen = !!e.currentTarget.ownerDocument.querySelector('.slash-float, .mention-menu');
           // With formatting on, Enter makes a new line; Ctrl or Cmd + Enter sends.
           if (cmd || (enterSends && !rich && !e.shiftKey && !menuOpen && (e.target as HTMLElement).classList.contains('ProseMirror'))) {
             e.preventDefault();
@@ -1048,7 +1050,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   // Every other chat; the people picker searches them.
-  const shown = list.filter((x) => x.id !== from.id);
+  const shown = list.filter((x) => x.id !== from.id && !x.off);
   const go = async () => {
     setBusy(true);
     setErr('');

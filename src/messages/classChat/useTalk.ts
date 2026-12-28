@@ -36,10 +36,10 @@ export function useLessonChat(c: Chat | undefined) {
 }
 
 export type Talk = { words: string; can: (k: Kind) => boolean; lesson: ReturnType<typeof useLessonChat> };
-/** Whether I can write in this chat, why not in words, and what I can send. Teachers always can. */
+/** Whether I can write in this chat, why not in words, and what I can send. Teachers can, unless the class chat is off. */
 export function useTalk(c: Chat): Talk {
   const rules = useMyMessageRules(), lesson = useLessonChat(c), { words } = useWhyNot(rules, c, lesson?.chat);
-  return { words: c.shut ? shutWords(c.shut) : words, lesson, can: (k) => !rules || !rules.no.includes(k) };
+  return { words: c.shut ? shutWords(c.shut) : c.off ? 'The class chat is off, so nobody can write here.' : words, lesson, can: (k) => !rules || !rules.no.includes(k) };
 }
 export function useMayCall(c: Chat) {
   const rules = useMyMessageRules(), { profile } = useAuth();

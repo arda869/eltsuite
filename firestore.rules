@@ -1971,7 +1971,7 @@ service cloud.firestore {
       allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data);
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
-        allow create: if working() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && request.resource.data.by == chatKey()
+        allow create: if working() && inChat(chatOf(id)) && !chatOf(id).keys().hasAny(['shut', 'off']) && request.resource.data.by == chatKey()
           && (!learnerAccount() || (request.resource.data.get('role', 'learner') == 'learner' && learnerMessage(chatOf(id), request.resource.data)))
           && (request.resource.data.get('voice', null) == null || voiceNote(request.resource.data.voice))
           && (request.resource.data.get('att', null) == null || chatFile(request.resource.data.att));

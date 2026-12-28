@@ -5,9 +5,10 @@ import { chatsFollowClass, teachersIn } from './class-shut.js';
 import { CLASS_CHAT, messageRules, isClassChat, shutState } from './class-rules.js';
 
 // The chat every class has while its messages and its class chat are on. Only this file makes one or changes who is in
-// it: the class's teachers and its learners, always. A teacher who had made a chat for the class (openClassChat in
-// src/lib/chat.ts gave it the class's name) keeps it: that one becomes the class's, with its messages. Nothing here
-// deletes anything. Turned off, the chat stays with its teachers, and learners get it back when it is on again.
+// it: the class's teachers and its learners, always. A chat a teacher had made for the whole class, with the class's name,
+// becomes the class's, with its messages (wholeClass). Any other group stays as it is, beside the new class chat. Nothing
+// here deletes anything. Turned off, the chat stays with its teachers to read (`off`), and learners get it back when it
+// is on again.
 // An older class gets its chat when somebody first opens the class or Messages (openClassChats).
 
 const validId = (v) => typeof v === 'string' && v.length > 0 && v.length < 150 && !v.includes('/');
@@ -20,6 +21,13 @@ function teachersOf(c, was = []) {
 }
 const chatOfClass = (db, classId) => db.collection('chats').where('classId', '==', classId).where('createdBy', '==', CLASS_CHAT).limit(1);
 const orgPolicy = async (tx, db, c) => (validId(c.org) ? (await tx.get(db.doc(`orgs/${c.org}`))).data()?.policy : null) ?? null;
+/** Whether a teacher's group was the whole class's, so its older messages were for everybody who would read them now. All
+ *  in it teach or learn here, and everybody here is in it, except learners who are known to have joined after it was made. */
+function wholeClass(g, c, learners) {
+  const inIt = new Set(g.members ?? []), teachers = teachersOf(c, g.members), ids = new Set(learners.map((d) => d.id)), made = Number(g.at);
+  if (g.shut || g.was?.length || ![...inIt].every((k) => teachers.has(k) || ids.has(k)) || ![...teachers.keys()].every((k) => inIt.has(k))) return false;
+  return learners.every((d) => inIt.has(d.id) || (made > 0 && d.get('createdAt')?.toMillis?.() > made));
+}
 // The chat always has the class's name.
 const named = (chat, c) => (chat.className === c.name && chat.title === c.name ? {} : { className: c.name, title: c.name });
 
@@ -34,9 +42,9 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
     let there = (await tx.get(chatOfClass(db, classId))).docs[0], adopt = false;
     if (!there && (!make || !r.chat || c.status === 'archived')) return '';
     if (!there) {
-      const own = teachersOf(c);
+      const own = teachersOf(c), all = (await tx.get(root.collection('learners'))).docs;
       there = (await tx.get(db.collection('chats').where('classId', '==', classId))).docs
-        .filter((d) => d.get('kind') === 'group' && d.get('title') === c.name && own.has(d.get('createdBy')))
+        .filter((d) => d.get('kind') === 'group' && d.get('title') === c.name && own.has(d.get('createdBy')) && wholeClass(d.data(), c, all))
         .sort((a, b) => (b.get('lastAt') ?? 0) - (a.get('lastAt') ?? 0))[0];
       adopt = !!there;
     }
@@ -55,7 +63,9 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
       tx.create(ref, { ...right, kind: 'group', title: c.name, className: c.name, classId, createdBy: CLASS_CHAT, at: now, lastAt: now, seen: {} });
       return ref.id;
     }
+    const off = r.shown ? undefined : true; // nobody writes while learners aren't in it: what is said there is for the class
     const patch = {
+      ...(was.off === off ? {} : { off: off ?? FieldValue.delete() }),
       ...(same([...(was.members ?? [])].sort(), [...right.members].sort()) ? {} : { members: right.members }), // the order is nobody's
       ...(same(sorted(was.names), sorted(right.names)) ? {} : { names: right.names }), ...(same(sorted(was.roles), sorted(right.roles)) ? {} : { roles: right.roles }),
       ...(adopt ? { createdBy: CLASS_CHAT, madeBy: was.createdBy, className: c.name } : named(was, c)),

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch, arrayRemove } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch, arrayRemove } from 'firebase/firestore';
 import { discussionRules, hoursIn, kindsIn, mayCall, messageRules, whyNot } from '../functions/messaging/class-rules.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -145,6 +145,9 @@ try {
     await is(true, () => send('u-mia', 'mia', 'self'), `${why}: notes to self`);
   }
   await set({}); await is(true, () => send('ana', 'ana', 'teacher'), 'restored: the teacher'); await is(true, () => send('u-mia', 'mia', 'room'), 'restored: a learner'); await is(false, () => updateDoc(doc(as('ana'), 'chats/teacher'), { shut: { why: 'archived', name: '' } }), 'closing a chat from a page');
+  // ---- the class chat is off: its teachers read it, and nobody adds to it.
+  await set({}); await server(async (db) => updateDoc(doc(db, 'chats/room'), { off: true })); await is(false, () => send('ana', 'ana', 'room'), 'off: a teacher'); await is(true, () => getDoc(doc(as('ana'), 'chats/room')), 'off: reading'); await is(false, () => updateDoc(doc(as('ana'), 'chats/room'), { off: null }), 'off: turning it on from a page');
+  await server(async (db) => updateDoc(doc(db, 'chats/room'), { off: deleteField() })); await is(true, () => send('ana', 'ana', 'room'), 'on again');
   // ---- a teacher who no longer teaches the class isn't in its chats: nothing in them is theirs to read or to delete
   await set({}); const said = await send('ana', 'ana', 'teacher'); await server(async (db) => { await updateDoc(doc(db, 'chats/teacher'), { members: ['mia'], was: ['ana'], shut: { why: 'left', name: 'B1', who: 'Ana' } }); await setDoc(doc(db, 'chats/teacher/media/v1'), {}); await setDoc(doc(db, 'chats/teacher/voice/' + said), { w: ['hi'] }); });
   for (const at of ['', '/msgs/' + said, '/media/v1', '/voice/' + said]) { await is(false, () => getDoc(doc(as('ana'), 'chats/teacher' + at)), 'a teacher who left reading ' + (at || 'the chat')); await is(true, () => getDoc(doc(as('u-mia'), 'chats/teacher' + at)), 'the learner still reading ' + (at || 'the chat')); }

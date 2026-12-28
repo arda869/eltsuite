@@ -186,6 +186,13 @@ try {
   await denied('learner cannot list available room URLs', () => import('firebase/firestore').then(({ getDocs, collection }) => getDocs(collection(learner, 'callRooms'))));
   await assert.rejects(() => reserveCallRoom(admin, 'learner', 'instant:learner'), { code: 'permission-denied' });
   await assert.rejects(() => reserveCallRoom(admin, 'other', 'chat:group'), { code: 'permission-denied' });
+  // A learner rings where their class allows it, and nobody rings in a chat of a past class.
+  const theirClass = admin.doc(`classes/${(await admin.doc('users/learner').get()).get('classId')}`), before = (await theirClass.get()).get('messaging') ?? {};
+  for (const messaging of [{ calls: 'off' }, { calls: 'teachers' }, { mode: 'off' }]) { await theirClass.set({ messaging }, { mergeFields: ['messaging'] }); await assert.rejects(() => reserveCallRoom(admin, 'learner', 'chat:group'), { code: 'permission-denied' }, JSON.stringify(messaging)); }
+  await theirClass.set({ messaging: before }, { mergeFields: ['messaging'] });
+  await admin.doc('chats/group').update({ shut: { why: 'archived', name: 'B1' } });
+  for (const who of ['learner', 'teacher']) await assert.rejects(() => reserveCallRoom(admin, who, 'chat:group'), { code: 'failed-precondition' }, who);
+  await admin.doc('chats/group').update({ shut: FieldValue.delete() });
   const room1 = await reserveCallRoom(admin, 'learner', 'chat:group');
   const room2 = await reserveCallRoom(admin, 'learner', 'chat:group');
   assert.notEqual(room1.name, room2.name);

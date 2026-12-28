@@ -2,11 +2,11 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { shutState } from './class-rules.js';
 import { usualGroupName } from './group-name.js';
+import { OWNER } from './owner.js';
 
 // Who a teacher may write to: the learners of any class they teach or look in on, and their colleagues: the teachers
 // in their list, in their organisation, or in one of their classes. firestore.rules lets a page start a chat with one
 // such person by itself; groups, adding people to one, and two teachers who only share a class come here.
-const OWNER = 'ardanurioglu@gmail.com';
 const MOST = 60;
 const isKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 128 && !k.includes('/') && !/^\.\.?$/.test(k) && !k.startsWith('__');
 const words = (v, most) => (typeof v === 'string' ? v.trim().slice(0, most) : '');

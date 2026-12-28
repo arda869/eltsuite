@@ -36,6 +36,7 @@ export type Chat = {
   usual?: string; // the name a group was given when nobody typed one (functions/messaging/group-name.js)
   classId?: string | null; // set when learners are in it: their teachers can read it
   shut?: Shut; // people can only read it, under Past classes
+  off?: true; // the class chat is off: its teachers read it, and nobody writes
   was?: string[]; // teachers who no longer teach its class, and aren't in it any more
   createdBy: string;
   at: number;
