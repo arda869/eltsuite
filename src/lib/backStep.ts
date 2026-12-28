@@ -75,8 +75,9 @@ export function over(close: () => void, wait = 0) {
 }
 
 /** While `open`, the phone's Back runs `close` and the page stays. `wait`: when `close` leaves it open, how long until
-    Back is heard again; a second Back before that leaves the page. */
-export function useBackCloses(open: boolean, close: () => void, wait = 0) {
+    Back is heard again; a second Back before that leaves the page. `open` can be the thing itself: another one in its place
+    has its step at once. */
+export function useBackCloses(open: unknown, close: () => void, wait = 0) {
   const latest = useRef(close);
   latest.current = close;
   useEffect(() => (open && byTouch() ? over(() => latest.current(), wait) : undefined), [open, wait]);

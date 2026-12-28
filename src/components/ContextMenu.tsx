@@ -26,7 +26,7 @@ import './lessonMode.css';
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
 export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 
@@ -69,8 +69,8 @@ export function openLetters(title: string, items: Exclude<MenuItem, 'sep'>[]) {
 }
 
 // The second list of a menu (“New ›”): it comes where the first one was.
-let last: { x: number; y: number; anchorTop?: number } = { x: 0, y: 0 };
-export const openNext = (items: MenuItem[]) => void setter?.({ ...last, items, sheet: phoneSheet() });
+let last: NonNullable<Open> = { x: 0, y: 0, items: [] };
+export const openNext = (items: MenuItem[]) => { const { x, y, anchorTop } = last, before = last; setter?.({ x, y, anchorTop, items, sheet: phoneSheet(), back: () => setter?.(before) }); };
 
 // spelling: the words offered for a word underlined in red (spellingAt), above the rest.
 export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], spelling: SpellingOffer | null = null) {
@@ -84,12 +84,12 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
-// when it closes, so the button can turn its chevron back.
-export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
-  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose }); }
+// when it closes, so the button can turn its chevron back. back: this is a second list, and a phone's Back goes to the first.
+export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void, back?: () => void) {
+  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose, back }); }
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose, back });
 }
 
 // The words selected on the page, when the click is on them (or the menu key was pressed): never words elsewhere.
@@ -104,7 +104,7 @@ export function MenuHost() {
   const [open, setOpen] = useState<Open>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
   useEffect(() => {
@@ -230,7 +230,7 @@ export function MenuHost() {
             aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
-              last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
+              last = open;
               setOpen(null);
               if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
               it.onClick();

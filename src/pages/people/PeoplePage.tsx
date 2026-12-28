@@ -149,6 +149,8 @@ function People() {
   const tabbed = !!(cur ? !isSelf(cur) : teacher && person);
   const tab: PersonTab = tabbed && params.get('tab') === 'shared' && !params.has('m') ? 'shared' : 'chat';
   const onTab = (t: PersonTab) => goto({ ...(cur ? { c: cur.id } : { p: pid }), ...(t === 'shared' ? { tab: 'shared' } : {}) }, show, true);
+  // A phone's Back from the second tab is the chat, then the list.
+  useBackCloses(onePane && tab === 'shared', () => onTab('chat'));
   const inviting = canInvite && params.has('invite');
   const home = params.has('home');
   const starting = !cur && !!person; // someone chosen, with no chat yet

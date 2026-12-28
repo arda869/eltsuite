@@ -90,6 +90,12 @@ export function ClassPage() {
   // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
   const [inside, setInside] = useState<Inside | null>(null), over = phone ? inside : null;
   const [cameFrom, setCameFrom] = useState<'learners' | 'reports'>('learners');
+  // Classes, along the bottom, opens this tab again on this visit.
+  const uid = useAuth().user?.uid ?? '', { search } = useLocation();
+  useEffect(() => { if (phone) rememberPlace(uid, 'classes', `/class/${classId}${tab === 'lessons' ? '' : `?tab=${tab}`}`); }, [phone, uid, classId, tab, search]);
+  // A phone's Back: a discussion to the list, another tab to the first one, then out of the class.
+  useBackCloses(phone && tab !== 'lessons', () => setTab('lessons'));
+  useBackCloses(phone && tab === 'discussion' && !!thread, () => setThread(null));
   useBackCloses(!!over, () => over?.close());
   useEffect(() => { if (over) document.querySelector('.page-frame')?.scrollTo(0, 0), window.scrollTo(0, 0); }, [over?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = useOpenCall();

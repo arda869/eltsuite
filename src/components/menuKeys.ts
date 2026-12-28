@@ -17,10 +17,11 @@ const refocus = (el: HTMLElement) => {
 // to the next item starting with it, Enter or Space chooses (the buttons' own click), Escape and
 // Tab close. Cut, Copy and Paste (ClipRow) and a line of colours are each one row: ← and → move along it, and ↑ and ↓
 // come back to the cell last used. Focus goes into the menu when it opens and back where it was when it closes.
+// up: what a phone's Back does, where it isn't to close (a second list goes back to the first).
 // first: put focus on the first item (opened from the keyboard) rather than on the menu itself.
-export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: () => void, first = false) {
+export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: () => void, first = false, up?: () => void) {
   useLeaving(ref, open);
-  useBackCloses(!!open, close);
+  useBackCloses(up ? open : !!open, up ?? close);
   const back = useRef<HTMLElement | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
