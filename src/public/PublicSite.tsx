@@ -1,3 +1,4 @@
+import { publicPageOpen } from '../lib/viewport';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
@@ -45,6 +46,7 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
   useAlwaysLight();
+  useLayoutEffect(publicPageOpen, []); // a phone may zoom a public page
   // Before the page is drawn, so it never takes back a scroll someone has already made.
   useLayoutEffect(() => {
     setMenu(false);

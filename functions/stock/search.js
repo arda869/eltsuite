@@ -19,6 +19,8 @@ import { STOCK_FACTS_DOCUMENT } from './keys.js';
 
 const HOUR = 3600000;
 export const TEACHER_LIMIT = Object.freeze({ ms: HOUR, max: 60 });
+// More searches than copies: the picture window searches by itself when the typing pauses.
+export const SEARCH_LIMIT = Object.freeze({ ms: HOUR, max: 200 });
 const WORDS_MAX = 100, PAGES_MAX = 16, KINDS = ['all', 'photo', 'drawing', 'video'];
 export const COPY_MAX = 8 * 1024 * 1024, VIDEO_MAX = 100 * 1024 * 1024;
 const COPY_TIMEOUT_MS = 20000, VIDEO_TIMEOUT_MS = 240000, HOPS = 2;
@@ -101,7 +103,7 @@ export async function stockPictures(db, auth, data, deps = {}) {
   if (!KINDS.includes(kind) || !Number.isInteger(page) || page < 1 || page > PAGES_MAX) throw new HttpsError('invalid-argument', 'Choose what to search for.');
   const on = await servicesOn(db, deps.services || STOCK_SERVICES);
   if (!on.length) throw problem('failed-precondition', 'off', 'Stock pictures aren’t set up yet.');
-  if (!await countUse(db, 'stockTeacherUse/' + uid, [TEACHER_LIMIT], now)) throw busy();
+  if (!await countUse(db, 'stockTeacherUse/' + uid, [SEARCH_LIMIT], now)) throw busy();
   const answers = await Promise.all(on.map((one) => searchOne(db, one, { words, kind, page }, deps, now).then(
     (found) => ({ service: one.service, ...found }),
     (error) => {
