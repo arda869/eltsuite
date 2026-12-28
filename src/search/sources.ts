@@ -1,3 +1,4 @@
+import { PHONE } from '../lib/useMedia';
 import { MINI_ENTRIES } from './miniEntries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
@@ -57,7 +58,7 @@ const SETTINGS: [string, string, string][] = [
   ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
   ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
-  ['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'],
+  ...(typeof window !== 'undefined' && window.matchMedia(PHONE).matches ? [] : [['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'] as [string, string, string]]),
   ['Ways to start a blank lesson', '/settings#set-editing', 'Editing, lesson ideas, show or hide'],
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],

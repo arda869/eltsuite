@@ -1,3 +1,4 @@
+import { byTouch } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
 import { IconBtn } from './UiIcon';
@@ -52,7 +53,7 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
             </label>
             <label className="pop-check">
               <input type="checkbox" checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
-              Line focus (dims everything but the paragraph you point at)
+              Line focus (dims everything but the paragraph you {byTouch() ? 'tap' : 'point at'})
             </label>
             <label className="pop-check">
               <input type="checkbox" checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />

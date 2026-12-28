@@ -82,7 +82,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // On a phone they are along the bottom (TeacherPlaces): the bar keeps Search, Schwa and you.
   const below = usePhone() && start;
   // A learner's bar is the same on every page (LearnerBar.tsx).
-  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
+  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} back={here.onUp && here.path?.length ? { label: here.path[here.path.length - 1].label, onClick: here.onUp } : undefined} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
   return (<>
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (

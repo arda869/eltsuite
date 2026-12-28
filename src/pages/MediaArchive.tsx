@@ -1,3 +1,4 @@
+import { hasTabs } from '../lib/useMedia';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
@@ -746,7 +747,7 @@ export function MediaArchive() {
     const base = entryMenuBase(en);
     if (en.foreign) return base;
     const star = starRow([en.key]);
-    const tab: MenuItem[] = en.item ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
+    const tab: MenuItem[] = en.item || !hasTabs() ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
     const about: MenuItem[] = section === 'media' ? [{ label: 'Details', icon: 'info', onClick: () => (setDetails(true), setSel(new Set([en.key]))) }] : [];
     return [base[0], ...tab, star, ...about, ...(base.length > 1 ? ['sep' as const] : []), ...base.slice(1)];
   };

@@ -1,4 +1,4 @@
-import { PHONE } from '../lib/useMedia';
+import { PHONE, hasTabs } from '../lib/useMedia';
 import { usePullDown, byTouch } from '../lib/touch';
 import { pasteThingFrom } from '../things/listen';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
@@ -136,7 +136,7 @@ export function MenuHost() {
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
       // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
-      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') } as MenuItem] : []), { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)

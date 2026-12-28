@@ -57,7 +57,7 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
   const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
   const menus = raw.map((m) => ({ ...m, items: withHints(m.label !== home ? m.items : [...m.items, 'sep',
     command('searchMenus', () => setSearch(true)),
-    command('keyboardShortcuts', () => openShortcuts()),
+    ...(oneButton ? [] : [command('keyboardShortcuts', () => openShortcuts())]),
   ]) }));
   const live = useRef(menus);
   live.current = menus;
