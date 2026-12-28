@@ -56,7 +56,7 @@ export function missing(s: Sheet): World {
     change: (m, before) => { show(); if (m.r && !before.r) api.sound('word'); else if (m.x && !before.x) api.sound('lost'); else if ((m.p ?? 0) > (before.p ?? 0)) api.sound('coin'); else if ((m.n ?? 0) > (before.n ?? 0)) api.sound('wrong'); },
     press: () => {},
     tick: (dt, g) => {
-      if (!show()) return; party += dt; s.scene('room:' + feet.length, room);
+      /* When the game is over there is nothing new to show, but a turned phone still wants the picture. */ if (!show() && !jars.length) return; party += dt; s.scene('room:' + feet.length, room);
       // Whoever plays stands beside the shelf where there is room, and never before it.
       if (s.all.l < -118) s.put(s.face(api.me, 52), -66, 632 - (won && !calm ? Math.abs(Math.sin(g * 6)) * 20 : 0), { turn: calm ? 0 : Math.sin(g * 1.3) * 0.03 });
       jars.forEach((j, n) => {

@@ -98,7 +98,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const [loud, setLoud] = useState(game.settings.sound), [full, setFull] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } as Edges });
   const [width, setWidth] = useState(0), [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight));
-  const [spare, setSpare] = useState(0);
+  const [spare, setSpare] = useState(0), [under, setUnder] = useState(0);
   // The keyboard is in use: the numbers of the answers show.
   const [byKey, setByKey] = useState(false);
   const outer = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), safe = useRef<HTMLSpanElement>(null), layer = useRef<HTMLDivElement>(null);
@@ -233,7 +233,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (!o || !r) return;
     const look = () => {
       const s = safe.current ? getComputedStyle(safe.current) : null, n = (v?: string) => (r.matches('.is-full') ? parseFloat(v ?? '') || 0 : 0);
-      setWidth(o.clientWidth); setScreen(window.innerHeight); if (!r.matches('.is-full')) setSpare(spareIn(o, part));
+      const bar = barUnder(o); setUnder(bar); setWidth(o.clientWidth); setScreen(window.innerHeight - bar); if (!r.matches('.is-full')) setSpare(spareIn(o, part));
       const next = { w: r.clientWidth, h: r.clientHeight, safe: { top: n(s?.paddingTop), right: n(s?.paddingRight), bottom: n(s?.paddingBottom), left: n(s?.paddingLeft) } };
       setSize((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     };
@@ -548,7 +548,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   return (
     <MiniCloset.Provider value={closet}><div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare, wants) }}>
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing && play?.z ? ' is-paused' : ''}${playing ? ' is-on' : ''}${kind.card ? ' is-quiz' : ''}`} data-game={game.game} data-look={look} data-keys={byKey || undefined} tabIndex={-1} onPointerUpCapture={wake} onClickCapture={touched} onPointerDownCapture={(e) => { setByKey(false); hurry(); touched(e); }} onKeyDownCapture={(e) => { if (!notForGame(e) && e.key !== 'Shift') setByKey(true); if (!e.repeat && !['Shift', 'Tab', 'Escape', 'Control', 'Alt', 'Meta'].includes(e.key)) hurry(); }} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { const t = e.target as Element, gone = !e.relatedTarget && (!t.isConnected || t.matches(':disabled, [inert] *')); within.current = gone || e.currentTarget.contains(e.relatedTarget); if (gone) window.setTimeout(() => stay.current()); }} role="group" aria-label={title}
-        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, ...(shape.card ? { '--cx': `${shape.card.x}px`, '--cy': `${shape.card.y}px`, '--cw': `${shape.card.w}px` } : {}), '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
+        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--under': `${under}px`, ...(shape.card ? { '--cx': `${shape.card.x}px`, '--cy': `${shape.card.y}px`, '--cw': `${shape.card.w}px` } : {}), '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : WORDLESS.has(`${game.game}:${look}`) ? '' : ' is-signs')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
@@ -649,6 +649,11 @@ const starsOf = (r: MiniResult) => (!r.right ? 0 : !r.missed.length ? 3 : r.righ
 function partOf(e: HTMLElement) {
   for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
   return null;
+}
+/** On a phone on its side: how high the lesson's own bar is, which stays at the foot of the screen, over the page. */
+function barUnder(e: HTMLElement) {
+  const bar = window.innerHeight < 500 ? e.closest('.frame-inner')?.querySelector<HTMLElement>(':scope > .frame-foot') : null;
+  return bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
 }
 /** How high that part is with nothing in the game's place, less its own edges and what stands above the game (a long
  * text above it scrolls away, so then the game has the whole part). 0: it grows with what is in it, so the screen decides. */

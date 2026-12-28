@@ -231,7 +231,7 @@ check('tap', 'missing', async () => {
   while (n < 30) {
     await until(p, async () => (await isOver(p)) || (await p.locator('.mini-ask .mini-choices button:enabled').count()) > 0, 'something to answer'); if (await isOver(p)) break; if (!n) await axe(p, 'the answers');
     const all = await p.locator('.mini-ask .mini-choices button').evaluateAll((x) => x.map((b) => (b.disabled ? '' : b.textContent.trim()))), at = all.findIndex(Boolean), was = await count(p);
-    if (n++ % 2) await press(p, String(at + 1)); else { for (let k = 0; k < 9 && (await onName(p)) !== all[at]; k++) await press(p, 'ArrowRight'); await held(p, 'an answer'); await press(p, 'Enter'); }
+    if (++n % 3 === 1) await press(p, 'abcdefghi'[at]); else if (n % 3 === 2) await press(p, String(at + 1)); else { for (let k = 0; k < 9 && (await onName(p)) !== all[at]; k++) await press(p, 'ArrowRight'); await held(p, 'an answer'); await press(p, 'Enter'); }
     await says(p, /^(Right|Not|Finished)/, was); await held(p, 'an answer given');
   }
   await finish(p); return p;

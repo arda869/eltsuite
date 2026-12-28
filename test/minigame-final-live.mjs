@@ -52,6 +52,13 @@ export async function onTheirOwn({ ctx, p: T, demo: d }, BASE) {
   await until(M, 'nobody is told once', async () => /Final scores\. You came 1st, with 30 points\./.test(await screen(M).locator('[role=status]').innerText()));
   assert.equal(await M.evaluate(() => document.activeElement?.className.includes('mini-final')), true, 'the keyboard is not brought to it');
   assert.equal(await hideBtn(T).evaluate((e) => e === document.activeElement), true, 'the teacher’s keyboard is taken from the button');
+  // On a phone on its side the lesson's own bar stays at the foot of the screen: the button under the scores is over it, whole.
+  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    await S.setViewportSize(size); await S.waitForTimeout(600); await S.locator('.mini-final').evaluate((e) => e.scrollIntoView({ block: 'nearest' })); await S.waitForTimeout(300);
+    const at = await S.evaluate(() => { const b = document.querySelector('.mf-foot button').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(), h = document.querySelector('.mf-top').getBoundingClientRect(); return { say: document.querySelector('.mf-foot button').textContent, bottom: Math.round(b.bottom), foot: Math.round(f.top), top: Math.round(h.top) }; });
+    assert.equal(at.say, 'Go to the game'); assert.ok(at.bottom <= at.foot && at.top >= 0, `${size.width}: the button ends at ${at.bottom}, the bar starts at ${at.foot}, the heading at ${at.top}`);
+  }
+  await S.setViewportSize({ width: 1180, height: 820 });
   // Nobody's browser is given more than names and scores.
   const given = await T.evaluate(({ c }) => Object.values(JSON.parse(localStorage.mockrtdb).copies[c].fo.c).flatMap((x) => Object.values(x.final ?? {})), { c: d.classId });
   assert.ok(given.length >= 3); for (const f of given) { assert.deepEqual(Object.keys(f).sort(), ['l', 'r', 't', 'up']); for (const l of f.l) for (const k of Object.keys(l)) assert.ok(['n', 's', 'me', 'still'].includes(k), `a learner is given ${k}`); }
