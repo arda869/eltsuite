@@ -18,6 +18,7 @@ import { ClipRow } from './ClipRow';
 import { CLIP_ORDER, splitClip } from '../lib/clipCount';
 import { clipUsed } from '../lib/clipUses';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
+import './lessonMode.css';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
 

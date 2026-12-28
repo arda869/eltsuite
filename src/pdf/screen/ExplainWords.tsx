@@ -9,7 +9,8 @@ import { fitsOnPage, footRoom, notPlaced, placeAt, wordStamps, type Place, type 
 import { StampSvg } from './HeaderTool';
 import { maskOf } from './larger';
 import type { Gaps } from './MakeGaps';
-import { Ic, Panel, Seg, apart, toView, useStack } from './ui';
+import { Ic, Panel, Seg, apart, useStack } from './ui';
+import { toView } from '../toView';
 
 // Explain words: click a word, write what it means, then put them all on the page.
 type How = 'foot' | 'end';

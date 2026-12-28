@@ -11,7 +11,8 @@ import { anyAb, learnerName, pageFor, shareOf, type Ab, type AbPart, type Who } 
 import { printMade, type CopyOf } from './copies';
 import { made, useMade } from './made';
 import type { Exercise } from './exercises';
-import { Ic, Panel, Seg, toView, useStack } from './ui';
+import { Ic, Panel, Seg, useStack } from './ui';
+import { toView } from '../toView';
 
 // Learner A and Learner B copies: mark what only one of them gets, see both, print each.
 const WHO = [{ k: 'a' as const, label: 'Learner A' }, { k: 'b' as const, label: 'Learner B' }];

@@ -8,6 +8,7 @@ import { asAnswer, hasPlayed, playFrom, type MiniPlay } from './rules';
 import type { Whole } from './FinalScores';
 import type { Sound } from './sound';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniPlace } from './together';
+import './minigames.css';
 
 // A minigame in a task, wherever the task is shown. It is played where answers can be given; where they can only be
 // looked at, it shows what was answered, word by word.

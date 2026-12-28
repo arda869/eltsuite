@@ -97,9 +97,6 @@
 .pds-big { width: 100%; height: 36px; }
 .pds-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pds-two .btn { height: 36px; padding: 0 8px; white-space: nowrap; font-size: 13.5px; }
-.pds-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; cursor: pointer; }
-.pds-switch small { display: block; }
-.pds-switch .switch { flex: none; }
 .pds-seg { padding: 3px; border-radius: 10px; --seg-round: 8px; }
 .seg.pds-seg button { height: auto; min-height: 30px; padding: 0 6px; border-radius: 8px; color: var(--ink); font: 500 13px var(--sans); }
 .seg.pds-seg button.on { font-weight: 600; }
@@ -337,7 +334,7 @@ span.item-undrawn { display: inline-block; }
 @media (pointer: coarse) {
   .pds-quick { height: 52px; border-radius: 26px; }
   .qb-i, .qb-t, .qb-add, .qb-z, .pds .btn, .seg.pds-seg button, .pds-tool, .pds-ib, .pds-f input, .wds-list input, .arr-bar .btn, .pdff-th-more { min-width: 44px; min-height: 44px; }
-  .pds-switch, .pds-key button { min-height: 44px; }
+  .pds-key button { min-height: 44px; }
 }
 @media (max-width: 700px) {
   .pds { gap: 8px; padding: 4px 0 0; }
@@ -400,23 +397,8 @@ html:root[data-theme='dark'] :is(.gap-layer .gap-w, .rtt-ex):not(:hover, :focus-
 
 /* While a page opens it is plainly not there yet. */
 .pdf-pagewrap.wait::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, #efede9 30%, #f8f7f5 50%, #efede9 70%); background-size: 250% 100%; animation: pdf-sk 1.4s ease infinite; }
-.pdf-wait-say { display: none; }
 .pds .pdf-wait-say { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: block; padding: 48px 16px; color: #66615b; font: 14px/20px var(--sans); text-align: center; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .pdf-pagewrap.wait::after { animation: none; } }
-
-/* What was added, on the small pictures of the pages. */
-.pdf-thumb-w { position: relative; display: block; container-type: inline-size; }
-.pdf-over { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; pointer-events: none; }
-.pdf-over > * { position: absolute; }
-.pdf-over > i { mix-blend-mode: multiply; }
-.pdf-over > svg { inset: 0; width: 100%; height: 100%; }
-.pdf-over > svg.thin :is(path, rect, ellipse) { stroke-width: 1px; }
-.pdf-over-b { box-sizing: border-box; padding: .4em .7em; overflow: hidden; color: #2b2a28; line-height: 1.35; text-align: left; white-space: pre-wrap; font-family: var(--serif); }
-.pdf-over-b.tone-paper { background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .15); }
-.pdf-over-b.tone-note { background: #fff4b8; }
-.pdf-over-b:has(> img, > .qr) { padding: 0; }
-.pdf-over-b > img { display: block; width: 100%; }
-.pdf-over-b > .qr { display: block; width: 12cqw; aspect-ratio: 1; border-radius: 1px; background: repeating-conic-gradient(#2b2a28 0 25%, #fff 0 50%) 0 0 / 3cqw 3cqw; }
 
 /* One colour for the buttons that do the main thing, the same as Share. */
 .dp.k-pdf .btn.primary:not(:disabled) { background: var(--dp-deep, var(--app-deep)); border-color: transparent; color: #fff; }

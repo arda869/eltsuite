@@ -5,7 +5,7 @@ import { drawCode } from '../lib/drawCode';
 import { pdfStore, setPdfTool } from './PdfNodes';
 import type { PageSize } from './pdfData';
 import { shortLink } from './shortLink';
-import { toView } from './screen/ui';
+import { toView } from './toView';
 
 // A picture, or a sound or video as a QR code, on a PDF page. Both live in a box (`art` on pdfBox), so they
 // move, copy, undo and download as every other box does.

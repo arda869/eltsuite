@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import type { JSONContent } from '@tiptap/react';
+import './fix-words.css';
 
 // On a phone, a teacher looking at a lesson taps words to correct them (FixWords.tsx). This is the button of one such
 // line, for the keyboard and a screen reader; it shows nothing until it is reached. A finger taps the words themselves.

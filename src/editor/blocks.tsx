@@ -18,6 +18,9 @@ import { RichWordField } from './RichAttrField';
 import { keepRichWords } from './richWords';
 import { ElementPanel, PCheck, PFold, PHint, PNotes, PRich, PRichList, PRow, PRows, PSelect, PStep } from './ElementPanel';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
+import './element-bar.css';
+import './element-tab.css';
+import '../communicative/card-editor.css';
 
 const LETTERS = 'abcdefghijklmnop';
 

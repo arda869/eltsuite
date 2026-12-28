@@ -18,6 +18,7 @@ import { LocalActivityMode } from '../communicative/LocalActivity';
 import './speaking.css';
 import { AttrWords } from '../communicative/richText';
 import { Link } from 'react-router-dom';
+import '../tools/tools.css';
 
 // The teacher's words with their marks (richWords on the lesson's element). What learners are given comes
 // from the saved task, so the marks show only while its words are still the lesson's.

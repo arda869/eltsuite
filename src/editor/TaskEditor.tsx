@@ -135,6 +135,7 @@ import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
 import { useQuickUnmount } from './quickUnmount';
+import './lesson-editor-shell.css';
 const InsertGallery = later(() => import('./InsertGallery').then((m) => m.InsertGallery));
 const OwnAiWindow = later(() => import('./OwnAiWindow').then((m) => m.OwnAiWindow));
 const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));

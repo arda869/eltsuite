@@ -22,6 +22,7 @@ import type { HubAdaptSection } from '../../functions/ai/hub-adapt.js';
 import { recordResourceMetric } from './usageMetrics';
 import { recordAddedToClass } from './hub-state';
 import './resourceAdapt.css';
+import './hub.css';
 
 export function ResourceAdapt({ activity, onClose, preferredClassId }: { activity: HubActivity; onClose: () => void; preferredClassId?: string }) {
   const { user } = useAuth();

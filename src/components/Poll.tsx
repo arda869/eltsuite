@@ -4,6 +4,7 @@ import { downloadCsv, newQ, shareResults, summarise, toCsv, useResponses, useSha
 import { setLive, type LiveState } from '../lib/live';
 import { newId } from '../lib/tasks';
 import { LearnerSurvey, ResultsView } from './Survey';
+import './class-tools.css';
 
 // A quick poll while teaching, in the Tools tab under the tools: the task stays in view while learners answer.
 type Kind = { id: string; label: string; make: () => SurveyQ };

@@ -9,6 +9,7 @@ import type { ChoiceFeedback } from '../speaking/types';
 import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, talkOf, type TalkContent, type ToolContent } from './model';
 import { talkNode } from './nodes';
 import { ToolPage } from './ToolPage';
+import './tools.css';
 
 // AI conversation: what happens, who they are, and what learners get back.
 

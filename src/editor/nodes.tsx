@@ -19,6 +19,9 @@ import { RichAttrField } from './RichAttrField';
 import { shiftRichList } from './richWords';
 import { AttrWords } from '../communicative/richText';
 import { addGapAfter, gapToText, looksLikeSentence, wordBoxForGaps } from './gapQuick';
+import './element-bar.css';
+import './element-tab.css';
+import '../communicative/card-editor.css';
 
 const LETTERS = 'abcdefghij';
 

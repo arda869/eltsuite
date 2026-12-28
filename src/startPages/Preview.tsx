@@ -8,6 +8,7 @@ import { miniName, type MiniKind } from '../minigames/model';
 import { newWorld } from '../minigames/worlds';
 import { FigureCanvas } from '../figures/FigureCanvas';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type FigureTemplate, type SayTemplate, type StartTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
+import './start-pages.css';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
 // will have; a document is the HTML it will start from; a page to write on is the same shapes as its PDF; a word set

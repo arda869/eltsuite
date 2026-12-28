@@ -19,6 +19,8 @@ import type { HubActivity } from './catalog';
 import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
 import { recordAddedToClass } from './hub-state';
+import './hub.css';
+import './resourceDetail.css';
 
 type ClassLesson = Pick<Item, 'id' | 'title' | 'type' | 'hidden' | 'taskCount'>;
 

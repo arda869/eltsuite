@@ -7,6 +7,7 @@ import type { Activity } from '../lib/activity';
 import { Avatar } from './avatars';
 import { UiIcon } from './UiIcon';
 import './phone-class.css';
+import './class-page.css';
 
 // A class's results on a phone (the drawings: Reports, one learner). The numbers come from Reports.tsx and LearnerDetail.tsx,
 // which show the same ones as tables on a wider screen.

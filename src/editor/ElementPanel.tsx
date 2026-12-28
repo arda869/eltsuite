@@ -4,6 +4,9 @@ import { NSelect } from '../components/Select';
 import { RowRemove } from './rowKeys';
 import { RichAttrField, RichListField } from './RichAttrField';
 import type { JSONContent } from '@tiptap/react';
+import './element-bar.css';
+import './element-tab.css';
+import '../communicative/card-editor.css';
 
 // The one Settings panel every element in a task uses (opened from its bar, src/editor/ElementBar.tsx).
 // Its sections always come in this order, and only when the element has something for them.

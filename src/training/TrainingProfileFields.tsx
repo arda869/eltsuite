@@ -1,5 +1,6 @@
 import { NSelect } from '../components/Select';
 import { AutoTextarea } from '../ai/AutoTextarea';
+import '../ai/assistant.css';
 export type TrainingProfile={programme:string;stage:string;experience:string;goals:string;context:string;focus:string;examDate:string};
 export const TRAINING_PROGRAMMES=['CELTA','Delta Module 1','Delta Module 2','Delta Module 3','TESOL','CertTESOL','TKT','Pre-service training','In-service training','Custom'];
 export const defaultTrainingProfile:TrainingProfile={programme:'CELTA',stage:'Pre-service',experience:'New to teaching',goals:'',context:'',focus:'',examDate:''};

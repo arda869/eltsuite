@@ -12,6 +12,7 @@ import { usePrepare, WRITING, type ToSay } from '../lib/aiVoice';
 import { useSay } from '../lib/useSay';
 import { ipaSays } from '../lib/sayWhat';
 import { MAX_AUDIO_BYTES, playAudio, saveAudio } from '../lib/media';
+import './element-bar.css';
 
 // IPA transcription shown like a dictionary entry: grey, between slashes.
 // The symbol picker follows the layout of Adrian Underhill's phonemic chart.

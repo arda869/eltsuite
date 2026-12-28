@@ -35,7 +35,7 @@ const fixture = `
 test('a portaled Select choice remains clickable inside a dismissable phone menu', async () => {
   const bundle = await build({
     stdin: { contents: fixture, sourcefile: 'select-dismiss-fixture.tsx', resolveDir: process.cwd(), loader: 'tsx' },
-    bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022',
+    bundle: true, loader: { '.css': 'empty' }, write: false, format: 'iife', platform: 'browser', target: 'es2022',
   });
   const browser = await chromium.launch({ headless: true });
   try {

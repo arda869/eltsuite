@@ -5,7 +5,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 
-const built = await build({ stdin: { contents: "export * from './src/collab/styles.ts'; export * from './src/collab/word/paper.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
+const built = await build({ stdin: { contents: "export * from './src/collab/styles.ts'; export * from './src/collab/word/paper.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', loader: { '.css': 'empty' }, write: false });
 const target = new URL('./.collab-text-styles.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const S = await import(target.href);

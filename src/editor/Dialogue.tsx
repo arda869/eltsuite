@@ -6,6 +6,8 @@ import { withoutSpeaker } from './dialogueSpeakers';
 import type { CSSProperties } from 'react';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PSeg } from './ElementPanel';
+import './element-bar.css';
+import './element-tab.css';
 
 // A dialogue: lines said by A and B (or by named people). Each line can hold gaps, choices and
 // anything else that sits in a sentence. One line under the other, or the speakers side by side.

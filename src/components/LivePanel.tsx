@@ -56,6 +56,7 @@ import { namesOf, type Group } from '../lib/markWork';
 import { shortName } from '../lib/shortNames';
 import { notesNow, versionOf, versionsOf } from '../lib/versions';
 import { EarlierVersions } from './EarlierVersions';
+import './class-tools.css';
 
 type Props = {
   classId: string;

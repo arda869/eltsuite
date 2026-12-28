@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { SidePaneLayout, usePanels } from '../components/SidePane';
 import { useMedia } from '../lib/useMedia';
+import './tools.css';
 
 // A conversation's, a writing task's and a pronunciation practice's page: what learners get, large, and what the teacher
 // writes in the pane on the right, folded and sized as in the lesson editor. On a phone the two are one under the other.

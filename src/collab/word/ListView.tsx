@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { indexLines, LIST_NAMES, type ListOf, type RefNode, type Refs } from '../refs';
+import '../text-pane.css';
 
 // A table of contents, a list of tables, figures, charts or pictures, or the index, on screen: the same in the editor
 // and where the document is read.

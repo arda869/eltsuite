@@ -7,6 +7,7 @@ import { scanEdits, wordsNow } from './edit/scan';
 import { SeesAnswers } from './seesAnswers';
 import { NotesOver } from './PageNotes';
 import { useOcrWords, type OcrWord } from './ocr';
+import './stack.css';
 
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
 // Anything placed on the pages goes in `children`, positioned in % of the whole stack.

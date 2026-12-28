@@ -14,3 +14,4 @@
 :root[data-theme='dark'] :is(.sel-tick:not(.sel-box), .ctx-tick), :root[data-theme='dark'] .menu-status .menu-link.on::after, :is(.sx, .vx) .sel-tick:not(.sel-box) { color: color-mix(in srgb, var(--app-c, var(--accent)) 55%, #fff); }
 
 /* The quiet line under the lesson's title in the editor: the type, then Change. */
+.ctx-menu:has(.ctx-ic > .file-ic) .ctx-ic { width: 24px; }

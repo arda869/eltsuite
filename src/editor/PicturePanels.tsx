@@ -12,6 +12,8 @@ import { PCheck, PSeg } from './ElementPanel';
 import { PanePicture } from './PanePicture';
 import { registerElement, type ElementProps } from './elementKinds';
 import { changeWithUndo } from './rowKeys';
+import './element-bar.css';
+import './element-tab.css';
 export * from '../lib/picturePanels';
 
 /** The clock face of a time badge. */

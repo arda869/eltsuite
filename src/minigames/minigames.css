@@ -241,3 +241,5 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini[data-look='adult'] .mini-tray li.is-gap { background: none; }
 .mini[data-look='adult'] .mini-tray.is-dark li { background: #22252f; }
 .mini[data-look='adult'] .mini-tray li.is-right { color: #fff; background: #1f5a4b; }
+/* What is said beside a finished game: kept, sent, or try again. */
+.mini-sent { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 30px; font: 14px/1.4 var(--sans); }

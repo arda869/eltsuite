@@ -11,6 +11,8 @@ import { MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame } from './m
 import { hasPlayed, playFrom, scoreOf } from './rules';
 import type { MiniPlace } from './together';
 import { shortName } from '../lib/shortNames';
+import '../editor/element-bar.css';
+import '../editor/element-tab.css';
 
 // The minigames of a task while it is taught live: their settings in the pane beside the lesson, and the class
 // leaderboard and the final scores, which this screen works out and gives to each learner in their own copy.

@@ -4,6 +4,7 @@ import { toStack, useSpread, getPdf } from '../PdfStack';
 import type { PageSize } from '../pdfData';
 import { Ic, Panel, Switch, apart, useStack } from './ui';
 import type { Clean, Found, Pic } from './cleanScan';
+import '../given/given.css';
 
 // Clean up a scan: the page as it is and as it will be, side by side under a line you can move.
 export const ALL_CLEAN: Clean = { straighten: true, light: true, cut: true };

@@ -10,6 +10,7 @@ import { pdfName, worksheetPdf } from '../lib/pdfMake';
 import { saveBlob } from '../lib/worksheet';
 import { planHtml, type PlanLook } from './planHtml';
 import { usePlanPage, type PlanLesson } from './usePlanPage';
+import './lessonPlan.css';
 
 const kept = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* the choice is a convenience */ } };

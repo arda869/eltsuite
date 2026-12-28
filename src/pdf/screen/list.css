@@ -1,5 +1,6 @@
-/* The app's colour for words and icons: lighter on dark. */
-:root { --pds-ink: var(--app-deep, var(--accent-text)); }
+/* The app's colour for words and icons: lighter on dark, and otherwise a little deeper than its own, so words on its tint
+   stay easy to read. The same as in screen.css. */
+:root { --pds-ink: color-mix(in srgb, var(--app-deep, var(--accent-text)) 86%, #000); }
 :root[data-theme='dark'] { --pds-ink: color-mix(in srgb, var(--app-c, var(--accent)) 52%, #fff); }
 /* The PDF app's start page: first pages on the cards, dropping a file, and joining. */
 .pl-drop { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 82%, transparent); pointer-events: none; }
@@ -18,3 +19,8 @@
 .pl-n { position: absolute; right: 8px; bottom: 8px; padding: 0 8px; border-radius: 10px; background: var(--paper); color: var(--ink); font: 500 12px/20px var(--sans); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
 .af-card:is(:hover, :focus-within) .pl-pic { background: color-mix(in srgb, var(--app) 13%, var(--paper)); }
 :root[data-theme='dark'] .pl-pic { background: color-mix(in srgb, var(--paper) 70%, #000); }
+/* A switch with its words, here and in the panels of an open PDF. */
+.pds-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; cursor: pointer; }
+.pds-switch small { display: block; }
+.pds-switch .switch { flex: none; }
+@media (pointer: coarse) { .pds-switch { min-height: 44px; } }

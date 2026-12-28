@@ -8,6 +8,8 @@ import { PCheck } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { withRichWords } from './richWords';
 import { AttrWords } from '../communicative/richText';
+import './element-bar.css';
+import './element-tab.css';
 
 // A timeline for teaching tenses: a line from the past to the future with NOW on it, and
 // marks on it: a single event (×), a point, an action in progress (a wavy line), a period

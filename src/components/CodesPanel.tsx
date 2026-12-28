@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import './live-panel.css';
 
 // The correction codes beside the writing, always there while a teacher marks it. Words are chosen first; a press on a
 // code puts it on them. The words are in one part of the window and the codes in another, so the block they share

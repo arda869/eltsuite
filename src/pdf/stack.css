@@ -1,0 +1,14 @@
+.pdf-wait-say { display: none; }
+/* What was added, on the small pictures of the pages. */
+.pdf-thumb-w { position: relative; display: block; container-type: inline-size; }
+.pdf-over { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; pointer-events: none; }
+.pdf-over > * { position: absolute; }
+.pdf-over > i { mix-blend-mode: multiply; }
+.pdf-over > svg { inset: 0; width: 100%; height: 100%; }
+.pdf-over > svg.thin :is(path, rect, ellipse) { stroke-width: 1px; }
+.pdf-over-b { box-sizing: border-box; padding: .4em .7em; overflow: hidden; color: #2b2a28; line-height: 1.35; text-align: left; white-space: pre-wrap; font-family: var(--serif); }
+.pdf-over-b.tone-paper { background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .15); }
+.pdf-over-b.tone-note { background: #fff4b8; }
+.pdf-over-b:has(> img, > .qr) { padding: 0; }
+.pdf-over-b > img { display: block; width: 100%; }
+.pdf-over-b > .qr { display: block; width: 12cqw; aspect-ratio: 1; border-radius: 1px; background: repeating-conic-gradient(#2b2a28 0 25%, #fff 0 50%) 0 0 / 3cqw 3cqw; }

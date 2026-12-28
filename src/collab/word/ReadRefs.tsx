@@ -4,6 +4,7 @@ import type { JSONContent } from '@tiptap/react';
 import { GONE, listOf, pageList, refText, type RefNode, type Refs, type Show } from '../refs';
 import { EndnoteList, listNodes, ListView, type Head } from './ListView';
 import { pageLabel, pageOf, usePaged } from './pageNumbers';
+import '../text-pane.css';
 
 // The same references for someone who only reads the document (Viewing, and learners): cross-references and contents
 // that go where they point when clicked, and notes that open.

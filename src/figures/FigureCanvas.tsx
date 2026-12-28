@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { drawFigure, type Figure } from './figures';
+import '../editor/figure-nodes.css';
 
 const SIZE = { chart: [800, 560], map: [1000, 720] } as const;
 

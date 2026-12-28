@@ -8,6 +8,7 @@ import { GONE, isCap, newAnchor, pageList, refsOf, refText, type CapKind, type R
 import { headNumbersOf, numbersKey } from './listStyles';
 import { EndnoteList } from './ListView';
 import { pageLabel, pageOf, usePaged } from './pageNumbers';
+import '../text-pane.css';
 
 // Captions, cross-references and index entries in the editor. What each says comes from refs.ts.
 export const refsNow = (editor: Editor): Refs => refsOf(editor.state.doc, headNumbersOf(editor));

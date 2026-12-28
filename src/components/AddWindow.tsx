@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { FromChat, WinCloseIcon, WinFoot, WinHead, WinRail, useWindowKeys } from './Window';
 import './add-window.css';
+import '../editor/add-things.css';
 
 // The picker window (board 08): one window for choosing things to add or a place to put them, across
 // ELT Suite: pictures, recordings, videos, PDFs, tasks, resources, folders and lessons. The header runs

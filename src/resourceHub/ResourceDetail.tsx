@@ -26,6 +26,8 @@ import type { Response, Responses } from '../lib/questions';
 import './resourceDetail.css';
 import './hubPreview.css';
 import { later } from '../components/later';
+import './hub.css';
+import './resource-live-preview.css';
 const LearnerTaskCards = later(() => import('./ResourceLivePreview').then((m) => m.LearnerTaskCards), true);
 
 // The Preview window: a large window over the Hub, so you stay where you were (Esc or the cross closes

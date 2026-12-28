@@ -9,6 +9,7 @@ import { UiIcon } from '../components/UiIcon';
 import { keyLabel } from '../lib/keys';
 import { untouchedTitle } from '../lib/taskName';
 import { COMMANDS } from './TaskEditor';
+import './lesson-editor-shell.css';
 
 // A blank lesson opens with task 1 ready to type in. Under it, and under every later empty task, a few ways to start.
 // Every way is a tool the editor already has. The cards go once the task has anything in it; the row of things to add

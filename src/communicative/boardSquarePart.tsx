@@ -1,5 +1,7 @@
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import '../editor/element-bar.css';
+import '../editor/element-tab.css';
 
 // The chosen square's own settings (its kind, its picture) show at the top of the board game's tab in the
 // right-hand pane (BoardPanel.tsx), under “Square 5”. The board draws them (BoardTyping.tsx) and they are

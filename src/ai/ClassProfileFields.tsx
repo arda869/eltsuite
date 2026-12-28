@@ -1,5 +1,6 @@
 import { NSelect } from '../components/Select';
 import { AutoTextarea } from './AutoTextarea';
+import './assistant.css';
 export type LearningProfile = { courseType:string; ageGroup:string; goals:string; needs:string };
 export const defaultProfile:LearningProfile={courseType:'General English',ageGroup:'Adults',goals:'',needs:''};
 export function ClassProfileFields({value,onChange}:{value:LearningProfile;onChange:(v:LearningProfile)=>void}) {

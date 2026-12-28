@@ -99,7 +99,8 @@ import { PageChip, usePhoneTouch } from './screen/PhonePdf';
 import { usePhone } from '../lib/useMedia';
 import { useBackCloses } from '../lib/touch';
 import '../collab/phone-file.css';
-import { Ic, PaneHead, Panel, toView, useWide, type Head } from './screen/ui';
+import { Ic, PaneHead, Panel, useWide, type Head } from './screen/ui';
+import { toView } from './toView';
 import './edit/edit.css';
 import './screen/screen.css';
 

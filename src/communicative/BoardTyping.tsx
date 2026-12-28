@@ -6,6 +6,7 @@ import { uploadActivityPicture } from '../lib/uploadPicture';
 import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
 import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
+import '../editor/element-bar.css';
 
 // A board game in the lesson editor: the board learners see, at its fixed size. Clicked, any square takes
 // typing where it is, and what kind of square it is is set in the tab beside the page (boardSquarePart.tsx). Start and Finish stay where they are.

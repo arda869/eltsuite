@@ -14,6 +14,8 @@ import { ElementPanel, PCheck, PHint } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { withRest } from './AtRest';
+import './element-bar.css';
+import './element-tab.css';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.

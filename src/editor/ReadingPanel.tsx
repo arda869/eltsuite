@@ -6,6 +6,8 @@ import type { ElementProps } from './elementKinds';
 import { PictureDialog } from './Picture';
 import { addPiece, piecesIn, removePiece, setCurrency, setPiece, type PieceAt } from './ReadingPart';
 import { headType, isBlank, moreOf, plainWords, ratingOf, READING, TYPE_NAMES, type BoxMore, type HeadType, type ReadingStyle } from './readingLooks';
+import './element-bar.css';
+import './element-tab.css';
 
 // Settings for the reading looks: only what the chosen look needs, always in the same order. The text
 // itself is typed on the page.

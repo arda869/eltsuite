@@ -7,6 +7,7 @@ import { Window } from '../../components/Window';
 import { UiIcon } from '../../components/UiIcon';
 import { AccessRow } from '../../components/ShareShell';
 import { giveToClass, whyNotGiven } from './given';
+import './given.css';
 
 // Giving the open PDF to a class: each learner answers a copy of their own. Reached from its Share window.
 const endOf = (d: string) => (d ? new Date(`${d}T23:59:00`).getTime() : null);

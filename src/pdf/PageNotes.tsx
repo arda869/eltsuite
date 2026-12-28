@@ -5,6 +5,7 @@ import { MARK_COLORS, inkColor } from './colours';
 import type { PageSize } from './pdfData';
 import type { ShapeKind } from './PdfNodes';
 import { shapeInner } from './shapeDraw';
+import './stack.css';
 
 // What was added to a PDF's pages, on the small pictures of them: highlights, drawings, shapes, boxes and pictures. Only
 // a likeness: a question shows as its words, and nothing in it can be pressed.

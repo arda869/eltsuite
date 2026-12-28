@@ -7,6 +7,8 @@ import { createContext, useEffect, useLayoutEffect, useRef, useState, type Compo
 import { createPortal } from 'react-dom';
 import { useElementForm } from './elementTab';
 import { useElementAct } from './elementKinds';
+import './element-bar.css';
+import './element-tab.css';
 
 // In a Collab document, and on a PDF file's pages, a question shows how it prints. Click it and it is chosen: it keeps the
 // printed look, and its form is in its settings beside the page. The printed look is drawn by the print engine itself, so it is what prints.

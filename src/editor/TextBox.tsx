@@ -11,6 +11,8 @@ import { ReadingPanel } from './ReadingPanel';
 import { addPiece, PhotoPlace, piecesIn, setBoxStyle } from './ReadingPart';
 import { numberLines } from '../lib/lineNumbers';
 import { emptyWordBox, firstWords, INFO_LOOKS, infoLook, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle, WORD_BOX } from './readingLooks';
+import './element-bar.css';
+import './element-tab.css';
 
 // A container for reading texts and model answers, shown in one of several styles. The ones that look
 // like a page of a magazine, a menu or a postcard are drawn in ReadingFrame.tsx.

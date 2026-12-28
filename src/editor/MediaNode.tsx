@@ -18,6 +18,8 @@ import { useAuth } from '../lib/auth';
 import { showToast } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
+import './element-bar.css';
+import './element-tab.css';
 const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the

@@ -15,6 +15,8 @@ import { ElementPanel, PSeg } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { cueField } from '../lib/cueCards';
+import './element-bar.css';
+import './element-tab.css';
 
 export * from '../lib/cueCards';
 

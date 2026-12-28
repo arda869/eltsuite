@@ -3,6 +3,7 @@ import { tell } from '../lib/ask';
 import { MiniStyle } from '../minigames/together';
 import { sureOfSamples } from '../minigames/samples';
 import type { GameSource } from './gameSource';
+import '../minigames/mini-file.css';
 
 // Downloading one game as a file, wherever its settings are: a minigame’s own page, a game in a lesson, and the games with
 // cards or boards there. The file itself is made in gameExport.ts, which is fetched when somebody asks for one.

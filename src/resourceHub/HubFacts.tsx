@@ -2,6 +2,7 @@ import { UiIcon } from '../components/UiIcon';
 import type { HubActivity } from './catalog';
 import { grouping, mediumOf } from './hubFacts';
 import { LevelChip } from './LevelChip';
+import './hub.css';
 
 /** The activity's facts in one row: level, time, grouping, Screen and Paper. */
 export function HubFacts({ activity }: { activity: HubActivity }) {

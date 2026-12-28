@@ -14,6 +14,7 @@ import { formatBytes } from '../lib/archive';
 import { useDismiss } from '../lib/useDismiss';
 import type { Picks } from '../lib/filePicks';
 import './files-home.css';
+import '../components/files-bar.css';
 
 // My Files' Home (SOW-029, 14): the start page. Folders you use, then suggested files (this week's lessons first,
 // then the latest), each with the reason it is there in teacher terms, then things to make. The tools row (FileFilters) is the same control in Home and in

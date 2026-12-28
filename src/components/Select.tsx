@@ -5,6 +5,7 @@ import { useHeldHeight } from './heldHeight';
 import { useLeaving } from '../lib/leaving';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './class-pick.css';
 
 // A drop-down in the app's own style, in place of the browser's: the choice with a chevron, and
 // a list under it with a tick by the current one. Arrow keys, Enter and Escape work.

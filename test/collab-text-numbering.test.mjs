@@ -5,7 +5,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 
-const built = await build({ stdin: { contents: "export * from './src/collab/numbering.ts'; export { preparePaper, listTag, markHtml } from './src/collab/word/paper.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
+const built = await build({ stdin: { contents: "export * from './src/collab/numbering.ts'; export { preparePaper, listTag, markHtml } from './src/collab/word/paper.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', loader: { '.css': 'empty' }, write: false });
 const target = new URL('./.collab-text-numbering.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const N = await import(target.href);

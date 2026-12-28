@@ -7,6 +7,7 @@ import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tip
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { onlySuggests } from './suggest';
 import { ParagraphFlow } from './paragraphFlow';
+import './text-pane.css';
 
 // What Word has that Collab didn't: superscript and subscript, footnotes, a table of contents,
 // change case, and bigger and smaller text. Downloads and printing handle each

@@ -14,6 +14,7 @@ import { setTaskWay } from '../lib/teachCopies';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
 import './task-pane.css';
+import '../editor/lesson-editor-shell.css';
 
 // The pane beside a lesson's task. No tabs: in a lesson taught live it is “Teach live” (Interaction, who
 // works together, the versions partners get, then Checking); in self-practice and older exams only Checking;

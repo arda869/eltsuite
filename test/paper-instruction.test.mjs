@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { writeFile, unlink } from 'node:fs/promises';
 
 const load = async (entry, name) => {
-  const built = await build({ entryPoints: [entry], bundle: true, packages: 'external', platform: 'node', format: 'esm', write: false });
+  const built = await build({ entryPoints: [entry], bundle: true, loader: { '.css': 'empty' }, packages: 'external', platform: 'node', format: 'esm', write: false });
   const file = new URL(`./.${name}-test-bundle.mjs`, import.meta.url);
   await writeFile(file, built.outputFiles[0].text);
   try { return await import(file.href); } finally { await unlink(file); }

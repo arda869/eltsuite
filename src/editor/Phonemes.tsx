@@ -7,6 +7,7 @@ import { CHARTS, findSound, howMade, KIND_NAME, type Accent, type Phoneme } from
 import { playSound } from '../lib/phonAudio';
 import { auth } from '../lib/firebase';
 import '../lib/extras.css';
+import './element-bar.css';
 
 // The phonemic chart and sound cards, inline in any text. Single vowels, diphthongs and
 // consonants each have their own colour, the same on the chart and on every card, and a tap

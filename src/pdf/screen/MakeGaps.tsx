@@ -12,7 +12,8 @@ import type { PageSize } from '../pdfData';
 import { toStack, useSpread } from '../PdfStack';
 import { boxWords, exercisesOf, titleOf, type Exercise } from './exercises';
 import { usePageWords, type Setup } from './setup';
-import { Ic, Panel, Seg, Switch, apart, toView, useStack } from './ui';
+import { Ic, Panel, Seg, Switch, apart, useStack } from './ui';
+import { toView } from '../toView';
 
 // Make gaps: click a word and it is a gap. The word leaves the page itself, so a copy for learners never
 // holds it, and the key is filled from what was there.

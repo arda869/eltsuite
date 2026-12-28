@@ -25,6 +25,7 @@ import { theme } from '../lib/themes';
 import { openSearch } from '../search/SearchLauncher';
 import { PhoneBack, PhoneBar, usePhone } from './phone';
 import './learner-bar.css';
+import '../notebook/inLesson.css';
 
 // The one bar on every learner's page: ELT Suite's mark, a small line above the page's name, their four places
 // (Home, Messages, Notebook, Discussion) and them. It is in their class's colour. In a live lesson the small line

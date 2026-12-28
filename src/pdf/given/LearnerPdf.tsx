@@ -28,6 +28,7 @@ import { PenLayer, type PenHand } from './Pen';
 import { PhonePages } from './PhonePages';
 import { usePhone } from '../../components/phone';
 import './given.css';
+import '../screen/screen.css';
 
 // A PDF their teacher gave the class, as a learner has it: their own copy to write on, highlight and draw on, and Hand in.
 // The answers are never here. After handing in, the server says which of theirs are right (functions/learning/assessment.js),

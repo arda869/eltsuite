@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Window } from '../components/Window';
+import './map-window.css';
 
 // What a chart's and a map's editor stand in: a window over a lesson, or a page of their own (Chart maker, Map maker).
 // The page saves by itself, so it has no Done; its buttons stand in one row at the top.

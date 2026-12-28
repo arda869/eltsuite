@@ -28,6 +28,9 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { registerElement, useElementChoice, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import type { InstrPictures } from './instrPictures';
+import './element-bar.css';
+import './element-tab.css';
+import '../communicative/card-editor.css';
 
 // A picture in a task: uploaded from the computer (or pasted), or from a web address. Pictures sit in
 // the line, so several in a row line up side by side. Each can carry a label

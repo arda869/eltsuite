@@ -8,6 +8,7 @@ import type { HubActivity, HubCollection } from './catalog';
 import { makeResourceLessonPdf, packSheetHtml } from './ResourceLessonPdf';
 import { learnersIn } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
+import './hub.css';
 
 /** Printing an activity: the same window as a lesson's worksheet, with its pages beside the settings. */
 export function ResourcePrint({ activity, collection, density: shown = 'cozy', onClose }: { activity: HubActivity; collection?: HubCollection; density?: Density; onClose: () => void }) {

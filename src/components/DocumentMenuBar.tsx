@@ -14,6 +14,7 @@ import { keysOf } from '../lib/shortcutTable';
 import { isMac } from '../lib/keys';
 import type { Editor } from '@tiptap/core';
 import { holdSelection } from '../editor/holdSelection';
+import '../collab/narrow.css';
 // One list of commands drives the menus, their keyboard shortcuts and Search the menus:
 // `keys` are other words that find a command, and `shortcut` names one (lib/shortcutTable.ts) that the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
