@@ -53,7 +53,7 @@ export function odd(s: Sheet): World {
     change: (m, before) => { show(); if (m.r && !before.r) { api.sound('word'); api.say('Yes, that is the odd one out.'); } else if (m.x && !before.x) api.sound('lost'); else if (m.p && !before.p) api.sound('coin'); else if ((m.n ?? 0) > (before.n ?? 0)) api.sound('wrong'); else if (m.v !== before.v) api.sound('tap'); },
     press: (id) => api.reply('t:' + id.slice(1)),
     tick: (dt, g) => {
-      if (!show()) return; party += dt; state.forEach((q) => { q.q += dt; }); s.scene('yard', yard);
+      /* When the game is over there is nothing new to show, but a turned phone still wants the picture. */ if (!show() && !things.length) return; party += dt; state.forEach((q) => { q.q += dt; }); s.scene('yard', yard);
       const glad = won && !calm ? Math.abs(Math.sin(g * 6)) * 14 : 0; s.put(s.face(api.me, 44), 58, 668 - glad, { turn: calm ? 0 : Math.sin(g * 1.4) * 0.03 }); s.put(basket(), 82, 716, { size: 0.72 });
       const at = lay(things.length), dye = DYES[i % DYES.length], wear = i % CLOTHES.length, most = Math.min(46, ...things.map((t) => s.fit(t.w, 214 - 38, 92 * 0.82, { most: 46, lines: 2 }).size));
       // The one that doesn't belong goes away from those beside it, and they close up along the line.

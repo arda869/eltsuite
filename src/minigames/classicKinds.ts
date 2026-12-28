@@ -122,7 +122,7 @@ const judge = (c: Ctx, v: string): MiniPlay => {
 export const ODD: Partial<KindRules> = {
   noun: ['set', 'sets'], plain: 'classic', hide: ['time'], ask: () => 'Which is the odd one out?', answer: (i) => i.w,
   rush: { name: 'It gets faster', hint: 'Each set has a little less time than the one before.', always: true, ends: (_, placed, n, s) => setTime(s, n, placed > 0) },
-  touch: 'Tap the one that doesn’t belong.', keys: 'Or press its number: 1, 2, 3…',
+  touch: 'Tap the one that doesn’t belong.', keys: 'Or press the number on the odd one: 1, 2, 3…',
   list: (g) => things(g).map((i) => { const odd = setOf(i).filter((x) => x.odd); return { w: odd.map((x) => x.w).join(' or '), c: odd.map((x) => x.why).filter(Boolean).join(' ') || setOf(i).map((x) => x.w).join(', ') }; }),
   hold: (i) => Math.min(2, i.c.length / 40),
   letters: (g) => Math.max(40, ...things(g).map((i) => i.c.length + 14)),
