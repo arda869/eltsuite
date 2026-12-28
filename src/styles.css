@@ -5226,7 +5226,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 
 /* Messages fit the screen exactly: only the chat list and the chat scroll. */
 @media (min-width: 641px) {
-  .shell:has(> .msg) { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 18px; box-sizing: border-box; }
+  .shell:has(> .msg) { height: calc(100dvh - var(--proxy-h, 0px)); overflow: hidden; display: flex; flex-direction: column; padding-bottom: 18px; box-sizing: border-box; }
   .shell > .msg { flex: 1 1 auto; height: auto; min-height: 0; }
 }
 
@@ -7764,7 +7764,7 @@ html { touch-action: manipulation; }
 /* Typing on a phone: an open chat fills what you can see, so the box you type in sits just above the
    keyboard (see lib/viewport.ts), and text fields are 16px so the phone does not zoom in on them. */
 @media (max-width: 820px) {
-  .msg.has-chat { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); bottom: auto; z-index: 60; height: var(--vv-h, 100dvh); min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
+  .msg.has-chat { position: fixed; left: 0; right: 0; top: max(var(--vv-top, 0px), var(--proxy-h, 0px)); bottom: auto; z-index: 60; height: calc(var(--vv-h, 100dvh) - max(0px, var(--proxy-h, 0px) - var(--vv-top, 0px))); min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
   .msg.has-chat .msg-main { height: 100%; }
   .msg.has-chat .chat-compose { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   html[data-keyboard] .msg.has-chat .chat-compose { padding-bottom: 8px; }
@@ -8529,7 +8529,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 /* Chats in the list: a long press opens their menu, without the phone's own text menu. */
 .msg-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* Messages fills the screen down to the bottom edge. */
-.shell:has(> .msg) { height: 100dvh; min-height: 0; overflow: hidden; }
+.shell:has(> .msg) { height: calc(100dvh - var(--proxy-h, 0px)); min-height: 0; overflow: hidden; }
 .shell:has(> .msg) > .msg { flex: 1 1 auto; height: auto; min-height: 0; }
 @media (max-width: 640px) { .shell:has(> .msg) { padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
 
@@ -9299,7 +9299,12 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; transform-origin: bottom; animation: ctx-rise var(--t-show) var(--e-out); }
 .ctx-sheet .ctx-item { min-height: 48px; padding: 0 12px; gap: 12px; border-radius: 12px; }
 .ctx-sheet .ctx-hint:not(.is-why) { display: none; }
-.ctx-sheet .ctx-cancel { margin-top: 8px; justify-content: center; border-top: 1px solid var(--hair); border-radius: 0 0 12px 12px; font-weight: 700; }
+.ctx-sheet .ctx-item:has(> .is-why) { flex-wrap: wrap; align-content: center; gap: 0 12px; padding-block: 4px; }
+.ctx-sheet .ctx-hint.is-why { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-left: 36px; font-size: 13px; }
+/* Cancel stays at the foot of a long menu. The rows go under it, and fade before they do. */
+.ctx-menu.ctx-sheet { padding-bottom: 0; scroll-padding-bottom: 72px; }
+.ctx-sheet .ctx-cancel { position: sticky; bottom: 0; z-index: 1; isolation: isolate; min-height: 56px; margin: 8px -8px 0; justify-content: center; border-radius: 0; font-weight: 700; }
+.ctx-sheet .ctx-cancel::before { content: ''; position: absolute; inset: -14px 0 0; z-index: -1; background: linear-gradient(var(--hair), var(--hair)) 0 14px / 100% 1px no-repeat, linear-gradient(transparent, var(--paper) 14px); pointer-events: none; }
 /* Keep the bottom action inside the safe area throughout the entrance. */
 @keyframes ctx-rise { from { transform: scaleY(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ctx-menu.ctx-sheet, .ctx-scrim { animation: none; } }

@@ -107,7 +107,7 @@ try {
   await dialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
   await dialog.screenshot({ path: 'outputs/pr282/import-review.png' });
   await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
-  await dialog.getByRole('button', { name: 'Add reviewed task' }).click();
+  await dialog.getByRole('button', { name: 'Add to the lesson' }).click();
   await dialog.waitFor({ state: 'detached', timeout: 30000 });
   const request = await page.evaluate(() => JSON.parse(localStorage.getItem('mockMaterialRequest')));
   assert.equal(request.scope, 'task');
@@ -138,7 +138,7 @@ try {
   await noKeyDialog.getByRole('button', { name: 'Make the task' }).click();
   await noKeyDialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
   await noKeyDialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
-  await noKeyDialog.getByRole('button', { name: 'Add reviewed task' }).click();
+  await noKeyDialog.getByRole('button', { name: 'Add to the lesson' }).click();
   await noKeyDialog.waitFor({ state: 'detached', timeout: 30000 });
   const noKeyRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('mockMaterialRequest')));
   assert.equal(noKeyRequest.source.name, 'Listening.txt');
