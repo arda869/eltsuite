@@ -44,8 +44,13 @@ const PAGES: [RegExp, () => Promise<unknown>][] = [
   [/^\/people\/?$/, () => import('../pages/people/PeoplePage')],
   [/^\/resource-hub\/?$/, () => import('../resourceHub/ResourceHubPage')],
 ];
-export function fetchPageAt(pathname: string) {
-  const page = PAGES.find(([at]) => at.test(pathname));
+// A learner's two: their class and a lesson in it.
+const LEARNER_PAGES: typeof PAGES = [
+  [/^\/$/, () => import('../pages/LearnerHome')],
+  [/^\/learn\/[^/]+\/?$/, () => import('../pages/LearnerLesson')],
+];
+export function fetchPageAt(pathname: string, teacher = true) {
+  const page = (teacher ? PAGES : LEARNER_PAGES).find(([at]) => at.test(pathname));
   if (page) quietly(page[1]);
 }
 /** Where a teacher most likely goes next, once this page has been still for a moment. Not on a connection that saves data. */

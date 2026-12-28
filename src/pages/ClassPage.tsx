@@ -13,7 +13,7 @@ import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
 import { canEdit, emailKey, roleIn } from '../lib/coteach';
@@ -52,6 +52,9 @@ const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) =>
 
 type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion';
 
+// How many rows each list had when it last came whole, by who was looking. The database keeps a copy of them on the device,
+// but can't say whether that copy is the whole list: when it has as many, it is, and a class opened again shows at once.
+const wholeAt = new Map<string, number>();
 function useCollection<T>(path: string[], ready: boolean) {
   const key = path.join('/');
   const [state, setState] = useState<{ key: string; rows: T[]; loaded: boolean; error: boolean }>({ key, rows: [], loaded: false, error: false });
@@ -60,7 +63,11 @@ function useCollection<T>(path: string[], ready: boolean) {
     return onSnapshot(
       collection(db, key),
       { includeMetadataChanges: true },
-      (s) => setState({ key, rows: s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), loaded: !s.metadata.fromCache || !navigator.onLine, error: false }),
+      (s) => {
+        const mine = `${auth.currentUser?.uid ?? ''} ${key}`;
+        if (!s.metadata.fromCache) wholeAt.set(mine, s.size);
+        setState({ key, rows: s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), loaded: !s.metadata.fromCache || !navigator.onLine || wholeAt.get(mine) === s.size, error: false });
+      },
       (e) => { console.error(key, e); setState((current) => ({ key, rows: current.key === key ? current.rows : [], loaded: false, error: true })); },
     );
   }, [key, ready]);

@@ -9,7 +9,8 @@ const stub = { name: 'stub', setup(b) {
     const s = globalThis.__db, at = (p) => ({ p }), no = () => Object.assign(Error('PERMISSION_DENIED: Permission denied'), { code: 'PERMISSION_DENIED' });
     export const rtdb = {}, app = {}, ref = (_, p) => at(p), serverTimestamp = () => 1;
     const snap = (v) => ({ val: () => v ?? null });
-    export const get = async (r) => { if (s.closed) throw no(); if (s.slow) { const was = new Map(s.data); await new Promise((f) => setTimeout(f, s.slow)); return snap(r.p.endsWith('/u') ? Object.fromEntries([...was].filter(([k]) => k.startsWith(r.p + '/')).map(([k, v]) => [k.slice(r.p.length + 1), v])) : null); } const kids = [...s.data].filter(([k]) => k.startsWith(r.p + '/')); return snap(kids.length ? Object.fromEntries(kids.map(([k, v]) => [k.slice(r.p.length + 1), v])) : s.data.get(r.p)); };
+    const read = (from, p) => { const kids = [...from].filter(([k]) => k.startsWith(p + '/')); return snap(kids.length ? Object.fromEntries(kids.map(([k, v]) => [k.slice(p.length + 1), v])) : from.get(p)); };
+    export const get = async (r) => { if (s.closed) throw no(); if (s.slow) { const was = new Map(s.data); await new Promise((f) => setTimeout(f, s.slow)); return read(was, r.p); } return read(s.data, r.p); };
     export const push = (r) => { const key = 'k' + ++s.n; return { p: r.p + '/' + key, key }; };
     export const set = async (r, v) => { if (!r.p.includes('/u/')) return; s.tries++; if (s.atOnce) s.data.set(r.p, v); if (s.wait) await s.wait; if (s.denied || s.closed) { s.data.delete(r.p); throw no(); } s.data.set(r.p, v); };
     export const update = async () => {}, remove = async () => {}, runTransaction = async () => ({ committed: true }), getFunctions = () => ({});
@@ -94,3 +95,15 @@ test('left from when they could edit, sent when they can only suggest: put right
   assert.equal([...s.data.keys()].filter((k) => k.includes('/u/')).length, 1, 'never written as plain text'); b.p.destroy();
 });
 test.after(() => setTimeout(() => process.exit(process.exitCode ?? 0), 100).unref());
+test('the text comes in one trip, and changes folded together while it comes are in it', async () => {
+  const words = (w) => { const d = new Y.Doc(); para(d, w); return K.b64(Y.encodeStateAsUpdate(d)); }, at = 'collab/d/';
+  for (const had of ['Old words', '']) {
+    fresh(); if (had) { s.data.set(at + 'snap/s', words(had)); s.data.set(at + 'snap/at', 1); }
+    s.slow = 100; const doc = new Y.Doc(), p = new K.RtdbProvider('d', doc, 'ana', false); let came = 0; const began = Date.now(); p.whenSynced(() => { came = Date.now() - began; });
+    await wait(30); s.data.set(at + 'snap/s', words('New words')); s.data.set(at + 'snap/at', 2); // someone folds the document
+    await wait(450); s.slow = 0;
+    assert.deepEqual(line(doc).sort(), ['New words', ...(had ? [had] : [])]);
+    if (had) assert.ok(came < 190, `one trip of 100 ms, not two (${came})`);
+    p.destroy();
+  }
+});

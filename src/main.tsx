@@ -12,6 +12,8 @@ import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
 import { fetchPageAt } from './lib/fetchAhead';
+import { readAhead } from './lib/dataAhead';
+import { watchLinks } from './lib/pageAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
@@ -380,10 +382,13 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
-// The page that was opened, or signed in to, gets its code while the teacher's profile is read.
+// The page that was opened, or signed in to, gets its code, and what it reads first, while the profile is read. A
+// learner's class is in their profile, so theirs is asked for as soon as that is here.
 function PageAhead() {
-  const { user, ready } = useAuth(), { pathname } = useLocation(), teacher = !!user && !isLearnerEmail(user.email);
-  useEffect(() => { if (teacher && !ready) fetchPageAt(pathname); }, [teacher, ready, pathname]);
+  const { user, profile, ready } = useAuth(), { pathname, search } = useLocation(), uid = user?.uid ?? '', teacher = !isLearnerEmail(user?.email), classId = profile?.role === 'learner' ? profile.classId : undefined;
+  useEffect(() => { if (uid && !ready) fetchPageAt(pathname, teacher); }, [uid, teacher, ready, pathname]);
+  useEffect(() => { if (uid) readAhead(pathname, search, { uid, teacher, classId }); }, [uid, teacher, classId, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (uid && profile ? watchLinks({ uid, teacher, classId }) : undefined), [uid, teacher, classId, !!profile]);
   return null;
 }
 

@@ -188,7 +188,15 @@ export const getCountFromServer = async (q: Q | CollRef) => { const count = (awa
 export const getDocFromServer = getDoc;
 // Nothing of a list is on this device yet, as on a teacher's first day.
 export const getDocsFromCache = async (_q: Q | CollRef) => ({ docs: [] as ReturnType<typeof snapDoc>[], empty: true, size: 0 });
-export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
+// 'mockfs-device' in the tab: this device has been here before and has a copy of everything, as the real database keeps one.
+// A listener then tells what it has at once, and again after its trip only when that differs (or when metadata is asked for).
+const onDevice = () => !!sessionStorage.getItem('mockfs-device');
+export const getDocFromCache = async (r: DocRef) => {
+  if (r.path.startsWith('users/') && !onDevice()) throw Object.assign(new Error('Failed to get document from cache.'), { code: 'unavailable' });
+  return snapDoc(r.path, all()[r.path]);
+};
+// As the real one: a second listener to the same thing shares the first one's trip, and what has come already it hears at once.
+const shared = new Map<string, { n: number; trip: Promise<void> }>();
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];
@@ -198,15 +206,26 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   let last = '';
   let ready = false;
   let active = true;
+  const wantsAll = args.some((a) => !!a && typeof a === 'object' && !!(a as { includeMetadataChanges?: boolean }).includeMetadataChanges);
+  if (onDevice()) setTimeout(() => {
+    if (!active || ready) return;
+    const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
+    if (target.type === 'document' ? !(s as ReturnType<typeof snapDoc>).exists() : (s as ReturnType<typeof runQuery>).empty) return;
+    if (!wantsAll) last = keyOf(s);
+    next({ ...s, metadata: { ...s.metadata, fromCache: true } });
+  }, 0);
+  const keyOf = (s: unknown) => target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
   const fire = () => {
     if (!ready || !active) return;
     const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
-    const key = target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
+    const key = keyOf(s);
     if (key === last) return;
     last = key;
     next(s);
   };
-  setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path, !(target.type === 'document' && near.has(target.path)))
+  const same = target.type + target.path + JSON.stringify('cons' in target ? freeze(target.cons) : ''), line = lag() ? shared.get(same) ?? { n: 0, trip: trip('listen', target.path) } : null;
+  if (line) { line.n++; shared.set(same, line); if (target.type === 'document' && near.has(target.path)) line.trip = Promise.resolve(); }
+  setTimeout(() => { if (!active) return; void (line?.trip ?? Promise.resolve()).then(() => beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path, false))
     .then(() => {
       // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
       if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
@@ -214,7 +233,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
   const unsubscribe = subscribe(fire, KEY);
-  return () => { active = false; unsubscribe(); };
+  return () => { if (active && line && !--line.n) shared.delete(same); active = false; unsubscribe(); };
 }
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {

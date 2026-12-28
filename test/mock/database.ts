@@ -48,8 +48,11 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
     last = j;
     cb({ val: () => (v === null ? null : JSON.parse(j)), exists: () => v !== null });
   };
-  setTimeout(fire, 0);
-  return subscribe(fire, 'mockrtdb');
+  // What it hears of first has made a trip; it hears of changes after that as they come.
+  if (!lag()) { setTimeout(fire, 0); return subscribe(fire, 'mockrtdb'); }
+  let off = false, stop = () => {};
+  void trip(r.path).then(() => { if (!off) { fire(); stop = subscribe(fire, 'mockrtdb'); } });
+  return () => { off = true; stop(); };
 }
 export async function set(r: Ref, v: unknown) {
   await slowly(await beforeWrite(r.path), [r.path], (t) => setAt(t, r.path, v));
@@ -63,7 +66,15 @@ export async function remove(r: Ref) {
 }
 export const onDisconnect = () => ({ set: async () => {}, remove: async () => {}, update: async () => {}, cancel: async () => {} });
 export const serverTimestamp = () => serverTime();
+// 'mockrtdb-lag' in the tab: how long a trip to this database takes, in ms, as 'mockfs-lag' for the other one.
+const lag = () => Number(sessionStorage.getItem('mockrtdb-lag') || 0);
+async function trip(path: string) {
+  if (!lag()) return;
+  ((globalThis as { __trips?: { op: string; path: string; at: number }[] }).__trips ??= []).push({ op: 'rtdb', path, at: Math.round(performance.now()) });
+  await new Promise((r) => setTimeout(r, lag()));
+}
 export async function get(r: Ref) {
+  await trip(r.path);
   const v = getAt(tree(), r.path) ?? null;
   return { val: () => (v === null ? null : JSON.parse(JSON.stringify(v))), exists: () => v !== null };
 }
