@@ -232,3 +232,26 @@
 .pq-write .pq-gslot { cursor: default; }
 .pq-write .pq-gslot.ProseMirror-selectednode { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pq-write .pq-option { cursor: default; }
+
+/* The question window of Messages (messages/ask): each option is a box, as learners get it, always open to type in. */
+.choice-node.is-roomy { display: block; margin: 8px 0 0; }
+.choice-node.is-roomy .choice-chip.is-editing { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; background: none; box-shadow: none; }
+.choice-node.is-roomy .choice-chip.is-editing .c-opt-edit { box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 4px 4px 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); }
+.choice-node.is-roomy .c-opt-edit:focus-within { border-color: var(--accent); }
+.choice-node.is-roomy .choice-chip.is-editing .c-opt-edit.right { border-color: #7f9c84; background: color-mix(in srgb, #7f9c84 14%, var(--paper)); }
+.choice-node.is-roomy .choice-chip.is-editing .c-opt-in-wrap { flex: 1 1 auto; min-width: 0; }
+.choice-node.is-roomy .choice-chip.is-editing .cf.c-opt-in, .choice-node.is-roomy .choice-chip.is-editing .cf.c-opt-in:focus-within { width: 100%; box-shadow: none; font: 17px/1.4 var(--serif); }
+.choice-node.is-roomy .c-opt-edit.right .c-opt-in { color: var(--ink); }
+.choice-node.is-roomy .c-says { flex: none; font: 600 12.5px var(--sans); color: var(--right); }
+.choice-node.is-roomy .c-grip { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: grab; touch-action: none; }
+.choice-node.is-roomy .c-grip:hover { background: var(--surface); color: var(--ink); }
+.choice-node.is-roomy .c-grip:focus-visible { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: -2px; }
+/* The same quiet button as “Add a gap” in that window. */
+.choice-node.is-roomy .c-add { box-sizing: border-box; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent-text, var(--ink)); font: 600 13.5px var(--sans); cursor: pointer; }
+.choice-node.is-roomy .c-add:hover { background: var(--surface); }
+.choice-node.is-roomy .c-add:focus-visible { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: 1px; }
+@media (max-width: 640px) {
+  .choice-node.is-roomy .c-add { height: 44px; }
+  .choice-node.is-roomy .choice-chip.is-editing .c-opt-edit { min-height: 52px; }
+  .choice-node.is-roomy .c-grip { width: 44px; height: 44px; }
+}

@@ -1,0 +1,75 @@
+/* “Ask a question” (AskQuestion.tsx): the question on the left, its settings on the right, one size throughout. */
+.wn.aq-win { --wn-w: 940px; --wn-h: 640px; }
+.aq-see { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; padding: 0 12px; border-radius: 10px; font: 600 13.5px var(--sans); }
+.aq-see.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--ink)); }
+.wn-body.aq-body { flex-direction: row; gap: 0; padding: 0; overflow: hidden; scrollbar-gutter: auto; }
+.aq-left { flex: 1 1 auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.aq-write { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; gap: 16px; padding: 16px 14px 24px 24px; }
+.aq-write[hidden], .aq-pane[hidden] { display: none; }
+
+.aq-qs, .aq-kinds { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.aq-q { display: inline-flex; align-items: center; height: 30px; border-radius: 8px; color: var(--muted); }
+.aq-q button { height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: 600 13px var(--sans); cursor: pointer; }
+.aq-q button:hover { background: var(--surface); }
+.aq-q.on { background: var(--surface); color: var(--ink); }
+.aq-q .aq-q-x { display: grid; place-items: center; width: 30px; padding: 0; color: var(--muted); }
+.aq-kind { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 600 13.5px var(--sans); white-space: nowrap; cursor: pointer; }
+.aq-kind:hover { background: var(--surface); }
+.aq-kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--accent-text, var(--ink)); }
+:is(.aq-kind, .aq-q button, .aq-add):focus-visible { outline: 2px solid var(--accent-text, var(--accent)); outline-offset: 1px; }
+
+/* Writing: the lesson's editor, with the question in large type. */
+.aq-doc { --aq-w: 612px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 0; }
+.aq-doc .toolbar.tb-compact { margin: 0 0 8px; padding: 0 32px 8px 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; }
+/* The options are a block of their own: no empty line is left above them for the cursor. */
+.aq-doc p > .react-renderer:has(> .choice-node.is-roomy) { display: block; }
+.aq-doc p > .ProseMirror-separator { position: absolute; }
+/* A field's tools stand in the place of the window's own, and stay inside the window. */
+.aq-doc .task-editor .instr-wrap[data-over-toolbar] .instr-bar { left: calc(var(--instr-bar-left, 4px) - 8px); max-width: var(--aq-w); overflow-x: auto; scrollbar-width: none; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.aq-doc .ProseMirror { min-height: 0; padding: 0; outline: none; font: 19px/1.45 var(--serif); }
+.aq-add { box-sizing: border-box; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent-text, var(--ink)); font: 600 13.5px var(--sans); cursor: pointer; }
+.aq-add:hover { background: var(--surface); }
+
+/* The settings: what learners see afterwards, then the lesson editor's own for the question. */
+.aq-pane { flex: none; box-sizing: border-box; width: 264px; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--hair); }
+.aq-pane > .el-sec { padding: 16px; border-bottom: 1px solid var(--hair); }
+.aq-el { flex: none; display: flex; flex-direction: column; }
+.aq-el .el-win-body { overflow: visible; }
+.aq-none { margin: 0; padding: 16px; }
+.aq-none:empty { display: none; }
+
+.aq-says { color: var(--ink); font-weight: 600; }
+.aq-send .wn-note { display: flex; align-items: center; gap: 12px; }
+.aq-another { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+
+/* As a learner. */
+.aq-learner { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px 16px; }
+.aq-left.is-seeing { background: var(--page, #f7f6f3); }
+.aq-learner > .hint { margin: 0; text-align: center; }
+.aq-bub { box-sizing: border-box; width: min(460px, 100%); display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 2px 10px rgba(51, 48, 44, .06); }
+.aq-from { font: 700 12.5px var(--sans); color: var(--muted); }
+.aq-bub .doc { padding: 0; min-height: 0; font-size: 16px; }
+
+@media (max-width: 640px) {
+  .aq-doc { --aq-w: calc(100vw - 48px); }
+  .aq-write { padding: 12px 16px 24px; }
+  .aq-left { scrollbar-gutter: auto; }
+  .aq-kinds { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .aq-kind { flex: none; height: 44px; }
+  .aq-q, .aq-q button, .aq-add, .aq-another.aq-another { height: 44px; min-height: 44px; }
+  .aq-q .aq-q-x { width: 44px; }
+  .aq-see { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .aq-another { align-self: flex-start; border-radius: 10px; }
+  .aq-pane { width: 100%; border-left: 0; }
+  .aq-send.wn-foot .wn-note { flex: 1 1 100%; }
+  .aq-send.wn-foot .wn-note:empty { display: none; }
+  .aq-send .wn-acts { flex: 1 1 100%; flex-wrap: nowrap; }
+  .aq-send.wn-foot .btn { height: 48px; min-height: 48px; }
+  .aq-send .btn.primary { flex: 1 1 auto; justify-content: center; }
+  .aq-set { display: inline-flex; align-items: center; gap: 8px; }
+  /* With the keyboard up, the window is what is left above it: Send stays in reach. */
+  html[data-keyboard] .wn.aq-win { height: calc(var(--vv-h, 100dvh) - 8px); max-height: none; margin-bottom: var(--kb, 0px); }
+  /* What is pressed while writing is large enough for a finger. */
+  .aq-doc :is(.c-mark, [data-row-remove], [data-row-add]) { position: relative; }
+  .aq-doc :is(.c-mark, [data-row-remove], [data-row-add])::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+}

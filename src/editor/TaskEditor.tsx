@@ -670,6 +670,17 @@ export function formatTools(editor: Editor, o: FormatOpts): [string, React.React
   return o.idle ? list.map(([k, n]) => [k, n, true]) : list;
 }
 
+// The question window's bar: the five things a question needs, then the rest of the text tools behind the arrow.
+const ASK_FIRST = ['bold', 'italic', 'underline', 'picture', 'sound'], ASK_REST = ['strike', 'color', 'highlight', 'link', 'definition', 'sep', 'pron', 'symbols', 'icons'];
+function askTools(tools: [string, React.ReactNode, boolean][], editor: Editor, teacher: boolean): [string, React.ReactNode, boolean][] {
+  const own: [string, React.ReactNode, boolean][] = [
+    ['picture', BTN('Picture', false, () => void window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: editor })), <Glyph icon="picture" />), false],
+    ...(teacher ? [['sound', BTN('Sound', false, () => void askForMedia(editor), <Glyph icon="sound" />), false] as [string, React.ReactNode, boolean]] : []),
+  ];
+  const all = [...tools, ...own];
+  return [...ASK_FIRST, ...ASK_REST].flatMap((k) => all.filter(([x]) => x === k));
+}
+
 // The tools where the teacher keeps them: on the bar, or behind the › arrow. A tool that can't apply
 // here is disabled (a fieldset disables everything in it), never hidden.
 function ToolSlots({ tools, place, moreOpen, setMoreOpen }: { tools: [string, React.ReactNode, boolean][]; place: (k: string) => string; moreOpen: boolean; setMoreOpen: (f: (v: boolean) => boolean) => void }) {
@@ -814,7 +825,7 @@ function copied(sel: Selection): Slice {
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens for this text.
   const [ownAi, setOwnAi] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -1078,7 +1089,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   useEffect(() => { if (gallery) slash.leave(); }, [gallery]); // eslint-disable-line react-hooks/exhaustive-deps
   const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
-  const [moreOpen, setMoreOpen] = useMoreOpen();
+  const [moreOpen, setMoreOpen] = useMoreOpen(), [askMore, setAskMore] = useState(false);
   // A lesson task: its bar is the lesson's row of tools (src/editor/toolRow.ts).
   const rowHost = useToolRow();
   const inRow = row && !!rowHost;
@@ -1108,7 +1119,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     setLinkOpen(true);
     return true;
   });
-  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, games }), [classmates, classId, lessonId, taskContext, taskTitle, games]);
+  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, games, asking }), [classmates, classId, lessonId, taskContext, taskTitle, games, asking]);
 
   // The lesson's menus reach this task's text and its toolbar's own windows (Add, link, definition, the tools' panels).
   const apiRef = useRef<TaskEditorApi | null>(null);
@@ -1182,7 +1193,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   const ed = field?.editor ?? editor;
   const fieldDefinition = field ? field.definition : undefined;
   const fieldLink = field ? field.link : undefined;
-  const tools = formatTools(ed, {
+  const allTools = formatTools(ed, {
     field: !!field,
     textOnly,
     fieldTools: field?.tools,
@@ -1192,9 +1203,10 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     link: field ? fieldLink : () => setLinkOpen(true),
     add: { open: !!gallery, run: () => setGallery({}) },
   });
+  const tools = asking ? askTools(allTools, editor, teacherRef.current) : allTools;
   const toolbar = (
     <div ref={tbRef} className={'toolbar' + (compact ? ' tb-compact' + (toolsOpen ? ' open' : '') : '') + (field ? ' tb-field' : '')} role="toolbar" aria-label="Formatting" aria-orientation="horizontal" onKeyDown={(e) => toolbarKeys(e, ed)} onClickCapture={(e) => toolbarClick(e)} onFocus={(e) => toolbarFocus(e)}>
-      <ToolSlots tools={tools} place={toolPlace} moreOpen={moreOpen} setMoreOpen={setMoreOpen} />
+      <ToolSlots tools={tools} place={asking ? (k) => (toolPlace(k) === 'hide' ? 'hide' : ASK_FIRST.includes(k) ? 'show' : 'more') : toolPlace} moreOpen={asking ? askMore : moreOpen} setMoreOpen={asking ? setAskMore : setMoreOpen} />
       {compact && (toolsOver || toolsOpen) && (
         <button type="button" className={'tb-more-tools' + (toolsOpen ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen} aria-label={toolsOpen ? 'Fewer tools' : 'All the tools'} data-tip={toolsOpen ? 'Fewer tools' : 'All the tools'}>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -1242,7 +1254,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         <TableInsert editor={editor} host={host} />
         {handles && <BlockHandles editor={editor} host={host} space={classId} elements={hasElementBar} />}
         {/* A training note has no pane, but its elements have the same bar and settings. Messages and plain fields hold only text and questions. */}
-        {(handles || (!textOnly && !classId.startsWith('chat:'))) && <ElementBar editor={editor} host={host} space={classId} />}
+        {(handles || asking || (!textOnly && !classId.startsWith('chat:'))) && <ElementBar editor={editor} host={host} space={classId} hold={asking} />}
         {handles && <TableHandles editor={editor} host={host} />}
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
         <MentionMenu menu={mention} />

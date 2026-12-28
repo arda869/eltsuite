@@ -63,6 +63,29 @@ export function shiftRichList(rich: unknown, prefix: string, at: number, delta: 
   return Object.keys(out).length ? out : null;
 }
 
+/** After a part of a list moves, the marks of every part go where it went. */
+export function moveRichList(rich: unknown, prefix: string, from: number, to: number): Record<string, JSONContent> | null {
+  const out: Record<string, JSONContent> = {};
+  for (const [k, v] of Object.entries((rich as Record<string, JSONContent> | null | undefined) ?? {})) {
+    const m = k.startsWith(prefix + '.') ? /^(\d+)$/.exec(k.slice(prefix.length + 1)) : null;
+    out[m ? `${prefix}.${placeAfter(Number(m[1]), from, to)}` : k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** Where the part at `i` is once the one at `from` has moved to `to`. */
+export const placeAfter = (i: number, from: number, to: number) => (i === from ? to : i > from && i <= to ? i - 1 : i < from && i >= to ? i + 1 : i);
+/** A multiple choice with one option moved: its right answers, feedback and marks go with it. */
+export function movedOption(attrs: Record<string, unknown>, from: number, to: number) {
+  const move = <T>(list: T[]) => { const next = [...list]; next.splice(to, 0, ...next.splice(from, 1)); return next; };
+  const options = (attrs.options ?? []) as string[], feedback = [...((attrs.optFeedback ?? []) as string[])], right = attrs.correct;
+  while (feedback.length && feedback.length < options.length) feedback.push('');
+  return {
+    options: move(options), optFeedback: move(feedback),
+    correct: Array.isArray(right) ? right.map((i: number) => placeAfter(i, from, to)).sort((a, b) => a - b) : typeof right === 'number' && right >= 0 ? placeAfter(right, from, to) : right,
+    richWords: moveRichList(moveRichList(attrs.richWords, 'options', from, to), 'feedback', from, to),
+  };
+}
+
 /** A list part's words with their marks (see wordKey), or null. */
 export const richWordOf = (attrs: Attrs, list: string, words: string) => richWordsOf(attrs, wordKey(list, words));
 /** The element's richWords after one list part changed from `was` to `now` (its marks in `doc`). The old
