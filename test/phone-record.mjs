@@ -66,6 +66,8 @@ async function record(s, BASE, axe) {
     await row.scrollIntoViewIfNeeded(); const b = await row.boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); await d.locator('.row-swipe').getByRole('button', { name: 'Delete' }).tap(); if (w === 390) { await d.getByText('A lesson uses the recording:').waitFor(); await button(d, 'Delete recording').tap(); } await row.waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row.waitFor();
     // See all: the whole list, and the other ways to make a sound or a video.
     await button(d, 'See all').tap(); await d.locator('.af-row', { hasText: 'At the café' }).waitFor(); await button(d, 'Make').tap(); await d.getByRole('button', { name: /^Make a listening/ }).waitFor(); await wide(d, at); await d.waitForTimeout(400); await axe(d, `Ways to make a recording ${at}`); await pic(d, `ways-${w}`); await button(d, 'Close').tap(); await back(d); await button(d, 'Record').waitFor();
+    // From My Files, a tap plays it too, and the arrow goes back there.
+    if (w === 390) { await d.goto(`${BASE}/my-files`); await d.getByText('At the café: ordering lunch').first().tap(); await name.waitFor(); await button(d, 'Pause').waitFor(); await d.getByRole('link', { name: 'Back to My Files' }).tap(); await d.waitForURL(/\/my-files/); }
     await d.context().close();
   }
 }
