@@ -76,7 +76,7 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
   const count = (k: ActivityResult['status']) => people.filter(p => p.result.status === k).length;
   const finished = count('finished'), waiting = teams ? 0 : count('notStarted'), playing = people.length - finished - waiting;
   const parts = [playing || (!finished && !waiting) ? `${playing} playing` : '', finished ? `${finished} finished` : '', waiting && (playing || finished) ? `${waiting} not started` : waiting ? `${waiting} not started yet` : ''].filter(Boolean);
-  const overall = people.length ? people.reduce((sum, p) => sum + share(p), 0) / people.length : 0;
+  const overall = teams && finished === people.length ? 1 : people.length ? people.reduce((sum, p) => sum + share(p), 0) / people.length : 0;
   const value = (id: string, r: ActivityResult) => (race[id] ? race[id].value : c.kind === 'board' ? String(r.done + 1) : r.total > 1 ? `${r.done}/${r.total}` : r.status === 'finished' ? 'Done' : '');
   const press = (id: string) => { onSelect(id); setOpen(open === id ? '' : id); };
   return <section className="lr ca-live-progress" aria-label={teams ? 'Team progress' : 'Learner progress'}>

@@ -104,3 +104,5 @@ html:root .lr input.lr-team-name:focus-visible { border-color: var(--accent); ou
 @media (max-width: 759px) { html:root .lr input.lr-team-name, .lr-teams .icon-btn, .lr-team-add { height: 44px; min-height: 44px; } html:root .lr input.lr-team-name { font-size: 16px; } .lr-teams .icon-btn { width: 44px; } .lr-switch { min-height: 44px; } }
 .dm-pass { margin: 8px 0; }
 .ca-tg-guesser { white-space: nowrap; }
+/* The strip on a phone: “Roll for Team B” on one line, whatever the team is called. */
+.as-strip .mact-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

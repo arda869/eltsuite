@@ -173,6 +173,9 @@ const TEAMS_WAIT = { pending: true, teams: true, message: 'Your teacher will sta
 const moved = (meta, rooms) => rooms.some(r => r.exists && r.get('state.seq') !== meta.get('startSeqs')?.[r.id]);
 const teamsWrong = () => new HttpsError('invalid-argument', 'Use two to six teams.');
 
+// The teams, for the next team game of this live lesson: with their names and their order (lib/live.ts, `teams`).
+const keepTeams = (tx, a, data, teams) => tx.set(a.root.collection('live').doc('state'), { teams: { itemId: data.itemId, list: teams.map(t => ({ id: t.id, name: t.name })) } }, { merge: true });
+
 // Turns teams on (`teams`: the list) or off (null), and changes them: any way before the start; while playing, a new name
 // or one more team. A game somebody has played is only given up when the teacher has said so (`replace`).
 async function changeTeams(db, a, data, now) {
@@ -200,9 +203,11 @@ async function changeTeams(db, a, data, now) {
         }
         room.state.seq++;
         writeRoom(tx, rooms[0].ref, a.run, rooms[0].id, room, a.context, meta.get('watchers'));
+        keepTeams(tx, a, data, teams);
         tx.update(a.run, { teams, ...(untouched ? { [`startSeqs.${rooms[0].id}`]: room.state.seq } : {}), updatedAt: FieldValue.serverTimestamp() });
         return { teams: true };
       }
+      keepTeams(tx, a, data, teams);
       tx.update(a.run, { teams, updatedAt: FieldValue.serverTimestamp() });
       return { teams: true };
     }
@@ -211,6 +216,7 @@ async function changeTeams(db, a, data, now) {
     for (const r of rooms) { tx.delete(r.ref); tx.delete(sealedRef(a.run, r.id)); }
     for (const uid of learners) if (teams) tx.set(a.run.collection('views').doc(uid), TEAMS_WAIT); else tx.delete(a.run.collection('views').doc(uid));
     if (!teams) { tx.delete(a.run); return { teams: false, off: true }; }
+    keepTeams(tx, a, data, teams);
     tx.set(a.run, { itemId: data.itemId, taskId: data.taskId, activityId: data.activityId, teams, watchers: learners, roomIds: [], startSeqs: {}, updatedAt: FieldValue.serverTimestamp() });
     return { teams: true };
   });
@@ -231,6 +237,7 @@ async function startTeams(db, a, data, now, replace) {
     if ((meta.get('roomIds') ?? []).length && !replace) throw new HttpsError('already-exists', 'This activity has already started. Open its current run.');
     const state = transition(config, initialActivity(config, teams.map(teamPlayer)), { type: 'start' }, { id: a.uid, teacher: true }, now);
     writeRoom(tx, a.run.collection('rooms').doc('class'), a.run, 'class', { name: 'Teams', config, state }, a.context, meta.get('watchers'));
+    keepTeams(tx, a, data, teams);
     tx.update(a.run, { teams, roomIds: ['class'], startSeqs: { class: state.seq }, updatedAt: FieldValue.serverTimestamp() });
   });
 }
@@ -491,7 +498,10 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
     if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity has reached its shared response limit. Keep extra details short, or use smaller groups.');
     writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context, meta.get('watchers'));
-    tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
+    // A new turn order is the order of the teams from now on, here and in the next team game.
+    const order = meta.get('teams') && command.type === 'turnOrder' ? room.state.people.map(p => ({ id: p.id, name: p.name })) : null;
+    if (order) keepTeams(tx, a, data, order);
+    tx.update(a.run, { ...(order ? { teams: order } : {}), updatedAt: FieldValue.serverTimestamp() });
     return { seq: room.state.seq };
   });
 }

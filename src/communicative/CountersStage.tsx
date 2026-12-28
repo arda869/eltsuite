@@ -73,7 +73,7 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
         : <><p className="ct-q">Did {nameOf(move.by)} use the language well?</p><div className="ct-acts" data-keys=""><button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: true })}>Accept</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: false })}>Not yet</button></div></>}
     </div>}
     {s.phase === 'running' && !move && turn && <div className="ct-ask">
-      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Tap one of the marked spaces.' : 'This counter can’t move. Choose another counter, or pass.') : 'Choose one of your counters.') : `Wait while ${turn.name} chooses a space.`}</p>
+      <p><b>{myTurn ? (teacher ? `${turn.name}’s turn.` : 'Your turn.') : `${turn.name}’s turn.`}</b> {myTurn ? (chosen ? (targets.length ? 'Tap one of the marked spaces.' : countersOf(c, turn.id).length > 1 ? 'This counter can’t move. Choose another counter, or pass.' : 'This counter can’t move now, so pass this turn.') : 'Choose one of your counters.') : `Wait while ${turn.name} chooses a space.`}</p>
       {myTurn && <div className="ct-acts" data-keys=""><button type="button" className="btn" onClick={() => send({ type: 'counterPass' })}>{teacher ? `Pass ${turn.name}’s turn` : 'Pass my turn'}</button></div>}
     </div>}
     {lastText && <p className="ct-status" role="status">{lastText}</p>}

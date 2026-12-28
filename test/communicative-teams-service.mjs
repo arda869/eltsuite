@@ -43,6 +43,9 @@ try {
   await run(db, teacher, { ...board, op: 'teams', teams: [...AB, C] }); r = await room(board);
   assert.deepEqual(r.state.people.map(p => p.name), ['Team A', 'Team B', 'Team C']); assert.ok(r.state.positions['team-a'] > 0); assert.equal(r.state.positions['team-c'], 0);
   await refused(run(db, teacher, { ...board, op: 'teams', teams: AB }), 'failed-precondition');
+  // The next team game in this lesson starts with these teams, in the order they play in now.
+  await command(board, teacher, { type: 'turnOrder', ids: ['team-b', 'team-c', 'team-a'] }); assert.deepEqual((await meta(board)).teams.map(t => t.id), ['team-b', 'team-c', 'team-a']);
+  assert.deepEqual((await root.collection('live').doc('state').get()).data(), { teams: { itemId: 'lesson', list: [AB[1], C, AB[0]] } });
   // Off: asked first, as the game has been played. Then the learner plays as usual.
   assert.deepEqual(await run(db, teacher, { ...board, op: 'teams', teams: null }), { played: true }); assert.ok(await room(board));
   const off = await run(db, teacher, { ...board, op: 'teams', teams: null, replace: true }); assert.equal(off.started, true);

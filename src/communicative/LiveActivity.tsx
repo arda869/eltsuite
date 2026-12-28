@@ -23,6 +23,7 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ask } from '../lib/ask';
 import { AddTeam, StartPane, TeamName, TeamsList, TeamsSwitch } from './TeamsPane';
 import { cleanTeams, firstTeams, takeTurns, TEAM_KINDS, type PlayTeam } from './playTeams';
+import { useSayTeams } from './teamsOn';
 import { VisitedRoom } from '../lib/teachCopies';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
@@ -93,7 +94,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   useEffect(() => {
     if (!teacher || !classId) return;
     const one = onSnapshot(collection(db, 'classes', classId, 'learners'), snapshot => { setRoster(snapshot.docs.map(d => ({id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName ?? 'Learner')}))); setRosterIn(true); });
-    const two = onSnapshot(doc(db, 'classes', classId, 'live', 'state'), snapshot => { setActiveGroup(snapshot.data()?.groupSetId ?? null); const spot = snapshot.data()?.spotlight; setShown(spot && spot.taskId === taskId && spot.qid === activityId ? { roomId: spot.roomId, who: spot.who ?? null } : null); });
+    const two = onSnapshot(doc(db, 'classes', classId, 'live', 'state'), snapshot => { setActiveGroup(snapshot.data()?.groupSetId ?? null); setLastTeams(snapshot.data()?.teams ?? null); const spot = snapshot.data()?.spotlight; setShown(spot && spot.taskId === taskId && spot.qid === activityId ? { roomId: spot.roomId, who: spot.who ?? null } : null); });
     return () => { one(); two(); };
   }, [teacher, classId, taskId, activityId]);
   useEffect(() => {
@@ -132,9 +133,12 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const wait = window.setTimeout(() => void call({ classId, itemId, taskId, activityId, op: 'regroup' }).then(r => setRegroup((r.data as { played?: boolean }).played === true), () => {}), first ? 0 : 400);
     return () => window.clearTimeout(wait);
   }, [basis, classId, itemId, taskId, activityId]);
+  // The teams of the last team game in this live lesson: the next one starts with them.
+  const [lastTeams, setLastTeams] = useState<{ itemId: string; list: PlayTeam[] } | null>(null);
   const saidTeams = JSON.stringify(meta?.teams ?? null);
   useEffect(() => { setAsTeams(v => (v && (v.on ? JSON.stringify(v.teams) === saidTeams : saidTeams === 'null') ? null : v)); }, [saidTeams, asTeams]);
   const teams = asTeams ? (asTeams.on ? asTeams.teams : undefined) : meta?.teams;
+  useSayTeams(taskId, !!teams, !!teacher && !!classId);
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
   const room = rooms.find(r => r.id === selected) ?? rooms[0];
   const opening = useOpening(teacher ? ((loaded & 3) === 3 ? !meta || !room : null) : (loaded & 4 ? !view?.state || !view.config : null));
@@ -188,7 +192,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const stop = () => void setLive(classId, { spotlight: null });
     const privateKind = !!room && ['cue', 'spot', 'taboo', 'goFish', 'ships', 'secretPicture'].includes(config.kind) && room.state.phase !== 'revealed';
     const teamed = !!room?.config.settings.playTeams;
-    const canTeam = TEAM_KINDS.includes(config.kind), teamSwitch = canTeam && <TeamsSwitch on={!!teams} set={on => void saveTeams(on ? firstTeams() : null)} back={teamsBack} />;
+    const canTeam = TEAM_KINDS.includes(config.kind), teamSwitch = canTeam && <TeamsSwitch on={!!teams} set={on => void saveTeams(on ? (lastTeams?.itemId === itemId && cleanTeams(lastTeams.list)) || firstTeams() : null)} back={teamsBack} />;
     const restart = () => { setRegroup(false); void request({ op: 'prepare', replace: true }); };
     const everyone = rooms.flatMap(r => r.state.people);
     const extras: PaneExtras | undefined = room && {
@@ -219,7 +223,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       },
       after: <>
         {many && solo && <label className="lr-late">See<NSelect aria-label="Learner to see" value={room.id} onChange={e => setSelected(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>}
-        {teamed && teams && room.state.phase === 'running' && <AddTeam teams={teams} set={next => void saveTeams(next)} disabled={busy} />}
+        {teamed && teams && room.state.phase === 'running' && !room.state.board?.done && <AddTeam teams={teams} set={next => void saveTeams(next)} disabled={busy} />}
         {!teamed && late.length > 0 && <div className="lr-after" role="group" aria-label="Late learners"><h4>{solo ? 'Not started yet' : 'Without a group'}</h4>{late.map(p => solo
           ? <div className="lr-late" key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id })} aria-label={`Start for ${p.name}`}>Start</button></div>
           : many ? <label className="lr-late" key={p.id}><span>{p.name}</span><NSelect aria-label={`Group for ${p.name}`} defaultValue="" disabled={busy} onChange={e => { if (e.target.value) void request({ op: 'join', learnerUid: p.id, roomId: e.target.value }); }}><option value="">Choose a group</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>

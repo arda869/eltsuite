@@ -135,7 +135,7 @@ export function usePinned(ref: RefObject<HTMLElement | null>, on = true) {
 }
 
 /** The slim strip of a board game on a phone: whose turn it is, and the die. */
-function TurnStrip({ who, colour, self, action }: { who?: Player; colour?: number; self: boolean; action: ReactNode }) {
+function TurnStrip({ who, colour, self, said, action }: { who?: Player; colour?: number; self: boolean; /** The action says who it is for (“Roll for Team B”), so the strip doesn’t say it again. */ said?: boolean; action: ReactNode }) {
   const strip = useRef<HTMLDivElement>(null);
   usePinned(strip);
   // Rolling brings the whole board into view, so the learner sees where their counter lands.
@@ -147,14 +147,14 @@ function TurnStrip({ who, colour, self, action }: { who?: Player; colour?: numbe
     board.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   return <div className="as-strip" ref={strip} role="group" aria-label="Whose turn it is" onClickCapture={show}>
-    {who && <><PlayerPiece player={who} colour={colour} size={36} /><b className="as-strip-turn">{self ? 'Your turn' : `${callName(who)}’s turn`}</b></>}
+    {who && <><PlayerPiece player={who} colour={colour} size={36} />{!said && <b className="as-strip-turn">{self ? 'Your turn' : `${callName(who)}’s turn`}</b>}</>}
     {action}
   </div>;
 }
 
 /** The composed side of an activity: players, the card, the main action, on one calm surface. */
 export function ActivitySide({ players, card, action, label = 'Your game', turn, brief, begun, said }: { /** On that line: whose turn it is. */ said?: ReactNode; /** On a phone, one line of players with what to do folded under it. */ brief?: boolean; /** Play has begun. */ begun?: boolean; players?: ReactNode; card?: ReactNode; action?: ReactNode; label?: string;
-  /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; colour?: number; self: boolean } }) {
+  /** On a phone, the action leaves the side for a strip that stays in view, with the player whose turn it is. */ turn?: { who?: Player; colour?: number; self: boolean; said?: boolean } }) {
   const phone = usePhone();
   // On a phone what to do folds away once play has begun, so the cards come near the top. A tap shows it again.
   const [shut, setShut] = useState<boolean | null>(null), folded = shut ?? !!begun;

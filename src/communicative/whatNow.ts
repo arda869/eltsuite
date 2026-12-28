@@ -42,6 +42,7 @@ const STEP: Record<string, string> = {
 };
 
 export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, teacher = false): { kicker: string; text: string } {
+  if (s.phase === 'ended' && c.settings.playTeams) return { kicker: 'Finished', text: 'The game has ended. Well done, everyone.' };
   if (s.phase === 'ended') return { kicker: 'Finished', text: 'Well done. Wait for your teacher.' };
   if (s.phase === 'revealed') return { kicker: 'Together', text: c.kind === 'spot' ? 'Look at both pictures together. Did you find every difference?' : 'Look at the answers together.' };
   // Teams at the class board: the same words for the teacher's screen, which the class reads, and for a learner looking on.

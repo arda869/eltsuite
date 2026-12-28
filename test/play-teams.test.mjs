@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
-const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export { teamProgress } from './src/communicative/results.ts'; export { communicativeFixture } from './test/communicative-fixtures.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export { teamProgress } from './src/communicative/results.ts'; export { layLine } from './src/communicative/Dominoes.tsx'; export { communicativeFixture } from './test/communicative-fixtures.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', loader: { '.css': 'empty' }, banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(" + JSON.stringify(import.meta.url) + ');' } });
 const E = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const teacher = { id: 't', teacher: true }, rand = seed => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 const teams = E.addTeam(E.firstTeams());
@@ -52,6 +52,11 @@ test('Snap: the teacher calls for the team that was first, and only for a team',
 });
 test('a learner looking on gets no card and no word', () => {
   for (const kind of ['taboo', 'backToBoard']) { const [c, s] = start(kind); assert.deepEqual(E.configForLearner(c, s, 'mia').items.filter(i => i.title), [], kind); }
+});
+test('Dominoes: however long the line is, every tile is on the table', () => {
+  for (let width = 240; width <= 1000; width += 7) for (let count = 2; count <= 40; count++) for (const k of [1, 0.8]) {
+    const { slots, wide, L } = E.layLine(count, width, k); assert.ok(wide <= width && slots.every(x => x.x >= 0) && L > 60, `${count} tiles on ${width}: ${wide}, ${L}`);
+  }
 });
 test('Reports leaves teams out', async () => {
   const { readFile } = await import('node:fs/promises');

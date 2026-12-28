@@ -119,6 +119,7 @@ import { Chevron } from '../components/Chevron';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView, textToDoc } from '../editor/NotesEditor';
 import { EndLesson, LiveChip } from '../components/LiveBar';
+import { useInTeams } from '../communicative/teamsOn';
 import { NeedYou, PhoneTeach, type TeachSheet } from '../components/PhoneTeach';
 import { ClassTools, type ClassTool } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
@@ -914,6 +915,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
   const wayGroups = task ? groupsFor({ task, tasks, sets: groupSets, liveSet: live?.groupSetId })?.id : undefined;
+  const inTeams = useInTeams(task?.id); // the menu of who works together does nothing then
   const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
   useEffect(() => { setTaskHasWay(taskHasWay); return () => setTaskHasWay(false); }, [taskHasWay]);
   // Its drawing boards and shared documents are for the same people as the task, in every version, whichever
@@ -2575,7 +2577,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       <span className="pt-tall">{taskNo > 0 ? `Task ${taskNo} of ${taskCount}` : task.title || 'Untitled task'}</span><span className="pt-wide">{taskNo > 0 && `${taskNo} of ${taskCount} · `}{task.title || 'Untitled task'}</span><Chevron />
     </button>
   ) : undefined;
-  const wayPicker = way && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><ChoicePicker small label="Interaction" value={way} onChange={changeWay} options={wayChoices(draft.content)} /></span>;
+  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><ChoicePicker small label="Interaction" value={way} onChange={changeWay} options={wayChoices(draft.content)} /></span>;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
