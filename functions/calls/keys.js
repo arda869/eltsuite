@@ -2,6 +2,8 @@
 // preflight.mjs; names only.
 // Class calls can't be turned on, keys or no keys, until the journeys with seven and with thirteen people
 // (test/own-rooms-ui.mjs) have passed from start to finish. Only a release that changes this line opens them.
+// Until then those two run in pr-checks.yml (“calls”), where they don’t hold a release. Once they have passed there, move them
+// into .github/release-checks.yml, and only then change this line.
 export const CLASS_CALLS_PROVEN = false;
 export function callKeys(env = process.env) {
   const has = (k) => env['ELT_CALLS_' + k] === 'true';
