@@ -43,6 +43,31 @@ async function windows(s, BASE) {
   await f.context().close();
 }
 
+async function gaps(s, BASE) {
+  for (const style of ['adult', 'young', 'exam']) {
+    const x = await learner(s, BASE, { style, reduce: true }), { f } = x, g = f.locator('.gap-input'), at = () => f.evaluate(() => [...document.querySelectorAll('.gap-input')].indexOf(document.activeElement));
+    await x.open('gaps'); const size = await g.nth(1).evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+    await x.tap(...await middle(f.locator('.task-body .q-num').nth(1))); assert.equal(await at(), 1, `${style}: a question’s number opens its gap`);
+    assert.equal(await f.locator('.q-num.flagged').count(), 0, `${style}: a number marks nothing`);
+    await f.evaluate(() => document.activeElement.blur());
+    const b = await g.nth(2).boundingBox(), off = Math.max(b.height / 2, 21) - 1; await x.tap(b.x + b.width / 2, b.y + b.height / 2 + off); assert.equal(await at(), 2, `${style}: just under a gap opens it`);
+    await f.evaluate(() => document.activeElement.blur()); await g.first().tap(); assert.equal(await at(), 0, `${style}: a gap itself is never its neighbour’s`);
+    if (style === 'adult') assert.ok(size[1] < 40, `the gap is drawn as before (${size})`);
+    await pic(f, `gaps-${style}`);
+    // A swipe that starts on a gap nobody is writing in is a swipe; one in the gap being written in is the gap's own.
+    await f.evaluate(() => document.activeElement.blur()); const [gx, gy] = await middle(g.first()); await x.touch([[[gx + 30, gy], [gx - 170, gy + 4]]]); await x.on(`${style}: a swipe from a gap is the next task`, 'Three pictures'); await x.touch([[[60, 560], [330, 565]]]); await x.on('and back', 'Three gaps');
+    await g.first().tap(); await x.touch([[[gx + 30, gy], [gx - 170, gy + 4]]]); assert.equal(await x.title(), 'Three gaps', `${style}: writing in a gap doesn't turn the page`); await f.evaluate(() => document.activeElement.blur());
+    // To look at again: in the list of tasks, with words, and still there after a reload.
+    const list = f.locator('.task-list'), open = f.getByRole('button', { name: /Task 1 of|Tasks/ }).first();
+    await open.tap(); const row = list.getByRole('switch', { name: /^Look at task 1 again/ }); await row.waitFor(); await room(f, '.task-list [role=switch]', 'Look at task 1 again');
+    await row.tap(); await until(f, 'The task has its flag', async () => (await list.getByText('to look at again').count()) === 1); await pic(f, `look-again-${style}`);
+    await until(f, 'It is kept', () => f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => /\/answers\/gaps_/.test(k) && v.flags?.length === 1)));
+    await x.open('last'); await open.or(f.getByRole('button', { name: /Task 6 of/ })).first().tap(); await until(f, 'Another task’s list shows it', async () => (await list.getByText('to look at again').count()) === 1);
+    await x.ctx.close();
+  }
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
+  'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
 };
