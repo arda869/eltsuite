@@ -565,6 +565,8 @@ try {
   await shot(q, '5.03-layout-steady-dialog-phone');
   await signIn(q);
   await q.goto(base + '/doc/sd-plan');
+  // An empty document opens on a phone to be written in: Share comes back with Done.
+  await q.locator('.dp-bar').getByRole('button', { name: 'Done', exact: true }).click();
   await q.getByRole('button', { name: 'Share', exact: true }).first().click();
   const phoneShare = q.getByRole('dialog', { name: /^Share “/ });
   await phoneShare.getByRole('heading', { name: 'People with access' }).waitFor();
