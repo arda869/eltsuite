@@ -38,10 +38,10 @@ export function EditorMark({ kind, kindName, where, saved, back, menus, children
       <span className="ed-names">
         <span className={menus ? 'ed-top' : 'ed-stack'}>
         {children}
-        <span className="ed-line">
-          <span>{menus && where ? where : `${kindName ?? (kind === 'video' ? 'Video' : 'Recording')}${where ? ` · ${where}` : ''}`}</span>
+        {(!menus || where || saved) && <span className="ed-line">
+          <span>{menus ? where : `${kindName ?? (kind === 'video' ? 'Video' : 'Recording')}${where ? ` · ${where}` : ''}`}</span>
           {saved && <span role="status">{' · '}{saved}</span>}
-        </span>
+        </span>}
         </span>
         {menus && <div className="sx-menus">{menus}</div>}
       </span>
@@ -134,7 +134,7 @@ export function EditorBar({ mark, name, menus, menusLabel, status, tools, save, 
   status?: ReactNode;
   tools?: ReactNode;
   save?: { disabled?: boolean; tip?: string; onClick: () => void };
-  main?: { label: string; icon: string; tip: string; disabled?: boolean; onClick: () => void }; // comes last and is filled, in place of Save
+  main?: { label: string; icon?: string; tip: string; disabled?: boolean; onClick: () => void }; // comes last and is filled, in place of Save
   children?: ReactNode;
 }) {
   return (

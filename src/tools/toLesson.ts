@@ -13,6 +13,7 @@ import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } 
 import { NEW_USE, takeDeck } from '../flash/deck';
 import { gameForLesson } from '../minigames/fromFile';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
+import { miniName } from '../minigames/model';
 import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -72,7 +73,7 @@ export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent 
 /** A minigame's task: a copy of the game as it is now, with its pictures and sounds. */
 export async function gameTask(d: SharedDoc, space: string) {
   const game = await gameForLesson(d, space), node = gameNode(game);
-  return { title: d.title, instructions: 'Play the game.', content: { type: 'doc', content: [node, { type: 'paragraph' }] } as JSONContent, nodeId: node.attrs.id };
+  return { title: d.title || game.title || miniName(game.game), instructions: 'Play the game.', content: { type: 'doc', content: [node, { type: 'paragraph' }] } as JSONContent, nodeId: node.attrs.id };
 }
 
 /** A recording's or a video's task: the player lessons already have, with the sound where the lesson keeps its own. */

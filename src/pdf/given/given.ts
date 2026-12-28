@@ -33,7 +33,7 @@ export function useCopyMaker(fileId: string, make: (() => Promise<LearnersCopy>)
   }, [fileId, make]);
 }
 
-export async function giveToClass(fileId: string, classId: string, ask: { title: string; say: string; due: number | null }): Promise<{ itemId: string; taskId: string }> {
+export async function giveToClass(fileId: string, classId: string, ask: { title: string; say: string; due: number | null; /** In a lesson of the class, as a task; '' is a new lesson. */ lesson?: string }): Promise<{ itemId: string; taskId: string }> {
   const make = makers.get(fileId);
   if (!make) throw new Error('not open');
   const { bytes, sizes, boxes, hidden } = await make(), copy = Math.random().toString(36).slice(2, 12) + Date.now().toString(36), parts = partsOf(bytes);
@@ -47,8 +47,12 @@ export async function giveToClass(fileId: string, classId: string, ask: { title:
     throw e;
   }
 }
-/** Why it wasn't given, in the server's own words when it had some. */
-export const whyNotGiven = (e: unknown) => (/(failed-precondition|permission-denied|invalid-argument)$/.test((e as { code?: string })?.code ?? '') && / /.test((e as Error).message) ? (e as Error).message : 'We couldn’t give the PDF to the class just now. Check your connection and try again. Your PDF is safe.');
+/** The learner's copy as a task in a lesson, or in a new one: made and looked through in the same way. */
+export const putInLesson = (fileId: string, classId: string, lesson: string, title: string) => giveToClass(fileId, classId, { title, say: '', due: null, lesson });
+/** What the server said, when it had words of its own for why not. */
+export const ownWords = (e: unknown) => (/(failed-precondition|permission-denied|invalid-argument)$/.test((e as { code?: string })?.code ?? '') && / /.test((e as Error).message) ? (e as Error).message : '');
+/** Why it wasn't given. */
+export const whyNotGiven = (e: unknown) => ownWords(e) || 'We couldn’t give the PDF to the class just now. Check your connection and try again. Your PDF is safe.';
 
 /** Everybody's answers to one given PDF, for the class's teachers. */
 export function useGivenAnswers(g: Given | null): AnswerDoc[] | null {

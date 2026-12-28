@@ -77,7 +77,7 @@ function useClassRecords(shared: SharedIn[]): ClassRecord[] {
   return useMemo(() => Object.values(rows).flat().map((r) => ({ ...r, name: names[r.who] ?? r.name })), [rows, names]);
 }
 
-export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, onSharePeople }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; sharing: boolean; setSharing: (v: boolean) => void; onSharePeople?: () => void }) {
+export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, onSharePeople, adding: placing, setAdding: setPlacing, canAdd }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; sharing: boolean; setSharing: (v: boolean) => void; onSharePeople?: () => void; /** Add to a lesson, chosen in the bar or here. */ adding: boolean; setAdding: (on: boolean) => void; canAdd: boolean }) {
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
@@ -106,7 +106,6 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
   const [open, setOpen] = useState<'' | 'practise' | 'wall' | 'race' | Mode>('');
   useSchwaCards(d.id, cards ? cards.length : -1, open);
-  const [placing, setPlacing] = useState(false);
   const aiOn = useAiPilot();
   const small = useSmall();
   const [row, setRow] = useState<HTMLElement | null>(null);
@@ -364,6 +363,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Bring a Quizlet set…', icon: 'import', run: () => setImporting('quizlet') },
       'sep',
       { label: 'Share', icon: 'groups', items: [{ label: 'With a class…', icon: 'classes', run: () => setSharing(true) }, ...(onSharePeople ? [{ label: 'With colleagues…', icon: 'groups', run: onSharePeople }] : [])] },
+      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'task', run: () => setPlacing(true) }] : []),
       { label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards'), keys: ['print'] }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list'), keys: ['print'] }] },
     ] },
     { label: 'Edit', items: [
@@ -477,7 +477,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       {ai && canEdit && <Suspense fallback={null}>{ai === 'ask' ? <AskAi setId={d.id} onClose={() => setAi('')} /> : <FillAi setId={d.id} cfg={cur} cards={cards} onClose={() => setAi('')} />}</Suspense>}
       {sharing && <ShareDialog set={d.id} title={d.title} onResults={() => showPane('practise')} onClose={() => setSharing(false)} />}
       {open === 'race' && <RaceWhere d={d} onAdd={() => { setOpen(''); setPlacing(true); }} onClose={() => setOpen('')} />}
-      {placing && <AddToLesson d={d} onClose={() => setPlacing(false)} />}
+      {placing && <AddToLesson d={d} lack={cards.length ? '' : 'Add some cards first. Then the set can go in a lesson.'} onClose={() => setPlacing(false)} />}
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}

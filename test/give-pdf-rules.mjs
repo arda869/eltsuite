@@ -60,6 +60,20 @@ try {
   assert.equal((await db.doc(`classes/c1/answers/${taskId}_mia`).get()).data().score, 1);
   await denied('a learner reads the answers after handing in', () => getDoc(doc(mia, `${task}/private/key`)));
 
+  // In a lesson: the same check, then a task at the end of it, or a new lesson learners can't see yet.
+  await db.doc('classes/c1/items/l1').set({ type: 'lesson', title: 'Unit 3', order: 5, hidden: false }); await db.doc('classes/c1/items/l1/tasks/t0').set({ kind: 'task', title: 'Warmer', order: 4 });
+  await leave('bad2', await sheet('walks'));
+  await assert.rejects(() => give('teacher', 'bad2', { lesson: 'l1' }), (e) => e.reason === 'answer');
+  assert.equal((await db.collection('classes/c1/items/l1/tasks').get()).size, 1); assert.ok(!(await db.doc('classes/c1/media/pdf-bad2').get()).exists);
+  await leave('les', await sheet('     ')); await leave('new', await sheet('     '));
+  for (const lesson of [itemId, 'gone']) await assert.rejects(() => give('teacher', 'les', { lesson }), (e) => e.code === 'failed-precondition', lesson);
+  const put = await give('teacher', 'les', { lesson: 'l1', say: '' }); assert.deepEqual(put, { itemId: 'l1', taskId: 'pdf-les' }); assert.deepEqual(await give('teacher', 'les', { lesson: 'l1' }), put);
+  const placed = (await getDoc(doc(mia, 'classes/c1/items/l1/tasks/pdf-les'))).data(); assert.equal(placed.order, 5); assert.equal(placed.givenPdf, undefined); assert.ok(!/walks/.test(JSON.stringify(placed)), 'no answer in the lesson');
+  await denied('a learner reads the answers of a PDF in a lesson', () => getDoc(doc(mia, 'classes/c1/items/l1/tasks/pdf-les/private/key')));
+  assert.equal((await db.doc('classes/c1/items/l1').get()).data().title, 'Unit 3', 'the lesson itself is as it was');
+  const fresh = await give('teacher', 'new', { lesson: '' }), made = (await db.doc(`classes/c1/items/${fresh.itemId}`).get()).data(); assert.deepEqual([made.type, made.hidden, made.givenPdf], ['lesson', true, undefined]);
+  assert.equal((await db.collection('sharedDocs/f1/private').get()).docs.filter((x) => x.id.startsWith('given-')).length, 1, 'only the PDF given to the class is in the list of learners’ copies');
+
   // The red pen.
   const at = (d, kind, uid = 'mia') => doc(d, `classes/c1/${kind}/${taskId}_${uid}`), lines = { learnerUid: 'mia', learnerId: 'l1', itemId, taskId, lines: '[]', by: 'teacher' };
   await setDoc(at(teacher, 'penMarks'), { ...lines, updatedAt: new Date() });

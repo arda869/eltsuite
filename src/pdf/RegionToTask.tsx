@@ -9,7 +9,7 @@ import { fromStack, getPdf } from './PdfStack';
 import { ocrWordsOf } from './ocr';
 import type { PageSize } from './pdfData';
 import type { Exercise } from './screen/exercises';
-import { LessonChoice, nextOrder, useLessonChoice } from './screen/AddToLesson';
+import { LessonChoice, nextOrder, useLessonChoice } from './screen/LessonChoice';
 import { toStack } from './PdfStack';
 
 // Part of a page as a task: drag a box round it, then choose a class and a lesson. The part goes in

@@ -138,7 +138,7 @@ export async function oneList(s, base, axe, out) {
 export async function waysIn(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
-  const blankRecording = async (what) => { await p.getByRole('button', { name: 'Start recording', exact: true }).waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.match(await p.locator('.ed-line').innerText(), /My Files/); };
+  const blankRecording = async (what) => { await p.getByRole('button', { name: 'Start recording', exact: true }).waitFor({ timeout: 30000 }); assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Recording', what); assert.equal(await p.locator('.ed-line').count(), 0, 'nothing beside the name'); };
   const blankVideo = async () => { await p.getByLabel('Video name').waitFor({ timeout: 30000 }); await p.getByRole('button', { name: 'Upload a video, picture or sound', exact: true }).waitFor(); };
 
   // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
