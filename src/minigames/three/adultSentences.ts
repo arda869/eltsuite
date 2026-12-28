@@ -37,8 +37,9 @@ function spoked(kit: Kit, r: number, paint: T.Material, steel: T.Material, pin =
 
 export function yardSet(stage: Stage, { steps, deep: DEEP }: { steps: number[]; deep: number[] }): TrainSet {
   const { scene, kit } = stage, MAIN = steps.length - 1, LONG = 70;
-  scene.add(kit.sky('#0c1530', '#39477a', '#f09a6c', { dir: [-0.35, 0.05, -1], color: '#ffb27a', power: 0.55 })); scene.fog = new T.Fog('#303a60', 24, 95);
-  stage.light('#ffd9b4', 1.5, [-6, 11, 10], '#a9b8ea', '#3a3036', 0.95, 15);
+  // Early evening, with a pale sky and warm brick.
+  scene.add(kit.sky('#6f9ab5', '#b5cad0', '#ffd9ac', { dir: [-0.35, 0.05, -1], color: '#ffd09a', power: 0.55 })); scene.fog = new T.Fog('#c9bca8', 24, 95);
+  stage.light('#ffd9b4', 2.2, [-6, 11, 10], '#a9b8ea', '#3a3036', 0.95, 15);
   const steel = metal(kit, '#c3cad6', 0.3), iron = kit.mat('#22262e', { rough: 0.55, coat: 0.3 }), stone = kit.mat('#8d857c', { rough: 0.95, coat: 0 }), ash = kit.mat('#4d4845', { rough: 1, coat: 0 }), timber = kit.mat('#3a2c24', { rough: 1, coat: 0 });
   const ground = new T.Group();
   steps.forEach((y, i) => {
@@ -72,11 +73,11 @@ export function yardSet(stage: Stage, { steps, deep: DEEP }: { steps: number[]; 
   for (const [x, w, h, c] of [[2.7, 0.62, 0.42, '#7b4a2b'], [2.72, 0.5, 0.3, '#a5763f'], [3.5, 0.34, 0.62, '#34424f'], [-7.2, 0.7, 0.46, '#6a2f2f']] as const) { const y = P + (w === 0.5 ? 0.42 : 0) + h / 2; far.add(mesh(kit.box(w, h, 0.24, 0.04), kit.mat(c, { rough: 0.6 }), x, y, -4.2), mesh(kit.box(0.05, h + 0.02, 0.26, 0.01), kit.mat('#2a1d16'), x - w * 0.28, y, -4.2), mesh(kit.box(0.05, h + 0.02, 0.26, 0.01), kit.mat('#2a1d16'), x + w * 0.28, y, -4.2), mesh(kit.ring(0.07, 0.016, Math.PI), kit.mat('#2a1d16'), x, y + h / 2, -4.2)); }
   // The roof over the lines beyond: ribs of iron with light between them.
   for (const cx of [-19, 0, 19]) {
-    far.add(mesh(kit.keep(new T.CircleGeometry(9.2, 48, 0, Math.PI)), glowing(kit, '#5b6a9c', 0.35), cx, P + 4.2, -13.2), mesh(kit.ring(9.3, 0.22, Math.PI), iron, cx, P + 4.2, -13));
+    far.add(mesh(kit.keep(new T.CircleGeometry(9.2, 48, 0, Math.PI)), glowing(kit, '#c3d0d2', 0.35), cx, P + 4.2, -13.2), mesh(kit.ring(9.3, 0.22, Math.PI), iron, cx, P + 4.2, -13));
     for (let i = 1; i < 14; i++) { const x = (i / 7 - 1) * 9.2; far.add(mesh(kit.box(0.08, Math.sqrt(Math.max(0, 9.2 ** 2 - x * x)), 0.1, 0.01), iron, cx + x, P + 4.2 + Math.sqrt(Math.max(0, 9.2 ** 2 - x * x)) / 2, -13)); }
     for (const r of [3, 6]) far.add(mesh(kit.ring(r, 0.07, Math.PI), iron, cx, P + 4.2, -13));
   }
-  for (let i = 0; i < 22; i++) { const w = kit.rr(3, 6), h = kit.rr(9, 24), x = -52 + i * 5, z = kit.rr(-46, -36); far.add(mesh(kit.box(w, h, 3, 0.05), kit.mat(['#232c4c', '#2a3358', '#1f2744'][i % 3], { rough: 1, coat: 0 }), x, P + h / 2 - 2, z)); for (let k = 0; k < 9; k++) far.add(mesh(kit.box(0.34, 0.5, 0.1, 0.01), dim, x + kit.rr(-0.4, 0.4) * w, P + kit.rr(2, h - 3), z + 1.52)); }
+  for (let i = 0; i < 22; i++) { const w = kit.rr(3, 6), h = kit.rr(9, 24), x = -52 + i * 5, z = kit.rr(-46, -36); far.add(mesh(kit.box(w, h, 3, 0.05), kit.mat(['#8d97a0', '#99a1a6', '#868f9a'][i % 3], { rough: 1, coat: 0 }), x, P + h / 2 - 2, z)); for (let k = 0; k < 9; k++) far.add(mesh(kit.box(0.34, 0.5, 0.1, 0.01), dim, x + kit.rr(-0.4, 0.4) * w, P + kit.rr(2, h - 3), z + 1.52)); }
   scene.add(kit.bake(far), kit.bake(ground));
   for (const x of [-6.5, 0.5, 7.5]) lamp(stage, '#ffbf80', 26, [x, P + 2.2, -4.6], 9);
   beam(stage, '#ffe0bc', 170, [-5, 11, 11], [0, steps[1], DEEP[1]], 0.62, 0.8, false);
@@ -107,18 +108,17 @@ export function yardSet(stage: Stage, { steps, deep: DEEP }: { steps: number[]; 
 
   // Goods vans, painted in the companies' dark colours, with the word on an enamel board.
   const PAINT = ['#24513f', '#6d2230', '#23406a', '#7a4a22', '#46505a', '#5a3560', '#2b5c66'], tyre = spoked(kit, 0.13, black, steel), enamel = kit.mat('#f1e8d2', { rough: 0.35, coat: 0.8 }), lid = kit.mat('#8f949c', { rough: 0.75, coat: 0.1 });
-  const carriage = (word: T.Mesh, wide: number, n: number, tail = false) => {
+  const carriage = (word: T.Mesh, wide: number, n: number) => {
     const w = wide - 0.1, body = kit.mat(PAINT[n % PAINT.length], { rough: 0.5, coat: 0.45 }), q = new T.Group(), b = new T.Group(), turn: T.Object3D[] = [];
     b.add(mesh(kit.box(w, 0.62, 0.6, 0.02), body, 0, 0.58, 0), mesh(kit.box(w, 0.07, 0.52, 0.01), black, 0, 0.245, 0), mesh(kit.box(w - 0.07, 0.575, 0.03, 0.02), metal(kit, '#b98f45', 0.35), 0, 0.585, 0.3), mesh(kit.box(w - 0.1, 0.545, 0.04, 0.02), enamel, 0, 0.585, 0.305));
     const top = lying(mesh(kit.keep(new T.CylinderGeometry(0.56, 0.56, w + 0.05, 24, 1, false, Math.PI / 2 - 0.62, 1.24)), lid, 0, 0.455, 0)); b.add(top);
     for (const x of [-1, 1]) { for (const z of [-0.17, 0.17]) b.add(lying(mesh(kit.cyl(0.025, 0.025, 0.07, 10), steel, x * (w / 2 + 0.025), 0.29, z)), lying(mesh(kit.cyl(0.045, 0.045, 0.012, 16), steel, x * (w / 2 + 0.055), 0.29, z))); b.add(mesh(kit.box(0.24, 0.035, 0.04, 0.01), black, x * (w / 2 - 0.2), 0.19, 0.3), mesh(kit.box(0.08, 0.1, 0.05, 0.01), black, x * (w / 2 - 0.2), 0.14, 0.31)); }
-    if (tail) b.add(mesh(kit.box(0.06, 0.1, 0.08, 0.01), black, w / 2 + 0.03, 0.62, 0.2), mesh(kit.sph, glowing(kit, '#ff4a36', 2.4), w / 2 + 0.065, 0.62, 0.2, [0.02, 0.035, 0.035]));
     q.add(kit.bake(b)); for (const x of [-1, 1]) for (const z of [0.24, -0.24]) { const o = tyre.clone(); o.position.set(x * (w / 2 - 0.2), 0.13, z); q.add(o); turn.push(o); }
     word.position.set(0, 0.655, 0.335); word.scale.setScalar(0.94); q.add(word); return { g: q, wheels: turn };
   };
   return {
     engine, wheels, turned, driver: nobody(), master: nobody(), carriage, ink: '#1f1a17', party: 0, smoke: { make: steam, size: 1.9, x: -0.82 },
-    board: { face: '#14171d', edge: '#363c47', ink: '#fff1d0', gap: '#f0b45a', square: true }, posts: kit.mat('#2a2f38', { rough: 0.5, coat: 0.3 }), shown: ['#fff1d0', '#f0b45a'],
+    board: { face: '#f7f0e2', edge: '#7a2f2a', square: true }, posts: kit.mat('#2a2f38', { rough: 0.5, coat: 0.3 }),
     clock: { rim: iron, face: kit.mat('#fbf6e8', { rough: 0.4, glow: '#fff0cf', glowBy: 0.25 }), ink: kit.mat('#1f2126'), hand: kit.mat('#1f2126'), pie: ['#e9bf80', '#e07a5c'] },
   };
 }
@@ -208,7 +208,7 @@ export function glasshouseSet(stage: Stage, { floor, near }: { floor: number; ne
   // The page: an old specimen sheet on a board, held by two brass clips.
   const page = (w: number, h: number) => {
     const g = new T.Group(), wood = kit.mat('#5e3f28', { rough: 0.45, coat: 0.5 });
-    g.add(mesh(kit.box(w, h, 0.2, 0.05), wood, 0, 0, -0.2), mesh(kit.box(w - 0.24, h - 0.24, 0.12, 0.015), kit.mat('#dccfae', { rough: 0.95, coat: 0 }), 0, 0, -0.09));
+    g.add(mesh(kit.box(w, h, 0.2, 0.05), wood, 0, 0, -0.2), mesh(kit.box(w - 0.24, h - 0.24, 0.12, 0.015), kit.mat('#2f5d49', { rough: 0.95, coat: 0 }), 0, 0, -0.09));
     for (const s of [-1, 1]) { g.add(mesh(kit.box(0.2, 11, 0.24, 0.03), wood, s * (w / 2 - 0.9), -h / 2 - 5, -0.42), mesh(kit.box(0.5, 0.26, 0.1, 0.03), brass, s * w * 0.3, h / 2 - 0.1, -0.02), lying(mesh(kit.cyl(0.045, 0.045, 0.54, 12), brass, s * w * 0.3, h / 2 - 0.02, 0.05))); }
     return g;
   };
@@ -273,7 +273,7 @@ export function grottoSet(stage: Stage, { seat }: { seat: T.Vector3 }): EchoSet 
   const rim = kit.keep(new T.MeshBasicMaterial({ color: '#f2c987', toneMapped: false, transparent: true, side: T.BackSide }));
   return {
     pal: nobody(), shell: player, at: { x: 0, y: -0.02, z: 0.15 }, beat: 0.012, mouth: { x: 0.12, y: 1.5, z: 0.9 }, party: 0, dot: '#ffc27a',
-    board: { face: '#20262e', edge: '#454d57', ink: '#fbf1dc', gap: '#f0b45a', square: true }, shown: ['#ffffff', '#f0b45a'], plate: { wood: '#1b1512', edge: '#c9974a', ink: '#ffe3b3' }, waves: '#ffd9a0', ripple: '#2f5160', sparks: ['#ffd9a0', '#ffe8c4', '#cfe0ff'], tones: ['#1d3446', '#2c2f4a', '#23403f', '#3a2f3c', '#31363f'], ink: '#fff6e4',
+    board: { edge: '#c9974a', square: true }, plate: { wood: '#1b1512', edge: '#c9974a', ink: '#ffe3b3' }, waves: '#ffd9a0', ripple: '#2f5160', sparks: ['#ffd9a0', '#ffe8c4', '#cfe0ff'], tone: '#1d3446', ink: '#fff6e4',
     // Smoked glass with a thin line of light round it.
     bubble: (w, h, c) => {
       const rad = h * 0.41, long = Math.max(0.01, w * 0.97 - rad * 2), pill = (r: number, m: T.Material, order: number) => { const o = new T.Mesh(kit.keep(new T.CapsuleGeometry(r, long, 20, 40)), m); o.rotation.z = Math.PI / 2; o.scale.z = 0.4; o.renderOrder = order; return o; };

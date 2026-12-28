@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { MiniMark, MiniSteer } from '../rules';
-import { FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed, type Person } from '../soundRules';
+import { cardName, FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed, type Person } from '../soundRules';
 import { meadow, picnic, PICNIC, seatAt, seatBoxes, type Cam, type Spot } from '../places';
 import type { Hit, World } from '../world';
 import { at, COLOURS, ease, group, mesh, type Pal, type V3 } from './kit';
@@ -25,7 +25,7 @@ const LOOKS = [['#ff8a4c', '#fff0dc', 'cat'], ['#8a6be0', '#e3d8ff', 'bear'], ['
 /** Where somebody is: p: the place, s: how large, r: which way they look, w: how wide the sign is. */
 type Pose = { p: T.Vector3; s: number; r: number; w: number };
 /** Somebody at the table. figure: what turns and looks (a creature, or their plate). mash: what lands on it. */
-export type Guest = { g: T.Group; figure: Pick<Pal, 'arms' | 'look' | 'blink'> & T.Object3D; mash: T.Group; board: T.Group };
+export type Guest = { g: T.Group; figure: Pick<Pal, 'arms' | 'look' | 'blink'> & T.Object3D; mash: T.Group; board: T.Group; name: ReturnType<Stage['kit']['words']> };
 /** What differs between the game's two looks: the place, who sits there, and the potato. */
 export type PotatoSet = {
   cam: (tall: boolean) => Cam; seat: (q: Spot, tall: boolean) => { at: V3; size: number; wide: number };
@@ -47,10 +47,8 @@ function hillside(stage: Stage): PotatoSet {
   scene.fog = new T.Fog('#ffdcc0', 26, 95);
   stage.light('#ffeed6', 3, [-5, 11, 9], '#ffe0e6', '#9fae6a', 1.2, 13);
 
-  // A picnic on a hillside: a checked cloth at its foot, and on top a hedge with flowers and bunting between two trees.
-  const flag = kit.keep(new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-0.3, 0), new T.Vector2(0.3, 0), new T.Vector2(0, -0.62)]), { depth: 0.04, bevelEnabled: false }));
+  // A picnic on a hillside: a checked cloth at its foot, and on top a hedge with flowers between two trees.
   const grass = kit.mat('#8fd05a', { rough: 0.9, coat: 0, sheen: '#efffb8' }), petals = ['#ff7aa8', '#ffffff', '#ffd23e', '#a98bff'];
-  let lunch: T.Group | null = null;
   const scenery = (tall: boolean) => {
     const set = new T.Group(), rise = meadow(tall), high = (x: number, z: number) => rise(x, z) - DEEP, out = new T.Group(), TOP = tall ? -8.6 : -7;
     // The ground, finer where the picnic is.
@@ -64,15 +62,7 @@ function hillside(stage: Stage): PotatoSet {
     const leaf = kit.mat('#4fae5a', { rough: 0.85, coat: 0, sheen: '#dcffb0' });
     for (let i = -14; i <= 14; i++) { const x = i * 1.35, z = TOP - 0.4, y = high(x, z); set.add(mesh(kit.sph, leaf, x, y + 0.3, z, [1, kit.rr(0.8, 1.1), 0.8])); if (i % 2) set.add(mesh(kit.ball, kit.mat(COLOURS[(i + 14) % 7]), x + kit.rr(-0.4, 0.4), y + kit.rr(0.5, 1), z + 0.76, 0.15), mesh(kit.ball, kit.mat('#ffffff'), x + kit.rr(-0.5, 0.5), y + kit.rr(0.3, 0.9), z + 0.78, 0.11)); }
     for (const [x, z, s, c] of [[tall ? -5.2 : -9.4, -1.4, 2.2, '#5fbf62'], [tall ? 5.3 : 9.5, -1.6, 2.2, '#ffa8c0'], [-14.5, -2.5, 2.6, '#ffc1d3'], [14.8, -3, 2.7, '#5fbf62'], [-20, -4, 3, '#7ccf4a'], [20.5, -4, 3, '#ff9fbd'], [2.4, -6, 1.8, '#7ccf4a']] as const) set.add(at(kit.tree(c, s), x, high(x, TOP + z) - 0.25, TOP + z, x));
-    if (!tall) {
-      // A basket, apples, a jug, between those at the front. With only two there is no room for it.
-      const straw = kit.mat('#d99a55', { rough: 0.8 }), basket = group(mesh(kit.cyl(0.62, 0.5, 0.62, 20), straw, 0, 0.3, 0), mesh(kit.ring(0.6, 0.07), kit.mat('#b87a3c'), 0, 0.6, 0), mesh(kit.ring(0.55, 0.055, Math.PI), kit.mat('#b87a3c'), 0, 0.6, 0));
-      basket.children[1].rotation.x = Math.PI / 2; for (const [x, z, c] of [[-0.2, 0.1, '#ff5f6d'], [0.22, 0.05, '#8fd04a'], [0, -0.2, '#ff5f6d']] as const) basket.add(mesh(kit.sph, kit.toy(c), x, 0.68, z, 0.24));
-      const food = new T.Group(); food.add(at(basket, -2.1, FLOOR - 0.1 - DEEP, -0.7, 0.4), mesh(kit.sph, kit.toy('#ff5f6d'), 2.5, FLOOR + 0.1 - DEEP, -0.4, 0.22), mesh(kit.sph, kit.toy('#ffa62b'), 2.1, FLOOR + 0.1 - DEEP, 0.1, 0.22), mesh(kit.cyl(0.24, 0.3, 0.7, 20), kit.toy('#7fd3ff'), 1.9, FLOOR + 0.24 - DEEP, -0.8), mesh(kit.cyl(0.18, 0.15, 0.3, 16), kit.toy('#ffd23e'), 2.35, FLOOR + 0.04 - DEEP, -1)); lunch = kit.bake(food); out.add(lunch);
-    }
     for (let i = 0; i < 46; i++) { const x = kit.rr(-14, 14), z = Math.abs(x) > 5.8 ? kit.rr(TOP, 3) : i % 3 ? kit.rr(TOP, -1.6) : kit.rr(3.2, 8); set.add(at(kit.flower(petals[i % 4], kit.rr(1, 1.5)), x, high(x, z) - 0.04, z)); }
-    const Y = stage.point(0.5, tall ? 0.03 : 0.05, { z: TOP }).y, sag = (x: number) => Y - Math.cos((x / 8) * 1.2) * 0.5;
-    for (let i = -18; i <= 18; i++) { const x = i * 0.86, f = mesh(flag, kit.mat(COLOURS[(i + 21) % 7], { rough: 0.8 }), x, sag(x), TOP); f.rotation.z = Math.sin((x / 8) * 1.2) * 0.08; set.add(f); const s = mesh(kit.cap(0.02, 0.86, 6), kit.mat('#ffffff'), x + 0.43, (sag(x) + sag(x + 0.86)) / 2, TOP); s.rotation.z = Math.PI / 2 + Math.atan2(sag(x + 0.86) - sag(x), 0.86); set.add(s); }
     out.add(kit.bake(set), kit.grass(kit.fine ? 4200 : 1500, () => { let x = 0, z = 0; do { x = kit.rr(-14, 14); z = kit.rr(TOP - 0.5, 8); } while (Math.abs(x) < far + 0.7 && z > -1.5 && z < 2.9); return [x, high(x, z) - 0.04, z]; }, '#9bdc62'));
     scene.add(out); return out;
   };
@@ -90,9 +80,9 @@ function hillside(stage: Stage): PotatoSet {
     const [body, belly, ears] = lookOf(p.id), pal = kit.pal({ body, belly, ears }), mash = new T.Group();
     for (const [x, y, z, r] of [[0, 1.2, 0.02, 0.32], [-0.22, 1.14, 0.12, 0.2], [0.24, 1.13, 0.08, 0.2], [0.06, 1.42, 0, 0.19], [-0.3, 0.98, 0.22, 0.1], [0.33, 0.94, 0.2, 0.09]]) mash.add(mesh(kit.ball, cream, x, y, z, [r, r * 0.72, r]));
     mash.add(mesh(kit.box(0.16, 0.08, 0.16, 0.025), butter, 0.05, 1.56, 0.02));
-    const name = kit.words(p.name, 3.6, '#5a3320'), board = group(mesh(kit.box(1.2, 0.36, 0.07, 0.05), kit.mat('#fff3df', { rough: 0.7 })), mesh(kit.box(1.27, 0.43, 0.05, 0.05), kit.mat('#e0a468'), 0, 0, -0.03), name);
+    const name = kit.words('', 3.6, '#5a3320'), board = group(mesh(kit.box(1.2, 0.36, 0.07, 0.05), kit.mat('#fff3df', { rough: 0.7 })), mesh(kit.box(1.27, 0.43, 0.05, 0.05), kit.mat('#e0a468'), 0, 0, -0.03), name);
     name.scale.setScalar(1.14); name.position.z = 0.05; board.rotation.x = -0.1;
-    return { g: group(pal, mash, board), figure: pal, mash, board };
+    return { g: group(pal, mash, board), figure: pal, mash, board, name };
   };
 
   // The potato, with a face of its own and a curl of steam.
@@ -105,7 +95,6 @@ function hillside(stage: Stage): PotatoSet {
     cam: PICNIC.cam, seat: seatAt, stand, guest, hands: () => [0, 0.67, 0.8], potato: kit.bake(body), size: 0.39, steam: [0.55, 1], cream, puff: '#fff6dc', lively: true,
     board: (o, w) => o.position.set(0, PICNIC.board.top - (PICNIC.board.h * w) / 2, PICNIC.board.on),
     placed: (goals) => {
-      if (lunch) lunch.visible = goals.length !== 2;
       steps.forEach((o, i) => { const q = goals[i]; o.visible = !!q; if (q) { o.position.copy(q.p); o.scale.setScalar(q.s); o.children[1].visible = q.p.z < -1.5; } });
     },
     tick: (now, calm) => { clouds.position.x = calm ? 0 : Math.sin(now * 0.03) * 2; },
@@ -117,11 +106,11 @@ export function potatoWorld(stage: Stage): World {
   const stand = () => { stage.see(set.cam(stage.tall)); set.stand(); };
   stand();
   // Whoever is there, each with their name.
-  type Seat = Guest & { id: string; now: Pose; from: Pose; to: Pose; q: number; gone: boolean };
+  type Seat = Guest & { id: string; now: Pose; from: Pose; to: Pose; q: number; gone: boolean; card: string };
   const sitting = new Map<string, Seat>(), spare = new Map<string, Seat>();
   const makeSeat = (p: Person): Seat => {
     const o = set.guest(p), pose = (): Pose => ({ p: new T.Vector3(), s: 1, r: 0, w: 1 }); o.board.visible = !!p.name; o.mash.visible = false; scene.add(o.g);
-    return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false };
+    return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false, card: '' };
   };
   // The potato, with a curl of steam.
   const glow = kit.keep(new T.SpriteMaterial({ map: mistOf(kit, 1).map, transparent: true, depthWrite: false, opacity: 0, blending: T.AdditiveBlending })), halo = new T.Sprite(glow); halo.scale.setScalar(3.4); halo.position.z = -0.4;
@@ -138,11 +127,12 @@ export function potatoWorld(stage: Stage): World {
   const put = (s: Seat, a: Pose) => { s.now = a; s.g.position.copy(a.p); s.g.scale.setScalar(a.s); s.figure.rotation.y = s.mash.rotation.y = a.r; s.board.scale.setScalar(a.w); set.board(s.board, a.w); };
   /** Everyone moves up one: whoever has the potato comes to the middle. */
   const seat = (jump: boolean) => {
-    const all = everyone(), next = holder(all, api.seed, index, to), list = seats(all, api.seed, next), spots = picnic(list.length, stage.tall);
+    const all = everyone(), next = holder(all, api.seed, index, to), list = seats(all, api.seed, next), spots = picnic(list.length, api.zones().how);
     const goals = spots.map((q): Pose => { const { at: [x, y, z], size, wide } = set.seat(q, stage.tall); return { p: new T.Vector3(x, y, z), s: size, r: -x * 0.09, w: wide }; });
     for (const { p, place } of list) {
       let s = sitting.get(p.id); const goal = goals[place];
       if (!s) { s = spare.get(p.id) ?? makeSeat(p); spare.delete(p.id); s.g.visible = true; sitting.set(p.id, s); put(s, { ...goal, s: goal.s * 0.1 }); }
+      const card = cardName(p.name, all.map((x) => x.name), api.zones().how !== 'wide'); if (card !== s.card) { s.card = card; s.name.set(card); }
       if (jump) put(s, goal);
       if (!s.to.p.equals(goal.p) || s.to.s !== goal.s || s.gone) { s.from = { ...s.now, p: s.g.position.clone() }; s.to = goal; s.q = jump ? 1 : 0; s.gone = false; }
       s.figure.arms(place === 0 ? 'hold' : 'down');
@@ -172,6 +162,7 @@ export function potatoWorld(stage: Stage): World {
     who = names(); seat(sitting.size === 0); say(); if (over) bang(false);
   };
   return {
+    resize: () => { if (sitting.size) { seat(true); say(); } },
     shape: () => { stand(); seat(true); say(); const h = sitting.get(holding); if (h) potato.position.copy(hands(h)); },
     load,
     steer: (m: MiniSteer | null) => {

@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { complete, couple, echoAt, echoPlan, endOf, layOut, lineIn, looseOf, PLAYS, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
+import { complete, couple, echoAt, echoPlan, endOf, layOut, lineIn, looseOf, PLAYS, rowsFor, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { grottoSet } from './adultSentences';
 import { clamp, ease, group, mesh, type Pal } from './kit';
+import type { How } from '../playPlan';
 import { board, bothFrames, line, spot, under, type BoardLook, type Piece } from './sentence';
 import type { Stage } from './stage';
 
@@ -28,15 +29,16 @@ export type EchoSet = {
   pal: Pal; /** How high it stands, when that isn't the ledge. */ feet?: number;
   /** What is pressed to listen: where it stands on the ledge, how much it moves while it waits, and where its sound comes out. */
   shell: T.Group; at: { x: number; y: number; z: number }; beat: number; mouth: { x: number; y: number; z: number };
-  board: BoardLook; shown: [string, string]; plate: { wood: string; edge: string; ink: string }; dot: string; waves: string; ripple: string; sparks: string[]; party: number;
-  tones: string[]; ink: string; bubble: (w: number, h: number, c: string) => { skin: T.Mesh; shine: T.Object3D };
+  board: BoardLook; plate: { wood: string; edge: string; ink: string }; dot: string; waves: string; ripple: string; sparks: string[]; party: number;
+  /** The bubbles. */ tone: string; ink: string; bubble: (w: number, h: number, c: string) => { skin: T.Mesh; shine: T.Object3D };
   tick?: (g: number, still: number) => void;
   /** Whoever calls into it: how far they have breathed in, and how wide their mouth is. */ call?: (breath: number, open: number) => void;
 };
-type Ledge = { seat: T.Vector3 };
+/** `foot`: how far down the picture the ledge is. */
+type Ledge = { seat: T.Vector3; how: How; foot: number };
 
 /** The young look: a cave of deep blue rock with crystals in it, and our long-eared friend with a shell to call into. */
-function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
+function crystalSet(stage: Stage, { seat, how, foot }: Ledge): EchoSet {
   const { scene, kit, tall } = stage;
   scene.add(kit.sky('#06182c', '#0f4a68', '#0b4a60', { dir: [0, 0.16, -1], color: '#7fe9ff', power: 0.55 }));
   scene.fog = new T.Fog('#0f4560', 20, 62);
@@ -65,9 +67,11 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   const pal = kit.pal({ body: '#ffffff', belly: '#ffe9d6', ears: 'bunny', scarf: '#ff8a3d' }), shell = new T.Group();
   const ledge = kit.bake(group(mesh(lump, dark[3], 0, -0.75, 0, [2.5, 0.85, 1.3]), mesh(lump, dark[1], -1.6, -1, 0.1, [1.2, 0.8, 1]), mesh(lump, dark[0], 1.7, -1, 0.1, [1.2, 0.8, 1]))); ledge.position.copy(seat); scene.add(ledge);
   // It stands large at the front, on a rock of its own beside the shell: from under the stone with the sentence down to where the words float.
-  const room = tall ? { x: 0.2, y: 0.34, w: 0.34, h: 0.33 } : { x: 0.26, y: 0.39, w: 0.24, h: 0.36 }, own = spot(stage, room.x, room.y, room.w, room.h, 0.9), big = Math.min(own.h / 1.92, own.w / 1.1), feet = { x: own.at.x, y: own.at.y - own.h / 2, z: 0.9 };
+  // On a phone it is as large as the place between that stone and the ledge lets it be.
+  const over = stage.api.zones().field, high = Math.min(0.27, foot - over.y - over.h - 0.01), stands = { y: foot - high / 2, h: high };
+  const room = { wide: { x: 0.27, y: 0.51, w: 0.2, h: 0.26 }, side: { x: 0.075, w: 0.2, ...stands }, tall: { x: 0.2, w: 0.34, ...stands } }[how], own = spot(stage, room.x, room.y, room.w, room.h, 0.9), big = Math.min(own.h / 1.92, own.w / 1.1), feet = { x: own.at.x, y: own.at.y - own.h / 2, z: 0.9 };
   pal.position.set(feet.x, feet.y, feet.z); pal.rotation.y = 0.42;
-  scene.add(kit.bake(group(mesh(lump, dark[2], feet.x, feet.y - big * 0.52, feet.z, [big * 0.95, big * 0.55, big * 0.7]), mesh(lump, dark[0], feet.x - big * 0.6, feet.y - big * 0.8, feet.z - 0.3, [big * 0.8, big * 0.6, big * 0.7]))));
+  if (how !== 'side') scene.add(kit.bake(group(mesh(lump, dark[2], feet.x - (tall ? big * 0.2 : 0), feet.y - big * 0.52, feet.z, [big * (tall ? 0.7 : 0.95), big * 0.55, big * 0.7]), mesh(lump, dark[0], feet.x - big * 0.6, feet.y - big * 0.8, feet.z - 0.3, [big * 0.8, big * 0.6, big * 0.7]))));
   const gold = kit.toy('#ffc53d', { glow: '#ffb52e', glowBy: 0.2 }), bell = kit.bake(group(
     mesh(kit.keep(new T.CylinderGeometry(0.62, 0.17, 1.05, 36, 1, true)), kit.toy('#ffc53d', { double: true }), 0, 0.42, 0), mesh(kit.keep(new T.CylinderGeometry(0.585, 0.15, 1, 36, 1, true)), kit.mat('#ff7fb8', { double: true, rough: 0.6 }), 0, 0.44, 0),
     (() => { const r = mesh(kit.ring(0.62, 0.055), kit.toy('#ff5f9e'), 0, 0.945, 0); r.rotation.x = Math.PI / 2; return r; })(), mesh(kit.cyl(0.2, 0.2, 0.24, 28), kit.toy('#ff5f9e'), 0, -0.16, 0), mesh(kit.cap(0.07, 0.3), kit.toy('#1f6f8f'), 0.26, -0.02, 0), mesh(kit.sph, gold, 0, -0.32, 0, 0.13)));
@@ -76,8 +80,8 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   const wide = group(mesh(kit.sph, kit.mat('#7d2233', { rough: 0.7, coat: 0 }), 0, 0, 0, [0.1, 0.12, 0.05]), mesh(kit.sph, kit.mat('#ff8d95', { rough: 0.6, coat: 0.2 }), 0, -0.05, 0.03, [0.065, 0.05, 0.03])); wide.position.set(0, 0.7, 0.385); wide.visible = false; pal.add(wide);
   return {
     call: (breath, open) => { pal.scale.set(big * (1 + breath * 0.05), big * (1 + breath * 0.09 - open * 0.03), big); pal.rotation.x = -breath * 0.12 + (open ? 0.1 : 0); wide.visible = open > 0; wide.scale.set(0.8 + open * 0.35, 0.35 + open * 0.75, 1); },
-    pal, feet: feet.y, shell, at: { x: 0.1, y: 0.72, z: 1 }, beat: 1, mouth: { x: 0.55, y: 0.95, z: 1.6 }, party: 34, board: { face: '#1c5a75', edge: '#123f56', gap: '#7ff0ff' }, shown: ['#ffffff', '#ffe27a'], plate: { wood: '#fff3d6', edge: '#ffb52e', ink: '#123f56' },
-    dot: '#ffd23e', waves: '#c9fbff', ripple: '#bdfaff', sparks: ['#fff2b0', '#a8f6ff', '#ffc4ef'], tones: ['#1c78cf', '#b8501f', '#c23a72', '#12805f', '#3f63d0'], ink: '#ffffff',
+    pal, feet: feet.y, shell, at: { x: 0.1, y: 0.72, z: 1 }, beat: 1, mouth: { x: 0.55, y: 0.95, z: 1.6 }, party: 34, board: { edge: '#e2c48a' }, plate: { wood: '#fff3d6', edge: '#ffb52e', ink: '#123f56' },
+    dot: '#ffd23e', waves: '#c9fbff', ripple: '#bdfaff', sparks: ['#fff2b0', '#a8f6ff', '#ffc4ef'], tone: '#1c78cf', ink: '#ffffff',
     bubble: (w, h, c) => {
       const rad = h * 0.41, skin = new T.Mesh(kit.cap(rad, Math.max(0.01, w * 0.97 - rad * 2), 28), kit.mat(c, { rough: 0.2, coat: 0.4, glow: c, glowBy: 0.3, opacity: 0.84 })); skin.rotation.z = Math.PI / 2; skin.scale.z = 0.55; skin.renderOrder = 1;
       const shine = new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.8, opacity: 0.75 })); shine.scale.set(rad * 0.2, rad * 0.075, 0.03); shine.position.set(-w * 0.485 + rad * 0.72, rad * 0.76, rad * 0.32); shine.rotation.z = 0.42; shine.renderOrder = 2;
@@ -86,23 +90,24 @@ function crystalSet(stage: Stage, { seat }: Ledge): EchoSet {
   };
 }
 
-
+/** Listen, and the words that are right: green on the light card. */
+const SAID = '#1f7a45', EMPTY = 'Your sentence goes here';
 function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): World {
-  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall, P = echoPlan(tall), { foot: FOOT, high: HIGH } = P, HEAR: Hit = { id: 'listen', label: 'Listen', ...P.hear, key: ' ' }, plays = Math.max(1, Math.round(api.game.settings.plays ?? PLAYS));
-  const seat = spot(stage, P.seat.x, P.seat.y, P.seat.w, P.seat.h, -0.5), set = dress(stage, { seat: seat.at }), { pal, shell } = set; scene.add(pal, shell);
+  const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall, P = echoPlan(api.zones(), rowsFor(words.map((w) => sentenceOf(w.w)))), BIG = P.size, { high: HIGH } = P, HEAR: Hit = { id: 'listen', label: 'Listen', ...P.hear, key: ' ' }, plays = Math.max(1, Math.round(api.game.settings.plays ?? PLAYS));
+  const seat = spot(stage, P.seat.x, P.seat.y, P.seat.w, P.seat.h, -0.5), set = dress(stage, { seat: seat.at, how: api.zones().how, foot: P.seat.y }), { pal, shell } = set; scene.add(pal, shell); pal.scale.multiplyScalar(BIG);
   const ripples = [0, 1, 2].map(() => { const r = new T.Mesh(kit.ring(1, 0.02), kit.mat(set.ripple, { rough: 1, coat: 0, glow: set.ripple, glowBy: 0.4, opacity: 0.2 })); r.rotation.x = Math.PI / 2; r.position.set(0, -4.35, -1.4); scene.add(r); return r; });
   const sparks = Array.from({ length: 30 }, (_, i) => { const o = new T.Mesh(kit.ball, kit.mat(set.sparks[i % 3], { glow: set.sparks[i % 3], glowBy: 1.4 })); o.position.set(kit.rr(-13, 13), kit.rr(-8, 13), kit.rr(-9, -1)); o.scale.setScalar(kit.rr(0.035, 0.075)); scene.add(o); return { o, y: o.position.y, a: kit.rr(0, 6) }; });
 
   // The stone the sentence is written on.
-  const place = spot(stage, P.board.x, P.board.y, P.board.w, P.board.h, -0.6), stone = board(kit, place.w, place.h, set.board);
+  const place = spot(stage, P.board.x, P.board.y, P.board.w, P.board.h, -0.6), stone = board(kit, place.w, place.h, { face: '#fffaf0', ink: '#2a2622', gap: SAID, ...set.board });
   stone.position.copy(place.at); scene.add(stone);
 
-  const plate = kit.sign({ w: 1.75, h: 0.5, ...set.plate }); plate.say('Listen'); plate.position.set(seat.at.x, seat.at.y - 0.42, 1.25); scene.add(plate);
+  const plate = kit.sign({ w: 3.3, h: 0.92, wood: SAID, edge: '#fffaf0', ink: '#ffffff' }); plate.say('Listen'); plate.position.set(seat.at.x, seat.at.y - 0.42, 1.25); scene.add(plate); const low = api.zones().how === 'side'; if (low) { plate.scale.setScalar(0.84); plate.position.x += 0.28; }
   // While every word is quiet: it is not over, and nothing is broken.
-  const soon = kit.sign({ w: tall ? 4.1 : 4.6, h: tall ? 0.56 : 0.6, ...set.plate }); soon.say('You’ll see the words again soon'); soon.position.copy(plate.position); scene.add(soon);
+  const soon = kit.sign({ w: tall ? 4.1 : 4.6, h: 0.85, ...set.plate }); soon.say('You’ll see the words again soon'); soon.position.copy(plate.position); if (low) { const mid = api.zones().tray; soon.position.copy(spot(stage, mid.x + mid.w / 2, mid.y + mid.h / 2, mid.w, mid.h, 0).at); } scene.add(soon);
   const waves = [0, 1, 2].map(() => { const o = new T.Mesh(kit.ring(1, 0.06), kit.keep(new T.MeshStandardMaterial({ color: set.waves, roughness: 0.25, emissive: set.waves, emissiveIntensity: 0.25, transparent: true, opacity: 0, depthWrite: false }))); o.position.set(seat.at.x + set.mouth.x, seat.at.y + set.mouth.y, seat.at.z + set.mouth.z); scene.add(o); return o; });
   // A dot for each time it can still be heard.
-  const dots = Array.from({ length: Math.min(plays, 5) }, (_, i) => { const o = mesh(kit.sph, kit.toy(set.dot, { glow: set.dot, glowBy: 0.9 }), seat.at.x + (i - (Math.min(plays, 5) - 1) / 2) * 0.36, seat.at.y - 0.86, 1.25, 0.1); scene.add(o); return o; });
+  const dots = Array.from({ length: Math.min(plays, 5) }, (_, i) => { const o = mesh(kit.sph, kit.toy(set.dot, { glow: set.dot, glowBy: 0.9 }), seat.at.x + (i - (Math.min(plays, 5) - 1) / 2) * 0.36, seat.at.y - 1.06, 1.25, 0.12); scene.add(o); return o; });
   const confetti = kit.confetti(api.calm ? 0 : set.party); scene.add(confetti);
   // A word that has gone up to the stone sounds twice more, deeper in the cave: smaller and paler each time.
   const later: { b: Bubble; o: T.Mesh; m: T.MeshBasicMaterial; q: number }[] = [];
@@ -110,7 +115,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
 
   let sentence: Line = { cars: [], ways: [] }, bubbles: Bubble[] = [], done = 0, index = 0, over: '' | 'right' | 'missed' = '', heard = 0, from = -1, now = 0, silent = false, all = new T.Group(), wrote = '';
   scene.add(all);
-  const W = spot(stage, 0.5, 0.7, 1, HIGH, NEAR).w, TONES = set.tones;
+  const W = spot(stage, 0.5, 0.7, 1, HIGH, NEAR).w;
   const back = () => (from < 0 ? -1 : now - from - long(sentence.cars.length));
   const say = () => {
     const list: Hit[] = [];
@@ -121,10 +126,10 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
   const write = () => {
     const whole = sentenceOf(words[index].w), end = endOf(sentence), t = now - from, n = sentence.cars.length, calling = !over && from >= 0 && back() < 0 && silent, lit = calling ? Math.floor((t - 0.5) / 0.42) : -1;
     const so = textOf(sentence, done).split(' ').filter(Boolean), mine = trainOf(sentence, done).length;
-    const pieces: Piece[] = over ? (over === 'right' ? textOf(sentence, done) || whole : whole).split(' ').map((text, i) => ({ text, ink: set.shown[over === 'right' || i < mine ? 0 : 1] }))
-      : calling ? tokensOf(whole).map((text, i) => ({ text, ink: i === lit ? set.shown[1] : 'transparent' }))
-        : !heard && !done ? [{ text: '…' }] : [...so.map((text) => ({ text })), ...(so.length < n ? [{ text: '', gap: true }] : []), { text: end }];
-    const key = JSON.stringify(pieces); if (key !== wrote) { wrote = key; stone.write(pieces, whole); }
+    const pieces: Piece[] = over ? (over === 'right' ? textOf(sentence, done) || whole : whole).split(' ').map((text, i) => ({ text, ink: over === 'right' || i < mine ? SAID : '#a8471a' }))
+      : calling ? tokensOf(whole).map((text, i) => ({ text, ink: i === lit ? '#a8471a' : 'transparent' }))
+        : !heard && !done ? [{ text: EMPTY, ink: '#6d675f' }] : [...so.map((text) => ({ text })), ...(so.length < n ? [{ text: '', gap: true }] : []), { text: end }];
+    const key = JSON.stringify(pieces); if (key !== wrote) { wrote = key; stone.write(pieces, !heard && !done && !over ? EMPTY : whole); }
   };
 
   const load = (i: number, _from: number, mark: MiniMark) => {
@@ -132,11 +137,11 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
     sentence = lineIn(api.game, words, i); done = mark.p ?? 0; over = mark.r ? 'right' : mark.x ? 'missed' : '';
     const loose = looseOf(sentence, `${api.seed}:${i}`), laid = layOut(loose.map((k) => sentence.cars[k]), P.room, P.pad, P.type), inIt = trainOf(sentence, done);
     bubbles = laid.rows.flatMap((row, r) => {
-      const total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.03, (P.room.w - total) / Math.max(1, row.length)), n = laid.rows.length, y = (n === FOOT.length ? FOOT[n - 1 - r] : tall ? 0.775 + HIGH / 2 + (r - (n - 1) / 2) * 0.158 : n === 2 ? [0.72, 0.93][r] : 0.82) - HIGH / 2; let x = 0.5 - (total + gap * (row.length - 1)) / 2;
+      const total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.03, (P.room.w - total) / Math.max(1, row.length)), n = laid.rows.length, y = P.rowY(r, n); let x = P.cx - (total + gap * (row.length - 1)) / 2;
       return row.map((k) => {
-        const w = laid.wide[k], s = spot(stage, x + w / 2, y, w, HIGH, NEAR), id = loose[k], c = TONES[(k * 2 + i) % TONES.length]; x += w + gap;
-        const { skin, shine } = set.bubble(s.w, s.h, c), z = s.h * 0.246;
-        const text = line(kit, sentence.cars[id], laid.size * W, s.w * 0.86, set.ink), quiet = line(kit, '…', laid.size * W, s.w * 0.86, set.ink); 
+        const w = laid.wide[k], s = spot(stage, x + w / 2, y, w, HIGH, NEAR), id = loose[k]; x += w + gap;
+        const { skin, shine } = set.bubble(s.w, s.h, set.tone), z = s.h * 0.246;
+        const text = line(kit, sentence.cars[id], laid.size * W, s.w * 0.86, set.ink), quiet = line(kit, '…', laid.size * W, s.w * 0.86, set.ink);
         // In the middle of the bubble as it is seen: the words lie on its front, a little nearer than its middle.
         const eye = stage.cam.position, near = z / (eye.z - s.at.z), em = laid.size * W; text.position.set((eye.x - s.at.x) * near, (eye.y - s.at.y) * near + em * 0.04, z); quiet.position.set(text.position.x, text.position.y + em * 0.24, z);
         const g = group(skin, shine, text, quiet); g.position.copy(s.at); all.add(g);
@@ -174,7 +179,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
     if (later.length && later.every((e) => e.q > 1)) { later.forEach((e) => all.remove(e.o)); later.length = 0; }
     if (told && t >= BREATH) { told = false; aloud(); } if (!over || calling) { const talk = calling && t > BREATH, syl = talk ? (api.calm ? 0.6 : 0.35 + 0.65 * Math.abs(Math.sin((t - BREATH) * 7.4))) : 0; set.call?.(calling && t < BREATH && !api.calm ? ease(t / BREATH) : 0, t < BREATH + n * 0.42 ? syl : 0); }
     waves.forEach((o, i) => { const k = calling ? (t * 1.1 + i / 3) % 1 : 0, m = o.material as T.MeshStandardMaterial; o.scale.setScalar(0.35 + k * 1.5); o.position.z = seat.at.z + set.mouth.z - k * 3; o.rotation.y = 0.5; m.opacity = calling && t > BREATH ? (1 - k) * 0.7 : 0; });
-    shell.scale.setScalar(1 + set.beat * (calling ? 0.12 + 0.07 * still * Math.sin(g * 18) : heard < plays && !over ? 0.06 * still * Math.sin(g * 3.4) : -0.08)); shell.position.set(seat.at.x + set.at.x, seat.at.y + set.at.y + (heard < plays && !over ? 0.05 * set.beat * still * Math.sin(g * 3.4) : 0), seat.at.z + set.at.z); set.tick?.(g, still);
+    shell.scale.setScalar(BIG * (1 + set.beat * (calling ? 0.12 + 0.07 * still * Math.sin(g * 18) : heard < plays && !over ? 0.06 * still * Math.sin(g * 3.4) : -0.08))); shell.position.set(seat.at.x + set.at.x, seat.at.y + set.at.y + (heard < plays && !over ? 0.05 * set.beat * still * Math.sin(g * 3.4) : 0), seat.at.z + set.at.z); set.tick?.(g, still);
     dots.forEach((o, i) => { o.visible = plays > 1 && !over && i < plays - heard; });
     plate.visible = !over && heard < plays && !calling; soon.visible = !over && heard >= plays && b0 > 1 && clear < 0.12;
     ripples.forEach((r, i) => { const k = (g * 0.16 + i / 3) % 1; r.scale.setScalar(still ? 1.5 + k * 7 : 2 + i * 2); (r.material as T.Material).visible = true; });

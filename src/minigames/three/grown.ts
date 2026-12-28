@@ -100,16 +100,17 @@ export function river(stage: Stage) {
   return { near, far, gate, star, low, high, base: undefined, rack, cable };
 }
 
-/** Maze run: the streets from above, at night. */
+/** Maze run: the streets from above in the early evening. Pale roads, brick houses, green squares round them and a blue city behind, so the way
+ * and the vans on it stand out on any projector. */
 export function streets(stage: Stage, walls: [number, number][], ways: [number, number][]) {
   const { scene, kit } = stage;
-  scene.background = new T.Color('#0c1024'); scene.fog = new T.Fog('#0c1024', 74, 108);
-  stage.light('#bccaff', 1.35, [-5, 13, 5], '#8b9cdf', '#3a2f4a', 1.25, 11);
-  const still = new T.Group(), roofs = ['#4b4666', '#3c4c6f', '#574258', '#35525f'].map((c) => kit.mat(c, { rough: 0.9, coat: 0 })), tops = ['#5e5880', '#4c5f8a', '#6b5370', '#446878'].map((c) => kit.mat(c, { rough: 0.9, coat: 0 })), lit = ['#ffc98a', '#ffe0b0', '#ffb06a'].map((c) => glow(kit, c, 0.85)), off = kit.mat('#171c36', { rough: 0.4, coat: 0.4 }), dash = kit.mat('#c9cfe6', { rough: 0.9, coat: 0 }), vent = kit.mat('#8d93ad', { rough: 0.7 });
-  still.add(mesh(kit.box(12.4, 1.1, 11.6, 0.12), kit.mat('#252a44', { rough: 0.95, coat: 0 }), 0, -0.62, 0), mesh(kit.box(11.4, 0.22, 7.4, 0.05), kit.mat('#5a6080', { rough: 0.95, coat: 0 }), 0, -0.13, 0));
-  const road = plain(kit, 1.001, 0.06, 1.001), black = kit.mat('#2c3150', { rough: 0.85, coat: 0.15 }), line = plain(kit, 0.05, 0.012, 0.24), across = plain(kit, 0.24, 0.012, 0.05), open = new Set(ways.map(([x, z]) => `${x},${z}`));
+  scene.background = new T.Color('#8fa6b8'); scene.fog = new T.Fog('#8fa6b8', 74, 130);
+  stage.light('#ffdcb8', 2, [-5, 13, 5], '#ffe9d6', '#8a6450', 1.25, 11);
+  const still = new T.Group(), roofs = ['#a34a34', '#b35a38', '#8f3f32', '#aa6a3c'].map((c) => kit.mat(c, { rough: 0.9, coat: 0 })), tops = ['#bd5f47', '#cc7449', '#a8503f', '#c48350'].map((c) => kit.mat(c, { rough: 0.9, coat: 0 })), lit = ['#ffc98a', '#ffe0b0', '#ffb06a'].map((c) => glow(kit, c, 0.85)), off = kit.mat('#171c36', { rough: 0.4, coat: 0.4 }), dash = kit.mat('#9aa7b5', { rough: 0.9, coat: 0 }), vent = kit.mat('#8d93ad', { rough: 0.7 });
+  still.add(mesh(kit.box(12.4, 1.1, 11.6, 0.12), kit.mat('#6f9a5c', { rough: 0.95, coat: 0 }), 0, -0.62, 0), mesh(kit.box(11.4, 0.22, 7.4, 0.05), kit.mat('#f2ede2', { rough: 0.95, coat: 0 }), 0, -0.13, 0));
+  const road = plain(kit, 1.001, 0.06, 1.001), pale = kit.mat('#dde2e6', { rough: 0.85, coat: 0.15 }), line = plain(kit, 0.05, 0.012, 0.24), across = plain(kit, 0.24, 0.012, 0.05), open = new Set(ways.map(([x, z]) => `${x},${z}`));
   for (const [x, z] of ways) {
-    const o = mesh(road, black, x, 0, z); o.castShadow = false; still.add(o);
+    const o = mesh(road, pale, x, 0, z); o.castShadow = false; still.add(o);
     if (open.has(`${x + 1},${z}`)) still.add(mesh(across, dash, x + 0.5, 0.034, z)); if (open.has(`${x},${z + 1}`)) still.add(mesh(line, dash, x, 0.034, z + 0.5));
   }
   // Low enough that the car above a block is never behind it.
@@ -121,8 +122,8 @@ export function streets(stage: Stage, walls: [number, number][], ways: [number, 
     if (i % 3) still.add(mesh(kit.box(0.2, 0.08, 0.2, 0.02), vent, x + kit.rr(-0.2, 0.2), h + 0.07, z + kit.rr(0, 0.2))); else still.add(mesh(kit.cyl(0.13, 0.13, 0.08, 16), vent, x + 0.14, h + 0.07, z + 0.1));
   });
   // The rest of the city, lower down and darker, as far as any screen shows.
-  const town = new T.Group(), far = ['#262c4c', '#2c2a48', '#212f4a'].map((c) => kit.mat(c, { rough: 1, coat: 0 })), small = plain(kit, 0.3, 0.26, 0.02);
-  town.add(mesh(plain(kit, 90, 0.2, 90), kit.mat('#141931', { rough: 1, coat: 0 }), 0, -3.6, 0));
+  const town = new T.Group(), far = ['#6d8399', '#5f748a', '#7b91a6'].map((c) => kit.mat(c, { rough: 1, coat: 0 })), small = plain(kit, 0.3, 0.26, 0.02);
+  town.add(mesh(plain(kit, 90, 0.2, 90), kit.mat('#4f6377', { rough: 1, coat: 0 }), 0, -3.6, 0));
   for (let i = -12; i <= 12; i++) for (let k = -13; k <= 11; k++) {
     const x = i * 2.35 + kit.rr(-0.15, 0.15), z = k * 2.5; if (Math.abs(x) < 7.5 && Math.abs(z) < 7.2) continue;
     const w = kit.rr(1.4, 1.8), h = kit.rr(0.9, 2.5), d = kit.rr(1.3, 1.7); town.add(mesh(plain(kit, w, h, d), far[(i + k + 40) % 3], x, -3.5 + h / 2, z));

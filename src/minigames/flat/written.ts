@@ -16,7 +16,7 @@ export function strip(s: Sheet, box: { x: number; y: number; w: number; h: numbe
     const { g } = c, sp = s.wide('a a', 1) - s.wide('aa', 1), wide = (b: Bit) => (b.gap ? 1.6 : s.wide(b.text, 1)), W = w - 44;
     const wrap = (list: Bit[], size: number) => { const rows: Bit[][] = [[]]; let at = 0; for (const b of list) { const n = wide(b) * size; if (at && !stuck(b) && at + n > W) { rows.push([]); at = 0; } rows[rows.length - 1].push(b); at += n + sp * size; } return rows; };
     const long = (row: Bit[]) => row.reduce((n, b, i) => n + wide(b) + (i && !stuck(b) ? sp : 0), 0), fits = (list: Bit[], size: number) => { const r = wrap(list, size); return r.length * size * 1.16 <= h * 0.94 && r.every((q) => long(q) * size <= W); };
-    let size = Math.min(58, h * 0.5); const whole = like.split(' ').filter(Boolean).map((text) => ({ text })); while (size > 15 && !(fits(whole, size) && fits(bits, size))) size -= 1;
+    let size = Math.min(66, h * 0.5); const whole = like.split(' ').filter(Boolean).map((text) => ({ text })); while (size > 15 && !(fits(whole, size) && fits(bits, size))) size -= 1;
     c.rect(-w / 2, -h / 2, w, h, C.cream, 8, 3); g.font = `600 ${size}px Fraunces, Georgia, serif`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     const rows = wrap(bits, size); rows.forEach((row, r) => { let x = (-long(row) * size) / 2; const y = (r - (rows.length - 1) / 2) * size * 1.16 + size * 0.3; row.forEach((b, i) => { if (i && !stuck(b)) x += sp * size; g.fillStyle = b.ink ?? C.ink; if (b.gap) g.fillRect(x, y + size * 0.1, 1.6 * size, Math.max(3, size * 0.07)); else if (b.ink !== 'none') g.fillText(b.text, x, y); x += wide(b) * size; }); });
   }), box.x * s.w, box.y * s.h);

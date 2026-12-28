@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
-const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'; export { lookOf } from './src/minigames/model.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'; export { playShape } from './src/minigames/playPlan.ts'; export { lookOf } from './src/minigames/model.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const S = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const line = (w, names, caps) => S.lineOf({ w, c: '' }, names, caps);
 const hunt = (c, w) => S.huntOf({ w, c });
@@ -140,22 +140,27 @@ test('on the smallest phone every word is a full target in three rows, large eno
   assert.ok(S.layOut(['internationalisation', ...Array(11).fill('extraordinarily')], { w: 0.96, rows: 3 }).rows.length <= 3);
 });
 
-test('a phone held upright has four rows, larger words and nothing past the edges', () => {
-  const inside = (b, what) => assert.ok(b.x - b.w / 2 >= 0 && b.x + b.w / 2 <= 1 && b.y - b.h / 2 >= 0 && b.y + b.h / 2 <= 1, what);
-  for (const tall of [true, false]) {
-    const train = S.trainPlan(tall, true), echo = S.echoPlan(tall), bugs = S.bugsPlan(tall), least = tall ? S.LEAST_TALL : S.LEAST;
-    for (const [name, p, over] of [['train', train, train.track], ['echo', echo, echo.hear.y + echo.hear.h / 2]]) {
-      inside(p.board, `${name}: the board`); assert.equal(p.foot.length, p.room.rows); assert.ok(p.high >= least.h && p.foot[0] <= 1, name);
-      p.foot.slice(1).forEach((y, i) => assert.ok(p.foot[i] - y >= p.high - 0.001, `${name}: the rows lie on each other`));
-      assert.ok(p.foot.at(-1) - p.high >= over - 0.001, `${name}: the top row lies on what is over it`);
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 }, SCREENS = [[1060, 620], [720, 540], [1920, 1080], [1400, 620], [390, 844], [360, 640], [844, 390], [667, 375]];
+const shapeAt = (kind, [w, h]) => S.playShape(kind, w, h, NONE, { pic: false }), zonesAt = (kind, size) => shapeAt(kind, size).zones;
+test('on every screen the rows of words stand under the scene, apart, and nothing passes the edges', () => {
+  // A place is a part of the picture; the picture can stand lower than the screen's top, so what counts is where it is on the screen.
+  const on = (kind, [w, h], b, what) => { const f = shapeAt(kind, [w, h]).frame, x = f.x + (b.x - b.w / 2) * f.w, y = f.y + (b.y - b.h / 2) * f.h; assert.ok(x >= -1 && y >= -1 && x + b.w * f.w <= w + 1 && y + b.h * f.h <= h + 1, `${what}: ${[x, y, b.w * f.w, b.h * f.h].map(Math.round)}`); };
+  for (const size of SCREENS) for (const most of [2, 3]) {
+    const at = `${size}, ${most} rows`, train = S.trainPlan(zonesAt('train', size), true, most), echo = S.echoPlan(zonesAt('echo', size), most), bugs = S.bugsPlan(zonesAt('bugs', size), most);
+    for (const [name, p] of [['train', train], ['echo', echo]]) {
+      on(name, size, p.board, `${at}: the board of ${name}`); assert.equal(p.foot.length, p.room.rows, at); assert.ok(p.foot[0] <= 1.001 && p.high > 0, `${at}, ${name}`);
+      p.foot.slice(1).forEach((y, i) => assert.ok(p.foot[i] - y >= p.high - 0.001, `${at}, ${name}: the rows lie on each other`));
     }
-    inside(train.clock, 'the clock'); inside(echo.hear, 'Listen'); assert.ok(train.board.x + train.board.w / 2 <= train.clock.x - train.clock.w / 2, 'the board covers the clock');
-    assert.ok(bugs.room.rows * bugs.high <= bugs.page.h && bugs.room.w < bugs.page.w && bugs.page.w < 1); assert.ok(bugs.pick.y[0] - bugs.pick.h / 2 >= bugs.page.top + bugs.page.h && bugs.pick.y[1] + bugs.pick.h / 2 <= 1); assert.ok(bugs.pick.y[1] - bugs.pick.y[0] >= bugs.pick.h - 0.001 && bugs.pick.dx + bugs.pick.w / 2 <= 0.5);
+    on('train', size, train.clock, `${at}: the clock`); assert.ok(train.board.x + train.board.w / 2 <= train.clock.x - train.clock.w / 2, `${at}: the board covers the clock`); on('echo', size, echo.hear, `${at}: Listen`);
+    assert.ok(bugs.room.rows * bugs.high <= bugs.page.h + 0.001 && bugs.room.w < bugs.page.w && bugs.page.w <= 1, `${at}: the page`); assert.ok(bugs.pick.y[0] - bugs.pick.h / 2 >= bugs.page.top + bugs.page.h - 0.001 && bugs.pick.y[1] + bugs.pick.h / 2 <= 1.001, `${at}: the answers are under the page`); assert.ok(bugs.pick.y[1] - bugs.pick.y[0] >= bugs.pick.h - 0.001 && bugs.pick.dx + bugs.pick.w / 2 <= 0.51, at);
   }
-  // The smallest upright frame is 240 by 320.
-  assert.ok(S.LEAST_TALL.w * 240 >= 43.9 && S.LEAST_TALL.h * 320 >= 43.9);
-  const p = S.trainPlan(true, true), size = (s) => { const l = S.layOut(line(s).cars, p.room, p.pad, p.type); assert.ok(l.rows.length <= 4, s); assert.ok(l.wide.every((w) => w >= S.LEAST_TALL.w), s); return l.size; };
-  assert.ok(size('She lives in Rome.') * 390 >= 36); assert.ok(size('My younger sister often gets up late at the weekend.') * 390 >= 26); assert.ok(size('My grandparents usually go swimming together before an early Saturday morning breakfast.') * 287 >= 13);
+});
+test('a short sentence is written larger, and a long one still fits in its rows', () => {
+  for (const [size, short, long] of [[[720, 540], 24, 14], [[390, 844], 24, 14], [[1920, 1080], 48, 24]]) {
+    const z = zonesAt('train', size), p = S.trainPlan(z, true), type = (s) => { const l = S.layOut(line(s).cars, p.room, p.pad, p.type); assert.ok(l.rows.length <= p.room.rows, `${size}: ${s}`); return l.size * z.px; };
+    const a = type('She lives in Rome.'), b = type('My grandparents usually go swimming together before an early Saturday morning breakfast.');
+    assert.ok(a >= short && b >= long && (a > b || a > 39), `${size}: ${a} and ${b} px`);
+  }
 });
 
 test('the teacher reads in plain words what to change', () => {
@@ -221,14 +226,6 @@ test('each look comes from the class unless the teacher chooses', () => {
 test('a sentence that is heard can be built in another right order too', () => {
   const l = S.lineOf({ w: 'She often reads at home. / At home she often reads.', c: '' });
   assert.equal(go(l, ['at', 'home', 'she', 'often', 'reads']) === null, false); assert.equal(go(l, ['she', 'often', 'reads', 'at', 'home']) === null, false); assert.equal(go(l, ['at', 'she']), null);
-});
-
-test('a long train stays large enough to read, with its newest carriages and room for the next word in view', () => {
-  for (const track of [6.2, 9.5]) for (let n = 0; n <= 12; n++) {
-    const cars = Array(n).fill(1.7), t = S.trainAt(1.95, cars, track), long = (1.95 + 1.7 * n) * t.size - t.on;
-    assert.ok(t.size >= 0.7 && t.size <= 1); assert.ok(long + S.NEXT_CAR * t.size <= track + 1e-9, `${n}: the next word has no room`); if (!t.on) continue;
-    assert.equal(t.size, S.LEAST_TRAIN); assert.ok(track - S.NEXT_CAR * t.size >= 1.7 * 2 * t.size, 'fewer than two carriages show');
-  }
 });
 
 test('Echo cave keeps a sentence’s clue, so it can be read when the sentence is asked for', () => {

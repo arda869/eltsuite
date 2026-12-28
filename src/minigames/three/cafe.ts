@@ -76,7 +76,7 @@ export function cafe(stage: Stage): PotatoSet {
   return {
     cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: whole, size: 0.54, steam: [0.3, 5], cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
     hands: (w) => [0, 0.05, plateBack(w)],
-    guest: (p) => {
+    guest: () => {
       const place = new T.Group(), mash = new T.Group(), figure = new T.Group() as unknown as ReturnType<PotatoSet['guest']>['figure'], ink = NAPKINS[count++ % NAPKINS.length];
       place.add(mesh(mat, linen, 0, 0.008, 0), mesh(plate, china, 0, 0.036, 0), mesh(rim, brass, 0, 0.058, 0), mesh(well, kit.mat('#efe9dc', { rough: 0.3 }), 0, 0.054, 0), mesh(cloth, kit.mat(ink, { rough: 0.95, coat: 0 }), -0.49, 0.024, 0));
       place.children[2].rotation.x = Math.PI / 2;
@@ -85,9 +85,9 @@ export function cafe(stage: Stage): PotatoSet {
       mash.add(mesh(kit.box(0.09, 0.04, 0.09, 0.012), butter, 0.03, 0.245, -0.01));
       // Everything on the table moves with its card, which is nearer to us.
       figure.add(place); figure.arms = figure.look = figure.blink = () => {}; const food = group(mash);
-      const name = kit.words(p.name, PICNIC.board.w / PICNIC.board.h, '#2a2320'), sign = group(mesh(card, kit.mat('#fffaf0', { rough: 0.8, coat: 0 })), mesh(edge, kit.mat(ink, { rough: 0.6 }), 0, -PICNIC.board.h / 2 + 0.02, 0.004), name);
+      const name = kit.words('', PICNIC.board.w / PICNIC.board.h, '#2a2320'), sign = group(mesh(card, kit.mat('#fffaf0', { rough: 0.8, coat: 0 })), mesh(edge, kit.mat(ink, { rough: 0.6 }), 0, -PICNIC.board.h / 2 + 0.02, 0.004), name);
       name.scale.setScalar(PICNIC.board.w * 0.96); name.position.set(0, 0.012, 0.018); sign.rotation.x = CAFE.tilt; sign.userData.back = [place, mash];
-      return { g: group(figure, food, sign), figure, mash: food, board: sign };
+      return { g: group(figure, food, sign), figure, mash: food, board: sign, name };
     },
     // A card stands on its lower edge, and the plate lies clear of it whatever its size.
     board: (o, w) => { const h = (PICNIC.board.h * w) / 2; o.position.set(0, h * Math.cos(CAFE.tilt), h * Math.sin(CAFE.tilt)); for (const c of o.userData.back as T.Object3D[]) c.position.z = plateBack(w); },

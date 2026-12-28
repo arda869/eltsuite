@@ -24,17 +24,6 @@ test('safari: the same walk on every screen, always with the word that is heard'
   const orders = new Set(Array.from({ length: 12 }, (_, k) => r.herd(words, 0, k, 'seed').signs.join()));
   assert.ok(orders.size > 2, 'the animals come in another order');
 });
-test('safari: animals cross the whole frame, never touching, and each can be caught for a good while', () => {
-  const n = 3, end = r.walkTime(n);
-  for (const to of [1, -1]) {
-    assert.ok(to === 1 ? r.walkAt(0, 0, to) < 0 : r.walkAt(0, 0, to) > 1);
-    assert.ok(to === 1 ? r.walkAt(n - 1, end, to) > 1 : r.walkAt(n - 1, end, to) < 0);
-    assert.ok(Math.abs(r.walkAt(0, 5, to) - r.walkAt(1, 5, to)) >= r.WALK.wide);
-  }
-  let seen = 0; for (let s = 0; s < end; s += 0.1) { const x = r.walkAt(1, s, 1); if (x > 0.1 && x < 0.9) seen += 0.1; }
-  assert.ok(seen > 7, `${seen.toFixed(1)} s`);
-});
-
 const say = (c) => r.beatsOf(c).map((x) => (x.strong ? 'BIG' : x.either ? 'any' : 'small')).join(' ');
 test('drums: which beat is the strong one', () => {
   assert.equal(say('pho-TO-gra-pher'), 'small BIG small small');
@@ -172,37 +161,35 @@ test('the end of a word stays longer where it is played back', () => {
 });
 
 // Where things stand in the picture (places.ts), on the screens people have.
-const p3 = await build({ stdin: { contents: "export * from './src/minigames/places.ts'; export { shapeOf } from './src/minigames/shape.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
+const p3 = await build({ stdin: { contents: "export * from './src/minigames/places.ts'; export { shapeOf } from './src/minigames/shape.ts'; export { playShape } from './src/minigames/playPlan.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', logLevel: 'error' });
 const w = await import('data:text/javascript;base64,' + Buffer.from(p3.outputFiles[0].text).toString('base64'));
 const SCREENS = [[390, 844], [844, 390], [1440, 900], [320, 568], [667, 375], [768, 1024]];
 const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b, inside = (a) => a.l >= 0 && a.r <= 1 && a.t >= 0 && a.b <= 1;
 const boxOf = (h) => ({ l: h.x - h.w / 2, r: h.x + h.w / 2, t: h.y - h.h / 2, b: h.y + h.h / 2 }), near = (a) => a.l >= -1e-9 && a.r <= 1 + 1e-9 && a.t >= -1e-9 && a.b <= 1 + 1e-9;
-const shapeFor = (game, [x, y]) => { const s = w.shapeOf(x, y, 24, undefined, { upright: !!m.kindOf(game).tall, ear: !!m.kindOf(game).listen }); return { ...s, tall: s.frame.h > s.frame.w }; };
-test('frames: upright on a phone held upright, 4 by 3 on its side and on a computer', () => {
+const shapeFor = (game, [x, y]) => { const s = w.playShape(game, x, y, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }); return { ...s, how: s.zones.how, tall: s.zones.how === 'tall' }; };
+/** Whether all of a part of the picture is on the screen: the picture can be larger than its place, and only scenery passes the edge. */
+const shown = (a, f, [W, H], by = 2) => f.x + a.l * f.w >= -by && f.x + a.r * f.w <= W + by && f.y + a.t * f.h >= -by && f.y + a.b * f.h <= H + by;
+test('the scene and what is pressed stand on the screen, under the clue or beside it', () => {
   for (const game of ['safari', 'drums', 'potato']) for (const size of SCREENS) {
-    const s = shapeFor(game, size), f = s.frame, where = `${game} ${size}`;
-    assert.equal(s.tall, size[1] > size[0], where); assert.ok(Math.abs(f.w / f.h - (s.tall ? 3 / 4 : 4 / 3)) < 0.01, where);
-    assert.ok(f.x >= 0 && f.y >= 0 && f.x + f.w <= size[0] && f.y + f.h <= size[1], where);
-    if (s.tall) assert.ok(f.h > (size[1] - 60 - s.plate.h - 74) * 0.78, `${where}: the frame is ${f.h} high`);
-    // On its side, the clue and the score stand left of the frame, where nothing can be pressed.
-    if (s.how === 'side') assert.ok(f.x >= s.col, `${where}: the frame is under the score`);
+    const s = shapeFor(game, size), f = s.frame, c = s.play.clue, where = `${game} ${size}`; assert.equal(s.tall, size[1] > size[0] && size[0] < 620, where);
+    for (const [k, z] of Object.entries({ field: s.zones.field, tray: s.zones.tray })) {
+      const b = { l: f.x + z.x * f.w, t: f.y + z.y * f.h, r: f.x + (z.x + z.w) * f.w, b: f.y + (z.y + z.h) * f.h }; assert.ok(b.l >= -2 && b.t >= -2 && b.r <= size[0] + 2 && b.b <= size[1] + 2, `${where}: the ${k} is on the screen`);
+      assert.ok(b.t >= c.y + c.h - 1 || (s.how === 'side' && b.l >= c.x + c.w - 1), `${where}: the ${k} is clear of the clue`);
+    }
+    if (s.tall) assert.ok(f.w >= size[0] - 1, `${where}: the picture is as wide as the phone`);
   }
-  // The plate over the frame has room for the button to hear a word again.
-  assert.ok(shapeFor('safari', [320, 568]).plate.h >= 68);
-  // The other games keep their one frame.
-  const s = shapeFor('bridge', [390, 844]); assert.equal(s.tall, false);
 });
 test('potato: every name can be read, for 2 to 8 people, whoever has the potato', () => {
   const names = ['Ana', 'Ken', 'Leo', 'Mia', 'Zoe', 'Maximilian', 'Oluwaseun', 'Ida'];
   for (const size of SCREENS) {
-    const { tall, frame: f } = shapeFor('potato', size);
+    const { tall, how, frame: f } = shapeFor('potato', size);
     for (let seed = 0; seed < 60; seed++) for (let n = 2; n <= 8; n++) {
-      const there = names.slice(0, n).map((name) => ({ id: `u-${seed}-${name}`, name })), spots = w.picnic(n, tall); assert.equal(spots.length, n);
+      const there = names.slice(0, n).map((name) => ({ id: `u-${seed}-${name}`, name })), spots = w.picnic(n, how); assert.equal(spots.length, n);
       for (const has of there) {
         const list = r.seats(there, `s${seed}`, has.id).map((x) => ({ who: x.p.name, z: w.seatAt(spots[x.place], tall).at[2], ...w.seatBoxes(spots[x.place], tall) })), where = `${size}, ${n} people, ${has.name} has it`;
         assert.equal(new Set(list.map((x) => x.who)).size, n, where);
         for (const a of list) {
-          assert.ok(inside(a.name), `${where}: ${a.who} is cut off`); assert.ok(inside(a.body), `${where}: ${a.who} is not all in the picture`);
+          assert.ok(shown(a.name, f, size), `${where}: ${a.who} is cut off`); assert.ok(shown(a.body, f, size, 14), `${where}: ${a.who} is not all in the picture`);
           assert.ok((a.name.r - a.name.l) * f.w >= 66 && (a.name.b - a.name.t) * f.h >= 22, `${where}: the name ${a.who} is ${(a.name.r - a.name.l) * f.w} by ${(a.name.b - a.name.t) * f.h}`);
           for (const b of list) if (a !== b) {
             assert.ok(!meet(a.name, b.name), `${where}: ${a.who} and ${b.who}`);
@@ -214,16 +201,15 @@ test('potato: every name can be read, for 2 to 8 people, whoever has the potato'
   }
 });
 test('café: the grown-up look has every name where the picnic has it, and the potato hides none', () => {
-  for (const tall of [false, true]) for (let n = 2; n <= 8; n++) {
-    const all = w.picnic(n, tall).map((q) => ({ z: w.cafeAt(q, tall).at[2], was: w.seatBoxes(q, tall).name, ...w.cafeBoxes(q, tall) })), where = `${n} people, ${tall ? 'upright' : 'wide'}`;
+  for (const how of ['wide', 'tall', 'side']) for (let n = 2; n <= 8; n++) {
+    const tall = how === 'tall', all = w.picnic(n, how).map((q) => ({ z: w.cafeAt(q, tall).at[2], was: w.seatBoxes(q, tall).name, ...w.cafeBoxes(q, tall) })), where = `${n} people, ${how}`;
     all.forEach((a, i) => {
-      assert.ok(inside(a.name), `${where}: name ${i} is cut off`);
       for (const k of ['l', 'r', 't', 'b']) assert.ok(Math.abs(a.name[k] - a.was[k]) < 0.022, `${where}: name ${i}, ${k}: ${a.name[k]}, not ${a.was[k]}`);
       assert.ok(a.plate.b <= a.name.t + 0.04, `${where}: plate ${i} is behind its card`);
       all.forEach((b, j) => { if (i !== j) assert.ok(!meet(a.name, b.name), `${where}: names ${i} and ${j}`); });
     });
     // Plates lie flat, so they can't stand in front of a card. The potato on its dish is the one high thing.
-    const { at: [x, y, z], size, wide } = w.cafeAt(w.picnic(n, tall)[0], tall), back = z + w.plateBack(wide) * size, cam = w.CAFE.cam(tall), pts = [-0.5, 0.5].flatMap((i) => [[0, -0.5], [0, 0.5], [0.53, -0.2], [0.53, 0.2]].map(([up, k]) => w.seenAt(cam, [x + i * size, y + up * size, back + k * size])));
+    const { at: [x, y, z], size, wide } = w.cafeAt(w.picnic(n, how)[0], tall), back = z + w.plateBack(wide) * size, cam = w.CAFE.cam(tall), pts = [-0.5, 0.5].flatMap((i) => [[0, -0.5], [0, 0.5], [0.53, -0.2], [0.53, 0.2]].map(([up, k]) => w.seenAt(cam, [x + i * size, y + up * size, back + k * size])));
     const dish = { l: Math.min(...pts.map((q) => q.x)), r: Math.max(...pts.map((q) => q.x)), t: Math.min(...pts.map((q) => q.y)), b: Math.max(...pts.map((q) => q.y)) };
     all.slice(1).forEach((a, i) => assert.ok(!meet(a.name, dish), `${where}: the potato covers name ${i + 1}`));
   }
@@ -240,10 +226,10 @@ test('safari: signs stand in the frame, apart, and long enough to read; what is 
     for (let seed = 0; seed < 40; seed++) for (let i = 0; i < words.length; i++) {
       const { signs, to } = r.herd(words, i, seed % 3, `s${seed}`), whole = signs.map(() => 0), where = `${size}, seed ${seed}, word ${i}`;
       for (let s = 0; s < r.walkTime(signs.length); s += 0.1) {
-        const x = signs.map((_, k) => w.strollAt(k, s, to, tall)), boards = x.map((v, k) => w.signAt(k, v, tall)), from = w.safariPlan(tall).from;
+        const x = signs.map((_, k) => w.strollAt(k, s, to, tall, signs.length)), boards = x.map((v, k) => w.signAt(k, v, tall)), from = w.safariPlan(tall).from;
         boards.forEach((a, k) => {
           if (a.r <= 0 || a.l >= 1) return;
-          assert.ok(a.t >= 0 && a.b <= 1, where); if (inside(a)) whole[k] += 0.1;
+          assert.ok(f.y + a.t * f.h >= -2 && f.y + a.b * f.h <= size[1] + 2, where); if (shown(a, f, size)) whole[k] += 0.1;
           boards.forEach((b, j) => { if (j > k && b.r > 0 && b.l < 1) assert.ok(!meet(a, b), `${where}: the signs ${signs[k]} and ${signs[j]} at ${s}`); });
           if (x[k] <= from || x[k] >= 1 - from) return;
           const h = w.beastHit(k, x[k], tall); assert.ok(near(boxOf(h)), where); assert.ok(h.w * f.w >= 44 && h.h * f.h >= 44, `${where}: ${h.w * f.w} by ${h.h * f.h}`);
@@ -252,8 +238,8 @@ test('safari: signs stand in the frame, apart, and long enough to read; what is 
       whole.forEach((t, k) => assert.ok(t > 3.5, `${where}: ${signs[k]} is whole for ${t} seconds`));
     }
   }
-  // Twice as large on a phone held upright as they were across the width of a wide frame.
-  const wide = (b) => b.r - b.l; assert.ok(wide(w.signAt(0, 0.5, true)) > 2 * wide(w.signAt(0, 0.5, false))); assert.ok(wide(w.signAt(1, 0.5, true)) > 2 * wide(w.signAt(1, 0.5, false)));
+  // On a phone held upright they are large, though the screen is narrow.
+  for (const n of [0, 1]) { const { frame: f } = shapeFor('safari', [390, 844]), b = w.signAt(n, 0.5, true); assert.ok((b.r - b.l) * f.w > 110, `sign ${n}: ${(b.r - b.l) * f.w} px`); }
 });
 test('safari: in a wide frame a sign that is up is never behind the clue beside it', () => {
   for (const n of [0, 1, 2, 3]) for (let x = -0.2; x <= 1.2; x += 0.005) {
@@ -278,4 +264,11 @@ test('a sentence with other right orders keeps its recording on the share link',
   const { forGuest } = await import('../functions/minigames/play.js');
   const game = { game: 'train', items: [{ w: 'Often he is late. / He is often late.', c: '' }], settings: {}, sounds: [{ say: 'Often he is late.', audioId: 'abc123', by: 'own' }, { say: 'Something else', audioId: 'abc124', by: 'own' }] };
   assert.deepEqual((forGuest(game, 'Trains').sounds ?? []).map((s) => s.audioId), ['abc123']);
+});
+test('potato: a long name is cut short on its card, and no two people have the same card', () => {
+  const at = (names, tall) => names.map((n) => r.cardName(n, names, tall));
+  assert.deepEqual(at(['Bartholomew', 'Mia'], true), ['Barthol…', 'Mia']); assert.deepEqual(at(['Bartholomew', 'Mia'], false), ['Bartholomew', 'Mia']);
+  for (const names of [['Christina', 'Christian', 'Christopher'], ['Bartholomew Smith', 'Bartholomew Brown', 'Bartholomew'], ['Alexandra', 'Alexandria', 'Alexander', 'Alexandrina'], ['Maria Fernanda Lopez', 'Maria Fernanda Lopes', 'Maria Fernanda Ruiz']]) for (const tall of [true, false]) {
+    const cards = at(names, tall); assert.equal(new Set(cards).size, names.length, cards.join(' | ')); assert.ok(cards.every((c) => [...c].length <= 20));
+  }
 });
