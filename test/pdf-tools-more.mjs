@@ -195,7 +195,7 @@ export async function smallerFile(s, base, axe, found) {
   const info = () => p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes, id);
   assert.equal(await info(), before.length);
   await go.click(); await p.getByText('The original is kept with your PDF.').waitFor({ timeout: 60000 });
-  await p.locator('.sf-sizes', { hasText: 'as small as it gets' }).waitFor({ timeout: 60000 });
+  await p.locator('.sf-sizes', { hasText: 'The file can’t be made any smaller' }).waitFor({ timeout: 60000 });
   const less = await info(); assert.ok(less < before.length * 0.5, `${before.length} → ${less}`);
   const after = await grab(p); assert.equal(await textOf(after), words, 'the same words, with the change');
   const widths = (d) => d.context.enumerateIndirectObjects().map(([, o]) => Number(String(o.dict?.get(PDFName.of('Width')))));

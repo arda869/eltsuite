@@ -689,7 +689,6 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       <div className={'pds-body' + (wide ? ' lesson-layout' + panels.cls : '')} style={wide ? { ['--lw' as string]: '200px', ['--rw' as string]: `${Math.max(PANE_WIDTHS.right, widths.widths.right)}px` } : undefined}>
         {wide ? (panels.left || panels.moving) && <PagesPane pages={pagesProps} arranging={open === 'arrange'} arrange={own ? toggle('arrange') : undefined} /> : <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small />}
         <div className="pds-mid">
-        {wide && <div className="panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the pages" /><PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the side panel" /></div>}
         <div className="pds-stage">
           <div ref={setStage} className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} tabIndex={0} role="region" aria-label="Pages" onContextMenu={pageMenuAt} style={{ ['--pdf-width' as string]: zoom.width ? `${zoom.width}px` : '100%' }}>
             <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
@@ -738,6 +737,8 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
             {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote change={pageEdit && !phone} r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
           </div>
         </div>
+        {/* After the pages, so that Tab from the bar comes to the pages first. */}
+        {wide && <div className="panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the pages" /><PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the side panel" /></div>}
         </div>
         {wide && panels.right && <PaneResizer side="right" width={Math.max(PANE_WIDTHS.right, widths.widths.right)} onWidth={(w) => widths.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => widths.reset('right')} />}
         {wide ? (panels.right || panels.moving) && (
