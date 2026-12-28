@@ -60,11 +60,9 @@ export class StandInCall {
   private sid = Math.random().toString(36).slice(2, 10);
   private known = new Set<string>();
   private listen = (e: StorageEvent) => {
-    if (e.key === KEY && this.room) {
-      // Taken out by a host: Daily leaves the room for us.
-      if (this.known.has(this.sid) && !read()[this.room]?.[this.sid]) { this.room = ''; this.known.clear(); this.emit('left-meeting'); return; }
-      this.look();
-    }
+    if (e.key === KEY && this.room) this.look();
+    // Taken out by a host: Daily leaves the room for us.
+    if (e.key === 'mockcallout' && this.room && e.newValue?.split(' ')[0] === this.sid) (this.out(), this.room = '', this.known.clear(), this.emit('left-meeting'));
     if (e.key === 'mockcallsay' && e.newValue && this.room) {
       const m = JSON.parse(e.newValue) as { room: string; from: string; data: unknown };
       if (m.room === this.room && m.from !== this.sid) this.emit('app-message', { data: m.data, fromId: m.from });
@@ -189,6 +187,7 @@ export class StandInCall {
   }
   updateParticipant(id: string, p: { eject?: boolean }) {
     if (!p.eject) return;
+    localStorage.setItem('mockcallout', `${id} ${Date.now()}`);
     const all = read();
     if (all[this.room]) delete all[this.room][id];
     write(all);
