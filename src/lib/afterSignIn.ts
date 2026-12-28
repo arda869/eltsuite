@@ -1,3 +1,4 @@
+import { isHere } from './site';
 // Where to go back to after signing in (a shared link opened while signed out).
 export const AFTER_SIGN_IN = 'll.afterSignIn';
 
@@ -7,7 +8,7 @@ export function ownAddress(address: string): string {
   if (!inside(address)) return '';
   try {
     const url = new URL(address, location.origin), own = url.pathname + url.search + url.hash;
-    return url.origin === location.origin && inside(own) ? own : '';
+    return isHere(url) && inside(own) ? own : '';
   } catch {
     return '';
   }

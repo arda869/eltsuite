@@ -12,6 +12,7 @@ import { fetchPageAt } from './lib/fetchAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
+import { inApp, nativeHost } from './lib/native';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
 import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
@@ -75,6 +76,10 @@ const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.Desig
 const TourPage=lazy(()=>import('./public/TourPage').then(m=>({default:m.TourPage})));
 const SchoolsPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignSchools})));
 const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAi})));
+
+// The app opens on signing in. The pages that say what ELT Suite is and costs are the website's.
+const AppHost = lazy(nativeHost);
+const webOnly = (page: JSX.Element) => (inApp() ? <Navigate to="/" replace /> : page);
 
 // Pages load when they are first opened, so the first screen comes up quickly.
 const QuizPlayPage = lazy(() => import('./quiz/PlayPage').then((m) => ({ default: m.QuizPlayPage })));
@@ -221,7 +226,7 @@ function Home() {
   useEffect(() => { if (ready && user && after) { try { sessionStorage.removeItem(AFTER_SIGN_IN); } catch { /* This browser may block session storage. */ } } }, [ready, user, after]);
   if (!ready) return <Boot />;
   // learn.eltsuite.com: the learners' home page, to join a class.
-  if (!user) return onLearnSite() ? <LearnerJoin home /> : new URLSearchParams(window.location.search).has('code') ? <SignIn /> : <PublicHome />;
+  if (!user) return onLearnSite() ? <LearnerJoin home /> : new URLSearchParams(window.location.search).has('code') || inApp() ? <SignIn /> : <PublicHome />;
   // The page asked for while signed out: a document, a class, a shared link, a learner's lesson. It is
   // kept in this tab only, and is always an address of our own.
   if (canGoBackTo(after, isLearnerEmail(user.email))) return <Navigate to={after} replace />;
@@ -393,14 +398,14 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/classes" element={<TeacherOnly><AppGate app="classes"><TeacherHome /></AppGate></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><AppGate app="timetable"><TimetablePage /></AppGate></TeacherOnly>} />
           <Route path="/rooms/*" element={<RoomsRedirect />} />
-          <Route path="/tour" element={<TourPage />} />
+          <Route path="/tour" element={webOnly(<TourPage />)} />
           <Route path="/explore" element={<Navigate to="/tour" replace />} />
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/resources/:id" element={<PublicActivityPage />} />
           <Route path="/professional-learning" element={<OldLearningPage />} />
-          <Route path="/schools" element={<SchoolsPage />} />
-          <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/about" element={<AboutPage />} />
+          <Route path="/schools" element={webOnly(<SchoolsPage />)} />
+          <Route path="/pricing" element={webOnly(<PricingPage />)} />
+          <Route path="/about" element={webOnly(<AboutPage />)} />
           <Route path="/help" element={<Navigate to="/contact" replace />} />
           <Route path="/ai-and-your-teaching" element={<AiPublicPage />} />
           <Route path="/signin" element={<PublicSignIn />} />
@@ -488,6 +493,7 @@ createRoot(document.getElementById('root')!).render(
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />
+        {inApp() && <Suspense fallback={null}><AppHost /></Suspense>}
         <UndoHost />
         <FileJobs />
         <PasteNotesHost />
@@ -502,7 +508,7 @@ createRoot(document.getElementById('root')!).render(
     </AuthProvider>
   </StrictMode>,
 );
-startServiceWorker();
+if (!inApp()) startServiceWorker();
 // Unsaved recordings kept in this browser go after 30 days, even if no recording is opened. One that was closed on its way to
 // My Files goes on.
 try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).then(async () => { const uid = (await import('./lib/firebase')).auth.currentUser?.uid; if (uid) await (await import('./media/goOn')).goOnKeeping(uid); }).catch(() => {}), 8000); } catch { /* no storage here */ }

@@ -1,0 +1,29 @@
+{
+  "name": "eltsuite-ios",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ELT Suite for iPhone and iPad: the website, packed as an app. How to build it: docs/ios.md",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "site": "npm --prefix .. run build:ios",
+    "sync": "npm run site && cap sync ios",
+    "open": "cap open ios",
+    "setup": "node scripts/setup.mjs"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "9.0.0",
+    "@capacitor-firebase/messaging": "9.0.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/keyboard": "9.0.0",
+    "@capacitor/share": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

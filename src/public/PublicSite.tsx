@@ -4,6 +4,7 @@ import { TopBar } from '../components/TopBar';
 import { Wordmark } from '../components/Wordmark';
 import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
+import { inApp } from '../lib/native';
 import { useAlwaysLight } from '../lib/theme';
 import { AskForInvitation } from './AskInvitation';
 import { EmailLink, mail } from './EmailLink';
@@ -19,6 +20,8 @@ const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/contact', 'Contact']] },
   { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
+// The app has no pages about what ELT Suite is and costs: they are the website's.
+const inAppToo = ([to]: readonly [string, ...unknown[]]) => !inApp() || !['/tour', '/schools', '/pricing', '/about'].includes(to);
 const NAV: [string, string, string[]][] = [['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/schools', 'For schools', ['/schools']], ['/pricing', 'Pricing', ['/pricing']]];
 export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
@@ -71,7 +74,7 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
       <header className="pub-header" onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); toggle.current?.focus(); } }}>
         <Link to="/" className="pub-home-link" aria-label="ELT Suite home"><Wordmark /></Link>
         <nav id="public-nav" className={menu ? 'is-open' : ''} aria-label="Main navigation">
-          {NAV.map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}
+          {NAV.filter(inAppToo).map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}
           <div className="pub-nav-phone">
             {!inside && <MainButton />}
             {!inside && <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>}
@@ -95,9 +98,9 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
         </div>
         <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
-            {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
-            {heading === 'ELT Suite' && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
-            {heading === 'ELT Suite' && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
+            {links.filter(inAppToo).map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+            {heading === 'ELT Suite' && !inApp() && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
+            {heading === 'ELT Suite' && !inApp() && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
           </div>
         ))}</nav>
         <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span></div>

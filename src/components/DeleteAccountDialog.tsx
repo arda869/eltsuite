@@ -1,3 +1,4 @@
+import { inApp, nativeSignIn } from '../lib/native';
 import { WinActions, Window } from './Window';
 import { useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -21,6 +22,10 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
     if (!user || busy || typed !== 'DELETE') return;
     setErr(''); setBusy(true);
     try {
+      if (self && inApp() && user.providerData.some((p) => p.providerId === 'apple.com')) {
+        try { await (await nativeSignIn()).takeBackApple(user); }
+        catch (e) { if ((e as { code?: string }).code === 'auth/popup-closed-by-user') return; /* Anything else never keeps an account from going. */ }
+      }
       await httpsCallable(getFunctions(app, 'us-central1'), 'deleteAccount')({ uid: target?.uid || user.uid, confirmation: typed });
       setAccepted(true);
       if (self) {

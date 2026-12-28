@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { useEffect, useState } from 'react';
 import { arrayUnion, collection, deleteField, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
@@ -111,7 +112,7 @@ export function useHandIns(uid?: string) {
   return list;
 }
 
-export const lessonLink = (l: { classId: string; itemId: string }) => `${window.location.origin}/class/${l.classId}/lesson/${l.itemId}`;
+export const lessonLink = (l: { classId: string; itemId: string }) => `${siteOrigin()}/class/${l.classId}/lesson/${l.itemId}`;
 
 // Share one lesson with colleagues: they edit the class's lesson itself.
 export async function shareLesson(l: ClassLesson, people: Person[]) {

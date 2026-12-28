@@ -1,0 +1,144 @@
+// The iPhone app, with the phone played by this file: the site runs in a browser that has Capacitor's bridge on it.
+// node test/native-app-ui.mjs (needs `npx vite --config test/vite.config.ts` at BASE)
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE ?? 'http://127.0.0.1:5184', SHOTS = process.env.SHOTS;
+const browser = await chromium.launch();
+const phone = () => {
+  const said = (window.__phone = { calls: [], heard: {}, answers: {}, outside: [] });
+  const names = { FirebaseAuthentication: ['signInWithGoogle', 'signInWithApple'], FirebaseMessaging: ['checkPermissions', 'requestPermissions', 'getToken', 'deleteToken'], App: ['getLaunchUrl'], Filesystem: ['writeFile', 'appendFile', 'rmdir'], Share: ['share'], SystemBars: ['setStyle'], Paper: ['print', 'clock'] };
+  window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    PluginHeaders: Object.entries(names).map(([name, m]) => ({ name, methods: [...m.map((x) => ({ name: x, rtype: 'promise' })), { name: 'addListener' }, { name: 'removeListener', rtype: 'promise' }] })),
+    nativePromise: async (plugin, method, options) => {
+      said.calls.push([`${plugin}.${method}`, options]);
+      const a = said.answers[method] ?? { checkPermissions: { receive: 'prompt' }, requestPermissions: { receive: 'granted' }, getToken: { token: 'phone-token' }, writeFile: { uri: 'file:///shared/x' } }[method];
+      if (a?.fail) throw new Error(a.fail);
+      return a;
+    },
+    nativeCallback: (plugin, method, options, then) => { said.heard[options.eventName] = then; return Promise.resolve('1'); },
+  };
+  window.open = (url) => { said.outside.push(String(url)); return null; };
+};
+const newPhone = async (on = true) => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  await c.addInitScript(phone);
+  // Google and Apple stay off until their keys are in place: here they are on.
+  if (on) await c.route('**/src/lib/native.ts*', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace('appGoogle: false, appApple: false', 'appGoogle: true, appApple: true') }); });
+  const p = await c.newPage();
+  p.setDefaultTimeout(45000);
+  // Above the home line, as on an iPhone. The site starts under the clock (App.swift).
+  await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+  return p;
+};
+const calls = (p, name) => p.evaluate((n) => window.__phone.calls.filter((c) => c[0] === n).map((c) => c[1]), name);
+const shot = (p, name) => SHOTS && p.screenshot({ path: `${SHOTS}/${name}.png` });
+const step = async (name, run) => { await run(); console.log('ok  ' + name); };
+
+await step('the app opens on signing in, and never on the website’s pages or prices', async () => {
+  const p = await newPhone(false);
+  await p.goto(BASE + '/');
+  await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+  assert.equal(await p.getByRole('button', { name: /Google|Apple/ }).count(), 0, 'what is not set up is not shown');
+  assert.equal(await p.getByText('Pricing').count(), 0);
+  await p.goto(BASE + '/pricing');
+  await p.waitForURL(BASE + '/');
+  await p.goto(BASE + '/contact');
+  await p.getByRole('heading', { name: 'We’d like to hear from you' }).waitFor();
+  assert.equal(await p.getByText('£').count(), 0);
+  await p.context().close();
+});
+
+await step('Google and Apple use the phone’s own window, and a new account still needs an invitation', async () => {
+  const p = await newPhone();
+  await p.goto(BASE + '/');
+  const google = p.getByRole('button', { name: 'Continue with Google' }), apple = p.getByRole('button', { name: 'Continue with Apple' });
+  await google.waitFor();
+  await shot(p, 'signin');
+  await p.evaluate(() => { window.__phone.answers.signInWithGoogle = { fail: 'The user canceled the sign-in flow.' }; });
+  await google.click();
+  await p.waitForFunction(() => window.__phone.calls.some((c) => c[0] === 'FirebaseAuthentication.signInWithGoogle'));
+  await google.and(p.locator(':enabled')).waitFor();
+  assert.equal(await p.locator('form [role=alert]').count(), 0, 'closing the window is not a problem');
+  await p.evaluate(() => { window.__phone.answers.signInWithApple = { credential: { idToken: 'private@relay.example', nonce: 'n' }, user: { displayName: 'Ana Silva' } }; });
+  // The rules refuse a profile without an invitation (firestore.rules, codeUsedNow): the stand-in is told to do the same.
+  await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/', count: 9, code: 'permission-denied' }])));
+  await apple.click();
+  await p.getByText(/couldn’t finish account setup without a valid invitation/).waitFor();
+  await p.context().close();
+});
+
+const p = await newPhone();
+await p.goto(BASE + '/dev.html?as=teacher&seed&colleagues');
+await p.waitForFunction(() => window.__phone.heard.appUrlOpen && window.__phone.heard.notificationActionPerformed);
+const there = (path) => p.waitForFunction((x) => location.pathname + location.search === x, path);
+
+await step('links and notifications open their page in the app', async () => {
+  await p.evaluate(() => window.__phone.heard.appUrlOpen({ url: 'https://eltsuite.com/timetable' }));
+  await there('/timetable');
+  await p.evaluate(() => window.__phone.heard.notificationActionPerformed({ notification: { data: { link: '/settings' } } }));
+  await there('/settings');
+  await p.evaluate(() => window.__phone.heard.appUrlOpen({ url: 'https://example.com/classes' }));
+  await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => location.pathname), '/settings', 'somebody else’s link goes nowhere');
+});
+
+await step('the strip behind the clock follows the look', async () => {
+  assert.deepEqual(await calls(p, 'Paper.clock'), [{ colour: '#f8f8f9' }]);
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await p.waitForFunction(() => window.__phone.calls.some((c) => c[0] === 'SystemBars.setStyle' && c[1].style === 'DARK'));
+  assert.equal((await calls(p, 'Paper.clock')).at(-1).colour, '#1f1d1b');
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+});
+
+await step('turning notifications on saves this phone, and turning them off takes it away', async () => {
+  await p.goto(BASE + '/settings#set-messages');
+  const flip = p.getByRole('switch', { name: 'Notifications on this device' });
+  await flip.scrollIntoViewIfNeeded();
+  await p.evaluate(() => { window.__phone.answers.checkPermissions = { receive: 'granted' }; });
+  await flip.click();
+  const saved = () => p.evaluate(async () => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); const s = await getDoc(doc({}, 'pushTokens', 'phone-token')); return s.exists() ? s.data() : null; });
+  await p.waitForFunction(() => localStorage.getItem('ll.push') === 'phone-token');
+  const d = await saved();
+  assert.equal(d.platform, 'ios');
+  assert.ok(d.uid && d.key);
+  assert.equal(await p.getByText('Add ELT Suite to your home screen').count(), 0, 'it is on the home screen already');
+  await p.waitForFunction(() => document.querySelector('[role=switch][aria-label="Notifications on this device"]')?.getAttribute('aria-checked') === 'true');
+  await flip.click();
+  await p.waitForFunction(() => localStorage.getItem('ll.push') === null);
+  assert.equal(await saved(), null);
+  assert.equal((await calls(p, 'FirebaseMessaging.deleteToken')).length, 1);
+});
+
+await step('a download opens the share window', async () => {
+  await p.evaluate(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['hello'])); a.download = 'Unit 3.csv'; a.click(); URL.revokeObjectURL(a.href); });
+  await p.waitForFunction(() => window.__phone.calls.some((c) => c[0] === 'Share.share'));
+  const [file] = await calls(p, 'Filesystem.writeFile');
+  assert.deepEqual([file.path, atob(file.data)], ['shared/Unit 3.csv', 'hello']);
+});
+
+await step('a new tab becomes a page here, the phone’s browser, or a sheet to print', async () => {
+  await p.evaluate(() => window.open('/classes', '_blank'));
+  await there('/classes');
+  await p.evaluate(() => window.open('https://example.com/a', '_blank', 'noopener'));
+  assert.deepEqual(await p.evaluate(() => window.__phone.outside), ['https://example.com/a']);
+  await p.evaluate(() => {
+    const w = window.open('', '_blank');
+    w.document.write('<!doctype html><html><head><title>Unit 3</title><style>@page{size:A5}</style></head><body><h1>Unit 3</h1><script>document.body.append("laid out"); window.print();</script></body></html>');
+    w.document.close();
+  });
+  await p.waitForFunction(() => window.__phone.calls.some((c) => c[0] === 'Paper.print'));
+  const [paper] = await calls(p, 'Paper.print');
+  assert.deepEqual([paper.name, paper.width, paper.height], ['Unit 3', 420, 595]);
+  assert.ok(paper.html.includes('laid out') && !paper.html.includes('<script'));
+  await p.getByRole('dialog', { name: 'Preview' }).getByRole('button', { name: 'Close' }).click();
+  assert.equal(await p.locator('.app-sheet').count(), 0);
+});
+
+await step('links we send people are the website’s, never the app’s own address', async () => {
+  const links = await p.evaluate(async () => { const m = await import('/src/lib/site.ts'), s = await import('/src/lib/sharing.ts'); return [m.classJoinLink('AB12'), m.siteOrigin(), s.shareLink('x')]; });
+  assert.deepEqual(links, ['https://learn.eltsuite.com/join?code=AB12', 'https://eltsuite.com', 'https://eltsuite.com/s/x']);
+});
+await browser.close();

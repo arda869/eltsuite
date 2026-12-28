@@ -5,11 +5,12 @@ import { Link } from 'react-router-dom';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, auth, googleProvider } from '../lib/firebase';
+import { app, auth } from '../lib/firebase';
+import { appleHere, googleHere, inApp } from '../lib/native';
+import { signInWithApple, signInWithGoogle } from '../lib/providerSignIn';
 import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
 import { cleanCode, codeProblem, codeState, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
@@ -32,6 +33,12 @@ const GOOGLE = (
     <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z" />
     <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.3.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.8-6.1z" />
     <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z" />
+  </svg>
+);
+
+const APPLE = (
+  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M16.4 12.7c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.7.9-.8 0-2-.9-3.2-.9-1.7 0-3.2 1-4.1 2.4-1.700 3-.4 7.500 1.300 10 .8 1.200 1.800 2.600 3.100 2.500 1.200 0 1.700-.8 3.200-.8s1.900.8 3.200.8c1.300 0 2.200-1.200 3-2.400.900-1.400 1.300-2.700 1.300-2.800 0 0-2.600-1-2.600-4zM14 5.300c.7-.800 1.100-2 1-3.100-1 0-2.200.7-2.900 1.500-.6.7-1.200 1.900-1 3 1.100.1 2.200-.6 2.900-1.400z" />
   </svg>
 );
 
@@ -124,7 +131,8 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     }
   }
 
-  const google = () => run(async () => void (await signInWithPopup(auth, googleProvider)));
+  const google = () => run(async () => void (await signInWithGoogle()));
+  const apple = () => run(async () => void (await signInWithApple()));
 
   // An invitation code: looked up, then the form to make the account, with what the code says.
   async function openInvitation(text: string, fromLink = false) {
@@ -222,7 +230,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
             <b>{code.orgName ? `You’re invited to ${code.orgName}` : 'You’re invited'}</b>
             <span>
               Your invitation code {code.code} is ready
-              {code.email ? `, for ${code.email}` : ''}. Make your account with Google or a password.
+              {code.email ? `, for ${code.email}` : ''}. Make your account {appleHere() ? 'with Google, Apple or a password' : googleHere() ? 'with Google or a password' : 'with a password'}.
             </span>
           </span>
         )}
@@ -237,11 +245,15 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
 
         {(mode === 'signin' || mode === 'create') && (
           <>
-            <button type="button" className="btn tall block" onClick={google} disabled={busy} style={{ fontWeight: 600 }}>
+            {googleHere() && <button type="button" className="btn tall block" onClick={google} disabled={busy} style={{ fontWeight: 600 }}>
               {GOOGLE}
               Continue with Google
-            </button>
-            <div className="divider">or</div>
+            </button>}
+            {appleHere() && <button type="button" className="btn tall block" onClick={apple} disabled={busy} style={{ fontWeight: 600 }}>
+              {APPLE}
+              Continue with Apple
+            </button>}
+            {(googleHere() || appleHere()) && <div className="divider">or</div>}
           </>
         )}
 
@@ -334,7 +346,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       </form>
   );
   if (toNew) return <Loader full label="One moment…" />;
-  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
+  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure>{!inApp() && <Link className="pub-text-link" to="/">Back to the homepage</Link>}</div>{form}</main></PublicLayout>;
   if (opening) return <Loader full label="Opening the invitation" />;
   return <main className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</main>;
 }

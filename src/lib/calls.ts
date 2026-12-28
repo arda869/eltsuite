@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { onEngineEnded, startEngine, stopEngine } from './callEngine';
@@ -224,7 +225,7 @@ export async function makeCallLink(l: Omit<CallLink, 'by' | 'at'>): Promise<stri
   await setDoc(doc(db, 'callLinks', code), JSON.parse(JSON.stringify({ ...l, by: auth.currentUser?.uid ?? '', at: Date.now() })));
   return code;
 }
-export const callLinkUrl = (code: string) => `${location.origin}/call/${code}`;
+export const callLinkUrl = (code: string) => `${siteOrigin()}/call/${code}`;
 // A meeting's link for people without an account: made once, kept on the session, and pointed at
 // the meeting's room each time it starts. Until then the link waits for it.
 export async function guestLink(s: { id: string; title: string; guest?: string; live?: { url: string; at: number } | null }, byName: string): Promise<string> {

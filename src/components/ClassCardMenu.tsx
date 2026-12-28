@@ -1,3 +1,4 @@
+import { siteOrigin } from '../lib/site';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppOn } from '../lib/admin';
@@ -22,7 +23,7 @@ export function useClassCardMenu(classes: ClassDoc[]): { card: (c: ClassDoc) => 
     onContextMenu: (e: MouseEvent) => openMenu(e, [
       { label: 'Open', icon: 'fullscreen', onClick: () => navigate(`/class/${k.id}`) },
       { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/class/${k.id}`, '_blank', 'noopener') },
-      { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${window.location.origin}/class/${k.id}`).catch(() => {}) },
+      { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${siteOrigin()}/class/${k.id}`).catch(() => {}) },
       'sep',
       ...(canEdit(k, user?.uid) ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(k.id) }] : []),
       ...(user && appOn('messages') && k.learnerCount ? [{ label: 'Message the class', icon: 'message', onClick: () => void messageClass(user, k).then((to) => to && navigate(to)) }] : []),

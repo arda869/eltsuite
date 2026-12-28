@@ -1,9 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { browserPopupRedirectResolver, browserSessionPersistence, getAuth, GoogleAuthProvider, initializeAuth } from 'firebase/auth';
+import { browserPopupRedirectResolver, browserSessionPersistence, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
 import { getDatabase } from 'firebase/database';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache } from 'firebase/firestore';
 import { firebaseConfig } from './firebaseConfig';
 import { usingTemporaryFirestore } from './firestoreRecovery';
+import { inApp } from './native';
 
 export const app = initializeApp(firebaseConfig);
 // A "view as a learner" tab keeps its sign-in to itself, so the teacher's other tabs stay signed in.
@@ -14,7 +15,8 @@ const proxyTab = (() => {
     return false;
   }
 })();
-export const auth = proxyTab ? initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }) : getAuth(app);
+// In the iPhone app there are no pop-up windows, and getting ready for them would hold the start up.
+export const auth = inApp() ? initializeAuth(app, { persistence: indexedDBLocalPersistence }) : proxyTab ? initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }) : getAuth(app);
 
 // Answers and edits are kept on the device first and sent when the connection returns.
 // The device cache is shared by all open tabs, and only one tab talks to the server for all of them,

@@ -43,7 +43,7 @@ function client({ saved = true, permission = 'granted', failSave = false, failTo
   const messaging = { isSupported: async () => { calls.push('supported'); return true; }, getMessaging: () => ({}), getToken: async () => { calls.push('token'); if (failToken) throw { code: 'messaging/token-subscribe-failed', message: 'private-token' }; return 'private-token'; }, deleteToken: async () => { calls.push('delete-token'); } };
   const module = { exports: {} };
   vm.runInNewContext(pushSource, {
-    exports: module.exports, require: name => name === 'firebase/messaging' ? messaging : name === 'firebase/firestore' ? firestore : {},
+    exports: module.exports, require: name => name === 'firebase/messaging' ? messaging : name === 'firebase/firestore' ? firestore : name === './native' ? { inApp: () => false } : {},
     window: { Notification: notification, matchMedia: () => ({ matches: true }) }, Notification: notification,
     navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 1, serviceWorker: { register: async () => { calls.push('register'); return reg; }, getRegistration: async () => reg } },
     location: { origin: 'https://learn.eltsuite.com', protocol: 'https:' },

@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch, type Unsubscribe } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -19,7 +20,7 @@ export async function createSession(host: { uid: string; name: string }, guests:
   const r = await addDoc(sessions, { host: host.uid, hostName: host.name, title, members, names: Object.fromEntries([host, ...guests].map((g) => [g.uid, g.name])), state: 'waiting', round: 0, createdAt: Date.now() });
   return r.id;
 }
-export const sessionLink = (id: string) => `${window.location.origin}/media/together/${id}`;
+export const sessionLink = (id: string) => `${siteOrigin()}/media/together/${id}`;
 
 export function watchSession(id: string, on: (s: Session | null) => void): Unsubscribe {
   return onSnapshot(doc(sessions, id), (s) => on(s.exists() ? ({ id: s.id, ...(s.data() as Omit<Session, 'id'>) }) : null), () => on(null));

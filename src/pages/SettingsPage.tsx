@@ -1,3 +1,4 @@
+import { googleHere } from '../lib/native';
 import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
@@ -16,7 +17,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
-import { auth, db, googleProvider } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
@@ -572,8 +573,8 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
   const linkGoogle = async () => {
     setMsg('');
     try {
-      const { linkWithPopup } = await import('firebase/auth');
-      const r = await linkWithPopup(auth.currentUser!, googleProvider);
+      const { linkGoogle: link } = await import('../lib/providerSignIn');
+      const r = await link(auth.currentUser!);
       const g = r.user.providerData.find((p) => p.providerId === 'google.com')?.email ?? '';
       setGoogle(g);
       if (g && !saved) await saveEmail(g);
@@ -604,7 +605,7 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
   return (
     <Section icon="lock" title="Sign-in and email">
       {mode === 'required' && !google && !saved && <div className="set-must">Your teacher asks everyone to link an email. Link Google, or add your email below.</div>}
-      {mode !== 'off' && <Row title="Sign in with Google" hint={google ? `Linked to ${google}` : 'Then you can sign in with your Google account instead of your class code and PIN'}>
+      {mode !== 'off' && (google || googleHere()) && <Row title="Sign in with Google" hint={google ? `Linked to ${google}` : 'Then you can sign in with your Google account instead of your class code and PIN'}>
         {google ? (
           <span className="set-done">Linked</span>
         ) : (

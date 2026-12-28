@@ -1,0 +1,23 @@
+{
+  "appId": "com.eltsuite.app",
+  "appName": "ELT Suite",
+  "webDir": "../dist-ios",
+  "loggingBehavior": "debug",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f8f8f9"
+  },
+  "experimental": {
+    "ios": {
+      "spm": {
+        "swiftToolsVersion": "6.1",
+        "packageTraits": { "@capacitor-firebase/authentication": ["Google"] }
+      }
+    }
+  },
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": true, "providers": ["google.com", "apple.com"] },
+    "FirebaseMessaging": { "presentationOptions": [] },
+    "Keyboard": { "resize": "native" }
+  }
+}

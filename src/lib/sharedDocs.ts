@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { forgetNames, writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -70,7 +71,7 @@ export type SharedDoc = {
 };
 
 const col = collection(db, 'sharedDocs');
-export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
+export const docLink = (id: string) => `${siteOrigin()}/doc/${id}`;
 
 export type DocKind = 'game' | 'minigame' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };

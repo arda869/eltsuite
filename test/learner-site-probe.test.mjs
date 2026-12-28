@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/lib/site.ts', import.meta.url), 'utf8');
+// On the website, not in the iPhone app.
+const source = readFileSync(new URL('../src/lib/site.ts', import.meta.url), 'utf8').replace("import { inApp } from './native';", 'const inApp = () => false;');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const stored = new Map();
 globalThis.localStorage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) };

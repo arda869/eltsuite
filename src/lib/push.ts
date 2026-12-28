@@ -1,6 +1,7 @@
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { app, db } from './firebase';
+import { inApp, nativePush } from './native';
 
 // Public web-push certificate from this Firebase project; never a server credential.
 export const VAPID_KEY = 'BG4WQX_uXyVf6qWOCgViDjVnWgzIub0Ko31AL_FPy0kPO9sOXcq5yohlNV36fPqwkX1qe7KNydWm-ZEM7nQwpjc';
@@ -8,7 +9,7 @@ export type PushState = 'unsupported' | 'install-first' | 'not-ready' | 'denied'
 type Stage = 'permission' | 'service worker' | 'token' | 'save' | 'saved';
 export type PushDiagnostic = { step: Stage; code: string; at: number };
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+export const isStandalone = () => inApp() || window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 const ON = 'll.push';
 const OFF = 'll.push.disabled';
 const WANT = 'll.push.wanted';
@@ -50,6 +51,7 @@ class PushSetupError extends Error {
 }
 
 export async function pushState(uid?: string): Promise<PushState> {
+  if (inApp()) return (await nativePush()).pushState(uid);
   if (isIos() && !isStandalone()) return 'install-first';
   if (!('serviceWorker' in navigator) || !('Notification' in window) || !(await isSupported().catch(() => false))) return 'unsupported';
   if (!VAPID_KEY) return 'not-ready';
@@ -118,6 +120,7 @@ function registerOnce(uid: string, key: string, role: string, classId: string): 
   return registering;
 }
 export async function enablePush(uid: string, key: string, role: string, classId = '') {
+  if (inApp()) return (await nativePush()).enablePush(uid, key, role, classId);
   // Request permission directly from the button gesture, before any async capability checks.
   try {
     if (isIos() && !isStandalone()) throw new PushSetupError('permission', 'push/install-first');
@@ -137,11 +140,13 @@ export async function enablePush(uid: string, key: string, role: string, classId
 
 // Recover failed first saves as well as expired tokens, without prompting for permission.
 export async function renewPush(uid: string, key: string, role: string, classId = '') {
+  if (inApp()) return (await nativePush()).renewPush(uid, key, role, classId);
   if ((!read(ON) && read(WANT) !== '1' && read(WANT) !== uid) || read(OFF) === '1' || !('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || (isIos() && !isStandalone())) return;
   if (!(await isSupported().catch(() => false))) return;
   await registerOnce(uid, key, role, classId).catch(() => {}); // safe diagnostics were saved above
 }
 export async function disablePush() {
+  if (inApp()) return (await nativePush()).disablePush();
   // Serialize with renewal so an in-flight registration cannot turn notifications back on.
   await registering?.catch(() => {});
   const token = read(ON);
@@ -156,6 +161,7 @@ export async function disablePush() {
 // and the server drops the record. Their choice stays, so notifications are back when they sign in again,
 // for them only.
 export async function forgetThisDevice(uid: string, ms = 2500) {
+  if (inApp()) return (await nativePush()).forgetThisDevice(uid, ms);
   const token = read(ON);
   if (!token && !registering) return;
   const off = read(OFF);

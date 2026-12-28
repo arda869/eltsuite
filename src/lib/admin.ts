@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { useEffect, useState } from 'react';
 import { notSession } from './classes';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
@@ -561,7 +562,7 @@ export const cancelInvite = async (id: string) => (await import('firebase/firest
 // Somebody invited as a teacher becomes an admin too when they say yes (super admins only, firestore.rules).
 export const inviteAsAdmin = (id: string) => updateDoc(doc(db, 'orgInvites', id), { admin: true });
 export const resendInvite = (id: string) => updateDoc(doc(db, 'orgInvites', id), { mailed: deleteField() });
-export const inviteLink = (id: string) => `${window.location.origin}/invite/${id}`;
+export const inviteLink = (id: string) => `${siteOrigin()}/invite/${id}`;
 export function useInvite(id?: string) {
   const [inv, setInv] = useState<OrgInvite | null | undefined>(undefined);
   useEffect(() => {
