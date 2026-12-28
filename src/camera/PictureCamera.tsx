@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { buzz } from '../lib/buzz';
 import { useBackCloses } from '../lib/touch';
 import { UiIcon } from '../components/UiIcon';
 import { WinCloseIcon } from '../components/Window';
@@ -95,6 +96,7 @@ export function PictureCamera({ lesson, auto, left, shots, note, doneOff, onPict
     try {
       const picture = asJpeg(v, { x: (v.videoWidth - w) / 2, y: (v.videoHeight - h) / 2, w, h }, PHONE_STEPS, FROM_PHONE);
       setFlash((n) => n + 1);
+      buzz('done');
       onPicture(picture);
     } catch { setError('We couldn’t take that picture. Try again.'); }
   };

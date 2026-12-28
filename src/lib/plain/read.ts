@@ -92,7 +92,7 @@ export class PlainReader implements Reader {
     const near = far <= 0.4;
     if (sign !== ':' && !near) return;
     this.unknownNames.push({ name: signs(name).trim(), near });
-    this.note(line, near ? `We don’t know “${signs(name).trim()}”, so it’s still as you typed it. Try ${shortly(best)}` : `We don’t know “${signs(name).trim()}”, so it’s still as you typed it. “Copy for your AI” has all the names you can use.`, as);
+    this.note(line, near ? `We don’t know “${signs(name).trim()}”, so we’ve kept your own text. Try ${shortly(best)}` : `We don’t know “${signs(name).trim()}”, so we’ve kept your own text. “Copy for your AI” has all the names you can use.`, as);
   }
 
   settings = (line: string, settings: Setting[], attrs: Attrs, set?: Set<string>): string => {
@@ -338,7 +338,7 @@ export function settled(content: Node[]): Node[] {
 export function readBlocks(text: string, opts: ReadOptions = {}): { content: Node[]; notes: Note[]; made: number; near: boolean } {
   const r = new PlainReader(opts), content = r.blocks(r.hide(protect(text)).split('\n')).map((n) => {
     if (n.type !== INFO) return n;
-    r.note(n.attrs!.line, 'Labels, versions, settings and teacher’s notes go with a whole task, so put them under its # title. This line is still as you typed it.');
+    r.note(n.attrs!.line, 'Labels, versions, settings and teacher’s notes go with a whole task, so put them under the task’s # title. We’ve kept your own text on this line.');
     return paragraph([{ type: 'text', text: n.attrs!.as }]);
   });
   return { content: withIds(settled(content), r.id), notes: r.notes, made: r.made, near: r.unknownNames.some((x) => x.near) };

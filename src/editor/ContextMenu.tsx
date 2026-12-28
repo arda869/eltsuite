@@ -20,6 +20,7 @@ import { tableHere } from './tableOps';
 import { menuSize, placeAtPointer } from '../components/placeMenu';
 import { ClipRow } from '../components/ClipRow';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
+import { buzz } from '../lib/buzz';
 
 // The colour each button shows under its icon: what the selection has now, or the usual one.
 const HL_SHOWN = (e: Editor) => { const c = e.isActive('highlight') ? String(e.getAttributes('highlight').color ?? '') : ''; return HIGHLIGHTS.find((h) => h.key === c)?.bg ?? (/^#/.test(c) ? c : '#fbefa0'); };
@@ -100,6 +101,7 @@ export function EditorContextMenu({
       const pm = target.closest('.ProseMirror');
       if (!pm || target.closest('input, textarea, select, .gap-pop, .def-pop, .pick-settings, .r-item, .r-add')) return;
       e.preventDefault();
+      buzz('tick');
       // Right-click on a question or other object: select the whole object. Not on one inside chosen cells, whose menu is
       // for all of them.
       const chosen = editor.state.selection instanceof CellSelection && !!target.closest('.selectedCell');

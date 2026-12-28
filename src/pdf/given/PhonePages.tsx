@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { usePhone } from '../../components/phone';
 import { doubleTap, glide, pinch } from '../../lib/touch';
 import { closeUp, MOST, READ, SPACE } from './closeUp';
+import { within } from '../../lib/buzz';
 
 // The pages of a learner's PDF on a phone. They open as wide as the screen, so no line has to be pulled sideways.
 // Pressing an answer box moves in on it: its words are 16 px or more and it stays in view above the keyboard. When the
@@ -24,7 +25,7 @@ export function PhonePages({ drawing, label, children }: { /** A pen is in the h
     };
     /** Zoom about the place under the fingers, which may have moved too. */
     const about = (to: number, x: number, y: number, dx = 0, dy = 0, smooth = false) => {
-      const z = Math.min(MOST, Math.max(1, to)), r = v.getBoundingClientRect(), k = z / zoom;
+      const z = within(zoom, to, 1, MOST), r = v.getBoundingClientRect(), k = z / zoom;
       set(z, (v.scrollLeft + x - dx - r.left) * k - (x - r.left), (v.scrollTop + y - dy - r.top) * k - (y - r.top), smooth);
     };
     const field = (b: HTMLElement) => b.querySelector<HTMLElement>('.pdf-ans-in, .pdf-ans-said') ?? b;

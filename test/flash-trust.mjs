@@ -352,7 +352,7 @@ const cases = {
     assert.deepEqual(leo.slice(2, 5), ['1', '2', '1'], 'Leo: said 1, with help 2, on his own 1');
     assert.match(mia[1], /^1 of 3 Earlier progress: 1 card$/, 'Mia’s earlier progress shows, labelled: ' + mia[1]);
     assert.deepEqual(mia.slice(2, 5), ['0', '0', '0'], 'earlier progress is not counted as any kind of answer');
-    await s.p.getByText('Earlier progress was saved before ELT Suite kept how each card was answered').waitFor();
+    await s.p.getByText('Earlier progress was saved before we recorded how each card was answered').waitFor();
     const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('button', { name: 'Download as CSV', exact: true }).click()]);
     const csv = (await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8')).replace(/^\uFEFF/, '').split('\n');
     assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,Said they know,Right with help,Right on their own,Earlier progress,/);
@@ -373,7 +373,7 @@ const cases = {
     try {
       await openSet(s, id);
       await s.p.waitForTimeout(300);
-      assert.match(await s.p.locator('.fsx-due').innerText(), /Review the word that’s due/, 'only the starred card that is due is counted');
+      assert.match(await s.p.locator('.fsx-due').innerText(), /^Review 1 word due today$/, 'only the starred card that is due is counted');
       await s.p.locator('.fsx-due').click();
       await s.p.getByRole('button', { name: 'Show the answer', exact: true }).click();
       assert.equal((await s.p.locator('.st-prompt-t').first().innerText()).trim(), 'take off', 'Review opened the starred card');
@@ -394,7 +394,7 @@ const cases = {
       await s.p.getByRole('button', { name: 'All ways to study' }).click();
       // Again then Good starts the card over in the first box, so it comes back tomorrow.
       const tileText = (await s.p.locator('.st-mode.m-review').innerText()).replace(/\s+/g, ' ');
-      assert.match(tileText, /Nothing due now\. The next card comes back tomorrow\./, tileText);
+      assert.match(tileText, /Nothing due now\. Your next review is tomorrow\./, tileText);
     } finally {
       await s.p.evaluate(() => localStorage.removeItem('ll.flashStudy'));
     }
