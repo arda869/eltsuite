@@ -2,10 +2,11 @@ import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { copyPrivateActivityPicture } from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
 import { isProxyTab } from '../lib/proxy';
-import { COMMONS, PictureSearch } from './PictureSearch';
-import { STOCK, useStockOn } from '../lib/stock';
+import { PictureSearch } from './PictureSearch';
+import { webPictures } from '../lib/webPictures';
+import { useStockOn } from '../lib/stock';
 import { type Editor } from '@tiptap/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
 import { uploadActivityPicture, uploadPicture } from '../lib/uploadPicture';
 import { useAuth } from '../lib/auth';
@@ -39,17 +40,17 @@ const savedQuality = (): PicQuality => {
 // pick: the window for one card's picture (src/communicative/CardEditor.tsx). The picture goes to
 // onPick in place of the task, kept private to the activity, and the card's own options (where the
 // picture goes) take the place of size and label.
-// find: words to look for first, so the window opens on Wikimedia Commons with them typed in.
+// find: words to look for first, so the window opens on Find a picture with them typed in.
 // `open`: an ordinary picture of the lesson, kept with its others, for a photo learners simply see.
 export type PicturePick = { title: string; find?: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; open?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
-  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'stock' | 'ai'>(pick?.find ? 'commons' : 'archive');
-  // Stock pictures show only when a stock library has a key and the teacher's organisation allows it.
+  const [tab, setTab] = useState<'new' | 'archive' | 'web' | 'ai'>(pick?.find ? 'web' : 'archive');
+  // Stock libraries are searched only when one has a key and the teacher's organisation allows it.
   const stockOn = useStockOn(canMake);
-  if (tab === 'stock' && !stockOn) setTab('archive');
+  const web = useMemo(() => webPictures(stockOn), [stockOn]);
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
   const [quality, setQualityState] = useState<PicQuality>(savedQuality);
@@ -173,8 +174,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' },
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is also saved in My Files.' },
     ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe the picture you want, then check what we make.' }] : []),
-    { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with the credit line added for you.' },
-    ...(stockOn ? [{ k: 'stock' as const, label: 'Stock pictures', icon: 'picture', about: 'Free photos and drawings from stock libraries, with a credit line added for you.' }] : []),
+    { k: 'web' as const, label: 'Find a picture', icon: 'search', about: `Free photos and drawings from ${stockOn ? 'stock libraries and ' : ''}Wikimedia Commons, with the credit line added for you.` },
   ];
   return (
     <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
@@ -211,8 +211,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
           </div>
         </>
       ) : tab === 'ai' ? null
-        : tab === 'commons' ? <PictureSearch key="commons" source={COMMONS} onPick={fromSearch} find={pick?.find} />
-        : tab === 'stock' ? <PictureSearch key="stock" source={STOCK} onPick={fromSearch} find={pick?.find} />
+        : tab === 'web' ? <PictureSearch key="web" source={web} onPick={fromSearch} find={pick?.find} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
       {/* The chooser opens at once from every Upload in this window. */}
       <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />

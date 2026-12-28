@@ -14,6 +14,7 @@ import { ElementPanel, PCheck, PHint } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { withRest } from './AtRest';
+import { buzz } from '../lib/buzz';
 import './element-bar.css';
 import './element-tab.css';
 
@@ -162,7 +163,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
             </button>
           )}
           <input ref={pick} type="file" hidden multiple={max > 1} accept={acceptFor(kinds)} onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
-          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
+          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add(e.target.files); } e.target.value = ''; }} />
         </div>
       )}
       {(files.length > 0 || busy.length > 0) && (

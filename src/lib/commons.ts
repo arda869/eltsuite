@@ -4,7 +4,8 @@
 export type WebPic = { from?: string; by?: string; id: string; title: string; thumb: string; url: string; credit: string; w?: number; h?: number; /** What our server needs to fetch it (stock pictures). */ copy?: { from: string; id: string }; /** A video: how long it is, and a small copy to look at. */ seconds?: number; preview?: string };
 const strip = (h = '') => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 export type PicKind = 'all' | 'photo' | 'drawing' | 'video';
-export type Found = { pics: WebPic[]; more: boolean };
+/** `notes`: what to say about a library that couldn't be searched, when others could. */
+export type Found = { pics: WebPic[]; more: boolean; notes?: string[] };
 export async function searchPictures(q: string, page = 1, kind: PicKind = 'all'): Promise<Found> {
   const u = new URL('https://commons.wikimedia.org/w/api.php');
   const filter = kind === 'drawing' ? ' filetype:drawing' : kind === 'photo' ? ' filetype:bitmap' : '';
@@ -24,7 +25,7 @@ export async function searchPictures(q: string, page = 1, kind: PicKind = 'all')
       // Use the exact rendition returned by Commons; arbitrary thumbnail widths can fail.
       const big = i.thumburl!;
       const who = strip(m.Artist?.value);
-      return { id: String(x.pageid), title: name, thumb: i.thumburl!, url: big, w: i.width, h: i.height, credit: `“${name}”${who ? ` by ${who}` : ''}, ${strip(m.LicenseShortName?.value) || 'see Wikimedia Commons'}, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=${x.pageid}${m.LicenseUrl?.value ? '. Licence: '+strip(m.LicenseUrl.value) : ''}` };
+      return { from: 'Wikimedia Commons', by: who, id: String(x.pageid), title: name, thumb: i.thumburl!, url: big, w: i.width, h: i.height, credit: `“${name}”${who ? ` by ${who}` : ''}, ${strip(m.LicenseShortName?.value) || 'see Wikimedia Commons'}, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=${x.pageid}${m.LicenseUrl?.value ? '. Licence: '+strip(m.LicenseUrl.value) : ''}` };
     });
   return { pics, more: !!j.continue };
 }

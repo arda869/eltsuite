@@ -69,11 +69,11 @@ const tag = (n) => (ts.isJsxElement(n) ? n.openingElement.tagName.getText() : ts
 function settings() {
   const p = 'src/pages/SettingsPage.tsx', groupOf = valueOf(p, 'groupOf'), label = Object.fromEntries(valueOf(p, 'GROUPS').map((g) => [g.k, g.label])), out = [], slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const TEACHER = (t) => t !== 'Sign-in and email';
-  const have = new Map(), put = (name, group, hint, words = '') => { const old = have.get(name); if (old) { old[3] = [old[3], words].filter(Boolean).join(' '); return; } const r = [name, label[group], hint, words]; have.set(name, r); out.push(r); };
+  const have = new Map(), put = (name, group, hint, words = '') => { const old = have.get(name); if (old) { old[2] ||= hint; old[3] = [old[3], words].filter(Boolean).join(' '); return; } const r = [name, label[group], hint, words]; have.set(name, r); out.push(r); };
   // The names Search everything knows, with their other words.
   const groups = new Map();
   each(parse(p), (n) => { if (tag(n) === 'Section' && TEACHER(attr(n, 'title'))) groups.set(slug(attr(n, 'title')), groupOf(attr(n, 'title'))); });
-  for (const [title, to, about] of valueOf('src/search/sources.ts', 'SETTINGS')) {
+  for (const [title, to, about] of valueOf('src/search/sources.ts', 'SETTINGS', { canBuzz: () => true })) {
     const id = to.split('#set-')[1];
     if (id) put(title, id.startsWith('group-') ? id.slice(6) : groups.get(id) ?? groupOf(title), '', about);
   }

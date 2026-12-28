@@ -1,0 +1,10 @@
+/* The strip over a class where a teacher is a learner. Its height is --proxy-h, which every full-height page leaves free. */
+.proxy-bar.learning-bar { flex-wrap: nowrap; gap: 16px; min-height: 48px; box-sizing: border-box; padding: 8px 16px; background: #26505a; color: #fff; font: 14.5px/1.4 var(--sans); }
+.learning-bar p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.learning-bar b { font-weight: 600; }
+.proxy-bar.learning-bar .btn { flex: none; height: 30px; padding: 0 12px; border-color: transparent; border-radius: 9px; background: #fff; color: #262420; font-size: 13.5px; }
+.proxy-bar.learning-bar .btn:hover:not(:disabled) { background: #e6f0ef; }
+.learning-bar .btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 640px) { .learning-bar p span { display: none; } .proxy-bar.learning-bar .btn { height: 32px; } }
+html[data-phone] .proxy-bar ~ .lesson-shell > .topbar { margin-top: 0; }
+@media print { .learning-bar { display: none; } }

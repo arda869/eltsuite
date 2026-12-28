@@ -27,6 +27,7 @@ import { PEN, penOf, usePenMarks, type Line } from './given';
 import { PenLayer, type PenHand } from './Pen';
 import { PhonePages } from './PhonePages';
 import { usePhone } from '../../components/phone';
+import { buzz } from '../../lib/buzz';
 import './given.css';
 import '../screen/screen.css';
 
@@ -106,6 +107,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
     try {
       if (!(await saves.flush(taskId))) return setError('Your answers are still on this device. Check your connection, then choose Hand in again.');
       setRight((await assessTask(classId, item.id, taskId)).right ?? {});
+      buzz('done');
     } catch (e) {
       console.error(e);
       setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work. Your answers are saved. Check your connection and try again.');

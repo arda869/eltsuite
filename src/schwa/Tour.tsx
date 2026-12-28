@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving } from './engine.js';
+import { follow } from './gaze';
+import { takePose } from './live';
 import { find, pickedCount, PLACES, readStep, type Step } from './places';
 import { usePhone } from '../lib/useMedia';
 import { useGiveWay } from './giveWay';
@@ -57,7 +59,9 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
 
   useEffect(() => {
     const a = at.current, el = layer.current!, from = schwa().spot?.getBoundingClientRect();
-    const s = (me.current = Schwa(el, { x: from ? from.left + from.width / 2 : innerWidth - 60, y: from ? from.bottom : 60, size: 34, state: 'happy', less: lessMotion() }));
+    takePose();
+    const quiet = lessMotion(), s = (me.current = Schwa(el, { x: from ? from.left + from.width / 2 : innerWidth - 60, y: from ? from.bottom : 60, size: 34, state: 'happy', less: quiet }));
+    const eyes = follow(s, () => (a.el && !a.lost && !a.over ? [a.el] : []), { less: quiet });
     const look = (leg: Leg | undefined): HTMLElement | null => {
       if (!leg) return null;
       if (leg.kind !== 'open') return find(leg, about);
@@ -109,7 +113,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       Object.assign(g.style, { left: `${b.left - 4}px`, top: `${b.top - 4}px`, width: `${b.width + 8}px`, height: `${b.height + 8}px`, borderRadius: `${Math.min(24, (parseFloat(getComputedStyle(target).borderRadius) || 6) + 4)}px` });
       // Beside it at the right, pointing left; with no room there, below it, pointing up.
       const wide = b.right + 10 + SIZE * 0.95 < innerWidth, x = wide ? b.right + 10 + SIZE * 0.46 : Math.min(innerWidth - SIZE * 0.55, b.left + b.width / 2 + SIZE * 0.5), y = Math.min(innerHeight - 4, wide ? b.top + Math.min(b.height / 2, 60) + SIZE * 0.72 : b.bottom + 10 + SIZE);
-      s.go(x, y, { size: SIZE, then: 'point' });
+      s.go(x, y, { size: SIZE, then: 'point' }); eyes.aim();
       if (first && a.keys && leg.kind === 'button') target.focus({ preventScroll: true });
     };
     const timer = window.setInterval(tick, 150);
@@ -123,7 +127,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
     const key = (e: KeyboardEvent) => { a.keys = true; if (e.key === 'Escape') end.current(false); };
     const mouse = () => { a.keys = false; };
     document.addEventListener('click', press, true); document.addEventListener('input', type, true); document.addEventListener('drop', drop, true); document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', mouse, true);
-    return () => { window.clearInterval(timer); s.end(); document.removeEventListener('click', press, true); document.removeEventListener('input', type, true); document.removeEventListener('drop', drop, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', mouse, true); };
+    return () => { window.clearInterval(timer); eyes.stop(); s.end(); document.removeEventListener('click', press, true); document.removeEventListener('input', type, true); document.removeEventListener('drop', drop, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', mouse, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lineBox = useRef<HTMLDivElement>(null);

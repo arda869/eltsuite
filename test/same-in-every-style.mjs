@@ -33,7 +33,7 @@ async function look(style) {
       if (/^ca-(?!board$|speaking$|goFish$|ships$|secretPicture$)/.test(x.id)) /* those five aren't fitted */ await m.locator('.task-body .fb-on').first().waitFor({ timeout: 25000 }).catch(() => console.log(`  ${x.id}, ${style}: not fitted to its frame`)); /* fitted to its frame */ await m.waitForTimeout(700);
       // A part that arrives late can start the fitting again: measured once it is back in its frame.
       if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 60000 }).catch(async (e) => { throw new Error(`${x.id}, ${style}: ${e.message}\n${await m.evaluate(() => [...document.querySelectorAll('.task-body, .task-body .ca, .frame-body')].map((n) => `${n.className} ${n.clientWidth}x${n.clientHeight} ${n.getAttribute('style') ?? ''} ${getComputedStyle(n).overflowY}`).join('\n'))}`); });
-      seen[x.id] = await m.evaluate((style) => {
+      const measure = () => m.evaluate((style) => {
         const f = document.querySelector('.task-frame');
         if (f.dataset.lessonStyle !== style) throw new Error(`This lesson is ${f.dataset.lessonStyle}, not ${style}`);
         const y = f.getBoundingClientRect().top, at = (s) => { const r = f.querySelector(s).getBoundingClientRect(); return `${Math.round(r.top - y)} ${Math.round(r.height)}`; };
@@ -47,6 +47,8 @@ async function look(style) {
         }
         return { looks, head: `title ${at('.task-title').split(' ')[0]}, instruction ${at('.task-instr').split(' ')[0]}, head ${at('.frame-head')}, task ${at('.frame-body').split(' ')[0]}` };
       }, style);
+      // Until two looks at the page agree: a frame still being fitted has another height, and with it another size of card.
+      for (let n = 0, was = ''; n < 12; n++) { seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]); if (now === was) break; was = now; await m.waitForTimeout(500); }
   }
   await c.close();
 }

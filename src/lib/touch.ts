@@ -1,8 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { E, T, lessMotion } from './motion';
+import { buzz } from './buzz';
 export { useBackCloses } from './backStep';
 export { usePullDown } from './pullDown';
-export { useRowSwipe } from './rowSwipe';
 export { usePageSwipe, PageSwipe } from './pageSwipe';
 
 /* Fingers on the page, one way everywhere. Mouse and keyboard are left alone: each of these only adds to a button.
@@ -15,14 +15,15 @@ export { usePageSwipe, PageSwipe } from './pageSwipe';
      glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
      useBackCloses()   the phone's Back closes what is open over the page, the newest first, not the page (backStep.ts)
      usePullDown()     a sheet at the foot of the screen goes down with the finger and closes (pullDown.ts)
-     useRowSwipe()     a row of a list to the left does one thing of its menu (rowSwipe.ts)
      usePageSwipe()    sideways is the next or the one before: a day, a task, a learner's work (pageSwipe.tsx)
 
    The first four give back a function that takes them away. In React: useEffect(() => swipe(ref.current!, {…}), []).
    What swipe leaves alone: the screen's edges (Back is the phone's), an up and down scroll, a page made larger, words
    being chosen, fields, sliders, and anything that says it has gestures of its own: its CSS has a touch-action
    (none, pan-y …), it scrolls sideways, or it (or something round it) has data-own-touch.
-   data-swiped: this is what the swipe itself moves, so its touch-action is the swipe's. */
+   data-swiped: this is what the swipe itself moves, so its touch-action is the swipe's.
+   data-sure: a swipe has gone far enough that letting go does it (swipe puts it on `el`). The phone ticks as it passes that
+   point, and as it comes back over it. carry ticks over each new place and when it is put down (buzz.ts). */
 
 export type Way = -1 | 0 | 1;
 type Axis = 'x' | 'y';
@@ -36,11 +37,16 @@ export const heading = (dx: number, dy: number): Axis | null => (Math.hypot(dx, 
 export const atEdge = (x: number, width: number) => x < EDGE || x > width - EDGE;
 /** What a finger went, or a third of it where there is nothing that way. */
 export const held = (d: number, open: boolean) => (open ? d : d / 3);
+/** How far is enough: a quarter of the way. */
+const enough = (size: number) => Math.min(size / 4, 110);
+/** Has a finger at `d` passed the point where letting go does it? Coming back, it is a little nearer, so a finger that
+    shakes on the line doesn't pass it again and again. */
+export const isSure = (d: number, size: number, was: boolean) => Math.abs(d) >= enough(size) - (was ? 10 : 0);
 /** Let go: does it go on (which way), or back? A quarter of the way is enough, or a flick. Turning back takes it back. */
 export function letGo(d: number, speed: number, size: number): Way {
   const way = Math.sign(d) as Way;
   if (!way || speed * way < -0.15) return 0;
-  return Math.abs(d) >= Math.min(size / 4, 110) || (Math.abs(d) >= 24 && speed * way > 0.35) ? way : 0;
+  return Math.abs(d) >= enough(size) || (Math.abs(d) >= 24 && speed * way > 0.35) ? way : 0;
 }
 /** Px a millisecond over the last tenth of a second. */
 export function speedOf(trail: { t: number; d: number }[], now: number): number {
@@ -61,7 +67,9 @@ const FIELDS = 'input:not([type=radio], [type=checkbox], [type=button]), textare
 const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02;
 /** Something under the finger, inside `root`, that has gestures of its own. */
 export function ownTouch(target: Element | null, root: Element): boolean {
-  if (target?.closest(FIELDS)) return true;
+  const field = target?.closest(FIELDS);
+  // A gap nobody is writing in is a line in the text: a task full of gaps still swipes.
+  if (field && !(field.matches('.gap-input') && field !== document.activeElement)) return true;
   for (let el = target; el && el !== root; el = el.parentElement) {
     const css = getComputedStyle(el);
     if (!el.hasAttribute('data-swiped') && !/^(auto|manipulation)?$/.test(css.touchAction)) return true;
@@ -93,11 +101,15 @@ export type SwipeOpts = {
   move: (d: number) => void;
   /** The finger has gone: 1 or -1 it goes on that way, 0 it goes back. `d` is where it was left. */
   end: (way: Way, d: number) => void;
+  /** Letting go only shows something: what follows the finger says itself when it does more (RowSwipe). */
+  quiet?: boolean;
 };
 export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
-  let id = -1, from = { x: 0, y: 0, t: 0 }, ours = false, d = 0, trail: { t: number; d: number }[] = [], away: (() => void) | null = null;
+  let id = -1, from = { x: 0, y: 0, t: 0 }, ours = false, sure = false, d = 0, trail: { t: number; d: number }[] = [], away: (() => void) | null = null;
   const fingers = new Set<number>();
-  const stop = (way: Way) => { const was = ours; id = -1; ours = false; away?.(); away = null; if (was) { noTap(); o.end(way, d); } };
+  const size = () => (o.axis === 'x' ? el.offsetWidth : el.offsetHeight);
+  const passes = (now: boolean) => { if (now === sure) return; sure = now; el.toggleAttribute('data-sure', now); };
+  const stop = (way: Way) => { const was = ours; id = -1; ours = false; passes(false); away?.(); away = null; if (was) { noTap(); o.end(way, d); } };
   const move = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y, along = o.axis === 'x' ? dx : dy, can = (n: number) => !!n && (o.can?.(n > 0 ? 1 : -1) ?? true);
@@ -110,15 +122,20 @@ export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
       from = { ...from, x: e.clientX, y: e.clientY };
       return;
     }
-    d = held(along, can(along));
+    const open = can(along), before = sure;
+    d = held(along, open);
     trail = [...trail, { t: e.timeStamp, d }].slice(-12);
     o.move(d);
+    passes(open && isSure(d, size(), sure));
+    if (sure !== before && !o.quiet) buzz('tick');
   };
   const up = (e: PointerEvent) => {
     fingers.delete(e.pointerId);
     if (e.pointerId !== id) return;
-    const size = o.axis === 'x' ? el.offsetWidth : el.offsetHeight, open = !d || (o.can?.(d > 0 ? 1 : -1) ?? true);
-    stop(e.type === 'pointercancel' || !open ? 0 : letGo(d, speedOf(trail, e.timeStamp), size));
+    const open = !d || (o.can?.(d > 0 ? 1 : -1) ?? true);
+    const speed = speedOf(trail, e.timeStamp), on = Math.sign(d) as Way;
+    // What the phone and the page have said is what happens, unless the finger has turned back.
+    stop(e.type === 'pointercancel' || !open ? 0 : letGo(d, speed, size()) || (sure && speed * on >= -0.15 ? on : 0));
   };
   const down = (e: PointerEvent) => {
     if (e.pointerType !== 'touch') return;
@@ -193,7 +210,7 @@ export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget
   const look = () => {
     ghost!.style.translate = `${x - x0}px ${y - y0}px`;
     const at = document.elementFromPoint(x, y)?.closest<HTMLElement>(o.onto) ?? null, place = at && (!o.within || o.within.contains(at)) ? at : null;
-    if (place !== over) { over?.removeAttribute('data-over'); place?.setAttribute('data-over', ''); over = place; }
+    if (place !== over) { over?.removeAttribute('data-over'); place?.setAttribute('data-over', ''); over = place; if (place) buzz('tick'); }
   };
   // Near the top or the bottom, the page comes along.
   const along = () => {
@@ -212,7 +229,7 @@ export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget
     const g = ghost.getBoundingClientRect();
     ghost.style.left = `${2 * r.left - g.left}px`; ghost.style.top = `${2 * r.top - g.top}px`;
     el.setAttribute('data-lifted', '');
-    navigator.vibrate?.(8);
+    buzz('pick');
     o.start?.();
     frame = requestAnimationFrame(along);
   };
@@ -233,6 +250,7 @@ export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget
     if (!ghost) return;
     const g = ghost;
     noTap();
+    if (place) buzz('tick');
     if (place) g.remove(); else glide(g, { from: { translate: g.style.translate }, to: { translate: '0px 0px' } }, () => g.remove());
     o.drop(place ?? null);
   };

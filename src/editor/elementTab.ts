@@ -41,6 +41,13 @@ export function chooseElement(owner: object, name: string | null) {
 /** Bring the element's tab to the front, or put the pane's own content back. */
 export const frontElementTab = (front: boolean) => set({ front });
 export const setElementTabHost = (host: HTMLElement | null) => set({ host });
+/** A window with a pane of its own takes the settings while it is open; `was` is how they were as it was first drawn. Gives
+ * back what puts them where they were. */
+export function borrowElementTab(host: HTMLElement, was: ElementTabState) {
+  // The window's own editor may have chosen its element already: only what was chosen behind the window is let go.
+  set({ ...(state.owner === was.owner ? { name: null, owner: null } : {}), front: true, host, open: null, floats: false });
+  return () => set({ ...was, host: was.host?.isConnected ? was.host : null });
+}
 export const setElementPaneOpener = (open: (() => void) | null) => set({ open });
 export const setElementFloats = (floats: boolean) => set({ floats });
 

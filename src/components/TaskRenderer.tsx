@@ -76,6 +76,7 @@ import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
 import { cellBg, cellCss, reactCss, resolveTable, tableClass, tableCss, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import '../editor/table.css';
+import '../lessons/edges.css';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
 import { Board, type BoardAttrs, type BoardMe } from './Board';
@@ -112,8 +113,11 @@ import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
+import { AnswerTally } from '../messages/ask/tally';
+import '../messages/ask/tally.css';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
+import { openNearGap } from '../lib/nearGap';
 import '../collab/studioForms.css';
 const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
@@ -138,6 +142,7 @@ type Props = {
   revealedBeside?: boolean; // the teacher is in a learner's or a group's copy: revealed answers go beside what they wrote, as they see them, never over it
   flags?: string[]; // questions the learner flagged to come back to
   onToggleFlag?: (id: string) => void;
+  /** On a learner's phone a question's number opens its gap. What to look at again is chosen in the list of tasks. */ fingers?: boolean;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
   /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
@@ -295,7 +300,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, fingers, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -308,7 +313,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
-  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame);
+  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame), tally = useContext(AnswerTally);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   const steady = useSteadyKeys(content);
@@ -434,7 +439,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const flagged = flags?.includes(id);
     // The only question of a task has no number, so nothing to tap: an unseen button above the writing box marked it.
     const alone = listed.has(id) && Object.keys(numbers).length === 1 && !flagged;
-    if (onToggleFlag && offset === 0 && !checkedId(id) && !alone)
+    if (fingers && onToggleFlag && offset === 0 && !checkedId(id) && (flagged || !listed.has(id)))
+      return (
+        <span className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}>
+          {!listed.has(id) && <span aria-hidden="true">{numbers[id]}</span>}
+          <span className="flag-icon">{FLAG}</span>{flagged && <span className="sr-only">Question {said(id)}, to look at again</span>}
+        </span>
+      );
+    if (onToggleFlag && !fingers && offset === 0 && !checkedId(id) && !alone)
       return (
         <button
           type="button"
@@ -562,6 +574,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     );
   };
 
+  // How many chose an option, once a message’s answers are counted (messages/ask/tally.ts).
+  const optionCount = (id: string, i: number) => {
+    const t = tally?.[id], n = t?.n[i] ?? 0;
+    return !t?.of || (t.who && !n) ? null : <span className="opt-n">{t.who ?? n}<span className="sr-only">{t.who ? ' chose this' : n === 1 ? ' person chose this' : ' people chose this'}</span></span>;
+  };
   const optionState = (id: string, i: number, chosen: number[], correct: number[]) => {
     if (!checkedId(id)) return chosen.includes(i) ? 'on' : '';
     if (scoreQuestion(results?.[id], responses[id]).max === 0) return chosen.includes(i) ? 'on' : '';
@@ -583,7 +600,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     };
     return options.map((o, i) =>
       o.trim() ? (
-        <Fragment key={i + pf(id)}><label className={'opt ' + optionState(id, i, chosen, correct) + pf(id)}>
+        <Fragment key={i + pf(id)}><label className={'opt ' + optionState(id, i, chosen, correct) + (tally?.[id]?.of ? ' is-counted' : '') + pf(id)} style={tally?.[id]?.of ? ({ '--share': tally[id].n[i] / tally[id].of } as React.CSSProperties) : undefined}>
           <input type={multi ? 'checkbox' : 'radio'} name={id} checked={chosen.includes(i)} disabled={lockedId(id)} onChange={() => {}} onClick={() => toggle(i)} />
           {display === 'radio' ? (
             <span className={multi ? 'radio square' : 'radio'} data-letter={LETTERS[i]} aria-hidden="true" />
@@ -597,6 +614,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {checkedId(id) && optionState(id, i, chosen, correct).startsWith('right') && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
+          {optionCount(id, i)}
         </label><FixSpot node={attrs?.fix as string | undefined} field={`options.${i}`} choice /></Fragment>
       ) : null,
     );
@@ -639,6 +657,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 >
                   <AttrWords attrs={a} field={`options.${i}`} text={o} classId={classId} />
                   {checkedId(id) && state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+                  {optionCount(id, i)}
                 </button>
                 {isOk && TICK}
               </span>
@@ -1665,18 +1684,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

@@ -13,6 +13,7 @@ import { db } from '../../lib/firebase';
 import { TopBar } from '../../components/TopBar';
 import { PaneResizer, usePaneWidths } from '../../components/PaneResizer';
 import { PanelToggle, usePanels } from '../../components/PanelToggles';
+import { PhoneBack, usePhone } from '../../components/phone';
 import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
@@ -163,7 +164,7 @@ function People() {
   const [pane, setPane] = useState(false);
   useEffect(() => setPane(false), [cur?.id, person?.key, wide]);
   const panRef = useRef<HTMLElement>(null);
-  const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about')?.focus());
+  const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about, button.chat-head-t')?.focus());
   useBackCloses(pane, () => closePane());
   useEffect(() => {
     if (!pane) return;
@@ -240,7 +241,7 @@ function People() {
       void tell('We couldn’t delete the chat. Try again.');
     }
   };
-  const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
+  const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void drop(c) });
   const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   // Someone in the list: writing to them, and calling them, as the buttons beside them do.
   const callsTo = (p: Person): MenuItem[] => {
@@ -253,13 +254,13 @@ function People() {
   };
   const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
   // In the chat's menu, and what the row does under a finger.
-  const readOr = (c: Chat): Row['swipe'] => !me ? undefined
-    : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
-    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
+  const readOr = (c: Chat): { does: string; short: string; run: () => void } | undefined => !me ? undefined
+    : unreadIn(c, me.key) ? { does: 'Mark as read', short: 'Read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
+    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', short: 'Unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
-    ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
+    ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -288,7 +289,6 @@ function People() {
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
-    swipe: readOr(c),
   });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);
@@ -376,6 +376,7 @@ function People() {
     'sep',
     dropItem(c),
   ];
+  const phone = usePhone();
   const paneButton = hasPane && !wide ? { label: paneName, open: pane, toggle: () => setPane((x) => !x) } : undefined;
 
   const name = user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Teacher';
@@ -440,12 +441,12 @@ function People() {
             ) : starting ? (
               <div className="chat">
                 <header className="chat-head">
-                  <button type="button" className="icon-btn chat-back" onClick={back} aria-label="All chats"><UiIcon name="prev" size={18} /></button>
+                  {phone ? <PhoneBack label="all chats" onClick={back} /> : <button type="button" className="icon-btn chat-back" onClick={back} aria-label="All chats"><UiIcon name="prev" size={18} /></button>}
                   <Face m={mate ?? { id: person!.key, name: person!.name }} size={40} st={mate && st[mate.id]} />
-                  <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>
+                  {phone && paneButton ? <button type="button" className="chat-head-t" onClick={paneButton.toggle} aria-expanded={pane} aria-label={`${person!.name}. ${paneName}`}><b>{person!.name}</b><span className="hint">{about}</span></button> : <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>}
                   <span className="chat-acts">
                     {withChats && <Reach them={person!} me={me} />}
-                    {paneButton && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
+                    {paneButton && !phone && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
                   </span>
                 </header>
                 {tabs}

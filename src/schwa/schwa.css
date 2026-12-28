@@ -7,6 +7,8 @@
 .sw-shade { fill: color-mix(in srgb, var(--ink) 16%, transparent); }
 /* Awake, it is somewhere else: only its shadow is left here. */
 .sw-spot:not(.is-doze) .sw-body { visibility: hidden; }
+.sw-spot[data-live] .sw-body { visibility: hidden; }
+.sw-live { position: absolute; inset: 0; pointer-events: none; }
 .sw-spot.is-tip .sw-shade { visibility: hidden; }
 .sw-spot.is-open .sw-btn { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .sw-awake { position: absolute; inset: 0; display: grid; place-items: end center; pointer-events: none; }

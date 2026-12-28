@@ -1,17 +1,17 @@
 import { alongBy, BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone } from '../more';
 import type { World } from '../world';
 import { bloom, fruitCut, grass } from './parts';
-import { CARD, inView, onSheet, picking, U } from './pick';
+import { inView, onSheet, picking, U } from './pick';
 import { C, scatter, shake, type Cutter, type Sheet } from './sheet';
 
 // Fruit catch, simple: an orchard of paper. Fruit is tossed up with a word under it, and the right one drops into the basket.
 
 const OVER = 1.62 * U, FOOT = 742, RIM = onSheet({ x: 0, y: BASKET })[1] + 34;
 export function fruit(s: Sheet): World {
-  const { api } = s, { calm } = api; let glad = 9, landed = false; const inside: number[] = [], up: boolean[] = [], kick = [9, 9], spill = [0, 1, 2, 3].map(() => ({ q: 9, x: 0 }));
+  const { api } = s, { calm } = api; let glad = 9, landed = false, lane = 3.38; const inside: number[] = [], up: boolean[] = [], kick = [9, 9], spill = [0, 1, 2, 3].map(() => ({ q: 9, x: 0 }));
   /** Where a fruit that falls bursts, in more.ts's field: on the grass at the foot. */
   const DOWN = -4.55, GROUND = onSheet({ x: 0, y: DOWN })[1];
-  const pick = (i: number) => s.piece('fruit' + i, [-120, -170, 120, 110], (c) => fruitCut(c, i)), word = (w: string, how: 'plain' | 'right' | 'wrong' | 'faint') => s.label(w, CARD.w - 6, 100, { how, most: 54, snug: true });
+  const pick = (i: number) => s.piece('fruit' + i, [-120, -170, 120, 110], (c) => fruitCut(c, i));
   /** The basket: the inside and what is in it, then the front, woven from strips. */
   const back = () => s.piece('back' + inside.join(''), [-190, -140, 190, 60], (c) => { c.disc(0, 0, 172, C.brick, 2, 34); inside.map((k, i) => ({ k, i })).reverse().forEach(({ k, i }) => c.at([-92, -30, 34, 94, -62, 4, 66][i], [-26, -38, -36, -24, -70, -80, -68][i], () => fruitCut(c, k, 1), { size: 0.42, turn: [-0.3, 0.12, -0.1, 0.34][i % 4] })); });
   /** What the fruit is thrown out of: its slats, with fruit showing over them. */
@@ -31,19 +31,20 @@ export function fruit(s: Sheet): World {
     }, { sx: k });
     for (let n = 0, y = FOOT - 34; y < c.all.b + 60; n++, y += 150) { c.land([C.leaf, C.hill, C.wood, C.deep][Math.min(3, n)], (x) => y + Math.sin(x / 190 + n * 2) * 10); for (let i = 0; i < 16; i++) { const x = c.all.l + scatter(i + n * 20) * (c.all.r - c.all.l), Y = y + 24 + scatter(i * 3 + n) * 90; if (Math.abs(x - 500) < 230 && !n) continue; if (i % 3) grass(c, x, Y, 0.6, [C.wood, C.leaf, C.hill, C.wood][Math.min(3, n)]); else bloom(c, x, Y, 0.9, [C.peach, C.cream, C.yellow][(i % 9) / 3]); } }
   };
-  const box = (k: number) => { const q = kick[k], give = q < 0.3 ? Math.sin((q / 0.3) * Math.PI) * 8 : 0; s.put(crate(k), 500 + (k ? 1 : -1) * 3.38 * U, FOOT - 48 + give); };
+  const box = (k: number) => { const q = kick[k], give = q < 0.3 ? Math.sin((q / 0.3) * Math.PI) * 8 : 0; s.put(crate(k), 500 + (k ? 1 : -1) * lane * U, FOOT - 48 + give); };
   return picking(s, {
-    at: (t, i, calm) => { const p = fruitAt(t, i, calm), out = !!p && onSheet(p)[1] - OVER < FOOT - 90; if (!calm && out && up[i] === false) { kick[i % 2] = 0; api.sound('throw'); } up[i] = out; return p; },
+    at: (t, i, calm, f) => { const p = fruitAt(t, i, calm, f), out = !!p && onSheet(p)[1] - OVER < FOOT - 90; if (!calm && out && up[i] === false) { kick[i % 2] = 0; api.sound('throw'); } up[i] = out; return p; },
     gone: (from, q, i, wrong) => { if (wrong && spill[i].q > 3 && q >= fallsFor(from.y + 1.62, DOWN) && q < 0.8) { spill[i].q = 0; spill[i].x = onSheet(from)[0]; api.sound('splat'); } return fruitGone(from, q); }, got: 'hop', near: [120, 240, 80], fresh: () => { landed = false; up.length = 0; },
-    draw: (i, w, p, how, shown) => { const [x, y] = onSheet(p), alpha = shown * inView(y); if (y - OVER < GROUND || calm || how === 'plain') s.put(pick(i), x - Math.sin(p.lean) * OVER, y - OVER, { turn: p.lean * 5, size: calm ? 0.9 : 1.02, alpha }); s.put(word(w, how), x, y, { turn: p.lean, alpha }); if (how === 'plain' && !calm && y - OVER > FOOT - 240) box(i % 2); },
-    won: (i, w, from, q, right) => {
-      const k = caughtBy(q, calm), e = alongBy(q, calm), p = catchAt(from, q, calm), [x, y] = onSheet(p);
+    draw: (i, word, p, how, shown, f) => { const [x, y] = onSheet(p), alpha = shown * inView(y, f); if (y - OVER < GROUND || calm || how === 'plain') s.put(pick(i), x - Math.sin(p.lean) * OVER, y - OVER, { turn: p.lean * 5, size: calm ? 0.9 : 1.02, alpha }); /* The fruit is in its crate; its word is always on top. */ if (how === 'plain' && !calm && y - OVER > FOOT - 240) box(i % 2); s.put(word(how), x, y, { turn: p.lean, alpha }); },
+    won: (i, word, from, q, right, f) => {
+      const k = caughtBy(q, calm), e = alongBy(q, calm), p = catchAt(from, q, calm, f.top), [x, y] = onSheet(p);
       if (k < 1) { s.put(pick(i), x, y - OVER * (1 - e * 0.7), { turn: calm ? 0 : q * 5, size: 1 - k * 0.45 }); if (y > RIM - 60) s.put(front(), 500, RIM); }
       else if (!landed) { landed = true; if (inside.length < 7) inside.push(i); glad = 0; api.sound('word'); }
-      s.put(word(w, 'right'), x, y, { turn: p.lean, size: Math.max(0.72, p.size) });
+      s.put(word('right'), x, y, { turn: p.lean, size: Math.max(0.72, p.size) });
       if (right && landed) s.bits(500, RIM - 60, glad, { r: 260 });
     },
-    back: (dt, now, { sad }) => {
+    back: (dt, now, { sad, f }) => {
+      lane = f.lane;
       glad += dt; s.scene('sky:' + s.tall, (c) => { c.fill(C.sky).sun(500, 250, 74); });
       [[1, 190, 90, 0.8], [2, 800, 150, 0.9], [3, 700, -150, 0.9], [4, 90, -260, 0.8], [5, 860, -330, 1]].forEach(([n, x, y, k]) => { if (y > s.all.t - 60) s.drift(n, x, y, k, 5 + (n % 3) * 2, now); });
       s.scene('orchard:' + s.tall, land);
