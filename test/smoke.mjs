@@ -3059,7 +3059,7 @@ const J = {
     const fresh = p.locator('.pp-row').filter({ hasText: 'No messages yet' }).first(), who = await fresh.locator('b').innerText();
     same(await open(fresh), ['Message', 'Audio call', 'Video call'], 'A learner in the list');
     await choose('Message'); await p.waitForURL(/[?&]c=/); await p.locator('.chat-head', { hasText: who }).waitFor();
-    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Delete chat for everyone'], 'Their chat in the list');
+    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Block Ana…', 'Report Ana…', 'Delete chat for everyone'], 'Their chat in the list');
     await close();
     // The Timetable: a session, and an empty time.
     await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();
