@@ -73,26 +73,30 @@ export function board(kit: Kit, w: number, h: number, { face: front0 = '#24524a'
 }
 
 /** A world that stands differently in the two frames (stage.tall). Each is built the first time it is needed, and the
- * game goes on in the other one when a phone is turned. */
-export function bothFrames(stage: Stage, cam: (tall: boolean) => Cam, make: (stage: Stage) => World): World {
-  const made = new Map<boolean, { world: World; things: T.Object3D[] }>();
-  let on = stage.tall, now = 0, last: { index: number; from: number; mark: MiniMark } | null = null, steered: Parameters<NonNullable<World['steer']>>[0] | undefined;
-  const stand = () => { on = stage.tall; stage.see(cam(on)); const had = made.get(on); if (had) stage.scene.add(...had.things); else made.set(on, { world: make(stage), things: [] }); return made.get(on)!.world; };
-  let world = stand();
+ * game goes on in the other one when a phone is turned. Another place for its parts (playPlan.ts) is another world too. */
+export function bothFrames(stage: Stage, cam: (tall: boolean) => Cam | void, make: (stage: Stage) => World): World {
+  const made = new Map<string, { world: World; things: T.Object3D[] }>();
+  const key = () => { const { how, field, tray } = stage.api.zones(); return [how, ...[field, tray].flatMap((b) => [b.x, b.y, b.w, b.h].map((n) => Math.round(n * 40)))].join(); };
+  let on = key(), now = 0, last: { index: number; from: number; mark: MiniMark } | null = null, steered: Parameters<NonNullable<World['steer']>>[0] | undefined;
+  const stand = () => { on = key(); const c = cam(stage.tall); if (c) stage.see(c); const had = made.get(on); if (had) stage.scene.add(...had.things); else made.set(on, { world: make(stage), things: [] }); return made.get(on)!.world; };
+  let world = stand(), due = 0;
+  const anew = () => {
+    due = 0; if (key() === on) return;
+    made.get(on)!.things = [...stage.scene.children]; stage.scene.remove(...stage.scene.children); world = stand();
+    if (!last) return;
+    world.load(last.index, last.from, last.mark); world.tick(0, now); if (steered !== undefined) world.steer?.(steered);
+  };
   return {
     load: (index, from, mark) => { last = { index, from, mark }; steered = undefined; world.load(index, from, mark); },
     change: (mark, before) => { if (last) last.mark = mark; world.change(mark, before); },
-    tick: (dt, g) => { now = g; world.tick(dt, g); },
+    tick: (dt, g) => { now = g; if (due && performance.now() > due) anew(); world.tick(dt, g); },
     press: (id) => world.press(id),
     steer: (m) => { steered = m; world.steer?.(m); },
     key: world.key && ((k) => world.key!(k)),
     drag: world.drag && ((id, x, y, done) => world.drag!(id, x, y, done)),
-    shape: () => {
-      if (stage.tall === on) return;
-      made.get(on)!.things = [...stage.scene.children]; stage.scene.remove(...stage.scene.children); world = stand();
-      if (!last) return;
-      world.load(last.index, last.from, last.mark); world.tick(0, now); if (steered !== undefined) world.steer?.(steered);
-    },
+    move: world.move && ((to) => world.move!(to)), where: world.where && (() => world.where!()), tap: world.tap && ((x, y) => world.tap!(x, y)),
+    // A phone is turned: at once. A window that somebody is still drawing larger: when they are done.
+    shape: anew, resize: () => { if (key() !== on) due = performance.now() + 160; else due = 0; },
     dispose: () => made.forEach((m) => { m.world.dispose?.(); m.things.forEach((o) => o.traverse((q) => { if (q instanceof T.DirectionalLight) q.shadow.map?.dispose(); })); }),
   };
 }

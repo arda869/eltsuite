@@ -99,7 +99,7 @@ try {
 
   // Lesson B keeps its answers and that it was checked: the result shows, not empty gaps.
   await learner.goto(`${base}/learn/${ids.b}`);
-  await learner.getByText('2 of 2 correct', { exact: true }).waitFor();
+  await learner.getByText('Both right', { exact: true }).waitFor();
   const shown = await learner.locator('main').innerText();
   assert.match(shown, /going/);
   assert.match(shown, /will/);

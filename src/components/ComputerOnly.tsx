@@ -4,7 +4,7 @@ import { usePhone } from '../lib/useMedia';
 import { Mark } from './Wordmark';
 
 // Some places need a bigger screen: on a phone they say so, with the way home, and let you open
-// them anyway for a quick look. What works well on a phone (Home, teaching live, Messages and
+// them anyway for a quick look. What works well on a phone (Home, Messages and
 // calls, marking, the learner side, reading files) is not wrapped in this.
 export function ComputerOnly({ what, children }: { what: string; children: ReactNode }) {
   const phone = usePhone();
@@ -26,7 +26,7 @@ export function ComputerOnly({ what, children }: { what: string; children: React
           <rect x="4" y="34" width="22" height="40" rx="5" fill="var(--paper)" stroke="currentColor" strokeWidth="3" />
         </svg>
         <h1>{what} needs a bigger screen</h1>
-        <p>Use a computer or a tablet. On your phone you can teach live, mark work, read files, send messages and make calls.</p>
+        <p>Use a computer or a tablet. On your phone you can mark work, read files, send messages and make calls.</p>
         <span className="co-acts">
           <Link className="btn primary" to="/">
             Go home

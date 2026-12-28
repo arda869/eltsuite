@@ -68,6 +68,9 @@ async function answers(s, BASE, axe) {
       });
       assert.equal(seen.given, OWN[id], `${style} ${id}: only their own right answers look right: ${JSON.stringify(seen)}`); assert.ok(seen.ticks <= OWN[id], `${style} ${id}: no tick for an answer they didn’t give`);
       assert.deepEqual(seen.green, [], `${style} ${id}: the answers are not green`); assert.ok(seen.labels > 0 && seen.fits, `${style} ${id}: ${JSON.stringify(seen)}`); await pic(f, `answers-${id}-${style}`);
+      // A choice inside a sentence has the ring only; a screen reader still hears the words.
+      if (id === 'choice') { assert.deepEqual(await f.locator('.slash-opt.missed').evaluateAll((l) => l.map((e) => [e.querySelectorAll('.the-answer').length, /The answer/.test(e.textContent), getComputedStyle(e).borderTopStyle])), [[0, true, 'dashed']]); assert.equal(await f.locator('.mcq-q .opt.missed .the-answer').count(), 2); }
+      if (id === 'gaps') assert.equal((await f.locator('.frame-foot .score').innerText()).replace(/\s+/g, ' '), '1 of 3 right. Look at numbers 2 and 3.');
       if (id === 'choice') await axe(f, `Checked answers, ${style}`);
     }
     // Sentences nobody has moved are not right because of where they stood.

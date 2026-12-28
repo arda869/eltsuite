@@ -77,6 +77,7 @@ import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
 import { cellBg, cellCss, reactCss, resolveTable, tableClass, tableCss, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import '../editor/table.css';
+import '../lessons/edges.css';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
 import { Board, type BoardAttrs, type BoardMe } from './Board';
@@ -112,11 +113,13 @@ import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/k
 import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
+import { rightSay } from '../lib/rightSay';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import { AnswerTally } from '../messages/ask/tally';
 import '../messages/ask/tally.css';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
+import { openNearGap } from '../lib/nearGap';
 import '../collab/studioForms.css';
 const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
@@ -141,6 +144,7 @@ type Props = {
   revealedBeside?: boolean; // the teacher is in a learner's or a group's copy: revealed answers go beside what they wrote, as they see them, never over it
   flags?: string[]; // questions the learner flagged to come back to
   onToggleFlag?: (id: string) => void;
+  /** On a learner's phone a question's number opens its gap. What to look at again is chosen in the list of tasks. */ fingers?: boolean;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
   /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
@@ -292,7 +296,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, fingers, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -431,7 +435,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const flagged = flags?.includes(id);
     // The only question of a task has no number, so nothing to tap: an unseen button above the writing box marked it.
     const alone = listed.has(id) && Object.keys(numbers).length === 1 && !flagged;
-    if (onToggleFlag && offset === 0 && !checkedId(id) && !alone)
+    if (fingers && onToggleFlag && offset === 0 && !checkedId(id) && (flagged || !listed.has(id)))
+      return (
+        <span className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}>
+          {!listed.has(id) && <span aria-hidden="true">{numbers[id]}</span>}
+          <span className="flag-icon">{FLAG}</span>{flagged && <span className="sr-only">Question {said(id)}, to look at again</span>}
+        </span>
+      );
+    if (onToggleFlag && !fingers && offset === 0 && !checkedId(id) && !alone)
       return (
         <button
           type="button"
@@ -572,7 +583,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   };
 
   // attrs: the element's own, for options with their marks (src/editor/richWords.ts).
-  const choiceOptions = (id: string, options: string[], multi: boolean, display: string, attrs?: Record<string, unknown>) => {
+  const choiceOptions = (id: string, options: string[], multi: boolean, display: string, attrs?: Record<string, unknown>, inLine = false) => {
     const raw = responses[id];
     const chosen: number[] = Array.isArray(raw) ? raw : isAnswered(raw) ? [Number(raw)] : [];
     const entry = results?.[id];
@@ -594,10 +605,10 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           )}
           <span>
             <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
-            {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', correct' : ', the right answer'}</span>}
+            {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', right' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}
           </span>
-          {optionState(id, i, chosen, correct) === 'missed' && <TheAnswer />}
+          {optionState(id, i, chosen, correct) === 'missed' && <TheAnswer inLine={inLine} />}
           {optionCount(id, i)}
         </label><FixSpot node={attrs?.fix as string | undefined} field={`options.${i}`} choice /></Fragment>
       ) : null,
@@ -640,7 +651,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   onClick={() => pick(i)}
                 >
                   <AttrWords attrs={a} field={`options.${i}`} text={o} classId={classId} />
-                  {checkedId(id) && (state === 'missed' ? <TheAnswer /> : state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', correct' : ', the right answer'}</span>)}
+                  {checkedId(id) && (state === 'missed' ? <TheAnswer inLine /> : state && <span className="sr-only">{state === 'wrong' ? ', not right' : chosen.includes(i) ? ', right' : ', the right answer'}</span>)}
                   {optionCount(id, i)}
                 </button>
                 {isOk && TICK}
@@ -651,7 +662,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         </span>
       );
     }
-    if (isTickBox(node)) return <span key={key} className="tick-choice" data-qid={id}>{choiceOptions(id, options, true, 'radio', a)}{revealChip(node)}</span>;
+    if (isTickBox(node)) return <span key={key} className="tick-choice" data-qid={id}>{choiceOptions(id, options, true, 'radio', a, true)}{revealChip(node)}</span>;
     if (display === 'radio')
       return (
         <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
@@ -665,7 +676,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     return (
       <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
         {num(id)}
-        {choiceOptions(id, options, multi, display, a)}
+        {choiceOptions(id, options, multi, display, a, true)}
         {revealChip(node)}
       </span>
     );
@@ -1059,7 +1070,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const id = node.attrs!.id as string, raw = responses[id], value = textOf(raw), label = `Question ${said(id)}`;
     if (node.type === 'gap') {
       const entry = results?.[id], done = checkedId(id), score = done ? scoreQuestion(entry, value) : null, right = !score ? undefined : score.max === 0 ? null : score.got === score.max;
-      return <AnswerField kind="gap" size={size} value={value} label={label + (right === true ? ', correct' : right === false ? ', not right' : '')} disabled={disabled || lockedId(id)} right={right} mark={right ? TICK : null} fix={right === false && !hideAnswers && entry?.kind === 'gap' ? entry.answers[0] : undefined} shown={revealOf(node)} className={pf(id).trim()} onChange={(v) => onChange?.(id, v)} />;
+      return <AnswerField kind="gap" size={size} value={value} label={label + (right === true ? ', right' : right === false ? ', not right' : '')} disabled={disabled || lockedId(id)} right={right} mark={right ? TICK : null} fix={right === false && !hideAnswers && entry?.kind === 'gap' ? entry.answers[0] : undefined} shown={revealOf(node)} className={pf(id).trim()} onChange={(v) => onChange?.(id, v)} />;
     }
     const words = countWords(value), min = node.attrs?.minWords as number | null, max = node.attrs?.maxWords as number | null;
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
@@ -1396,7 +1407,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             </div>
             <div className="st-body">{kids()}</div>
             {(onCheckSubTask || checkedSubTasks) && partQs.length > 0 && <div className="st-check-row">
-              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${Math.round(partScore.got * 10) / 10} of ${partScore.max} correct` : ' · your teacher has it'}</span> :
+              {partChecked ? <span className="st-check-result" role="status">Part {subLetter(i)} checked{partScore.max > 0 ? ` · ${rightSay(partScore.got, partScore.max)}` : ' · your teacher has it'}</span> :
                 <button type="button" className="btn primary" disabled={!!disabled || !!checkingSubTask || !partQs.some((q) => isAnswered(responses[q.id]))} onClick={() => onCheckSubTask?.(partId)}>{checkingSubTask === partId ? 'Checking…' : partQs.every((q) => q.type === 'writing' || q.type === 'reflect') ? `Hand in part ${subLetter(i)}` : `Check part ${subLetter(i)}`}</button>}
               {!partChecked && !partQs.some((q) => isAnswered(responses[q.id])) && <span className="hint">Answer a question in this part to check it.</span>}
             </div>}
@@ -1664,18 +1675,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

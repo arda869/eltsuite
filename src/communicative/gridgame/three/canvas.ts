@@ -79,12 +79,12 @@ function night(stage: Stage<GridApi>): Setting {
   const sky = new T.Mesh(kit.keep(new T.PlaneGeometry(1, 1)), kit.keep(new T.ShaderMaterial({ depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec2 v;uniform float t;float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float m(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
-void main(){vec3 c=mix(vec3(.10,.13,.42),vec3(.03,.03,.16),smoothstep(.05,.95,v.y));c=mix(c,vec3(.32,.20,.58),smoothstep(.42,.0,v.y)*.75);float b=smoothstep(.45,.85,m(v*vec2(5.,3.)+vec2(t*.006,0.))*(1.25-abs(v.y-v.x*.35-.38)*1.5));c+=b*vec3(.20,.14,.42);
+void main(){vec3 c=mix(vec3(.36,.68,.92),vec3(.10,.33,.68),smoothstep(.05,.95,v.y));c=mix(c,vec3(1.,.72,.55),smoothstep(.42,.0,v.y)*.75);float b=smoothstep(.45,.85,m(v*vec2(5.,3.)+vec2(t*.006,0.))*(1.25-abs(v.y-v.x*.35-.38)*1.5));c+=b*vec3(.10,.16,.20);
 for(int i=0;i<3;i++){float s=34.+float(i)*28.;vec2 g=v*vec2(s*1.6,s),q=floor(g),f=fract(g)-.5;float r=h(q+float(i)*7.);if(r>.9){vec2 o=(vec2(h(q+3.),h(q+9.))-.5)*.7;float d=length(f-o);c+=smoothstep(.13,.0,d)*(.5+.5*sin(t*(.8+r*2.)+r*90.))*vec3(1.,.95,.82)*(1.1-float(i)*.25);}}
 gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` }))); sky.position.z = -9; scene.add(sky);
   stage.light('#cfd8ff', 1.5, [-4, 9, 12], '#8f9cff', '#3a2a66', 1.15, 17); lamp(stage, '#ffc98a', 60, [0, -5, 7], 26);
   const hill = (c: string, z: number, h: number, seed: number) => { const s = new T.Shape(); s.moveTo(-40, -30); for (let i = 0; i <= 80; i++) { const x = i - 40; s.lineTo(x, h + Math.sin(x * 0.23 + seed) * 0.9 + Math.sin(x * 0.51 + seed * 2) * 0.35); } s.lineTo(40, -30); const o = mesh(kit.keep(new T.ExtrudeGeometry(s, { depth: 2, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 4 })), kit.mat(c, { rough: 0.95, coat: 0, sheen: '#8fb8ff' }), 0, 0, z); o.castShadow = false; scene.add(o); return o; };
-  const hills = [hill('#2a3a86', -6, 0, 1), hill('#24407a', -4, -0.9, 4)];
+  const hills = [hill('#4f9a86', -6, 0, 1), hill('#3a7f6c', -4, -0.9, 4)];
   const pals = [kit.pal({ body: '#ff8a5c', belly: '#ffe3cc', ears: 'cat', scarf: '#ffd23e' }), kit.pal({ body: '#8f7bf2', belly: '#e9e2ff', ears: 'bunny', scarf: '#5fe3d6' })], spots = pals.map((p) => { const g = group(p); scene.add(g); return { g, p, t: 9 }; });
   const scope = group(), tube = kit.bake(group(mesh(kit.cyl(0.2, 0.26, 1.1), kit.toy('#ff5f8a')), mesh(kit.cyl(0.29, 0.29, 0.16), kit.toy('#ffd23e'), 0, -0.55, 0), mesh(kit.cyl(0.13, 0.13, 0.4), kit.toy('#ffd23e'), 0, 0.7, 0), mesh(kit.cyl(0.24, 0.24, 0.02), kit.mat('#a9e6ff', { rough: 0.05, glow: '#7fd0ff', glowBy: 0.5 }), 0, -0.64, 0))); tube.rotation.z = 2.3; tube.position.y = 1.2; scope.add(tube); for (const a of [0, 2.1, 4.2]) { const l = mesh(kit.cap(0.045, 1.05, 8), kit.toy('#f3c98b'), Math.cos(a) * 0.3, 0.55, Math.sin(a) * 0.3); l.rotation.set(Math.sin(a) * -0.45, 0, Math.cos(a) * 0.45); scope.add(l); } scene.add(scope);
   const gold = kit.mat('#ffe58a', { rough: 0.4, coat: 0, glow: '#ffc93c', glowBy: 1.5 }), mint = kit.mat('#a8fff0', { rough: 0.4, coat: 0, glow: '#3fe0d0', glowBy: 1.2 }), beam = { mine: kit.mat('#a8fff0', { rough: 0.5, coat: 0, glow: '#46d8d0', glowBy: 0.95 }), theirs: kit.mat('#ffe58a', { rough: 0.5, coat: 0, glow: '#ffbe3c', glowBy: 1.05 }) };
@@ -103,8 +103,9 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` }))); sky.position.
       const u = b.unit, wide = l.how === 'wide'; sky.scale.set(l.w * u * 1.5, l.h * u * 1.5, 1);
       const foot = b.point(l.w / 2, l.h); hills[0].position.y = foot.y + (wide ? 2.6 : 1.9); hills[1].position.y = foot.y + (wide ? 2.2 : 1.6);
       const put = (o: T.Object3D, x: number, y: number, s: number) => { const p = b.point(x, y, 0.6); o.position.copy(p); o.scale.setScalar(s * u); };
-      const left = l.side.x > 96; put(spots[0].g, wide ? (left ? l.side.x / 2 : 40) : l.w - 28, wide ? l.h - 40 : l.h - 6, wide ? 62 : 26); put(scope, l.side.x / 2 + 46, l.h - 38, 46); put(spots[1].g, l.big.x + l.big.w + 40, l.h - 10, wide ? 52 : 24);
-      spots[0].g.visible = wide && left; scope.visible = wide && l.side.x > 150; spots[1].g.visible = wide && l.acts.x - l.big.x - l.big.w > 80;
+      // They stand where the board and the controls leave room: on a class board.
+      const room = wide && l.side.x > 150, k = l.h / 540; spots[0].g.visible = scope.visible = room; if (room) { put(spots[0].g, l.side.x * 0.42, l.h - 40 * k, 62 * k); put(scope, l.side.x * 0.42 + 50 * k, l.h - 38 * k, 46 * k); }
+      put(spots[1].g, l.big.x + l.big.w + 40, l.h - 10, wide ? 52 : 24); spots[1].g.visible = room && l.acts.x - l.big.x - l.big.w > 80;
     },
     cheer: (w) => { const s = spots[w === 'mine' ? 0 : 1]; s.t = 0; s.p.arms('up'); },
     tick: (dt, now) => { void now; t += dt; if (stage.api.calm) return; (sky.material as T.ShaderMaterial).uniforms.t.value = t; spots.forEach((s, i) => { s.t += dt; if (s.t > 1.6 && s.t - dt <= 1.6) s.p.arms('down'); s.p.position.y = s.t < 1.6 ? Math.abs(Math.sin(s.t * 6)) * 0.3 : 0; s.p.look(i ? -0.8 : 0.8, 0.9); s.p.blink(Math.sin(t * 0.8 + i * 2) > 0.985 ? 0.12 : 1); }); },
@@ -114,8 +115,8 @@ gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` }))); sky.position.
 // The grown-up look: a gallery wall ----------------------------------------------------------------------------
 function gallery(stage: Stage<GridApi>): Setting {
   const { kit, scene } = stage, brass = metal(kit, '#c99b4c', 0.26);
-  const plaster = new T.Mesh(kit.keep(new T.PlaneGeometry(90, 60)), kit.keep(new T.MeshStandardMaterial({ color: '#46545a', roughness: 0.96, bumpMap: speckle(kit, 0.5), bumpScale: 0.6 }))); plaster.position.z = -0.35; plaster.receiveShadow = true; scene.add(plaster);
-  scene.add(new T.HemisphereLight('#c3d2dc', '#4a3a2e', 1.15)); const light = spot(stage, '#ffe2ba', 560, [-5, 11, 9], [0, 0, 0], 0.7, 0.85), low = lamp(stage, '#ffc489', 90, [8, -4, 6], 30);
+  const plaster = new T.Mesh(kit.keep(new T.PlaneGeometry(90, 60)), kit.keep(new T.MeshStandardMaterial({ color: '#7f918f', roughness: 0.96, bumpMap: speckle(kit, 0.5), bumpScale: 0.6 }))); plaster.position.z = -0.35; plaster.receiveShadow = true; scene.add(plaster);
+  scene.add(new T.HemisphereLight('#c3d2dc', '#4a3a2e', 1.9)); const light = spot(stage, '#ffe2ba', 560, [-5, 11, 9], [0, 0, 0], 0.7, 0.85), low = lamp(stage, '#ffc489', 90, [8, -4, 6], 30);
   const cloth = kit.keep(new T.MeshStandardMaterial({ color: '#29414f', roughness: 0.97, bumpMap: weave(kit), bumpScale: 0.5 })), walnut = kit.mat('#3b2416', { rough: 0.4, coat: 0.5 });
   const wool = { mine: kit.mat('#f4ead2', { rough: 0.9, coat: 0, glow: '#f4ead2', glowBy: 0.22 }), theirs: kit.mat('#ec7f52', { rough: 0.9, coat: 0, glow: '#ec7f52', glowBy: 0.25 }) }, head = kit.keep(new T.SphereGeometry(0.11, 20, 12)), shaft = kit.cyl(0.03, 0.03, 0.16, 10);
   const picture = group(mesh(kit.cyl(0.07, 0.07, 0.4, 16), brass, 0, 0, 0.2).rotateX(Math.PI / 2), mesh(kit.cap(0.13, 2.1, 18), brass, 0, 0, 0.5).rotateZ(Math.PI / 2)); const bar = kit.bake(picture); scene.add(bar);

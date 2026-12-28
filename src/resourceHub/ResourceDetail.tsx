@@ -17,7 +17,10 @@ import { HubFacts } from './HubFacts';
 import { learnersIn } from './resourceTasks';
 import { teacherPagesOf } from './ResourceLessonPdf';
 import { useTeachLive } from './hubTeachLive';
+import { ShareOut } from '../components/ShareOut';
 import { UiIcon } from '../components/UiIcon';
+import { usePhone } from '../lib/useMedia';
+import { copyLink, hubLink } from '../lib/shareLink';
 import { DensityControl } from '../components/DensityControl';
 import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
@@ -42,7 +45,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   activity: HubActivity; collection?: HubCollection; position?: number; of?: number; previous?: HubActivity; next?: HubActivity; onOpen: (id: string) => void; onClose: () => void;
   openAdd?: boolean; onAddOpened?: () => void; saved?: boolean; onSaveChange?: () => void; preferredClassId?: string; addClassId?: string; classes?: FitClass[]; pickedClassId?: string;
 }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate(), phone = usePhone();
   const [screen, setScreen] = useState<'paper' | 'learner'>('paper');
   const [view, setView] = useState<View>('learner');
   const [density, setDensity] = useState<Density>('cozy');
@@ -94,7 +97,8 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             <div className="hb-views" role="tablist" aria-label="Pages">{views.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'on' : ''} onClick={() => setView(key)}>{label}</button>)}</div>
             <span className="hb-grow" />
             {view === 'learner' && <DensityControl value={density} onChange={setDensity} />}
-            <Select className="hb-zoom" label="Zoom" value={zoom} onChange={setZoom} options={[{ v: 'width', label: 'Fit width' }, { v: 'page', label: 'Whole page' }, { v: '50', label: '50%' }, { v: '75', label: '75%' }, { v: '100', label: '100%' }]} />
+            {/* On a phone a page opens larger (HubPrintedPages). */}
+            {!phone && <Select className="hb-zoom" label="Zoom" value={zoom} onChange={setZoom} options={[{ v: 'width', label: 'Fit width' }, { v: 'page', label: 'Whole page' }, { v: '50', label: '50%' }, { v: '75', label: '75%' }, { v: '100', label: '100%' }]} />}
           </div>
           {view === 'learner'
             ? (learnerSections.length ? <Pages activity={activity} collection={collection} density={density} zoom={zoom} onCount={setPageCount} /> : <p className="hb-muted hb-pv-msg">This activity has no learner page yet.</p>)
@@ -113,14 +117,18 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
           <div className="hb-act-buttons">
             <button type="button" className="hb-btn primary wide" onClick={() => setDialog('copy')}><UiIcon name="plus" size={16} />Add to a class</button>
             <div className="hb-act-row">
-              <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>
+              {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>}
               <button type="button" className="hb-btn" onClick={() => setDialog('print')}><UiIcon name="download" size={16} />Download PDF</button>
             </div>
             <div className="hb-act-row">
               {canAdapt && <button type="button" className="hb-btn" onClick={() => setDialog('adapt')}><UiIcon name="ai" size={15} />Adapt for my class</button>}
               {onSaveChange && <button type="button" className={'hb-btn hb-save' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSaveChange}><UiIcon name="bookmark" size={16} />{saved ? 'Saved' : 'Save'}</button>}
             </div>
-            <p className="hb-pv-note">Teach live makes a copy in your files, so you can teach it again or change it.{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>
+            {phone && <>
+              <button type="button" className="hb-btn wide" onClick={() => void copyLink(hubLink(activity.id))}><UiIcon name="link" size={16} />Copy link</button>
+              <ShareOut link={hubLink(activity.id)} title={activity.title} className="hb-btn wide" />
+            </>}
+            {(!phone || taughtBefore) && <p className="hb-pv-note">{!phone && 'Teach live makes a copy in your files, so you can teach it again or change it.'}{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>}
             {live.error?.id === activity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
           </div>
           {(previous || next) && <nav className="hb-act-nav" aria-label="In this collection">

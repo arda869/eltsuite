@@ -18,7 +18,7 @@ import { heldAt } from '../lib/keptPlaces';
 type Data = Record<string, any>;
 const L = 'ABCDEFGHIJKLMNOP';
 const TICK = (
-  <svg className="tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-label="correct">
+  <svg className="tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-label="right">
     <path d="M5 12.5l4.5 4.5L19 7" />
   </svg>
 );

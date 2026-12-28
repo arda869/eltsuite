@@ -1,7 +1,7 @@
 // Marking away from a live lesson: the writing and files learners have handed in, one piece after another, in the
 // same window a teacher has while teaching (AnswerWindow in LivePanel.tsx). It opens from what waits on
 // the class page and from Reports → To mark.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDoc, getDocs, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -19,6 +19,7 @@ import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
 import { Loader } from './Loader';
 import { Window } from './Window';
+import { usePhone } from './phone';
 
 type Opened = { id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> };
 async function readPiece(classId: string, piece: Piece): Promise<Opened> {
@@ -72,22 +73,26 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
     return () => { on = false; };
   }, [c.id, piece?.item.id, piece?.taskId, attempt, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
   const answer = useMemo(() => piece && (answers.find((a) => a.taskId === piece.taskId && a.learnerUid === piece.learner.authUid) ?? piece.answer), [answers, piece]);
+  const phone = usePhone(), changed = useRef(0), skips = (unmarked: boolean) => phone && unmarked && !reading && at + 1 < list.length;
+  useLayoutEffect(() => { changed.current = performance.now(); }, [at, loaded?.id]);
   if (!piece || !answer) return null;
   // A handed-in exam can be opened again from here (the whole lesson, or this task when the task is the exam).
   const scope = loaded?.id === piece.taskId ? examScope(piece.item, { ...loaded.exam, id: piece.taskId, title: loaded.title } as Task) : null;
   const handedIn = scope?.kind === 'item' ? answers.some((a) => a.taskId === EXAM_MARKER && a.itemId === piece.item.id && a.learnerUid === piece.learner.authUid && a.examSubmittedMs) : answer.checked;
   const reopen = scope && handedIn && piece.learner.authUid ? <ReopenExam classId={c.id} scope={scope} itemId={piece.item.id} uid={piece.learner.authUid} name={piece.learner.displayName.split(' ')[0]} onOpened={onClose} /> : null;
-  const move = (send: () => void) => (list.length > 1 ? <>
+  // On a phone a second press straight after the learner changes was meant for the one before: it does nothing.
+  const press = (go: () => void) => () => { if (!phone || performance.now() - changed.current > 500) go(); };
+  const move = (send: () => void, unmarked = false) => (list.length > 1 ? <>
     {reopen}
-    <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
-    <button type="button" className="btn primary" onClick={() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); }}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
+    <button type="button" className="btn" disabled={at === 0} onClick={press(() => setAt(at - 1))}>Back</button>
+    <button type="button" className="btn primary" onClick={press(() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); })}>{at + 1 === list.length ? 'Done' : skips(unmarked) ? 'Skip' : 'Next'}</button>
   </> : <>{reopen}<button type="button" className="btn primary" onClick={() => { send(); onClose(); }}>Done</button></>);
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
   const here = loaded?.id === piece.taskId ? loaded.content : null, what = seesWhat(!!here && questionIds(here).some(isMarkedByHand), c.kind === 'training' && trainerForms(here).length > 0);
   const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} ${what} when you ${piece.item.type === 'exam' && (!piece.item.examReleased || answer.examHeld) ? 'release the results' : `press ${next}`}.`;
-  const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
+  const where = (unmarked: boolean) => (reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${skips(unmarked) ? 'No mark yet. This work stays in To mark if you skip it.' : sees}`);
   if (error || loaded?.id !== piece.taskId) return (
-    <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move(() => {})}>
+    <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where(false)} actions={move(() => {})}>
       {error ? <p role="alert">We couldn’t open this piece of work. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );

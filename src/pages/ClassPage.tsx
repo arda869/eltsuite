@@ -1,3 +1,4 @@
+import { linkRows } from '../lib/shareLink';
 import { fetchLessonPage, fetchNextPage } from '../lib/fetchAhead';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
@@ -158,7 +159,7 @@ export function ClassPage() {
   // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
   // holds Invite learners too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
-    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, 'sep' as const] : []),
+    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, ...linkRows(`${window.location.origin}/class/${k.id}`), 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k, learners).then((to) => to && navigate(to))) }] : []),
     k.video?.url

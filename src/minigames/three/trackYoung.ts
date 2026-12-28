@@ -115,7 +115,7 @@ export function islandsTrack(stage: Stage): World {
       f.position.z = 0.1; const g = group(edge, lit, ok, mesh(kit.box(2, 0.92, 0.14, 0.06), kit.mat('#fffaf0', { rough: 0.8, coat: 0, glow: '#fff6e4', glowBy: 0.2 }), 0, 0, 0.012), f), balls: T.Object3D[] = [];
       for (const s of [-1, 1]) { const b = group(mesh(kit.sph, kit.toy(c, { rough: 0.2 }), 0, 0, 0, [0.2, 0.24, 0.2]), mesh(kit.cone(0.05, 0.07, 8), kit.toy(c), 0, -0.25, 0), mesh(kit.cap(0.008, 0.3, 4), rope, 0, -0.42, 0)); b.position.set(s * 0.86, 0.98, -0.05); g.add(b); balls.push(b); }
       lit.visible = ok.visible = false; g.traverse((o) => { o.castShadow = false; });
-      return { g, say: (t) => { if (t) f.set(t); }, look: (h) => { lit.visible = h === 'here'; ok.visible = h === 'right'; }, tick: (n) => balls.forEach((b, i) => { b.rotation.z = stage.api.calm ? 0 : Math.sin(n * 2.1 + i + l) * 0.12; }) };
+      return { g, say: (t, most) => { if (t) f.set(t, undefined, most); }, look: (h) => { lit.visible = h === 'here'; ok.visible = h === 'right'; }, tick: (n) => balls.forEach((b, i) => { b.rotation.z = stage.api.calm ? 0 : Math.sin(n * 2.1 + i + l) * 0.12; }) };
     },
     tick: (_, far) => drift.forEach((d) => { let z = (d.z + far * 0.4) % 130; if (z > 12) z -= 130; d.o.position.z = z; }),
   };

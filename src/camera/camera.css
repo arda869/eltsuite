@@ -1,0 +1,48 @@
+/* The camera for Import a task (PictureCamera.tsx): the whole screen, dark, the same in light and dark. */
+.cam { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; height: 100dvh; background: #15120f; color: #fff; font-family: var(--sans); }
+.cam:focus { outline: none; }
+.cam-head { display: flex; flex: none; align-items: center; min-height: 60px; padding: env(safe-area-inset-top) 8px 0 20px; }
+.cam-head > span { flex: 1; min-width: 0; }
+.cam-head strong { display: block; font: 600 17px/1.25 var(--sans); }
+.cam-head small { display: block; overflow: hidden; font: 400 13px/1.35 var(--sans); text-overflow: ellipsis; white-space: nowrap; opacity: .78; }
+.cam button { cursor: pointer; }
+.cam button:disabled { cursor: default; }
+.cam button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.cam-x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #fff; }
+.cam-x svg { width: 22px; height: 22px; }
+.cam-view { position: relative; display: grid; flex: 1; min-height: 0; place-items: center; overflow: hidden; }
+.cam-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0c0a08; }
+.cam-view video[hidden] { display: none; }
+.cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: cam-flash var(--t-show) var(--e-out); }
+@keyframes cam-flash { from { opacity: .7; } to { opacity: 0; } }
+.cam-words { box-sizing: border-box; max-width: 400px; padding: 24px; text-align: center; }
+.cam-words h1 { margin: 16px 0 8px; font: 600 22px/1.25 var(--serif); }
+.cam-words p { margin: 0; color: rgba(255, 255, 255, .82); font: 400 15.5px/1.5 var(--sans); }
+.cam-wait { margin: 0; color: rgba(255, 255, 255, .82); font: 400 15.5px/1.5 var(--sans); }
+.cam-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: rgba(255, 255, 255, .12); }
+.cam-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
+.cam-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; padding: 0 20px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 12px; background: transparent; color: #fff; font: 600 15px var(--sans); text-decoration: none; }
+.cam-btn.is-main { border-color: #fff; background: #fff; color: #262420; }
+.cam-btn:disabled { opacity: .5; }
+.cam-say { position: absolute; right: 16px; bottom: 16px; left: 16px; display: flex; justify-content: center; }
+.cam-hint { padding: 9px 16px; border-radius: 20px; background: rgba(21, 18, 15, .7); font: 500 14px/1.3 var(--sans); text-align: center; }
+.cam-note { display: flex; flex: 1; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 8px 16px; border-radius: 14px; background: rgba(21, 18, 15, .88); font: 600 15px/1.35 var(--sans); }
+.cam-note > span:not(.cam-spin) { flex: 1; }
+.cam-note.is-good svg { flex: none; color: #8fd6a8; }
+.cam-note button { flex: none; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 12px; border: 0; background: transparent; color: #fff; font: 700 15px var(--sans); text-decoration: underline; text-underline-offset: 3px; }
+.cam-spin { flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: cam-spin .9s linear infinite; }
+@keyframes cam-spin { to { transform: rotate(1turn); } }
+.cam-foot { display: grid; flex: none; grid-template-columns: 1fr 84px 1fr; align-items: center; height: 150px; box-sizing: content-box; padding: 0 12px env(safe-area-inset-bottom) 24px; }
+.cam-left { display: flex; }
+.cam-text { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #fff; font: 600 16px var(--sans); }
+.cam-text:disabled { opacity: .45; }
+.cam-left .cam-text { margin-left: -12px; }
+.cam-done { justify-self: end; }
+.cam-take { display: block; width: 76px; height: 76px; margin: auto; padding: 0; border: 4px solid #fff; border-radius: 50%; background: #fff; background-clip: content-box; padding: 5px; transition: transform var(--t-show) var(--e-move); }
+.cam-take:active:not(:disabled) { transform: scale(.94); }
+.cam-take:disabled { opacity: .35; }
+.cam-last { position: relative; display: block; }
+.cam-last img { display: block; width: 52px; height: 68px; box-sizing: border-box; border: 2px solid #fff; border-radius: 8px; object-fit: cover; }
+.cam-last b { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: #262420; font: 700 12.5px var(--sans); }
+@media (max-height: 500px) { .cam-foot { height: 96px; } .cam-words { padding: 12px 24px; } .cam-ic { display: none; } .cam-words h1 { margin-top: 0; } .cam-acts { margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .cam-flash, .cam-spin { animation: none; } .cam-take { transition: none; } }
