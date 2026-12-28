@@ -70,12 +70,12 @@ const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:1
 // Colleagues whose network blocks a direct connection go through the relay, where a super admin turned it on
 // (Super Admin → Apps). Without it, or when it can't be asked, it is as it was: direct or not at all.
 const askServer = <T>(data: object) => httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'ownCall')(data).then((x) => x.data);
-const relay = async (id: string): Promise<{ ice: RTCIceServer[]; pass?: string }> => {
+const relay = async (id: string): Promise<{ ice: RTCIceServer[]; pass?: string; unasked?: boolean }> => {
   try {
     const d = await Promise.race([askServer<{ ice: RTCIceServer[] | null; pass?: string }>({ do: 'studio', studio: id }), new Promise<never>((_, no) => setTimeout(() => no(Error('slow')), 6000))]);
     return d.ice ? { ice: [...ICE, ...d.ice], pass: d.pass } : { ice: ICE };
   } catch {
-    return { ice: ICE };
+    return { ice: ICE, unasked: true };
   }
 };
 
@@ -85,7 +85,8 @@ const relay = async (id: string): Promise<{ ice: RTCIceServer[]; pass?: string }
 export function connectAudio(id: string, me: string, others: () => string[], mic: MediaStream, onRemote: (uid: string, s: MediaStream | null) => void) {
   const pcs = new Map<string, { pc: RTCPeerConnection; unsub: Unsubscribe[] }>();
   const videoSenders = new Map<string, RTCRtpSender>();
-  let ice: RTCIceServer[] = ICE, pass: string | undefined, ready = false, over = false, through = 0;
+  let ice: RTCIceServer[] = ICE, pass: string | undefined, ready = false, over = false, unasked = false, through = 0;
+  const ask = () => relay(id).then((x) => { ice = x.ice; pass = x.pass; unasked = !!x.unasked; });
   const measured = new WeakMap<RTCPeerConnection, number>();
   // What came through the relay, for the month's total. A direct connection isn't counted.
   const count = async () => {
@@ -117,9 +118,12 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
     if (me < other) useVideo(pc.addTransceiver('video', { direction: 'sendrecv', streams: [mic] }));
     const incoming = new MediaStream();
     pc.ontrack = (e) => { incoming.addTrack(e.track); onRemote(other, new MediaStream(incoming.getTracks())); };
+    // The server couldn't be asked about the relay the first time: once more, before the next try.
+    const askAgain = async () => { if (!unasked) return; await ask(); if (pass) pc.setConfiguration({ iceServers: ice }); };
     const again = async () => {
       if (pc.signalingState === 'closed' || pc.connectionState === 'connected') return;
       try {
+        await askAgain();
         const offer = await pc.createOffer({ iceRestart: true });
         await pc.setLocalDescription(offer);
         await setDoc(sig, { offer: { type: offer.type, sdp: offer.sdp }, answer: null, n: ++n });
@@ -146,6 +150,7 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
           if (offerer && d?.answer && (d.n ?? 0) === n && pc.signalingState === 'have-local-offer') await setTheirs(d.answer);
           if (!offerer && d?.offer && (!pc.currentRemoteDescription || (d.n ?? 0) > n)) {
             n = d.n ?? 0;
+            if (n) await askAgain();
             await setTheirs(d.offer);
             const vt = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
             if (vt) useVideo(vt);
@@ -166,6 +171,7 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await setDoc(sig, { offer: { type: offer.type, sdp: offer.sdp }, answer: null, n });
+        if (!trying && pc.connectionState !== 'connected') trying = window.setTimeout(() => void again(), 15_000); // never connected at all
       })();
   };
   const close = (other: string) => {
@@ -183,7 +189,7 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
     want.forEach(open);
     [...pcs.keys()].filter((k) => !want.has(k)).forEach(close);
   };
-  void relay(id).then((x) => { ice = x.ice; pass = x.pass; ready = true; sync(); });
+  void ask().then(() => { ready = true; sync(); });
   const setVideo = (track: MediaStreamTrack | null) => {
     cam = track;
     videoSenders.forEach((sender) => void sender.replaceTrack(track).catch(() => {}));
