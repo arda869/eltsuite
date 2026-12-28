@@ -216,6 +216,12 @@ element a teacher can add by hand can be made by import: `functions/ai/import-ty
 `functions/ai/import-elements.js` turns each into editor content, and `functions/test/import-elements.mjs`
 checks that every editor element maps to an import kind. Add a new editor element there too.
 
+“Take a picture with your phone” (`src/materials/PhonePictures.tsx`, `src/pages/CameraPage.tsx`,
+`functions/media/phone-pictures.js`): the teacher's phone gets a notification or scans a code, and its pictures join
+the import on the computer. The code works for ten minutes, without signing in, and can only add pictures to that one
+import. The computer's copy is the only one kept: ours is deleted once the computer has it. A phone on its own has
+“Take a picture to import a task…” in the lesson's ••• menu. Both use one camera (`src/camera/PictureCamera.tsx`).
+
 ## Collab document links
 
 The owner chooses the link audience and whether visitors can view, comment, suggest or edit in the Collab document sharing dialog. The link token is

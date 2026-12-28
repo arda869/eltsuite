@@ -1,0 +1,152 @@
+// “Take a picture with your phone” in Import a task: a computer and a phone (two tabs of one browser, whose camera is a
+// drawing of a page), a code that has expired, and a phone on its own.
+import assert from 'node:assert/strict';
+
+const camera = () => {
+  if (!navigator.mediaDevices) return;
+  navigator.mediaDevices.getUserMedia = async () => {
+    const no = localStorage.getItem('test.camera');
+    if (no) throw new DOMException('no', no);
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = 1080; c.height = 1920;
+    const draw = () => { x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#222'; x.font = '48px serif'; for (let i = 1; i < 20; i++) x.fillText(`${i}. We ______ (visit) my aunt on Saturday.`, 80, i * 90); };
+    draw(); const t = setInterval(draw, 100), s = c.captureStream(15);
+    window.__cameras = (window.__cameras ?? 0) + 1;
+    s.getTracks().forEach((k) => { const stop = k.stop.bind(k); k.stop = () => { if (k.readyState === 'live') window.__cameras--; clearInterval(t); stop(); }; });
+    return s;
+  };
+};
+// Everything pressed on a phone has room for a finger, and nothing is off the screen.
+const fits = (p, root) => p.evaluate((root) => [...document.querySelectorAll(`${root} button`)].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), b.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5 || r.width < 43.5 || r.left < 0 || r.right > innerWidth + 0.5).map(([t, r]) => `${t}: ${Math.round(r.width)}×${Math.round(r.height)} at ${Math.round(r.left)}`), root);
+
+export const phoneCameraJourneys = ({ session, BASE, axe }) => {
+  const begin = async (b) => {
+    const s = await session(b);
+    await s.ctx.addInitScript(camera);
+    await s.p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot', 'teacher1'), { enabled: true }); });
+    return s;
+  };
+  const openImport = async ({ p, demo }) => {
+    await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+    await p.locator('.task-editor').waitFor({ timeout: 40000 });
+    await p.locator('.task-insert').last().locator('summary').click();
+    await p.getByRole('tab', { name: 'Import a task' }).click();
+    const d = p.getByRole('dialog', { name: 'Import a task' });
+    await d.waitFor();
+    return d;
+  };
+  const codeOf = (p) => p.evaluate(() => sessionStorage.getItem('mock.phoneCode'));
+  const saved = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => k.startsWith('phonePictures/')));
+  const button = (at, name) => at.getByRole('button', { name, exact: true });
+
+  return {
+    'Import a task: a phone sends two pictures to the computer': async (b) => {
+      const s = await begin(b), { p, ctx } = s;
+      await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'pushTokens', 't1'), { uid: 'teacher1', key: 'teacher1', device: 'iPhone' }); });
+      const d = await openImport(s), size = () => d.evaluate((e) => [e.offsetWidth, e.offsetHeight].join()), was = await size();
+      await button(d, 'Take a picture with your phone').click();
+      await d.getByText('Look at your phone').waitFor();
+      await d.locator('.mi-phone-qr svg').waitFor();
+      assert.equal(await size(), was, 'the window keeps its size');
+      await button(d, 'Send again').click(); await d.getByText('Sent again.').waitFor();
+      await axe(p, 'Import a task: look at your phone');
+
+      const q = await ctx.newPage(); await q.setViewportSize({ width: 390, height: 844 });
+      await q.goto(`${BASE}/camera#${await codeOf(p)}`);
+      const ask = button(q, 'Open the camera'), take = q.getByRole('button', { name: 'Take the picture' });
+      await ask.or(take).first().waitFor(); if (await ask.count()) await ask.click();
+      await q.getByText('Fit the whole page in the picture').waitFor();
+      await d.getByText('Your phone’s camera is open. Pictures appear here.').waitFor();
+      assert.equal(await size(), was);
+      assert.deepEqual(await fits(q, '.cam'), []);
+      assert.equal(await button(q, 'Done').isDisabled(), true);
+      await axe(q, 'Camera on a phone');
+      await take.click(); await q.getByText('The picture is on your computer').waitFor();
+      await d.locator('.mi-shot img').first().waitFor();
+      const side = await d.locator('.mi-shot img').first().evaluate(async (i) => (await i.decode(), Math.max(i.naturalWidth, i.naturalHeight)));
+      assert.ok(side <= 1536, 'the phone makes the picture smaller first');
+
+      // The connection goes: the picture waits, and is sent once.
+      await q.evaluate(() => localStorage.setItem('mock.phoneDown', '1'));
+      await take.click(); await q.getByText('We couldn’t send the picture.').waitFor();
+      assert.equal(await button(q, 'Done').isDisabled(), true);
+      await q.evaluate(() => localStorage.removeItem('mock.phoneDown'));
+      await button(q, 'Send again').click();
+      await d.locator('.mi-shot img').nth(1).waitFor();
+      await button(q, 'Done').click();
+      await q.getByText('The pictures are on your computer').waitFor();
+      assert.equal(await q.evaluate(() => window.__cameras), 0, 'the camera is off again');
+
+      // The computer goes on as with pictures from a file, and nothing stays on the server.
+      await button(d, 'Choose a file').waitFor();
+      assert.equal(await d.locator('.mi-shot img').count(), 2);
+      await p.waitForFunction(() => !Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('phonePictures/')));
+      await d.getByRole('button', { name: 'Remove screenshot or picture 2' }).click();
+      await d.getByRole('button', { name: 'Next: mark the part' }).click();
+      await d.getByText('Select the part you need').first().waitFor();
+      await q.reload(); await q.getByText('This code has expired').waitFor();
+      return s;
+    },
+    'Import a task: a code that has expired, and a phone without notifications': async (b) => {
+      const s = await begin(b), { p, ctx } = s;
+      await p.evaluate(() => localStorage.setItem('mock.phoneMinutes', '0.15'));
+      const d = await openImport(s);
+      await button(d, 'Take a picture with your phone').click();
+      await d.getByText('Scan the code with your phone').waitFor(); await d.locator('.mi-phone-qr svg').waitFor();
+      assert.equal(await button(d, 'Send again').count(), 0);
+      const code = await codeOf(p), q = await ctx.newPage(); await q.setViewportSize({ width: 390, height: 844 });
+      await q.goto(`${BASE}/camera#${code}`);
+      // Both say so by themselves when the time is up.
+      await q.getByText('This code has expired').waitFor({ timeout: 20000 });
+      await q.getByText('A code works for 10 minutes').waitFor();
+      await d.getByText('The code has expired').waitFor({ timeout: 20000 });
+      assert.equal(await d.locator('.mi-phone-qr svg path[d]').count() > 0 && await d.getByRole('img', { name: 'A code to scan with your phone' }).count(), 0, 'an old code isn’t shown');
+      await p.evaluate(() => localStorage.removeItem('mock.phoneMinutes'));
+      await button(d, 'Get a new code').click(); await d.getByRole('img', { name: 'A code to scan with your phone' }).waitFor();
+      assert.notEqual(await codeOf(p), code);
+      await button(d, 'Cancel').click(); await button(d, 'Choose a file').waitFor();
+      await p.waitForFunction(() => !Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('phonePictures/')));
+      assert.deepEqual(await saved(p), []);
+      await q.goto(`${BASE}/dev.html?none`); await q.goto(`${BASE}/camera`); await q.getByText('This code has expired').waitFor();
+      return s;
+    },
+    'Import a task: a phone on its own takes a picture and makes the task': async (b) => {
+      const s = await begin(b), { p, demo } = s;
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+      const more = p.getByRole('button', { name: /^More/ }).first(), row = p.getByRole('menuitem', { name: /^Take a picture to import a task…/ });
+      await more.waitFor({ timeout: 40000 }); await more.click(); await row.waitFor();
+      const box = await p.getByRole('menu').first().evaluate((m) => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+      assert.ok(box, 'the menu is on the screen');
+      // The browser says no: the reason, and a picture chosen instead.
+      await p.evaluate(() => localStorage.setItem('test.camera', 'NotAllowedError'));
+      await row.click(); await p.getByText('We couldn’t open the camera').waitFor();
+      assert.deepEqual(await fits(p, '.cam'), []);
+      await p.getByLabel('Choose a picture').last().setInputFiles('test/fixtures/import-shapes.jpg');
+      await p.getByRole('img', { name: '1 picture taken' }).waitFor();
+      await button(p, 'Done').click();
+      const d = p.getByRole('dialog', { name: 'Import a task' }); await d.getByAltText('Picture 1').waitFor();
+      await p.evaluate(() => localStorage.removeItem('test.camera'));
+      await button(d, 'Take another').click(); await p.getByText('Fit the whole page in the picture').waitFor();
+      await p.getByRole('button', { name: 'Take the picture' }).click(); await p.getByRole('img', { name: '2 pictures taken' }).waitFor();
+      await button(p, 'Done').click(); await d.getByAltText('Picture 2').waitFor();
+      assert.equal(await p.evaluate(() => window.__cameras), 0, 'the camera is off again');
+      assert.deepEqual(await fits(p, '.mi-win .mi-shots, .mi-win .wn-foot'.split(',')[0]), []);
+      await axe(p, 'Import a task on a phone');
+      await d.getByRole('button', { name: 'Remove picture 1' }).click();
+      const make = d.getByRole('button', { name: /Make the task/ });
+      assert.equal(await make.isDisabled(), true, 'permission comes first');
+      await d.getByRole('radio', { name: 'Mark one part' }).click(); await d.getByText('Select the part you need').waitFor();
+      await d.getByRole('radio', { name: 'The whole page' }).click();
+      await d.getByRole('checkbox', { name: /I have permission/ }).check(); await make.click();
+      await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check({ timeout: 60000 });
+      assert.equal(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true, 'nothing runs off the side');
+      await d.getByRole('button', { name: /Add reviewed/ }).click();
+      // The checks changed something: the teacher looks once more, as on a computer.
+      const again = d.getByRole('button', { name: 'Confirm and add' }); await again.waitFor({ timeout: 30000 });
+      await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check(); await again.click();
+      await d.waitFor({ state: 'detached', timeout: 30000 });
+      return s;
+    },
+  };
+};

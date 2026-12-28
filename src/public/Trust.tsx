@@ -10,7 +10,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '27 December 2026';
+export const TRUST_UPDATED = '28 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -100,6 +100,7 @@ export const TRUST: TrustDoc[] = [
         <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it’s deleted when they leave or the lesson ends.</li>
         <li>An email you send with a lesson or a file: we pass it to our email provider and don’t keep the addresses, the message or the copy. For two days we keep a note that it was sent and how many you sent that day, so nothing goes twice. Our email provider keeps its own delivery records. The person who gets the email keeps it, and can see your name and email address.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
+        <li>A picture you send from your phone to import a task: we keep the picture only until your computer has it, usually a few seconds. The code for your phone works for 10 minutes. We delete the code, the lesson’s name with it and any picture your computer didn’t get within about 20 minutes.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Questions Schwa had no answer for: up to 90 days, with nothing to say who asked.</li>
         <li>The record of your visits: each visit is deleted after 90 days. The date you last came and how many times you’ve come stay longer. A teacher’s record is deleted with their account.</li>
