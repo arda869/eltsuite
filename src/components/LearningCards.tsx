@@ -22,7 +22,7 @@ export function LearningCards({ classes }: { classes: LearningClass[] }) {
       {classes.map((c) => {
         const t = theme(c.themeColor), next = nextInClass(c);
         return (
-          <article key={c.id} data-hold="" onContextMenu={(e: MouseEvent) => openMenu(e, menu(c))} className="ch-card is-learning" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text } as CSSProperties}>
+          <article key={c.id} data-hold="" onContextMenu={(e: MouseEvent) => openMenu(e, menu(c))} className="ch-card" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text } as CSSProperties}>
             {/* A cover the class's teacher uploaded is kept in the class, so the drawn one stands in for it here. */}
             <CoverArt cover={c.cover?.startsWith('media:') ? null : c.cover} classId={c.id} />
             <span className="ch-learner">You’re a learner</span>
