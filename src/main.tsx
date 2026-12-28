@@ -504,5 +504,6 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 startServiceWorker();
-// Unsaved recordings kept in this browser go after 30 days, even if no recording is opened.
-try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).catch(() => {}), 8000); } catch { /* no storage here */ }
+// Unsaved recordings kept in this browser go after 30 days, even if no recording is opened. One that was closed on its way to
+// My Files goes on.
+try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).then(async () => { const uid = (await import('./lib/firebase')).auth.currentUser?.uid; if (uid) await (await import('./media/goOn')).goOnKeeping(uid); }).catch(() => {}), 8000); } catch { /* no storage here */ }

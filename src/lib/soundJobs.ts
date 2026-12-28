@@ -1,4 +1,5 @@
 import { LiveMix } from './liveMix';
+import type { Mp3Part } from './mp3Marks';
 import { mixdown, type Clip, type Project, type Track } from './mix';
 import { noiseOf, peakIndex, reduceNoise, type PeakIndex } from './sound';
 import { stretch } from './stretch';
@@ -8,6 +9,7 @@ type Wait = { res: (v: unknown) => void; rej: (e: Error) => void; progress?: (p:
 class Helper {
   waiting = new Map<number, Wait>();
   private seq = 0;
+  private dead = false;
   private w: Worker;
   constructor(private lost: () => void) {
     this.w = new Worker(new URL('./soundWorker.ts', import.meta.url), { type: 'module' });
@@ -22,8 +24,10 @@ class Helper {
     };
     this.w.onerror = () => { this.fail(); this.lost(); };
   }
-  private fail() { this.waiting.forEach((w) => w.rej(new Error('worker'))); this.waiting.clear(); }
+  // One that never started (no connection) says so to whoever asks later, too: they would wait for ever.
+  private fail() { this.dead = true; this.waiting.forEach((w) => w.rej(new Error('worker'))); this.waiting.clear(); }
   run<T>(msg: Record<string, unknown>, transfer: Transferable[] = [], progress?: (p: number) => void): Promise<T> {
+    if (this.dead) return Promise.reject(new Error('worker'));
     const id = ++this.seq;
     return new Promise<T>((res, rej) => {
       this.waiting.set(id, { res: res as (v: unknown) => void, rej, progress });
@@ -33,27 +37,27 @@ class Helper {
   close() { this.w.terminate(); this.fail(); }
 }
 
-// Up to three jobs at once, each with a worker to itself; the rest wait their turn.
-const MOST = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1));
+// Up to four jobs at once, each with a worker to itself; the rest wait their turn.
+const MOST = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1));
 let helpers: { h: Helper; busy: boolean }[] = [];
 let broken = false;
-const queue: (() => void)[] = [];
-async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[]]>, progress?: (p: number) => void): Promise<T> {
+const queue: (() => void)[] = [], lateQueue: (() => void)[] = [];
+async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[]]>, progress?: (p: number) => void, later = false): Promise<T> {
   if (broken || typeof Worker === 'undefined') throw new Error('no-worker');
   let mine = helpers.find((x) => !x.busy);
-  while (!mine && helpers.length >= MOST) { await new Promise<void>((r) => queue.push(r)); mine = helpers.find((x) => !x.busy); }
+  while (!mine && helpers.length >= MOST) { await new Promise<void>((r) => (later ? lateQueue : queue).push(r)); mine = helpers.find((x) => !x.busy); }
   if (!mine) {
-    try { const made = { h: new Helper(() => { broken = true; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
+    try { const made = { h: new Helper(() => { broken = navigator.onLine !== false; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
     catch { broken = true; throw new Error('no-worker'); }
   }
   mine.busy = true;
   try { const [m, t] = await msg(); return await mine.h.run<T>(m, t, progress); }
-  finally { mine.busy = false; queue.shift()?.(); }
+  finally { mine.busy = false; (queue.shift() ?? lateQueue.shift())?.(); }
 }
 
 // A copy made in pieces, so a long sound doesn’t hold the page up.
 const PIECE = 4_000_000;
-const breath = () => new Promise<void>((r) => setTimeout(r, 0));
+export const breath = () => new Promise<void>((r) => setTimeout(r, 0));
 export async function copyOf(x: Float32Array): Promise<Float32Array> {
   const y = new Float32Array(x.length);
   for (let i = 0; i < x.length; i += PIECE) { y.set(x.subarray(i, i + PIECE), i); if (i + PIECE < x.length) await breath(); }
@@ -102,11 +106,15 @@ export async function stretched(x: Float32Array, rate: number, speed: number, pr
   }
 }
 
-export async function mp3InWorker(x: Float32Array, rate: number, kbps: number, progress?: (p: number) => void): Promise<Blob | null> {
+/** The maker of MP3s, here before it is needed: without a connection it couldn't be fetched any more. */
+export const mp3Ready = () => void import('./mp3Parts').catch(() => {});
+// One stretch of a sound as MP3. `get` makes it ready when its turn comes, so only a few are in memory at once.
+export async function mp3Part(get: () => Promise<Float32Array>, rate: number, kbps: number, part: Mp3Part, later = false): Promise<Uint8Array> {
   try {
-    return await run<Blob>(async () => { const copy = await copyOf(x); return [{ op: 'mp3', x: copy, rate, kbps }, [copy.buffer]]; }, progress);
+    return await run<Uint8Array>(async () => { const x = await get(); return [{ op: 'mp3', x, rate, kbps, part }, [x.buffer]]; }, undefined, later);
   } catch {
-    return null;
+    const { encodePart } = await import('./mp3Parts');
+    return encodePart(await get(), rate, kbps, part, breath);
   }
 }
 

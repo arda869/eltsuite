@@ -36,11 +36,11 @@ export function useLiveMix(heard: Heard, rate: number, hold = false) {
   useEffect(() => {
     const n = now.current;
     n.gone = false;
-    return () => { n.gone = true; n.run++; n.line = null; n.done = null; made.current?.close(); made.current = null; };
+    return () => { n.gone = true; n.run++; n.line = null; made.current?.close(); made.current = null; };
   }, []);
   useEffect(() => { if (!hold) void follow().catch(() => {}); }, [heard, follow, hold]);
   const settled = useCallback(async () => {
-    while (now.current.done !== now.current.heard) await follow();
+    while (now.current.done !== now.current.heard) { if (now.current.gone) throw new Error('closed'); await follow(); }
     return now.current.mix!;
   }, [follow]);
   return { mix, settled, mixer };
