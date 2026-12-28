@@ -179,6 +179,7 @@ try {
     await d.setViewportSize({ width: w, height: 844 });
     await d.reload(); await ready(d);
     const box = d.getByRole('textbox', { name: 'Title', exact: true });
+    if (w === 390) await d.getByRole('button', { name: 'Done', exact: true }).click(); // an empty one opens to be written in, and its name is in the bar after Done
     assert.equal(await box.count(), 1, 'one place for the name at ' + w);
     await box.fill(to); await box.press('Enter');
     await until(async () => (await d.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/' + id].title, both)) === to, 'renamed at ' + w);

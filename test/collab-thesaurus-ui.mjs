@@ -24,7 +24,7 @@ await collabDoc(Number(process.env.THESAURUS_PORT || 5954), async ({ d, setDoc, 
   // Viewing: they can be looked up, and nothing can be changed.
   await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: /^Viewing/ }).first().click();
   await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: /^Editing/ }).first().click();
-  await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(500); await editor((e) => { e.commands.focus('start'); }); const h = await d.locator('.cd-host .ProseMirror p').first().boundingBox(); await d.mouse.click(h.x + 60, h.y + 10, { button: 'right' }); await d.getByRole('menuitem', { name: 'Synonyms' }).first().click(); await pane.waitFor(); await d.waitForTimeout(500); await shot('synonyms-phone');
+  await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(500); await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.waitForTimeout(300); await editor((e) => { e.commands.focus('start'); }); const h = await d.locator('.cd-host .ProseMirror p').first().boundingBox(); await d.mouse.click(h.x + 60, h.y + 10, { button: 'right' }); await d.getByRole('menuitem', { name: 'Synonyms' }).first().click(); await pane.waitFor(); await d.waitForTimeout(500); await shot('synonyms-phone');
   const b = await pane.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= 390 && b.y >= 0 && b.y + b.height <= 780, JSON.stringify(b)); assert.ok(await d.evaluate(() => document.documentElement.scrollWidth <= 391));
   console.log('PASS synonyms: from a word, in its form, a and an, undo, look further, nothing found, suggesting, phone');
 });
