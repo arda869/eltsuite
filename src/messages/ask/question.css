@@ -2,6 +2,7 @@
    question, with each option a box to press, one button under it, and how the class answered. */
 .aq-card { font-family: var(--serif); }
 .bub-doc.aq-card.has-blocks { box-sizing: border-box; width: 100%; min-width: min(420px, 60vw); }
+.dock-chat .bub-doc.aq-card.has-blocks { min-width: 0; }
 .aq-card .stacked-choice { display: flex; gap: 8px; margin: 8px 0 0; }
 .aq-card .para:is(.q-lead, .q-follow) .stacked-choice { margin-left: 0; }
 .aq-card .stacked-choice .stack { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -18,6 +19,7 @@
 /* The sender's own message only says which is right: nobody has missed it there. */
 .aq-card.is-asker .opt.right.missed .radio { border-style: solid; box-shadow: inset 0 0 0 4px var(--paper); background: #7f9c84; }
 .aq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-family: var(--sans); }
+.aq-foot:focus { outline: none; }
 .aq-foot .btn { box-sizing: border-box; }
 .aq-foot .aq-go { flex: 1 1 100%; justify-content: center; height: 44px; min-height: 44px; border-radius: 10px; font: 600 15px var(--sans); }
 .aq-result { flex: 1 1 auto; font: 700 14px/1.4 var(--sans); color: var(--ink); }

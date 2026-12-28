@@ -30,7 +30,7 @@ export function EachAnswer({ m, c, me, asked, answers, title, onClose }: { m: Ms
               {a && !one ? (
                 <>
                   <button type="button" className="aq-person" aria-expanded={open === k} onClick={() => setOpen(open === k ? '' : k)}>{who}<Chevron open={open === k} /></button>
-                  {open === k && <div className="aq-theirs doc aq-card"><TaskRenderer content={m.content} responses={a.responses as Responses} results={m.key ?? {}} disabled classId={'chat:' + c.id} /></div>}
+                  {open === k && <div className="aq-theirs doc aq-card"><TaskRenderer content={m.content ?? null} responses={a.responses as Responses} results={m.key ?? {}} disabled classId={'chat:' + c.id} /></div>}
                 </>
               ) : <div className="aq-person">{who}</div>}
             </li>

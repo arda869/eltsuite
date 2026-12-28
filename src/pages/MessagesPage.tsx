@@ -41,7 +41,7 @@ import { handsIn } from '../lib/lessonEnd';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
@@ -77,7 +77,6 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
 const dayOf = (at: number) => {
   return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?';
 
 // Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
 // as a group (Everyone or None beside its name) and the role and class under each name.
@@ -375,7 +374,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     setErr('');
     setBusy(true);
     try {
-      const m = messageOf(content, shareAns, editing?.content);
+      const m = messageOf(content, shareAns, editing?.content ?? undefined);
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
       const was = { content, replyTo, editing, before: before.current };
       const reply = quote();
@@ -641,6 +640,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const sender = mine && !isSelf(c), two = c.members.length < 3;
   const answers = ans.all ?? [], people = useMemo(() => askedIn(c, m.by, ans.all ?? []), [c, m.by, ans.all]);
   const choiceIds = useMemo(() => (sender ? choicesIn(m.content).map((q) => q.id) : []), [sender, m.content]);
+  // Something other than a choice, with an answer to show (writing has none).
+  const hasKey = sender && scoreTask(qs.filter((q) => !choiceIds.includes(q.id)), m.key ?? {}, {}).total > 0;
   const tally = useMemo(() => (ans.all && (sender || checked) ? tallyOf(m.content, ans.all, sender && two ? (ans.all[0]?.name ?? '').split(' ')[0] : undefined) : null), [ans.all, sender, checked, m.content, two]);
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -787,7 +788,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                 <div className="aq-foot">
                   <span className="aq-sum">{!two ? sumUp(people.length, answers) : answers[0] ? `${first1(answers[0].name)} answered${answers[0].total ? ' · ' + resultOf(answers[0]).toLowerCase() : ''}` : `${first1(c.names[people[0]] ?? 'Nobody')} hasn’t answered yet`}</span>
                   {/* The right option is marked already; the other kinds say their answers when asked. */}
-                  {qs.some((q) => !choiceIds.includes(q.id)) && <button type="button" className={'btn small-btn' + (showKey ? ' on' : '')} onClick={() => setShowKey((v) => !v)} aria-pressed={showKey}>{showKey ? 'Hide the answers' : 'Show the answers'}</button>}
+                  {hasKey && <button type="button" className={'btn small-btn' + (showKey ? ' on' : '')} onClick={() => setShowKey((v) => !v)} aria-pressed={showKey}>{showKey ? 'Hide the answers' : 'Show the answers'}</button>}
                   {answers.length > 0 && !(two && qs.length === 1 && choiceIds.length === 1) && <button type="button" className="btn small-btn" onClick={() => setListing(true)}>{two ? `See ${first1(answers[0].name)}’s answers` : people.every((k) => c.roles[k] === 'learner') ? 'See each learner' : 'See each person'}</button>}
                 </div>
               )}

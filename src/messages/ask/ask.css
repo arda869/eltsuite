@@ -21,6 +21,8 @@
 /* Writing: the lesson's editor, with the question in large type. */
 .aq-doc { --aq-w: 612px; flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; padding: 0; }
 .aq-doc .toolbar.tb-compact { margin: 0 0 8px; padding: 0 32px 8px 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: none; box-shadow: none; }
+/* What to write, on the empty line of the question. */
+.aq-doc .ProseMirror:not(.instr-editor) > p.is-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: var(--muted); font: italic 19px/1.45 var(--serif); }
 /* The options are a block of their own: no empty line is left above them for the cursor. */
 .aq-doc p > .react-renderer:has(> .choice-node.is-roomy) { display: block; }
 .aq-doc p > .ProseMirror-separator { position: absolute; }

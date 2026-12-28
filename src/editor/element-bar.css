@@ -242,6 +242,7 @@
 .choice-node.is-roomy .choice-chip.is-editing .c-opt-in-wrap { flex: 1 1 auto; min-width: 0; }
 .choice-node.is-roomy .choice-chip.is-editing .cf.c-opt-in, .choice-node.is-roomy .choice-chip.is-editing .cf.c-opt-in:focus-within { width: 100%; box-shadow: none; font: 17px/1.4 var(--serif); }
 .choice-node.is-roomy .c-opt-edit.right .c-opt-in { color: var(--ink); }
+.choice-node.is-roomy .c-opt-in .instr-editor p.is-editor-empty:first-child::before { font: italic 17px/1.4 var(--serif); }
 .choice-node.is-roomy .c-says { flex: none; font: 600 12.5px var(--sans); color: var(--right); }
 .choice-node.is-roomy .c-grip { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: grab; touch-action: none; }
 .choice-node.is-roomy .c-grip:hover { background: var(--surface); color: var(--ink); }

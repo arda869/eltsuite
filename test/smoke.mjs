@@ -9737,7 +9737,7 @@ const J = {
       if (await size(a.win) !== tall) throw Error('The window changed its size for Settings');
       await axe(f, 'Ask a question, settings on a phone', A11Y_FOUND);
       await a.win.getByRole('button', { name: 'Settings', exact: true }).click(); await a.kind('Gap').click(); await a.text.click(); await f.keyboard.type('They ___ here.');
-      await a.win.getByRole('textbox', { name: /answer/i }).first().or(a.win.locator('.gap-node input, .gap-node [contenteditable=true]').first()).click(); await f.keyboard.type('live');
+      await a.win.locator('.gap-node .gap-chip').click(); await f.keyboard.type('live');
       await axe(f, 'Ask a question on a phone', A11Y_FOUND);
       await a.win.getByRole('button', { name: 'Send to the group', exact: true }).click(); await a.win.waitFor({ state: 'detached' });
       const sent = await f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks).map(([, v]) => [v.shareAnswers, JSON.stringify(v.key)]).pop());

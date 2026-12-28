@@ -167,7 +167,7 @@ export function AskQuestion({ draft, onDraft, sendLabel, from, group, space, peo
               {!front && q.kind !== ANYTHING && <AddIcon of={q.kind} size={18} />}{front ? 'More' : kindName(q.kind)}<Chevron />
             </button>
           </div>
-          <div className="aq-doc doc" data-plain-blanks={IN_SENTENCE.includes(q.kind) || q.kind === ANYTHING ? undefined : ''}>
+          <div className={'aq-doc doc' + (!phone && !front && !IN_SENTENCE.includes(q.kind) ? ' aq-rests' : '')} data-plain-blanks={IN_SENTENCE.includes(q.kind) || q.kind === ANYTHING ? undefined : ''}>
             <TaskEditor asking compact handles={false} key={q.id + q.kind} label="Question" classId={space} classmates={people} placeholder={IN_SENTENCE.includes(q.kind) ? 'Write the sentence…' : 'Write the question…'}
               content={now?.doc ?? { type: 'doc', content: [{ type: 'paragraph' }] }} onChange={wroteDoc(q.id, q.kind)} onApi={got(q.kind, q.id)} />
             {addOne && <button type="button" className="aq-add" onMouseDown={(e) => e.preventDefault()} onClick={() => (q.kind === ANYTHING ? api.current?.gallery('questions') : api.current?.add(q.kind))}><UiIcon name="plus" size={16} />{addOne}</button>}
