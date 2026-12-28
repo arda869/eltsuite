@@ -606,6 +606,11 @@ function withPictures(n: JSONContent): JSONContent {
 }
 
 // The task always ends with an empty line, so there is somewhere to click and type after the last box or question.
+// The text comes with it (`withLastLine`), so nothing below it moves once the task is open.
+const withLastLine = (n: JSONContent): JSONContent => {
+  const last = n?.type === 'doc' ? n.content?.[n.content.length - 1] : undefined;
+  return !last || (last.type === 'paragraph' && !last.content?.length) ? n : { ...n, content: [...n.content!, { type: 'paragraph' }] };
+};
 export const TrailingLine = Extension.create({
   name: 'trailingLine',
   onCreate() {
@@ -916,7 +921,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       PasteAfter,
       Placeholder.configure({ placeholder: greyWords(placeholder ?? 'Write the task. Type / for a question, list or picture.') }),
     ],
-    content: withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content)),
+    content: (handles ? withLastLine : (n: JSONContent) => n)(withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content))),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, ...(enterHint ? { enterkeyhint: enterHint } : {}) },

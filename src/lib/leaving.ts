@@ -55,8 +55,11 @@ export function useFadeAway(ref: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current, host = el?.parentElement;
     if (!el || !host) return;
-    const at = el.getBoundingClientRect();
-    return () => queueMicrotask(() => { if (!el.isConnected && host.isConnected && !host.closest('.ProseMirror, [data-still]')) leaveFrom(el, at, host); });
+    // Where it stands, told by the browser once it is on the screen: asking for it here would lay the whole page out first.
+    let at: DOMRect | null = null;
+    const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((x) => { at = x[x.length - 1].boundingClientRect as DOMRect; }) : null;
+    seen?.observe(el);
+    return () => (seen?.disconnect(), queueMicrotask(() => { if (at && !el.isConnected && host.isConnected && !host.closest('.ProseMirror, [data-still]')) leaveFrom(el, at, host); }));
   }, [ref]);
 }
 function put({ copy, settle }: { copy: HTMLElement; settle: () => void }, host: Element) {

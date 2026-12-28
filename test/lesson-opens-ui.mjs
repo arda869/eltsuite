@@ -21,3 +21,32 @@ export async function lessonOpens(s, base) {
   await p.getByText('We couldn’t open that just now.').first().waitFor(); assert.ok(await text.isVisible());
   s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/ShareDialog|<Part>|Failed to fetch dynamically|ERR_FAILED/.test(e)));
 }
+
+// A task clicked in the list is whole the first time it is on the screen, so nothing in it moves afterwards, and what is
+// typed at once goes into it, not into the one before.
+export async function taskOpens(s, base) {
+  const { p, demo } = s, row = (name) => p.locator('.task-row .task-pick').filter({ hasText: name }).first();
+  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.locator('main.task-frame input.task-title').waitFor({ timeout: 60000 });
+  if (!(await row('Practice').isVisible())) await p.locator('.panel-toggle').first().click();
+  await p.waitForTimeout(2500);
+  // Each line's place in the first frame with the task in it, and once everything has come.
+  const open = (name) => p.evaluate((name) => new Promise((done) => {
+    const places = () => { const all = [...document.querySelectorAll('main.task-frame .task-editor .ProseMirror > *')], top = document.querySelector('main.task-frame .frame-inner').getBoundingClientRect().top; return all.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top - top), Math.round(r.height)]; }); };
+    const tick = () => { if (document.querySelector('main.task-frame input.task-title')?.value !== name) return requestAnimationFrame(tick); const first = places(); setTimeout(() => done({ first, after: places() }), 900); };
+    [...document.querySelectorAll('.task-row .task-pick')].find((b) => b.textContent.includes(name)).click(); requestAnimationFrame(tick);
+  }), name);
+  for (const name of ['Practice', 'Notice the rule', 'Practice', 'Notice the rule']) { const { first, after } = await open(name); assert.ok(first.length, `“${name}” has text`); assert.deepEqual(first, after, `the lines of “${name}” stay where they first were`); }
+  // Typed in the first frame the clicked task is there.
+  const typed = (name) => p.evaluate((name) => new Promise((done) => {
+    const tick = () => { if (document.querySelector('main.task-frame input.task-title')?.value !== name) return requestAnimationFrame(tick); const text = document.querySelector('main.task-frame .task-editor .ProseMirror'), line = [...text.querySelectorAll(':scope > p')].pop() ?? text; text.focus(); getSelection().selectAllChildren(line); getSelection().collapseToEnd(); done(); };
+    [...document.querySelectorAll('.task-row .task-pick')].find((b) => b.textContent.includes(name)).click(); requestAnimationFrame(tick);
+  }), name);
+  const text = p.locator('main.task-frame .task-editor .ProseMirror').first();
+  for (const [name, words, others] of [['Practice', 'quokka', 'wombat'], ['Notice the rule', 'wombat', 'quokka']]) {
+    await typed(name); await p.keyboard.type(words);
+    await text.getByText(words).waitFor(); assert.equal(await text.getByText(others).count(), 0);
+  }
+  // Both were kept, each in its own task.
+  for (const [name, words, others] of [['Practice', 'quokka', 'wombat'], ['Notice the rule', 'wombat', 'quokka']]) { await open(name); await text.getByText(words).waitFor(); assert.equal(await text.getByText(others).count(), 0); }
+}
