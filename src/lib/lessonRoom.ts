@@ -19,6 +19,6 @@ export function teachNeedsRoom() {
 
 /** A menu of things to make. On a phone what can be made there comes first; what needs a bigger screen is last and says so. */
 export function roomLast(needs: MenuItem[], rest: MenuItem[]): MenuItem[] {
-  if (!window.matchMedia(PHONE).matches) return [...needs, 'sep', ...rest];
+  if (!onPhone()) return [...needs, 'sep', ...rest];
   return [...rest, 'sep', ...needs.map((r) => (r === 'sep' ? r : { ...r, hint: 'On a computer or tablet', why: true }))];
 }
