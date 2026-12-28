@@ -30,7 +30,7 @@ async function look(style) {
   await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
   for (const x of all) {
       const there = m.locator('.task-body :is(.ca, .one-look)').first(); await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor().catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor(); }); /* a page that hung while loading is opened once more */ if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 30000 }); /* the frame it plays in, which a slow computer gives late; Speaking has none */
-      if (x.id.startsWith('ca-')) await m.locator('.task-body .fb-on').first().waitFor({ timeout: 6000 }).catch(() => {}); /* fitted to its frame */ await m.waitForTimeout(700);
+      if (/^ca-(?!board$|speaking$|goFish$|ships$|secretPicture$)/.test(x.id)) /* those five aren't fitted */ await m.locator('.task-body .fb-on').first().waitFor({ timeout: 25000 }).catch(() => console.log(`  ${x.id}, ${style}: not fitted to its frame`)); /* fitted to its frame */ await m.waitForTimeout(700);
       seen[x.id] = await m.evaluate((style) => {
         const f = document.querySelector('.task-frame');
         if (f.dataset.lessonStyle !== style) throw new Error(`This lesson is ${f.dataset.lessonStyle}, not ${style}`);
