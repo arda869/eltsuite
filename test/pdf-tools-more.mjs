@@ -127,7 +127,7 @@ export async function pictureAndCode(s, base, axe, found) {
   const bytes = await readFile(await f.path());
   assert.match(await textOf(new Uint8Array(bytes)), /At the station/);
   const right = await p.evaluate(async ({ b64, at, path }) => {
-    const { openPdf } = await import('/src/pdf/pdfData.ts'), { drawCode } = await import('/src/lib/lessonCode.ts'), pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 4 }), c = document.createElement('canvas');
+    const { openPdf } = await import('/src/pdf/pdfData.ts'), { drawCode } = await import('/src/lib/drawCode.ts'), pdf = await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 4 }), c = document.createElement('canvas');
     c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
     const code = await drawCode(location.origin + path), n = +/viewBox="0 0 (\d+)/.exec(code.svg)[1], im = new Image(), q = document.createElement('canvas'); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(code.svg.replace('<svg ', `<svg width="${n * 10}" height="${n * 10}" `)); await im.decode(); q.width = q.height = n * 10; const qg = q.getContext('2d'); qg.drawImage(im, 0, 0, n * 10, n * 10);
     const m = { size: n, get: (r, k) => qg.getImageData(k * 10 + 5, r * 10 + 5, 1, 1).data[0] < 128 }; let wrong = 0;
@@ -195,7 +195,7 @@ export async function smallerFile(s, base, axe, found) {
   const info = () => p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes, id);
   assert.equal(await info(), before.length);
   await go.click(); await p.getByText('The original is kept with your PDF.').waitFor({ timeout: 60000 });
-  await p.locator('.sf-sizes', { hasText: 'as small as it gets' }).waitFor({ timeout: 60000 });
+  await p.locator('.sf-sizes', { hasText: 'The file can’t be made any smaller' }).waitFor({ timeout: 60000 });
   const less = await info(); assert.ok(less < before.length * 0.5, `${before.length} → ${less}`);
   const after = await grab(p); assert.equal(await textOf(after), words, 'the same words, with the change');
   const widths = (d) => d.context.enumerateIndirectObjects().map(([, o]) => Number(String(o.dict?.get(PDFName.of('Width')))));
@@ -205,6 +205,7 @@ export async function smallerFile(s, base, axe, found) {
   const until = (n) => p.waitForFunction(([id, n]) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes === n, [id, n], { timeout: 30000 });
   await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await until(before.length);
   await p.getByRole('button', { name: /^Redo/ }).first().click(); await until(less);
+  await tool(p, 'Smaller file').click(); // the downloads took the pane's place
   await p.getByRole('button', { name: 'Bring the original back' }).click(); await until(before.length);
   await p.locator('.sf-to').waitFor({ timeout: 60000 });
   assert.equal(await p.getByText('The original is kept with your PDF.').count(), 0);
@@ -238,13 +239,15 @@ export async function explainWords(s, base, axe, found) {
   // Undo and Redo, then a page of their own; one Undo takes page and words back.
   const undo = p.getByRole('button', { name: /^Undo \(/ });
   await undo.click(); await p.locator('[data-words]').waitFor({ state: 'detached' }); await p.getByRole('button', { name: /^Redo/ }).first().click(); await p.locator('[data-words="0"]').waitFor();
+  // Print or download took the pane's place: Explain words comes back as it was left.
+  await tool(p, 'Explain words').click(); assert.equal(await p.getByLabel('Meaning of breakfast').count(), 1, 'the word still being written is there after a download');
   await p.getByRole('radio', { name: 'A page at the end' }).click(); await put.click(); await p.locator('[data-words="1"]').waitFor({ timeout: 60000 }); assert.equal(await p.locator('[data-words="0"]').count(), 0);
   await p.waitForFunction(() => document.querySelectorAll('.pdf-page').length === 2);
   await shot(p, 'explain-end');
   const two = await grab(p); assert.equal((await PDFDocument.load(two)).getPageCount(), 2); assert.match(await textOf(two, 2), /Words.*station.*the place where trains stop/s);
   await undo.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 }); await p.waitForFunction(() => document.querySelectorAll('.pdf-page').length === 1);
   // Too much for the foot: we say so and offer a page.
-  await p.getByLabel('Meaning of breakfast').fill('x'); for (let i = 0; i < 40; i++) { await p.getByRole('button', { name: 'Add a word' }).click(); const li = p.locator('.wds-list li').last(); await li.getByLabel('Word', { exact: true }).fill(`extra ${i}`); await li.locator('input').nth(1).fill('a meaning that takes up a little room of its own'); }
+  await tool(p, 'Explain words').click(); await p.getByLabel('Meaning of breakfast').fill('x'); for (let i = 0; i < 40; i++) { await p.getByRole('button', { name: 'Add a word' }).click(); const li = p.locator('.wds-list li').last(); await li.getByLabel('Word', { exact: true }).fill(`extra ${i}`); await li.locator('input').nth(1).fill('a meaning that takes up a little room of its own'); }
   await p.getByRole('radio', { name: 'Foot of the page' }).click(); await put.click();
   await p.getByText('There’s no room for the words at the foot of page 1.').waitFor({ timeout: 60000 }); await p.getByRole('button', { name: 'Cancel' }).click();
   assert.equal(await p.locator('.wds-list li').count(), 43, 'the list is still here');

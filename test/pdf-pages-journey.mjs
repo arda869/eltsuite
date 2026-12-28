@@ -69,7 +69,9 @@ export async function changeWhatIsMade(s, base) {
   await until(async () => (await items(p, 'pdfMark')).length === 2, 'two lines');
   await tool(p, 'Select').click();
   const a = await word(p, 0, 'row4'); await p.mouse.click(a.l + 2, a.y);
-  await p.locator('.pds-panel').getByRole('heading', { name: 'Highlight' }).waitFor();
+  // The pane's first tab names what is chosen, and the pane holds its settings.
+  const pane = async (name, del) => { await p.locator('.pds-side').getByRole('tab', { name, exact: true, selected: true }).waitFor(); await p.locator('.pds-side').getByRole('button', { name: del }).waitFor(); };
+  await pane('Highlight', 'Delete the highlight');
   assert.equal(await p.locator('.pdf-mark.on').count(), 2, 'both lines are chosen');
   await p.locator('.pds-side').getByRole('radio', { name: 'Pink' }).click();
   await until(async () => (await items(p, 'pdfMark')).every((m) => m.color === 'pink'), 'both lines change colour');
@@ -81,7 +83,7 @@ export async function changeWhatIsMade(s, base) {
   await drag(p, at(0.7, 0.1), at(0.9, 0.12));
   await tool(p, 'Select').click();
   await p.mouse.click(at(0.8, 0.11).x, at(0.8, 0.11).y);
-  await p.locator('.pds-panel').getByRole('heading', { name: 'Drawing' }).waitFor();
+  await pane('Drawing', 'Delete the drawing');
   assert.equal((await items(p, 'pdfInk'))[0].color, 'red');
   await p.locator('.pds-side').getByRole('radio', { name: 'Green' }).click(); await p.locator('.pds-side').getByRole('radio', { name: 'Thick', exact: true }).click();
   await until(async () => { const [i] = await items(p, 'pdfInk'); return i.color === 'green' && i.t === 2.2; }, 'the drawing changed');

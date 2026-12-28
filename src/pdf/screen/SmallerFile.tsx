@@ -30,7 +30,7 @@ export function SmallerPanel({ id, rev, scanned, note, put, busy, apply, saveOri
         {m.error ? <p className="pte-warn">We couldn’t read the pictures in this PDF. Your PDF is unchanged. <button type="button" className="btn link" onClick={m.retry}>Try again</button></p>
           : !o ? <p>Working out the size…</p>
             : gain ? <><p><span>Now</span><b>{sizeText(o.from)}</b></p><p><span>After</span><b className="sf-to">{sizeText(o.to)}</b></p><i aria-hidden="true"><i style={{ width: `${Math.max(2, (100 * o.to) / o.from)}%` }} /></i></>
-              : <p>{kept && same ? `The file is as small as we can make it: ${sizeText(o.from)}.` : `This PDF is ${sizeText(o.from)}. Its pictures can’t be made much smaller.`}</p>}
+              : <p>{kept && same ? `The file can’t be made any smaller: ${sizeText(o.from)}.` : `This PDF is ${sizeText(o.from)}. Its pictures can’t be made much smaller.`}</p>}
       </div>
       {gain && o.left > 0 && <p className="hint">{o.left === 1 ? 'One picture stays' : `${o.left} pictures stay`} as they are, to keep {o.left === 1 ? 'its' : 'their'} colours right.</p>}
       {kept ? <div className="sf-was">
