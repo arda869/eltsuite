@@ -46,9 +46,20 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       if (tabs.at(-1) !== 'Stock pictures' || tabs.at(-2) !== 'Wikimedia Commons') throw Error('The order of the tabs: ' + tabs);
       await tab.click();
       const box = win.getByLabel('Search stock pictures');
+      const tiles = win.locator('.inline-image-list button');
+      // A pause in the typing searches by itself, and the window says so where the pictures will be.
+      await p.evaluate(() => localStorage.setItem('mockStockSearch', 'slow'));
+      await box.pressSequentially('village', { delay: 40 });
+      await win.getByText('Searching for “village”…', { exact: true }).waitFor();
+      if (await win.locator('.ps-blank').count() !== 8) throw Error('Searching must show where the pictures will be');
+      await shot(p, 'stock-0-searching-1440');
+      await tiles.nth(29).waitFor();
+      if (await win.locator('.ps-blank, .ps-spin').count()) throw Error('The search is over, and still looks busy');
+      if (await p.evaluate(() => window.__stockAsked.length) !== 1) throw Error('One pause must be one search');
+      await p.evaluate(() => localStorage.removeItem('mockStockSearch'));
       await box.fill('rain');
       await box.press('Enter');
-      const tiles = win.locator('.inline-image-list button');
+      await win.locator('.inline-image-list[aria-busy]').waitFor({ state: 'detached' });
       await tiles.nth(29).waitFor();
       await win.getByText('From Pixabay. Safe search is on.').waitFor();
       if (!/^By [A-Z][a-z]+ [A-Z][a-z]+\. From Pixabay$/.test(await tiles.first().locator('small').innerText())) throw Error('A result must name its maker and Pixabay');
