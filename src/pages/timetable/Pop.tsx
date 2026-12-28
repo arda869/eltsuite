@@ -1,5 +1,6 @@
 import { Window } from '../../components/Window';
 import { useBackCloses, usePullDown } from '../../lib/touch';
+import { usePhone } from '../../lib/useMedia';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -43,12 +44,12 @@ export function useMove() {
 }
 
 // Clicks in these are not "outside": menus, drop-down lists and tooltips open in their own layer.
-const INSIDE = '.sel-list, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
+const INSIDE = '.ttb-pop-shade, .sel-list, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
 
 export function Pop({ at, onClose, label, className = '', children, width = 360 }: { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const mv = useMove();
+  const mv = useMove(), phone = usePhone();
   const back = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -99,10 +100,14 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
     };
   }, []);
   return createPortal(
+    <>
+    {/* A phone: the page behind is dimmed, and a tap on it only closes the card. */}
+    {phone && <div className="ttb-pop-shade" aria-hidden="true" onClick={onClose} />}
     <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={'ttb-pop ' + className + (pos ? ' in' : '')} style={{ width, left: (pos?.left ?? -9999) + mv.off.x, top: (pos?.top ?? 0) + mv.off.y }}>
       <span className="ttb-grip" data-swiped="" onPointerDown={mv.onPointerDown} aria-hidden="true" title="Drag to move" />
       {children}
-    </div>,
+    </div>
+    </>,
     document.body,
   );
 }

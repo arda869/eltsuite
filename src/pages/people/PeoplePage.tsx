@@ -19,7 +19,7 @@ import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
-import { canMarkUnread, chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { canMarkUnread, chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person, plainOf } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -279,11 +279,20 @@ function People() {
     return other ? <Face m={m ?? { id: other, name: c.names[other] ?? '?' }} size={40} st={m && st[other]} /> : <GroupFace c={c} cls={classOf(c.classId)} me={me?.key ?? ''} size={40} />;
   };
   const freshOf = (c?: Chat) => (c && isNew(c) && c.id !== cur?.id ? fresh[c.id] || true : undefined);
+  // What was written and not sent. It is kept a moment after the chat closes, so the list looks once more then.
+  const [, lookAgain] = useState(0);
+  useEffect(() => { const t = window.setTimeout(() => lookAgain((n) => n + 1), 300); return () => window.clearTimeout(t); }, [cur?.id]);
+  const unsent = (c?: Chat) => {
+    const kept = c && c.id !== cur?.id && chatDraft(c.id).read();
+    if (!kept) return undefined;
+    try { return { tag: 'Not sent:', sub: plainOf(JSON.parse(kept)).trim().slice(0, 90) || 'a message' }; } catch { return undefined; }
+  };
   const chatRow = (c: Chat): Row => ({
     key: c.id,
     name: chatTitle(c, me!.key),
     tag: isNew(c) && c.last?.mentions?.includes(me!.key) ? '@you' : undefined,
     sub: c.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
+    ...unsent(c),
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: faceOf(c),
     fresh: freshOf(c),
@@ -299,7 +308,7 @@ function People() {
   };
   const learnerRow = (p: Person, label: string, start?: boolean): Row => {
     const c = dms.get(p.key);
-    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : lineOf(c.last)) : label, time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)), menu: personMenu(p) };
+    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : lineOf(c.last)) : label, ...(busy === p.key ? {} : unsent(c)), time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)), menu: personMenu(p) };
   };
 
   const looking = q.trim().toLowerCase();
