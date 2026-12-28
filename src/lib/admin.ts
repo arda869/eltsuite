@@ -705,7 +705,7 @@ export function useOrgLog(org?: Org | null) {
 }
 // The super admins' note on a teacher (teacherNotes/{uid}), which only they can read. Older notes are still on the
 // account, which the teacher can read: they show until there is a new one, and nothing moves or clears them here.
-export const saveAccountNote = (t: Teacher, note: string) => setDoc(doc(db, 'teacherNotes', t.uid), { note: note.trim().slice(0, 2000), by: auth.currentUser?.uid ?? '', at: serverTimestamp() });
+export const saveAccountNote = (t: Teacher, note: string) => setDoc(doc(db, 'teacherNotes', t.uid), { note: note.trim().slice(0, 5000), by: auth.currentUser?.uid ?? '', at: serverTimestamp() });
 /** The note on a teacher: undefined while it loads, null when it can't be read. */
 export function useAccountNote(uid: string, older?: string) {
   const [saved, setSaved] = useState<{ uid: string; note: string | null | undefined } | null>(null);

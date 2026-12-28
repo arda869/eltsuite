@@ -151,7 +151,7 @@ try {
   // A super admin's note: only super admins read or write it.
   const { serverTimestamp: when, deleteDoc } = await import('firebase/firestore'), said = (by, x) => ({ note: 'Met in Leeds', by, at: when(), ...x });
   await assertSucceeds(setDoc(doc(bossFs, 'teacherNotes', 'tea'), said('boss'))); await assertSucceeds(getDoc(doc(bossFs, 'teacherNotes', 'tea')));
-  for (const x of [said('tea'), said('boss', { note: 'x'.repeat(2001) }), said('boss', { more: 1 })]) await assertFails(setDoc(doc(bossFs, 'teacherNotes', 'tea'), x));
+  for (const x of [said('tea'), said('boss', { note: 'x'.repeat(5001) }), said('boss', { more: 1 })]) await assertFails(setDoc(doc(bossFs, 'teacherNotes', 'tea'), x));
   for (const f of [teaFs, who('mia').fs, env.authenticatedContext('orgadmin', { email: 'orgadmin@example.com', email_verified: true }).firestore(), env.unauthenticatedContext().firestore()]) { await assertFails(getDoc(doc(f, 'teacherNotes', 'tea'))); await assertFails(setDoc(doc(f, 'teacherNotes', 'tea'), said('tea'))); await assertFails(deleteDoc(doc(f, 'teacherNotes', 'tea'))); }
   ok('plans and notes: only a super admin sets a plan, space, apps or a code with a plan');
 

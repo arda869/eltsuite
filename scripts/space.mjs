@@ -4,6 +4,7 @@
 // under it again. Runs every 15 minutes from GitHub Actions, with the deploy key.
 import {taskCollectionBytes,personalTaskBytes,privatePictureBytes,liveActivityBytes,notebookBytes,gameSoundBytes} from './communicative-space.mjs';
 import { purgeDeletedComments, purgeFileBin } from './file-bin-cleanup.mjs';
+import { moveTeacherNotes } from './teacher-notes.mjs';
 import { purgeTracks } from './recording-tracks.mjs';
 import { getDatabase } from 'firebase-admin/database';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
@@ -25,6 +26,10 @@ const [teachers, accounts, orgs] = await Promise.all([
   db.collection('accounts').get(),
   db.collection('orgs').get(),
 ]);
+{
+  const n = await moveTeacherNotes(db, accounts.docs, FieldValue);
+  if (n.found) console.log(`Notes on teachers: ${n.moved} moved to where only super admins can read them, ${n.failed} left for the next run.`);
+}
 const acc = new Map(accounts.docs.map((d) => [d.id, d.data()]));
 const org = new Map(orgs.docs.map((d) => [d.id, d.data()]));
 let changed = 0;

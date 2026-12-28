@@ -1802,7 +1802,7 @@ service cloud.firestore {
     match /teacherNotes/{uid} {
       allow read, delete: if isOwner();
       allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['note', 'by', 'at'])
-        && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+        && request.resource.data.note is string && request.resource.data.note.size() <= 5000
         && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
     // Super admins, by email: each one can see the list and add or remove others. The owner is

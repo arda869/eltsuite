@@ -310,7 +310,7 @@ function TeacherNote({ t, older }: { t: Teacher; older?: string }) {
   return (
     <DrawerPart title="Note">
       {saved === null ? <p role="alert" className="hint">We couldn’t load the note. Close this panel and open it again.</p> : (
-        <textarea className="hq-in hq-note" rows={3} maxLength={2000} disabled={saved === undefined} value={note} placeholder="For example: met at the IATEFL stand" aria-label={`Note on ${t.name || t.email}`} onChange={(e) => setNote(e.target.value)} onBlur={save} />
+        <textarea className="hq-in hq-note" rows={3} maxLength={5000} disabled={saved === undefined} value={note} placeholder="For example: met at the IATEFL stand" aria-label={`Note on ${t.name || t.email}`} onChange={(e) => setNote(e.target.value)} onBlur={save} />
       )}
       {failed ? <p role="alert" className="hint">We couldn’t save the note. Check your connection, then change the note to try again. Your words are still here.</p> : <p className="hint">Only super admins see this note.</p>}
     </DrawerPart>
