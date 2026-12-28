@@ -1,5 +1,6 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
 import { ANSWERS } from '../functions/schwa/answers.js';
+import { KNOWN } from '../functions/schwa/known.js';
 import { device } from './phone-teacher.mjs';
 
 const say = (p) => p.locator('.sw-line .sw-says').innerText({ timeout: 5000 }).catch(() => '');
@@ -22,10 +23,10 @@ export async function follow(p, steps, title) {
     const [, i, of] = line.match(/(\d+) of (\d+)/) ?? [0, 1, 1];
     if (i === of) {
       // The page may still be settling (a bar filling as a file opens): it has a few seconds to be right.
-      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
+      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option|add):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
       let named = '';
       const right = await wait(p, async () => {
-        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
+        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=option], [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
         return !!named && (!words || words.some((w) => named.toLowerCase().includes(w)));
       }, 4000);
       if (!right) return named ? `points at “${named.slice(0, 60)}”, not ${want}` : 'the last step is covered or is not a control';
@@ -33,7 +34,7 @@ export async function follow(p, steps, title) {
     }
     // Pressed only while Schwa still points for this step. With nothing to point at, the page is opening: waiting for
     // something to press then would press the next step, and the last one ends the Show me.
-    const press = async (else_) => { const to = (await still(p, 1000)) ?? else_; if (!to || (await say(p)) !== line) return; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); };
+    const press = async (else_) => { const to = (await still(p, 1000)) ?? else_; if (!to || (await say(p)) !== line) return; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); const word = line.match(/Type “(.*)”/)?.[1]; if (word) await p.keyboard.type(word); };
     await press(at);
     const on = (ms) => wait(p, async () => (await say(p)) !== line, ms);
     if (!(await on(6000))) { await press(); if (!(await on(20_000))) return `stuck at “${line}”`; }
@@ -48,7 +49,7 @@ export async function rested(p) {
 export async function everyPlace(p, only) {
   const wrong = [];
   for (const a of ANSWERS) {
-    if (only && !only.includes(a.id)) continue;
+    if ((only && !only.includes(a.id)) || !a.show.length) continue;
     const at = Date.now(), why = await follow(p, a.show, a.q).catch((e) => String(e.message).slice(0, 200));
     if (why) wrong.push(`${a.id}: ${why}`);
     if (process.env.TALK) console.log(why ? 'NO ' : 'ok ', a.id, Date.now() - at, why);
@@ -82,9 +83,8 @@ async function asks({ p }, BASE, { axe }) {
   await win(p).getByText('Open My Files, then Recycle bin.').waitFor();
   must((await size()) === was, 'The window changed size');
   await axe(p, 'Schwa’s answer');
-  await ask(p, 'who won the football');
-  await win(p).getByText('I only know ELT Suite').waitFor();
-  must(!(await p.evaluate(() => localStorage.getItem('mockSchwa'))), 'A question that isn’t about ELT Suite was sent');
+  // The two nearest questions are under the answer, when there is room.
+  await win(p).getByRole('list', { name: 'Related questions' }).getByRole('button').first().waitFor();
   await ask(p, 'can I send the register to moodle');
   await wait(p, async () => /attendance/i.test(await win(p).innerText()), 6000) ?? must(false, 'The server’s choice of answer was not shown');
   await p.keyboard.press('Escape');
@@ -112,6 +112,47 @@ async function asks({ p }, BASE, { axe }) {
   await wait(p, async () => /can’t show the next step here/.test(await say(p)), 20_000) ?? must(false, 'A missing button was not explained');
   must(!(await ring(p)), 'Schwa pointed at nothing');
   await p.keyboard.press('Escape');
+}
+
+/** The owner's own question, then what the server answers: written words, a question that goes on, off, not sure, no connection. */
+async function knows({ p, demo }, BASE, { axe }) {
+  const sent = () => p.evaluate(() => JSON.parse(localStorage.getItem('mockSchwa') ?? 'null')), has = (words) => win(p).getByText(words).first().waitFor({ timeout: 8000 });
+  await open(p, `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.waitForTimeout(800); await btn(p).click();
+  await ask(p, 'how do I add a timeline');
+  await has('type “timeline” and choose Timeline.');
+  must(!(await sent()), 'A question with a sure answer was sent');
+  // “and on paper?” goes with the question before it, and nothing else does.
+  await ask(p, 'and on paper?'); await has(/^On paper,/);
+  must(JSON.stringify((await sent()).last) === JSON.stringify({ question: 'how do I add a timeline', ids: ['add:timeline'] }), `The question before was not sent: ${JSON.stringify(await sent())}`);
+  await axe(p, 'An answer the server wrote');
+  await ask(p, 'what is the capital of France'); await has('I only know ELT Suite');
+  must((await win(p).locator('.sw-near').count()) === 3, 'No questions to ask in place of one about something else');
+  await ask(p, 'explain present perfect'); await has('These may help:'); await win(p).getByRole('button', { name: /definition/i }).waitFor();
+  // Words with no fact of ours behind them are never shown.
+  await ask(p, 'can I change the colour of the gaps in the sky'); await has('I’m not sure about that yet.'); must(!/Paint panel/.test(await win(p).innerText()), 'A made-up answer was shown');
+  await axe(p, 'Not sure');
+  await win(p).getByRole('button', { name: 'How do I contact ELT Suite?' }).click(); await has('choose Contact us');
+  await ask(p, 'no connection zebra'); await has('I couldn’t look that up.');
+  // Closed and opened again, it has forgotten the last question.
+  await p.keyboard.press('Escape'); await win(p).waitFor({ state: 'detached' }); await btn(p).click();
+  await ask(p, 'and on paper?'); await has(/not sure/); must(!(await sent()).last, 'The last question was kept after the window closed');
+  await ask(p, 'how do I add a timeline'); await win(p).getByRole('button', { name: 'Show me' }).click();
+  const why = await follow(p, ['button:Add to task', 'type:timeline', 'add:Timeline'], 'timeline'); must(!why, `Show me for a timeline: ${why}`);
+  await rested(p);
+}
+/** Every element: typed in the Add window, it is there to be pointed at. One window for all of them. */
+async function everyElement({ p, demo }, BASE) {
+  await open(p, `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.getByRole('button', { name: 'Add to task', exact: true }).first().click(); const box = p.locator('.add-bar input'); await box.waitFor();
+  const lost = [];
+  for (const e of KNOWN.filter((e) => e.id.startsWith('add:') && e.show[0] === '@lesson')) {
+    const [type, pick] = e.show.slice(-2);
+    await box.fill(type.slice(5));
+    const there = await wait(p, () => p.evaluate(async (step) => { const m = await import('/src/schwa/places.ts'); return !!m.find(m.readStep(step)); }, pick), 1500, 40);
+    if (!there) lost.push(`${e.id}: ${type} ${pick}`);
+  }
+  must(!lost.length, `Typed in the Add window and not found:\n${lost.join('\n')}`);
 }
 
 /** Waits for a tip and says which it was. */
@@ -280,14 +321,18 @@ export async function tipPlaces(p, BASE, demo) {
   }
   if (wrong.length) throw Error(`A tip’s Show me went wrong:\n${wrong.join('\n')}`);
 }
+// Many answers share their steps: each way there is walked once.
+const PARTS = 9, WALKED = new Set(), ONCE = ANSWERS.filter((a) => a.show.length && !WALKED.has(a.show.join()) && WALKED.add(a.show.join()));
 export const schwaJourneys = (axe) => ({
+  'Schwa knows the app: a timeline, and on paper, what isn’t about ELT Suite, and what it isn’t sure about': (s, B) => knows(s, B, { axe }),
+  'Schwa: every element is found in the Add window by the words it says': everyElement,
   'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
   'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
   'Schwa on a phone: on the start pages, never first to speak, and it answers and shows what a phone has': (s, B) => onPhone(s, B, { axe }),
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
   // In parts, so no one part is long.
-  ...Object.fromEntries([0, 1, 2].map((n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ANSWERS.filter((_, i) => i % 3 === n).map((a) => a.id)); }])),
+  ...Object.fromEntries(Array.from({ length: PARTS }, (_, n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ONCE.filter((_, i) => i % PARTS === n).map((a) => a.id)); }])),
   'Schwa on a slow computer: it waits for a page that is still opening, and says it can’t find something only when it can’t': (s, B) => slowPage(s, B),
   'Schwa: every tip’s “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await tipPlaces(s.p, B, s.demo); },
 });

@@ -381,9 +381,20 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
   if (name === 'askSchwa') {
-    // A stand-in for the model: it knows one more way to ask, and nothing else.
+    // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
+    const { checkReply, factsFor, lastOf } = await import('../../functions/schwa/reply.js');
+    const q = String(d.question), last = lastOf(d, (t) => t), sent = factsFor(q, last), before = last && sent.find((e) => e.id === last.ids[0]);
     localStorage.setItem('mockSchwa', JSON.stringify(d));
-    return { data: /limit/.test(String(d.question)) ? { kind: 'limit' } : /register/.test(String(d.question)) ? { kind: 'answer', id: 'attendance' } : { kind: 'none' } };
+    if (/limit/.test(q)) return { data: { kind: 'limit' } };
+    if (/no connection/.test(q)) throw new Error('unavailable');
+    const near = (...ids: string[]) => ({ kind: 'off', near: ids });
+    const value = /register/.test(q) ? { kind: 'answer', id: 'attendance' }
+      : /football|capital of|weather/.test(q) ? near()
+      : /present perfect/.test(q) ? near('definition', 'ai-task', 'games')
+      : /on paper/.test(q) && before ? { kind: 'write', text: before.more?.replace(/^.*On paper: /, 'On paper, ') || before.a, uses: [before.id], id: 'print' }
+      : /colour of the gaps/.test(q) ? { kind: 'write', text: 'Open the Paint panel and choose a colour.', uses: ['paint-panel'], id: '' } // made up: never shown
+      : { kind: 'unsure', near: [] };
+    return { data: checkReply(value, sent) };
   }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.

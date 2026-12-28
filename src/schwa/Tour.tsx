@@ -78,7 +78,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       const leg = a.legs[a.i], after = a.legs[a.i + 1];
       if (done(leg)) return next(a.i + 1);
       // Already open further on (the menu, the panel): carry on from there.
-      if (after && !leg.there && !after.there && leg.done === 'press' && look(after)) return next(a.i + 1);
+      if (after && !leg.there && !after.there && (leg.done === 'press' || leg.done === 'type') && look(after)) return next(a.i + 1);
       const target = look(leg);
       if (!target) {
         if (ring.current) ring.current.hidden = true;

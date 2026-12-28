@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import { doc, updateDoc } from 'firebase/firestore';
 import { PhoneSheet } from '../components/phone';
 import { usePhone } from '../lib/useMedia';
-import { answerOf, type Answer } from '../../functions/schwa/answers.js';
 import { placeNow } from '../lib/shortcuts';
 import { startersFor } from './starters';
 import { WinCloseIcon } from '../components/Window';
@@ -14,7 +13,7 @@ import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving, type SchwaState } from './engine.js';
 import { askServer } from './ask';
 import { STAYS } from './limits';
-import { match } from './match';
+import { entryOf, match, related, type Known } from './match';
 import { useGiveWay } from './giveWay';
 import { needsWide, onPhone, PHONE_SHOWS } from './phone';
 import { rest, setSchwa, useSchwa, type About } from './store';
@@ -75,8 +74,11 @@ function Line({ id, about }: { id: TipId; about: About }) {
   </>;
 }
 
-type Said = { q: string; kind: 'answer' | 'near' | 'off' | 'waiting'; answer?: Answer; near?: Answer[]; note?: string };
-const OFF = 'I only know ELT Suite, so I can’t help with that question. Ask me where to find things here.';
+/** What it says to a question. `answer` is an entry of ours; with `text`, the server’s own words, and `answer` the place they are about. */
+type Said = { q: string; kind: 'answer' | 'write' | 'near' | 'off' | 'waiting'; answer?: Known; near?: Known[]; text?: string; note?: string; unsure?: boolean };
+const NOTE = { unsure: 'I’m not sure about that yet.', none: 'I couldn’t look that up. Check your connection and ask again.', limit: 'I can’t look up any more questions today. I can still show the answers I know.' };
+const OFF = 'I only know ELT Suite, so I can’t help with that question.';
+const these = (ids: string[]) => ids.map(entryOf).filter((a): a is Known => !!a);
 const HERE = () => (document.querySelector('.document-menu-trigger') && !location.pathname.startsWith('/doc/') ? { path: location.pathname, cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] } : { cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] });
 
 function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: string }) {
@@ -85,7 +87,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const [away, setAway] = useState(false);
   const [side, setSide] = useState<number>(0);
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), turn = useRef(0);
-  const phone = usePhone(), today = phone ? null : saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => answerOf(id)!);
+  const phone = usePhone(), today = phone ? null : saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => entryOf(id)!);
   const close = (back = true) => { rest(); if (back) window.setTimeout(() => spot.querySelector<HTMLElement>('.sw-btn')?.focus({ preventScroll: true })); };
   useLayoutEffect(() => {
     if (phone) return;
@@ -117,20 +119,32 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
     if (!question) return;
     setQ('');
     if (phone) field.current?.blur(); // the keyboard goes, and the answer has the room
-    const mine = ++turn.current, found = match(question);
-    if (found.kind === 'answer') return setSaid({ q: question, kind: 'answer', answer: found.answer });
-    if (found.kind === 'off') return setSaid({ q: question, kind: 'off' });
-    // No written answer is sure: ours are looked through again by the server, which can only choose one of them.
+    const mine = ++turn.current, last = before.current, found = match(question, { after: !!last });
+    if (found.kind === 'answer') return tell({ q: question, kind: 'answer', answer: found.answer });
+    // Nothing here is sure, so the server looks.
     setSaid({ q: question, kind: 'waiting' });
-    const back = await askServer(question);
+    const back = await askServer(question, last);
     if (mine !== turn.current) return;
-    const answer = back.id ? answerOf(back.id) : null;
-    setSaid(answer ? { q: question, kind: 'answer', answer } : back.off ? { q: question, kind: 'off' } : { q: question, kind: 'near', near: found.near, note: back.note });
+    const answer = 'id' in back && back.id ? entryOf(back.id) : null;
+    if (back.kind === 'answer' && answer) tell({ q: question, kind: 'answer', answer });
+    else if (back.kind === 'write') tell({ q: question, kind: 'write', text: back.text, answer: answer ?? undefined }, back.uses);
+    else if (back.kind === 'off') tell({ q: question, kind: 'off', near: these(back.near) });
+    else if (back.kind === 'unsure') tell({ q: question, kind: 'near', near: these(back.near), note: NOTE.unsure, unsure: true });
+    else tell({ q: question, kind: 'near', near: found.near, note: back.kind === 'limit' ? NOTE.limit : NOTE.none });
   };
+  // The last question, for one that goes on from it. It goes when the window closes.
+  const before = useRef<{ question: string; ids: string[] } | null>(null);
+  const tell = (x: Said, ids = x.answer ? [x.answer.id] : []) => { before.current = { question: x.q, ids }; setSaid(x); };
+  const open = (a: Known) => { turn.current++; tell({ q: a.q, kind: 'answer', answer: a }); };
   useEffect(() => { if (ask) void put(ask); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const say = (a: Answer) => (phone ? onPhone(a) : a);
-  const show = (a: Answer) => setSchwa({ now: { mode: 'show', title: a.q, steps: say(a).show, about: HERE() } });
-  const state: SchwaState = !said ? 'wake' : said.kind === 'answer' ? 'found' : said.kind === 'waiting' || said.kind === 'near' ? 'think' : 'rest';
+  const say = (a: Known) => (phone ? onPhone(a) : a);
+  const show = (a: Known) => setSchwa({ now: { mode: 'show', title: a.q, steps: say(a).show, about: HERE() } });
+  const state: SchwaState = !said ? 'wake' : said.kind === 'answer' || said.kind === 'write' ? 'found' : said.kind === 'waiting' || said.kind === 'near' ? 'think' : 'rest';
+  // Under an answer, the two questions nearest to it, when the window has room for them as it is.
+  const next = said?.answer ? related(said.answer.id) : [], [rows, setRows] = useState(2);
+  useLayoutEffect(() => { setRows(2); }, [said]);
+  useLayoutEffect(() => { const el = box.current; if (el && rows && next.length && el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 1) setRows(rows - 1); });
+  const list = (of: Known[]) => of.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => open(a)}>{a.q}</button>);
   const form = (
     <form className="sw-ask" onSubmit={(e) => { e.preventDefault(); void put(q); }}>
       <input ref={field} value={q} maxLength={200} onChange={(e) => setQ(e.target.value)} aria-label="Ask about ELT Suite" placeholder="Ask about ELT Suite" autoComplete="off" enterKeyHint="send" />
@@ -150,7 +164,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         {form}
         <ul className="sw-list">
           {today && today.id !== 'ask' && <li><button type="button" onClick={() => showTip(today.id, today.about)}><span>{TIPS[today.id].say}</span><b>Show me</b></button></li>}
-          {first.slice(0, today && today.id !== 'ask' ? 2 : 3).map((a) => <li key={a.id}><button type="button" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button></li>)}
+          {first.slice(0, today && today.id !== 'ask' ? 2 : 3).map((a) => <li key={a.id}><button type="button" onClick={() => open(a)}>{a.q}</button></li>)}
         </ul>
         <button type="button" className="sw-away" onClick={() => setAway(true)}>Put Schwa away</button>
       </> : <>
@@ -158,15 +172,16 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
         <div className="sw-reply" tabIndex={-1}>
           <Figure size={60} state={state} wide={48} />
           <div className="sw-a" aria-live="polite" aria-busy={said.kind === 'waiting'}>
-            {said.kind === 'waiting' && <p>One moment…</p>}
-            {said.kind === 'off' && <p>{OFF}</p>}
-            {said.kind === 'answer' && <><p>{say(said.answer!).a}</p>
-              {phone && needsWide(said.answer!) && <p className="hint">These steps need a computer or a tablet.</p>}
-              {(!phone || PHONE_SHOWS.has(said.answer!.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
-            {said.kind === 'near' && <><p>{said.note ?? 'I don’t know the answer.'}{said.near?.length ? ' These answers are the closest:' : ''}</p>
-              {said.near!.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button>)}</>}
+            {said.kind === 'waiting' && <p>Looking…</p>}
+            {said.kind === 'off' && <><p>{OFF} {said.near!.length ? 'These may help:' : 'You can ask me these:'}</p>{list(said.near!.length ? said.near! : first)}</>}
+            {(said.kind === 'answer' || said.kind === 'write') && <><p>{said.text ?? say(said.answer!).a}</p>
+              {phone && said.answer && needsWide(said.answer) && <p className="hint">These steps need a computer or a tablet.</p>}
+              {!!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
+            {said.kind === 'near' && <><p>{said.note}{said.near?.length ? ' These answers are the closest:' : ''}</p>
+              {list([...said.near!, ...(said.unsure ? these(['contact']) : [])])}</>}
           </div>
         </div>
+        {next.length > 0 && rows > 0 && <ul className="sw-list sw-next" aria-label="Related questions">{next.slice(0, rows).map((a) => <li key={a.id}><button type="button" onClick={() => open(a)}>{a.q}</button></li>)}</ul>}
         <span className="sw-gap" />
         {form}
       </>}
