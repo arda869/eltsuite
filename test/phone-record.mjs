@@ -55,7 +55,7 @@ async function record(s, BASE, axe) {
     const place = d.getByRole('slider', { name: 'Place in the recording' }); await button(d, 'Play').tap(); await button(d, 'Pause').tap(); await button(d, 'On 5 seconds').tap(); assert.ok(+(await place.inputValue()) > 3); await button(d, 'Back 5 seconds').tap(); assert.ok(+(await place.inputValue()) < 2);
     // Into a lesson, at its end.
     if (w === 390) {
-      await button(d, 'Add to a lesson').tap(); const add = d.getByRole('dialog', { name: 'Add to a lesson' }); await add.waitFor(); await pick(d, 'Class', 1); await pick(d, 'Lesson', 1); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to the lesson').tap(); await add.waitFor({ state: 'detached' });
+      await button(d, 'Add to a lesson').tap(); const add = d.getByRole('dialog', { name: 'Add to a lesson' }); await add.waitFor(); await add.getByRole('radio').nth(1).tap(); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to lesson').tap(); await add.waitFor({ state: 'detached' });
       assert.ok(await d.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => /\/tasks\//.test(k) && v.title === 'At the café: ordering lunch' && v.content.includes?.('"media"') || v.content?.content?.[0]?.type === 'media')), 'the task isn’t in the lesson');
     }
     // Another one, thrown away: nothing of it is left.
@@ -71,7 +71,6 @@ async function record(s, BASE, axe) {
     await d.context().close();
   }
 }
-async function pick(d, label, n) { await d.locator('.pm-add .field', { hasText: label }).getByRole('button', { name: label, exact: true }).tap(); await d.getByRole('option').nth(n).tap(); await d.waitForTimeout(500); }
 
 async function cutShort(s, BASE) {
   const d = await open(s, BASE, 390, 844), name = d.getByRole('textbox', { name: 'Name' }), start = async () => { await button(d, 'Record').tap(); await button(d, 'Stop').waitFor(); await say(d, 2); };
