@@ -4,6 +4,7 @@ import { callStartError, openCall, pointGuestLink, takeRoom } from './calls';
 import type { ClassDoc, Item } from './classes';
 import { canTeachLive, hasVideoRoom, modeOfItem } from './lessonMode';
 import { external, joinUrl } from './meetings';
+import { onPhone } from './useMedia';
 import { setSessionLive, type Occurrence, type Session } from './sessions';
 
 // A class session's lesson, taught live unless it is on paper (lib/lessonMode).
@@ -19,6 +20,8 @@ function classPlan(s: Session, item?: Item, noVideo?: boolean) {
 // Starting, or joining, a session. item: the lesson of this time (lessonOf in lib/sessions), if it has one.
 export async function startSession(o: Occurrence, item: Item | undefined, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void, inPerson = false) {
   const s = o.s;
+  // A phone starts no lesson: it only opens it.
+  if (onPhone() && s.kind === 'class' && item) return go(`/class/${s.classId}/lesson/${item.id}`);
   // In Google Meet, Teams, Zoom or another tool: that opens in its own tab (the lesson here).
   const link = joinUrl(s);
   // Already known to be face-to-face (the timetable has the lesson): no call opens.

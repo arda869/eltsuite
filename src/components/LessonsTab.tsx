@@ -350,7 +350,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 // The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState(false), phone = usePhone();
   const [live, setLive] = useState<LiveState | null>(null);
   useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
@@ -361,14 +361,14 @@ function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items:
   if (!sessions) return <div className="ch-next is-coming" aria-hidden="true" />;
   const coming = comingUp(sessions, { [c.id]: items })[0], next = coming?.item ?? suggested(items, topics);
   if (!next) return null;
-  const mode = modeOfItem(next), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
+  const mode = modeOfItem(next), acts = edits && !(phone && canTeachLive(mode)), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
   const link = next.schedule?.url || (c.video?.url ? '' : c.meeting?.url);
   return <>
     <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : 'Next lesson · No date yet'} title={next.title}
       what={<><ItemTile item={next} size="sm" /><span>{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{coming?.item ? '' : ` · ${FROM_LIST}`}{next.hidden ? ' · hidden from learners' : ''}</span></>}
       acts={<>
-        {!edits ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
-        <Link className={'btn' + (edits ? '' : ' primary')} to={to}>Open the lesson</Link>
+        {!acts ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
+        <Link className={'btn' + (acts ? '' : ' primary')} to={to}>Open the lesson</Link>
         {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
       </>} />
     {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}

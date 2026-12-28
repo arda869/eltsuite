@@ -131,7 +131,8 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
     setLiveBusy(true); setLiveError('');
     try {
       if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson. Check your connection and try again.'); return; }
-      navigate(await startLessonSession(d.id));
+      const to = await startLessonSession(d.id);
+      if (to) navigate(to);
     }
     catch (cause) { setLiveError((cause as Error).message); }
     finally { setLiveBusy(false); }

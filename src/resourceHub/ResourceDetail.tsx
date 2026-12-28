@@ -16,6 +16,7 @@ import { Pages, TeacherPages, type Zoom } from './HubPrintedPages';
 import { HubFacts } from './HubFacts';
 import { learnersIn } from './resourceTasks';
 import { teacherPagesOf } from './ResourceLessonPdf';
+import { usePhone } from '../lib/useMedia';
 import { useTeachLive } from './hubTeachLive';
 import { UiIcon } from '../components/UiIcon';
 import { DensityControl } from '../components/DensityControl';
@@ -42,7 +43,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   activity: HubActivity; collection?: HubCollection; position?: number; of?: number; previous?: HubActivity; next?: HubActivity; onOpen: (id: string) => void; onClose: () => void;
   openAdd?: boolean; onAddOpened?: () => void; saved?: boolean; onSaveChange?: () => void; preferredClassId?: string; addClassId?: string; classes?: FitClass[]; pickedClassId?: string;
 }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate(), phone = usePhone();
   const [screen, setScreen] = useState<'paper' | 'learner'>('paper');
   const [view, setView] = useState<View>('learner');
   const [density, setDensity] = useState<Density>('cozy');
@@ -113,14 +114,14 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
           <div className="hb-act-buttons">
             <button type="button" className="hb-btn primary wide" onClick={() => setDialog('copy')}><UiIcon name="plus" size={16} />Add to a class</button>
             <div className="hb-act-row">
-              <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>
+              {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId || !learnerSections.length} onClick={() => void live.start(activity)}><UiIcon name="sync" size={16} />{live.busyId === activity.id ? 'Copying…' : 'Teach live'}</button>}
               <button type="button" className="hb-btn" onClick={() => setDialog('print')}><UiIcon name="download" size={16} />Download PDF</button>
             </div>
             <div className="hb-act-row">
               {canAdapt && <button type="button" className="hb-btn" onClick={() => setDialog('adapt')}><UiIcon name="ai" size={15} />Adapt for my class</button>}
               {onSaveChange && <button type="button" className={'hb-btn hb-save' + (saved ? ' on' : '')} aria-pressed={saved} onClick={onSaveChange}><UiIcon name="bookmark" size={16} />{saved ? 'Saved' : 'Save'}</button>}
             </div>
-            <p className="hb-pv-note">Teach live makes a copy in your files, so you can teach it again or change it.{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>
+            {(!phone || taughtBefore) && <p className="hb-pv-note">{!phone && 'Teach live makes a copy in your files, so you can teach it again or change it.'}{taughtBefore && <> <button type="button" className="hb-link" onClick={() => navigate(`/resource-hub/lesson/${encodeURIComponent(historyId)}/history`)}>Lessons you’ve already taught from here</button></>}</p>}
             {live.error?.id === activity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
           </div>
           {(previous || next) && <nav className="hb-act-nav" aria-label="In this collection">

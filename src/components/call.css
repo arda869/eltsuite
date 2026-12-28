@@ -212,12 +212,14 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 .kp-blocked ol { margin: 6px 0 10px; padding-left: 22px; }
 .kp-say { margin: 0; font-size: 14px; }
 /* A learner's own window, before a lesson's video */
-.kp-window .kp-preview { border-radius: 16px; box-shadow: none; }
+/* One height, whether the camera shows or is blocked: the picture gives its room to what to do. */
+.kp-window .kp-look { aspect-ratio: 16 / 10; }
+.kp-window .kp-look .kp-preview { flex: 1; aspect-ratio: auto; min-height: 120px; border-radius: 16px; box-shadow: none; }
 .wn-foot .kp-go.btn { height: 44px; margin: 0; padding: 0 28px; font-size: 16px; }
 .wn-foot .kp-without.btn { height: 44px; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
 .wn-foot .kp-without.btn:hover { background: var(--surface); color: var(--ink); }
 @media (max-width: 700px) {
-  .kp-window .kp-look:not(.blocked) .kp-preview { aspect-ratio: auto; height: min(52dvh, 118vw); }
+  .kp-window .kp-look { aspect-ratio: auto; height: min(52dvh, 118vw); min-height: min-content; }
   .kp-window .wn-acts { width: 100%; margin: 0; }
   .wn-foot .kp-go.btn { flex: 1 0 100%; height: 52px; }
   .kp-window .wn-acts:has(.kp-without) { flex-direction: column-reverse; align-items: stretch; }

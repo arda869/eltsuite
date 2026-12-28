@@ -1,6 +1,7 @@
 // The call inside an online lesson (src/components/rooms): the teacher's pane and the learner's strip,
 // groups, listening, comparing, and what happens when a part of it fails. Calls are the stand-in in
 // src/lib/callStandIn.ts, which the real engine drives as it drives Daily.
+import { device } from './phone-teacher.mjs';
 const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lee', 'Ken Ho', 'Ana Silva', 'Tom Baker', 'Yuki Mori'];
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 
@@ -396,8 +397,8 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // The camera is on; the class's microphones are off, so hers starts off and it says so. Nobody sees her yet.
     await look.getByRole('button', { name: 'Turn off your camera' }).waitFor(); await look.getByRole('button', { name: 'Turn on your microphone' }).waitFor(); await look.getByText('Microphones are off now.').waitFor();
     need(!(await seatOf(l, 'Mia')) && !(await stats(l)).joins.length, 'She is in the call before pressing Join');
-    const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
-    need((await fit('Phone')).go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
+    const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { size: `${Math.round(w.width)}×${Math.round(w.height)}`, top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
+    const usual = await fit('Phone'); need(usual.go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
     await look.getByRole('button', { name: 'More' }).click(); await look.getByRole('menuitemradio', { name: 'Headset' }).waitFor(); await look.getByRole('menuitemradio', { name: 'Front camera' }).waitFor();
     await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.blur.on').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
     // Closing it, or the phone's Back, joins nothing and lets the camera go.
@@ -418,7 +419,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click(); await ask.waitFor();
     // Blocked: how to allow it, and she can still join.
     await l.evaluate(() => (sessionStorage.setItem('mockcam', 'blocked'), sessionStorage.setItem('mockmic', 'blocked'))); await ask.click();
-    await look.getByText('Your camera and microphone are blocked.').waitFor(); await fit('Blocked'); await axe(l, 'Rooms: the preview, blocked', out);
+    await look.getByText('Your camera and microphone are blocked.').waitFor(); const stopped = await fit('Blocked'); need(stopped.size === usual.size, `The window changes its size when the camera is blocked: ${usual.size}, then ${stopped.size}`); await axe(l, 'Rooms: the preview, blocked', out);
     await l.evaluate(() => sessionStorage.removeItem('mockcam')); await look.getByRole('button', { name: 'Try again' }).click(); await look.locator('video').waitFor(); await look.getByText('Your microphone is blocked.').waitFor();
     await look.getByRole('button', { name: 'Join', exact: true }).click(); await until(async () => (await seatOf(l, 'Mia'))?.cam, 'She couldn’t join with a blocked microphone');
     await l.evaluate(() => sessionStorage.removeItem('mockmic'));
@@ -495,22 +496,59 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await l.goto(`${BASE}/`); await l.locator('.lh-hero').waitFor();
     await open(); await start.getByRole('button', { name: 'Start without video' }).click(); await on(true, 'The lesson didn’t start without video'); await p.getByRole('button', { name: 'Start video', exact: true }).waitFor(); need(!(await stats(p)).joins.length && !(await live()).video, 'The video started when it wasn’t wanted');
     await l.getByRole('link', { name: 'Join lesson' }).click(); await l.waitForURL(new RegExp('/learn/' + d.itemId)); need(!(await look.count()), 'She is asked about video when there is none'); await l.goto('about:blank'); await end();
-    // On a phone, the same press goes to the lesson with the video over the task, not to the large call window.
-    await p.setViewportSize({ width: 390, height: 844 }); await open(); await start.locator('video').waitFor(); await axe(p, 'Rooms: starting to teach on a phone', out); await start.getByRole('button', { name: 'Start teaching', exact: true }).click();
-    await p.locator('.rm-strip.teacher').waitFor(); need(!(await p.locator('.ks').count()), 'The large call window covers the lesson on a phone'); await p.setViewportSize({ width: 1440, height: 900 }); await p.locator('.rm-host .rm-pane').waitFor(); await end();
+    // Started on the computer, in the video, then opened on a phone: teaching goes on, nothing asks to start it again, and one press is back in the video.
+    await open(); await start.getByRole('button', { name: 'Start teaching', exact: true }).click(); await p.locator('.rm-host .rm-pane').waitFor(); await on(true, 'The lesson didn’t start');
+    await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/`); await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor(); await p.waitForTimeout(600); need(!(await p.getByRole('dialog').count()), 'Coming back to a lesson that is on asks something first');
+    if (!(await p.locator('.rm-strip.teacher').count())) await p.getByRole('button', { name: 'Go back to the video' }).click();
+    await p.locator('.rm-strip.teacher').waitFor(); need(!(await p.locator('.ks').count()), 'The large call window covers the lesson on a phone');
+    await p.locator('.pt-end').click(); await p.waitForTimeout(400); const yes = p.getByRole('alertdialog').or(p.getByRole('dialog')).getByRole('button', { name: 'End the lesson' }); if (await yes.count()) await yes.first().click(); await on(false, 'End on the phone didn’t end the lesson'); await until(async () => !(await teacherIn()), 'The teacher is still in the video'); await p.setViewportSize({ width: 1440, height: 900 });
     // In the class's own room already: no window, and the same call carries on into the lesson.
     await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.waitForFunction(() => !!window.__openCall); await p.evaluate((id) => window.__openCall({ url: 'mock:/class', title: 'A1 Evening', kind: 'video', classId: id }), d.classId); await until(async () => (await stats(p))?.joins.length === 1, 'The class’s room didn’t open'); await p.waitForTimeout(500); need(!(await live())?.teaching, 'The class’s room started a lesson');
     await press(); await p.locator('.rm-host .rm-pane').waitFor(); const same = await stats(p); need(same.joins.length === 1 && !same.leaves.length && !(await start.count()), 'The call in the class’s room was started again: ' + JSON.stringify(same)); await end();
     // A blocked camera and microphone: it says how to allow them, and the lesson and the video still start.
-    await p.evaluate(() => (sessionStorage.setItem('mockmic', 'blocked'), sessionStorage.setItem('mockcam', 'blocked'))); await open(); await start.getByRole('alert').getByText('You can still start teaching.').waitFor(); await axe(p, 'Rooms: starting to teach, blocked', out);
+    await p.evaluate(() => (sessionStorage.setItem('mockmic', 'blocked'), sessionStorage.setItem('mockcam', 'blocked'))); await open(); await start.getByRole('alert').getByText('You can still start teaching.').waitFor(); need(await box() === was, 'The window changes its size when the camera is blocked'); await axe(p, 'Rooms: starting to teach, blocked', out);
     await start.getByRole('button', { name: 'Start teaching', exact: true }).click(); await p.locator('.rm-host .rm-pane').waitFor(); await on(true, 'A blocked camera stopped the lesson'); const x = await teacherIn(); need(x && !x.audio && !x.video, 'The microphone or camera is on though it is blocked'); await end();
     await p.evaluate(() => (sessionStorage.removeItem('mockmic'), sessionStorage.removeItem('mockcam')));
     // The video won't open: the lesson is on, says so, and offers it again.
     await p.evaluate(() => localStorage.setItem('mockcallbad', 'mock:/class')); await open(); await start.getByRole('button', { name: 'Start teaching', exact: true }).click(); await on(true, 'The lesson waited for the video');
-    const sorry = p.locator('.rm-pane .rm-note[role=alert]'); await sorry.waitFor({ timeout: 40000 }); await p.evaluate(() => localStorage.removeItem('mockcallbad')); await sorry.getByRole('button', { name: 'Start video' }).click(); await until(teacherIn, 'Start video didn’t try again'); await end();
+    const sorry = p.locator('.rm-pane .rm-note[role=alert]'); await sorry.waitFor({ timeout: 40000 }); await p.evaluate(() => localStorage.removeItem('mockcallbad')); await sorry.getByRole('button', { name: 'Start video' }).click(); await until(teacherIn, 'Start video didn’t try again'); await end(); s.errors = s.errors.filter((e) => !/no-room/.test(e)); // the video this journey broke
     // No room yet, one paused for the month, a lesson face to face: no window, and the lesson starts.
     for (const [what, patch] of [['No room yet', { [C]: { video: null } }], ['A paused room', { [C]: { video: { url: 'mock:/class', room: 'class', at: 1, paused: true } } }], ['Face to face', { [C]: { video: { url: 'mock:/class', room: 'class', at: 1, paused: false } }, [item]: { mode: 'devices' } }]]) {
       await put(p, patch); await open(); await on(true, what + ': the lesson didn’t start'); await p.locator('.live-panel').waitFor(); need(!(await start.count()) && !(await teacherIn()), what + ': the video was offered'); await end();
+    }
+    return s;
+  },
+
+  'Teaching starts on a computer or a tablet: no way in on a phone starts a lesson, upright or on its side': async (b) => {
+    const s = await session(b), d = await lesson(s, BASE), at = `${BASE}/class/${d.classId}/lesson/${d.itemId}`;
+    const file = await s.p.evaluate(async ({ d }) => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts'), { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { addTask, FILE_LESSON } = await import('/src/lib/tasks.ts');
+      await setDoc(doc({}, 'sessions', 'on-now'), { owner: 'teacher1', ownerName: 'Arda', kind: 'class', classId: d.classId, title: 'A1 Evening', mins: 60, weeks: 1, live: null, at: 1, itemId: d.itemId, start: Date.now() - 3e5, online: true });
+      const id = await newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'lesson', 'A file', '', { mode: 'online' });
+      await setDoc(doc({}, 'sharedDocs', id), { standaloneLesson: true }, { merge: true });
+      await addTask((FILE_LESSON ?? 'file:') + id, id, 0, 'task', { title: 'In a file', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A line' }] }] } });
+      return id;
+    }, { d });
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      const f = await device(s, width, height), big = width > height, say = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You need a computer or a tablet to teach live.' });
+      const nothing = async (what) => { await f.waitForTimeout(500); const fs = await read(f), on = Object.entries(fs).filter(([k, v]) => (/\/live\/state$/.test(k) && v.teaching) || (/^classes\/[^/]+$/.test(k) && v.session)).map(([k]) => k); need(!on.length, `${what} started a lesson: ${on}`); need(!(await stats(f))?.joins.length, `${what} started a call`); };
+      const said = async (what) => { await say.waitFor(); await nothing(what); need(!(await f.locator('.kp-window').count()), `${what} shows the camera`); if (what === 'The lesson’s menu') await axe(f, 'Teach live on a phone' + (big ? ', on its side' : ''), out); await say.getByRole('button', { name: 'Got it' }).click(); await say.waitFor({ state: 'detached' }); await nothing(what); };
+      const none = async (what) => { need(!(await f.getByRole('button', { name: /^(Teach live|Start teaching)$/ }).or(f.getByRole('link', { name: 'Teach live', exact: true })).count()), `${what} offers to teach live`); };
+      const opens = async (what, press) => { await none(what); await press(); await f.waitForURL(new RegExp('/lesson/' + d.itemId)); await f.locator('.frame-body').first().waitFor(); await f.waitForTimeout(600); need(!(await say.count()) && !(await f.locator('.kp-window').count()), `${what}: opening the lesson asks something`); await nothing(what); };
+      // The lesson itself: nothing in its bar, one row in its menu, which says why.
+      await f.goto(at); await f.locator('.frame-body').first().waitFor(); await none('The lesson’s bar'); await axe(f, 'A lesson on a teacher’s phone', out);
+      const more = f.getByRole('button', { name: /^More/ }).first(); await more.click(); await f.getByRole('button', { name: 'Teach live', exact: true }).or(f.getByRole('menuitem', { name: 'Teach live', exact: true })).click(); await said('The lesson’s menu');
+      // Its links, with everything they can carry: the lesson opens behind the window.
+      for (const q of ['?teach=1', '?teach=1&video=no', '?task=meet-a&teach=1&race=1']) { await f.goto(at + q); await said(q); await f.locator('.frame-body').first().waitFor(); need(!/teach=1/.test(f.url()), `${q} stays in the address`); }
+      // The places with a lesson in them open it.
+      await f.goto(`${BASE}/`); await f.locator('.hm-desk, .hm-now, main').first().waitFor(); await opens('Home', () => f.getByRole('link', { name: 'Open the lesson', exact: true }).first().click());
+      await f.goto(`${BASE}/classes`); await opens('Classes', () => f.getByRole('link', { name: 'Open the lesson', exact: true }).first().click());
+      await f.goto(`${BASE}/class/${d.classId}`); await opens('The class page', () => f.locator('.ch-next').getByRole('link', { name: 'Open the lesson', exact: true }).click());
+      await f.goto(`${BASE}/timetable`); if (!(await f.locator('.ttb-srow').count())) await f.getByRole('radio', { name: 'Schedule', exact: true }).click().catch(() => {}); await f.locator('.ttb-srow').first().click(); await f.locator('.ttb-card').waitFor(); await opens('Calendar', () => f.locator('.ttb-card').getByRole('button', { name: 'Open the lesson', exact: true }).click());
+      // A lesson file, taught with a code, and anything that asks for one.
+      await f.goto(`${BASE}/doc/${file}?teach=1`); await said('A lesson file’s link'); await f.locator('.frame-body').first().waitFor();
+      need(await f.evaluate(async (id) => (await import('/src/lib/lessonSession.ts')).startLessonSession(id), file) === '', 'A lesson with a code started'); await said('A lesson with a code');
+      await f.context().close();
     }
     return s;
   },

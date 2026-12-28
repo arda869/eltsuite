@@ -1,3 +1,4 @@
+import { onPhone } from '../../lib/useMedia';
 import { byTouch } from '../../lib/touch';
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/copyText';
@@ -51,7 +52,7 @@ function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title:
 // What starting a session does here, on its card and in its right-click menu; nothing when it can't be started.
 export function sessionGo(s: Session, item: Item | undefined, online: boolean): { label: string; icon: string } | null {
   if (s.kind !== 'class') return !s.online ? null : { label: joinUrl(s) ? joinText(s) : s.live ? 'Join' : 'Start now', icon: 'video' };
-  if (item) return canTeachLive(modeOfItem(item)) ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
+  if (item) return canTeachLive(modeOfItem(item)) && !onPhone() ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
   return online ? { label: 'Start the class', icon: 'present' } : { label: 'Open the class', icon: 'classes' };
 }
 

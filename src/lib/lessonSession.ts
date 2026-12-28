@@ -1,3 +1,4 @@
+import { teachNeedsRoom } from './lessonRoom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { signOut } from 'firebase/auth';
 import { app, auth } from './firebase';
@@ -34,8 +35,9 @@ export const noSuchCode = (error: unknown) => /not-found$/.test(String(((error a
 
 export const sessionLessonPath = (s: { classId: string; itemId: string }) => `/class/${encodeURIComponent(s.classId)}/lesson/${encodeURIComponent(s.itemId)}`;
 
-/** Makes the live lesson and gives the address that opens it, teaching, in the class lesson screen. */
+/** Makes the live lesson and gives the address that opens it, teaching, in the class lesson screen; nothing on a phone. */
 export async function startLessonSession(fileId: string): Promise<string> {
+  if (teachNeedsRoom()) return '';
   return `${sessionLessonPath(await lessonSessionApi<{ classId: string; itemId: string; code: string }>('start', { fileId }))}?teach=1`;
 }
 

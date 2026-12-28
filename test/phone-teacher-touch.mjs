@@ -1,6 +1,6 @@
 // A teacher's phone, worked with fingers: real touches (swipe, hold, two fingers) and the phone's own Back. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { device } from './phone-teacher.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
@@ -47,7 +47,7 @@ async function goesBack(s, BASE) {
   await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await f.getByRole('button', { name: 'Apps', exact: true }).tap(); await f.locator('.pho-apps a[href="/my-files"]').first().tap(); await until(f, 'the link goes nowhere', async () => (await where(f)) === '/my-files');
   await back(f); assert.equal(await where(f), cls, 'one Back from the link'); assert.equal(await f.locator('.pho-apps').count(), 0);
   // Teaching: a tool closes first, one Back never ends or leaves the lesson, and a second straight after does leave the page.
-  await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
+  await teachOnPhone(f, `${BASE}${cls}/lesson/${d.itemId}`); await f.locator('.lesson-layout.teaching').waitFor();
   const tools = f.getByRole('dialog', { name: 'Tools', exact: true }); await f.getByRole('button', { name: 'Tools', exact: true }).tap(); await tools.waitFor(); await back(f); assert.equal(await tools.count(), 0, 'Back closes the tools');
   await back(f); await f.getByText('Press Back again to leave. The lesson stays on.').waitFor(); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'one Back leaves a live lesson');
   await f.waitForTimeout(3600); await back(f); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'a Back much later is a first one again');
@@ -130,7 +130,7 @@ async function work(s, BASE) {
   await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=one`); const title = f.locator('.task-title').first(); await title.waitFor(); await f.waitForTimeout(500);
   const both = async (what) => { await swipe(f, 320, 420, -220, 0); await until(f, `${what}: the next task`, async () => /like to see/.test(await title.innerText())); await swipe(f, 80, 420, 220, 0); await until(f, `${what}: the task before`, async () => /you know/.test(await title.innerText())); };
   await both('Looking through'); await swipe(f, 80, 420, 220, 0); assert.ok(/you know/.test(await title.innerText()), 'there is nothing before the first');
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await f.locator('.pt-bar').waitFor(); await settled(f); await both('Teaching'); // the task is there, not the cover that says it is opening
+  await teachOnPhone(f, f.url()); await f.locator('.lesson-layout.teaching').waitFor(); await f.locator('.pt-bar').waitFor(); await settled(f); await both('Teaching'); // the task is there, not the cover that says it is opening
   // On its side: the arrows and the answers are on the screen, and the end of the task can be reached.
   await f.setViewportSize({ width: 844, height: 340 }); await f.waitForTimeout(500);
   assert.equal(await f.locator('.pt-bar button:visible').count(), 6); const out = await f.locator('.pt-bar button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'what is pressed is cut off sideways'); await pic(f, 'sideways');
