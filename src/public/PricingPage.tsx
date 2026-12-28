@@ -3,22 +3,24 @@ import { Link } from 'react-router-dom';
 import { EmailLink, mail } from './EmailLink';
 import { EmailSchools, MainButton, PublicLayout } from './PublicSite';
 import { Faq } from './Faq';
+import { AI_WORDS, planOf, type Plan as Key } from '../lib/plans';
 import './pricing.css';
 
 // Pricing: four plans for a teacher side by side, schools under them, then everything compared. The owner
-// set these on 28 December 2026. Payments aren't built yet, and nothing here is enforced for one teacher
+// set these on 28 December 2026 (names, prices and the AI words: lib/plans.ts). Payments aren't built yet, and nothing here is enforced for one teacher
 // yet: change both together. Home and Contact name the lowest prices too.
-type Plan = { name: string; price: string; per: string; line: string; gives: string[]; state: string; soon?: boolean; main?: boolean };
-const PLANS: Plan[] = [
-  { name: 'Free', price: '£0', per: 'for as long as you like', line: 'Try ELT Suite with a small class.', state: 'Open today',
+type Plan = { k: Key; per: string; line: string; gives: string[]; state: string; soon?: boolean; main?: boolean };
+const LIST: Plan[] = [
+  { k: 'free', per: 'for as long as you like', line: 'Try ELT Suite with a small class.', state: 'Open today',
     gives: ['1 class, with up to 6 learners', '10 lessons', 'Up to 10 Resource Hub activities', 'Teach live and print lessons'] },
-  { name: 'Teacher', price: '£5', per: 'a month, VAT included', line: 'Everything you need to plan and teach.', state: 'Not open yet', main: true,
+  { k: 'teacher', per: 'a month, VAT included', line: 'Everything you need to plan and teach.', state: 'Not open yet', main: true,
     gives: ['Unlimited classes and learners', 'Unlimited lessons', 'The full Resource Hub', 'Teach live and print lessons'] },
-  { name: 'Teacher with AI', price: '£8', per: 'a month, VAT included', line: 'For quicker planning, with you in charge.', state: 'Not open yet',
-    gives: ['Everything in Teacher', '300 AI credits every month', 'Tasks, pictures and dialogues made with AI'] },
-  { name: 'Teacher with video', price: '£12', per: 'a month, VAT included', line: 'For teaching online, all in one place.', state: 'Coming soon', soon: true,
+  { k: 'ai', per: 'a month, VAT included', line: 'For quicker planning, with you in charge.', state: 'Not open yet',
+    gives: ['Everything in Teacher', AI_WORDS.gives, 'Tasks, pictures and dialogues made with AI'] },
+  { k: 'video', per: 'a month, VAT included', line: 'For teaching online, all in one place.', state: 'Coming soon', soon: true,
     gives: ['Everything in Teacher with AI', '30 learner hours of video every week', 'Learners in groups, and you can listen to each one'] },
 ];
+const PLANS = LIST.map((p) => ({ ...p, name: planOf(p.k).label, price: planOf(p.k).price }));
 // On a phone the comparison shows one plan at a time: its price is the button, and its name is above the table.
 const COLUMNS: [string, string][] = [...PLANS.map((p): [string, string] => [p.name, p.price]), ['Schools', 'Schools']];
 const BETA = 'In beta for now, up to 5 hours a week';
@@ -29,7 +31,7 @@ const ROWS: [string, ...string[]][] = [
   ['Resource Hub', 'Up to 10 activities to keep', 'Everything', 'Everything', 'Everything', 'Everything'],
   ['Live teaching', 'Up to 6 learners', 'Unlimited', 'Unlimited', 'Unlimited', 'Unlimited'],
   ['Your own video tool, such as Zoom or Teams', 'Yes', 'Yes', 'Yes', 'Yes', 'Yes'],
-  ['AI', 'Not included', 'Not included', '300 credits every month', '300 credits every month', 'Agreed with you'],
+  ['AI', 'Not included', 'Not included', AI_WORDS.cell, AI_WORDS.cell, 'Agreed with you'],
   // No plan stops a teacher using the video beta today: change these three when Teacher with video opens.
   ['ELT Suite video', BETA, BETA, BETA, '30 learner hours every week, coming soon', 'Agreed with you'],
 ];
@@ -91,7 +93,7 @@ export function PricingPage() {
         <section className="pr-questions" aria-labelledby="pr-q">
           <h2 id="pr-q">Questions about pricing</h2>
           <Faq list={[
-            ['What is an AI credit?', 'You use credits when you make something with AI, such as a task, a picture or a dialogue. The button shows the cost before you start.'],
+            [AI_WORDS.question, AI_WORDS.answer],
             ['What is a learner hour?', 'One learner in a video lesson for one hour. A lesson of an hour with 6 learners uses 6 learner hours. Your own time in the call isn’t counted.'],
             ['Can I choose a paid plan now?', 'Not yet. Only the free plan is open today. Choose “Tell me when this plan opens” and we’ll write to you.'],
             ['Is there a time limit on the free plan?', 'No. Use it for as long as you like.'],
