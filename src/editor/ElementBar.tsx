@@ -6,6 +6,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Select } from '../components/Select';
 import { SidePanel } from '../components/SidePanel';
+import { QUESTION_TYPES } from '../lib/questions';
 import { BlockMenu } from './BlockMenu';
 import { PCheck } from './ElementPanel';
 import { DOTS, dragInline } from './nodes';
@@ -111,6 +112,13 @@ function fromSelection(editor: Editor, skip: readonly string[]): number | null {
   return null;
 }
 
+const isQuestionType = (type: string) => (QUESTION_TYPES as readonly string[]).includes(type);
+/** The first question in the text, or null. */
+function questionAt(editor: Editor): number | null {
+  let at: number | null = null;
+  editor.state.doc.descendants((n, pos) => { if (at === null && isQuestionType(n.type.name) && hasElementBar(n.type.name)) at = pos; return at === null; });
+  return at;
+}
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
 const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
@@ -141,7 +149,7 @@ const liftPlugin = () => new Plugin<number | null>({
 /** Whether a part has its own bar here (`skip`: kinds this editor gives tools of its own). */
 export const hasElementBar = (type: string, skip: readonly string[] = []) => !!elementKind(type) && !skip.includes(type);
 
-export function ElementBar({ editor, host, space, skip = [], still = false }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[]; /** Items stay where they are: a box on a PDF is moved, not what is in it. */ still?: boolean }) {
+export function ElementBar({ editor, host, space, skip = [], still = false, hold = false }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[]; /** Items stay where they are: a box on a PDF is moved, not what is in it. */ still?: boolean; /** The question window of Messages: the settings stay on its question, with no small bar or ring. */ hold?: boolean }) {
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   useLayoutEffect(() => {
     BAR_EDITORS.add(editor);
@@ -171,7 +179,8 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
   const panelRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
 
-  const target = (): number | null => {
+  const target = (): number | null => chosenAt() ?? (hold ? questionAt(editor) : null);
+  const chosenAt = (): number | null => {
     if (away || !editor.isEditable) return null;
     // While its Settings are open, the bar stays on that element, wherever the cursor went.
     const open = panel !== null ? nodeAtSafe(editor.state.doc, panel) : null;
@@ -186,7 +195,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
     return fromSelection(editor, skip);
   };
   const pos = target();
-  const hover = useHoverStrip(editor, host, skip, pos);
+  const hover = useHoverStrip(editor, hold ? null : host, skip, pos);
   const node = pos === null ? null : nodeAtSafe(editor.state.doc, pos);
   const kind = node ? elementKind(node.type.name) : undefined;
   // The right-hand pane shows this element's tab while it is chosen.
@@ -211,10 +220,10 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
     return $p.depth > 0 ? $p.before() : null;
   };
   const lineAt = listedAt();
-  const lift = node && node.isBlock ? pos : lineAt;
+  const lift = hold ? null : node && node.isBlock ? pos : lineAt;
   const inlineLifted = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const own = node && !node.isBlock && lineAt === null && pos !== null && !editor.isDestroyed ? (editor.view.nodeDOM(pos) as HTMLElement | null) : null;
+    const own = !hold && node && !node.isBlock && lineAt === null && pos !== null && !editor.isDestroyed ? (editor.view.nodeDOM(pos) as HTMLElement | null) : null;
     const el = own instanceof HTMLElement ? own : null;
     const was = inlineLifted.current;
     if (was && was !== el) was.classList.remove('el-lift', 'el-lift-inline');
@@ -259,9 +268,11 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
       const own = el?.closest('.instr-wrap, .ProseMirror');
       return !!own && own !== view.dom && view.dom.contains(own) && !!own.closest('.ca-editor-node, .pick-node');
     };
+    // The window this editor is in is not a window over it.
+    const ours = (t: Node) => { const el = t instanceof Element ? t.closest(OURS) : null; return !!el && !(hold && el.contains(view.dom)); };
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (inside(t, OURS)) return;
+      if (ours(t)) return;
       if (nested(t)) {
         setPanel(null);
         setAway(true);
@@ -283,7 +294,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
     };
     const focus = (e: FocusEvent) => {
       const t = e.target as Node;
-      if (inside(t, OURS)) return;
+      if (ours(t)) return;
       if (nested(t)) {
         setAway(true);
         return;
@@ -591,7 +602,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
     editor.view.dispatch(tr);
   };
   const name = elementName(node);
-  const choices = kind.choices?.(props) ?? [];
+  const choices = (kind.choices?.(props) ?? []).filter((c) => !hold || !c.onPage);
   const block = node.isBlock;
   // Listed under its sentence, a multiple choice is a block to the eye: its six dots go in the margin.
   const listed = !block && !!listedLine(editor.view.nodeDOM(pos) as HTMLElement | null);
@@ -657,7 +668,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
   const valued = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type !== 'button');
   const buttons = choices.map((c, i) => [c, i] as const).filter(([c]) => c.type === 'button');
   const flags = [
-    kindFlag(kind.example, node) && <PCheck key="example" on={!!node.attrs.example} tip="Learners see the answer, and it isn’t marked" set={(v) => update({ example: v })}>Example</PCheck>,
+    !(hold && (block || listed)) && kindFlag(kind.example, node) && <PCheck key="example" on={!!node.attrs.example} tip="Learners see the answer, and it isn’t marked" set={(v) => update({ example: v })}>Example</PCheck>,
     kindFlag(kind.noAnswer, node) && <PCheck key="none" on={!!node.attrs.noCorrectAnswer} tip="Collect answers without marking them" set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>,
   ].filter(Boolean);
   const lead = buttons.filter(([c]) => c.first && !c.inPanel);
@@ -715,7 +726,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
             <div className="el-panel-in"><Place key={pos} {...props} /></div>
           </div>
         )}
-        <BlockMenu editor={editor} pos={pos} anchor={NO_ANCHOR} space={space} actionsOnly inline onClose={() => undefined} />
+        {!(hold && (block || listed) && isQuestionType(node.type.name)) && <BlockMenu editor={editor} pos={pos} anchor={NO_ANCHOR} space={space} actionsOnly inline onClose={() => undefined} />}
       </div>
   );
   const win = settings && (inTab
@@ -752,9 +763,9 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
   );
   return (
     <>
-      {createPortal(bar, document.body)}
+      {!hold && createPortal(bar, document.body)}
       {win && createPortal(win, inTab && tab.host ? tab.host : document.body)}
-      {rail && createPortal(rail, document.body)}
+      {!hold && rail && createPortal(rail, document.body)}
       {pointed && createPortal(pointed, document.body)}
       {menu && <BlockMenu editor={editor} pos={pos} anchor={menu} space={space} actionsOnly onClose={() => setMenu(null)} />}
     </>

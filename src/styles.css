@@ -4431,7 +4431,6 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .bub-quote b { color: var(--ink); }
 .bub-del { font-style: italic; }
 .bub-edited { align-self: flex-end; font-size: 12px; }
-.bub-check { display: flex; gap: 8px; align-items: center; }
 .bub-share { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); text-align: left; cursor: pointer; font-family: var(--sans); min-width: 260px; }
 .bub-share:hover { box-shadow: 0 0 0 1.5px var(--accent); }
 .bub-reacts { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -4495,15 +4494,6 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
   .dock-chat .bub-tools { flex-wrap: wrap; max-width: 300px; border-radius: 14px; }
   .dock-chat .bub.mine .bub-tools { right: 0; }
 }
-.bub-check { padding-top: 4px; border-top: 1px solid var(--hair); }
-.bub-viewing { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); color: var(--accent-text); }
-.bub-answers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--hair); font-family: var(--sans); }
-.bub-answers-h { flex-basis: 100%; font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.bub-ans { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 3px; border: 0; border-radius: 99px; background: var(--surface); font: 500 12.5px var(--sans); color: var(--ink); cursor: pointer; }
-.bub-ans b { font-weight: 700; color: var(--accent-text); }
-.bub-ans.on { box-shadow: 0 0 0 1.5px var(--accent); background: var(--paper); }
-.bub-ans-av { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 99px; background: var(--tint-strong); color: var(--accent-text); font: 700 10.5px var(--sans); }
-.bub-answers-note { font-size: 12px; }
 .chat-compose { gap: 6px; }
 .chat-editor.big { max-height: 70vh; } .chat-editor.big .ProseMirror { min-height: 40vh; }
 .chat-actions { flex-wrap: wrap; gap: 6px 12px; }
@@ -5248,10 +5238,6 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .bub.mine .bub-quote, .bub.theirs .bub-quote { background: color-mix(in srgb, var(--paper) 65%, transparent); border-left-color: var(--accent); color: var(--muted); }
 .bub.mine .bub-quote b, .bub.theirs .bub-quote b { color: var(--accent-text, var(--accent)); }
 .bub.mine .bub-edited, .bub.mine .bub-del { color: var(--muted); }
-.bub-check { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bub-key { display: inline-flex; align-items: center; gap: 5px; }
-.bub-key .ui-icon { color: var(--accent); }
-.bub-key.on { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); }
 
 /* Right-click menus */
 .ctx-menu { position: fixed; z-index: 300; min-width: 200px; max-width: 340px; max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 14px 34px var(--shadow); font: 13.5px var(--sans); display: flex; flex-direction: column; animation: ask-fade var(--t-show) var(--e-out); }

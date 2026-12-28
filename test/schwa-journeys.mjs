@@ -280,7 +280,57 @@ export async function tipPlaces(p, BASE, demo) {
   }
   if (wrong.length) throw Error(`A tip’s Show me went wrong:\n${wrong.join('\n')}`);
 }
+/** The pointer comes to rest on Schwa asleep: it wakes and waves, and sleeps again. Awake and waiting, its eyes follow. */
+async function wakes({ p }, BASE) {
+  const live = p.locator('.sw-live'), url = `${BASE}/my-files`, away = () => p.mouse.move(420, 640);
+  const at = () => p.locator('.sw-spot, .topbar .right > *').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); }).join(' '));
+  const on = async () => { const b = await btn(p).boundingBox(); await p.mouse.move(b.x + 18, b.y + 18); };
+  const gone = (ms = 4000) => live.waitFor({ state: 'detached', timeout: ms });
+  /** What it does, frame by frame: how high the end of its tail is, its lean, and whether an eye is open. */
+  const film = (sel, ms) => p.evaluate(([sel, ms]) => new Promise((ok) => {
+    const all = [], from = performance.now(), look = () => {
+      const w = document.querySelector(sel), q = (n) => w?.querySelector(`[data-p=${n}]`);
+      if (q('curl')) { const n = q('curl').getAttribute('d').match(/-?[\d.]+/g).map(Number), ys = n.filter((_, i) => i % 2 && i < n.length - 1); all.push({ t: performance.now() - from, d: q('curl').getAttribute('d'), top: Math.min(...ys), lean: Number(q('me').getAttribute('transform').match(/rotate\(([-\d.]+) 0 -84\)/)[1]), open: Number(q('inkL').getAttribute('opacity')), eye: Number(q('inkL').getAttribute('cx')) }); }
+      if (performance.now() - from < ms) requestAnimationFrame(look); else ok(all);
+    }; look();
+  }), [sel, ms]);
+  const turns = (f) => { let n = 0, way = 0, last = f[0].top; for (const { top } of f) { if (Math.abs(top - last) < 6) continue; const w = Math.sign(top - last); if (way && w !== way) n++; way = w; last = top; } return n; };
+  await open(p, url); await settled(p); await open(p, url); await away(); await p.waitForTimeout(1200);
+  // Passing over does nothing; resting does.
+  await on(); await p.waitForTimeout(40); await away(); await p.waitForTimeout(700); must(!(await live.count()), 'Schwa woke when the pointer only passed over it');
+  const before = await at(); await p.evaluate(() => import('/src/schwa/wave.ts')); await on(); await live.waitFor({ timeout: 5000 });
+  const wave = await film('.sw-live', 2600); // twice its time: a busy machine shows fewer frames
+  must(turns(wave) >= 3, `Its tail did not wave: ${turns(wave)}`); must(wave.at(-1).open === 1, 'Its eyes were not open'); must((await at()) === before, 'Something in the bar moved');
+  const after = await film('.sw-live', 900); must(turns(after) < 2, 'It waved on and on');
+  await away(); await gone(); must((await btn(p).locator('.sw-body').evaluate((e) => getComputedStyle(e).visibility)) === 'visible', 'The sleeping picture did not come back');
+  // Asleep, nothing runs.
+  const runs = await p.evaluate(() => new Promise((ok) => { const was = requestAnimationFrame, who = []; window.requestAnimationFrame = (f) => { const at = new Error().stack; if (/schwa/.test(at)) who.push(at); return was(f); }; setTimeout(() => { window.requestAnimationFrame = was; ok({ who: who.slice(0, 1), moving: document.querySelector('.sw-spot').getAnimations({ subtree: true }).length }); }, 900); }));
+  must(!runs.who.length && !runs.moving, 'Something of Schwa’s ran while it was asleep: ' + JSON.stringify(runs));
+  // Back soon after: its eyes open and nothing more.
+  await on(); await live.waitFor(); const again = await film('.sw-live', 900); must(again.at(-1).open === 1 && turns(again) < 2 && Math.min(...again.map((x) => x.top)) > -245, 'It waved again at once'); await away(); await gone();
+  // Left half-way: back to sleep with no jump.
+  await open(p, url); await away(); await p.waitForTimeout(1000); await on(); await live.waitFor(); const half = film('.sw-live', 2200); await p.waitForTimeout(420); await away(); const f = await half; await gone();
+  const jump = f.slice(1).reduce((n, x, i) => Math.max(n, Math.abs(x.lean - f[i].lean) / Math.max(1, (x.t - f[i].t) / 17)), 0); must(jump < 5, `It jumped as the pointer left: ${jump}`);
+  // Pressed as it waves: the one in the window goes on from there, awake.
+  await open(p, url); await away(); await p.waitForTimeout(1000); await p.evaluate(() => import('/src/schwa/Stage.tsx')); await on(); await live.waitFor(); await p.waitForTimeout(500);
+  const opened = film('.sw-win', 700); await p.mouse.down(); await p.mouse.up(); await win(p).waitFor(); const first = (await opened)[0]; must(first.open === 1 && first.lean > -12, 'It opened asleep, not from how it stood: ' + JSON.stringify(first)); must(!(await live.count()), 'Two of Schwa');
+  // Waiting, its eyes follow the pointer; over what it waits for it is pleased, once; left alone, it looks at that.
+  const eye = async () => (await film('.sw-win', 60)).at(-1).eye;
+  await p.waitForTimeout(900); await p.mouse.move(60, 400); await p.waitForTimeout(700); const left = await eye(); await p.mouse.move(1290, 300); await p.waitForTimeout(700); const right = await eye(); must(right - left > 6, `Its eyes did not follow the pointer: ${left}, ${right}`);
+  const q = await win(p).locator('.sw-list button').first().boundingBox(), joy = film('.sw-win', 600); await p.mouse.move(q.x + 60, q.y + 20); must((await joy).some((x) => x.open < 0.2), 'It was not pleased when the pointer came to its question');
+  await p.mouse.move(q.x + 70, q.y + 22); must(!(await film('.sw-win', 250)).some((x) => x.open < 0.2), 'It was pleased twice');
+  await p.mouse.move(60, 400); await p.waitForTimeout(700); const far = await eye(); await p.waitForTimeout(3800); must((await eye()) - far > 3, 'Left alone, it did not look at its question');
+  await p.keyboard.press('Escape'); await win(p).waitFor({ state: 'detached' }); await p.waitForTimeout(900); must(!(await live.count()), 'It woke because its window closed');
+  // The keyboard's focus, and nothing while a tip is there.
+  await open(p, url); await away(); await p.waitForTimeout(900); await p.keyboard.press('Tab'); await btn(p).focus(); await live.waitFor({ timeout: 5000 }); await btn(p).blur(); await gone();
+  await p.evaluate(async () => (await import('/src/schwa/store.ts')).setSchwa({ now: { mode: 'tip', id: 'dense', about: {} } })); await line(p).waitFor(); await on(); await p.waitForTimeout(500); must(!(await live.count()), 'It woke a second time beside a tip');
+  // Less motion: its eyes open, and nothing else has moved.
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await open(p, url); await away(); await p.waitForTimeout(1000); await on(); await live.waitFor();
+  const calm = () => p.evaluate(() => ['curl', 'me', 'inkL'].map((n) => { const e = document.querySelector(`.sw-live [data-p=${n}]`); return n === 'inkL' ? e.getAttribute('opacity') : e.getAttribute('d') ?? e.getAttribute('transform'); }));
+  const one = await calm(); await p.waitForTimeout(700); must(JSON.stringify(await calm()) === JSON.stringify(one) && one[2] === '1' && /rotate\(-15 0 -84\)/.test(one[1]), 'It moved, with less motion asked for: ' + one.slice(1)); await away(); await gone();
+}
 export const schwaJourneys = (axe) => ({
+  'Schwa wakes and waves when the pointer rests on it, sleeps again when it leaves, and follows the pointer while it waits': wakes,
   'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
   'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
