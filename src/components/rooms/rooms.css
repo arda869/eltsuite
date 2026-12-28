@@ -99,6 +99,15 @@
 .rm-hand { position: absolute; left: 5px; top: 5px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-strong, var(--accent)); color: #fff; display: grid; place-items: center; }
 .rm-over { position: absolute; inset: 0; background: rgba(27, 26, 24, 0.76); color: #fff; display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; text-align: center; }
 .rm-over + *, .rm-over ~ .rm-name { z-index: 1; }
+/* A class call on our own tool: any face can be made larger. It then takes the whole row. */
+.rm-larger { position: absolute; right: 4px; top: 4px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: rgba(0, 0, 0, 0.62); color: #fff; cursor: pointer; opacity: 0; }
+.rm-tile:hover > .rm-larger, .rm-larger:focus-visible, .rm-tile.large > .rm-larger { opacity: 1; }
+@media (hover: none) { .rm-larger { opacity: 1; } }
+.rm-faces .rm-larger, .rm-shared .rm-larger { display: none; }
+.rm-tile > .rm-sheet ~ .rm-larger { top: 32px; }
+.rm-grid .rm-tile.large { grid-column: 1 / -1; aspect-ratio: 16 / 9; max-height: 40vh; order: -1; }
+.rm-wall .rm-tile.large { grid-column: 1 / -1; min-height: 46vh; order: -1; }
+.rm-grid.many { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rm-tile > .rm-sheet { position: absolute; right: 5px; top: 5px; }
 .rm-sheet { display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 6px; font: 800 11.5px var(--sans); flex: none; background: #e7e3dc; color: #55504a; }
 .rm-sheet.sA { background: #f6dcca; color: #7f4524; }
@@ -159,6 +168,8 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 34px; height: 34px; border-radius: 10px; }
 @media (hover: none) and (pointer: coarse) { .rm-ctl > button, .rm-more > button { height: 44px; } .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 44px; height: 44px; border-radius: 12px; } }
 .rm-strip:not(.teacher) .rm-ctl.small > .leave { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); }
+/* On a phone, with See everyone beside it (our own tool), all of them fit in one row. */
+@media (max-width: 480px) { .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave { width: 44px; padding: 0; justify-content: center; } .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave > span { display: none; } }
 .rm-more { position: relative; display: inline-flex; }
 .ks-light { --ks-panel: var(--paper); --ks-text: var(--ink); --ks-line: var(--hair); --ks-soft: var(--muted); --ks-btn: var(--rm-soft); --ks-btn-h: color-mix(in srgb, var(--ink) 10%, var(--rm-soft)); }
 .ks-light .ks-menu { --menu-hover: var(--rm-hover); }

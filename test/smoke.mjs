@@ -6570,7 +6570,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Copy link for learners', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');

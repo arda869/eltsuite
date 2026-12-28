@@ -109,7 +109,8 @@ export function CallPage() {
 function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { code: string; link: CallLink; soon: boolean; onReady: (l: CallLink) => void; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
   const [name, setName] = useState(() => known || savedName());
   const [waits, setWaits] = useState(false);
-  const p = usePreview({ url: DOOR, title: link.title, kind: link.kind });
+  const [room] = useState(() => link.url || DOOR); // one preview, also when the meeting starts meanwhile
+  const p = usePreview({ url: room, title: link.title, kind: link.kind, code });
   const join = () => {
     if (!signedIn) keepName(name.trim());
     if (soon) return setWaits(true);

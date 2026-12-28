@@ -83,9 +83,11 @@ async function leaveVideo(p) {
   await p.getByRole('dialog').getByRole('button', { name: 'Leave the video' }).click();
 }
 // A learner sees themselves first, then joins.
-async function joinVideo(l) {
+export async function joinVideo(l, { cam = true } = {}) {
   await l.getByRole('button', { name: 'Join the video' }).click();
-  await l.getByRole('dialog', { name: 'Join the video' }).getByRole('button', { name: 'Join', exact: true }).click();
+  const w = l.getByRole('dialog', { name: 'Join the video' });
+  if (!cam) await w.getByRole('button', { name: 'Turn off your camera' }).click();
+  await w.getByRole('button', { name: 'Join', exact: true }).click();
 }
 // This person's own seat, wherever it is: the room, the microphone and the camera.
 const seatOf = (q, name) => q.evaluate((name) => Object.entries(JSON.parse(localStorage.mockcalls || '{}')).flatMap(([room, x]) => Object.entries(x).filter(([id, y]) => !id.startsWith('s-') && String(y.name).startsWith(name)).map(([, y]) => ({ room, mic: !!y.audio, cam: !!y.video })))[0] ?? null, name);

@@ -8,8 +8,8 @@ type Rooms = Record<string, Record<string, Seat>>;
 const KEY = 'mockcalls';
 const read = (): Rooms => JSON.parse(localStorage.getItem(KEY) || '{}') as Rooms;
 const write = (r: Rooms) => localStorage.setItem(KEY, JSON.stringify(r));
-export type StandInStats = { made: number; previews: number; joins: string[]; leaves: string[]; destroyed: number };
-const stats: StandInStats = { made: 0, previews: 0, joins: [], leaves: [], destroyed: 0 };
+export type StandInStats = { made: number; previews: number; joins: string[]; leaves: string[]; destroyed: number; sizes: Record<string, number> };
+const stats: StandInStats = { made: 0, previews: 0, joins: [], leaves: [], destroyed: 0, sizes: {} };
 (window as unknown as { __callStats: StandInStats }).__callStats = stats;
 
 const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lopez', 'Ken Ito', 'Ana Silva', 'Tom Reed', 'Ivy Ho', 'Max Lee'];
@@ -197,6 +197,7 @@ export class StandInCall {
   level() { return Number(sessionStorage.getItem('mocklevel') ?? 0.6); }
   // localStorage “mockdevices”: the devices to list, for a test or a picture.
   async enumerateDevices() { return { devices: JSON.parse(localStorage.getItem('mockdevices') || '[]') as { deviceId: string; label: string; kind: string }[] }; }
+  async updateReceiveSettings(want: Record<string, { video: { layer: number } }>) { for (const [id, w] of Object.entries(want)) stats.sizes[id] = w.video.layer; return {}; }
   async updateInputSettings() { /* no real picture or sound */ }
   async setInputDevicesAsync() { /* one of each */ }
   meetingSessionSummary() { return { id: 'standin' }; }

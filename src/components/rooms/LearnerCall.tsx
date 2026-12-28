@@ -2,7 +2,7 @@ import { serverNow } from '../../lib/serverTime';
 import { RecordingNotice } from '../LessonRecording';
 import { useEffect, useRef, useState } from 'react';
 import { openCall, leaveCall, useDockCall, useOpenCall } from '../../lib/calls';
-import { checkMic, clearAsk, clearError, retryMic, setMic, startEngine, turnOn, useEngine } from '../../lib/callEngine';
+import { checkMic, clearAsk, clearError, isOwnClass, retryMic, setMic, startEngine, turnOn, useEngine } from '../../lib/callEngine';
 import type { ClassDoc } from '../../lib/classes';
 import { useMyRoom, useSayReady, type MyRoom } from '../../lib/groupRooms';
 import { micsStartOff, type LiveState } from '../../lib/live';
@@ -10,7 +10,7 @@ import { clockText, nameList, type Voice } from '../../lib/roomPlan';
 import { Avatar } from '../avatars';
 import { useCallKeys, Video, Voices } from '../CallScreen';
 import { AllowSteps } from '../JoinPreview';
-import { joinClassVideo, previewClassVideo } from '../VideoCall';
+import { classRoomUrl, joinClassVideo, previewClassVideo } from '../VideoCall';
 import { UiIcon } from '../UiIcon';
 import { FoldPictures, useVideoFolded } from './ClassVideo';
 import { CompareCards } from './LessonCall';
@@ -44,11 +44,11 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
   const quiet = listenOnly || !!s.micBlocked;
   useEffect(() => {
     if (!here || !on || !open) return;
-    const want = target?.url ?? c.video!.url;
+    const want = target?.url ?? classRoomUrl(c);
     if (open.url === want) return;
     if (target) openCall({ url: target.url, title: target.name, sub: c.name, kind: 'audio', classId: c.id, group: target.group, micOff: quiet, camOff: true });
-    else void joinClassVideo(c, false, undefined, { micOff: micsOff || quiet });
-  }, [target?.url, on, here, open?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+    else void joinClassVideo(c, false, undefined, open.group ? { micOff: micsOff || quiet } : { micOff: !s.mic, camOff: !s.cam }); // the class moved to its other room
+  }, [target?.url, on, here, open?.url, c.video?.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (here && open?.group && s.status === 'error') setBroken(open.url);
   }, [here, open?.group, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,7 +84,16 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
   const voice: Voice = listenOnly ? 'listening' : s.micBlocked ? 'blocked' : s.micBlocked === false || s.mic ? 'ok' : 'unknown';
   useSayReady(c.id, uid, here ? { learnerId, voice, mic: s.mic, net: s.lost ? 'lost' : net === 'bad' ? 'weak' : 'good', inCall: true, away } : null);
 
-  const [all, setAll] = useState(false);
+  // On our own tool the whole class is there from the start, except on a phone. What a learner chooses is kept.
+  const wholeClass = isOwnClass(open?.url ?? '') && !open?.group;
+  const [chose, setChose] = useState<boolean | null>(() => { try { const v = localStorage.getItem('ll.seeEveryone'); return v ? v === '1' : null; } catch { return null; } });
+  const [once, setOnce] = useState(false);
+  const all = wholeClass ? chose ?? window.innerWidth > 700 : once;
+  const setAll = () => {
+    if (!wholeClass) return setOnce((v) => !v);
+    setChose(!all);
+    try { localStorage.setItem('ll.seeEveryone', all ? '0' : '1'); } catch { /* this time only */ }
+  };
   const [folded, setFolded] = useVideoFolded();
   const [now, setNow] = useState(serverNow());
   useEffect(() => {
@@ -137,18 +146,21 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
       <div className={'rm-strip' + (folded ? ' is-folded' : '')} role="region" aria-label="The call">
         <RecordingNotice call={open} />
         <div className="rm-strip-top">
-          <div className="rm-faces" hidden={folded}>
+          {!(wholeClass && all) && <div className="rm-faces" hidden={folded}>
           {gone && <span className="rm-tile"><span className="rm-off"><Avatar name={gone.name} size={40} /></span><span className="rm-name">{gone.name}</span><span className="rm-over"><Ic n="plug" s={13} />Coming back…</span></span>}
           {row.slice(0, 4).map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} face={40} />)}
-          </div>
+          </div>}
           <div className="rm-st">
             <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <b>{c.name}</b>}</span>
             <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
               {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
             <CallControls s={s} call={open} small
-              extra={<button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>}
-              more={<button type="button" role="menuitemcheckbox" aria-checked={all} onClick={() => setAll((v) => !v)}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>} />
+              extra={<>
+                {wholeClass && !folded && <button type="button" className={all ? 'on' : ''} aria-pressed={all} aria-label="See everyone" data-tip={all ? 'See fewer' : 'See everyone'} onClick={setAll}><Ic n="grid" s={17} /></button>}
+                <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>
+              </>}
+              more={<button type="button" role="menuitemcheckbox" aria-checked={all} onClick={setAll}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>} />
           </div>
           <FoldPictures folded={folded} onFold={setFolded} />
         </div>

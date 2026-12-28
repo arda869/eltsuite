@@ -1,5 +1,6 @@
 // Calendar invitations by email and the link to a class's video: who may, what goes, what a visitor is told, and when a
 // link stops. Run in the Firestore emulator. The “mail server” here is a list. Nothing is sent.
+import { classToDaily } from '../calls/classCall.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -135,7 +136,8 @@ assert.deepEqual([(await look(code, 'mia')).yours, (await look(code, 'arda')).yo
 pass('A visitor is told the class, time, teacher and shown notes, and nothing else; the class’s own people are sent to their lesson');
 
 const door = (data) => V.visitorDoorFor({ db, uid: null, data: { code, ...data }, now });
-const answer = (id, a, uid = 'arda') => V.answerVisitorFor({ db, caller: { uid, token: {} }, data: { id, to: a }, now });
+const answer = (id, a, uid = 'arda') => V.answerVisitorFor({ db, caller: { uid, token: {} }, data: { id, to: a }, toDaily: async (classId) => { moves.push(classId); await classToDaily({ db, rtdb: noRtdb, classId, now }); }, now });
+const moves = [], noRtdb = { ref: () => ({ set: async () => {} }) };
 await refused(door({ do: 'come', name: '  ' }), 'invalid-argument');
 const sam = await door({ do: 'come', name: 'Sam <Carter>' });
 assert.equal(sam.state, 'waiting'); assert.ok(!('url' in sam));
@@ -151,8 +153,20 @@ const again = await door({ do: 'come', name: 'Sam' });
 await answer(again.id, 'in'); d = await state(again);
 assert.deepEqual([d.state, d.url, d.info.on], ['in', 'https://video.example/room-one', true]);
 assert.ok((await get('classes/c1')).video.visited);
+assert.deepEqual(moves, []);
 await answer(again.id, 'out'); assert.ok(!('url' in (await state(again))));
 pass('Everyone waits; the room’s link goes only to somebody a teacher of the class let in, and stops with Remove');
+
+// A class on our own tool: letting a visitor in moves the class's call to its Daily room first; Not now moves nothing.
+await db.doc('classes/c1').update({ 'video.own': 'own:class-c1' });
+await put('ownRooms/c1', { call: 'sit1' }); await put('ownCalls/sit1', { state: 'on', at: now, classId: 'c1' });
+const third = await door({ do: 'come', name: 'Sam' });
+await answer(third.id, 'in'); assert.deepEqual(moves, ['c1']);
+assert.equal((await get('classes/c1')).video.own, null);
+assert.equal((await get('ownCalls/sit1')).movedTo, 'https://video.example/room-one');
+assert.equal((await state(third)).url, 'https://video.example/room-one');
+await answer(third.id, 'out');
+pass('A class on our own tool goes on in its Daily room when a visitor is let in, so everyone is together');
 
 // What stops a link, each time with somebody inside.
 const inside = async () => { const p = await door({ do: 'come', name: 'Ana' }); await answer(p.id, 'in'); assert.ok((await state(p)).url); return p; };

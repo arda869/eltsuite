@@ -1,5 +1,6 @@
 import type { MiniItem } from './model';
 import { playable } from './model';
+import type { Zones } from './playPlan';
 
 // What Balloon pop, Fruit catch and Speed sort add to the rules (rules.ts): the groups words are sorted into, how
 // long a word waits, and where a balloon or a fruit is at a moment. Nothing is drawn here.
@@ -63,11 +64,23 @@ export const beltSeconds = (done: number, word: string) => Math.max(5, 11 - done
 export const FIELD = { w: 40 / 3, h: 10 };
 /** The part of the frame's width kept free at each side. */
 export const EDGE = 0.03;
-/** A sign with its border, how far each column is from the middle, and how many words there are at once. */
-export const SIGN = { w: 5.32, h: 1.96 }, LANE = 3.38, PICKS = 4;
+/** How many words there are at once. */
+export const PICKS = 4;
+/** Where the words of Balloon pop and Fruit catch go by: a sign with its border, how far each column is from the middle, and how high the
+ * part under the clue is. Its foot is always the foot of the frame, 5 under the middle. */
+export type PickField = { sign: { w: number; h: number }; lane: number; top: number };
+/** The part of the picture these two have, from its place on the screen (playPlan.ts). The words use its width and its height; they take as
+ * long as ever to go by. */
+export function pickField(z?: Zones): PickField {
+  if (!z) return { sign: { w: 5.32, h: 1.96 }, lane: 3.38, top: 5 };
+  const w = z.field.w * FIELD.w; return { sign: { w: Math.min(w * 0.4, 7.4), h: z.how === 'tall' ? 2.3 : 1.96 }, lane: Math.min(w * 0.2535, 5.2), top: 5 - z.field.y * FIELD.h };
+}
+/** The part of a word that can be pressed: none of it past the foot of the picture, where a word comes in or goes out. */
+export const within = (top: number, foot: number, f: { y: number; h: number }) => { const b = Math.min(foot, f.y + f.h); return { y: (top + b) / 2, h: b - top }; };
+const USUAL = pickField();
 /** Where a sign is: its middle, how near the viewer, how it leans, and its size. */
 export type Place = { x: number; y: number; z: number; lean: number; size: number };
-const column = (i: number) => (i % 2 ? 1 : -1) * LANE;
+const column = (i: number, f: PickField) => (i % 2 ? 1 : -1) * f.lane;
 const part = (v: number) => Math.min(1, Math.max(0, v)), smooth = (v: number) => { const k = part(v); return k * k * (3 - 2 * k); };
 
 /** Seconds for a balloon to rise from below the picture to above it. */
@@ -78,21 +91,21 @@ export function riseAt(t: number, i: number): number | null {
   const k = t / RISE + [0.55, 0.38, 0.05, -0.12][i % PICKS];
   return k < 0 ? null : k % 1;
 }
-export function balloonAt(t: number, i: number, calm = false): Place | null {
-  if (calm) return { x: column(i), y: i < 2 ? 1.05 : -3.55, z: 0, lean: 0, size: 1 };
-  const k = riseAt(t, i);
-  return k === null ? null : { x: column(i) + Math.sin(t * 0.7 + i * 1.9) * 0.12, y: -10.4 + k * 16.6, z: 0, lean: Math.sin(t * 0.9 + i * 2.3) * 0.028, size: 1 };
+export function balloonAt(t: number, i: number, calm = false, f = USUAL): Place | null {
+  if (calm) return { x: column(i, f), y: i < 2 ? f.top * 0.75 - 2.7 : f.top * 0.15 - 4.3, z: 0, lean: 0, size: 1 };
+  const k = riseAt(t, i); if (k === null) return null;
+  return { x: column(i, f) + Math.sin(t * 0.7 + i * 1.9) * 0.12, y: -10.4 + k * (f.top + 11.6), z: 0, lean: Math.sin(t * 0.9 + i * 2.3) * 0.028, size: 1 };
 }
 /** A balloon that is let go, q seconds later: up from the upper half, down into the clouds from the lower one, so it
  * never meets the other one of its column. */
-export const balloonGone = (p: Place, q: number): Place => ({ ...p, y: p.y + (p.y > 0 ? 1 : -1) * (2 * q + 16 * q * q), z: -Math.min(1.5, q * 4), lean: p.lean + Math.sin(q * 26) * 0.08 * Math.max(0, 1 - q * 1.6) });
+export const balloonGone = (p: Place, q: number, f = USUAL): Place => ({ ...p, y: p.y + (p.y > (f.top - 5) / 2 ? 1 : -1) * (2 * q + 16 * q * q), z: -Math.min(1.5, q * 4), lean: p.lean + Math.sin(q * 26) * 0.08 * Math.max(0, 1 - q * 1.6) });
 /** Where the word of the burst balloon comes down to. */
-export const LANDED = -1.4;
+export const LANDED = -1.4, landedAt = (top = USUAL.top) => top * 0.5 - 3.9;
 /** How far down the parachute is, 0 to 1, q seconds after the burst. */
 export const dropped = (q: number, calm = false) => part((q - 0.2) / (calm ? 0.5 : 1.15));
-export function dropAt(p: Place, q: number, calm = false): Place {
-  const f = dropped(q, calm), k = smooth(f), y = Math.min(3.4, Math.max(-3.6, p.y));
-  return { x: p.x * (1 - k) + (calm ? 0 : -Math.sign(p.x) * Math.sin(f * Math.PI * 2) * 0.2), y: y + (LANDED - y) * k, z: 0.6 * k, lean: calm ? 0 : Math.sin(q * 5.2) * 0.1 * (1 - f) * part(f * 4), size: 1 - k * 0.42 };
+export function dropAt(p: Place, q: number, calm = false, top = USUAL.top): Place {
+  const f = dropped(q, calm), k = smooth(f), y = Math.min(top - 1.6, Math.max(-3.6, p.y));
+  return { x: p.x * (1 - k) + (calm ? 0 : -Math.sign(p.x) * Math.sin(f * Math.PI * 2) * 0.2), y: y + (landedAt(top) - y) * k, z: 0.6 * k, lean: calm ? 0 : Math.sin(q * 5.2) * 0.1 * (1 - f) * part(f * 4), size: 1 - k * 0.12 };
 }
 
 /** Seconds a fruit is in the air. Its column is empty for as long again, less a moment, and the other fruit of the
@@ -112,15 +125,15 @@ export function arcAt(k: number): { x: number; h: number } {
   return { x: (slow + 1) / 2, h: 1 - slow * slow };
 }
 /** The sign of fruit i. The fruit itself stands above it. */
-export function fruitAt(t: number, i: number, calm = false): Place | null {
-  if (calm) return { x: column(i), y: i < 2 ? 1.35 : -3.3, z: 0, lean: 0, size: 1 };
+export function fruitAt(t: number, i: number, calm = false, f = USUAL): Place | null {
+  if (calm) return { x: column(i, f), y: i < 2 ? f.top * 0.6 - 1.65 : -3.3, z: 0, lean: 0, size: 1 };
   const k = flightAt(t, i);
   if (k === null) return null;
-  const a = arcAt(k), side = i % 2 ? 1 : -1;
-  return { x: column(i) + side * (0.05 - a.x * 0.1), y: -9 + a.h * (9 + (i < 2 ? 1.4 : 0.6)), z: 0, lean: (0.5 - a.x) * side * 0.12, size: 1 };
+  const a = arcAt(k), side = i % 2 ? 1 : -1, high = Math.min(6.4, f.top - 3.6);
+  return { x: column(i, f) + side * (0.05 - a.x * 0.1), y: -9 + a.h * (9 + (i < 2 ? high : high - 0.8)), z: 0, lean: (0.5 - a.x) * side * 0.12, size: 1 };
 }
 /** A fruit nobody wants drops into the grass. */
-export const fruitGone = (p: Place, q: number): Place => ({ ...p, y: p.y + 0.6 * q - 24 * q * q, lean: p.lean + (p.x > 0 ? -1 : 1) * Math.min(0.5, q * q * 3) });
+export const fruitGone = (p: Place, q: number): Place => ({ ...p, x: p.x + Math.sign(p.x) * q * 6, y: p.y + 0.6 * q - 24 * q * q, lean: p.lean + (p.x > 0 ? -1 : 1) * Math.min(0.5, q * q * 3) });
 /** Seconds until a fruit that falls from height `from` is down at height `to`: it bursts there. */
 export const fallsFor = (from: number, to: number) => { const h = Math.max(0, from - to); return (0.6 + Math.sqrt(0.36 + 96 * h)) / 48; };
 /** Where drop n of a burst fruit is, q seconds after: to the side, up and nearer, in units. null: it is down. */
@@ -134,9 +147,9 @@ export const caughtBy = (q: number, calm = false) => part(q / (calm ? 0.4 : CATC
 export const BASKET = -2.3;
 /** How far along that is, 0 to 1: it hangs for a moment first, so the others are out of its way before it crosses over. */
 export const alongBy = (q: number, calm = false) => { const k = caughtBy(q, calm); return calm ? k * k * (2 - k) : k ** 3; };
-export function catchAt(p: Place, q: number, calm = false): Place {
-  const k = caughtBy(q, calm), e = alongBy(q, calm), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : CATCH)) / 0.3);
-  return { x: p.x * (1 - e), y: y + (BASKET - y) * e + (calm ? 0 : Math.sin(k * Math.PI) * 1.6) + up * 1.35, z: 1.2 * e, lean: calm ? 0 : p.lean * (1 - k), size: 1 - e * 0.45 };
+export function catchAt(p: Place, q: number, calm = false, top = USUAL.top): Place {
+  const k = caughtBy(q, calm), e = alongBy(q, calm), y = Math.min(top - 3.4, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : CATCH)) / 0.3);
+  return { x: p.x * (1 - e), y: y + (BASKET - y) * e + (calm ? 0 : Math.sin(k * Math.PI) * 1.6) + up * 1.35, z: 1.2 * e, lean: calm ? 0 : p.lean * (1 - k), size: 1 - e * 0.25 };
 }
 
 /** Where the word is on the belt, from the middle of the frame. It comes in, slows down while all of it can be read,

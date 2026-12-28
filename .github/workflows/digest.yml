@@ -38,6 +38,7 @@ jobs:
           space_status=0
           node space.mjs || space_status=$?
           if [ "$space_status" -ne 0 ]; then echo "Space could not be measured this time."; fi
+          node own-calls.mjs || echo "Our own calls could not be counted this time."
           node video.mjs || echo "Video rooms could not be made this time."
           push_status=0
           node push.mjs || push_status=$?

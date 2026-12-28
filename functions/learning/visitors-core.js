@@ -103,7 +103,7 @@ export async function visitorDoorFor({ db, uid = null, data, now = Date.now() })
 }
 
 /** A teacher answers somebody at the door. to: 'in' (let in), 'no' (not now) or 'out' (removed from the video). */
-export async function answerVisitorFor({ db, caller, data, now = Date.now() }) {
+export async function answerVisitorFor({ db, caller, data, toDaily, now = Date.now() }) {
   if (!isPass(data?.id) || !['in', 'no', 'out'].includes(data.to)) refuse('invalid-argument', 'Choose a person first.');
   const ref = db.doc(`visitorPasses/${data.id}`), pass = await ref.get();
   if (!pass.exists) refuse('not-found', 'This person has left.');
@@ -115,6 +115,8 @@ export async function answerVisitorFor({ db, caller, data, now = Date.now() }) {
   const orgId = c.org || (await db.doc(`accounts/${c.teacherId}`).get()).get('org'), org = orgId ? (await db.doc(`orgs/${orgId}`).get()).data() : null, cap = org?.limits?.callMinutes;
   if (c.video?.paused || (typeof cap === 'number' && (org.usage?.callMinutes ?? 0) >= cap)) refuse('resource-exhausted', 'Your organisation has used its call minutes for this month, so visitors can’t join.');
   if (!c.video?.url) refuse('failed-precondition', 'The class’s video room isn’t ready yet. Try again in a few minutes.');
+  // Visitors come into the class's Daily room, so a class on our own tool goes on there, everyone together.
+  if (c.video.own) await toDaily(pass.get('classId'));
   // The room gets a new link once the lesson is over (scripts/video.mjs), so nobody keeps one that works.
   await db.doc(`classes/${pass.get('classId')}`).update({ 'video.visited': now });
   await ref.update({ state: 'in', inAt: now, live: await liveOf(db, pass.get('classId'), now) });
