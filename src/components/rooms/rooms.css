@@ -168,6 +168,8 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 34px; height: 34px; border-radius: 10px; }
 @media (hover: none) and (pointer: coarse) { .rm-ctl > button, .rm-more > button { height: 44px; } .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 44px; height: 44px; border-radius: 12px; } }
 .rm-strip:not(.teacher) .rm-ctl.small > .leave { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); }
+/* On a phone, with See everyone beside it (our own tool), all of them fit in one row. */
+@media (max-width: 480px) { .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave { width: 44px; padding: 0; justify-content: center; } .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave > span { display: none; } }
 .rm-more { position: relative; display: inline-flex; }
 .ks-light { --ks-panel: var(--paper); --ks-text: var(--ink); --ks-line: var(--hair); --ks-soft: var(--muted); --ks-btn: var(--rm-soft); --ks-btn-h: color-mix(in srgb, var(--ink) 10%, var(--rm-soft)); }
 .ks-light .ks-menu { --menu-hover: var(--rm-hover); }
