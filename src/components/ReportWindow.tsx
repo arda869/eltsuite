@@ -17,7 +17,7 @@ export const openReport = (a: Asked) => show?.(a);
 const THING: Record<ReportOf['kind'], string> = { message: 'this message', person: '', post: 'this post', board: 'this post', call: 'this call' };
 // For learners, who may read little: a picture and a word or two. For teachers, a line.
 const REASONS: [Reason, string, string, string][] = [
-  ['unkind', 'react', 'Unkind or scary', 'It’s unkind or threatening'],
+  ['unkind', 'hand', 'Unkind or scary', 'It’s unkind or threatening'],
   ['rude', 'discuss', 'Rude', 'It has rude words or pictures'],
   ['private', 'lock', 'Asks about private things', 'It asks for private things'],
   ['other', 'help', 'Something else', 'It’s something else'],
@@ -66,7 +66,7 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
   );
   const what = a.of.kind === 'person' ? `Report ${name}` : `Report ${THING[a.of.kind]}`;
   return (
-    <Window size="sm" className="rpw" title={what} onClose={onClose} outsideCloses={!note.trim()} initial="input"
+    <Window size="sm" className="rpw" title={what} onClose={onClose} outsideCloses={!note.trim()} initial="window"
       onSubmit={() => void send()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>

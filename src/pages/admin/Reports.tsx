@@ -53,13 +53,13 @@ export function ReportList({ org, teacher }: { org?: { id: string; name: string 
   const { list, error } = useReports({ org: org?.id, teacher }), [show, setShow] = useState<'open' | 'closed'>('open');
   const open = (list ?? []).filter((r) => r.status === 'open'), closed = (list ?? []).filter((r) => r.status === 'closed'), shown = show === 'open' ? open : closed;
   return (
-    <>
+    <div className={teacher ? 'rq-mine' : 'rq-all'}>
       {!!list?.length && <Pills label="Which reports" value={show} onChange={(v) => setShow(v as 'open' | 'closed')} options={[{ v: 'open', label: 'To answer', n: open.length }, { v: 'closed', label: 'Closed', n: closed.length }]} />}
       {error ? <Panel><p className="error" role="alert">{teacher ? 'We couldn’t open the reports. Check your connection and try again.' : org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports. Check your connection and try again.'}</p></Panel>
         : !list ? <Panel><p role="status">One moment…</p></Panel>
         : !shown.length ? <Panel><Empty title={show === 'open' ? 'No reports to answer' : 'No closed reports'} text={show === 'open' ? 'When someone reports a message, a person or a post, the report appears here.' : 'Reports you’ve answered stay here for 90 days.'} /></Panel>
         : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org && !teacher} /></li>)}</ul>}
-    </>
+    </div>
   );
 }
 

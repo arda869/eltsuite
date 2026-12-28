@@ -1,3 +1,4 @@
+.rq-all { display: contents; }
 .rq { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
 .rq-one { display: grid; gap: 12px; padding: 16px 24px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
 .rq-one p { margin: 0; }
@@ -22,3 +23,12 @@
 .wl textarea { width: 100%; box-sizing: border-box; }
 .wl-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 @media (max-width: 640px) { .rq-one { padding: 16px; } }
+/* In a teacher's own window, outside the admin pages and their styles. */
+.rq-mine { display: grid; gap: 16px; }
+.rq-mine .hq-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.rq-mine .hq-pill { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
+.rq-mine .hq-pill.on { border-color: var(--ink); }
+.rq-mine .hq-pill-n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.rq-mine .hq-panel { padding: 0; border: 0; background: none; }
+.rq-mine .hq-empty { display: grid; gap: 8px; padding: 32px 16px; text-align: center; }
+.rq-mine .hq-empty span { color: var(--muted); }

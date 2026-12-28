@@ -37,7 +37,7 @@ export function AiYesHost() {
   if (learner) return (
     <Window size="sm" className="ay ay-told" initial="window" onClose={() => void answer(true)} title="AI can help you here"
       actions={<button type="button" className="btn primary" disabled={busy} onClick={() => void answer(true)}>Go on</button>}>
-      <p className="ay-line"><UiIcon name="sync" size={22} /> <span>AI is a computer. It is not a person.</span></p>
+      <p className="ay-line"><UiIcon name="present" size={22} /> <span>AI is a computer. It is not a person.</span></p>
       <p className="ay-line"><UiIcon name={voice ? 'mic' : 'edit'} size={22} /> <span>{voice ? 'It writes down what you say.' : 'It gets what you write or say here.'}</span></p>
       <p className="ay-line"><UiIcon name="settings" size={22} /> <span>You can turn it off in Settings.</span></p>
     </Window>

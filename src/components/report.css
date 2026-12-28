@@ -15,8 +15,9 @@
 .rpw-tile input { order: 1; margin-left: auto; }
 @media (pointer: coarse) { .rpw-row { min-height: 44px; } }
 /* Notices about reports, above the list of chats. */
-.rn { margin: 0 0 8px; padding: 0 12px; display: grid; gap: 8px; }
+.rn { margin: 8px 0; padding: 0 12px; display: grid; gap: 8px; }
 .rn-one { display: flex; align-items: flex-start; gap: 8px; padding: 8px 4px 8px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card); }
+.rn-one .small-btn { flex: none; align-self: center; margin-right: 4px; }
 .rn-one p { margin: 0; flex: 1; min-width: 0; padding: 4px 0; }
 .rn-one .icon-btn { flex: none; }
 /* A chat with someone this person blocked, or while they can't write. */
