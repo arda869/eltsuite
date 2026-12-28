@@ -9,7 +9,7 @@ import { PlainGame } from './PlainGame';
 import { heldBack } from './prizeRules';
 import { Coin, QuizCard } from './QuizCard';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, tidy, timeLeft, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
-import { beforePlay, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
+import { beforePlay, besideResult, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { musicWanted, Sounds, wantMusic, type Sound } from './sound';
 import { saysOf } from '../../functions/minigames/play.js';
 import { usePrepare } from '../lib/aiVoice';
@@ -248,7 +248,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
-  const view = useMemo(() => { const f = shape.frame; if (!covered || shape.how === 'tall') return f; const h = Math.max(f.h * 0.5, f.h - covered), w = h * (4 / 3); return { x: f.x + (f.w - w) / 2, y: f.y, w, h }; }, [shape, covered]);
+  // At the end of a game on a board, the board stands beside the result.
+  const ended = useRef<HTMLDivElement>(null), [ends, setEnds] = useState<{ w: number; h: number } | null>(null);
+  const view = useMemo(() => { if (ends) return besideResult(shape, ends); const f = shape.frame; if (!covered || shape.how === 'tall') return f; const h = Math.max(f.h * 0.5, f.h - covered), w = h * (4 / 3); return { x: f.x + (f.w - w) / 2, y: f.y, w, h }; }, [shape, covered, ends]);
   const stand = useMemo(() => ({ ...shape, frame: view }), [shape, view]), room = useRef(stand); room.current = stand;
   useEffect(() => { engine.current?.resize(stand); }, [stand]);
 
@@ -387,6 +389,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
 
   // Nothing is drawn while nobody can see it. Alone, the game waits; with others it goes on for them.
   const over = !!play?.d && momentOf(game, play, g()) === null;
+  useLayoutEffect(() => { const e = over && state === 'world' && game.game === 'noughts' ? ended.current : null; setEnds((was) => (!e ? null : was?.w === e.offsetWidth && was.h === e.offsetHeight ? was : { w: e.offsetWidth, h: e.offsetHeight })); }, [over, state, game.game, shape]);
   useEffect(() => {
     const e = root.current; if (!e) return;
     const see = () => {
@@ -587,7 +590,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
               : <span className={'mini-pill' + (flat ? ' mini-count' : '')}><b className={kind.talk ? undefined : 'mini-said'}>{cap(kind.noun[0])} </b>{count} / {words.length}</span>}
             {kind.talk ? <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>
               : <Score value={play ? scoreOf(play) + extra : 0} feel={feel.current} still={calmNow()} />}
-            {facts.map((f, i) => <span key={i} className="mini-pill">{f.text}</span>)}</>}
+            {facts.map((f, i) => <span key={i} className="mini-pill mini-more">{f.text}</span>)}</>}
             {lives !== null && !kind.talk && <Tries left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
             {place && !kind.talk && <span className="mini-pill"><b className="mini-said">Your place in the class </b>{place}</span>}
             {turnName && <span className="mini-pill mini-turn">{turnName}</span>}
@@ -616,7 +619,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           <div className="mini-row"><button type="button" className="mini-go" autoFocus onClick={pause}><Icon d={PLAY} fill />Carry on</button><button type="button" className="mini-other" onClick={again}>Start again</button></div>
           <div className="mini-row mini-switches"><Switch on={loud} name="Sounds" set={hear} />{tuned && <Switch on={music && loud} name="Music" set={() => { const on = !(music && loud); if (on && !loud) hear(); setMusic(on); wantMusic(on); }} />}</div>
         </div></div>}
-        {over && result && state !== 'loading' && <div className="mini-cover is-hung"><div className="mini-card is-board is-end" role="dialog" aria-label="Your result">
+        {over && result && state !== 'loading' && <div className={'mini-cover is-hung' + (ends ? ' is-beside-board' : '')}><div ref={ended} className="mini-card is-board is-end" role="dialog" aria-label="Your result">
           {kind.talk ? <><h3>{many(result.right, kind.noun)}</h3><p>{many(Object.values(play!.a).reduce((n, m) => n + (m.p ?? 0), 0), kind.talk)} · {clockWords(result.seconds)}</p></> : <>
           {ending?.stars !== null && <ResultStars n={stars} />}
           <h3>{ending ? ending.title : `${result.right} of ${result.total} right`}</h3>

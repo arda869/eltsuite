@@ -102,3 +102,6 @@
 .mini.is-side .is-end h3 { font-size: 26px; }
 .mini.is-side .is-end :is(p, .mini-again) { margin-top: 4px; }
 .mini.is-side .is-end .mini-row { margin-top: 10px; }
+/* A game on a board: the result stands beside it, or under it on a tall screen, and the winning line stays in sight (besideResult in shape.ts). */
+.mini .mini-cover.is-beside-board { place-items: center end; background: none; }
+.mini.is-tall .mini-cover.is-beside-board { place-items: end center; }

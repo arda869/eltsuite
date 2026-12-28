@@ -65,6 +65,14 @@ export function naturalHeight(w: number, letters: number, screen: number, room =
   return Math.round(clamp(w * 0.64, room ? 260 : 300, room ? Math.max(260, Math.min(760, room)) : Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
 }
 
+/** At the end of a game played on a board: the board beside the result, or over it on a tall screen, so the winning line is seen.
+ * `card`: how large the result is; `board`: how much of the frame the board takes, across and down. */
+export function besideResult(s: Shape, card: { w: number; h: number }, board = { w: 0.62, h: 0.96 }) {
+  const side = s.w - card.w >= 190, W = side ? s.w - card.w - 24 : s.w - 16, H = side ? s.h - 16 : s.h - card.h - 28;
+  if (W < 150 || H < 120) return s.frame;
+  const w = Math.floor(Math.min(W / board.w, (H / board.h) * (4 / 3), Math.max(s.frame.w, 320))), h = Math.floor(w * 0.75);
+  return { x: Math.round((side ? 12 : 8) + (W - w) / 2), y: Math.round(8 + (H - h) / 2), w, h };
+}
 /** Before Play: the frame between the game's name over it and its Play button under it, or beside both on a low screen. `head` and
  * `foot`: how high those two stand. */
 export function beforePlay(s: Shape, head: number, foot: number) {
