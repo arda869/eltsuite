@@ -20,8 +20,8 @@ export function asShut(c: Chat): Chat {
 
 /** In place of the writing box: why this chat can only be read. */
 export function shutWords(s: Shut) {
-  if (s.why === 'left') return `${s.who || 'Your teacher'} no longer teaches this class. You can read this chat.`;
-  if (s.why === 'archived') return 'This class is archived. You can read this chat.';
+  if (s.why === 'left') return `${s.who || 'Your teacher'} no longer teaches this class. You can read this chat, but nobody can write in it.`;
+  if (s.why === 'archived') return 'This class is archived. You can read this chat, but nobody can write in it.';
   const day = s.why === 'deleted' && s.until ? new Date(s.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
-  return `This class was deleted. You can read this chat${day ? ` until ${day}` : ''}.`;
+  return `This class was deleted. You can read this chat${day ? ` until ${day}` : ''}, but nobody can write in it.`;
 }

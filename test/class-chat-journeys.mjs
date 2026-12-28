@@ -108,9 +108,9 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByText(/the class’s chats are under Past classes in People/).waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click(); await shut('archived');
     await p.goto(`${BASE}/people`); await fold(p).waitFor(); need(await fold(p).getAttribute('aria-expanded') === 'false' && !await row.count() && !await p.getByRole('button', { name: /^Messages, \d/ }).count(), 'A past class’s chat is still with the others, or counts as unread.');
     if (axe) await axe(p, 'People with Past classes', out);
-    await fold(p).click(); await row.click(); const main = p.locator('.pp-main'); await main.getByText('This class is archived. You can read this chat.').waitFor(); await main.getByText('Is there homework?').waitFor();
+    await fold(p).click(); await row.click(); const main = p.locator('.pp-main'); await main.getByText('This class is archived. You can read this chat, but nobody can write in it.').waitFor(); await main.getByText('Is there homework?').waitFor();
     need(!await main.locator('.ProseMirror, .bub-tools').count() && !await main.getByRole('button', { name: /call$/i }).count(), 'Somebody can still write, react or call in a past class’s chat.'); if (axe) await axe(p, 'A chat of a past class', out);
-    await l.goto(`${BASE}/people?c=${id}`); await l.locator('.pp-main').getByText('This class is archived. You can read this chat.').waitFor(); need(!await l.locator('.pp-main .ProseMirror').count(), 'The learner can still write.');
+    await l.goto(`${BASE}/people?c=${id}`); await l.locator('.pp-main').getByText('This class is archived. You can read this chat, but nobody can write in it.').waitFor(); need(!await l.locator('.pp-main .ProseMirror').count(), 'The learner can still write.');
     await l.locator('.pp-main .chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await l.getByRole('menuitem', { name: 'Delete chat', exact: true }).waitFor(); need(!await l.getByRole('menuitem', { name: /for good/ }).count(), 'A learner is offered Delete for good.'); await l.keyboard.press('Escape');
     // Restored: as it was, unread too.
     await p.bringToFront(); await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Restore class' }).click(); await shut('');
@@ -118,8 +118,8 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     // Deleted: until when; then one chat is deleted for good, by the teacher.
     await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: 'Delete class' }).click();
     const w = p.getByRole('dialog', { name: 'Delete class' }); await w.getByText(/Then we delete it for good, with its chats/).waitFor(); await w.getByLabel('Type the class name to confirm').fill('A1 Evening'); await w.getByRole('button', { name: 'Delete class' }).click(); await shut('deleted');
-    await p.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await main.getByText(/^This class was deleted\. You can read this chat until \d+ [A-Z][a-z]+\.$/).waitFor();
-    await main.locator('.chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Delete for good…' }).click(); await p.getByText('Delete your chat with Mia for good?').waitFor(); await p.getByText(/^You and Mia lose its messages/).waitFor(); await p.getByRole('button', { name: 'Delete for good', exact: true }).click();
+    await p.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await main.getByText(/^This class was deleted\. You can read this chat until \d+ [A-Z][a-z]+, but nobody can write in it\.$/).waitFor();
+    await main.locator('.chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Delete for good…' }).click(); await p.getByText('Delete the chat with Mia for good?').waitFor(); await p.getByText(/^You and Mia lose the chat’s messages/).waitFor(); await p.getByRole('button', { name: 'Delete for good', exact: true }).click();
     await p.waitForFunction((k) => !Object.keys(JSON.parse(localStorage.mockfs)).some((x) => x === k || x.startsWith(k + '/')), dm, { polling: 300 }); need((await fsOf(p))[key], 'Another chat went too.');
     // Restored again, and passed to somebody else: the teacher's chats with its learners are gone from People, and the learner keeps theirs to read.
     await p.evaluate(async ([C, k]) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await updateDoc(doc(db, C), { status: 'active', deletedAt: null }); void k; }, [C]); await shut('');
@@ -127,7 +127,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await p.evaluate(async (C) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await updateDoc(doc(db, C), { teacherId: 'other-teacher', teacherName: 'Ben' }); }, C); await shut('left', dm);
     need(!(await fsOf(p))[dm].members.includes('teacher1') && !(await fsOf(p))[key].members.includes('teacher1'), 'A teacher who stopped teaching the class is still in its chats.');
     await p.goto(`${BASE}/people`); await side(p).waitFor(); await p.waitForTimeout(600); need(!await side(p).getByRole('option', { name: /Mia|A1 Evening/ }).count() && !await fold(p).count(), 'The chats are still in People.');
-    await l.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await l.locator('.pp-main').getByText('Arda no longer teaches this class. You can read this chat.').waitFor();
+    await l.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await l.locator('.pp-main').getByText('Arda no longer teaches this class. You can read this chat, but nobody can write in it.').waitFor();
     return s;
   },
   'Online lesson: the class chat is a tab beside the task, learners open the same chat, and the teacher chooses who writes': async (b) => {

@@ -240,8 +240,8 @@ function People() {
     if (!me) return;
     const all = deletesForAll(c, me.key) && !isSelf(c), good = c.shut && forGood(c);
     const name = chatTitle(c, me.key);
-    const which = c.kind === 'dm' ? `your chat with ${name}` : `“${name}”`;
-    const ok = await ask(good ? `Delete ${which} for good? ${c.kind === 'dm' ? `You and ${name}` : `All ${c.members.length} people in the chat`} lose its messages, voice notes and files. You can’t undo this.` : c.shut ? `Delete ${which}? The chat goes from your list, and you can’t open it again. Other people in it keep the chat. You can’t undo this.` : all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: good ? 'Delete for good' : 'Delete chat', cancel: 'Keep it' });
+    const which = c.kind === 'dm' ? `the chat with ${name}` : `the chat “${name}”`;
+    const ok = await ask(good ? `Delete ${which} for good? ${c.kind === 'dm' ? `You and ${name}` : `All ${c.members.length} people`} lose the chat’s messages, voice notes and files.${c.shut?.why === 'archived' ? ' The class stays.' : ''} You can’t undo this.` : c.shut ? `Delete ${which}? The chat goes from your list, and you can’t open it again. Other people in it keep the chat. You can’t undo this.` : all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: good ? 'Delete for good' : 'Delete chat', cancel: isSelf(c) ? 'Keep the notes' : 'Keep the chat' });
     if (!ok) return;
     try {
       await (good ? deleteForGood(c) : deleteChat(c, me.key));
