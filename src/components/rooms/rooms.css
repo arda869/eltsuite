@@ -125,6 +125,9 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 
 /* The plan */
 .rm-plan { margin-top: -4px; }
+.rm-body.more { box-shadow: 0 1px 0 var(--rm-line); } /* more groups below */
+.rm-time svg { flex: none; }
+.rm-time > button { padding: 0 10px; }
 .rm-group { border-top: 1px solid var(--rm-line); padding: 7px 0 6px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; }
 .rm-group.over { background: var(--rm-tint); border-radius: 10px; }
 .rm-group > .n { font: 600 15px var(--serif); color: var(--accent-text); padding-top: 5px; }

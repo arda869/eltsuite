@@ -9085,10 +9085,10 @@ const J = {
     await s.p.waitForTimeout(400);
     await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start teaching', exact: true }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}`); await s.p.locator('.live-panel').waitFor();
     if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
-    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
-    // this lesson opens its video, as it should.
+    // Face to face: teaching, no video. The online lesson is over first.
     const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
     await s.p.goto(`${BASE}/timetable`);
     await s.p.locator('.ttb-room').first().waitFor();
@@ -9097,8 +9097,9 @@ const J = {
     await card.getByText('Face to face, so there’s no video').waitFor();
     if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
-    await s.p.waitForTimeout(500);
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}**`);
+    await s.p.waitForTimeout(1500);
+    if (await s.p.getByRole('dialog', { name: 'Start teaching' }).count()) throw Error('A face-to-face lesson should not ask about video.');
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
     await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
     // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
@@ -9148,6 +9149,7 @@ const J = {
     await put('publicSettings/rooms', { lessonScreen: false });
     const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
     await T.goto(teach);
+    await T.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click();
     await T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/state`]?.teaching === true, demo.classId);
     await openRoom(T);
     await T.locator('.ks .ks-leave').waitFor();
