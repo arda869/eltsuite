@@ -12,7 +12,8 @@ html:root[data-phone][data-phone-main] .shell.shell > .page-frame { padding-bott
 html[data-phone] { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); }
 html[data-phone][data-phone-main]:not([data-keyboard]) { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 88px); }
 html:root:is([data-phone-bar], [data-phone-main])[data-phone] :is(.undo-toast-wrap, .wn-toast-wrap, .conn-banner, .update-banner, .toasts, .fj, .ma-toast, .hq-toast, .spelling-toast, .paste-notes-wrap, .gs-guide, .ttb-toast) { bottom: var(--pho-foot); }
-
+/* A lesson being made has a bar of its own under the task. */
+html[data-phone-foot]:not([data-messages]) :is(.wn-toast-wrap, .undo-toast-wrap) { bottom: calc(env(safe-area-inset-bottom) + 88px); }
 
 /* The bar along the bottom */
 .pho-bar { position: fixed; inset: auto 0 0; z-index: 60; box-sizing: border-box; height: var(--phone-bar); padding: 6px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; border-top: 1px solid var(--hair); background: var(--paper); }

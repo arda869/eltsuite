@@ -2245,6 +2245,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Teaching has one top bar (board 09): the class's tools sit in it, between the video room and the
   // mode menu, only on the teaching screen (not while editing during a live lesson).
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
+  // On a phone, messages come up above the bar under a task (phone.css).
+  useEffect(() => {
+    if (!phone || teachScreen) return;
+    document.documentElement.setAttribute('data-phone-foot', '');
+    return () => document.documentElement.removeAttribute('data-phone-foot');
+  }, [phone, teachScreen]);
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
   // Full screen is read from the back of the room: the whole task card is larger, whatever the teacher's own text size.
@@ -3155,7 +3161,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
-      {materialImport&&<MaterialImport phone={phone} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
+      {materialImport&&<MaterialImport phone={phone} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('The task is in your lesson.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
       {importing && <ImportTasksDialog classId={classId} itemId={itemId} title={item?.title ?? 'this lesson'} onClose={() => {setImporting(false);insertBefore.current=null;}} onStart={copyingIn} />}
       {copyMsg && (

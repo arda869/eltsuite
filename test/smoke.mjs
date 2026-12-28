@@ -2531,7 +2531,7 @@ const J = {
     await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
     if(await dialog.getByText(/hidden/i).count())throw Error('A lesson file has no learners, so nothing in it is hidden: '+await dialog.getByText(/hidden/i).first().innerText());
     await dialog.getByText('The task is added to your lesson.').waitFor();
-    await dialog.getByRole('button',{name:'Add reviewed task'}).click();
+    await dialog.getByRole('button',{name:'Add to the lesson'}).click();
     await s.p.locator('.task-row.on').filter({hasText:'Read the invitation'}).waitFor({timeout:30000});
     // It took the empty task's place, with its answers and notes in the file.
     await s.p.waitForFunction(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),own=Object.keys(fs).filter(k=>/^sharedDocs\/import-file\/tasks\/[^/]+$/.test(k));return own.length===1&&JSON.stringify(fs[own[0]].content).includes('Saturday')&&Object.keys(fs).some(k=>k.startsWith('sharedDocs/import-file/taskNotes/import-task'));},null,{timeout:15000});

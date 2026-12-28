@@ -51,10 +51,11 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       await button(d, 'Send again').click(); await d.getByText('Sent again.').waitFor();
       await axe(p, 'Import a task: look at your phone');
 
+      // The phone may use the camera already, so the camera opens without another press.
+      await ctx.grantPermissions(['camera']);
       const q = await ctx.newPage(); await q.setViewportSize({ width: 390, height: 844 });
       await q.goto(`${BASE}/camera#${await codeOf(p)}`);
-      const ask = button(q, 'Open the camera'), take = q.getByRole('button', { name: 'Take the picture' });
-      await ask.or(take).first().waitFor(); if (await ask.count()) await ask.click();
+      const take = q.getByRole('button', { name: 'Take the picture' });
       await q.getByText('Fit the whole page in the picture').waitFor();
       await d.getByText('Your phone’s camera is open. Pictures appear here.').waitFor();
       assert.equal(await size(), was);
@@ -84,18 +85,33 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       await d.getByRole('button', { name: 'Remove screenshot or picture 2' }).click();
       await d.getByRole('button', { name: 'Next: mark the part' }).click();
       await d.getByText('Select the part you need').first().waitFor();
+      const permit = d.getByRole('checkbox', { name: 'I have permission to use and adapt these materials.' });
+      assert.equal(await permit.isChecked(), false, 'only the teacher ticks the permission');
+      await permit.check(); await d.getByRole('button', { name: 'Make the task' }).click();
+      // The task comes first: one line, what is about this task, then the task.
+      await d.getByText('Compare the task with your page. Learners can’t see the task until you show it.').waitFor({ timeout: 60000 });
+      const fold = d.locator('details').filter({ hasText: 'What to check' }).last();
+      assert.equal(await fold.evaluate((e) => e.open), false);
+      assert.equal(await d.getByText('Check every question, answer, table and instruction.').isVisible(), false);
+      const top = await d.locator('.mi-main:not([hidden])').evaluate((e) => e.querySelector('.mi-native-preview').getBoundingClientRect().top - e.getBoundingClientRect().top);
+      assert.ok(top < 420, `the task is near the top (${Math.round(top)})`);
+      const add = d.getByRole('button', { name: 'Add to the lesson' }), checked = d.getByRole('checkbox', { name: /I’ve checked the content/ });
+      assert.equal(await checked.isChecked(), false); assert.equal(await add.isDisabled(), true);
+      await axe(p, 'Import a task: check the task');
       await q.reload(); await q.getByText('This code has expired').waitFor();
       return s;
     },
     'Import a task: a code that has expired, and a phone without notifications': async (b) => {
       const s = await begin(b), { p, ctx } = s;
-      await p.evaluate(() => localStorage.setItem('mock.phoneMinutes', '0.15'));
+      await p.evaluate(() => localStorage.setItem('mock.phoneMinutes', '0.3'));
       const d = await openImport(s);
       await button(d, 'Take a picture with your phone').click();
       await d.getByText('Scan the code with your phone').waitFor(); await d.locator('.mi-phone-qr svg').waitFor();
       assert.equal(await button(d, 'Send again').count(), 0);
       const code = await codeOf(p), q = await ctx.newPage(); await q.setViewportSize({ width: 390, height: 844 });
       await q.goto(`${BASE}/camera#${code}`);
+      // The phone has to ask about the camera, which needs a press.
+      await button(q, 'Open the camera').waitFor(); assert.equal(await q.evaluate(() => window.__cameras ?? 0), 0);
       // Both say so by themselves when the time is up.
       await q.getByText('This code has expired').waitFor({ timeout: 20000 });
       await q.getByText('A code works for 10 minutes').waitFor();
@@ -138,13 +154,19 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       assert.equal(await make.isDisabled(), true, 'permission comes first');
       await d.getByRole('radio', { name: 'Mark one part' }).click(); await d.getByText('Select the part you need').waitFor();
       await d.getByRole('radio', { name: 'The whole page' }).click();
-      await d.getByRole('checkbox', { name: /I have permission/ }).check(); await make.click();
+      const permit = d.getByRole('checkbox', { name: /I have permission/ });
+      assert.equal(await permit.isChecked(), false, 'only the teacher ticks the permission');
+      await permit.check(); await make.click();
       await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check({ timeout: 60000 });
       assert.equal(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true, 'nothing runs off the side');
-      await d.getByRole('button', { name: /Add reviewed/ }).click();
+      await d.getByRole('button', { name: /Add to the lesson/ }).click();
       // The checks changed something: the teacher looks once more, as on a computer.
       const again = d.getByRole('button', { name: 'Confirm and add' }); await again.waitFor({ timeout: 30000 });
       await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check(); await again.click();
+      const said = p.getByText('The task is in your lesson.'); await said.waitFor({ timeout: 30000 });
+      await p.waitForTimeout(400);
+      const clear = await said.evaluate((e) => { const t = e.closest('.wn-toast').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(); return [t.bottom, f.top, t.left, innerWidth - t.right].map(Math.round); });
+      assert.ok(clear[0] <= clear[1] && clear[2] >= 0 && clear[3] >= 0, `the message is above the bar: ${clear}`);
       await d.waitFor({ state: 'detached', timeout: 30000 });
       return s;
     },
