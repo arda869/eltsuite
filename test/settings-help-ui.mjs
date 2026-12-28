@@ -95,7 +95,7 @@ export async function schoolFaults(s, BASE) {
   // Lena's class has the one learner, and the demo class six.
   await row('Learners').getByText(/^7 learners/).waitFor();
   need(!/^0 /.test(await row('Classes').locator('.lim-n').innerText()), 'Plan and limits says 0 classes when the school has one.');
-  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, People, Schwa.').waitFor();
+  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, Collab, PDF, Media Editor, Resource Hub, Minigames, People, Schwa.').waitFor();
   await p.goto(`${BASE}/org-admin?tab=rules`);
   await p.getByRole('switch', { name: 'Chats in People' }).waitFor();
   await p.getByRole('switch', { name: 'Colleagues in People' }).click();

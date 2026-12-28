@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { notSession } from './classes';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { useAuth } from './auth';
 import { OWNER_EMAIL } from './phonAudio';
 import { ORG_PLANS, PLANS, TEACHER_PLANS, planOf, spaceAfter, spaceOf, type Plan } from './plans';
@@ -703,8 +703,15 @@ export function useOrgLog(org?: Org | null) {
   }, [org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;
 }
-// The owner's own note on an account, which only the owner sees.
-export const saveAccountNote = (t: Teacher, note: string) => saveAccount(t, { note: note.trim().slice(0, 2000) });
+// The super admins' note on a teacher (teacherNotes/{uid}), which only they can read. Older notes are still on the
+// account, which the teacher can read: they show until there is a new one, and nothing moves or clears them here.
+export const saveAccountNote = (t: Teacher, note: string) => setDoc(doc(db, 'teacherNotes', t.uid), { note: note.trim().slice(0, 2000), by: auth.currentUser?.uid ?? '', at: serverTimestamp() });
+/** The note on a teacher: undefined while it loads, null when it can't be read. */
+export function useAccountNote(uid: string, older?: string) {
+  const [saved, setSaved] = useState<{ uid: string; note: string | null | undefined } | null>(null);
+  useEffect(() => onSnapshot(doc(db, 'teacherNotes', uid), (s) => setSaved({ uid, note: s.exists() ? String(s.data().note ?? '') : undefined }), () => setSaved({ uid, note: null })), [uid]);
+  return saved?.uid !== uid ? undefined : saved.note === undefined ? older ?? '' : saved.note;
+}
 
 // ------------------------------------------------------------------ an organisation's limits
 export const LIMITS: { k: LimitKey; label: string; unit: string; about: string }[] = [

@@ -223,11 +223,14 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
   const ref = useRef<HTMLDivElement>(null);
   const hid = useId();
   useBackCloses(true, onClose);
+  // Once, as it opens: a change saved inside must not move the focus to Close, where the same Enter would press it.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('.hq-drawer-x')?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.sel-list, .wn-back:not(.wn-hidden)')) onClose();
+      if (e.key === 'Escape' && !document.querySelector('.sel-list, .wn-back:not(.wn-hidden)')) close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
       if (!f.length) return;
@@ -236,7 +239,7 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
     };
     document.addEventListener('keydown', key);
     return () => (document.removeEventListener('keydown', key), before?.focus?.());
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="hq-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className="hq-drawer" role="dialog" aria-modal="true" aria-labelledby={hid}>

@@ -139,7 +139,7 @@ try {
   ok('plan and usage: a teacher gets only their own week, and a learner none');
 
   // A plan, space, allowances and notes: only a super admin writes them; codes with a plan are theirs too.
-  await db.doc('accounts/tea').set({ plan: 'free', usedBytes: 5 });
+  await db.doc('accounts/tea').set({ plan: 'free', usedBytes: 5, org: 'orgn' }); await db.doc('orgs/orgn').set({ name: 'N', adminEmails: ['orgadmin@example.com'], teachers: { tea: {} } });
   const teaFs = env.authenticatedContext('tea', { email: 'tea@example.com', email_verified: true }).firestore();
   for (const x of [{ plan: 'video' }, { plan: 'ai' }, { limitGb: 99 }, { apps: { schwa: true } }, { teacherTrainer: true }, { usedBytes: 0 }]) { await assertFails(setDoc(doc(teaFs, 'accounts', 'tea'), x, { merge: true })); await assertFails(setDoc(doc(teaFs, 'accounts', 'tom'), x, { merge: true })); }
   for (const f of [['aiPilot', 'tea'], ['aiAllowances', 'tea'], ['aiFeatureUsage', 'tea', 'days', '2027-03-10'], ['superAdmins', 'tea@example.com']]) await assertFails(setDoc(doc(teaFs, ...f), { on: true, enabled: true }));
@@ -148,7 +148,12 @@ try {
   const planCode = (by, x) => ({ by, uses: 0, usedBy: {}, maxUses: 1, on: true, at: 1, ...x });
   for (const plan of ['teacher', 'ai', 'video']) { await assertSucceeds(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODE' + plan), planCode('boss', { plan }))); await assertFails(setDoc(doc(teaFs, 'inviteCodes', 'TEACODE1' + plan), planCode('tea', { plan }))); }
   await assertFails(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODEschool'), planCode('boss', { plan: 'school' })));
-  ok('plans: only a super admin sets a plan, space, apps or a code with a plan');
+  // A super admin's note: only super admins read or write it.
+  const { serverTimestamp: when, deleteDoc } = await import('firebase/firestore'), said = (by, x) => ({ note: 'Met in Leeds', by, at: when(), ...x });
+  await assertSucceeds(setDoc(doc(bossFs, 'teacherNotes', 'tea'), said('boss'))); await assertSucceeds(getDoc(doc(bossFs, 'teacherNotes', 'tea')));
+  for (const x of [said('tea'), said('boss', { note: 'x'.repeat(2001) }), said('boss', { more: 1 })]) await assertFails(setDoc(doc(bossFs, 'teacherNotes', 'tea'), x));
+  for (const f of [teaFs, who('mia').fs, env.authenticatedContext('orgadmin', { email: 'orgadmin@example.com', email_verified: true }).firestore(), env.unauthenticatedContext().firestore()]) { await assertFails(getDoc(doc(f, 'teacherNotes', 'tea'))); await assertFails(setDoc(doc(f, 'teacherNotes', 'tea'), said('tea'))); await assertFails(deleteDoc(doc(f, 'teacherNotes', 'tea'))); }
+  ok('plans and notes: only a super admin sets a plan, space, apps or a code with a plan');
 
   await tidyGroupCounts(db, day + 500 * 24 * hour); assert.equal((await db.doc('videoRoomUse/2027-03').get()).exists, false);
   ok('use of video: only a super admin gets it, with numbers and no learners, and no browser reads the counts');

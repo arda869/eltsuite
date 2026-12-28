@@ -22,6 +22,7 @@ import {chatJourneys} from './chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { planAndUsage, teacherPanel } from './plans-ui.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
@@ -10617,6 +10618,8 @@ const J = {
     await p.screenshot({ path: 'outputs/ai-routing-lab/phone.png', fullPage: true });
     return s;
   },
+  'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
+  'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
   'Super Admin Use of video: each teacher’s hours, learner hours and costs, the last week against 30, no learners’ names, and the CSV': async (b) => {
     const s = await session(b), p = s.p;
     // In the first hours of a month its calls are at midday on the 1st, so this month always has some.

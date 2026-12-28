@@ -16,7 +16,7 @@ import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
 import { openAsUser } from '../../lib/proxy';
-import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
+import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, useAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
@@ -155,7 +155,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
                         {t.createdAt && daysSince(t.createdAt) < 7 && <span className="hq-chip">New</span>}
                       </span>
                     </td>
-                    <td data-label="Organisation">
+                    <td data-label={o ? 'Organisation' : 'Plan'}>
                       {o ? (
                         <span className="hq-orgcell">
                           {o.name}
@@ -295,10 +295,25 @@ function TrainerAccess({ t, account, org, go }: { t: Teacher; account: import('.
   return (
     <>
       <Setting title="Can make teacher training classes" about={account.org ? `${org?.name || 'Their organisation'} decides this.` : account.teacherTrainer ? 'If you turn this setting off, the teacher keeps their training classes.' : undefined}>
-        {account.org ? org && <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open</button> : <Switch on={!!account.teacherTrainer} disabled={busy} onChange={() => void change()} label={`${t.name || t.email} can make teacher training classes`} />}
+        {account.org ? org && <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open their role</button> : <Switch on={!!account.teacherTrainer} disabled={busy} onChange={() => void change()} label={`${t.name || t.email} can make teacher training classes`} />}
       </Setting>
       {error && <p role="alert" className="hint">{error}</p>}
     </>
+  );
+}
+
+// The super admins' note on a teacher. It can be written once the saved one has loaded, so nothing is written over.
+function TeacherNote({ t, older }: { t: Teacher; older?: string }) {
+  const saved = useAccountNote(t.uid, older), [note, setNote] = useState(saved ?? ''), [failed, setFailed] = useState(false);
+  useEffect(() => { if (saved != null) setNote(saved); }, [saved]);
+  const save = () => { if (saved != null && note.trim() !== saved) saveAccountNote(t, note).then(() => setFailed(false), () => setFailed(true)); };
+  return (
+    <DrawerPart title="Note">
+      {saved === null ? <p role="alert" className="hint">We couldn’t load the note. Close this panel and open it again.</p> : (
+        <textarea className="hq-in hq-note" rows={3} maxLength={2000} disabled={saved === undefined} value={note} placeholder="For example: met at the IATEFL stand" aria-label={`Note on ${t.name || t.email}`} onChange={(e) => setNote(e.target.value)} onBlur={save} />
+      )}
+      {failed ? <p role="alert" className="hint">We couldn’t save the note. Check your connection, then change the note to try again. Your words are still here.</p> : <p className="hint">Only super admins see this note.</p>}
+    </DrawerPart>
   );
 }
 
@@ -379,8 +394,6 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
     if ((used ?? 0) > gb * GB && !(await ask(`Give ${name} ${fmtGb(gb)} of space? They use ${fmtBytes(used ?? 0)}, so they can’t save anything new until they delete some files. Nothing is deleted.`, { ok: `Give ${fmtGb(gb)}` }))) return;
     await saveSpace(t, null);
   };
-  const [note, setNote] = useState(a.note ?? '');
-  useEffect(() => setNote(a.note ?? ''), [a.note]);
   const name = t.name || t.email;
   const moveTo = async (id: string) => {
     const next = d.orgs.find((o) => o.id === id) ?? null;
@@ -452,7 +465,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
               org ? (
                 <span className="pu-give">
                   <span>{org.name} decides this amount.</span>
-                  <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open</button>
+                  <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open their space</button>
                 </span>
               ) : (
                 <span className="pu-give">
@@ -474,7 +487,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       </DrawerPart>
       {org && <Fold title={`Decided by ${org.name}`} line="Rules for its teachers">{() => <OrgDecides org={org} go={go} />}</Fold>}
       <details className="hq-dfold"><summary><span>Apps</span><span>{(() => { const off = APP_LIST.filter((k) => !appSwitch(k.k, { features: a.features, org, everyone }).on); return !off.length ? 'All on' : off.length < 3 ? `${new Intl.ListFormat('en-GB').format(off.map((k) => k.name))} off` : `${off.length} off`; })()}</span><Chevron /></summary><div>
-        <p className="hint">This setting overrides the organisation’s setting and the one for everyone.</p>
+        <p className="hint">{org ? 'A switch here overrides the organisation’s setting and the one for everyone.' : 'A switch here overrides the setting for everyone.'}</p>
         {APP_LIST.map((k) => {
           const { on, from } = appSwitch(k.k, { features: a.features, org, everyone });
           const why = from === 'teacher' ? 'Set for this teacher' : from === 'org' ? `${on ? 'On' : 'Off'} in ${org?.name}` : on ? '' : 'Off for everyone';
@@ -505,9 +518,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
             ))}
           </ul>
       )}</Fold>}
-      <DrawerPart title="Your note">
-        <textarea className="hq-in hq-note" rows={3} value={note} placeholder="Only you see this. For example: met at the IATEFL stand" aria-label={`Your note on ${name}`} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (a.note ?? '') && void saveAccountNote(t, note)} />
-      </DrawerPart>
+      <TeacherNote key={'note' + t.uid} t={t} older={a.note} />
     </Drawer>
   );
 }
@@ -573,7 +584,7 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
                 const wait = invites.filter((i) => i.org === o.id && i.status === 'pending');
                 return (
                   <tr key={o.id} onClick={() => go({ org: o.id, tab: 'overview' })}>
-                    <td data-label="Organisation">
+                    <td data-label={o ? 'Organisation' : 'Plan'}>
                       <button type="button" className="hq-row-open hq-orgname" onClick={(e) => (e.stopPropagation(), go({ org: o.id, tab: 'overview' }))}>
                         {o.brand?.logo ? <img src={o.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{o.name.slice(0, 1)}</span>}
                         <span>

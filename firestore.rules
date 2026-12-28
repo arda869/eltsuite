@@ -1798,6 +1798,13 @@ service cloud.firestore {
           && request.resource.data.get('byName', '') is string && request.resource.data.get('byName', '').size() <= 80;
       }
     }
+    // A super admin's note on a teacher. Nobody else reads it, the teacher included.
+    match /teacherNotes/{uid} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['note', 'by', 'at'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 2000
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
+    }
     // Super admins, by email: each one can see the list and add or remove others. The owner is
     // always a super admin and is never in this list.
     match /superAdmins/{email} {
