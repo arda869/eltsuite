@@ -95,6 +95,24 @@ html:root .account-sheet .theme-choice > .seg { flex: 1; }
 /* What opens from a sheet is above it. */
 html:root body:has(> .pho-over) :is(.sel-list, .ctx-scrim, .ctx-menu) { z-index: 1470; }
 
+/* The buttons at the foot of a file, and its settings in a sheet with the file in sight above it (SidePane.tsx). */
+.phone-foot { flex: none; display: flex; gap: 12px; box-sizing: border-box; padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
+html:root .phone-foot > .btn { flex: 1 1 0; height: 48px; min-height: 48px; justify-content: center; gap: 8px; padding: 0 12px; border-radius: 12px; font: 600 16px/1.2 var(--sans); }
+html:root .phone-foot > .btn > svg { width: 20px; height: 20px; }
+html[data-keyboard] .phone-foot { display: none; }
+.pho-sheet.side-sheet { height: var(--sheet-h, 68dvh); }
+.side-sheet > .side-tabs { position: sticky; top: 52px; z-index: 1; gap: 20px; margin: 0 -16px; padding: 0 16px; background: var(--paper); } html:root .side-sheet > .side-tabs button { min-width: 44px; min-height: 44px; font: 600 16px/1.2 var(--sans); }
+.side-sheet > .lesson-settings__panel { padding: 16px 0 0; overflow: visible; } html:root .side-sheet > .lesson-settings__panel .btn { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 500px) { .phone-foot { padding-block: 8px calc(8px + env(safe-area-inset-bottom)); } .pho-sheet.side-sheet { height: auto; } }
+/* The text's tools, on top of the keyboard while there is one: over the page or over its settings. */
+html:root[data-phone] .lesson-tools-row:is(.mini-tools-row, .fl-tools) { display: none; }
+html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-tools) { position: fixed; inset: auto 0 var(--kb, 0px); z-index: 1445; display: flex; height: 52px; margin: 0; padding: 4px 8px; overflow-x: auto; scrollbar-width: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: var(--paper); box-shadow: none; }
+html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-tools) .tool { flex: none; min-width: 44px; height: 44px; }
+html[data-keyboard]:has(.mini-tools-row, .fl-tools) .pho-sheet.side-sheet { bottom: calc(var(--kb, 0px) + 52px); height: auto; max-height: calc(var(--vv-h, 100%) - 76px); }
+/* Looking for a word: only the field, where the tools are on a computer. */
+html:root[data-phone]:is(:not([data-keyboard]), :has(.fl-tools .fl-find input:focus)) .lesson-tools-row.fl-tools:has(.fl-find) { position: relative; inset: auto; z-index: auto; display: flex; height: auto; margin: 8px 16px 0; padding: 0; border: 0; background: none; } html:root[data-phone]:is(:not([data-keyboard]), :has(.fl-tools .fl-find input:focus)) .fl-tools:has(.fl-find) > :not(.fl-find) { display: none; }
+html:root[data-phone] .fl-tools > .fl-find { flex: 1; height: 44px; } html:root[data-phone] .fl-tools > .fl-find input { font-size: 16px; }
+
 /* Every other app */
 .pho-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 4px; padding: 8px 0 20px; }
 .pho-apps > a { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; border-radius: 12px; color: var(--ink); font: 500 13px/1.25 var(--sans); text-align: center; text-decoration: none; }

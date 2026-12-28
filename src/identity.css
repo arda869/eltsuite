@@ -83,15 +83,11 @@ html:root .dp-bar .dp-acts > .dp-slot:empty { display: none; }
   html:root .dp:is(.k-tool, .k-flash) > .dp-bar .fcm-toggle .tbar-label { display: none; }
   html:root .dp.k-flash > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
 }
-/* Add to a lesson, the main button of every app that makes something. On a phone a set and a PDF have it in their menu,
-   and a minigame shows it as a plus. */
+/* Add to a lesson, the main button of every app that makes something. On a phone it is in the file's menu. */
 html:root .dp-bar .dp-add > svg { display: none; }
 html:root[data-phone] .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
 @media (max-width: 640px) {
   html:root .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
-  html:root .dp.k-minigame > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
-  html:root .dp.k-minigame > .dp-bar .dp-add > svg { display: block; }
-  html:root .dp.k-minigame > .dp-bar .dp-add > span { display: none; }
 }
 
 /* A lesson file: Saved, Actions, ••• in that order */

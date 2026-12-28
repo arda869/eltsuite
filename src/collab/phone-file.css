@@ -1,34 +1,36 @@
-/* A Collab document or a PDF on a phone: one line at the top (the way back, the name, Share, comments and •••), the page
+/* A file on a phone (a Collab document, a PDF, a flashcard set, a minigame): one line at the top (the way back, the name, Share, comments and •••), the page
    over the whole screen, and what it needs at the foot. While it is written in, the line says only Done and •••. */
-html:root[data-phone]:has(.dp:is(.k-doc, .k-pdf) .suite-mark.has-menus) { --suite-header-height: 60px; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar:has(> .suite-mark.has-menus) { display: flex; flex-wrap: nowrap; gap: 0; height: 60px; min-height: 60px; box-sizing: border-box; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); align-items: center; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .dp-acts, html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .dp-acts > .dp-slot { display: contents; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-mark.has-menus { order: 1; flex: 1 1 0; min-width: 0; height: 60px; gap: 4px; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-names { flex: 1 1 auto; min-width: 0; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .suite-mark b.suite-title[class] { flex: 1 1 auto; min-width: 0; max-width: none; overflow: hidden; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar b.suite-title :is(.dp-title, input) { max-width: 100%; text-overflow: ellipsis; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar :is(.suite-note, .org-logo, .cd-people, .pml, .account-anchor, .apps-grid-anchor, .cd-saved) { display: none; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .sw-spot { order: 2; }
-html:root[data-phone][data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .dp-share.dp-share:not(:disabled) { order: 3; height: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--app-deep, var(--accent-text)); font: 600 16px/1 var(--sans); }
-html:root[data-theme='dark'][data-phone][data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar :is(.dp-share.dp-share:not(:disabled), .cd-done) { color: color-mix(in srgb, var(--app-c, var(--accent)) 62%, #fff); }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .dp-share svg { display: none; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .dp-take { order: 3; height: 44px; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-cmt { order: 4; position: relative; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-cmt svg { width: 22px; height: 22px; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar .cd-locked { order: 4; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) > .dp-bar > .suite-menu-row { position: static; order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menubar.is-one { height: 44px; min-height: 44px; overflow: visible; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menu-one { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menu-one > span { display: none; }
-html:root[data-phone] .dp:is(.k-doc, .k-pdf) .document-menu-one svg { width: 24px; height: 24px; }
+html:root[data-phone]:has(.dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) .suite-mark.has-menus) { --suite-header-height: 60px; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar:has(> .suite-mark.has-menus) { display: flex; flex-wrap: nowrap; gap: 0; height: 60px; min-height: 60px; box-sizing: border-box; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); align-items: center; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar > .dp-acts, html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar > .dp-acts > .dp-slot { display: contents; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar > .suite-mark.has-menus { order: 1; flex: 1 1 0; min-width: 0; height: 60px; gap: 4px; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .suite-names { flex: 1 1 auto; min-width: 0; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .suite-mark b.suite-title[class] { flex: 1 1 auto; min-width: 0; max-width: none; overflow: hidden; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar b.suite-title :is(.dp-title, input) { max-width: 100%; text-overflow: ellipsis; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar :is(.suite-note, .org-logo, .cd-people, .pml, .account-anchor, .apps-grid-anchor, .cd-saved) { display: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .sw-spot { order: 2; }
+html:root[data-phone][data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .dp-share.dp-share:not(:disabled) { order: 3; height: 44px; min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--app-deep, var(--accent-text)); font: 600 16px/1 var(--sans); }
+html:root[data-theme='dark'][data-phone][data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar :is(.dp-share.dp-share:not(:disabled), .cd-done) { color: color-mix(in srgb, var(--app-c, var(--accent)) 62%, #fff); }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .dp-share svg { display: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .dp-take { order: 3; height: 44px; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar :is(.cd-cmt, .fcm-toggle) { order: 4; position: relative; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar :is(.cd-cmt, .fcm-toggle) .tbar-label { display: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar :is(.cd-cmt, .fcm-toggle) svg { width: 22px; height: 22px; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar .cd-locked { order: 4; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar > .suite-menu-row { position: static; order: 5; flex: 0 0 auto; height: 44px; margin: 0; padding: 0; border: 0; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) .document-menubar.is-one { height: 44px; min-height: 44px; overflow: visible; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) .document-menu-one { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) .document-menu-one > span { display: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) .document-menu-one svg { width: 24px; height: 24px; }
+html:root[data-phone] .dp:is(.k-flash, .k-minigame) > .dp-bar .dp-add { display: none; }
 /* Narrow phones: the name comes first, and the comments are in •••. */
-@media (max-width: 389px) { html:root[data-phone] .dp.k-doc > .dp-bar .cd-cmt { display: none; } }
+@media (max-width: 389px) { html:root[data-phone] .dp.k-doc > .dp-bar :is(.cd-cmt, .fcm-toggle) { display: none; } }
 
 /* Writing: Done, and •••. */
 html:root[data-phone] .dp-bar .cd-done { order: 1; height: 44px; margin-right: auto; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--app-deep, var(--accent-text)); font: 600 17px/1 var(--sans); }
 html:root[data-phone] .dp:has(.cd-done) > .dp-bar { padding-left: max(4px, env(safe-area-inset-left)); }
 html:root[data-phone] .dp:has(.cd-done) > .dp-bar :is(.suite-mark, .sw-spot, .dp-share, .dp-take, .cd-cmt) { display: none; }
-html:root[data-phone][data-keyboard] .dp:is(.k-doc, .k-pdf) > .dp-bar { top: var(--vv-top, 0px); }
+html:root[data-phone][data-keyboard] .dp:is(.k-doc, .k-pdf, .k-flash, .k-minigame) > .dp-bar { top: var(--vv-top, 0px); }
 
 /* The page: the whole width, small margins, and room at the end for what stands at the foot. */
 html:root[data-phone] .dp.k-doc .dp-main { padding: 0 0 calc(24px + env(safe-area-inset-bottom)); }

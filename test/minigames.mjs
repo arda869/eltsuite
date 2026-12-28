@@ -89,9 +89,10 @@ export async function minigameFile(s, base, axe, found) {
     const r = await p.evaluate(() => { const b = document.querySelector('.mini-stage').getBoundingClientRect(), bar = document.querySelector('.dp-bar').getBoundingClientRect(); return { w: b.width, h: b.height, off: b.left < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.top < bar.bottom - 1, bar: bar.height, spill: [...document.querySelectorAll('.dp-bar *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length }; });
     if (r.off || r.spill || r.bar > 66 || r.w * r.h < (width > 1100 ? 0.35 : 0.7) * width * (height - r.bar)) throw Error(`The game at ${width} by ${height}: ${JSON.stringify(r)}`);
     if (width <= 1100) {
-      await p.getByRole('button', { name: 'Show the game settings', exact: true }).click(); const w = p.getByLabel('Word 1', { exact: true }); await w.waitFor(); await p.waitForTimeout(350);
-      const pane = await p.locator('.task-side.folds').boundingBox(); if (pane.x < 0 || pane.x + pane.width > width + 1 || pane.y + pane.height > height + 1) throw Error(`The settings at ${width} by ${height} run off the screen: ${JSON.stringify(pane)}`);
-      await axe(p, `A minigame’s words, ${width} by ${height}`, found); await p.getByRole('button', { name: 'Close game settings', exact: true }).click();
+      // On a phone they are a sheet from the button at the foot; wider, a pane from the handle at the edge.
+      const phone = width <= 640; await p.getByRole('button', { name: phone ? 'Game settings' : 'Show the game settings', exact: true }).click(); const w = p.getByLabel('Word 1', { exact: true }); await w.waitFor(); await p.waitForTimeout(350);
+      const pane = await p.locator(phone ? '.side-sheet' : '.task-side.folds').boundingBox(); if (pane.x < 0 || pane.x + pane.width > width + 1 || pane.y + pane.height > height + 1) throw Error(`The settings at ${width} by ${height} run off the screen: ${JSON.stringify(pane)}`);
+      await axe(p, `A minigame’s words, ${width} by ${height}`, found); await p.getByRole('button', { name: phone ? 'Close' : 'Close game settings', exact: true }).click();
     }
   }
   s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/unavailable/.test(e)));
