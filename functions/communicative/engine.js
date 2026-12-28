@@ -3004,7 +3004,7 @@ function gameConfigForLearner(c2, s, learnerId, out) {
     const b = s.board;
     if (b?.done) return;
     const now = c2.items[b?.at ?? 0]?.id;
-    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId || c2.settings.playTeams ? [] : out.items.filter((item) => item.id === now);
   }
   if (c2.kind === "pairedCrossword") {
     const cw = s.crossword, role = cw?.roles[learnerId];
@@ -4719,7 +4719,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
     }
     case "turnOrder": {
       teacherOnly();
-      if (!["board", "memory", "taboo"].includes(c2.kind)) throw new Error("This activity has no turn order.");
+      if (!["board", "memory", "taboo"].includes(c2.kind) && !c2.settings.playTeams) throw new Error("This activity has no turn order.");
       if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map((p) => p.id))) throw new Error("The learners in this game have changed. Try again.");
       const now_ = currentPerson(s)?.id;
       s.people = a.ids.map((id) => s.people.find((p) => p.id === id));
@@ -4797,9 +4797,9 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     case "snap": {
       running();
-      if (c2.kind !== "snap" || actor.teacher || !member) throw new Error("Only players can call Snap.");
-      const who = state.people.find((p) => p.id === actor.id);
-      callSnap(c2, s, actor.id, who.teamId ?? actor.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
+      const who = actor.teacher ? state.people.find((p) => p.letter && p.id === a.who) : state.people.find((p) => p.id === actor.id);
+      if (c2.kind !== "snap" || !who) throw new Error("Only players can call Snap.");
+      callSnap(c2, s, who.id, who.teamId ?? who.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
       break;
     }
     case "counterPropose": {
@@ -4973,6 +4973,49 @@ function opinionsShown(c2, s, learnerId) {
   return s.phase === "revealed" || c2.settings.pinsVisible === "always" || c2.settings.pinsVisible === "after" && !!s.opinions[learnerId];
 }
 
+// src/communicative/playTeams.ts
+var TEAM_KINDS = ["board", "counters", "memory", "snap", "taboo", "dominoes", "backToBoard"];
+var TEAM_LETTERS = ["A", "B", "C", "D", "E", "F"];
+var TEAM_COUNT = { min: 2, max: TEAM_LETTERS.length, name: 30 };
+var TEAM_COLOURS = { A: 3, B: 0, C: 5, D: 2, E: 4, F: 7 };
+var idOf = (letter) => `team-${letter.toLowerCase()}`;
+var letterOf = (team) => team.id.slice(-1).toUpperCase();
+var newTeam = (letter) => ({ id: idOf(letter), name: `Team ${letter}` });
+var firstTeams = () => TEAM_LETTERS.slice(0, TEAM_COUNT.min).map(newTeam);
+function addTeam(teams) {
+  const letter = TEAM_LETTERS.find((l) => !teams.some((t) => t.id === idOf(l)));
+  return letter ? [...teams, newTeam(letter)] : [...teams];
+}
+function cleanTeams(raw) {
+  if (!Array.isArray(raw) || raw.length < TEAM_COUNT.min || raw.length > TEAM_COUNT.max) return null;
+  const out = [];
+  for (const t of raw) {
+    const letter = TEAM_LETTERS.find((l) => idOf(l) === t?.id);
+    if (!letter || out.some((x) => x.id === t.id)) return null;
+    out.push({ id: idOf(letter), name: (typeof t.name === "string" ? t.name.replace(/\s+/g, " ").trim().slice(0, TEAM_COUNT.name).trim() : "") || `Team ${letter}` });
+  }
+  return out;
+}
+var teamPlayer = (team) => ({ id: team.id, name: team.name, letter: letterOf(team) });
+function configForTeams(c2) {
+  const { teamNames: _names, turnOrderIds: _order, ...settings } = c2.settings;
+  return { ...c2, settings: {
+    ...settings,
+    playTeams: true,
+    way: "class",
+    mode: "class",
+    teamScoring: false,
+    turnOrder: "fixed",
+    ...c2.kind === "dominoes" ? { dominoPlay: "hands" } : {},
+    ...c2.kind === "counters" ? { counterAccept: "teacher" } : {},
+    ...c2.kind === "backToBoard" ? { guesserChange: "each" } : {}
+  } };
+}
+var takeTurns = (teams) => {
+  const names2 = teams.map((t) => t.name);
+  return `${names2.slice(0, -1).join(", ")} and ${names2[names2.length - 1]} take turns.`;
+};
+
 // src/lib/calendarPair.ts
 var PAIR_STALE = "The suggested time has changed. Check the new time.";
 var ROLES = ["A", "B"];
@@ -5074,6 +5117,10 @@ export {
   RETIRED_KINDS,
   RETIRED_NOTE,
   ROLES,
+  TEAM_COLOURS,
+  TEAM_COUNT,
+  TEAM_KINDS,
+  TEAM_LETTERS,
   TOOL_KINDS,
   VERSIONED_KINDS,
   WAYS,
@@ -5081,6 +5128,7 @@ export {
   WAY_NAME_LEARNER,
   accountVerdict,
   accountWords,
+  addTeam,
   allHandedIn,
   auctionOutcome,
   bingoCards,
@@ -5097,12 +5145,15 @@ export {
   calAttrs,
   calledCards,
   checkDominoes,
+  cleanTeams,
   configForLearner,
+  configForTeams,
   configFromNode,
   currentPerson,
   dealPartners,
   dominoPlayFor,
   dominoTiles,
+  firstTeams,
   groupSizeOf,
   hasActivityKey,
   hasSealedPart,
@@ -5115,6 +5166,7 @@ export {
   lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
+  letterOf,
   lotText,
   matchOf,
   mazeAdjacent,
@@ -5162,8 +5214,10 @@ export {
   slotId,
   stateForLearner,
   surveyCounts,
+  takeTurns,
   teamName2 as teamName,
   teamOf,
+  teamPlayer,
   transition,
   unsealRoomState,
   validateActivity,

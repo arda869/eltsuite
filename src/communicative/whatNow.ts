@@ -42,8 +42,15 @@ const STEP: Record<string, string> = {
 };
 
 export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, teacher = false): { kicker: string; text: string } {
+  if (s.phase === 'ended' && c.settings.playTeams) return { kicker: 'Finished', text: 'The game has ended. Well done, everyone.' };
   if (s.phase === 'ended') return { kicker: 'Finished', text: 'Well done. Wait for your teacher.' };
   if (s.phase === 'revealed') return { kicker: 'Together', text: c.kind === 'spot' ? 'Look at both pictures together. Did you find every difference?' : 'Look at the answers together.' };
+  // Teams at the class board: the same words for the teacher's screen, which the class reads, and for a learner looking on.
+  if (c.settings.playTeams) {
+    const team = s.people[s.turn % Math.max(1, s.people.length)]?.name ?? 'The team';
+    return { kicker: teacher ? 'Now' : 'What to do', text: c.kind === 'taboo' ? `One of ${team} turns away from the board and guesses. The others explain the word at the top. Don’t say the words under it.`
+      : c.kind === 'snap' ? 'Watch the cards. Call Snap when two cards match. The first team wins the pile.' : c.kind === 'dominoes' ? 'Take turns. Choose a tile that matches one end.' : teacher ? RUNNING[c.kind] ?? 'Take turns.' : 'Look at the board. Help your team.' };
+  }
   if (teacher) return { kicker: 'Now', text: c.kind === 'guessChart' && s.round === 0 ? 'Learners write their answers. Then swap the charts.' : RUNNING[c.kind] ?? 'Your learners are working.' };
   const kicker = 'What to do';
   if (c.kind === 'cue') return { kicker, text: s.completed?.includes(selfId) ? 'You’ve finished.' : 'Read your card. Then start talking.' };

@@ -90,7 +90,9 @@
   .lp-over .pop:is(:hover, :focus-visible) { background: var(--menu-hover); }
   .compact-panels > .live-panel .lp-people .session-people { gap: 8px 16px; }
   .compact-panels > .live-panel .person { gap: 6px; padding: 0; }
-  .compact-panels > .live-panel .person.away { opacity: .6; }
+  /* Not here: a quiet name that can still be read, and a paler picture. */
+  .compact-panels > .live-panel .person { color: var(--ink); font-weight: 600; } .compact-panels > .live-panel .person.away { color: var(--muted); font-weight: 400; }
+  .compact-panels > .live-panel .person.away :is(.avatar-photo, .avatar-pic) { opacity: .6; }
   .compact-panels > .live-panel .person.away .ptask { display: none; }
   .compact-panels > .live-panel .lgrid :is(.lg-row:not(.is-visited) .lg-name, .lg-head > *) { background: var(--paper); }
   /* Under the task: back, the answers, on. Tapping a question still shows its answer. */

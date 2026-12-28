@@ -19,6 +19,7 @@ export type LiveState = {
   picked?: { name: string; learnerId: string; at: number } | null; // random learner picker
   turns?: string[] | null; // who has come up in this round of Pick, the latest last (lib/turns.ts)
   spotlight?: { taskId: string; qid: string; text: string; at: number; activity?: {config: import('../communicative/model').ActivityConfig; state: import('../communicative/state').ActivityState; selfId: string; classId: string} } | null; // one answer shown to the class, name hidden
+  teams?: { itemId: string; list: { id: string; name: string }[] } | null; // the teams last played with in this lesson, for the next game (communicative/playTeams.ts); the server writes them
   groupSetId?: string | null; // the group set in use (breakout rooms)
   syncRoom?: string | null; // when set, "Sync" moves only this room with the teacher
   roomTask?: Record<string, string> | null; // room -> task the room is synced to
@@ -45,7 +46,7 @@ export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 
 
 // What the last lesson left on the class's screens. Starting to teach clears it, so no answers it showed, poll or
 // clock come back. The answers to a poll are kept with the class's surveys.
-const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'syncRoom', 'roomTask'] as const;
+const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'teams', 'syncRoom', 'roomTask'] as const;
 
 export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;
