@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as KeyE
 import { pressed } from './shortcuts';
 import { newTab, type Click } from './openFile';
 import { notice } from '../schwa/store';
+import { buzz } from './buzz';
 
 // Choosing and opening files, one way wherever file tiles and rows appear. With a mouse, a click chooses,
 // Ctrl or ⌘ and Shift choose several, and a double-click opens. With a finger, a tap opens and holding
@@ -66,7 +67,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       hold.current.done = false;
       stopHold();
       if (e.pointerType !== 'touch' || inner(e)) return;
-      hold.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { hold.current.done = true; toggle(key); }, HOLD) };
+      hold.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { hold.current.done = true; buzz('tick'); toggle(key); }, HOLD) };
     },
     onPointerMove: (e: PressEvent) => { if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) stopHold(); },
     onPointerUp: stopHold,
@@ -105,7 +106,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       e.preventDefault();
       e.stopPropagation();
       stopHold();
-      if (!hold.current.done) { hold.current.done = true; toggle(key); }
+      if (!hold.current.done) { hold.current.done = true; buzz('tick'); toggle(key); }
       return;
     }
     if (!sel.has(key)) { if (opens) clear(); else select(key); }

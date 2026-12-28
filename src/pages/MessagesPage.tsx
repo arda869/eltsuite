@@ -36,6 +36,7 @@ import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { afterCheck, buzz } from '../lib/buzz';
 import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
@@ -592,6 +593,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     try {
       await saveAnswer(c.id, m.id, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total });
       setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
+      buzz(afterCheck({ score: sc.score, total: sc.total })!);
     } catch (e) {
       console.error(e);
       setChecked(null);
@@ -605,7 +607,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   // On a phone, as in WhatsApp: swipe a message right to reply; swipe your own left for when it
   // was sent, delivered and read.
   const [swipe, setSwipe] = useState<{ dx: number }>({ dx: 0 });
-  const touch = useRef<{ x: number; y: number; on: boolean | null } | null>(null);
+  const touch = useRef<{ x: number; y: number; on: boolean | null; sure?: boolean } | null>(null);
   const swipeStart = (e: React.TouchEvent) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: null });
   const swipeMove = (e: React.TouchEvent) => {
     const t = touch.current;
@@ -615,14 +617,16 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     if (t.on === null && Math.hypot(dx, dy) > 10) t.on = Math.abs(dx) > Math.abs(dy) * 1.4; // sideways, not scrolling
     if (!t.on) return;
     const max = 84;
-    setSwipe({ dx: dx > 0 ? Math.min(max, dx) : mine && !isSelf(c) ? Math.max(-max, dx) : 0 });
+    const to = dx > 0 ? Math.min(max, dx) : mine && !isSelf(c) ? Math.max(-max, dx) : 0, sure = Math.abs(to) > (t.sure ? 46 : 56);
+    if (sure !== !!t.sure) { t.sure = sure; buzz('tick'); } // letting go now does it, or no longer does
+    setSwipe({ dx: to });
   };
   const swipeEnd = () => {
-    const d = swipe.dx;
+    const d = swipe.dx, sure = !!touch.current?.sure;
     touch.current = null;
     setSwipe({ dx: 0 });
-    if (d > 56) onReply();
-    else if (d < -56) onInfo();
+    if (sure && d > 0) onReply();
+    else if (sure && d < 0) onInfo();
   };
   // On a phone there is no hover: a tap on the message shows Reply, reactions and the rest.
   const [sel, setSelRaw] = useState(false);
@@ -667,6 +671,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   return (
     <div
       data-mid={m.id}
+      data-hold={m.deleted ? undefined : ''}
       className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '') + (swipe.dx ? ' swiping' : '')}
       id={'m-' + m.id}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}

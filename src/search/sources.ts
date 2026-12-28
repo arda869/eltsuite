@@ -25,6 +25,7 @@ import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
 import { useThreads } from '../lib/discussion';
+import { canBuzz } from '../lib/buzz';
 
 // Everything search looks through, for the person signed in. Names come from what the app already
 // loads. The words inside messages and documents are kept in the browser (kv.ts) and topped up with
@@ -53,6 +54,7 @@ const SETTINGS: [string, string, string][] = [
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
   ['Delete my account', '/settings#set-account', 'Remove account close'],
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
+  ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
   ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
   ['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'],
