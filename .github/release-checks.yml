@@ -58,11 +58,14 @@ steps:
     run: |
       npx playwright install --with-deps chromium
       node test/own-calls-ui.mjs
+  - name: The stand-in SFU itself carries sound and three sizes of a picture
+    run: |
+      npx playwright install --with-deps chromium
+      node test/sfu-check.mjs
   # Its long parts, with seven and with thirteen people, are in pr-checks.yml (“calls”) until they have passed on GitHub.
   - name: Class calls on our own tool, two to five real pages through a stand-in SFU
     run: |
       npx playwright install --with-deps chromium
-      node test/sfu-check.mjs
       node test/own-rooms-ui.mjs --only='a camera that|turns off|one learner|groups:|moves the class|changes tool|Super Admin'
   - name: Class recording script privacy, QR access and migration
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs"

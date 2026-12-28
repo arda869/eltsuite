@@ -27,13 +27,16 @@ try {
     out.q = await until(m, 180); await ask('PUT', `/sessions/${s2}/tracks/update`, { tracks: [{ mid: m, simulcast: { preferredRid: 'f' } }] }); out.f = await until(m, 720);
     await ask('PUT', `/sessions/${s2}/tracks/update`, { tracks: [{ mid: m, simulcast: { preferredRid: 'h' } }] }); out.h = await until(m, 360);
     out.sound = (await seen(t1[0].mid))?.packetsReceived;
+    out.busy = [...(await a.getStats()).values()].some((r) => r.type === 'outbound-rtp' && (r.qualityLimitationReason === 'cpu' || r.qualityLimitationDurations?.cpu > 0)); // the browser says it is short of processor
     // The camera off and on again: a new line, in the old one's place here.
     c.stop(); c = cam(st.getVideoTracks()[0].clone()); await send([[c, 'cam2']]); const t2 = await take(['cam2']); out.again = await until(t2[0].mid, 180);
     out.sent = [...(await a.getStats()).values()].filter((r) => r.type === 'outbound-rtp').map((r) => [r.kind, r.rid, r.frameHeight, r.bytesSent]);
     return out;
   }, sfu.address);
   console.log(JSON.stringify(out), JSON.stringify(await sfu.meter()));
-  // A busy computer can take the two larger ones down a step.
-  assert.equal(out.q, 180); assert.equal(out.again, 180); assert.ok(out.h > 180 && out.h <= 360 && out.f > 360 && out.f <= 720, `${out.h} and ${out.f}`); assert.ok(out.sound > 20);
+  // The three sizes are three different pictures. A larger one may be a step smaller only when the browser itself says
+  // that this computer is too busy for it (that is its own doing, not the stand-in's).
+  assert.equal(out.q, 180); assert.equal(out.again, 180);
+  if (out.busy) assert.ok(out.h > 180 && out.h <= 360 && out.f > 360 && out.f <= 720, `${out.h} and ${out.f} on a busy computer`); else assert.deepEqual([out.h, out.f], [360, 720]); assert.ok(out.sound > 20);
   console.log('The stand-in SFU carries three sizes and sound.');
 } finally { web.close(); await sfu.close(); await b.close(); }
