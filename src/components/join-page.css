@@ -5,7 +5,7 @@
 .jp-sound { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--surface); font: 14px/1.4 var(--sans); }
 .jp-says { flex: 1; min-width: 0; }
 .jp-bars { display: inline-flex; align-items: center; gap: 3px; height: 20px; flex: none; }
-.jp-bars i { width: 4px; border-radius: 2px; background: var(--hair-strong); transition: background .1s; }
+.jp-bars i { width: 4px; border-radius: 2px; background: var(--hair-strong); }
 .jp-bars i.on { background: var(--accent); }
 .jp-right { display: flex; flex-direction: column; min-width: 0; }
 .jp-right h1 { margin: 4px 0 8px; font: 500 32px/1.15 var(--serif); overflow-wrap: anywhere; }
@@ -23,6 +23,8 @@
 .jp-box b { font-size: 15.5px; }
 .jp-box p { margin: 0; color: var(--muted); }
 .jp-box > .jp-acts { margin-top: auto; padding-top: 8px; }
+/* 36 px, as in every bar and panel */
+.jp-acts .btn { height: 36px; padding-block: 0; }
 .jp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .jp-err { margin: 0 0 8px; color: var(--bad, #a5382a); font: 14px/1.4 var(--sans); }
 .jp-notes { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); font: 14px/1.55 var(--sans); }
@@ -34,6 +36,7 @@
   .kp-main { place-items: start center; padding: 0 16px 24px; }
   .jp { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .jp-left { gap: 12px; }
+  .jp-act, .jp-box { min-height: 156px; }
   .jp-sound { min-height: 58px; gap: 8px; padding-left: 12px; font-size: 13px; }
   .jp-right h1 { font-size: 26px; }
 }

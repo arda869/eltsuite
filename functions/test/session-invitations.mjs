@@ -69,7 +69,8 @@ const m = mails[0];
 assert.equal(m.from.name, 'Arda Nur via ELT Suite');
 assert.match(m.text, /When: Monday 11 January, 11:00 to 12:00 \(Greenwich Mean Time\)/);
 assert.ok(m.html.includes(`https://eltsuite.com/call/${spare}`) && m.text.includes(`https://eltsuite.com/call/${spare}`));
-assert.equal(m.icalEvent.method, 'REQUEST'); assert.match(m.icalEvent.content, /DTSTART;TZID=Europe\/London:20270111T110000/); assert.match(m.icalEvent.content, /SEQUENCE:0/);
+assert.equal(m.icalEvent.method, 'REQUEST'); assert.match(m.icalEvent.content, /DTSTART;TZID=Europe\/London:20270111T110000/);
+const seqOf = (x) => Number(/SEQUENCE:(\d+)/.exec(x.icalEvent.content)[1]), seq = seqOf(m);
 for (const whole of mails.map((x) => JSON.stringify(x))) assert.ok(!/paper|secret title|arda@example\.com/i.test(whole), 'no notes, lesson title or teacher’s address');
 assert.ok(!JSON.stringify(mails[0]).includes(to(mails[1])), 'nobody sees who else was invited');
 pass('Each person gets one email with the time zone, the link and a calendar file, and no notes unless they are shown');
@@ -83,7 +84,7 @@ await deliver(); mails = emptied();
 assert.equal(mails.length, 2); assert.ok(mails[0].html.includes('Bring &lt;b&gt;paper&lt;/b&gt;')); assert.ok(!mails[0].html.includes('<b>paper'));
 await db.doc('sessions/s1').update({ start: start + HOUR });
 await Promise.all([deliver(), deliver()]); mails = emptied();
-assert.equal(mails.length, 2); assert.match(mails[0].subject, /^Changed: B1 Evening/); assert.match(mails[0].icalEvent.content, /SEQUENCE:2/); assert.match(mails[0].icalEvent.content, /UID:s1@eltsuite\.com/); assert.match(mails[0].icalEvent.content, /T120000/);
+assert.equal(mails.length, 2); assert.match(mails[0].subject, /^Changed: B1 Evening/); assert.ok(seqOf(mails[0]) > seq, 'a calendar takes only a higher number as a change'); assert.match(mails[0].icalEvent.content, /UID:s1@eltsuite\.com/); assert.match(mails[0].icalEvent.content, /T120000/);
 await db.doc('sessions/s1').update({ start });
 await deliver(); emptied();
 pass('Notes go only when the teacher shows them, as safe text; a new time sends one update to each person');
@@ -115,7 +116,7 @@ await put('accounts/arda', { suspended: true }); assert.equal((await deliver('m1
 assert.equal(emptied().length, 0);
 await put(`sessionMailDays/arda_${new Date(now).toISOString().slice(0, 10)}`, { by: 'arda', fresh: L.MOST_NEW, changes: 0 });
 assert.equal((await deliver('m1')).why, 'limit'); assert.equal(emptied().length, 0);
-now += DAY - 5 * HOUR; // the next day, before... the meeting is over by then, so it moves too
+now += DAY - 5 * HOUR; // the next day: the meeting is over by then, so it moves too
 await db.doc('sessions/m1').update({ start: now + HOUR }); await deliver('m1'); mails = emptied();
 assert.equal(mails.length, 1); assert.ok(mails[0].html.includes('Room 4') && !mails[0].html.includes('<i>x') && !mails[0].html.includes('class="btn"'));
 now = start - 2 * HOUR + 15 * MIN;

@@ -481,7 +481,7 @@ export function host(cmd: HostCmd, to: string | '*' = '*') {
   }
 }
 /** How loud this person's own microphone is now, from 0 to 1. */
-let meter: { track: MediaStreamTrack; ctx: AudioContext; an: AnalyserNode; data: Float32Array<ArrayBuffer> } | null = null;
+let meter: { track: MediaStreamTrack; ctx: AudioContext; an: AnalyserNode; data: Float32Array } | null = null;
 export function micLevel(): number {
   const own = co as unknown as { level?: () => number } | null;
   if (own?.level) return co!.localAudio() ? own.level() : 0;
