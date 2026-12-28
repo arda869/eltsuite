@@ -45,6 +45,8 @@ export async function liveAnswerMemory(session, base) {
   await win.getByRole('tab',{name:'Group A',exact:true}).click();
   await win.locator('.lp-stat.s-answered').click();
   await win.locator('.lg-q').first().click();
+  // The window has the styles of parts that came after it opened, not the browser's own buttons.
+  await win.waitForFunction(() => getComputedStyle(document.querySelector('.lp-stat')).display === 'flex', null, { timeout: 15000 });
   await win.locator('button.lg-cell').first().click();
   const answer = win.locator('.lp-response');
   const name = await answer.getAttribute('aria-label');

@@ -137,7 +137,8 @@ export async function learnerStops(s, base, axe, out) {
 }
 
 // ------------------------------------------------------------ taking files out
-const doc = (p) => p.evaluate(() => localStorage.getItem('mockfs'));
+// All that is stored, but not the log of the visit, which is written every few seconds whatever is done.
+const doc = (p) => p.evaluate(() => JSON.stringify(Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k !== '~wrote' && !k.startsWith('usage/'))));
 export async function downloads(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
@@ -146,7 +147,9 @@ export async function downloads(s, base, axe, out) {
   // Renamed: the files say the new name.
   await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await p.locator('.sx-pane').getByLabel('Name').fill('Zoe'); await quiet(p); await p.keyboard.press('Escape');
   // It keeps itself first, so what is written after that would be a download’s doing.
-  await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v?.home && v.script?.some((l) => l.who === 'Zoe')), null, { timeout: 60000 }); const seconds = await total(p); await p.waitForTimeout(1500); const was = await doc(p);
+  await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v?.home && v.script?.some((l) => l.who === 'Zoe')), null, { timeout: 60000 }); const seconds = await total(p);
+  // Its tracks come after the sound: when nothing has been written for two seconds, it is all there.
+  let was = await doc(p); for (let k = 0, now; k < 30 && ((now = (await p.waitForTimeout(2000), await doc(p))) !== was || now.includes('"tracksComing":true')); k++) was = now;
   // File, then Download: every kind with its size beside it, inside the screen.
   const kinds = async () => { await choose(p, 'File'); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Download', exact: true }).click(); await p.locator('.document-submenu').waitFor(); };
   for (const [width, height] of [[1024, 560], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(200); await kinds(); await inside(p, p.locator('.document-submenu'), `Download at ${width}`); if (width === 1440) await axe(p, 'Recording editor: Download', out); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); }

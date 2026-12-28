@@ -13,10 +13,11 @@ const kept = async (p, name = /./) => {
     return { id: k.split('/').pop(), row, m, pieces: Object.keys(all).filter((x) => x.startsWith(at + row.home.mediaId + '_p')).length, project: m?.project && JSON.parse(m.project) };
   });
 };
-const until = async (p, ok, what) => { for (let k = 0; k < 120; k++) { const list = await kept(p); if (ok(list)) return list; await p.waitForTimeout(250); } throw Error(`never: ${what}. ${JSON.stringify((await kept(p)).map((x) => [x.row.name, x.m?.v, x.pieces]))}`); };
+const until = async (p, ok, what) => { for (let k = 0; k < 120; k++) { const list = await kept(p); if (ok(list) && list.every((x) => x.project || !x.row.tracks || (x.m?.tracksComing && list.length > 1 && x.row.name === 'Two pages'))) return list; // its sound goes up first, then its tracks
+    await p.waitForTimeout(250); } throw Error(`never: ${what}. ${JSON.stringify((await kept(p)).map((x) => [x.row.name, x.m?.v, x.pieces]))}`); };
 const tracksKept = async (p) => Object.entries(await fs(p)).filter(([k, v]) => /^users\/teacher1\/media\/[^_]+$/.test(k) && /\(track\)$/.test(v.title ?? '')).length;
 const clean = (p) => p.evaluate(() => { const all = JSON.parse(localStorage.getItem('mockfs')); for (const k of Object.keys(all)) if (/^users\/teacher1\/(archive|media)\//.test(k)) delete all[k]; localStorage.setItem('mockfs', JSON.stringify(all)); });
-const editor = (p) => p.locator('.sx .sx-tl').waitFor({ timeout: 30000 });
+const editor = (p) => p.locator('.sx .sx-tl').waitFor({ timeout: 30000 }).catch(async (e) => { throw Error(`the editor didn’t open: ${p.url()} ${(await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400)}`, { cause: e }); });
 const ask = (p) => p.locator('.ask[role="dialog"], .ask-scrim [role="dialog"], .ask-scrim .ask').first();
 const noSave = async (p) => { assert.equal(await p.locator('.sx-bar').getByRole('button', { name: /save/i }).count(), 0, 'there is no Save'); assert.doesNotMatch(await p.locator('.sx-bar').innerText(), /\bsav(e|ed|ing)\b/i); };
 async function fresh(p, base) {
@@ -87,6 +88,49 @@ export async function keepsItself(s, base, axe, out) {
   await p.locator('.sx-clip:not(.sfx)').last().click({ position: { x: 8, y: 10 } }); await p.keyboard.press('Delete');
   for (let k = 0; k < 80 && (await parts())[0]?.[2] === a[0][2]; k++) await p.waitForTimeout(250);
   await p.waitForTimeout(1500); const b = await parts(); assert.deepEqual(b.map((x) => x.slice(0, 2)), a.map((x) => x.slice(0, 2)), 'the same two files'); assert(b.every((x, k) => x[2] > a[k][2]), 'with the new sound');
+}
+
+// Closed at once with a slow connection: the next page is there straight away and the rest goes up behind it, once, also
+// when the browser is closed half-way. Opened again too soon, it waits for its tracks.
+export async function goesOnClosed(s, base, axe, out) {
+  const { p } = s; await p.setViewportSize({ width: 1440, height: 900 }); await clean(p);
+  const slowly = (delay) => p.evaluate((d) => d ? sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/teacher1/media/', count: 99, delay: d }])) : sessionStorage.removeItem('mockfs-faults'), delay);
+  const panel = p.getByRole('region', { name: 'Uploads and downloads' });
+  await fresh(p, base); await slowly(5000); await upload(p, 'Night train', 4); await editor(p);
+  const t = Date.now(); await mark(p).click(); await p.waitForURL(/\/media$/, { timeout: 60000 }); const took = Date.now() - t;
+  assert.equal((await kept(p)).filter((x) => x.project).length, 0, 'the page didn’t wait for the upload'); assert(took < 4500, `closed in ${took} ms`);
+  await panel.getByText('Night train').waitFor(); assert.match(await panel.innerText(), /Uploading 1 file/); await axe(p, 'Media Editor: a recording goes up behind the page', out);
+  await p.locator('.af-row, .af-card', { hasText: 'Night train' }).first().dblclick({ timeout: 60000 }); await editor(p);
+  const [one] = await kept(p); assert.equal(one.project.sources.length, 1, 'opened with its track, not without it');
+  await p.waitForFunction(() => !document.querySelector('.fj'));
+
+  // The browser closes while the sound is going up, and again while its track is.
+  for (const [name, when] of [['Paper boat', () => p.waitForTimeout(300)], ['Red kite', async () => { for (let k = 0; k < 100 && !(await kept(p, /Red kite/)).length; k++) await p.waitForTimeout(100); }]]) {
+    await fresh(p, base); await slowly(4000); await upload(p, name, 4); await editor(p); await mark(p).click(); await p.waitForURL(/\/media$/, { timeout: 60000 }); await when();
+    assert.equal((await kept(p)).filter((x) => x.row.name === name && x.project).length, 0); await slowly(0); await p.goto(`${base}/files?as=teacher`);
+    const mine = (await until(p, (l) => l.some((x) => x.row.name === name && x.project), `${name}, after the browser was closed`)).filter((x) => x.row.name === name);
+    assert.equal(mine.length, 1); assert.equal(mine[0].project.sources.length, 1); assert.equal(mine[0].pieces, mine[0].m.parts);
+    await p.getByText(`“${name}” is in My Files.`).waitFor(); assert.equal((await kept(p, new RegExp(name))).length, 1, 'one, not two');
+  }
+  await fresh(p, base); assert.equal(await button(p, 'Carry on').count(), 0, 'nothing is left behind');
+
+  // Opened in a second page while its tracks are on their way: it says so, saves over nothing, and opens when they are here.
+  await clean(p); const q = await p.context().newPage(); await q.setViewportSize({ width: 1440, height: 900 });
+  await fresh(p, base); await slowly(6000); await upload(p, 'Two pages', 4); await editor(p);
+  let two; for (let k = 0; k < 160 && !(two = (await kept(p))[0]); k++) await p.waitForTimeout(100);
+  assert.equal(two.m.tracksComing, true); assert(!two.project);
+  await q.goto(`${base}/media/recording/${two.id}?as=teacher`); const heading = q.getByRole('heading', { name: 'The tracks of this recording are still arriving' });
+  await heading.waitFor({ timeout: 30000 }); assert.equal(await q.locator('.sx .sx-tl').count(), 0); await axe(q, 'Recording editor: tracks still arriving', out);
+  if (process.env.SMOKE_SHOT) await q.screenshot({ path: process.env.SMOKE_SHOT + '-arriving.png' });
+  await editor(q); [two] = await kept(p); assert.equal(two.project.sources.length, 1); assert(!two.m.tracksComing, 'the mark goes with the last track'); assert.equal((await kept(p)).length, 1);
+  await slowly(0); await p.goto(`${base}/files?as=teacher`);
+  // The page it was made in never came back: one track, by choice, and beside the first, which stays as it is.
+  await p.evaluate(({ at }) => { const all = JSON.parse(localStorage.getItem('mockfs')); delete all[at].project; all[at].tracksComing = true; localStorage.setItem('mockfs', JSON.stringify(all)); }, { at: `users/teacher1/media/${two.row.home.mediaId}` });
+  const before = JSON.stringify((await kept(p))[0].m);
+  await q.goto(`${base}/media/recording/${two.id}?as=teacher`); await heading.waitFor({ timeout: 30000 }); await button(q, 'Open as one track').click(); await editor(q);
+  await q.getByText('What you change is kept as a new recording').waitFor(); await split(q);
+  const pair = await until(p, (l) => l.length === 2 && l.some((x) => x.project), 'its own recording').catch(async () => kept(p)); assert.equal(pair.length, 2);
+  assert.equal(JSON.stringify(pair.find((x) => x.id === two.id).m), before, 'the first is untouched'); await q.close();
 }
 
 const line = (p, on) => p.evaluate((v) => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => v }); window.dispatchEvent(new Event(v ? 'online' : 'offline')); }, on);
@@ -195,7 +239,7 @@ export async function fromTask(s, base, axe, out) {
   await words.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Listen to this. ');
   ed = await open(); if (await button(p, 'Start again').count()) assert.fail('nothing was left unsaved');
   await ed.locator('input[type=file]').setInputFiles({ name: 'Bus.wav', mimeType: 'audio/wav', buffer: wav(2) }); await ed.locator('.sx-tl').waitFor();
-  await ed.getByRole('button', { name: 'Add to the task', exact: true }).click(); await ed.waitFor({ state: 'detached', timeout: 60000 });
+  await ed.getByRole('button', { name: 'Add to the lesson', exact: true }).click(); await ed.waitFor({ state: 'detached', timeout: 60000 });
   const bus = (await until(p, (l) => l.some((x) => x.row.name === 'Bus'), 'Bus')).filter((x) => x.row.name === 'Bus'); assert.equal(bus.length, 1); assert(bus[0].row.usedAt > 0);
   for (let k = 0; k < 40 && !(await inTask()).includes(bus[0].row.home.mediaId); k++) await p.waitForTimeout(250);
   assert((await inTask()).includes(bus[0].row.home.mediaId), 'it is in the task');
