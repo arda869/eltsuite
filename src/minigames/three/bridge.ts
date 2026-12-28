@@ -9,6 +9,7 @@ import type { Stage } from './stage';
 // order flies into the next place, and our fox walks as far as the bridge goes.
 
 const STEP = 1.24, FOX = 1.9, ROW = 2.35; // one block to the next; room over a row for the fox; one row to the next
+const LOW = 0.955; // how far down the frame the loose letters may come: all of each one is seen, its lower edge too
 const TILE = 0.1385; // the smallest loose letter, across the frame: 44 px when it is 320 wide
 
 type Tile = { ch: string; g: T.Group; block: T.Group; cloud: T.Object3D; home: T.Vector3; size: number; hit: Hit; used: boolean; shake: number; held: T.Vector3 | null };
@@ -87,7 +88,7 @@ export function bridgeWorld(stage: Stage): World {
     if (!n || over) return say();
     const rows = n > 7 ? 2 : 1, most = Math.ceil(n / rows), w = clamp(0.94 / most, TILE, rows > 1 ? TILE : 0.17), h = w * (4 / 3), used = usedTiles(tray, slots.filter((s) => !s.given).slice(partStart(part)), placed - partStart(part));
     tray.forEach((ch, i) => {
-      const row = Math.floor(i / most), inRow = row ? n - most : most, x = 0.5 + ((i % most) - (inRow - 1) / 2) * w, y = 0.985 - h * (rows - row - 0.5);
+      const row = Math.floor(i / most), inRow = row ? n - most : most, x = 0.5 + ((i % most) - (inRow - 1) / 2) * w, y = LOW - h * (rows - row - 0.5);
       const home = stage.point(x, y, { z: 2.4 }), next = stage.point(x + w, y, { z: 2.4 }), wide = next.x - home.x, k = (wide * 0.8) / 1.12;
       const b = kit.letterBlock(ch, TINT[(i * 2 + colour + 1) % TINT.length]), cloud = base?.(i) ?? new T.Group();
       cloud.position.set(0, -0.86, 0.05);
@@ -97,14 +98,14 @@ export function bridgeWorld(stage: Stage): World {
     });
     say();
   };
-  const topOf = () => { const n = trays[part]?.length ?? 0; return 0.985 - (n > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, n), TILE, 0.17)) * (4 / 3); };
+  const topOf = () => { const n = trays[part]?.length ?? 0; return LOW - (n > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, n), TILE, 0.17)) * (4 / 3); };
 
   const load = (index: number, from: number, mark: MiniMark) => {
     scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; racks = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[index];
     const w = words[index].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; over = mark.r ? 'right' : mark.x ? 'missed' : '';
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
     // The most room is kept for the bridge whichever part of the letters is showing.
-    const most = Math.max(0, ...trays.map((t) => t.length)), foot = 0.985 - (most > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, most), TILE, 0.17)) * (4 / 3) - 0.02;
+    const most = Math.max(0, ...trays.map((t) => t.length)), foot = LOW - (most > 7 ? 2 * TILE : clamp(0.94 / Math.max(1, most), TILE, 0.17)) * (4 / 3) - 0.02;
     topOfTray = foot;
     // One row while its letters are easy to read on a small phone, then as few rows as make them so.
     let best: number[][] = [], pitch = 0;
