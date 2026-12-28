@@ -299,8 +299,8 @@ export function layOut(words: string[], room: { w: number; rows: number; least?:
 const sizes = (most: number, by: number, n = 18) => Array.from({ length: n }, (_, i) => most * by ** i);
 export type RowPlan = { foot: number[]; high: number; room: { w: number; rows: number; least: number }; pad: number; type: number[]; board: Box };
 const longestOf = (all: string[]) => Math.max(0, ...all.map((x) => x.length));
-/** How many rows the words of these sentences need: two for short ones, so they are larger. */
-export const rowsFor = (all: string[]) => (longestOf(all) < 34 ? 2 : 3);
+/** How many rows the words of these sentences need: two for short ones with few words, so they are larger. */
+export const rowsFor = (all: string[]) => (longestOf(all) < 34 && all.every((x) => x.trim().split(/\s+/).length < 9) ? 2 : 3);
 /** The same in Bug hunt, where a row is as wide as the screen. */
 export const bugRowsFor = (all: string[]) => { const n = longestOf(all); return n < 27 ? 1 : n < 62 ? 2 : 3; };
 export type TrainPlan = RowPlan & { /** Where the wheels are. */ track: number; /** Where the engine starts, and how wide it is. */ rail: number; engine: number; clock: Box };

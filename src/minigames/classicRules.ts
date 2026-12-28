@@ -109,7 +109,7 @@ export function computerGo(b: Board, side: Side, size: number, row: number, leve
 }
 
 /** Somebody at the game. teacher: helps, and is on no side. */
-export type Here = { id: string; name: string; teacher?: boolean };
+export type Here = { id: string; name: string; teacher?: boolean; /** Their profile picture. */ avatar?: string };
 const players = (people: Here[]) => { const all = people.filter((p) => !p.teacher && p.id); return all.length ? all : people.filter((p) => p.id); };
 /** Alone, the computer plays the other side. */
 export const alone = (people: Here[]) => players(people).length < 2;

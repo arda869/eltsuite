@@ -1,5 +1,6 @@
 import { kindOf, type Ctx } from './kinds';
 import type { Here, Side } from './classicRules';
+import { mergeWorn, type Worn } from './characters';
 import { mix } from './spell';
 import { playable, type MiniGame, type MiniItem, type MiniResult } from './model';
 
@@ -30,13 +31,13 @@ export type MiniSteer = { t: number; u: string; v: unknown };
  * the list. s: the server's time at game second 0, moved on by each pause. z: the server's time it was paused at.
  * e: game seconds when it was last saved. m: what is being steered. d: finished. b: most words right in an earlier play.
  * bs: the best score of the plays finished before this one. j: which side each person is on, in a game with sides. */
-export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side> };
+export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side>; /** What everybody looks like (characters.ts). */ f?: Record<string, Worn> };
 /** What a player answers with, as it happens. */
 export type MiniAnswer = { index: number; word: string; ok: boolean; said: string; tries: number };
 
 export const newPlay = (seed: string, now: number, before?: MiniPlay | null, game?: MiniGame): MiniPlay => {
   const best = before ? Math.max(before.b ?? 0, rightCount(before)) : 0;
-  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(best ? { b: best } : {}), ...(before && (before.d || before.bs !== undefined) ? { bs: Math.max(before.bs ?? 0, before.d ? scoreOf(before, game) : 0) } : {}) };
+  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(before?.f ? { f: before.f } : {}), ...(best ? { b: best } : {}), ...(before && (before.d || before.bs !== undefined) ? { bs: Math.max(before.bs ?? 0, before.d ? scoreOf(before, game) : 0) } : {}) };
 };
 /** What everything in this play is worked out from. */
 export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}`;
@@ -219,6 +220,7 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
   if (mine.z !== base.z || mine.s !== base.s) { out.s = mine.s; if (mine.z) out.z = mine.z; else delete out.z; }
   if (mine.m && (!theirs.m || mine.m.t > theirs.m.t)) out.m = mine.m;
   if (mine.j || theirs.j) out.j = { ...mine.j, ...theirs.j };
+  if (mine.f || theirs.f) out.f = mergeWorn(mine.f, theirs.f);
   if (mine.d || theirs.d) out.d = 1;
   return out;
 }

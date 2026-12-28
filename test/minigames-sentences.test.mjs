@@ -246,3 +246,26 @@ test('words in the wrong order are one mistake, put right by an order', () => {
   }
   assert.equal(hunt('She go to school and he like it.', 'She goes to school and he likes it.').bugs.length, 2, 'two mistakes stay two');
 });
+/** The most words a sentence can have, short, long and mixed. */
+const FULL = [Array(S.MOST_WORDS).fill('I'), Array(S.MOST_WORDS).fill('grandmothers'), Array.from({ length: S.MOST_WORDS }, (_, i) => (i % 3 ? 'a' : 'photographers')), Array(8).fill('go'), ['Go', 'on']];
+test('on a phone, either way up, every word to tap in Sentence train and Echo cave is at least 44 px, and no two meet', () => {
+  for (const size of [[360, 640], [360, 800], [375, 667], [375, 812], [640, 360], [800, 360], [667, 375], [812, 375]]) for (const kind of ['train', 'echo']) for (const words of FULL) {
+    const most = S.rowsFor([words.join(' ')]), { frame: f, zones: z } = shapeAt(kind, size), p = kind === 'train' ? S.trainPlan(z, true, most) : S.echoPlan(z, most), l = S.layOut(words, p.room, p.pad, p.type), at = `${kind}, ${size}, ${most} rows, ${words.join(' ')}`;
+    assert.ok(l.rows.length <= p.room.rows, `${at}: a word has no row`); assert.equal(l.rows.flat().length, words.length, at);
+    assert.ok(p.high * f.h >= 44, `${at}: ${p.high * f.h} px high`); assert.ok(l.wide.every((w) => w * f.w >= 44), `${at}: ${Math.min(...l.wide) * f.w} px wide`);
+    // Beside each other in a row, and the rows apart: in the train a row stands on its rails, in the cave it is in the middle of its place.
+    for (const row of l.rows) assert.ok(row.reduce((n, k) => n + l.wide[k], 0) <= p.room.w + 1e-6, `${at}: a row is too long`);
+    const mids = l.rows.map((_, r) => (kind === 'train' ? p.foot[p.foot.length - 1 - r] - p.high / 2 : p.rowY(r, l.rows.length))).sort((a, b) => a - b);
+    mids.slice(1).forEach((y, i) => assert.ok(y - mids[i] >= p.high - 1e-6, `${at}: two rows meet`));
+    for (const y of mids) assert.ok(f.y + (y - p.high / 2) * f.h >= -1 && f.y + (y + p.high / 2) * f.h <= size[1] + 1, `${at}: off the screen`);
+  }
+});
+test('the whole sentence stands on the wagon, its newest word too, however long it grows', () => {
+  for (const size of SCREENS) for (const words of [...FULL, 'My grandparents usually go swimming together before an early Saturday morning breakfast.'.split(' ')]) {
+    const { frame: f, zones: z } = shapeAt('train', size), p = S.trainPlan(z, true), b = p.board, small = size[0] < 700 || size[1] < 400, px = words.every((w) => w.length > 9) ? 10 : small ? 12 : 14, rows = Math.floor((b.h * f.h * 0.94) / (px * 1.16));
+    for (let n = 1; n <= words.length; n++) {
+      const l = S.layOut(words.slice(0, n), { w: b.w * 0.92, rows, least: 0 }, 0.25 * px / f.w, [px / f.w]); assert.ok(l.rows.length <= rows && l.size * f.w >= px - 0.01, `${size}: ${n} words of ${words.join(' ')} in ${rows} rows`);
+    }
+    assert.ok(f.x + (b.x - b.w / 2) * f.w >= -1 && f.x + (b.x + b.w / 2) * f.w <= size[0] + 1, `${size}: the wagon passes the edge`);
+  }
+});

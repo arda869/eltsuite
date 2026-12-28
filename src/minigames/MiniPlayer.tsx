@@ -10,6 +10,7 @@ import { climbOf, full as inFull, heldBack, mayKeep, pileOf } from './prizeRules
 import { planNow, prizeShape, type PrizeShape } from './prizePlan';
 import { arranged, clueSize, filled, placeIn, playShape, type PlayShape } from './playPlan';
 import { Coin, QuizCard } from './QuizCard';
+import { wornBy } from './characters';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, tidy, timeLeft, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
 import { beforePlay, besideResult, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { musicWanted, Sounds, wantMusic, type Sound } from './sound';
@@ -300,8 +301,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     sound: sounding, ...act, listen, read: readOut, now: () => { const { game: q, play: p, me: by, people: all } = now.current, h = p && heldBack(q, p, g()), c = p && ctxOf(q, h?.play ?? p, g(), by, all); return c && h ? { ...c, held: h.said } : c; },
     picture: (src) => pictureFrom(now.current.load, now.current.space)(src),
     zones: () => (room.current as Partial<PlayShape>).zones ?? filled(now.current.game.game, stands(room.current)),
+    worn: (id) => wornBy(now.current.play, now.current.people, id)?.n ?? 0,
     face: (id) => {
-      const { people: all, me: by, face: own } = now.current, key = id === by ? own : all.find((p) => p.id === id)?.avatar, had = faces.current.get(id + key); if (had) return had;
+      const { people: all, me: by, face: own } = now.current, key = (now.current.game.game === 'potato' ? wornBy(now.current.play, all, id)?.k : undefined) ?? (id === by ? own : all.find((p) => p.id === id)?.avatar), had = faces.current.get(id + key); if (had) return had;
       const p: { img: HTMLImageElement | null } = { img: null }; faces.current.set(id + key, p); void import('./flat/faces').then((m) => m.faceOf(key, id)).then((i) => { p.img = i; }, () => {}); return p;
     },
     tally: setExtra, keyed: (id) => keyed(layer.current?.querySelector(`[data-point="${CSS.escape(id)}"]`)), mine: () => { const m = now.current.play?.m; return !m || m.u === now.current.me; }, say: setSaid,

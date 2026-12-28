@@ -64,6 +64,8 @@ export type WorldApi = {
   dress?: Dresser | null;
   /** Somebody's profile picture, once it has come. Only the simple look draws people. */
   face: (id: string) => { img: HTMLImageElement | null };
+  /** Which character somebody is, in a game that draws everybody (characters.ts). */
+  worn: (id: string) => number;
   /** Whether this screen gave the last `steer`. It is the one that says what came of it, so nothing counts twice
    * because of a slow connection; another screen may say it a moment later, if that one has gone. */
   mine: () => boolean;

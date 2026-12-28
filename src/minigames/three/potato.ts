@@ -20,7 +20,8 @@ function mistOf(kit: Stage['kit'], opacity: number) {
 }
 // Everyone sits on a cushion this high, so their name stands clear of the ground.
 const FLOOR = PICNIC.floor, DEEP = 0.46;
-const LOOKS = [['#ff8a4c', '#fff0dc', 'cat'], ['#8a6be0', '#e3d8ff', 'bear'], ['#ffc2d2', '#ffffff', 'bunny'], ['#3fbf8f', '#dff8e8', 'horn'], ['#4aa8f0', '#dff1ff', 'cat'], ['#ffc83d', '#fff4cf', 'bear'], ['#ff7f8f', '#ffe6e6', 'horn'], ['#b8a0f5', '#f2ecff', 'bunny']] as const;
+const LOOKS = [['#ff8a4c', '#fff0dc', 'cat'], ['#8a6be0', '#e3d8ff', 'bear'], ['#ffc2d2', '#ffffff', 'bunny'], ['#3fbf8f', '#dff8e8', 'horn'], ['#4aa8f0', '#dff1ff', 'cat'], ['#ffc83d', '#fff4cf', 'bear'], ['#ff7f8f', '#ffe6e6', 'horn'], ['#b8a0f5', '#f2ecff', 'bunny'],
+  ['#a06a45', '#f3dfc8', 'bear'], ['#e8e4dc', '#ffffff', 'cat'], ['#2f62c4', '#d8e4ff', 'horn'], ['#7fd8cf', '#e8fffb', 'bunny'], ['#d64a4a', '#ffe0d8', 'cat'], ['#66717e', '#e2e8ee', 'bear'], ['#c9d63f', '#fbffd6', 'horn'], ['#d765b8', '#ffe3f6', 'bunny']] as const;
 
 /** Where somebody is: p: the place, s: how large, r: which way they look, w: how wide the sign is. */
 type Pose = { p: T.Vector3; s: number; r: number; w: number };
@@ -30,7 +31,7 @@ export type Guest = { g: T.Group; figure: Pick<Pal, 'arms' | 'look' | 'blink'> &
 export type PotatoSet = {
   cam: (tall: boolean) => Cam; seat: (q: Spot, tall: boolean) => { at: V3; size: number; wide: number };
   /** The frame changed. */
-  stand: () => void; guest: (p: Person) => Guest; board: (o: T.Group, w: number) => void;
+  stand: () => void; /** n: which character they are (characters.ts). */ guest: (p: Person, n: number) => Guest; board: (o: T.Group, w: number) => void;
   /** Where the potato is held, for somebody 1 unit large. */
   hands: (w: number) => V3;
   /** Everybody has their place now. */
@@ -42,7 +43,7 @@ export type PotatoSet = {
 
 /** The young look: a picnic of our creatures on a hillside. */
 function hillside(stage: Stage): PotatoSet {
-  const { scene, kit, api } = stage;
+  const { scene, kit } = stage;
   scene.add(kit.sky('#ff8fb0', '#ffd9b8', '#fff0c8', { dir: [0.45, 0.28, -0.85], color: '#fff0c0', power: 0.7 }));
   scene.fog = new T.Fog('#ffdcc0', 26, 95);
   stage.light('#ffeed6', 3, [-5, 11, 9], '#ffe0e6', '#9fae6a', 1.2, 13);
@@ -74,10 +75,9 @@ function hillside(stage: Stage): PotatoSet {
   for (const [x, y, z, w] of [[-7, 4.9, -36, 2.4], [8.5, 5.6, -38, 2.8], [-10, 14, -34, 4], [8, 15, -38, 5], [21, 9, -36, 4], [-24, 13, -42, 5], [0, 18, -46, 5]] as const) clouds.add(at(kit.cloud(white, w, 8), x, y, z));
   scene.add(clouds);
 
-  const cream = kit.mat('#fff0b8', { rough: 0.75, coat: 0.3, sheen: '#ffffff' }), butter = kit.toy('#ffcf3e'), everyone = () => (api.people().length < 2 ? FRIENDS : api.people());
-  const lookOf = (id: string) => LOOKS[everyone().findIndex((p) => p.id === id) % LOOKS.length] ?? LOOKS[0];
-  const guest = (p: Person): Guest => {
-    const [body, belly, ears] = lookOf(p.id), pal = kit.pal({ body, belly, ears }), mash = new T.Group();
+  const cream = kit.mat('#fff0b8', { rough: 0.75, coat: 0.3, sheen: '#ffffff' }), butter = kit.toy('#ffcf3e');
+  const guest = (_: Person, n: number): Guest => {
+    const [body, belly, ears] = LOOKS[n % LOOKS.length], pal = kit.pal({ body, belly, ears }), mash = new T.Group();
     for (const [x, y, z, r] of [[0, 1.2, 0.02, 0.32], [-0.22, 1.14, 0.12, 0.2], [0.24, 1.13, 0.08, 0.2], [0.06, 1.42, 0, 0.19], [-0.3, 0.98, 0.22, 0.1], [0.33, 0.94, 0.2, 0.09]]) mash.add(mesh(kit.ball, cream, x, y, z, [r, r * 0.72, r]));
     mash.add(mesh(kit.box(0.16, 0.08, 0.16, 0.025), butter, 0.05, 1.56, 0.02));
     const name = kit.words('', 3.6, '#5a3320'), board = group(mesh(kit.box(1.2, 0.36, 0.07, 0.05), kit.mat('#fff3df', { rough: 0.7 })), mesh(kit.box(1.27, 0.43, 0.05, 0.05), kit.mat('#e0a468'), 0, 0, -0.03), name);
@@ -106,11 +106,11 @@ export function potatoWorld(stage: Stage): World {
   const stand = () => { stage.see(set.cam(stage.tall)); set.stand(); };
   stand();
   // Whoever is there, each with their name.
-  type Seat = Guest & { id: string; now: Pose; from: Pose; to: Pose; q: number; gone: boolean; card: string };
+  type Seat = Guest & { id: string; now: Pose; from: Pose; to: Pose; q: number; gone: boolean; card: string; look: number };
   const sitting = new Map<string, Seat>(), spare = new Map<string, Seat>();
   const makeSeat = (p: Person): Seat => {
-    const o = set.guest(p), pose = (): Pose => ({ p: new T.Vector3(), s: 1, r: 0, w: 1 }); o.board.visible = !!p.name; o.mash.visible = false; scene.add(o.g);
-    return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false, card: '' };
+    const look = api.worn(p.id), o = set.guest(p, look), pose = (): Pose => ({ p: new T.Vector3(), s: 1, r: 0, w: 1 }); o.board.visible = !!p.name; o.mash.visible = false; scene.add(o.g);
+    return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false, card: '', look };
   };
   // The potato, with a curl of steam.
   const glow = kit.keep(new T.SpriteMaterial({ map: mistOf(kit, 1).map, transparent: true, depthWrite: false, opacity: 0, blending: T.AdditiveBlending })), halo = new T.Sprite(glow); halo.scale.setScalar(3.4); halo.position.z = -0.4;
@@ -131,6 +131,8 @@ export function potatoWorld(stage: Stage): World {
     const goals = spots.map((q): Pose => { const { at: [x, y, z], size, wide } = set.seat(q, stage.tall); return { p: new T.Vector3(x, y, z), s: size, r: -x * 0.09, w: wide }; });
     for (const { p, place } of list) {
       let s = sitting.get(p.id); const goal = goals[place];
+      // Two screens can choose somebody's look at the same moment: the one that is kept is drawn.
+      for (const all of [sitting, spare]) { const x = all.get(p.id); if (x && x.look !== api.worn(p.id)) { scene.remove(x.g); all.delete(p.id); if (all === sitting) s = undefined; } }
       if (!s) { s = spare.get(p.id) ?? makeSeat(p); spare.delete(p.id); s.g.visible = true; sitting.set(p.id, s); put(s, { ...goal, s: goal.s * 0.1 }); }
       const card = cardName(p.name, all.map((x) => x.name), api.zones().how !== 'wide'); if (card !== s.card) { s.card = card; s.name.set(card); }
       if (jump) put(s, goal);
@@ -146,7 +148,7 @@ export function potatoWorld(stage: Stage): World {
     const mine = alone() || holding === api.me;
     api.hits(over || !mine ? [] : [hit]);
   };
-  const names = () => everyone().map((p) => p.id + p.name).join('|');
+  const names = () => everyone().map((p) => p.id + p.name + api.worn(p.id)).join('|');
   const bang = (fresh: boolean) => {
     over = true; done = fresh ? (api.calm ? 0 : -HUSH) : 2; api.hits([]); if (!fresh || api.calm) burst(fresh); else boom = true;
   };

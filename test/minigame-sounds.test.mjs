@@ -272,3 +272,28 @@ test('potato: a long name is cut short on its card, and no two people have the s
     const cards = at(names, tall); assert.equal(new Set(cards).size, names.length, cards.join(' | ')); assert.ok(cards.every((c) => [...c].length <= 20));
   }
 });
+const p4 = await build({ stdin: { contents: "export * from './src/minigames/characters.ts'; export { mergePlays, newPlay, tidy } from './src/minigames/rules.ts'; export { newMini } from './src/minigames/model.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+const wear = await import('data:text/javascript;base64,' + Buffer.from(p4.outputFiles[0].text).toString('base64'));
+test('potato: everybody looks different, the same on every screen and until the game ends', () => {
+  const who = (n, avatar = () => undefined) => Array.from({ length: n }, (_, i) => ({ id: `u${(i * 7919) % 1000}`, name: 'P' + i, ...(avatar(i) ? { avatar: avatar(i) } : {}) }));
+  const apart = (play, people, what) => { const all = people.map((p) => wear.wornBy(play, people, p.id)); assert.equal(new Set(all.map((x) => x.k)).size, all.length, `${what}: two the same picture`); assert.equal(new Set(all.map((x) => x.n)).size, all.length, `${what}: two the same character`); };
+  const play = wear.newPlay('k', 0);
+  for (let n = 2; n <= wear.CHARACTERS; n++) for (const avatar of [undefined, () => 'frog', (i) => (i % 2 ? wear.SPARE[i] : undefined), (i) => ['rocket', 'owl', 'owl', undefined][i % 4]]) {
+    const people = who(n, avatar), one = wear.dressed(play, people); apart(one, people, `${n} people`);
+    // Whatever order a screen has them in.
+    assert.deepEqual(wear.dressed(play, [...people].reverse()).f, one.f); assert.equal(wear.dressed(one, people), one, 'nothing left to choose');
+    // Their own picture stays with one of those who have it.
+    for (const k of new Set(people.flatMap((p) => p.avatar ?? []))) assert.equal(people.filter((p) => p.avatar === k && one.f[p.id].k === k).length, 1, k);
+  }
+  // People come and go: whoever is there keeps their look, even when somebody new has the same picture.
+  const [a, b, c, d] = [{ id: 'm', name: 'Mia', avatar: 'frog' }, { id: 'n', name: 'Leo' }, { id: 'a', name: 'Ana', avatar: 'frog' }, { id: 'b', name: 'Ben' }];
+  let now = wear.dressed(play, [a, b]); const mia = now.f.m, leo = now.f.n; assert.equal(mia.k, 'frog');
+  now = wear.dressed(now, [a, b, c]); assert.deepEqual([now.f.m, now.f.n], [mia, leo]); assert.notEqual(now.f.a.k, 'frog'); apart(now, [a, b, c], 'one more');
+  now = wear.dressed(now, [b, c, d]); assert.deepEqual(now.f.n, leo); apart(now, [b, c, d], 'one gone, one more'); now = wear.dressed(now, [a, b, c, d]); assert.deepEqual(now.f.m, mia, 'back again, the same');
+  // Two screens at the same moment: what is saved stays, and the other gets another look.
+  const x = wear.dressed(play, [a, d]), y = wear.dressed(play, [a, c]), both = wear.mergePlays(play, y, x); assert.deepEqual(both.f.m, x.f.m); assert.deepEqual(both.f.b, x.f.b); apart(wear.dressed(both, [a, c, d]), [a, c, d], 'at the same moment');
+  // The friends on one screen for the whole room.
+  const friends = r.FRIENDS.map((p) => wear.wornBy(null, [], p.id)); assert.equal(new Set(friends.map((x) => x.k)).size, friends.length); assert.equal(new Set(friends.map((x) => x.n)).size, friends.length);
+  // It is kept in the play as the game goes on, and when it is played again.
+  const game = { ...wear.newMini('potato'), game: 'potato', items: [{ w: 'Name a fruit.', c: '' }] }, kept = wear.tidy(game, play, 0.1, 'm', [a, b]); assert.deepEqual(kept.f, wear.dressed(play, [a, b]).f); assert.deepEqual(wear.newPlay('k', 9, kept).f, kept.f);
+});

@@ -46,7 +46,6 @@ export function cafe(stage: Stage): PotatoSet {
 
   const forkShape = kit.keep(cutlery('fork')), knifeShape = kit.keep(cutlery('knife')), spoonShape = kit.keep(cutlery('spoon')), cream = kit.mat('#fbeec2', { rough: 0.7, coat: 0.25, sheen: '#ffffff' }), butter = kit.mat('#f5cd55', { rough: 0.35, coat: 0.6 });
   const plate = kit.cyl(0.37, 0.25, 0.04, 56), rim = kit.ring(0.345, 0.006), well = kit.cyl(0.245, 0.235, 0.012, 48), mat = kit.box(1.24, 0.015, 0.84, 0.007), linen = kit.mat('#d9cdb8', { rough: 0.95, coat: 0 }), cloth = kit.box(0.17, 0.016, 0.72, 0.006), card = kit.box(PICNIC.board.w, PICNIC.board.h, 0.025, 0.008), edge = kit.box(PICNIC.board.w, 0.03, 0.035, 0.008);
-  let count = 0;
 
   // A jacket potato on a plain dish: an oval potato in its rough brown skin, cut in a cross and pressed open, with the
   // white inside pushed up, a pat of butter melting into it and a few chives.
@@ -76,8 +75,8 @@ export function cafe(stage: Stage): PotatoSet {
   return {
     cam: CAFE.cam, seat: cafeAt, stand: () => { lights.visible = !stage.tall; }, placed: () => {}, potato: whole, size: 0.54, steam: [0.3, 5], cream, puff: '#fff3d6', lively: false, tick: (now, calm) => flames.forEach((f, i) => { f.scale.y = 0.08 + (calm ? 0 : Math.sin(now * 8 + i * 2) * 0.008); }),
     hands: (w) => [0, 0.05, plateBack(w)],
-    guest: () => {
-      const place = new T.Group(), mash = new T.Group(), figure = new T.Group() as unknown as ReturnType<PotatoSet['guest']>['figure'], ink = NAPKINS[count++ % NAPKINS.length];
+    guest: (_, n) => {
+      const place = new T.Group(), mash = new T.Group(), figure = new T.Group() as unknown as ReturnType<PotatoSet['guest']>['figure'], ink = NAPKINS[n % NAPKINS.length];
       place.add(mesh(mat, linen, 0, 0.008, 0), mesh(plate, china, 0, 0.036, 0), mesh(rim, brass, 0, 0.058, 0), mesh(well, kit.mat('#efe9dc', { rough: 0.3 }), 0, 0.054, 0), mesh(cloth, kit.mat(ink, { rough: 0.95, coat: 0 }), -0.49, 0.024, 0));
       place.children[2].rotation.x = Math.PI / 2;
       for (const [shape, x, y] of [[forkShape, -0.49, 0.045], [knifeShape, 0.455, 0.028], [spoonShape, 0.56, 0.028]] as const) place.add(mesh(shape, silver, x, y, 0, 0.56));
