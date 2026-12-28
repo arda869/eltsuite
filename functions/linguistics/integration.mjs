@@ -62,7 +62,7 @@ for(const [type,key] of [['corpus','question'],['discourse','interpretation'],['
  const value={type,title:'Reviewed '+type,fields:{[key]:'Reviewed teaching content',privateNotes:'Never share this',introduction:'Private introduction'},evidence:[],annotations:[]};
  const saved=await call('teacher','save',{investigation:value});
  await assert.rejects(call('teacher','share',{id:saved.id,target:{type:'class',id:'language-only'},selected:[],includeAnalysis:true}),/teacher-training/);
- await assert.rejects(call('teacher','share',{id:saved.id,target:{type:'doc',id:'fields-doc'},selected:[]}),/Select evidence/);
+ await assert.rejects(call('teacher','share',{id:saved.id,target:{type:'doc',id:'fields-doc'},selected:[]}),/at least one example/);
  for(const target of [{type:'class',id:'class'},{type:'doc',id:'fields-doc'},{type:'message',id:'fields-chat'}]){
   const shared=await call('teacher','share',{id:saved.id,version:1,target,selected:[],includeAnalysis:true});
   const opened=await call(target.type==='class'?'teacher':'colleague','openEmbed',{id:shared.id});

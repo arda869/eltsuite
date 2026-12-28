@@ -149,7 +149,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   // Mia's right answer moves both on, and it counts once.
   await until(M, 'the right answer is not taken', async () => { if ((await facts(M)).includes('2 / 4')) return true; const taken = await press(M, g.right); for (let n = 0; n < (taken ? 40 : 2) && !(await facts(M)).includes('2 / 4'); n++) await M.waitForTimeout(250); return (await facts(M)).includes('2 / 4'); }, 90000);
   await until(L, 'a right answer counts on one screen only', async () => (await facts(L)).includes('2 / 4') && (await ask(L)) === askOf(game, 1));
-  const score = (p) => p.locator('.mini-facts .mini-pill').nth(1).innerText();
+  const score = (p) => p.locator('.mini-facts .mini-score').innerText();
   // The score counts up to its new number, so a slow screen gets there later: both end on the same one, above nothing.
   await until(L, 'the screens show different scores', async () => { const [a, b] = await Promise.all([M, L].map(score)); return a === b && !/\b0$/.test(a.trim().replace(/\s+/g, ' ')); });
   // The pane says who gave each answer.

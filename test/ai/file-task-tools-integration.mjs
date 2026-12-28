@@ -95,7 +95,7 @@ const failed = await fileTaskTools({ auth: { uid, token: {} }, data: { action: '
   }
 });
 assert.equal(failed.status, 'failed');
-assert.match(failed.error, /completeness/);
+assert.match(failed.error, /wasn’t complete/);
 assert.deepEqual(seen, ['activities', 'review', 'editorial_repair', 'review']);
 assert.equal((await file.collection('tasks').get()).size, beforeTasks);
 assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
