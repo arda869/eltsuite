@@ -259,6 +259,13 @@ service cloud.firestore {
         && request.resource.data.get('learnerId', null) == resource.data.get('learnerId', null);
       allow delete: if active() && resource.data.role == 'learner' && managesLearners(resource.data.classId);
 
+      // Classes where a teacher is a learner. The server makes and removes these links (functions/learning/learning-core.js);
+      // only the person they belong to reads them.
+      match /learning/{classId} {
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow write: if false;
+      }
+
       // Editable video projects are private. Shared outputs live in videoAssets.
       match /videoProjects/{projectId} {
         allow read, delete: if isSelf(uid) && isTeacher();
