@@ -6,12 +6,13 @@ import { MINI_WHOLE } from '../minigames/together';
 import '../minigames/minigames.css';
 import '../minigames/simple.css';
 import type { Engine } from '../minigames/three/open';
-import type { Art, Face } from './fish3d/cards';
-import { handPlaces, MINI, tableLayout, type Box } from './fish3d/layout';
+import type { Face } from './fish3d/cards';
+import { handPlaces, tableLayout, type Box } from './fish3d/layout';
 import type { SeatView, TableView, TableWorld } from './fish3d/table';
 import { cutOut, fishArt } from './fishPictures';
 import type { ActivityItem } from './model';
 import { PlayerPiece } from './players';
+import { FishPicture } from './FishCard';
 import './fishTable.css';
 
 // The 3D card table on the page (fish3d/): the canvas, and what is read and pressed over it. Everything that can be
@@ -19,13 +20,16 @@ import './fishTable.css';
 // same way. It looks and feels like the minigames: the same boards, buttons and sounds, in the same places.
 
 export type TableSeat = Omit<SeatView, 'face'> & { person?: { id: string; name: string }; colourNo?: number; press?: () => void; label: string };
-export type TableCard = { item: ActivityItem; label: string; fresh?: boolean; press?: (mini: string) => void; rest: { item: ActivityItem; have: boolean; want: boolean }[] };
+export type TableCard = { item: ActivityItem; label: string; fresh?: boolean; press?: () => void };
+/** One of a few cards to choose from on the ask card. */
+export type TableChoice = { item: ActivityItem; have?: boolean; on?: boolean; press?: () => void };
 type Props = {
   look: MiniLook; classId: string; accent: string; words: boolean; items: readonly ActivityItem[];
   round: number; dealt: boolean; seats: TableSeat[]; hand: TableCard[] | null; chosen: string; family: ActivityItem[]; winner: string;
   speaker: string | null; mood: TableView['mood'];
-  /** The small pictures of the chosen card that can be asked for. */ minis: { item: ActivityItem; on: boolean; press: () => void }[];
-  plate: ReactNode; bubble: { by: string; key: string; node: ReactNode } | null; acts: ReactNode; extra?: ReactNode;
+  /** Whose turn it is, and the rounds this learner has won. */ turn?: string; won?: number;
+  /** What the ask card says: what to do now, or what somebody says (`by`), with its picture and its sound; what else there is to know; and what to choose from. */
+  ask: { key: string; by?: string; text: ReactNode; picture?: ReactNode; hear?: ReactNode; note?: string }; choices: { label: string; of: TableChoice[] } | null; acts: ReactNode;
   pause?: { on: boolean; set: (on: boolean) => void }; sound: boolean; setSound: (on: boolean) => void;
   onFail: () => void;
 };
@@ -44,8 +48,8 @@ function Load({ item, classId, paper, onImage }: { item: ActivityItem; classId: 
 }
 
 export default function FishTable({ hand: held, ...rest }: Props) {
-  const [size, setSize] = useState({ w: 0, h: 0 }), laid = rest.family.length > 0 && size.w >= size.h * 0.95;
-  // A finished family has the front of the table to itself, so nobody's face is behind it. A phone held upright has room for both.
+  const [size, setSize] = useState({ w: 0, h: 0 }), laid = rest.family.length > 0;
+  // A finished family has the front of the table to itself, in the place of the hand.
   const p: Props = { ...rest, hand: held && laid ? [] : held };
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), portraits = useRef<HTMLDivElement>(null), engine = useRef<Engine<TableWorld> | null>(null);
   const [ready, setReady] = useState(false), [places, setPlaces] = useState<Record<string, Box & { fx: number; fy: number }>>({}), [full, setFull] = useState(false);
@@ -57,13 +61,12 @@ export default function FishTable({ hand: held, ...rest }: Props) {
     const el = root.current!; const measure = () => { const w = el.clientWidth, h = el.clientHeight; if (w && h) setSize((s) => (s.w === w && s.h === h ? s : { w, h })); };
     measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
   }, []);
-  const n = p.hand?.length ?? 0, chosenAt = p.hand?.findIndex((x) => x.item.id === p.chosen) ?? -1, cards = laid ? p.family.length : p.hand ? Math.max(1, n) : 0;
-  const l = useMemo(() => tableLayout(Math.max(size.w, 240), Math.max(size.h, 240), cards, chosenAt >= 0), [size, cards, chosenAt >= 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const n = p.hand?.length ?? 0, chosen = p.hand?.findIndex((x) => x.item.id === p.chosen) ?? -1, cards = laid ? p.family.length : p.hand ? Math.max(1, n) : 0;
+  const l = useMemo(() => tableLayout(Math.max(size.w, 240), Math.max(size.h, 240), cards), [size, cards]);
 
   const face = useCallback((id: string): { key: string; face: Face } => {
-    const { hand, items, words } = now.current, item = items.find((i) => i.id === id), art = (i?: ActivityItem): Art => ({ image: (i && images.current.get(i.id)) || null, word: i?.title ?? '' });
-    const card = hand?.find((x) => x.item.id === id), rest = card?.rest ?? items.filter((i) => i.id !== id && item && (i.match ?? '').trim().toLowerCase() === (item.match ?? '').trim().toLowerCase()).map((i) => ({ item: i, have: false, want: false }));
-    return { key: [id, words, !!images.current.get(id), ...rest.map((r) => `${r.item.id}${+r.have}${+r.want}${+!!images.current.get(r.item.id)}`)].join('|'), face: { main: art(item), words, rest: rest.map((r) => ({ art: art(r.item), have: r.have, want: r.want })) } };
+    const { items, words } = now.current, item = items.find((i) => i.id === id), image = images.current.get(id) ?? null;
+    return { key: `${id}|${words}|${!!image}`, face: { main: { image, word: item?.title ?? '' }, set: (item?.match ?? '').trim().toLowerCase(), words } };
   }, []);
   const view = useCallback((): TableView => { const q = now.current; return { round: q.round, fresh: q.dealt, seats: q.seats.map((x) => ({ ...x, colour: plainColour(x.colour, root.current), face: faces.current.get(x.id) ?? null })), hand: q.hand?.map((x) => x.item.id) ?? [], chosen: q.chosen, family: q.family.map((i) => i.id), winner: q.winner, speaker: q.speaker, mood: q.mood }; }, []);
   const room = useRef(l); room.current = l;
@@ -83,7 +86,7 @@ export default function FishTable({ hand: held, ...rest }: Props) {
   }, [p.look, sized, face, view]);
   useEffect(() => { const e = engine.current; if (!e) return; e.world.lay(l); e.resize(box(l)); }, [l]);
   // Everything the picture is told, as one word: it is only told again when something is different.
-  const told = JSON.stringify([p.round, p.seats.map((x) => [x.id, x.name, x.note, x.wins, x.cards, x.now, x.asked]), p.hand?.map((x) => [x.item.id, x.rest.map((r) => [r.item.id, r.have, r.want])]), p.chosen, p.family.map((i) => i.id), p.speaker, p.mood?.key]);
+  const told = JSON.stringify([p.round, p.seats.map((x) => [x.id, x.name, x.note, x.wins, x.cards, x.now, x.asked]), p.hand?.map((x) => x.item.id), p.chosen, p.family.map((i) => i.id), p.speaker, p.mood?.key]);
   useEffect(() => { engine.current?.world.show(view()); }, [told, ready, view]);
   const onImage = useCallback((id: string, i: HTMLImageElement) => { images.current.set(id, i); engine.current?.world.repaint(); }, []);
 
@@ -106,31 +109,32 @@ export default function FishTable({ hand: held, ...rest }: Props) {
   };
   useEffect(() => { if (!full) return; document.dispatchEvent(new Event(MINI_WHOLE)); return () => { window.setTimeout(() => document.dispatchEvent(new Event(MINI_WHOLE))); }; }, [full]);
 
-  const spots = handPlaces(l, n, chosenAt), speaker = p.bubble ? places[p.bubble.by] : undefined, tail = speaker ? speaker.x + speaker.w / 2 : l.hand.x + ((n - 1) * l.hand.step) / 2;
-  const press = (c: TableCard, w: number, e: React.MouseEvent<HTMLButtonElement>) => {
-    // A press on one of the small pictures is also a choice of what to ask for. The keyboard has buttons for them.
-    const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, k = e.detail && y > MINI.line && w >= 84 ? MINI.x.findIndex((m) => Math.abs(m - x) < 0.15) : -1;
-    sounds.current?.play('tap'); c.press?.(k >= 0 ? c.rest[k]?.item.id ?? '' : '');
-  };
-  return <div className={`mini gft is-${l.how}${full ? ' is-full' : ''}`} data-look={p.look} data-game="goFish" data-ready={ready || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => sounds.current?.warm()} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
+  const spots = handPlaces(l, n, chosen), wide = l.how === 'wide', { ask } = l, of = p.choices?.of ?? [], tap = (f?: () => void) => () => { sounds.current?.play('tap'); f?.(); };
+  // What is said has its place beside the choices on a wide card, and over them on a phone.
+  const pad = wide ? l.u * 3 : 12, extra = (l.how === 'low' ? 0 : (p.ask.picture ? (wide ? l.u * 22 : 92) : 0) + (p.ask.hear ? 56 : 0)), says = of.length ? (wide ? { w: ask.w * 0.33, h: ask.h - l.u * 3 } : { w: ask.w - 2 * pad, h: l.how === 'tall' ? Math.max(36, ask.h * 0.26) : ask.h * 0.36 }) : { w: ask.w - 2 * pad - extra, h: l.how === 'low' ? (ask.h - 24 - (p.ask.hear ? 52 : 0)) * (p.ask.picture ? 0.56 : 1) : ask.h - (wide ? l.u * 3 : 16) };
+  const vars = { ['--u']: `${l.u}px`, ['--ctl']: `${Math.round(wide ? Math.max(38, 7.4 * l.u) : 40)}px`, ['--small']: `${wide ? Math.max(15, 3.4 * l.u) : 16}px`, ['--mx']: `${ask.x}px` } as CSSProperties;
+  return <div className={`mini gft is-${l.how}${full ? ' is-full' : ''}`} style={vars} data-look={p.look} data-game="goFish" data-ready={ready || undefined} ref={root} tabIndex={-1} onPointerDownCapture={() => sounds.current?.warm()} onKeyDown={(e) => { if (e.key === 'Escape' && full) { e.stopPropagation(); setWhole(false); } }}>
     <div className="mini-back" aria-hidden="true" />
     <canvas key={p.look} ref={canvas} className="mini-canvas" aria-hidden="true" />
     {p.items.map((i) => <Load key={i.id} item={i} classId={p.classId} paper={p.look === 'simple'} onImage={onImage} />)}
     <div className="gft-portraits" ref={portraits} aria-hidden="true">{p.seats.map((x) => x.person && <span key={x.id} data-face={x.id}><PlayerPiece player={x.person} colour={x.colourNo} size={64} /></span>)}</div>
     {ready && <>
       <ul role="list" className="gft-seats" data-keys="" aria-label={p.hand ? 'The other players' : 'Players'}>{p.seats.map((x) => places[x.id] && <li key={x.id} data-seat={x.id} style={at(places[x.id])}>
-        {x.press ? <button type="button" className="mini-hit gft-hit" aria-pressed={x.asked} aria-label={x.label} onClick={() => { sounds.current?.play('tap'); x.press!(); }} /> : <span className="mini-said">{x.label}</span>}</li>)}</ul>
+        {x.press ? <button type="button" className="mini-hit gft-hit" aria-pressed={x.asked} aria-label={x.label} onClick={tap(x.press)} /> : <span className="mini-said">{x.label}</span>}</li>)}</ul>
       <div className="mini-tools">
         {p.pause && <button type="button" className="mini-pill mini-round" aria-label={p.pause.on ? 'Carry on' : 'Pause'} title={p.pause.on ? 'Carry on' : 'Pause'} onClick={() => p.pause!.set(!p.pause!.on)}><Icon d={p.pause.on ? PLAY : PAUSE} fill /></button>}
         <button type="button" className="mini-pill mini-round" aria-label={p.sound ? 'Turn sound off' : 'Turn sound on'} title={p.sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => p.setSound(!p.sound)}><Icon d={p.sound ? LOUD : MUTE} /></button>
         <button type="button" className="mini-pill mini-round" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'} onClick={() => setWhole(!full)}><Icon d={full ? SMALL : BIG} /></button>
       </div>
-      <div className="gft-top" style={at(l.plate)}>{p.plate && <div className="mini-plate">{p.plate}</div>}</div>
-      {p.bubble && <div className={`gft-talk ${speaker ? 'from-seat' : 'from-me'}`} style={at(l.talk)}><Bubble key={p.bubble.key} x={tail - l.talk.x} room={l.talk.w}>{p.bubble.node}</Bubble></div>}
-      {p.extra && <div className="gft-talk gft-extra" data-keys="" style={at(l.talk)}>{p.extra}</div>}
-      {p.hand && n > 0 && <ul role="list" className="gft-hand" data-keys="" aria-label="Your cards" data-point-none>{p.hand.map((c, i) => <li key={c.item.id} style={{ left: spots[i].x, top: spots[i].y, width: spots[i].w, height: spots[i].w * 1.4, zIndex: i === chosenAt ? 2 : 1 }}>
-        <button type="button" className="mini-hit gft-hit" aria-pressed={i === chosenAt} aria-disabled={!c.press || undefined} aria-label={c.label} onClick={(e) => press(c, spots[i].w, e)} />
-        {i === chosenAt && p.minis.length > 0 && <span className="gft-minis" data-keys="" role="group" aria-label="What you need">{p.minis.map((m) => { const k = c.rest.findIndex((r) => r.item.id === m.item.id); return k < 0 ? null : <button key={m.item.id} type="button" className="mini-hit gft-hit" aria-label={m.item.title} aria-pressed={m.on} style={{ left: `${MINI.x[k] * 100}%`, top: `${MINI.y * 100}%`, width: `${MINI.w * 100}%` }} onClick={() => { sounds.current?.play('tap'); m.press(); }} />; })}</span>}
+      <div className="gft-now" style={at(l.turn)}>{p.turn && <span className="mini-pill mini-turn">{p.turn}</span>}{p.won !== undefined && <span className="mini-pill" role="img" aria-label={`Rounds won: ${p.won}`}><i>★</i>{p.won}</span>}</div>
+      <div className={`gft-ask${of.length ? ' has-choices' : ''}`} style={at(ask)}>
+        {!of.length && p.ask.picture}
+        <Fitted {...says} most={wide ? 7 * l.u : l.how === 'tall' ? 28 : 34} id={`${p.ask.key}|${p.ask.note ?? ''}|${typeof p.ask.text === 'string' ? p.ask.text : ''}`}>{p.ask.by && <small>{p.ask.by}</small>}<p>{p.ask.text}</p>{p.ask.note && <small role="status">{p.ask.note}</small>}</Fitted>
+        {!of.length && p.ask.hear}
+        {of.length > 0 && <div className="gft-choices" data-keys="" role="group" aria-label={p.choices!.label}>{of.map((c) => <button key={c.item.id} type="button" className={c.on ? 'is-on' : c.have ? 'is-had' : ''} disabled={!c.press} aria-pressed={!!c.on} aria-label={c.have ? `${c.item.title}, you have it` : c.item.title} onClick={tap(c.press)}><FishPicture item={c.item} classId={p.classId} />{p.words && <span>{c.item.title}</span>}{c.have && <i aria-hidden="true">✓</i>}</button>)}</div>}
+      </div>
+      {p.hand && n > 0 && <ul role="list" className="gft-hand" data-keys="" aria-label="Your cards" data-point-none>{p.hand.map((c, i) => <li key={c.item.id} style={{ left: spots[i].x, top: spots[i].y, width: spots[i].w, height: spots[i].w * 1.4, zIndex: i === chosen ? 2 : 1 }}>
+        <button type="button" className="mini-hit gft-hit" aria-pressed={i === chosen} aria-disabled={!c.press || undefined} aria-label={c.label} onClick={tap(c.press)} />
       </li>)}</ul>}
       <div className="gft-acts" style={at(l.acts)}>{p.acts}</div>
     </>}
@@ -138,10 +142,11 @@ export default function FishTable({ hand: held, ...rest }: Props) {
     {p.pause?.on && <div className="mini-cover"><div className="mini-card" role="dialog" aria-label="Paused"><h3>Paused</h3><p>The other players are waiting for you.</p><div className="mini-row"><button type="button" className="mini-go" autoFocus onClick={() => p.pause!.set(false)}><Icon d={PLAY} fill />Carry on</button></div></div></div>}
   </div>;
 }
-/** What somebody says, as near them as the room allows, with its tail pointing at them. */
-function Bubble({ x, room, children }: { x: number; room: number; children: ReactNode }) {
-  const el = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
-  useLayoutEffect(() => { const b = el.current!, measure = () => setW(b.offsetWidth); measure(); const ro = new ResizeObserver(measure); ro.observe(b); return () => ro.disconnect(); }, []);
-  const left = Math.max(0, Math.min(room - w, x - w / 2));
-  return <div className="gft-bubble" ref={el} style={{ left, visibility: w ? undefined : 'hidden', ['--tail' as string]: `${Math.max(26, Math.min(w - 26, x - left))}px` }}>{children}</div>;
+/** Words as large as fit in their place, measured on the page. */
+function Fitted({ w, h, most, id, children }: { w: number; h: number; most: number; id: string; children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null), [size, setSize] = useState(most);
+  useLayoutEffect(() => {
+    const e = el.current!; let n = Math.round(most); for (; n > 12; n--) { e.style.fontSize = `${n}px`; if (e.scrollHeight <= h + 1 && e.scrollWidth <= w + 1) break; } setSize(n);
+  }, [w, h, most, id]);
+  return <div ref={el} className="gft-says" style={{ width: w, fontSize: size }}>{children}</div>;
 }

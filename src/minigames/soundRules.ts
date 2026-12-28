@@ -38,8 +38,6 @@ export function herd(words: MiniItem[], i: number, walk: number, seed: string): 
 }
 /** How long a walk of n animals takes, until the last one has gone. */
 export const walkTime = (n: number) => ((1 + WALK.wide + (n - 1) * WALK.apart) * WALK.cross);
-/** Where the middle of the nth animal is across the frame, `s` seconds into the walk. */
-export const walkAt = (n: number, s: number, to: 1 | -1) => { const x = -WALK.wide / 2 - n * WALK.apart + s / WALK.cross; return to === 1 ? x : 1 - x; };
 
 // Stress drums ------------------------------------------------------------------------
 
@@ -216,3 +214,16 @@ export type Passed = { to: string; n: number };
 export const passedTo = (m: MiniSteer | null | undefined): string | null => { const v = m?.v as Passed | undefined; return typeof v?.to === 'string' ? v.to : null; };
 /** Friends to pass it round when there is one screen for the whole room. They have no names. */
 export const FRIENDS: Person[] = Array.from({ length: 5 }, (_, i) => ({ id: 'friend' + i, name: '' }));
+/** A name on its card at the table, in letters everybody can read: a long one is cut short. Names that would then look
+ * the same keep more: the letters up to where they part, or the start and the letters where they part. small: a phone,
+ * either way up. */
+export function cardName(name: string, everyone: string[], small: boolean): string {
+  const most = small ? 8 : 12, chars = [...name], others = [...new Set(everyone)].filter((x) => x !== name).map((x) => [...x]);
+  if (chars.length <= most) return name;
+  const cut = (all: string[], n: number) => (all.length > n ? all.slice(0, n - 1).join('').trimEnd() + '…' : all.join('')), alike = others.filter((x) => cut(x, most) === cut(chars, most));
+  if (!alike.length) return cut(chars, most);
+  const part = Math.max(...alike.map((x) => { let i = 0; while (i < x.length && x[i] === chars[i]) i++; return i; }));
+  if (part + 2 <= most + 3) return cut(chars, Math.max(most, part + 2));
+  const ends = (all: string[]) => all.slice(0, most - 4).join('').trimEnd() + '…' + all.slice(part, part + 3).join('').trim();
+  return alike.some((x) => ends(x) === ends(chars)) ? name : ends(chars);
+}

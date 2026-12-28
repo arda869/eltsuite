@@ -1,6 +1,5 @@
 import * as T from 'three';
 import type { Kit } from '../../minigames/three/kit';
-import { MINI } from './layout';
 
 // The cards of the 3D table: a real card, with a thickness, a slight bend and round corners, a face painted from its
 // pictures and a back of our own. One unit wide and 1.4 high.
@@ -32,30 +31,30 @@ const FW = 560, FH = Math.round(FW * CARD_H);
 const picture = (c: T.Texture) => { c.colorSpace = T.SRGBColorSpace; c.anisotropy = 8; return c; };
 const round = (x: CanvasRenderingContext2D, a: number, b: number, w: number, h: number, r: number) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
 export type Art = { image: CanvasImageSource & { width: number; height: number } | null; word: string };
-/** What a card shows: its picture, and the other three small, ticked where they are held and ringed when asked for. */
-export type Face = { main: Art; rest: { art: Art; have: boolean; want: boolean }[]; words: boolean };
+/** What a card shows: its picture, with its word under it where words are on. `set`: the name of its family. */
+export type Face = { main: Art; set: string; words: boolean };
 
-function draw(x: CanvasRenderingContext2D, a: Art, l: number, t: number, w: number, h: number, small: boolean) {
-  if (a.image) { const k = Math.min(w / a.image.width, h / a.image.height), iw = a.image.width * k, ih = a.image.height * k; try { x.drawImage(a.image, l + (w - iw) / 2, t + (h - ih) / 2, iw, ih); return; } catch { /* a picture that can't be read shows its word */ } }
-  x.fillStyle = '#262420'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  const words = a.word.split(' '), size = (() => { for (let n = small ? 40 : 92; n > 14; n -= 2) { x.font = `600 ${n}px Fraunces, serif`; if (Math.max(...words.map((y) => x.measureText(y).width)) <= w && words.length * n * 1.1 <= h) return n; } return 14; })();
-  words.forEach((y, i) => x.fillText(y, l + w / 2, t + h / 2 + (i - (words.length - 1) / 2) * size * 1.1));
+/** A word as large as fits in up to three lines, never broken. */
+export function wordLines(wide: (s: string, n: number) => number, text: string, w: number, h: number, most: number): { lines: string[]; size: number } {
+  const p = text.split(' '); let best = { lines: [text], size: 1 };
+  const take = (...lines: string[][]) => { const l = lines.map((x) => x.join(' ')), n = Math.min(most, (w / Math.max(...l.map((x) => wide(x, 100)))) * 100, h / l.length / 1.08); if (n > best.size * 1.05) best = { lines: l, size: n }; };
+  take(p); for (let i = 1; i < p.length; i++) { take(p.slice(0, i), p.slice(i)); for (let k = i + 1; k < p.length; k++) take(p.slice(0, i), p.slice(i, k), p.slice(k)); }
+  return best;
 }
-export function paintFace(canvas: HTMLCanvasElement, f: Face, accent: string) {
+
+const font = (n: number) => `600 ${n}px Fraunces, serif`;
+function write(x: CanvasRenderingContext2D, word: string, mx: number, my: number, w: number, h: number, most: number) {
+  const t = wordLines((s, n) => { x.font = font(n); return x.measureText(s).width; }, word, w, h, most);
+  x.font = font(t.size); x.fillStyle = '#262420'; x.textAlign = 'center'; x.textBaseline = 'middle'; t.lines.forEach((s, i) => x.fillText(s, mx, my + (i - (t.lines.length - 1) / 2) * t.size * 1.08));
+}
+export function paintFace(canvas: HTMLCanvasElement, f: Face) {
   canvas.width = FW; canvas.height = FH;
   const x = canvas.getContext('2d')!, paper = x.createLinearGradient(0, 0, FW * 0.3, FH); paper.addColorStop(0, '#fffefb'); paper.addColorStop(1, '#f8f2e6');
   x.fillStyle = paper; x.fillRect(0, 0, FW, FH);
   x.strokeStyle = 'rgba(60,48,34,.13)'; x.lineWidth = 3; round(x, 15, 15, FW - 30, FH - 30, 34); x.stroke();
-  const line = FH * MINI.line, word = f.words && f.main.image ? 62 : 0;
-  draw(x, f.main, FW * 0.13, FH * 0.07, FW * 0.74, line - FH * 0.115 - word, false);
-  if (word) { x.fillStyle = '#262420'; x.textAlign = 'center'; x.textBaseline = 'middle'; let n = 52; do { x.font = `600 ${n}px Fraunces, serif`; n -= 2; } while (n > 20 && x.measureText(f.main.word).width > FW * 0.84); x.fillText(f.main.word, FW / 2, line - 48); }
-  if (f.rest.length) { x.strokeStyle = 'rgba(60,48,34,.24)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(FW * 0.07, line); x.lineTo(FW * 0.93, line); x.stroke(); }
-  f.rest.slice(0, 3).forEach((r, i) => {
-    const s = FW * MINI.w, l = FW * MINI.x[i] - s / 2, t = FH * MINI.y - s / 2;
-    if (r.want) { x.fillStyle = '#ffffff'; round(x, l, t, s, s, 24); x.fill(); x.globalAlpha = 0.16; x.fillStyle = accent; x.fill(); x.globalAlpha = 1; x.strokeStyle = accent; x.lineWidth = 9; x.stroke(); }
-    x.globalAlpha = r.have ? 0.4 : 1; draw(x, r.art, l + s * 0.11, t + s * 0.11, s * 0.78, s * 0.78, true); x.globalAlpha = 1;
-    if (r.have) { const cx = l + s * 0.82, cy = t + s * 0.82; x.fillStyle = accent; x.beginPath(); x.arc(cx, cy, 27, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 7.5; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(cx - 12, cy + 1); x.lineTo(cx - 3, cy + 10); x.lineTo(cx + 13, cy - 10); x.stroke(); }
-  });
+  const a = f.main, under = f.words && a.image ? FH * 0.4 : 0, w = FW * 0.84, h = FH * 0.88 - under, l = FW * 0.08, t = FH * 0.06;
+  if (a.image) { const k = Math.min(w / a.image.width, h / a.image.height), iw = a.image.width * k, ih = a.image.height * k; try { x.drawImage(a.image, l + (w - iw) / 2, t + (h - ih) / 2, iw, ih); if (under) write(x, a.word, FW / 2, FH * 0.955 - under / 2, FW * 0.88, under * 0.94, 112); return; } catch { /* a picture that can't be read shows its word */ } }
+  write(x, a.word, FW / 2, FH / 2, w, FH * 0.7, 112);
 }
 /** The back. Young learner: waves of scales with a fish in a ring. Adult: a fine lattice with a gold line. */
 export function backTexture(kit: Kit, look: 'young' | 'adult', accent: string) {
@@ -85,12 +84,12 @@ export function backTexture(kit: Kit, look: 'young' | 'adult', accent: string) {
 /** The faces of the cards that can be seen, painted when they are first needed and again when a tick or ring changes. */
 export class Faces {
   private had = new Map<string, { c: HTMLCanvasElement; t: T.Texture; m: T.Material; k: string }>();
-  constructor(private kit: Kit, private face: (id: string) => { key: string; face: Face }, private accent: string, private lit: number, private tint = '#ffffff') {}
+  constructor(private kit: Kit, private face: (id: string) => { key: string; face: Face }, private lit: number, private tint = '#ffffff') {}
   material(id: string) {
     let h = this.had.get(id);
     if (!h) { const c = document.createElement('canvas'), t = this.kit.keep(picture(new T.CanvasTexture(c))); c.width = FW; c.height = FH; h = { c, t, k: '', m: this.kit.keep(new T.MeshLambertMaterial({ map: t, color: this.tint, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: this.lit })) }; this.had.set(id, h); this.paint(id); }
     return h.m;
   }
-  private paint(id: string) { const h = this.had.get(id)!, f = this.face(id); if (f.key === h.k) return; h.k = f.key; paintFace(h.c, f.face, this.accent); h.t.needsUpdate = true; }
+  private paint(id: string) { const h = this.had.get(id)!, f = this.face(id); if (f.key === h.k) return; h.k = f.key; paintFace(h.c, f.face); h.t.needsUpdate = true; }
   again() { for (const id of this.had.keys()) this.paint(id); }
 }

@@ -18,7 +18,7 @@ export function MiniAsk({ panel: p, ready, low, reply, tried }: { panel: Panel; 
   return (
     <div ref={first} className={`mini-ask is-${p.how}${low ? ' is-small' : ''}`} role="group" aria-label="Your answer">
       {p.note && <p>{p.note}</p>}
-      {p.how === 'choose' && <div className={'mini-choices' + (p.long ? ' is-long' : '')}>{p.options!.map((o) => (
+      {p.how === 'choose' && <div className={'mini-choices' + (p.long ? ' is-long' : '') + (p.options!.every((o) => o.label.length < 12) ? ' is-brief' : '')}>{p.options!.map((o) => (
         <button key={o.v} type="button" data-point={o.v} disabled={!ready || !p.can || o.tried || o.got} className={o.got ? 'is-right' : o.tried ? 'is-wrong' : ''} onClick={() => reply(o.v)}><Worn text={o.label} side="c" />{o.votes?.length ? <span className="mini-votes">{o.votes.map((n, i) => <i key={i}>{n}</i>)}</span> : null}</button>
       ))}</div>}
       {p.how === 'type' && p.can && <form onSubmit={send}>
