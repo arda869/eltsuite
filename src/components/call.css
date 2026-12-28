@@ -71,7 +71,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-alone { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); font-size: 12.5px; color: var(--ks-soft); white-space: nowrap; }
 /* A voice call between two people */
 .ks-voice { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; border-radius: 14px; background: var(--ks-tile); text-align: center; }
-.ks-voice-face { display: grid; margin-bottom: 12px; border-radius: 50%; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.05); transition: box-shadow 0.2s; }
+.ks-voice-face { display: grid; margin-bottom: 12px; border-radius: 50%; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.05); transition: box-shadow var(--t-show) var(--e-move); }
 .ks-voice.speaking .ks-voice-face { box-shadow: 0 0 0 4px var(--accent); }
 .ks-voice-face :is(img, svg) { border-radius: 50%; }
 .ks-voice-face .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
