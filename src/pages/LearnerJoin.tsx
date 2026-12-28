@@ -116,7 +116,7 @@ export function LearnerJoin(_: { home?: boolean }) {
     }
   }
 
-  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else { if (raw) buzz('no'); setError(raw ? 'A code looks like ABC-123 or 123 456. Check it and try again.' : 'Type the code first.'); }} /></JoinFrame>;
+  if (!open) return <JoinFrame><CodeStep value={code} onChange={(v) => { setCode(v); setError(''); }} error={error} onNext={(raw) => { if (codeKind(raw)) { setError(''); setTried(false); setOpen(true); } else { if (raw) buzz('no'); setError(raw ? 'A code looks like ABC-123 or 123 456. Check it and try again.' : 'Type the code first.'); } }} /></JoinFrame>;
   const again = () => { setOpen(false); setCode(''); setError(''); };
   if (codeKind(code) === 'number') return <JoinFrame><NameStep raw={code} onChangeCode={again} name={name} onName={setName} busy={busy} error={error} missing={tried && !name.trim() ? 'Type your name.' : ''} onJoin={() => void byNumber()} /></JoinFrame>;
   return (
