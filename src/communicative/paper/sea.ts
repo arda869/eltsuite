@@ -23,9 +23,8 @@ export function seaOfPaper(s: Sheet<GridApi>): PaperGrid {
     }, { size: k, turn });
     const fish = (x: number, y: number, k: number, turn: number, d: string) => c.at(x, y, () => c.poly([[17, 0], [36, -12], [36, 12]], d, 1).disc(0, 0, 23, d, 1, 12).disc(-13, -3, 2.4, C.ink, 0), { size: k, turn });
     const whale = (x: number, y: number, k: number) => c.at(x, y, () => { c.cut('M-74 6C-74-46-10-58 34-30 58-16 72-22 82-46L96-30 114-36C112-10 92 12 60 22 20 40-74 44-74 6Z', C.slate, 2).cut('M-74 8C-60 30-10 34 34 26-10 44-74 40-74 8Z', C.cream, 0).disc(-46, -4, 4, C.cream, 0).disc(-46, -4, 2.4, C.ink, 0).strip('M-36-50Q-40-66-52-66M-36-50Q-32-68-20-66', C.cream, 5, 1); }, { size: k });
-    const { l } = b, how = l?.how; if (!l) return;
-    if (how === 'wide') { isle(w - 74 * u, 62, 0.72 * u); fish(l.big.x + l.big.w + 40, h - 40, 0.8, 0.2, C.peach); if (l.side.x > 80) fish(36, h * 0.62, 0.8, -0.3, C.yellow); if (l.side.x > 176 * u) whale(74 * u, h - 44, 0.72 * u); }
-    else if (how === 'tall') { isle(w - 34, 28, 0.52, 0.2); fish(w * 0.4, 30, 0.6, 0.15, C.peach); }
+    const { l } = b; if (!l) return;
+    if (l.side.x > 176 * u) { isle(w - 100 * u, 110, 0.8 * u); fish(60, h * 0.4, 0.9, -0.3, C.yellow); whale(100 * u, h - 60, 0.8 * u); }
   };
   /** A sheet of the sea, with its squares. */
   const sheet = (p: PaperBoard) => { const { rows, cols } = b.v!, { cw, ch } = p, W = cw * cols, H = ch * rows, m = clamp(cw * 0.12, 4, 9); return s.piece(`sheet|${rows}x${cols}|${Math.round(W)}`, [-W / 2 - m, -H / 2 - m, W / 2 + m, H / 2 + m], (c) => {

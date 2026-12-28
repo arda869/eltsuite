@@ -4,6 +4,7 @@ import type { OpenCall } from './calls';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { currentOrg } from './admin';
+import { askFor } from './ownCallPlan';
 
 async function hostKeyFor(url: string): Promise<string | undefined> {
   const room = url.split('/').filter(Boolean).pop() ?? '';
@@ -56,6 +57,7 @@ export type EngineState = {
   mics?: string;
   cams?: string;
   ask?: { what: 'mic' | 'cam'; by: string } | null; // a teacher asked you to turn something on
+  larger?: string; // the one face this person made larger, in a class call on our own tool
   micBlocked?: boolean; // the browser doesn't let this page use the microphone
   camBlocked?: boolean; // or the camera (known before joining: startPreview)
   lost?: boolean; // our own connection has gone and is being made again
@@ -69,6 +71,13 @@ let queue: Promise<unknown> = Promise.resolve();
 let me: Me = { name: 'Guest', role: 'guest' };
 let ended: (() => void) | null = null;
 export const onEngineEnded = (f: () => void) => void (ended = f);
+// A call on our own tool goes on in a Daily room when a third person comes or our tool can't carry it.
+let moved: ((url: string) => void) | null = null;
+export const onEngineMoved = (f: (url: string) => void) => void (moved = f);
+/** On our own tool (ownCall.ts), not Daily. The server chooses when a call starts. */
+export const isOwn = (url: string) => url.startsWith('own:');
+/** A class's call on our own tool. */
+export const isOwnClass = (url: string) => url.startsWith('own:class-');
 const subs = new Set<(s: EngineState) => void>();
 const emit = (p: Partial<EngineState>) => {
   st = { ...st, ...p };
@@ -113,9 +122,64 @@ const refresh = () => {
   // You first, then the others in the order they came.
   const tiles = all.map(tileOf).sort((a, b) => Number(b.local) - Number(a.local));
   const me = tiles.find((t) => t.local);
+  sizeSoon();
   emit({ tiles, mic: co.localAudio(), cam: co.localVideo(), sharing: !!me?.screen });
   void logTick();
 };
+
+// How big each person's picture is on this screen, so the call sends no more of it than is seen: a small
+// one, a middle one or the full one. Someone sending fewer sizes gives the nearest there is.
+export const layerFor = (pixels: number) => (pixels <= 200 ? 0 : pixels <= 400 ? 1 : 2);
+type Seen = { high: number; doc?: Document; io?: IntersectionObserver; sight: boolean };
+const shown = new Map<string, Map<Element, Seen>>();
+let asked: Record<string, number> = {};
+let sizing = 0;
+function sizes() {
+  sizing = 0;
+  if (!co || st.status !== 'joined') return;
+  if (globalThis.document && !looked.has(document)) { looked.add(document); document.addEventListener('visibilitychange', () => sizeSoon()); }
+  const want: Record<string, { video: { layer: number } }> = {};
+  for (const t of st.tiles) {
+    if (t.local) continue;
+    const own = isOwnClass(st.call?.url ?? ''), all = [...(shown.get(t.id) ?? [])];
+    const high = Math.max(0, ...all.map(([el, x]) => (!own || inSight(el, x) ? x.high : 0)));
+    // On our own tool a face that nobody can see here isn't sent at all. Daily goes on as it was.
+    if (!high && !own) continue;
+    const layer = own ? askFor({ high, teacher: !!t.owner || t.role === 'teacher', larger: st.larger === t.id }) : layerFor(high);
+    if (asked[t.id] !== layer) want[t.id] = { video: { layer: (asked[t.id] = layer) } };
+  }
+  const from = co, main = globalThis.document;
+  // Nor is a shared screen, while nobody looks at this page or at the window its pictures moved to.
+  if (main && isOwnClass(st.call?.url ?? '')) (from as unknown as { asleep?: (yes: boolean) => void }).asleep?.(main.visibilityState === 'hidden' && ![...shown.values()].some((m) => [...m.keys()].some((el) => el.ownerDocument !== main && el.ownerDocument?.visibilityState === 'visible')));
+  if (Object.keys(want).length) void (async () => from.updateReceiveSettings(want))().catch(() => Object.keys(want).forEach((id) => delete asked[id]));
+}
+// Not in a hidden tab, and not scrolled away. The pictures can move to a window of their own, so this follows them there.
+function inSight(el: Element, x: Seen) {
+  const doc = el.ownerDocument, view = doc?.defaultView;
+  if (!view) return false;
+  if (x.doc !== doc) {
+    x.io?.disconnect();
+    x.doc = doc;
+    x.sight = true;
+    x.io = 'IntersectionObserver' in view ? new (view as Window & typeof globalThis).IntersectionObserver((l) => { x.sight = !!l[l.length - 1]?.isIntersecting; sizeSoon(); }) : undefined;
+    x.io?.observe(el);
+    if (!looked.has(doc)) { looked.add(doc); doc.addEventListener('visibilitychange', () => sizeSoon()); }
+  }
+  return x.sight && doc.visibilityState !== 'hidden';
+}
+const looked = new WeakSet<Document>();
+const sizeSoon = () => { if (!sizing) sizing = window.setTimeout(sizes, 400); };
+/** Makes one face larger here, or small again. Only on this screen. */
+export const makeLarger = (id: string) => { emit({ larger: st.larger === id ? undefined : id }); sizeSoon(); };
+/** A person's picture is drawn here. Returns what to run when it no longer is. */
+export function pictureAt(id: string, el: HTMLElement): () => void {
+  const all = shown.get(id) ?? new Map<Element, Seen>();
+  shown.set(id, all);
+  const x: Seen = { high: 0, sight: true };
+  const ro = new ResizeObserver(() => { x.high = el.clientHeight * Math.min(window.devicePixelRatio || 1, 2); all.set(el, x); sizeSoon(); });
+  ro.observe(el);
+  return () => { ro.disconnect(); x.io?.disconnect(); all.delete(el); if (!all.size) shown.delete(id); sizeSoon(); };
+}
 
 async function devices() {
   if (!co) return;
@@ -128,8 +192,14 @@ async function devices() {
 }
 
 declare const __BUILD__: string;
-// A call object: Daily's, or in development and tests the stand-in for rooms called “mock:”.
-async function makeCall(url: string): Promise<DailyCall> {
+// A call object: Daily's; our own (ownCall.ts), which has the same surface, for calls called “own:”; or in
+// development and tests the stand-in for rooms called “mock:”.
+async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
+  if (isOwn(url)) {
+    const own = url.startsWith('own:class-') ? new (await import('./ownRoom')).OwnRoom(code) : new (await import('./ownCall')).OwnCall(code);
+    own.onMoved = (to) => moved?.(to);
+    return own as unknown as DailyCall;
+  }
   if (__BUILD__ === 'dev' && url.startsWith('mock:')) return new (await import('./callStandIn')).StandInCall() as unknown as DailyCall;
   const Daily = (await import('@daily-co/daily-js')).default;
   await Daily.getCallInstance()?.destroy();
@@ -176,7 +246,7 @@ export function startPreview(call: OpenCall) {
     await stopNow();
     emit({ ...blank(), status: 'preview', mic: !call.micOff, cam: false });
     try {
-      const c = (co = await makeCall(call.url));
+      const c = (co = await makeCall(call));
       c.on('camera-error', (ev) => {
         const err = ev.error;
         const no = (what: 'audio' | 'video') => (err.type === 'permissions' ? err.blockedMedia.includes(what) : ev.errorMsg[what === 'audio' ? 'audioOk' : 'videoOk'] === false);
@@ -227,9 +297,11 @@ export function startEngine(call: OpenCall) {
     // call object, so going from a room with one to a room without starts a new object instead.
     const from = st.call;
     const token = call.token ?? (await hostKeyFor(call.url));
-    if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && (token || !lastToken)) {
+    if (co && st.status === 'joined' && from?.classId && from.classId === call.classId && (from.group || call.group) && !isOwn(from.url) && !isOwn(call.url) && (token || !lastToken)) {
       if (await switchTo(call, token)) return;
     }
+    // From one tool to the other, or on our own: a call object of its own for each room, just as quick there.
+    if (co && st.status === 'joined' && !from?.group && call.group && from?.classId === call.classId) mainCam = co.localVideo();
     // Coming back to the class from a group: the camera is as this person had it, never on by itself.
     if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
     // From the preview: the same call object, with the camera, microphone and background as they are there.
@@ -237,7 +309,7 @@ export function startEngine(call: OpenCall) {
     if (!kept) await stopNow();
     emit({ ...blank(), ...(kept && { bg: kept.bg, noise: kept.noise, devices: kept.devices, mics: kept.mics, cams: kept.cams, micBlocked: kept.micBlocked }), status: 'joining', call });
     try {
-      co = kept ? co! : await makeCall(call.url);
+      co = kept ? co! : await makeCall(call);
       // Typed as Daily documents it: our own connection dropping and coming back.
       co.on('network-connection', (ev) => emit({ lost: ev.event === 'interrupted' }));
       co.on('camera-error', (ev) => {
@@ -301,8 +373,9 @@ export function startEngine(call: OpenCall) {
       settle(call, !!kept);
     } catch (e) {
       if (e === GIVEN_UP) return; // the next step in the queue follows at once
+      if (e instanceof Error && 'url' in e && isOwn(call.url)) return moved?.(String(e.url));
       console.error(e);
-      emit({ status: 'error', error: 'We couldn’t join the call. Check your connection and try again.' });
+      emit({ status: 'error', error: e instanceof Error && 'say' in e ? e.message : 'We couldn’t join the call. Check your connection and try again.' });
     }
   });
   return queue;
@@ -311,12 +384,13 @@ export function startEngine(call: OpenCall) {
 // Once in a room: who is here, the devices, and this person's own noise and background choices. Each
 // can fail by itself; the call goes on.
 function settle(call: OpenCall, chosen = false) {
+  asked = {};
   refresh();
   void devices();
   if (chosen) return; // made in the preview, and still on
   if (recall('ll.callNoise', '1') === '1') void setNoise(true);
   const bg = recall('ll.callBg', 'none');
-  if (bg !== 'none' && call.kind === 'video') void setBackground(bg);
+  if (bg !== 'none' && call.kind === 'video' && !isOwn(call.url)) void setBackground(bg);
 }
 let mainCam = true; // whether the camera was on in the main room, for coming back to it
 let lastToken: string | undefined;

@@ -2,13 +2,16 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { rulesOfLearner } from '../messaging/class-check.js';
 import { mayCall } from '../messaging/class-rules.js';
+import { callKeys } from '../calls/keys.js';
+import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
+import { classOnOwn, openGroups } from '../calls/classCall.js';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
 export const reserveCallRoom = async (db, uid, forWhat) => (await reserveCallRooms(db, uid, [forWhat]))[0];
 
 /** A room for each of these, all or none. More than one is only for the groups of one class. */
-export async function reserveCallRooms(db, uid, forWhats) {
+export async function reserveCallRooms(db, uid, forWhats, connected = callKeys().connected) {
   const [forWhat] = Array.isArray(forWhats) ? forWhats : [], many = forWhats?.length ?? 0;
   if (!uid || !limited(forWhat)) throw new HttpsError('invalid-argument', 'Choose a call to start.');
   if (many > 1) {
@@ -22,13 +25,14 @@ export async function reserveCallRooms(db, uid, forWhats) {
   if (!teacher && !learner) throw new HttpsError('permission-denied', 'You can’t start a call with this account.');
   const [kind, id, extra] = forWhat.split(':');
   if (!limited(id) || (extra && !limited(extra))) throw new HttpsError('invalid-argument', 'Choose a call to start.');
+  let chat = null, chatKey = '', ownClass = null;
   if (kind === 'chat' && !extra) {
-    const chat = (await db.doc(`chats/${id}`).get()).data();
-    const key = learner ? user.learnerId : uid;
-    if (!chat?.members?.includes(key)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
+    chat = (await db.doc(`chats/${id}`).get()).data();
+    chatKey = learner ? user.learnerId : uid;
+    if (!chat?.members?.includes(chatKey)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
     if (chat.shut) throw new HttpsError('failed-precondition', 'You can only read this chat.');
     // A learner rings the people their class allows.
-    const rules = learner ? await rulesOfLearner(db, key, user.classId) : null;
+    const rules = learner ? await rulesOfLearner(db, chatKey, user.classId) : null;
     if (rules && !mayCall(rules, chat)) throw new HttpsError('permission-denied', 'You can’t start a call in this chat.');
   } else if (teacher && kind === 'instant' && id === uid && !extra) {
     // The teacher's own instant room.
@@ -40,6 +44,8 @@ export async function reserveCallRooms(db, uid, forWhats) {
     const cls = (await db.doc(`classes/${id}`).get()).data();
     if (cls?.teacherId !== uid && cls?.coTeachers?.[uid]?.role !== 'co')
       throw new HttpsError('permission-denied', 'This class’s room isn’t available.');
+    if (['archived', 'deleted'].includes(cls.status)) throw new HttpsError('failed-precondition', `This class is ${cls.status}, so its video room is closed.`);
+    if (callKeys().classes && await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
   const account = (await db.doc(`accounts/${uid}`).get()).data();
@@ -50,7 +56,16 @@ export async function reserveCallRooms(db, uid, forWhats) {
     if (typeof cap === 'number' && cap >= 0 && (org?.usage?.callMinutes ?? 0) >= cap)
       throw new HttpsError('resource-exhausted', 'Your organisation has used its call minutes for this month.');
   }
+  const said = e => { throw e instanceof CallRefused ? new HttpsError(e.code, e.message) : e; };
+  if (ownClass) return openGroups(db, { uid, classId: id, cls: ownClass, groups: forWhats.map(what => what.split(':')[2]) }).catch(said);
+  // Two people in a chat, where a super admin chose our own tool. A call that is on keeps the tool it started with.
+  const own = chat && many === 1 ? await reserveOwnCall(db, { uid, key: chatKey, learner, chatId: id, chat, connected }).catch(said) : null;
+  return own ? [own] : takeDailyRooms(db, uid, forWhats, learner);
+}
 
+/** Ready rooms from Daily, all or none, for someone who has been checked. */
+export async function takeDailyRooms(db, uid, forWhats, learner) {
+  const many = forWhats.length;
   const hour = Math.floor(Date.now() / 3600000);
   const allowance = db.doc(`callReservationLimits/${uid}_${hour}`);
   const activeRef = db.doc(`callActiveReservations/${uid}`);

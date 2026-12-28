@@ -9,7 +9,7 @@ import { db } from '../../lib/firebase';
 import { postAnnouncement } from '../../lib/announce';
 import { ask, tell } from '../../lib/ask';
 import { leaveCall, ringPerson, useDockCall, useOpenCall, type OpenCall } from '../../lib/calls';
-import { callMe, clearError, host, setMic, startEngine, toggleShare, useEngine, type Tile } from '../../lib/callEngine';
+import { callMe, clearError, host, isOwnClass, setMic, startEngine, toggleShare, useEngine, type Tile } from '../../lib/callEngine';
 import { callStartError } from '../../lib/calls';
 import type { ClassDoc } from '../../lib/classes';
 import { familyOf, type GroupSet } from '../../lib/groups';
@@ -25,7 +25,7 @@ import { Avatar } from '../avatars';
 import { TaskRenderer } from '../TaskRenderer';
 import { PersonSwitch, useCallKeys, Voices } from '../CallScreen';
 import { UiIcon } from '../UiIcon';
-import { joinClassVideo } from '../VideoCall';
+import { classRoomUrl, joinClassVideo } from '../VideoCall';
 import { ClassVideo, useVideoFolded, useVideoHost, VideoSlot, whoNow } from './ClassVideo';
 import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RTile, Sheet, workOf, type Choice } from './parts';
 
@@ -374,7 +374,7 @@ export function LessonCall(p: Props) {
       ))}
     </section>
   );
-  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: c.video!.url, title: c.name } : open} now={now} />;
+  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: classRoomUrl(c), title: c.name } : open} now={now} />;
 
   // Everyone in the call: a hand, somebody stuck or a problem first.
   const about = (id: string) => {
@@ -743,20 +743,21 @@ export function LessonCall(p: Props) {
   // The class video: the same pictures above every tab, for the room the teacher is in.
   const showVideo = !!p.only || stage !== 'video';
   const seats = visited && s.status === 'joined' ? visited.seats : null;
+  const shownFaces = isOwnClass(open.url) ? s.tiles : s.tiles.slice(0, 11); // on our own tool a class is small, and all of it is here
   const classVideo = (
     <ClassVideo folded={folded} onFold={setFolded} now={visited ? `Group ${numberOf(groups, visited.id)} · ${whoNow(s, firstName, hereNow)}` : whoNow(s, firstName, hereNow)}
       line={visited ? (s.status === 'joined' ? `Group ${numberOf(groups, visited.id)}` : '') : running ? 'The main room' : hereNow}
       controls={p.only ? controls(true) : undefined} tools={<CallControls s={s} call={open} small plain onLeave={leave} />}>
       {visited && !seats ? <span className="rm-soft" role="status">Going to Group {numberOf(groups, visited.id)}…</span> : (
-        <div className={'rm-grid' + (seats && seats.length < 3 ? ' few' : '')}>
+        <div className={'rm-grid' + (seats && seats.length < 3 ? ' few' : !seats && shownFaces.length > 9 ? ' many' : '')}>
           {seats?.map((x) => {
             const t = s.tiles.find((y) => y.key === x.id);
             return t ? <RTile key={x.id} t={t} s={s} name={name(x.id)} hand={handIds.includes(x.id)} sheet={x.sheet} /> : <span key={x.id} className="rm-tile"><span className="rm-off">{face(x.id, 36)}</span><span className="rm-name">{name(x.id)}</span><Sheet n={x.sheet} /><span className="rm-over"><Ic n="plug" s={13} />Not in the room</span></span>;
           })}
-          {!seats && s.tiles.slice(0, 11).map((t) => <RTile key={t.id} t={t} s={s} name={tileName(t)} hand={handOf(t)} />)}
+          {!seats && shownFaces.map((t) => <RTile key={t.id} t={t} s={s} name={tileName(t)} hand={handOf(t)} />)}
         </div>
       )}
-      {!seats && s.tiles.length > 11 && <span className="rm-soft cv-more">And {s.tiles.length - 11} more, listed in People</span>}
+      {!seats && s.tiles.length > shownFaces.length && <span className="rm-soft cv-more">And {s.tiles.length - shownFaces.length} more, listed in People</span>}
       {!seats && !running && !p.strip && !p.only && tab !== 'groups' && tab !== 'chat' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
     </ClassVideo>
   );

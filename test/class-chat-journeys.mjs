@@ -112,6 +112,10 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     need(!await main.locator('.ProseMirror, .bub-tools').count() && !await main.getByRole('button', { name: /call$/i }).count(), 'Somebody can still write, react or call in a past class’s chat.'); if (axe) await axe(p, 'A chat of a past class', out);
     await l.goto(`${BASE}/people?c=${id}`); await l.locator('.pp-main').getByText('This class is archived. You can read this chat, but nobody can write in it.').waitFor(); need(!await l.locator('.pp-main .ProseMirror').count(), 'The learner can still write.');
     await l.locator('.pp-main .chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await l.getByRole('menuitem', { name: 'Delete chat', exact: true }).waitFor(); need(!await l.getByRole('menuitem', { name: /for good/ }).count(), 'A learner is offered Delete for good.'); await l.keyboard.press('Escape');
+    // On a phone, what a message opens from below has only what a reader can do.
+    const wide = l.viewportSize(); await l.setViewportSize({ width: 390, height: 844 }); await l.locator('.pp-main .bub').filter({ hasText: 'Is there homework?' }).getByRole('button', { name: 'More for this message' }).press('Enter');
+    const sheet = l.locator('.bub-sheet'); await sheet.getByText('Copy', { exact: true }).waitFor(); need(!await sheet.getByText('Reply', { exact: true }).count() && !await sheet.getByRole('group', { name: 'React' }).count(), 'A past class’s chat offers Reply or a reaction on a phone.');
+    await l.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); await l.setViewportSize(wide);
     // Restored: as it was, unread too.
     await p.bringToFront(); await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Restore class' }).click(); await shut('');
     await p.goto(`${BASE}/people`); await row.waitFor(); need(await unread() && !await fold(p).count(), 'The chat didn’t come back as it was.'); await l.locator('.pp-main .ProseMirror').first().waitFor();

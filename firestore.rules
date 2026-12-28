@@ -259,6 +259,13 @@ service cloud.firestore {
         && request.resource.data.get('learnerId', null) == resource.data.get('learnerId', null);
       allow delete: if active() && resource.data.role == 'learner' && managesLearners(resource.data.classId);
 
+      // Classes where a teacher is a learner. The server makes and removes these links (functions/learning/learning-core.js);
+      // only the person they belong to reads them.
+      match /learning/{classId} {
+        allow read: if isSelf(uid) && !learnerAccount();
+        allow write: if false;
+      }
+
       // Editable video projects are private. Shared outputs live in videoAssets.
       match /videoProjects/{projectId} {
         allow read, delete: if isSelf(uid) && isTeacher();
@@ -1162,6 +1169,12 @@ service cloud.firestore {
         allow read: if isTeacher() && get(/databases/$(database)/documents/callRooms/$(id)).data.get('by', '') == request.auth.uid;
       }
     }
+    // Calls on our own tool, their passes for the relay, and what a month used: written by functions/calls only.
+    // A super admin sees the month in Super Admin.
+    match /ownCalls/{id} { allow read, write: if false; }
+    match /ownRooms/{classId} { allow read, write: if false; }
+    match /relayPasses/{id} { allow read, write: if false; }
+    match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).
     match /aiCaptures/{id=**} { allow read, write: if false; }
     // A callable controls release of After listening scripts. The session is never

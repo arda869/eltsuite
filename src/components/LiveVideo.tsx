@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 import { isLive, liveRef, setLive, type LiveState } from '../lib/live';
 import { callStartError, NoRoomError, takeRooms, useOpenCall } from '../lib/calls';
 import { isNow, isSeries, occurrences, useClassSessions } from '../lib/sessions';
-import { joinClassVideo, previewClassVideo, VideoButton } from './VideoCall';
+import { classRoomUrl, joinClassVideo, previewClassVideo, VideoButton } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { UiIcon } from './UiIcon';
@@ -115,7 +115,7 @@ export function LearnerLiveVideo({ c, live, myRoomId, itemId }: { c: ClassDoc | 
   // Already in the video: follow the teacher to the group's room, and back.
   useEffect(() => {
     if (!c || !inClassVideo || !on) return;
-    const want = target?.url ?? c.video!.url;
+    const want = target?.url ?? classRoomUrl(c);
     if (open!.url !== want) void joinClassVideo(c, false, target ? { url: target.url, title: target.name } : undefined);
   }, [target?.url, on, inClassVideo]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || inClassVideo) return null;

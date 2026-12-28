@@ -5,7 +5,7 @@ import { asHandedIn, type Versioned } from '../lib/versions';
 import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
@@ -27,6 +27,9 @@ import { MoreButton } from '../components/MoreButton';
 import { useClassCardMenu } from '../components/ClassCardMenu';
 import type { MenuItem } from '../components/ContextMenu';
 import './classes-home.css';
+import { JoinClassWindow } from './JoinClassWindow';
+import { LearningCards } from '../components/LearningCards';
+import { useLearning } from '../lib/learning';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
@@ -93,7 +96,12 @@ export function TeacherHome() {
   const myOrg = useMyOrg();
   const trainer = isTrainerIn(myOrg, user?.uid);
   const canCreate = myOrg?.policy?.createClasses !== false || trainer; // a teacher trainer makes training classes
-  useNewHere(canCreate ? [{ label: 'Class', letter: 'C', icon: 'classes', run: () => setCreating(true) }] : []);
+  // Joining as a learner: from the button, from + on a phone, or from a class's link (/classes?join=KTR-482).
+  const [params, setParams] = useSearchParams(), given = params.get('join');
+  const [joining, setJoining] = useState(false);
+  const closeJoin = () => { setJoining(false); if (given !== null) setParams((p) => { p.delete('join'); return p; }, { replace: true }); };
+  const learning = useLearning(user?.uid) ?? [];
+  useNewHere([...(canCreate ? [{ label: 'Class', letter: 'C', icon: 'classes', run: () => setCreating(true) }] : []), { label: 'Join a class', letter: 'J', icon: 'person', run: () => setJoining(true) }]);
   const classes = mine.classes;
   const invites = useInvites(user?.email);
   // Learners see their teacher's name in Messages.
@@ -205,6 +213,7 @@ export function TeacherHome() {
             </div>
             <div className="ch-acts">
               {further.length > 0 && <MoreButton label="More for Classes" items={() => further} />}
+              {classes && <button type="button" className="btn" onClick={() => setJoining(true)}>Join a class</button>}
               {active.length > 0 && canCreate && (
                 <button className="btn primary" onClick={() => setCreating(true)}>
                   <UiIcon name="plus" size={16} /> Make a class
@@ -265,6 +274,7 @@ export function TeacherHome() {
             </NextBanner>
           )}
 
+          {learning.length > 0 && classes !== null && <h2 className="ch-part">Teaching</h2>}
           {classes === null ? (
             <Loader label="Loading your classes" />
           ) : active.length === 0 ? (
@@ -315,6 +325,10 @@ export function TeacherHome() {
               })}
             </div>
           )}
+          {learning.length > 0 && classes !== null && <>
+            <h2 className="ch-part">Learning</h2>
+            <LearningCards classes={learning} />
+          </>}
 
         </main>
 
@@ -360,6 +374,7 @@ export function TeacherHome() {
         </Window>
       )}
 
+      {(joining || given !== null) && classes && <JoinClassWindow classes={classes} given={given ?? ''} onClose={closeJoin} />}
       {creating && user && (
         <NewClassDialog
           teacherId={user.uid}

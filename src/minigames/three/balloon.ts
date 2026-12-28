@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { balloonAt, balloonGone, dropAt, dropped, LANDED, SIGN } from '../more';
+import { balloonAt, balloonGone, dropAt, dropped, LANDED, pickField } from '../more';
 import type { World } from '../world';
 import { at, clamp, COLOURS, ease, group, mesh, type Kit, type V3 } from './kit';
 import { pickWorld, put, type Choice } from './pick';
@@ -36,7 +36,7 @@ function envelope(kit: Kit, a: string, b: string) {
 
 function sunset(stage: Stage): BalloonDress {
   const { kit, scene, api } = stage;
-  scene.add(kit.sky('#4a3cc0', '#ff9a76', '#ff7f8f', { dir: [0, 0.06, -1], color: '#ffd07a', power: 0.7 }));
+  scene.add(kit.sky('#6fa6ea', '#ff9a76', '#ff7f8f', { dir: [0, 0.06, -1], color: '#ffd07a', power: 0.7 }));
   scene.fog = new T.Fog('#ff9f86', 26, 110);
   const pale = kit.cloudMat('#ffe0d2'), pink = kit.cloudMat('#ffb7b0'), drifting: T.Object3D[] = [], stars = new T.Group();
   for (let i = 0; i < 34; i++) { const z = kit.rr(-55, -7); scene.add(at(kit.cloud(i % 2 ? pale : pink, kit.rr(3, 7), 7), kit.rr(-34, 34), -9.2 + kit.rr(-1, 1.6) + z * 0.1, z)); }
@@ -48,9 +48,6 @@ function sunset(stage: Stage): BalloonDress {
   for (let r = 0; r < 8; r++) for (let i = -5; i <= 5; i++) scene.add(at(kit.cloud(r % 2 ? pink : pale, kit.rr(2.6, 3.6), 7), i * 3.9 + (r % 2) * 1.9, -6.4 - r * 1.35 + kit.rr(-0.2, 0.2), 1.6 + r * 0.35));
   // A tall phone shows far more sky than the frame, and the clouds under it.
   for (let i = 0; i < 9; i++) { const c = at(kit.cloud(i % 2 ? pink : pale, kit.rr(2.6, 4.6), 7), [-13, 12, -3, 17, -18, 6, -9, 14, 0][i], 15 + i * 3.4, -40 - (i % 3) * 3); drifting.push(c); scene.add(c); }
-  for (const [x, y, z, s, c] of [[9, 19, -38, 2.1, '#35c26b'], [-10, 24, -40, 1.7, '#ff5f6d'], [2, 30, -42, 1.5, '#5ad1e0'], [-15, 35, -44, 1.5, '#ffc24a'], [14, 37, -44, 1.7, '#a066ff']] as [number, number, number, number, string][]) {
-    const g = group(envelope(kit, c, '#fff3e4'), mesh(kit.box(0.5, 0.4, 0.5, 0.1), kit.mat('#a86c3e'), 0, -2.3, 0)); at(g, x, y, z); g.scale.setScalar(s); drifting.push(g); scene.add(g);
-  }
   const star = kit.mat('#fff6d8', { rough: 1, coat: 0, glow: '#fff6d8', glowBy: 1 });
   for (let i = 0; i < 40; i++) { const o = mesh(kit.ball, star, kit.rr(-30, 30), kit.rr(26, 62), -60, kit.rr(0.08, 0.2)); o.castShadow = false; stars.add(o); }
   scene.add(kit.bake(stars));
@@ -87,7 +84,7 @@ export const balloonWorld = (stage: Stage) => balloons(stage, sunset(stage));
 
 /** The balloons themselves, in this dress. */
 export function balloons(stage: Stage, dress: BalloonDress): World {
-  const { kit, scene, api } = stage;
+  const { kit, scene, api } = stage, SIGN = pickField(api.zones()).sign;
   const picks: (Choice & { bag: T.Mesh; ride: T.Group; dye: string })[] = dress.dyes.slice(0, 4).map((dye, i) => {
     const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, ...dress.sign(dye) }), bag = dress.bag(i), ride = group(dress.basket(), bag);
     bag.scale.setScalar(BAG); bag.position.set(0, 3.72, -0.75); bag.rotation.y = 0.26;
@@ -107,14 +104,15 @@ export function balloons(stage: Stage, dress: BalloonDress): World {
 
   return pickWorld(stage, {
     picks,
-    at: balloonAt, gone: balloonGone,
-    won: (raw, was, q) => {
+    // While its word goes behind the clue, the balloon flies off into the distance.
+    at: (t, i, calm, f) => { const p = balloonAt(t, i, calm, f); if (p && !calm) picks[i].ride.scale.setScalar(1 - 0.8 * ease((p.y - f.top + 0.9) / 2.1)); return p; }, gone: (from, q, _i, _wrong, f) => balloonGone(from, q, f),
+    won: (raw, was, q, _dt, f) => {
       const p = raw as (typeof picks)[number], swell = 0.09;
       if (!from) {
-        const s = dropAt(was, 0, api.calm); from = [s.x, s.y, 0]; landed = false;
+        const s = dropAt(was, 0, api.calm, f.top); from = [s.x, s.y, 0]; landed = false;
         scrapMat.color.set(p.dye); scraps.forEach((o) => (o.o.visible = !api.calm)); flash.visible = !api.calm;
       }
-      const at = dropAt(was, q, api.calm), [x, y] = from; put(p.g, at);
+      const at = dropAt(was, q, api.calm, f.top), [x, y] = from; put(p.g, at);
       if (q < swell && !api.calm) { p.bag.scale.setScalar(BAG * (1 + (q / swell) * 0.16)); chute.visible = false; return; }
       p.ride.visible = false; chute.visible = true;
       const b = q - swell, top = y + 3.72, fall = dropped(q, api.calm);

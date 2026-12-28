@@ -312,3 +312,5 @@ export const enableNetwork = async () => {};
 export const disableNetwork = async () => {};
 export type DocumentData = Data;
 export type DocumentReference = DocRef;
+/** Everything here is written at once. */
+export const waitForPendingWrites = async () => {};

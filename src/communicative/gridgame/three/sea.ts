@@ -135,11 +135,10 @@ function lagoon(stage: Stage<GridApi>, water: Water): Setting {
     mood: (w, is) => { who[w].is = is; who[w].t = 0; who[w].pal.arms(is === 'happy' ? 'up' : is === 'oh' ? 'hold' : 'down'); },
     lay: (b, l) => {
       // The captains stand in the corners that the boards and the controls leave free.
-      const u = b.unit, wide = l.how === 'wide', size = u * (wide ? 58 : 34), put = (o: T.Object3D, x: number, y: number, s = size) => { const p = b.point(x, y); o.position.set(p.x, -0.2, p.z); o.scale.setScalar(s); };
-      const s = l.small, right = s.x + s.w, room = wide ? l.w - right : 0; void room;
-      if (wide) { put(mine.g, l.side.x + 20 > 96 ? (l.side.x - 4) / 2 + 6 : 40, l.h - 74); put(theirs.g, l.big.x + l.big.w + 62, l.plate.y + l.plate.h + 58); theirs.g.visible = l.w - l.big.x - l.big.w > 120; mine.g.visible = l.side.x > 84; }
-      else { put(mine.g, 40, l.h - 30, u * 30); put(theirs.g, l.w - 62, l.acts.y + 44, u * 40); mine.g.visible = false; theirs.g.visible = l.how === 'tall' && l.acts.h > 250; }
-      ducks.forEach((d, i) => { const p = b.point(l.w * [0.05, 0.96, 0.6][i], l.h * [0.42, 0.62, 0.985][i]); d.x = p.x; d.z = p.z; d.d.scale.setScalar(u * (wide ? 40 : 24)); d.d.visible = wide || i < 1; });
+      const u = b.unit, wide = l.how === 'wide', put = (o: T.Object3D, x: number, y: number, s: number) => { const p = b.point(x, y); o.position.set(p.x, -0.2, p.z); o.scale.setScalar(s); };
+      put(mine.g, l.side.x / 2, l.h - 90, u * 78); mine.g.visible = l.side.x > 150;
+      const free = l.w - l.small.x - l.small.w; put(theirs.g, l.w - free / 2 + 10, 120, u * 78); theirs.g.visible = wide && free > 170;
+      ducks.forEach((d, i) => { const p = b.point(l.w * [0.05, 0.96, 0.6][i], l.h * [0.42, 0.62, 0.985][i]); d.x = p.x; d.z = p.z; d.d.scale.setScalar(u * (wide ? 40 : 24)); d.d.visible = l.side.x > 60 && i < 2; });
     },
     tick: (dt, now) => {
       t += dt; const calm = stage.api.calm; if (calm) return;
@@ -166,17 +165,16 @@ function frameOf(kit: Kit, m: T.Material, thick: number) {
 function chartTable(stage: Stage<GridApi>, water: Water): Setting {
   void water; const { kit, scene } = stage, brass = metal(kit, '#c79a4e', 0.3), dull = metal(kit, '#8e6a35', 0.45);
   const top = new T.Mesh(kit.keep(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2)), kit.keep(new T.MeshStandardMaterial({ map: woodgrain(kit), roughness: 0.42, envMapIntensity: 0.9 }))); top.position.y = -0.3; top.receiveShadow = true; scene.add(top);
-  scene.add(new T.HemisphereLight('#8fa6c8', '#2a1b12', 0.5));
-  const light = spot(stage, '#ffd9a0', 500, [-6, 17, -5], [0, 0, 0], 0.72, 0.9), glow = lamp(stage, '#9cc4ff', 30, [9, 9, 9], 34);
-  // What lies on the table: a pair of compasses, a rule, a compass and a rolled chart.
+  scene.add(new T.HemisphereLight('#8fa6c8', '#2a1b12', 1.5));
+  const light = spot(stage, '#ffd9a0', 620, [-6, 17, -5], [0, 0, 0], 0.72, 0.9), glow = lamp(stage, '#9cc4ff', 30, [9, 9, 9], 34);
+  // What lies on the table: a pair of compasses, a rule and a compass.
   const compass = kit.bake(group(mesh(kit.cyl(1, 1.06, 0.26, 48), brass, 0, 0.13, 0), mesh(kit.cyl(0.86, 0.86, 0.02, 48), kit.mat('#efe4cc', { rough: 0.8, coat: 0 }), 0, 0.262, 0), mesh(kit.ring(0.9, 0.05), brass, 0, 0.28, 0).rotateX(Math.PI / 2), ...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * 6.283, o = mesh(kit.box(i % 4 ? 0.08 : 0.16, 0.01, 0.022, 0.003), kit.mat('#3a2a1c'), Math.cos(a) * 0.72, 0.278, Math.sin(a) * 0.72); o.rotation.y = -a; return o; })));
   const needle = group(mesh(kit.cone(0.07, 0.6, 4), kit.mat('#a02a22', { rough: 0.3 }), 0, 0, -0.3, [1, 1, 0.3]).rotateX(-Math.PI / 2), mesh(kit.cone(0.07, 0.6, 4), kit.mat('#23262e', { rough: 0.3 }), 0, 0, 0.3, [1, 1, 0.3]).rotateX(Math.PI / 2), mesh(kit.ball, brass, 0, 0.02, 0, 0.06)); needle.position.y = 0.32; const dial = group(compass, needle); scene.add(dial);
   const leg = (s: number) => { const o = group(mesh(kit.cyl(0.055, 0.02, 2.5, 12), brass, 0, -1.25, 0), mesh(kit.cone(0.02, 0.2, 10), kit.mat('#c9ced6', { rough: 0.2 }), 0, -2.58, 0).rotateX(Math.PI)); o.rotation.z = s * 0.24; return o; }, dividers = kit.bake(group(leg(-1), leg(1), mesh(kit.cyl(0.14, 0.14, 0.16, 24), brass).rotateX(Math.PI / 2), mesh(kit.cap(0.05, 0.2, 10), brass, 0, 0.24, 0))); dividers.rotation.set(-Math.PI / 2, 0, 0.6); const pair = group(dividers); scene.add(pair);
-  const paper = kit.mat('#e6d8b8', { rough: 0.95, coat: 0 }), roll = kit.bake(group(mesh(kit.cyl(0.3, 0.3, 5, 32), paper), mesh(kit.cyl(0.31, 0.31, 0.14, 32), kit.mat('#7c1f22', { rough: 0.7 })), mesh(kit.ring(0.2, 0.012), kit.mat('#b7a47c'), 0, 2.5, 0).rotateX(Math.PI / 2), mesh(kit.ring(0.12, 0.012), kit.mat('#b7a47c'), 0, 2.5, 0).rotateX(Math.PI / 2))); roll.rotation.z = Math.PI / 2; const chart = group(roll); scene.add(chart);
   let t = 0, swing = 0;
   return {
     high: 0.5, drops: { colour: '#bfe0f0', burst: ['#ffb45e', '#ff8a3c', '#ffe0a8'] },
-    water: (w) => w.mat({ deep: '#052334', pale: '#12566f', size: 0.8, wave: 1.9, crisp: 0, glint: 0.12, rough: 0.36 }),
+    water: (w) => w.mat({ deep: '#0b4a63', pale: '#2b8ba6', size: 0.8, wave: 1.9, crisp: 0, glint: 0.12, rough: 0.36 }),
     frame: (rows, cols) => {
       const g = group(), a = cols / 2, b = rows / 2;
       for (const s of [-1, 1]) g.add(mesh(kit.box(cols + 0.44, 0.3, 0.2, 0.05), brass, 0, 0.02, s * (b + 0.12)), mesh(kit.box(0.2, 0.3, rows + 0.44, 0.05), brass, s * (a + 0.12), 0.02, 0), mesh(kit.box(cols + 0.8, 0.12, 0.14, 0.04), dull, 0, -0.12, s * (b + 0.28)), mesh(kit.box(0.14, 0.12, rows + 0.8, 0.04), dull, s * (a + 0.28), -0.12, 0));
@@ -190,11 +188,9 @@ function chartTable(stage: Stage<GridApi>, water: Water): Setting {
     pick: () => frameOf(kit, kit.mat('#ffdf9c', { rough: 0.4, coat: 0, glow: '#ffbe55', glowBy: 1.2 }), 0.055),
     mood: () => { swing = 1; },
     lay: (b, l) => {
-      const u = b.unit, put = (o: T.Object3D, x: number, y: number, s: number, turn: number) => { const p = b.point(x, y); o.position.set(p.x, -0.29, p.z); o.scale.setScalar(s); o.rotation.y = turn; }, wide = l.how === 'wide';
-      put(dial, wide ? l.big.x + l.big.w + 62 : l.w - 30, wide ? l.h - 78 : l.h * 0.5, u * (wide ? 58 : 26), 0.3); dial.visible = wide && l.acts.x - l.big.x - l.big.w > 130;
-      if (l.how === 'tall' && l.acts.h > 250) { put(dial, l.w - 62, l.acts.y + 56, u * 44, 0.3); dial.visible = true; }
-      put(pair, wide ? l.side.x - 60 : 0, l.h * 0.62, u * 46, 0.5); pair.visible = wide && l.side.x > 120; put(chart, l.w * 0.78, 10, u * 64, -0.12); chart.visible = wide;
-      const mid = b.point(l.big.x + l.big.w / 2, l.big.y + l.big.h * 0.45), wideOf = (l.big.w * u) / 2; light.intensity = l.how === 'tall' ? 280 : 500; light.target.position.copy(mid); light.position.set(mid.x - wideOf * 0.35, 17, mid.z - wideOf * 1.1); light.angle = clamp(Math.atan((wideOf * 1.9) / 17), 0.3, 1.1); light.target.updateMatrixWorld(); glow.position.set(mid.x + wideOf * 1.6, 8, mid.z + wideOf);
+      const u = b.unit, put = (o: T.Object3D, x: number, y: number, s: number, turn: number) => { const p = b.point(x, y); o.position.set(p.x, -0.29, p.z); o.scale.setScalar(s); o.rotation.y = turn; };
+      dial.visible = l.side.x > 150; put(dial, l.side.x / 2 - 10, l.h - 90, u * 62, 0.3); pair.visible = l.side.x > 240; put(pair, l.w - 90, l.h * 0.4, u * 56, 0.5);
+      const mid = b.point(l.big.x + l.big.w / 2, l.big.y + l.big.h * 0.45), wideOf = (l.big.w * u) / 2; light.target.position.copy(mid); light.position.set(mid.x - wideOf * 0.35, 17, mid.z - wideOf * 1.1); light.angle = clamp(Math.atan((wideOf * 1.9) / 17), 0.3, 1.1); light.target.updateMatrixWorld(); glow.position.set(mid.x + wideOf * 1.6, 8, mid.z + wideOf);
     },
     tick: (dt) => { t += dt; swing = Math.max(0, swing - dt * 0.6); if (!stage.api.calm) needle.rotation.y = -0.4 + Math.sin(t * 0.7) * 0.05 + Math.sin(t * 9) * 0.12 * swing; },
   };

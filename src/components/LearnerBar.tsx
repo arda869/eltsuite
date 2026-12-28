@@ -7,6 +7,8 @@ import type { ClassDoc } from '../lib/classes';
 import { ask } from '../lib/ask';
 import { leaveLessonSession } from '../lib/lessonSession';
 import { isGuestTab, isProxyTab } from '../lib/proxy';
+import { isLearningTab } from '../lib/learningTab';
+import { backToMyClasses } from '../lib/learning';
 import { ThemeChoice } from '../lib/theme';
 import { useDismiss } from '../lib/useDismiss';
 import { AppSetupDialog } from './AppSetup';
@@ -24,7 +26,7 @@ import { useOrgShown } from '../lib/classRules';
 import { db } from '../lib/firebase';
 import { theme } from '../lib/themes';
 import { openSearch } from '../search/SearchLauncher';
-import { PhoneBack, PhoneBar, usePhone } from './phone';
+import { AccountPanel, PhoneBack, PhoneBar, usePhone } from './phone';
 import './learner-bar.css';
 import '../notebook/inLesson.css';
 
@@ -125,10 +127,10 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
   const { user, profile, signOutNow } = useAuth();
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState(false);
-  const guest = isGuestTab();
+  const guest = isGuestTab(), learning = isLearningTab(); // a teacher who is a learner here
   const [dialog, setDialog] = useState<'' | 'picture' | 'app' | 'secret'>('');
-  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false)), menu = useRef<HTMLDivElement>(null);
-  useLeaving(menu, open);
+  const phone = usePhone(), ref = useDismiss<HTMLDivElement>(open && !phone, () => setOpen(false)), menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open && !phone);
   if (!user) return null;
   const name = profile?.displayName ?? '';
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
@@ -145,7 +147,7 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
         {profile?.avatar ? <Avatar k={profile.avatar} size={36} /> : initials(name)}
       </button>
       {open && (
-        <div ref={menu} className="menu" role="menu">
+        <AccountPanel box={menu} onClose={() => setOpen(false)}>
           <div className="who">
             <strong>{name}</strong>
             {!guest && <span className="hint">{c?.name}</span>}
@@ -153,8 +155,8 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
           {!guest && row('search', 'Search', () => { setOpen(false); openSearch(); })}
           {print && <span className="lb-phone">{row('print', 'Print this lesson', () => { setOpen(false); print(); })}</span>}
           {row('person', 'Choose a profile picture', () => show('picture'))}
-          {!guest && row('bell', 'App and notifications', () => show('app'))}
-          {!isProxyTab() && !!learnerId && row('lock', 'Change my PIN or password', () => show('secret'))}
+          {!guest && !learning && row('bell', 'App and notifications', () => show('app'))}
+          {!isProxyTab() && !learning && !!learnerId && row('lock', 'Change my PIN or password', () => show('secret'))}
           <button type="button" role="menuitem" className="menu-link" aria-expanded={reading} onClick={() => setReading((v) => !v)}>
             <UiIcon name="textSize" size={16} />
             Text size and reading
@@ -163,8 +165,9 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
           <ThemeChoice inMenu />
           {guest
             ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your teacher keeps your answers. To come back, join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
+            : learning ? row('classes', 'Back to my classes', () => { setOpen(false); void backToMyClasses(); })
             : row('signOut', 'Sign out', () => void signOutNow())}
-        </div>
+        </AccountPanel>
       )}
       {dialog === 'secret' && c && learnerId && <MySecretDialog classId={classId} classCode={c.classCode} learnerId={learnerId} onClose={() => setDialog('')} />}
       {dialog === 'app' && <AppSetupDialog onClose={() => setDialog('')} />}

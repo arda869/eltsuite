@@ -212,6 +212,8 @@ try {
   await assert.rejects(() => reserveCallRooms(admin, 'learner', groups(2)), { code: 'permission-denied' });
   for (const bad of [['breakout:c-groups:g0', 'breakout:c1:g1'], ['breakout:c-groups:g0', 'breakout:c-groups:g0'], ['breakout:c-groups:g0', 'instant:grouper'], []]) await assert.rejects(() => reserveCallRooms(admin, 'grouper', bad), { code: 'invalid-argument' });
   await assert.rejects(() => reserveCallRooms(admin, 'grouper', groups(13)), { code: 'resource-exhausted' });
+  for (const status of ['archived', 'deleted']) { await admin.doc('classes/c-groups').update({ status }); await assert.rejects(() => reserveCallRooms(admin, 'grouper', groups(1)), { code: 'failed-precondition' }, status); }
+  await admin.doc('classes/c-groups').update({ status: 'active' });
   const together = await reserveCallRooms(admin, 'grouper', groups(3));
   assert.equal(new Set(together.map(r => r.name)).size, 3);
   for (const [i, r] of together.entries()) assert.equal((await admin.doc(`callRooms/${r.name}`).get()).get('for'), groups(3)[i]);
