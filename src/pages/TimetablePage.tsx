@@ -396,7 +396,7 @@ function Week() {
   const onPick = (ev: GridEv, at: Anchor) => void (asLearner(ev) ? navigate(asLearner(ev)) : doubled() || (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at })));
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
-    if (asLearner(ev)) return [{ label: 'Open the class', icon: 'fullscreen', onClick: () => navigate(asLearner(ev)) }];
+    if (asLearner(ev)) return [{ label: 'Open the class', icon: 'classes', onClick: () => navigate(asLearner(ev)) }];
     const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o));
     return [
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
