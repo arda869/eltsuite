@@ -537,7 +537,11 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       const opens = async (what, press) => { await none(what); await press(); await f.waitForURL(new RegExp('/lesson/' + d.itemId)); await f.locator('.frame-body').first().waitFor(); await f.waitForTimeout(600); need(!(await say.count()) && !(await f.locator('.kp-window').count()), `${what}: opening the lesson asks something`); await nothing(what); };
       // The lesson itself: nothing in its bar, one row in its menu, which says why.
       await f.goto(at); await f.locator('.frame-body').first().waitFor(); await none('The lesson’s bar'); await axe(f, 'A lesson on a teacher’s phone', out);
-      const more = f.getByRole('button', { name: /^More/ }).first(); await more.click(); await f.getByRole('button', { name: 'Teach live', exact: true }).or(f.getByRole('menuitem', { name: 'Teach live', exact: true })).click(); await said('The lesson’s menu');
+      const more = f.getByRole('button', { name: /^More: / }); await more.click(); const list = f.locator('.pho-sheet .pt-more-list');
+      // The class's names open in the same sheet, and its first row stays where a finger can press it.
+      await list.getByText('View as a learner…').click(); await list.locator('.va-list button').first().waitFor(); await f.waitForTimeout(400);
+      const room = await list.evaluate((l) => { const sheet = l.parentElement; sheet.scrollTo(0, 0); return l.getBoundingClientRect().top - sheet.querySelector('header').getBoundingClientRect().bottom; }); need(room >= -1, `The sheet’s first row is behind its title (${room} px)`);
+      await f.getByRole('button', { name: 'Teach live', exact: true }).or(f.getByRole('menuitem', { name: 'Teach live', exact: true })).click(); await said('The lesson’s menu');
       // Its links, with everything they can carry: the lesson opens behind the window.
       for (const q of ['?teach=1', '?teach=1&video=no', '?task=meet-a&teach=1&race=1']) { await f.goto(at + q); await said(q); await f.locator('.frame-body').first().waitFor(); need(!/teach=1/.test(f.url()), `${q} stays in the address`); }
       // The places with a lesson in them open it.

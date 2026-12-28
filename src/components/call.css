@@ -273,4 +273,4 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 }
 .ks-people > ul { flex: 0 1 auto; }
 .ks-people > .ks-nothere { flex: 1 1 auto; max-height: none; min-height: 90px; }
-.ks-menu .ks-share .sic, .ks-menu .ks-share > svg { width: 16px; color: var(--accent); }
+.ks-menu .ks-sendlink > svg { width: 16px; color: var(--accent); }

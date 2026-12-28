@@ -468,7 +468,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
             </span>
             Copy the call’s link
           </button>
-          <ShareOut link={callLinkUrl(call.code)} title={call.title} role="menuitem" className="ks-share" />
+          <ShareOut link={callLinkUrl(call.code)} title={call.title} role="menuitem" className="ks-sendlink" />
         </>
       )}
     </span>
