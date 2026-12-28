@@ -391,7 +391,7 @@ html[data-phone] :is(.ttb-new, .ttb-sday-mo) { display: none; }
 html[data-phone] .ttb-sched, html[data-phone] .ttb-scroll { padding-bottom: 88px; }
 html[data-phone] .ttb-bar .ttb-today { height: 44px; padding: 0 12px; font-size: 14px; }
 html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px; height: 44px; }
-html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.35vw, 17px); white-space: nowrap; text-align: right; padding-right: 4px; }
+html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.35vw, 17px); white-space: pre; text-align: right; padding-right: 4px; }
 html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 @media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }

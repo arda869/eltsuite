@@ -21,7 +21,9 @@ import { ChatGame } from '../minigames/inChat';
 import type { MiniGame } from '../minigames/model';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
-import { tell } from '../lib/ask';
+import { closeUnlessTyped, tell } from '../lib/ask';
+import { useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
@@ -179,6 +181,9 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
   );
 }
 
+// On a phone the picture and the name open what else there is about the person or the group, so the name has the room.
+const Who = ({ about, name, children }: { about?: ChatPage['about']; name: string; children: ReactNode }) => about
+  ? <button type="button" className="chat-who chat-about" aria-expanded={about.open} aria-label={`${name}. ${about.label}`} onClick={about.toggle}>{children}</button> : <>{children}</>;
 // In the People app the chat has the whole of its bar: a line about the person (page.sub), the button
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
 export type ChatPage = { /** Under the name: what else there is of this person. */ tabs?: ReactNode; /** Another tab's page, in place of the messages. */ instead?: ReactNode; face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
@@ -246,6 +251,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     timer = window.setTimeout(focus, 0);
     return () => window.clearTimeout(timer);
   }, [edKey]);
+  const phone = usePhone();
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
@@ -463,15 +469,17 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
           <UiIcon name="prev" size={18} />
         </button>
+        <Who about={phone ? page?.about : undefined} name={title}>
         {page?.face ?? <span className={'msg-av' + (c.kind === 'group' ? ' group' : '') + (isSelf(c) ? ' self' : '')}>{c.kind === 'group' ? <UiIcon name="groups" size={16} /> : isSelf(c) ? <UiIcon name="pen" size={15} /> : <PersonFace id={c.members.find((k) => k !== me.key)} name={title} size={36} status />}</span>}
         <span className="chat-head-t">
           <b data-tip={c.kind === 'dm' && !isSelf(c) ? whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner') : undefined}>{title}</b>
           <span className="hint">{page?.sub ? page.sub : isSelf(c) ? (teacher ? 'Only you can see this' : 'Notes for yourself. Your teacher can see class chats') : c.kind === 'group' ? `${c.members.length} people: ${c.members.map((k) => (k === me.key ? 'you' : (c.names[k] ?? '').split(' ')[0])).join(', ')}` : whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner')}</span>
         </span>
+        </Who>
         {page ? (
           <span className="chat-acts">
             {!isSelf(c) && <CallButtons c={c} me={me} />}
-            {page.about && (
+            {page.about && !phone && (
               <button type="button" className={'icon-btn chat-about' + (page.about.open ? ' on' : '')} onClick={page.about.toggle} aria-expanded={page.about.open} aria-label={page.about.label} data-tip={page.about.label}>
                 <UiIcon name="info" size={18} />
               </button>
