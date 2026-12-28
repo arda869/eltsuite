@@ -20,6 +20,7 @@ import type { Status } from '../../lib/status';
 import { answersOf, since, type Mate, type Thing } from './book';
 import { Face, GroupFace, ThingRow } from './parts';
 import { groupLine } from './PeopleHome';
+import { isClassChat } from '../../lib/classRules';
 
 const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGroup));
 
@@ -181,7 +182,7 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
           ))}
         </ul>
         {cls && <Link className="pp-link" to={`/class/${cls.id}`}>Open {cls.name}</Link>}
-        <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>
+        {isClassChat(c) ? <p className="hint">Everyone in the class is in this chat. People join and leave with the class.</p> : <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>}
       </section>
       {adding && <AddToGroup c={c} dir={dir} onClose={() => setAdding(false)} />}
     </Pane>

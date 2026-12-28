@@ -15,6 +15,7 @@ export { observeLearnerResponses } from './learning/observations.js';
 export { checkSubTask } from './learning/check-subtask.js';
 export { submitAnonymousSurvey } from './learning/survey.js';
 export { deleteConversation } from './messaging/delete.js';
+export { openClassChats, classChatFollows, classChatPeople, classChatsFollowOrg } from './messaging/class-chat.js';
 export { startChat } from './messaging/start.js';
 export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
@@ -49,6 +50,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
+import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
 
 initializeApp();
@@ -150,6 +152,11 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt) return;
   // "Started a call" messages: the call notification already said so.
   if (call?.at && d.last.by === call.by && Math.abs(d.lastAt - call.at) < 15e3) return;
+  // The class chat during an online lesson is beside the lesson, so nobody's phone rings for it.
+  if (isClassChat(d) && d.classId) {
+    const live = (await getFirestore().doc(`classes/${d.classId}/live/state`).get()).data();
+    if (live?.teaching && live.chat && Date.now() - (live.updatedAt?.toMillis?.() ?? 0) < 10 * 60e3) return;
+  }
   const to = (d.members ?? []).filter((k) => k !== d.last.by && (d.seen?.[k] ?? 0) < d.lastAt && (d.pushed?.[k] ?? 0) < d.lastAt);
   if (!to.length) return;
   // Anyone recording in the studio gets the message quietly: no phone notification.

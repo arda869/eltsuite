@@ -1,3 +1,5 @@
+import { useClassChats } from '../../messages/classChat/useClassChats';
+import { mayCall, messageRules } from '../../lib/classRules';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
@@ -107,6 +109,8 @@ function People() {
     folders: useFolders(uid),
     classes: useTeacherClasses(uid).classes,
   };
+  const learnerClass = profile?.role === 'learner' ? profile.classId : '';
+  useClassChats(raw, learnerClass ? [learnerClass] : (src.classes ?? []).filter((c) => c.status === 'active' && !c.session && messageRules(c).chat).map((c) => c.id));
   const links = useMyLinks(uid);
   const myProfile = useTeacherProfile(teacher && org?.policy?.profiles ? uid : undefined);
   const nudge = !!org?.policy?.profiles && myProfile !== undefined && !answersOf(org, myProfile).length;
@@ -244,7 +248,8 @@ function People() {
   const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   // Someone in the list: writing to them, and calling them, as the buttons beside them do.
   const callsTo = (p: Person): MenuItem[] => {
-    const c = dms.get(p.key);
+    const c = dms.get(p.key), roles = { [me!.key]: me!.role, [p.key]: p.role };
+    if (dir?.rules && !mayCall(dir.rules, c ?? { members: [me!.key, p.key], kind: 'dm', roles })) return callRows(c, me!, onCall?.chatId, async () => c!).filter((x) => x !== 'sep' && x.label === 'Join the call');
     return callRows(c, me!, onCall?.chatId, async () => {
       if (c) return c;
       const id = await openChat(me!, [p]);

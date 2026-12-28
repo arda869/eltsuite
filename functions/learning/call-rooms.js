@@ -1,5 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { rulesOfLearner } from '../messaging/class-check.js';
+import { mayCall } from '../messaging/class-rules.js';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
@@ -24,6 +26,9 @@ export async function reserveCallRooms(db, uid, forWhats) {
     const chat = (await db.doc(`chats/${id}`).get()).data();
     const key = learner ? user.learnerId : uid;
     if (!chat?.members?.includes(key)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
+    // A learner rings the people their class allows.
+    const rules = learner ? await rulesOfLearner(db, key, user.classId) : null;
+    if (rules && !mayCall(rules, chat)) throw new HttpsError('permission-denied', 'You can’t start a call in this chat.');
   } else if (teacher && kind === 'instant' && id === uid && !extra) {
     // The teacher's own instant room.
   } else if (teacher && kind === 'session' && !extra) {

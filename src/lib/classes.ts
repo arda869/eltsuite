@@ -47,9 +47,9 @@ export type ClassDoc = {
   teacherIds?: string[]; // co-teacher uids, for queries
   invites?: Record<string, { role: 'co' | 'viewer'; by: string; at: number }>; // keyed by email with . replaced by ,
   inviteEmails?: string[];
-  discussion?: { learnersStart?: boolean; approval?: boolean; muted?: string[]; track?: boolean };
+  discussion?: import('../../functions/messaging/class-rules.js').ClassDiscussion;
   cover?: string | null; // "preset:<key>" or "media:<id>"
-  messaging?: { learnerElements?: boolean; mode?: MessagingMode }; // learners may send task elements in messages; who learners may write to
+  messaging?: import('../../functions/messaging/class-rules.js').ClassMessaging; // read through messageRules, with the organisation's limits
   profile?: { photos?: boolean; names?: NameShow }; // learners may upload a photo; how learners' names show to each other
   nicknames?: Record<string, string>; // learner id → nickname, when names show as nicknames
   accounts?: { email?: 'off' | 'optional' | 'required' }; // learners link an email (Google sign-in, email summaries)
@@ -151,7 +151,7 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
   throw new Error('We couldn’t find a free class code. Try again.');
 }
 
-export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>> | Record<string, unknown>) {
+export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'discussion' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>> | Record<string, unknown>) {
   const batch = writeBatch(db);
   batch.update(doc(db, 'classes', c.id), patch);
   if (patch.name) batch.update(doc(db, 'classCodes', c.classCode), { className: patch.name });

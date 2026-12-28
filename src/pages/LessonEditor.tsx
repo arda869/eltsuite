@@ -124,6 +124,7 @@ import { NeedYou, PhoneTeach, type TeachSheet } from '../components/PhoneTeach';
 import { ClassTools, type ClassTool } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
 import { ModeMenu, type Mode } from '../components/ModeMenu';
+import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/LessonChat';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
@@ -584,6 +585,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     document.addEventListener('visibilitychange', beat);
     return () => (window.clearInterval(id), document.removeEventListener('visibilitychange', beat));
   }, [mineLive, classId]);
+  const lessonChat = useTeacherLessonChat(classId, live, teachingHere && !isFile);
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
@@ -691,6 +693,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
   const [paneTab, setPaneTab] = useState<PaneTab>('task');
   const [popTab, setPopTab] = useState<PaneTab>('task'); // the same tabs, in the live answers' own window
+  useEffect(() => { if (!lessonChat && paneTab === 'chat') setPaneTab('people'); }, [!lessonChat, paneTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const toolsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!timerMenu && !toolsOpen) return;
@@ -1151,6 +1154,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         sync: false,
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
         teaching: true,
+        chat: videoHere && !isFile ? await chatForLesson(c) : null,
         itemId,
         taskId: selected,
         teacherName: (user?.displayName || user?.email?.split('@')[0] || tr('Your teacher')).split(' ')[0],
@@ -2411,7 +2415,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               show={seeWork} onShown={() => setSeeWork(null)}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
               top={toolsInPane && !popout && !callDocked ? classTools : undefined}
-              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length + stuckN > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
+              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length + stuckN > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, chat: lessonChat, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
@@ -2669,7 +2673,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             stage={callStage} setStage={setCallStage}
             classOpen={panels.right} onClass={panels.toggleRight} see={seeWork}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
-            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
+            chat={lessonChat} tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
             record={callOpen && <RecordButton call={callOpen} className="" />}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
           /></Suspense>

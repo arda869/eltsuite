@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { clearLeftClasses } from './delete.js';
+import { CLASS_CHAT } from '../messaging/class-rules.js';
 
 // Removes a class for good. It runs here, not in the browser, because some of what a class holds is
 // private to its learners (their notes, their survey receipts) or written only by the server, so the
@@ -38,6 +39,8 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     const code = await db.doc(`classCodes/${c.classCode}`).get();
     if (code.exists && code.get('classId') === classId) await code.ref.delete();
   }
+  // The class chat becomes a group of the teacher's own, as one they made: theirs to keep or to delete.
+  for (const chat of (await db.collection('chats').where('classId', '==', classId).where('createdBy', '==', CLASS_CHAT).get()).docs) await chat.ref.update({ createdBy: c.teacherId });
   await ref.delete();
   return { deleted: true };
 }

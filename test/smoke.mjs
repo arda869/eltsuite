@@ -18,6 +18,7 @@ import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
@@ -12254,6 +12255,7 @@ const J = {
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
   ...chatJourneys({ session, BASE }),
+  ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...teamsJourneys({ session, axe, BASE, found: A11Y_FOUND }),

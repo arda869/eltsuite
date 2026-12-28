@@ -20,7 +20,9 @@ import { LearnerBar } from '../components/LearnerBar';
 import { usePhone } from '../components/phone';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
-import { useThreads, useUnreadThreads } from '../lib/discussion';
+import { useMyClassChats } from '../messages/classChat/useClassChats';
+import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion';
+import { useOrgShown } from '../lib/classRules';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
@@ -109,7 +111,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
-  const threads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
+  useMyClassChats(learnerId, c && !isProxyTab() && !c.session && messageRules(c).chat ? classId : undefined);
+  const talks = discussionIsOn(c, useOrgShown(c?.org));
+  const threads = useThreads(talks ? classId : '', user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const unreadThreads = useUnreadThreads(classId, threads, user?.uid);
   const inSection = visible.filter((i) => groupOf(i.type) === section);
   const groups = [
@@ -436,7 +440,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-            <section className="lh-card">
+            {talks && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
                 <Link className="btn link small" to="/discuss">
@@ -459,7 +463,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               ) : (
                 <span className="hint">Nothing here yet.</span>
               )}
-            </section>
+            </section>}
           </aside>
           </div>
         </PageFrame>

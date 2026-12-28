@@ -10,6 +10,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupName } from '../../functions/messaging/group-name.js';
+import { isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
 import { groupWithout, managesGroup } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { miniName } from '../minigames/model';
@@ -62,6 +63,8 @@ export type Msg = {
   file?: { id: string; title: string; kind: string; ownerName: string; copy?: boolean /* opening it asks to make their own */ } | null; // a file from Files, shown with a preview
   place?: { kind: 'folder' | 'lesson'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together
   voice?: { media: string; parts: number; secs: number; levels: number[]; from?: { chat: string; msg: string } } | null; // a voice note (src/messages/voice); from: the one it was forwarded from
+  att?: { media: string; name: string; size: number; parts: number } | null; // a file from a learner's device (src/messages/files)
+  has?: string[]; // what is in a learner's message besides words (class-rules.js), for the rules
   heard?: string[]; // who has played it; only used for each person's own dot
   reactions?: Record<string, string[]>;
   edited?: number;
@@ -115,6 +118,11 @@ function useChatList(me?: string) {
       () => setList([]),
     );
   }, [me]);
+  useEffect(() => {
+    const look = () => setList((l) => l && [...l]);
+    window.addEventListener('ll-seen', look);
+    return () => window.removeEventListener('ll-seen', look);
+  }, []);
   return list;
 }
 // For learners, other learners' names as the class shows them (first name, initial, nickname…).
@@ -122,7 +130,12 @@ export function withShownNames(list: Chat[] | null, nameFor?: (key: string, name
   if (!list || !nameFor) return list;
   return list.map((c) => ({ ...c, names: Object.fromEntries(Object.entries(c.names).map(([k, v]) => [k, c.roles?.[k] === 'learner' ? nameFor(k, v) : v])) }));
 }
-export const unreadIn = (c: Chat, me: string) => !c.nothingNew && !!c.last && c.last.by !== me && (c.seen?.[me] ?? 0) < c.lastAt;
+export const unreadIn = (c: Chat, me: string) => !c.nothingNew && !!c.last && c.last.by !== me && Math.max(c.seen?.[me] ?? 0, seenHere.get(c.id) ?? 0) < c.lastAt;
+// In a large class chat everybody's “I've seen it” would reach everybody else, again and again. There it is kept on this
+// device and written down now and then, and read receipts aren't sent.
+const MANY = 30, SEEN_EVERY = 5 * 60_000;
+const seenHere = new Map<string, number>(), seenWritten = new Map<string, number>();
+const inMany = (c: Chat) => isClassChat(c) && c.members.length > MANY;
 export function useUnread(me?: string) {
   const chats = useChats(me);
   return useMemo(() => (chats ?? []).filter((c) => me && unreadIn(c, me)).length, [chats, me]);
@@ -190,15 +203,14 @@ const named = (people: Person[]) => people.map((p) => ({ key: p.key, name: p.nam
 const serverChat = async (data: { chatId?: string; me?: string; title?: string; people: ReturnType<typeof named> }) => (await httpsCallable<typeof data, { id: string }>(getFunctions(app, 'us-central1'), 'startChat')(data)).data.id;
 /** Why a chat couldn't be started, when it is because of who it was with; otherwise the usual words. */
 export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' ? (e as Error).message : usual);
-/** The class's own chat, named after it, with its learners: the one already there (with anyone who joined since), or a new one. */
-export async function openClassChat(me: Person, c: { id: string; name: string }, learners: Person[]): Promise<string> {
-  const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
-  const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
-  if (!there) return openChat(me, learners, c.name);
-  await showAgain(there, me.key);
-  const joined = learners.filter((l) => !there.members.includes(l.key));
-  if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
-  return there.id;
+/** The chats of these classes, made and put right by our server (functions/messaging/class-chat.js): class → chat. */
+export const openClassChats = async (classIds: string[]) => (await httpsCallable<{ classIds: string[] }, { chats: Record<string, string> }>(getFunctions(app, 'us-central1'), 'openClassChats')({ classIds })).data.chats;
+/** The class's own chat, back in the list if this person had taken it out. Nothing when the class has none now. */
+export async function openClassChat(me: Person, classId: string): Promise<string | undefined> {
+  const id = (await openClassChats([classId]))[classId];
+  const chat = id ? await getDoc(doc(col, id)) : null;
+  if (chat?.exists()) await showAgain({ ...(chat.data() as Chat), id: chat.id }, me.key);
+  return id;
 }
 // Only the teacher who started the group can (managesGroup). The class a group belongs to never changes.
 export const addToGroup = (c: Chat, people: Person[]) => serverChat({ chatId: c.id, people: named(people) });
@@ -215,18 +227,26 @@ export const renameGroup = (c: Chat, title: string) => updateDoc(doc(col, c.id),
 export const markRead = (c: Chat, me: string, receipts = true) => {
   const now = serverNow();
   const p: Record<string, number> = {};
+  if (inMany(c)) {
+    if (!unreadIn(c, me)) return;
+    seenHere.set(c.id, now);
+    window.dispatchEvent(new Event('ll-seen'));
+    if (now - (seenWritten.get(c.id) ?? 0) < SEEN_EVERY) return;
+    seenWritten.set(c.id, now);
+    return updateDoc(doc(col, c.id), { [`seen.${me}`]: now }).catch(() => {});
+  }
   if ((c.seen?.[me] ?? 0) < c.lastAt) p[`seen.${me}`] = now;
   if (receipts && (c.read?.[me] ?? 0) < c.lastAt) p[`read.${me}`] = now;
-  if ((c.got?.[me] ?? 0) < c.lastAt) p[`got.${me}`] = now;
+  if (!isClassChat(c) && (c.got?.[me] ?? 0) < c.lastAt) p[`got.${me}`] = now;
   return Object.keys(p).length > 0 && updateDoc(doc(col, c.id), p).catch(() => {});
 };
 /** Someone else's last message can be marked unread again, to come back to. What the others see of it stays. */
 export const canMarkUnread = (c: Chat, me: string) => !!c.last && c.last.by !== me && !unreadIn(c, me);
-export const markUnread = (c: Chat, me: string) => updateDoc(doc(col, c.id), { [`seen.${me}`]: c.lastAt - 1 }).catch(() => {});
+export const markUnread = (c: Chat, me: string) => (seenHere.delete(c.id), updateDoc(doc(col, c.id), { [`seen.${me}`]: c.lastAt - 1 }).catch(() => {}));
 // The app has the new messages (it is open somewhere): "delivered", as two grey ticks.
 export function markGot(list: Chat[], me: string) {
   const now = serverNow();
-  for (const c of list) if (c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: now }).catch(() => {});
+  for (const c of list) if (!isClassChat(c) && c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: now }).catch(() => {});
 }
 // Where a message of mine has got to with each of the others: sent, delivered, read.
 export type Tick = 'waiting' | 'sent' | 'got' | 'read';
@@ -268,7 +288,7 @@ export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && 
 // Without a connection it is kept and sent later (onItsWay). `late` hears of one refused after that.
 export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent, along?: (batch: WriteBatch, id: string) => void) {
   const at = serverNow();
-  const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
+  const clean = JSON.parse(JSON.stringify({ ...m, ...(me.role === 'learner' ? { has: kindsIn(m) } : {}), by: me.key, name: me.name, role: me.role, at }));
   // The message and the chat preview must either both save or both fail. A partial
   // send used to leave a message behind while telling the sender to retry it.
   const batch = writeBatch(db);
@@ -292,15 +312,15 @@ const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
   batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
   await onItsWay(batch.commit(), notSaved);
 };
-export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: serverNow() })));
-export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(m.voice ? { voice: null } : {}) });
+export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, ...(m.role === 'learner' ? { has: kindsIn({ ...m, ...patch }) } : {}), edited: serverNow() })));
+export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(m.voice ? { voice: null } : {}), ...(m.att ? { att: null } : {}) });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
 export function deleteWithUndo(c: Chat, m: Msg) {
   const { id: _id, ...rest } = m as Msg & Record<string, unknown>;
   void _id;
-  undoable.set(m.id, { chat: c.id, until: serverNow() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0, ...(m.voice ? { voice: m.voice } : {}) })) });
+  undoable.set(m.id, { chat: c.id, until: serverNow() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0, ...(m.voice ? { voice: m.voice } : {}), ...(m.att ? { att: m.att } : {}) })) });
   return deleteMsg(c, m);
 }
 export async function undoDelete(c: Chat, m: Msg) {

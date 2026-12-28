@@ -6,7 +6,7 @@ type Fields = Record<string, unknown>;
 const isMap = (v: unknown): v is Fields => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Settings that hold several, saved one by one. The rest (a meeting’s link, its number and its passcode) go together. */
-const SEVERAL = ['dates', 'teaching', 'messaging', 'profile', 'nicknames', 'accounts', 'learnerTools', 'printing', 'notebook'];
+const SEVERAL = ['dates', 'teaching', 'messaging', 'discussion', 'profile', 'nicknames', 'accounts', 'learnerTools', 'printing', 'notebook'];
 /** The same, once the class has them all: a class without them gets the whole set. */
 const ONCE_SAVED = ['learningProfile', 'trainingProfile', 'spelling', 'terms'];
 

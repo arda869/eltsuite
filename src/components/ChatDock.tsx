@@ -28,6 +28,7 @@ import { openMenuAt } from './ContextMenu';
 import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
 import { later } from './later';
 import { fetchChats, fetchNextPage } from '../lib/fetchAhead';
+import { isBesideLesson } from '../messages/classChat/beside';
 // The dock is on every screen, so a chat itself (it can hold any task, so it needs the editor) comes when one opens.
 const ChatView = later(() => import('../pages/MessagesPage').then((m) => m.ChatView), true);
 const NewChat = later(() => import('../pages/MessagesPage').then((m) => m.NewChat));
@@ -244,7 +245,7 @@ export function ChatDock() {
     const prev = seen.current;
     seen.current = Object.fromEntries(chats.map((c) => [c.id, c.lastAt]));
     if (!prev) return;
-    const fresh = chats.filter((c) => c.last && c.last.by !== me && c.lastAt > (prev[c.id] ?? 0));
+    const fresh = chats.filter((c) => c.last && c.last.by !== me && c.lastAt > (prev[c.id] ?? 0) && !isBesideLesson(c.id));
     if (!fresh.length || isQuiet()) return;
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.

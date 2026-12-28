@@ -1,3 +1,4 @@
+import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
@@ -217,7 +218,7 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const open = useOpenCall();
-  const on = callOn(c);
+  const on = callOn(c), may = useMayCall(c);
   const go = async (kind: CallKind) => {
     if (busy) return;
     setBusy(true);
@@ -233,7 +234,7 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
         <span className="vc-live" aria-hidden="true" /> Join
       </button>
     );
-  if (on) return null;
+  if (on || !may) return null;
   const cls = compact ? 'icon-btn dock-ic' : 'icon-btn call-ic';
   return (
     <>

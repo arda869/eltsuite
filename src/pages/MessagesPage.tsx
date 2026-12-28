@@ -10,6 +10,10 @@ import './people/chat.css';
 import { MicButton, VoiceAbove, VoiceBar, useVoiceNote } from '../messages/voice/VoiceBar';
 import { VoiceNote } from '../messages/voice/VoiceNote';
 import { forwardVoice, useMaySpeak } from '../messages/voice/voice';
+import '../messages/classChat/lesson-chat.css';
+import { useTalk } from '../messages/classChat/useTalk';
+import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
+import { isClassChat, kindsIn, type Kind } from '../lib/classRules';
 import { useVoiceList } from '../messages/voice/player';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
@@ -25,7 +29,7 @@ import { tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -178,7 +182,10 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
 export type ChatPage = { /** Under the name: what else there is of this person. */ tabs?: ReactNode; /** Another tab's page, in place of the messages. */ instead?: ReactNode; face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
 
-export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage }) {
+const KIND_WORDS: Record<Kind, string> = { pictures: 'pictures', gifs: 'GIFs', voice: 'voice notes', questions: 'questions', files: 'files', links: 'links' };
+/** `lesson`: beside an online lesson. Its line at the top takes the place of the chat's own. */
+export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage; lesson?: { top?: ReactNode } }) {
+  const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null);
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
   // From search: go to the message found, and show it for a moment.
   const found = useRef('');
@@ -247,7 +254,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const people = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
   const colleaguesHere = c.members.filter((k) => k !== me.key && c.roles[k] === 'teacher');
   // The class teacher decides whether learners may send task elements.
-  const elementsOk = teacher || dir.learnerElements !== false;
+  const elementsOk = teacher || talk.can('questions');
   const [err, setErr] = useState('');
   // Read receipts: a teacher can turn theirs off; then nobody sees when they've read, and they
   // don't see when others have (as in WhatsApp). Learners always share them.
@@ -317,7 +324,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const typing = useTyping(c.id, me.key);
   const quote = () => (replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null);
   // A voice note stands in the writing box while it is made (src/messages/voice).
-  const maySpeak = useMaySpeak(teacher, dir);
+  const maySpeak = useMaySpeak(teacher, dir) && (teacher || talk.can('voice'));
   const voice = useVoiceNote(c, me, quote, () => { setReplyTo(null); nearBottom.current = true; if (matchMedia('(hover: hover)').matches) write(); });
   useVoiceList(c.id, me.key, msgs);
   const send = async (keepFocus = false) => {
@@ -327,6 +334,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     if (!teacher && gameIn(content)) return setErr('Only teachers can send a minigame. Remove the minigame to send your message.');
     const tasky = blocksIn(content) + questionIds(content).length;
     if (!elementsOk && tasky) return setErr('Your teacher has turned off questions in messages. Remove them to send your message.');
+    const no = teacher ? [] : kindsIn({ text: plainOf(content), content }).filter((k) => !talk.can(k));
+    if (no.length) return setErr(`You can’t send ${no.map((k) => KIND_WORDS[k]).join(' or ')} in this class. Take ${no.length > 1 ? 'them' : `the ${KIND_WORDS[no[0]].replace(/s$/, '')}`} out, then send your message.`);
     setErr('');
     setBusy(true);
     try {
@@ -364,6 +373,13 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       setBusy(false);
     }
   };
+  const sendOne = async (f: File) => {
+    const stop = fileStop(f);
+    if (stop) return setErr(stop);
+    setErr('');
+    setBusy(true);
+    try { nearBottom.current = true; await sendFile(c, me, f, { replyTo: quote() }); setReplyTo(null); } catch (e) { console.error(e); setErr('We couldn’t send the file. Check your connection and try again.'); } finally { setBusy(false); }
+  };
   const startEdit = (m: Msg) => {
     if (!editing) before.current = content;
     focusAfterSend.current = true;
@@ -381,12 +397,13 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     days[days.length - 1][1].push(m);
   }
   const title = chatTitle(c, me.key);
-  const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
+  const ofClass = isClassChat(c), since = talk.lesson?.since ?? 0;
+  const hint = isSelf(c) ? 'Write a note…' : ofClass ? 'Write to the class…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
   const groupRows: MenuItem[] = [
     ...(me.role === 'teacher' ? [{ label: 'Rename the group', icon: 'rename', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
     ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
-    { label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) },
+    ...(ofClass ? [] : [{ label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) }] satisfies MenuItem[]),
   ];
   // The + in the writing box: what else can go in a message. The same menu for everyone, with what their class allows.
   const plus = () => boxRef.current?.querySelector<HTMLElement>('.chat-plus')?.focus();
@@ -402,7 +419,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   };
   const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
   const adds: MenuItem[] = [
-    { label: 'Picture…', icon: 'picture', onClick: () => inBox('picture') },
+    ...(teacher || talk.can('pictures') ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox('picture') } as MenuItem] : []),
+    ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => inBox('questions') } as MenuItem] : []),
     ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
@@ -410,16 +428,17 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
+  const firstOfLesson = since > 0 ? msgs?.find((m) => m.at >= since && m.at > (c.hidden?.[me.key] ?? 0))?.id : undefined;
   return (
     <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
-      <header className="chat-head">
+      {lesson?.top ?? <header className="chat-head">
         <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
           <UiIcon name="prev" size={18} />
         </button>
         {page?.face ?? <span className={'msg-av' + (c.kind === 'group' ? ' group' : '') + (isSelf(c) ? ' self' : '')}>{c.kind === 'group' ? <UiIcon name="groups" size={16} /> : isSelf(c) ? <UiIcon name="pen" size={15} /> : <PersonFace id={c.members.find((k) => k !== me.key)} name={title} size={36} status />}</span>}
         <span className="chat-head-t">
           <b data-tip={c.kind === 'dm' && !isSelf(c) ? whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner') : undefined}>{title}</b>
-          <span className="hint">{page?.sub ? page.sub : isSelf(c) ? (teacher ? 'Only you can see this' : 'Notes for yourself. Your teacher can see class chats') : c.kind === 'group' ? `${c.members.length} people: ${c.members.map((k) => (k === me.key ? 'you' : (c.names[k] ?? '').split(' ')[0])).join(', ')}` : whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner')}</span>
+          <span className="hint">{page?.sub ? page.sub : isSelf(c) ? (teacher ? 'Only you can see this' : 'Notes for yourself. Your teacher can see class chats') : ofClass ? `Everyone in the class: ${c.members.length} people` : c.kind === 'group' ? `${c.members.length} people: ${c.members.map((k) => (k === me.key ? 'you' : (c.names[k] ?? '').split(' ')[0])).join(', ')}` : whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner')}</span>
         </span>
         {page ? (
           <span className="chat-acts">
@@ -433,10 +452,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
               <UiIcon name="more" size={18} />
             </button>
           </span>
-        ) : c.kind === 'group' && (
+        ) : c.kind === 'group' && groupRows.length > 0 && (
           <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, groupRows)}><UiIcon name="more" size={18} /></button>
         )}
-      </header>
+      </header>}
       {page?.tabs}
       {page?.instead ?? <>
       <div className="chat-body" tabIndex={0} role="region" aria-label="Message history" onScroll={(event) => {
@@ -455,8 +474,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           <div key={d} className="chat-day">
             <span className="chat-day-h">{d}</span>
             {list.map((m, i) => (
+              <Fragment key={m.id}>
+              {m.id === firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}
               <Bubble
-                key={m.id}
                 m={m}
                 c={c}
                 me={me}
@@ -471,9 +491,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
                 onCopy={() => setCopying(m)}
                 onOpenShare={(id) => setOpenShare(id)}
               />
+              </Fragment>
             ))}
           </div>
         ))}
+        {since > 0 && msgs && !firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}
         <div ref={end} />
       </div>
       <div className="chat-typing" aria-live="polite">
@@ -488,7 +510,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           </>
         )}
       </div>
-      <div
+      {talk.words ? <p className="chat-shut" role="status">{talk.words}</p> : <div
         className="chat-compose"
         onKeyDownCapture={(e) => {
           // Not in a window opened from the box (a picture to add): its keys come through here too.
@@ -519,6 +541,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         {err && <span className="error">{err}</span>}
         {busy && <span className="hint" role="status">Sending your message…</span>}
         <VoiceAbove v={voice} />
+        {!teacher && <input ref={filePick} type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendOne(f); }} />}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
         {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
@@ -534,9 +557,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
               <Glyph icon="emoji" />
             </button>
             {emojiOpen && <EmojiWindow anchor={emojiBtn} onClose={() => setEmojiOpen(false)} onPick={(emoji) => { const ed = (boxRef.current?.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor; if (ed) insertEmoji(ed, emoji); write(); }} />}
-            <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
+            {(teacher || talk.can('gifs')) && <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
               GIF
-            </button>
+            </button>}
             {maySpeak && !editing && !busy && isEmptyContent(content) ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onClick={() => void send()} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send'}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {editing ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />}
@@ -554,7 +577,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
             </label>
           </span>
         )}
-      </div>
+      </div>}
       </>}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
@@ -655,14 +678,14 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
-  const words = m.text && !gifAlone && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
+  const words = m.text && !gifAlone && !m.att && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
   const rows: MenuItem[] = [
-    ...(!callOf(m) && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
+    ...(!callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
     ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
-    ...(mine ? ['sep', ...(m.fwd || m.voice ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
+    ...(mine ? ['sep', ...(m.fwd || m.voice || m.att ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   return (
     <div
@@ -705,6 +728,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                   <ForwardIcon /> Forwarded · {m.fwd.name.split(' ')[0]}, {dayText(m.fwd.at)} {clock(m.fwd.at)}
                 </span>
               )}
+              {m.att && <ChatFileCard att={m.att} chatId={c.id} />}
               {m.voice && <VoiceNote m={m} chatId={c.id} me={me.key} />}
               {callOf(m) && <CallCard m={m} c={c} me={me} mine={mine} />}
               {m.content && !isEmptyContent(m.content) && !(fileOf(m) && !m.file && /^I shared .* with you/.test(m.text)) && (
