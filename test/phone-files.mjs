@@ -40,7 +40,7 @@ async function reading(s, BASE, axe) {
   await s.p.waitForTimeout(1500);
   for (const [w, h, scheme] of [[390, 844], [360, 740, 'dark'], [844, 390]]) {
     const at = `at ${w} px`, d = await phone(s, w, h, scheme), page = d.locator('.cd-host .ProseMirror'), bar = d.locator('.wbar'), edit = d.getByRole('button', { name: 'Edit', exact: true }), more = d.getByRole('button', { name: 'Menu', exact: true });
-    await d.goto(`${BASE}/collab`); await d.locator('.af-row').first().waitFor({ timeout: 60000 }); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor();
+    await d.goto(`${BASE}/collab`); await d.locator('.af-row').first().waitFor({ timeout: 60000 }); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor(); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
     // To be read: nothing to write with, no keyboard, and the top line in reach.
     assert.equal(await page.getAttribute('contenteditable'), 'false', `it opens to be written in ${at}`); assert.equal(await bar.count(), 0);
     await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);

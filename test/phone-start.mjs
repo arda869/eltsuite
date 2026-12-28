@@ -17,7 +17,7 @@ async function starts(s, BASE, axe) {
     await sheet.getByRole('button', { name: 'All templates' }).tap(); const all = d.getByRole('dialog', { name: 'More templates' }); await all.waitFor(); await sheet.waitFor({ state: 'detached' }); await d.waitForTimeout(500); assert.ok(await all.isVisible(), `the templates closed with the sheet ${at}`);
     await d.goBack(); await all.waitFor({ state: 'detached' }); assert.match(d.url(), /\/collab$/);
     // A finger to the left shows Share and Delete; a touch elsewhere puts the row back and opens nothing.
-    const swipe = async (t) => { await row(t).scrollIntoViewIfNeeded(); const b = await row(t).boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); };
+    const swipe = async (t) => { await row(t).evaluate((x) => x.scrollIntoView({ block: 'center' })); const b = await row(t).boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); };
     await swipe('Term plan'); const act = (n) => d.locator('.row-swipe').getByRole('button', { name: n }); await act('Delete').waitFor(); await fingers(d, '.row-swipe', `Share and Delete ${at}`); await pic(d, `swipe-${w}`);
     await row('Book list').locator('.af-open').tap(); await act('Delete').waitFor({ state: 'detached' }); await d.waitForTimeout(300); assert.match(d.url(), /\/collab$/, `closing the row opened a file ${at}`);
     await swipe('Term plan'); await act('Share').tap(); await d.locator('.wn').first().waitFor(); await d.goBack(); await d.locator('.wn').first().waitFor({ state: 'detached' });
