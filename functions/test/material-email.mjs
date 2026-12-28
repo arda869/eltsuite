@@ -82,7 +82,7 @@ pass('A subject or a name can’t add a header or a person');
 
 // Who may.
 await refused({}, 'unauthenticated', /Sign in/, { caller: null });
-await refused({}, 'failed-precondition', /yours/, { caller: { uid: 'arda', token: { ...token, email_verified: false } } });
+await refused({}, 'failed-precondition', /Confirm your email address/, { caller: { uid: 'arda', token: { ...token, email_verified: false } } });
 await refused({}, 'permission-denied', /signed in as someone else/, { caller: { uid: 'arda', token: { ...token, proxyBy: 'boss' } } });
 await refused({}, 'permission-denied', /Only teachers/, { caller: { uid: 'u-mia', token: { email: 'mia@example.com', email_verified: true } } });
 await put('accounts/arda', { org: 'o1', suspended: true }); await refused({}, 'permission-denied', /paused/); await put('accounts/arda', { org: 'o1' });
