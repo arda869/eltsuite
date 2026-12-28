@@ -19,6 +19,11 @@ on:
         type: boolean
         required: false
         default: false
+      calls:
+        description: Class calls on our own tool, with seven and with thirteen people. Not part of a release yet
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -47,6 +52,42 @@ jobs:
           for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
           echo "$failed of 5 runs failed"
           test "$failed" = 0
+
+  # Class calls on our own tool are locked in the code (CLASS_CALLS_PROVEN, functions/calls/keys.js) until these have passed.
+  # They don't hold a release. When both have passed here, they move into .github/release-checks.yml.
+  calls:
+    name: Class calls, not in the release yet (${{ matrix.what }})
+    if: ${{ inputs.calls }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [seven people, thirteen people, how much is sent]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The check
+        env:
+          WHAT: ${{ matrix.what }}
+          SHOTS_DIR: shots
+        run: |
+          mkdir -p shots
+          if [ "$WHAT" = 'how much is sent' ]; then node test/calls-data.mjs; else node test/own-rooms-ui.mjs "--only=$WHAT"; fi
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: calls ${{ matrix.what }}
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The checks between the screens and the deploy, before a release starts. The list is .github/release-checks.yml.
   release:
@@ -105,7 +146,7 @@ jobs:
 
   verify:
     name: Build, smoke and accessibility
-    if: ${{ !inputs.journey && !inputs.screens && !inputs.release }}
+    if: ${{ !inputs.journey && !inputs.screens && !inputs.release && !inputs.calls }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

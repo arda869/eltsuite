@@ -20,6 +20,7 @@ import { APP_LIST, appDefault, appSwitch, PLANS, addSuperAdmin, newOrg, removeOr
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
+import { CallTools } from './CallTools';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedOf } from './attention';
 import { askAppOff } from './askAppOff';
@@ -585,6 +586,9 @@ export function SuperApps({ d }: { d: SuperData }) {
       </Panel>
       <Panel title="Rooms in online lessons">
         <LessonScreenSwitch />
+      </Panel>
+      <Panel title="What runs calls">
+        <CallTools />
       </Panel>
     </div>
   );

@@ -110,7 +110,12 @@ async function tasks(s, BASE) {
 // The ••• of a message has the rows of a computer’s, for the teacher’s own messages and for the others’.
 async function messages(s, BASE) {
   const { lenaChat } = await seedPeople(s.p, BASE), d = await phone(s, 390, 844), words = 'Can you look at the second task', own = 'The question loop worked';
-  const read = async (x, text, how) => { const b = x.locator('.bub', { hasText: text }).last(); await b.waitFor({ timeout: 60000 }); if (how === 'tap') await b.locator('.bub-box').tap(); else await b.hover(); await b.getByRole('button', { name: 'More', exact: true })[how](); const got = await rows(x); await shutMenu(x); return got; };
+  const read = async (x, text, how) => {
+    const b = x.locator('.bub', { hasText: text }).last(); await b.waitFor({ timeout: 60000 });
+    // A tap on a message opens a sheet from below with all of it; a computer has Reply and React beside the message, and the rest under More.
+    if (how === 'tap') { await b.locator('.bub-box').tap(); const sheet = x.locator('.bub-sheet'); await sheet.waitFor(); await x.waitForTimeout(300); const got = (await sheet.locator('.pho-row').allInnerTexts()).map((t) => t.trim()); assert.ok(got.includes('Reply') && await sheet.getByRole('group', { name: 'React' }).count(), `${text}: Reply or React is missing: ${got}`); await x.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); return got; }
+    await b.hover(); await b.getByRole('button', { name: 'More', exact: true })[how](); const got = await rows(x); await shutMenu(x); return got;
+  };
   await s.p.goto(`${BASE}/people?c=${lenaChat}`); await d.goto(`${BASE}/people?c=${lenaChat}`);
   for (const text of [words, own]) same(`A message (${text})`, await read(s.p, text, 'click'), await read(d, text, 'tap'));
   await d.context().close();

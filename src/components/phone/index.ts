@@ -3,6 +3,7 @@
 //   <PhoneBar>      the places along the bottom, with their counts. <TeacherPlaces/> is the teacher's; a learner's is in LearnerBar.tsx.
 //   <PhoneBack>     the thin back arrow at the top left, in place of an app's icon.
 //   <PhoneSheet>    what comes up from the bottom: a handle, its name, Close, pull down, Back. <SheetRow> is a row in one.
+//   <AccountPanel>  what your picture at the top opens.
 //   <PhoneMain>     the one main button of a list, floating above the bar. It is only its icon while the page scrolls down.
 //   <RowSwipe>     the buttons under a row, for a finger that moves it to the left: every list uses it.
 //   <WritingBar>    the row above the keyboard while a document or a notebook page is written; <TextChoices> is the inside of its Aa sheet.
@@ -12,6 +13,7 @@ export { PhoneBar, type PhonePlace } from './PhoneBar';
 export { PhoneBack } from './PhoneBack';
 export { PhoneHead } from './PhoneHead';
 export { PhoneSheet, SheetRow } from './PhoneSheet';
+export { AccountPanel } from './AccountPanel';
 export { RowSwipe } from './RowSwipe';
 export { PhoneMain } from './PhoneMain';
 export { TeacherPlaces } from './TeacherPlaces';

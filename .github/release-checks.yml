@@ -52,6 +52,18 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/chat-groups.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
   - name: Recording a lesson, off until it is turned on
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
+  - name: Calls on our own tool, who may be in one and what is counted
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-own-calls "node test/own-calls-access.mjs"
+  - name: Calls on our own tool, real pages through a stand-in relay
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-calls-ui.mjs
+  # Its long parts, with seven and with thirteen people, are in pr-checks.yml (“calls”) until they have passed on GitHub.
+  - name: Class calls on our own tool, two to five real pages through a stand-in SFU
+    run: |
+      npx playwright install --with-deps chromium
+      node test/sfu-check.mjs
+      node test/own-rooms-ui.mjs --only='turns off|one learner|groups:|moves the class|changes tool|Super Admin'
   - name: Class recording script privacy, QR access and migration
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs"
   - name: Learner discussion timeline and access
@@ -77,7 +89,7 @@ steps:
   - name: Applied Linguistics privacy and reuse journeys
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
   - name: Video editor and storyboard checks
-    run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+    run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/own-call-plan.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
   - name: Video access rules and service checks
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
   - name: Independent teacher-trainer permission rules

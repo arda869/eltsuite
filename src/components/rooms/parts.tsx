@@ -2,11 +2,11 @@ import { tipOf } from '../../lib/shortcuts';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Avatar } from '../avatars';
-import { I, MoreMenu, Video } from '../CallScreen';
+import { I, MoreMenu, useSeen, Video } from '../CallScreen';
 import { answerLabel, nodesById } from '../LivePanel';
 import { Chevron } from '../Chevron';
 import { useDismiss } from '../../lib/useDismiss';
-import { toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
+import { isOwnClass, makeLarger, toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
 import type { OpenCall } from '../../lib/calls';
 import { isAnswered, questionIds, scoreQuestion, type AnswerKey, type Responses } from '../../lib/questions';
 import { shownAnswers, shownContent, standing } from '../../lib/keptPlaces';
@@ -70,9 +70,12 @@ export function Menu({ label, name, items, className = '', up, size = 'md', chev
 
 // One person in the call. With the camera off, the tile keeps its size and shows their picture.
 export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { t: Tile; name: string; s: EngineState; hand?: boolean; sheet?: number | null; face?: number; over?: ReactNode; children?: ReactNode }) {
+  const box = useSeen<HTMLSpanElement>(t);
   const talk = s.speaker === t.id && t.audio && !t.local;
+  // In a class call on our own tool the faces are small, and any one of them can be made larger.
+  const can = !t.local && !!t.videoTrack && t.video && isOwnClass(s.call?.url ?? ''), large = can && s.larger === t.id;
   return (
-    <span className={'rm-tile' + (talk ? ' talk' : '')} data-person={t.key}>
+    <span ref={box} className={'rm-tile' + (talk ? ' talk' : '') + (large ? ' large' : '')} data-person={t.key}>
       {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <span className="rm-off">{t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={face} height={face} /> : <Avatar k={t.avatar} name={t.name} size={face} />}</span>}
       <span className="rm-name">
         {!t.audio && <span role="img" aria-label="Microphone off"><Ic n="micOff" s={12} /></span>}
@@ -80,6 +83,7 @@ export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { 
       </span>
       {hand && <span className="rm-hand" role="img" aria-label="Hand up"><Ic n="hand" s={14} /></span>}
       <Sheet n={sheet} />
+      {can && <button type="button" className="rm-larger" aria-pressed={large} aria-label={large ? `Make ${name} smaller` : `Make ${name} larger`} data-tip={large ? 'Make smaller' : 'Make larger'} onClick={() => makeLarger(t.id)}><Ic n={large ? 'mini' : 'full'} s={14} /></button>}
       {over && <span className="rm-over"><Ic n="plug" s={13} />{over}</span>}
       {children}
     </span>
