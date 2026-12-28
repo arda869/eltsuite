@@ -119,6 +119,7 @@ const LearnerDiscussion = lazy(() => import('./pages/LearnerDiscussion').then((m
 const SayCheck = lazy(() => import('./pronunciation/SayCheck').then((m) => ({ default: m.SayCheck })));
 const MinigamePage = lazy(() => import('./pages/MinigamePage').then((m) => ({ default: m.MinigamePage })));
 const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ default: m.ListenPage })));
+const CameraPage = lazy(() => import('./pages/CameraPage').then((m) => ({ default: m.CameraPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
 const ResourceHubPage = lazy(() => import('./resourceHub/ResourceHubPage'));
@@ -438,6 +439,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/r/:token" element={<SharedRecap />} />
           <Route path="/p/:code" element={<ListenPage />} />
           <Route path="/pronunciation/check/:classId/:itemId/:taskId/:nodeId" element={<TeacherOnly><AppGate app="classes"><SayCheck /></AppGate></TeacherOnly>} />
+          <Route path="/camera" element={<CameraPage />} />
           <Route path="/g/:code" element={<MinigamePage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />

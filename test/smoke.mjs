@@ -57,6 +57,7 @@ import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
 import { makeSoundJourneys } from './make-sound-journeys.mjs';
+import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
@@ -329,6 +330,7 @@ const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...phoneCameraJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
@@ -2534,7 +2536,7 @@ const J = {
     await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
     if(await dialog.getByText(/hidden/i).count())throw Error('A lesson file has no learners, so nothing in it is hidden: '+await dialog.getByText(/hidden/i).first().innerText());
     await dialog.getByText('The task is added to your lesson.').waitFor();
-    await dialog.getByRole('button',{name:'Add reviewed task'}).click();
+    await dialog.getByRole('button',{name:'Add to the lesson'}).click();
     await s.p.locator('.task-row.on').filter({hasText:'Read the invitation'}).waitFor({timeout:30000});
     // It took the empty task's place, with its answers and notes in the file.
     await s.p.waitForFunction(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),own=Object.keys(fs).filter(k=>/^sharedDocs\/import-file\/tasks\/[^/]+$/.test(k));return own.length===1&&JSON.stringify(fs[own[0]].content).includes('Saturday')&&Object.keys(fs).some(k=>k.startsWith('sharedDocs/import-file/taskNotes/import-task'));},null,{timeout:15000});
