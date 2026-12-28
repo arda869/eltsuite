@@ -128,7 +128,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
       const makePdf = makeResourceLessonPdf;
       void makePdf({ activity, collection, learnerIds: visibleIds.split(','), teacherIds: [], copies: 1, paper: 'a4', colour: 'colour' })
         .then(bytes => { if (!cancelled) { setA4Bytes(bytes); setA4Error(''); } })
-        .catch(() => { if (!cancelled) { setA4Bytes(null); setA4Error('The A4 preview could not be made. Try Preview print PDF.'); } })
+        .catch(() => { if (!cancelled) { setA4Bytes(null); setA4Error('We couldn’t make the A4 preview. Try Preview print PDF.'); } })
         .finally(() => { if (!cancelled) setA4Busy(false); });
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
@@ -178,7 +178,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
     {view === 'learner' && navSections.length > 1 && <div className="rhe-preview-task-nav" role="group" aria-label="Preview task navigation"><span>Task {pageIndex + 1} of {navSections.length}</span><div><button type="button" aria-label="Previous preview task" disabled={pageIndex <= 0} onClick={() => setPreviewSectionId(navSections[pageIndex - 1].id)}>←</button><button type="button" aria-label="Next preview task" disabled={pageIndex >= navSections.length - 1} onClick={() => setPreviewSectionId(navSections[pageIndex + 1].id)}>→</button></div></div>}
     {!classLayout && view === 'page' && pdfPages > 0 && <div className="rhe-a4-tools" role="group" aria-label="A4 preview controls"><button type="button" disabled={pdfPage <= 1} onClick={() => goToPdfPage(pdfPage - 1)} aria-label="Previous PDF page">←</button><span>Page {pdfPage} of {pdfPages}</span><button type="button" disabled={pdfPage >= pdfPages} onClick={() => goToPdfPage(pdfPage + 1)} aria-label="Next PDF page">→</button>{!classLayout && <><button type="button" disabled={pdfZoom <= .6} onClick={() => setPdfZoom(value => Math.max(.6, Math.round((value - .1) * 10) / 10))} aria-label="Zoom out PDF">−</button><span>{Math.round(pdfZoom * 100)}%</span><button type="button" disabled={pdfZoom >= 2} onClick={() => setPdfZoom(value => Math.min(2, Math.round((value + .1) * 10) / 10))} aria-label="Zoom in PDF">+</button></>}</div>}
     <div ref={pageScroll} className="rhe-preview-scroll" role="tabpanel" aria-label="Page preview" hidden={view !== 'page'} onScroll={trackPdfPage}>
-      {visibleLearnerSections.length ? <><div className="rhe-a4-status" role="status">{a4Busy ? 'Updating the A4 worksheet…' : a4Bytes ? 'Complete worksheet · A4' : 'Preparing A4 pages…'}</div>{a4Error && <p className="rhe-preview-empty" role="alert">{a4Error}</p>}{a4Bytes && <A4Pages bytes={a4Bytes} zoom={pdfZoom} fit={classLayout ? fit : 'width'} onPages={setPdfPages} />}{classLayout && !a4Bytes && !a4Error && <div className="rhe-a4-skeleton" aria-hidden="true"><i /><i /><i /><i /></div>}</> : <p className="rhe-preview-empty">Add a learner task to see the A4 worksheet.</p>}
+      {visibleLearnerSections.length ? <><div className="rhe-a4-status" role="status">{a4Busy ? 'Updating the A4 worksheet…' : a4Bytes ? 'Complete worksheet · A4' : 'Preparing A4 pages…'}</div>{a4Error && <p className="rhe-preview-empty" role="alert">{a4Error}</p>}{a4Bytes && <A4Pages bytes={a4Bytes} zoom={pdfZoom} fit={classLayout ? fit : 'width'} onPages={setPdfPages} />}{classLayout && !a4Bytes && !a4Error && <div className="rhe-a4-skeleton" aria-hidden="true"><i /><i /><i /><i /></div>}</> : <p className="rhe-preview-empty">Add a learner task first to see the A4 worksheet.</p>}
     </div>
     <div className="rhe-preview-scroll" role="tabpanel" aria-label="As a learner" hidden={view !== 'learner'}>
       {currentSection ? [currentSection].map(section => {
@@ -186,7 +186,7 @@ export function ResourceLivePreview({ draft, activeSectionId, collection, classL
         return <LearnerTaskCard key={`learner-${section.id}`} title={draft.title} section={section} content={learnerDocuments.get(section.id)} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition} />;
       }) : <p className="rhe-preview-empty">Add a learner task to see it as a learner.</p>}
     </div>
-    <p className="rhe-preview-note">{view === 'page' ? 'This is the complete A4 PDF layout. Choose Preview print PDF to download or inspect the file.' : 'Try the questions here. Your preview answers are not saved.'}</p>
+    <p className="rhe-preview-note">{view === 'page' ? 'This is the full A4 worksheet. To open or download the PDF, choose Preview print PDF.' : 'Try the questions here. Your answers aren’t saved.'}</p>
   </section>;
   return expanded ? createPortal(<div className="rhe-preview-overlay" role="dialog" aria-modal="true" aria-label="Large activity preview">{preview}</div>, document.body) : preview;
 }

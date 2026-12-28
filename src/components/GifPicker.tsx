@@ -117,7 +117,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
         setLooking(false);
         grid.current?.scrollTo({ top: 0 });
       }, () => {
-        if (current) { setList((l) => l ?? []); setLooking(false); setErr('We couldn’t reach the GIF library just now. Check your connection and try again.'); }
+        if (current) { setList((l) => l ?? []); setLooking(false); setErr('We couldn’t reach the GIF library. Check your connection and try again.'); }
       });
     }, q ? 300 : 0);
     return () => { current = false; window.clearTimeout(t); };
@@ -156,7 +156,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
       setEditingKey(false);
       setNewKey('');
     } catch {
-      setErr('This GIPHY key could not load GIFs. Check that it is a Web SDK key and try again.');
+      setErr('This GIPHY key couldn’t load GIFs. Check that it’s a Web SDK key and try again.');
     } finally { setBusy(false); }
   };
   return (
@@ -190,7 +190,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
               {!newKey.trim() && <span className="hint">Enter your key to save it.</span>}
             </>
           ) : (
-            <span className="hint">Searching for GIFs isn’t set up yet. You can still send a GIF from your device.</span>
+            <span className="hint">GIF search isn’t set up yet. You can still send a GIF from your device.</span>
           )}
         </div>
       ) : null}

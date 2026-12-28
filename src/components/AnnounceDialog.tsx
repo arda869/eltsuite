@@ -73,8 +73,8 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
         console.error(e);
         void tell('We couldn’t send your announcement. Check your connection, then write it again.');
       });
-      if (laterAt > serverNow()) showUndo('It goes out ' + toLocal(laterAt) + '.', () => cancelScheduled(classId, sent.id));
-      else if (!navigator.onLine) showUndo('You’re offline. It goes out when you’re back online.', () => retract(classId, sent.id));
+      if (laterAt > serverNow()) showUndo('When to send the announcement ' + toLocal(laterAt) + '.', () => cancelScheduled(classId, sent.id));
+      else if (!navigator.onLine) showUndo('You’re offline. Your announcement will be sent when you’re back online.', () => retract(classId, sent.id));
       else showUndo('Sent to ' + (all ? 'the whole class' : picked.length === 1 ? nameOf(picked[0]) : picked.length + ' learners') + '.', () => retract(classId, sent.id));
       onClose();
     } catch (e) {
@@ -87,7 +87,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
 
   const people = all ? roster.length : picked.length, them = all ? 'the whole class' : picked.length === 1 ? nameOf(picked[0]) : `${picked.length} learners`;
   const ready = (!!text.trim() || !!(byEmail && body && plainOf(body).trim())) && okLink && (all || !!picked.length) && (!scheduled || laterAt > serverNow());
-  const say = scheduled && later && laterAt <= serverNow() ? 'Choose a time that hasn’t passed yet.' : !okLink ? 'The link must start with https://' : '';
+  const say = scheduled && later && laterAt <= serverNow() ? 'Choose a time in the future.' : !okLink ? 'The link must start with https://' : '';
   const teacher = user?.displayName || 'Your teacher';
   return (
     <Window steady title="Tell your class" label="Tell your class" size="md" className="ann-dialog"
@@ -130,33 +130,33 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
       </div>
       <button type="button" className="nc-more" aria-expanded={more} onClick={() => setMore(!more)}>
         <UiIcon name="next" size={16} />
-        <span><b>More choices</b><small>{[withChime && 'Plays a soft sound', pinned && 'stays at the top of the class page', byEmail && 'goes by email too', link.trim() && 'has a link'].filter(Boolean).join(', ') || 'A link, an email, or keep it at the top of the class page.'}</small></span>
+        <span><b>More choices</b><small>{[withChime && 'Plays a soft sound', pinned && 'at the top of the class page', byEmail && 'also sent by email', link.trim() && 'has a link'].filter(Boolean).join(', ') || 'Add a link, send an email too, or pin the announcement to the top of the class page.'}</small></span>
       </button>
       {more && <div className="an-more">
         <label className="field"><span>Link</span><input type="url" aria-label="Link (optional)" inputMode="url" autoComplete="off" autoCapitalize="off" value={link} placeholder="https://" onChange={(e) => setLink(e.target.value)} /></label>
         <label className="switch-row"><span>Play a soft sound</span><input type="checkbox" role="switch" checked={withChime} onChange={(e) => setWithChime(e.target.checked)} /></label>
-        <label className="switch-row"><span>Keep it at the top of the class page<small>It stays there until you take it down.</small></span><input type="checkbox" role="switch" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /></label>
-        {emailOk && <label className="switch-row"><span>Send it by email too<small>To learners who added an email. Their replies come to you in Messages.</small></span><input type="checkbox" role="switch" checked={byEmail} onChange={(e) => startEmail(e.target.checked)} /></label>}
+        <label className="switch-row"><span>Pin to the top of the class page<small>The announcement stays there until you remove it.</small></span><input type="checkbox" role="switch" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /></label>
+        {emailOk && <label className="switch-row"><span>Also send by email<small>To learners who added an email address. You’ll get their replies in Messages.</small></span><input type="checkbox" role="switch" checked={byEmail} onChange={(e) => startEmail(e.target.checked)} /></label>}
         {byEmail && body && <div className="ann-email">
           <input className="ann-link-input" value={subject} placeholder={'Subject: ' + suggestedEmailSubject(text)} onChange={(e) => setSubject(e.target.value)} aria-label="Email subject" />
           <div className="chat-editor ann-email-editor"><TaskEditor key={bodyKey} content={body} onChange={setBody} handles={false} compact textOnly classId={classId} placeholder="Write the email here." /></div>
         </div>}
       </div>}
-      {list.length > 0 && <section className="an-past" aria-label="Announcements so far">
-        <h3>So far</h3>
+      {list.length > 0 && <section className="an-past" aria-label="Earlier announcements">
+        <h3>Earlier</h3>
         {list.map((a) => {
           const targets = a.to === 'all' ? roster.map((r) => r.id) : (a.to as string[]), waits = (a.sendAt ?? 0) > serverNow();
           const notYet = targets.filter((id) => !(a.acks?.[id] && a.acks[id] >= (a.remindAt ?? 0))), read = targets.length - notYet.length;
           return <div key={a.id} className="an-past-row" data-menu-row>
             <span>
               <b>{a.text}</b>
-              <small>{waits ? <em>Goes out {toLocal(a.sendAt)}</em> : <>{toLocal(a.sendAt ?? a.at?.toMillis?.() ?? serverNow())} · {notYet.length === 0 ? 'Everyone has read it' : `${read} of ${targets.length} have read it`}</>}{a.pinned && ' · at the top of the class page'}</small>
+              <small>{waits ? <em>Sending {toLocal(a.sendAt)}</em> : <>{toLocal(a.sendAt ?? a.at?.toMillis?.() ?? serverNow())} · {notYet.length === 0 ? 'Everyone has read it' : `${read} of ${targets.length} have read it`}</>}{a.pinned && ' · pinned to the top of the class page'}</small>
             </span>
-            {waits ? <button type="button" className="btn" onClick={() => cancelScheduled(classId, a.id)}>Don’t send it</button>
+            {waits ? <button type="button" className="btn" onClick={() => cancelScheduled(classId, a.id)}>Cancel sending</button>
               : <MoreButton label={`More for “${a.text.slice(0, 40)}”`} items={() => [
                 ...(notYet.length ? [{ label: notYet.length === targets.length ? 'Remind everyone' : `Remind ${notYet.length === 1 ? nameOf(notYet[0]) : `the ${notYet.length} who haven’t read it`}`, onClick: () => void remind(classId, a.id, live) }] : []),
-                { label: a.pinned ? 'Take it off the top of the class page' : 'Keep it at the top of the class page', onClick: () => void pinAnnouncement(classId, a.id, !a.pinned) },
-                { label: 'Take it back', danger: true, onClick: () => void retract(classId, a.id) },
+                { label: a.pinned ? 'Unpin from the class page' : 'Pin to the class page', onClick: () => void pinAnnouncement(classId, a.id, !a.pinned) },
+                { label: 'Withdraw the announcement', danger: true, onClick: () => void retract(classId, a.id) },
               ]} />}
           </div>;
         })}

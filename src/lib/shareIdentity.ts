@@ -9,6 +9,6 @@ export async function permissionUid(db: Firestore, person: Person): Promise<stri
   if (!person.classId) throw new Error('This learner has no class. Refresh the people list and try again.');
   const learner = await getDoc(doc(db, 'classes', person.classId, 'learners', person.key));
   const uid = learner.data()?.authUid;
-  if (typeof uid !== 'string' || !uid) throw new Error('This learner is not ready to receive files. Refresh the people list and try again.');
+  if (typeof uid !== 'string' || !uid) throw new Error('This learner can’t receive files yet. Refresh the people list and try again.');
   return uid;
 }

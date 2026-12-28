@@ -32,7 +32,7 @@ export function MomentNotes({ classId, noteKey, time, seek, teacher, itemId, tas
     id: m.id, colour: paperOf(m.by), where: `At ${at(m.t)}`,
     said: [m, ...list.filter((r) => r.parent === m.id).sort((a, b) => a.at - b.at)].map((s) => ({ key: s.id, id: s.by, name: s.name, text: s.text, at: s.at, edited: !!s.edited, mayEdit: s.by === uid, mayDelete: !!teacher || s.by === uid, re: s.re })),
   }));
-  const ok = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
+  const ok = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save your comment. Check your connection and try again. Your words are still here.'); return false; });
   const post = (t: string, more: { t: number; parent?: string }) => ok(addDoc(col, { text: t.slice(0, 1000), by: uid, name, at: Date.now(), ...more }).then(() => { const who = namedIn(t, people, uid); if (who.length && itemId && taskId) tellClass(classId, { uid, name }, who, { what: 'in a comment on a video', text: t, itemId, taskId }); }));
   const setOpen = (id: string | null) => { const m = list.find((x) => x.id === id); if (m) seek(m.t); setOpenNow(id); };
   const place: Place = {

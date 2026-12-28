@@ -11,7 +11,7 @@ export function WordPassword({ busy, wrong, onOpen }: { busy: boolean; wrong: bo
         <input type="password" value={value} autoFocus autoComplete="off" spellCheck={false} aria-invalid={wrong} aria-describedby="wf-pass-say" onChange={(e) => setValue(e.target.value)} />
       </label>
       <button type="submit" className="btn" disabled={!value || busy}>{busy ? 'Opening…' : 'Open the file'}</button>
-      <p id="wf-pass-say" className={wrong ? 'wf-wrong' : 'hint'} role={wrong ? 'alert' : undefined}>{wrong ? 'That password doesn’t open this file. Check it and try again.' : 'We use the password on this device to read the file, and don’t keep it. The Collab document you make has no password.'}</p>
+      <p id="wf-pass-say" className={wrong ? 'wf-wrong' : 'hint'} role={wrong ? 'alert' : undefined}>{wrong ? 'That password doesn’t open this file. Check it and try again.' : 'We use the password on this device to read the file, and we don’t keep it. Your Collab document won’t have a password.'}</p>
     </form>
   );
 }

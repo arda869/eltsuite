@@ -3,9 +3,9 @@ import type { CollabCopy } from '../lib/copy';
 // When a copied task has a shared document: what the copy opens.
 export function CollabChoice({ value, onChange }: { value: CollabCopy; onChange: (v: CollabCopy) => void }) {
   const opts: [CollabCopy, string, string][] = [
-    ['copy', 'A copy of it', 'The copy begins with everything written so far; the original stays as it is.'],
-    ['empty', 'A new, empty one', 'Learners start again. The starting text comes along.'],
-    ['same', 'The same one', 'Keep working on the same document: what anyone writes shows in both places.'],
+    ['copy', 'A copy of it', 'The copy includes everything written so far. The original stays as it is.'],
+    ['empty', 'A new, empty one', 'Learners start again from the starting text.'],
+    ['same', 'The same one', 'Use the same document. Changes show in both places.'],
   ];
   return (
     <fieldset className="cc">

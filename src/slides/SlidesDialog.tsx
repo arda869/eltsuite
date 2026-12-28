@@ -21,16 +21,16 @@ import { SlideView } from './SlideView';
 import './slides.css';
 
 const ANSWERS: [Answers, string, string?][] = [
-  ['slides', 'On their own slide after each task', 'The same slide again, with the answers filled in.'],
+  ['slides', 'On a separate slide after each task', 'The same slide again, with the answers.'],
   ['notes', 'In the speaker notes', 'Only you see them.'],
   ['none', 'Leave out'],
 ];
 const WHY: Record<LeftOut['why'], string> = {
-  live: 'It works only in a live lesson or on learners’ devices.',
-  link: 'It’s played on a screen. Turn on its link in the lesson and its slide has a QR code.',
-  print: 'Learners each need a printed part. Print it from the lesson’s Worksheet window.',
+  live: 'This task only works in a live lesson or on learners’ devices.',
+  link: 'This task is played on a screen. To add a QR code to the slide, turn on the task’s link in the lesson.',
+  print: 'Each learner needs a printed part. Print the parts from the lesson’s Worksheet window.',
 };
-const NO_TASKS = 'This lesson has no tasks yet. Add a task and it’ll appear here as a slide.';
+const NO_TASKS = 'This lesson has no tasks yet. Add a task to make a slide.';
 type Ready = { title: string; items: WsItem[]; parts: Gathered; cover: Awaited<ReturnType<typeof coverPic>>; logo: Awaited<ReturnType<typeof logoPic>>; cls: ClassDoc | null; look: CardLook; dense: boolean };
 
 /** A lesson as PowerPoint slides: what goes on them on the left, the slides themselves on the right. Made here, in the browser. */
@@ -48,7 +48,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
       const cls = where.exists() ? (file ? ({ id: classId, lessonStyle: where.get('lessonStyle') } as unknown as ClassDoc) : { id: where.id, ...(where.data() as Omit<ClassDoc, 'id'>) }) : null;
       const space = file ? 'user:' + String(where.get('owner') ?? '') : classId;
       const tasks: ExportTask[] = lesson.tasks.map((t) => ({ ...t, keyed: true })), shown = new Set(tasks.flatMap((t, i) => (t.kind !== 'section' && !t.hidden && t.print?.show !== 'paper' ? [i] : [])));
-      if (!shown.size) { if (!off) setEmpty(tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to show. Show a task first.' : NO_TASKS); return; }
+      if (!shown.size) { if (!off) setEmpty(tasks.some((t) => t.kind !== 'section') ? 'Every task here is hidden from learners, so there’s nothing to put on slides. Show a task first.' : NO_TASKS); return; }
       const style = lessonStyleOf(cls), items = flattenWithSections(tasks, shown, style), look = await lookOnScreen(theme(cls?.themeColor).accent, style);
       const [parts, cover, logo] = await Promise.all([gather({ space, classId, itemId }, items, look, style), coverPic(cls?.cover, space, theme(cls?.themeColor).accent), logoPic()]);
       if (!off) setReady({ title: lesson.title, items, parts, cover, logo, cls, look, dense: lesson.density === 'dense' });
@@ -63,7 +63,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
       .then((d) => {
         if (off) return;
         if (d.slides.some((s) => s.kind === 'task')) setDeck(d);
-        else setEmpty(d.left.length ? 'What’s in this lesson works only on a screen, so there’s nothing to put on slides. Add a task with a text or questions and it’ll appear here.' : NO_TASKS);
+        else setEmpty(d.left.length ? 'These tasks only work on a screen, so there’s nothing to put on slides. Add a task with a text or questions.' : NO_TASKS);
       }).catch((e) => { console.error(e); if (!off) setFailed(true); });
     return () => { off = true; };
   }, [ready, answers, notes, version]);
@@ -77,7 +77,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
       saveBlob((deck.title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Lesson') + '.pptx', new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
     } catch (e) {
       console.error(e);
-      setError('We couldn’t make the PowerPoint file. Try again. If it still doesn’t work, reload the page: your lesson is safe.');
+      setError('We couldn’t make the PowerPoint file. Try again. If it still doesn’t work, reload the page. Your lesson is safe.');
     }
     setBusy('');
   };
@@ -107,7 +107,7 @@ export function SlidesDialog({ classId, itemId, onClose }: { classId: string; it
                 <legend>Good to know</legend>
                 <ul className="sld-left">
                   {deck.left.map((l, i) => <li key={i}><b>{l.task && !l.what.includes(l.task) ? `${l.what}, in “${l.task}”` : l.what}</b><small>{WHY[l.why]}</small></li>)}
-                  {!!linked && <li><b>{linked === 1 ? 'One sound or video' : `${linked} sounds and videos`}</b><small>Too large to go in the file, or a kind PowerPoint can’t play. {Object.values(ready!.parts.sounds).some((s) => !s.data && s.url) ? 'Its slide has a link and a QR code.' : 'Its slide has only its name.'}</small></li>}
+                  {!!linked && <li><b>{linked === 1 ? 'One sound or video' : `${linked} sounds and videos`}</b><small>Too large for the file, or a type that PowerPoint can’t play. {Object.values(ready!.parts.sounds).some((s) => !s.data && s.url) ? 'Its slide has a link and a QR code.' : 'Its slide only has its name.'}</small></li>}
                 </ul>
               </fieldset>
             )}

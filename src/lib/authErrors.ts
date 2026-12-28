@@ -7,7 +7,7 @@ export function friendlyAuthError(e: unknown): string {
     case 'auth/user-not-found':
       return 'That email and password don’t match. Try again, or use “Forgot password?”.';
     case 'auth/invalid-email':
-      return 'That doesn’t look like an email address.';
+      return 'That email address doesn’t look right. Check it and try again.';
     case 'auth/email-already-in-use':
       return 'There’s already an account with this email. Sign in instead.';
     case 'auth/weak-password':
@@ -20,7 +20,7 @@ export function friendlyAuthError(e: unknown): string {
     case 'auth/popup-blocked':
       return 'Your browser blocked the Google window. Allow pop-ups for this site and try again.';
     case 'auth/quota-exceeded':
-      return 'We’ve sent today’s limit of sign-in links. Use Google or your password for now.';
+      return 'We can’t send any more sign-in links today. Use Google or your password for now.';
     case 'auth/network-request-failed':
     case 'unavailable':
     case 'deadline-exceeded':
@@ -31,6 +31,6 @@ export function friendlyAuthError(e: unknown): string {
     case 'auth/operation-not-allowed':
       return 'This way of signing in is switched off for now. Try another one.';
     default:
-      return 'That didn’t work. Try again in a moment.';
+      return 'Something went wrong. Try again in a moment.';
   }
 }

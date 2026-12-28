@@ -225,8 +225,7 @@ export function AIVideo({
       <div hidden={mode!=='brief'}><VideoBrief visible={visible&&mode==='brief'} onOpen={()=>{setMode('brief');onOpen?.();}} uid={uid} ownerName={ownerName} assets={assets} enabled={enabled} plannerEnabled={plannerEnabled} onError={onError} onAssemble={onAssemble}/></div>{mode!=='brief'&&<>
       {!enabled && (
         <p role="status" className="vx-notice">
-          AI video creation needs its server connection set up. You can upload
-          media, build scenes and edit your timeline now.
+          AI video isn’t set up yet. You can still upload media, build scenes and edit your timeline.
         </p>
       )}
       {mode === "script" && (
@@ -238,7 +237,7 @@ export function AIVideo({
               value={draft}
               maxLength={12000}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="One paragraph per scene. Describe what happens, then edit the scene descriptions and dialogue below."
+              placeholder="Write one paragraph for each scene. Say what happens, then edit the descriptions and dialogue below."
             />
           </label>
           <VideoButton
@@ -358,7 +357,7 @@ export function AIVideo({
             {image && (
               <div className="vx-scene-image">
                 <AssetPreview asset={image} />
-                <span>Approved scene image for animation</span>
+                <span>Scene picture to animate</span>
               </div>
             )}
             <div className="vx-actions">
@@ -403,21 +402,20 @@ export function AIVideo({
                 </VideoButton>
               )}
             </div>
-            <p className="vx-help">A still preview is a picture, not a video. Describe visible movement, then choose Generate moving video. For a storyboard or collage, make a single-frame still preview first so the whole grid is not animated.</p>
-            {!s.prompt.trim() && <p className="vx-help">Describe what should move in “What happens” to generate a video.</p>}
+            <p className="vx-help">A still preview is a picture, not a video. Describe the movement, then choose Generate moving video. If your picture has several frames, make a preview with one frame first. If you don’t, the whole grid will move.</p>
+            {!s.prompt.trim() && <p className="vx-help">To make a video, describe the movement in “What happens”.</p>}
             {s.references.length > 1 && !image && (
               <p className="vx-help">
-                Make a scene image to place your characters together, then
-                animate that image.
+                Make a picture with all your characters, then animate it.
               </p>
             )}
-            {(busy === s.id || s.status === "working") && <AiLiveLine>{s.status === "working" ? "Making the video… It carries on if you leave." : recording ? "Recording the voice-over…" : "Making the picture…"}</AiLiveLine>}
+            {(busy === s.id || s.status === "working") && <AiLiveLine>{s.status === "working" ? "Making the video… We’ll carry on if you leave this page." : recording ? "Recording the voice-over…" : "Making the picture…"}</AiLiveLine>}
             {s.status && s.status !== "working" && (
               <p role="status">
                 {s.status === "complete"
                     ? "Scene saved to your library."
                     : s.status === "failed"
-                      ? "This scene could not be made. Your timeline is unchanged."
+                      ? "We couldn’t make this scene. Your timeline is still here."
                       : s.status}
               </p>
             )}
@@ -438,8 +436,7 @@ export function AIVideo({
                   />
                 </label>
                 <p className="vx-help">
-                  Voice-over is added as a separate audio clip. It does not
-                  guarantee matching mouth movements.
+                  The voice-over is a separate clip, so it may not match the characters’ mouths.
                 </p>
                 <VideoButton
                   disabled={!enabled || !!busy || !s.dialogue.trim()}
@@ -479,8 +476,7 @@ export function AIVideo({
         Add a scene
       </VideoButton>
       <p className="vx-help">
-        Video estimates exclude scene-image and speech generation. Each new
-        generation uses your AI allowance; replaying saved media does not.
+        The estimate doesn’t include scene pictures or speech. Each new picture or recording uses your AI allowance. Playing saved media again is free.
       </p>
       </>}
     </div>

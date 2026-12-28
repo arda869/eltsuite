@@ -47,7 +47,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   const press = (t: ClassTool) => () => { if (t.id === 'timer' || t.id === 'poll') return setSheet(t.id); close(); t.onClick(); };
   const names = waiting.map((w) => w.name);
   return <>
-    {notes && <button ref={strip} type="button" className="pt-strip" aria-label={`Your notes. ${notes.first || 'None yet'}`} aria-haspopup="dialog" data-swiped onClick={() => setSheet('notes')}><b>Notes</b><span>{notes.first || 'Add notes'}</span></button>}
+    {notes && <button ref={strip} type="button" className="pt-strip" aria-label={`Your notes. ${notes.first || 'No notes yet'}`} aria-haspopup="dialog" data-swiped onClick={() => setSheet('notes')}><b>Notes</b><span>{notes.first || 'Add notes'}</span></button>}
     {createPortal(
       <div className="pt-bar" role="group" aria-label="Teaching" style={look}>
         <button type="button" disabled={!onPrev} onClick={onPrev}><Chev d="m15 5-7 7 7 7" />Previous</button>
@@ -77,9 +77,9 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
     {sheet === 'tools' && (
       <PhoneSheet title="Tools" onClose={close} style={look} className="pt-sheet">
         {video}
-        <SheetRow icon="followMe" label="Follow me" hint="Everyone goes to the task you’re on" checked={follow} onClick={onFollow} />
+        <SheetRow icon="followMe" label="Follow me" hint="Everyone moves to your task" checked={follow} onClick={onFollow} />
         {who}
-        {a && a.total > 1 && <SheetRow icon="eye" label="How answers show" hint={one ? 'One at a time' : 'All at once'} end={<Chev d="m9 6 6 6-6 6" />} onClick={() => setSheet('answers')} />}
+        {a && a.total > 1 && <SheetRow icon="eye" label="How to show answers" hint={one ? 'One at a time' : 'All at once'} end={<Chev d="m9 6 6 6-6 6" />} onClick={() => setSheet('answers')} />}
         <div className="pt-tiles">
           {tools.map((t) => <button key={t.id} type="button" className={t.on ? 'is-on' : ''} aria-label={t.name ?? t.label} onClick={press(t)}><UiIcon name={t.icon} size={22} /><span>{(t.id === 'timer' && toolsNote) || t.label}</span></button>)}
         </div>
@@ -87,8 +87,8 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
       </PhoneSheet>
     )}
     {sheet === 'answers' && a && (
-      <PhoneSheet title="How answers show" onClose={close} style={look} className="pt-sheet">
-        <div role="radiogroup" aria-label="How answers show">
+      <PhoneSheet title="How to show answers" onClose={close} style={look} className="pt-sheet">
+        <div role="radiogroup" aria-label="How to show answers">
           {([[false, 'All at once', ''], [true, 'One at a time', 'Starts with the first answer']] as const).map(([v, words, hint]) => (
             <button key={words} type="button" role="radio" aria-checked={one === v} className="pho-row" onClick={() => { setOne(v); close(); }}><i className="pt-radio" aria-hidden="true" /><span>{words}{hint && <small>{hint}</small>}</span></button>
           ))}

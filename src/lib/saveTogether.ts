@@ -59,7 +59,7 @@ export type SavedTogether =
  *  were put right (lib/fixWords.ts), so every choice is still the same choice. */
 export async function saveTogether(classId: string, itemId: string, taskId: string, given: Words, known: Known, by: string, norm: (c: JSONContent) => JSONContent, reworded = false): Promise<SavedTogether> {
   const file = !!fileLessonOf(classId);
-  if (hasUnresolvedActivities(given.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
+  if (hasUnresolvedActivities(given.content)) throw new Error('The activity cards are still loading. Wait a moment, then save again. Your saved cards are still here.');
   const mine = file ? given : { ...given, content: await rehomeActivityPictures(given.content, classId) };
   let wrote: Stored | null = null;
   const out = await runTransaction(db, async (tx): Promise<SavedTogether> => {
@@ -72,7 +72,7 @@ export async function saveTogether(classId: string, itemId: string, taskId: stri
       const merged = mergeTask(olderPage(now, known) ? known.first : known.words, mine, theirs, norm);
       if (merged.clash.length) return { clash: merged, theirs: { ...knownOf(now), first: known.first } };
       words = JSON.parse(JSON.stringify(merged.mine)) as Words;
-      if (hasUnresolvedActivities(words.content)) throw new Error('The activity cards could not be loaded. Try again. Your saved cards have not changed.');
+      if (hasUnresolvedActivities(words.content)) throw new Error('We couldn’t load the activity cards. Try again. Your saved cards are still here.');
     }
     const next: Stored = { ...now, task: { ...now.task } }, patch: DocumentData = {};
     for (const k of ['title', 'instructions', 'instrDoc'] as const) if (printOf(words[k] ?? null) !== printOf(now.task[k] ?? null)) patch[k] = next.task[k] = words[k] ?? null;

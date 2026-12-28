@@ -7,8 +7,8 @@ import { openShortcuts } from './Shortcuts';
 // combinations a teacher can choose. Press the new key; one that can't be used says why instead of being saved.
 type Parts = { Row: (p: { title: string; hint?: string; children: ReactNode }) => JSX.Element; Toggle: (p: { on: boolean; onChange: (v: boolean) => void; label: string }) => JSX.Element };
 const GROUPS: { group: Cmd['group']; title: string; about: string }[] = [
-  { group: 'Go to', title: 'Go to…', about: 'Press G on a start page or a list, then one of these.' },
-  { group: 'New', title: 'New…', about: 'Press N on a start page or a list, then one of these. Some pages add their own.' },
+  { group: 'Go to', title: 'Go to…', about: 'Press G on a start page or a list, then one of these letters.' },
+  { group: 'New', title: 'New…', about: 'Press N on a start page or a list, then one of these letters. Some pages add their own.' },
   { group: 'Everywhere', title: 'Everywhere', about: `Use ${isMac ? '⌘' : 'Ctrl'} or Alt with another key.` },
 ];
 export function ShortcutSettings({ Row, Toggle }: Parts) {
@@ -56,7 +56,7 @@ export function ShortcutSettings({ Row, Toggle }: Parts) {
                 <span className="kys-btns">
                   {on ? <button type="button" className="btn small-btn" onClick={stop}>Cancel</button> : <>
                     <button type="button" className="btn small-btn" aria-label={`Change the key: ${c.label}`} onClick={() => { setEditing(c.id); setMsg(''); }}>Change</button>
-                    {saved[c.id] && <button type="button" className="btn small-btn link" aria-label={`Put back our key: ${c.label}`} onClick={() => void setKey(c.id, null)}>Reset</button>}
+                    {saved[c.id] && <button type="button" className="btn small-btn link" aria-label={`Restore our key: ${c.label}`} onClick={() => void setKey(c.id, null)}>Reset</button>}
                   </>}
                 </span>
                 {on && msg && <p className="kys-msg" role="alert">{msg}</p>}

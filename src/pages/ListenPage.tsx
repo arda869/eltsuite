@@ -54,7 +54,7 @@ export function ListenPage() {
       {state === 'loading' && <p className="placeholder" role="status">One moment…</p>}
       {state === 'error' && (
         <div className="play-error" role="alert">
-          <p>We couldn’t open this page just now. Check your connection and try again.</p>
+          <p>We couldn’t open this page. Check your connection and try again.</p>
           <button type="button" className="btn primary" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
         </div>
       )}

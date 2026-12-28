@@ -86,7 +86,7 @@ export function LessonTaskSurface({ children, after, content, classId = '', clas
       const frame = host.current?.closest('.frame-inner') ?? host.current;
       if (frame?.contains(target) || target.closest('.task-side, .sh-right, .lesson-tools-row')) return;
       if (target.closest('[role="dialog"], [role="menu"], [role="menubar"], .wn-back, .tippy-box, .editor-pop, .context-menu, .paste-notes')) return;
-      void Promise.resolve(exit.current?.()).then(saved => { if (saved !== false) { setEditing(false); setError(''); } }).catch(cause => setError(cause instanceof Error ? cause.message : 'The task could not be saved. Keep editing and try again.'));
+      void Promise.resolve(exit.current?.()).then(saved => { if (saved !== false) { setEditing(false); setError(''); } }).catch(cause => setError(cause instanceof Error ? cause.message : 'We couldn’t save the task. Keep this page open and try again.'));
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);

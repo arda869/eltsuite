@@ -56,7 +56,7 @@ export function ScreenGrabButton({ onGrab, disabled }: { onGrab: (file: File) =>
       {count > 0 && (
         <div className="sg-count" role="status" aria-live="assertive">
           <span>{count}</span>
-          <small>Bring the material into view</small>
+          <small>Put the material on your screen</small>
         </div>
       )}
       {shot && (

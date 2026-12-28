@@ -61,7 +61,7 @@ export function SignatureWindow({ uid, name, onAdd, onClose }: { uid: string; na
       if (!s) return setBusy(false);
       if (keep) await setDoc(place(uid), { ...s, at: Date.now() });
       onAdd(s);
-    } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature just now. Check your connection and try again, or turn off “Keep the signature for next time”.'); }
+    } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature. Check your connection and try again, or turn off “Keep the signature for next time”.'); }
   };
   return (
     <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Add the signature'}</button></>}>

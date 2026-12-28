@@ -58,7 +58,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
       onDeck(await takeDeck(id));
       setChoosing(false);
     } catch {
-      setError('We couldn’t make the set just now. Check your connection and try again. Your cards are still here.');
+      setError('We couldn’t make the set. Check your connection and try again. Your cards are still here.');
     } finally {
       setBusy('');
     }
@@ -70,7 +70,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
       onDeck(await takeDeck(id));
       setChoosing(false);
     } catch {
-      setError('We couldn’t bring in that set just now. Check your connection and try again.');
+      setError('We couldn’t add that set. Check your connection and try again.');
     } finally {
       setBusy('');
     }
@@ -90,8 +90,8 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
           ]} />
         </div>
       )}
-      {deck?.trimmed && !choosing && <p className="hint deck-warn">This set is large, so pictures and recordings saved in it were left out. Cards keep their words and any web addresses.</p>}
-      {deck?.setId && !choosing && answersToCheck(deck.cfg, deck.cards).length > 0 && <p className="hint deck-warn">Some answers in this set have more than one part, so learners can still type just one part. Open the set to check them, then copy it again.</p>}
+      {deck?.trimmed && !choosing && <p className="hint deck-warn">This set is large, so pictures and recordings saved in it were left out. The cards still have their words and any web links.</p>}
+      {deck?.setId && !choosing && answersToCheck(deck.cfg, deck.cards).length > 0 && <p className="hint deck-warn">Some answers in this set have more than one part, and learners can still type just one. Open the set to check them, then copy it again.</p>}
       {choosing && (
         <div className="deck-pick">
           <span className="seg small-seg" role="radiogroup" aria-label="Flashcard set">
@@ -108,12 +108,12 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
                 <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={'take off - leave the ground\nlook after - take care of'} onKeyDown={(e) => e.stopPropagation()} />
               </label>
               <span className="deck-make-row">
-                <span className="hint">{rows.length ? `${rows.length} ${rows.length === 1 ? 'card' : 'cards'}. The set is saved in your Files, where you can add pictures and recordings.` : 'Your set is saved in your Files.'}</span>
-                <button type="button" className="btn primary small-btn" disabled={!rows.length || !!busy} onClick={() => void make()}>{busy === 'new' ? 'Making the set…' : 'Make the set and bring it in'}</button>
+                <span className="hint">{rows.length ? `${rows.length} ${rows.length === 1 ? 'card' : 'cards'}. The set is saved in My Files, where you can add pictures and recordings.` : 'Your set is saved in My Files.'}</span>
+                <button type="button" className="btn primary small-btn" disabled={!rows.length || !!busy} onClick={() => void make()}>{busy === 'new' ? 'Making the set…' : 'Make and add the set'}</button>
               </span>
             </div>
           ) : !sets ? <span className="hint">One moment…</span>
-            : !sets.length ? <span className="hint">No flashcard sets yet. Make a new set here, and it will appear in your Files too.</span>
+            : !sets.length ? <span className="hint">No flashcard sets yet. Make one here, and it’s saved in My Files too.</span>
             : (
               <ul className="deck-pick-l">
                 {sets.map((s) => (
@@ -121,7 +121,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
                     <button type="button" className="deck-pick-b" disabled={!!busy} onClick={() => void bring(s.id)}>
                       <span className="deck-mini" aria-hidden="true"><i /><i /><i /></span>
                       <span>{s.title}</span>
-                      <span className="hint">{busy === s.id ? 'Bringing it in…' : 'Bring in'}</span>
+                      <span className="hint">{busy === s.id ? 'Adding the set…' : 'Add'}</span>
                     </button>
                   </li>
                 ))}
@@ -148,14 +148,14 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
   const [own, setTab] = useState<'progress' | 'learner'>('progress');
   // The class page has As a learner in its bar, so it says which one is shown.
   const tab = view ?? own;
-  if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to bring its cards in.</span></div> : null;
+  if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to add its cards.</span></div> : null;
   if (!deck.cards.length) return <div className="ma-empty"><strong>No cards in this set yet</strong><span className="hint">{teacher ? 'Add cards to the set, then copy it again.' : 'Your teacher will add the cards.'}</span></div>;
   // Only cards with something on both sides are studied, counted and reported: a large set copied
   // without its pictures can leave a card with an empty side.
   const cards = deck.cards.filter((c) => bothSides(deck.cfg, c));
   const away = deck.cards.length - cards.length;
   const gone = away > 0 && <p className="hint deck-warn" role="note">{teacher || preview
-    ? `${away === 1 ? '1 card is' : `${away} cards are`} left out because one side has nothing to show.${deck.trimmed ? ' The set is large, so its pictures and recordings weren’t copied.' : ''} Open the set to check, then copy it again.`
+    ? `${away === 1 ? '1 card is' : `${away} cards are`} left out because one side is empty.${deck.trimmed ? ' The set is large, so its pictures and recordings weren’t copied.' : ''} Open the set to check, then copy it again.`
     : `${away === 1 ? '1 card has' : `${away} cards have`} nothing to show here, so ${away === 1 ? 'it’s' : 'they’re'} left out.`}</p>;
   if (!cards.length) return <div className="ma-empty"><strong>No cards to show here</strong>{gone}</div>;
   const uid = user?.uid;
@@ -169,7 +169,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
   const goal = use.goal ? <p className="deck-goal">{use.goal}</p> : null;
 
   if (use.who === 'class') {
-    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, open Tools, then Flashcards race, while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
+    const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, open Tools in Teach live, then Flashcards race. Until then, you can show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
     // Cards for a race: each learner's race answers are in their flashcard records, so the teacher
     // can see them here beside the board.
     if (teacher && use.race && classId) {
@@ -192,7 +192,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
       <div className="deck-play">
         {goal}
         {gone}
-        <p className="deck-note">{use.race ? 'Your teacher runs a race with these cards in class. When it starts, the questions come to your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
+        <p className="deck-note">{use.race ? 'Your teacher will start a race with these cards in class. You’ll answer on your phone. You can turn the cards over here to get ready.' : 'Your teacher shows these cards to the class. Look at the board and answer together. You can turn the cards over here too.'}</p>
         <div className="deck-grid">{cards.map((c) => <FlipOne key={c.id} cfg={deck.cfg} card={c} />)}</div>
         <PictureCredits cards={deck.cards} />
       </div>

@@ -28,17 +28,17 @@ export function SuperAdmins() {
       setName('');
       say(`${clean} is a super admin. They see Super Admin the next time they open ELT Suite.`);
     } catch {
-      say('We couldn’t add them just now. Check your connection and try again.');
+      say('We couldn’t add this super admin. Check your connection and try again.');
     }
     setBusy(false);
   };
   const remove = async (e: string) => {
     if (!(await ask(e === user?.email?.toLowerCase() ? 'Stop being a super admin yourself? You’ll lose Super Admin straight away.' : `Stop ${e} being a super admin?`, { ok: 'Remove', danger: true }))) return;
-    await removeSuperAdmin(e).then(() => say(`${e} is no longer a super admin.`), () => say('We couldn’t take that away just now. Check your connection and try again.'));
+    await removeSuperAdmin(e).then(() => say(`${e} is no longer a super admin.`), () => say('We couldn’t remove this super admin. Check your connection and try again.'));
   };
   return (
     <div className="hq-page">
-      <PageHead title="Super admins" lede="The people who run ELT Suite. Each one sees and changes everything here, and can make others super admins. They sign in with this email, and it must be a verified one (Google, or a confirmed email)." />
+      <PageHead title="Super admins" lede="The people who run ELT Suite. They can see and change everything here, and add other super admins. They sign in with this email, which must be verified (Google, or a confirmed email)." />
       <Panel title="Make someone a super admin">
         <div className="hq-addrow">
           <input className="hq-in" name="email" type="email" autoComplete="off" placeholder="Their email" aria-label="Their email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} />
@@ -57,7 +57,7 @@ export function SuperAdmins() {
           </li>
           {list === null ? null : !list.length ? (
             <li>
-              <Empty title="Nobody else yet" text="Add someone above to share running ELT Suite." />
+              <Empty title="Nobody else yet" text="Add someone above to help run ELT Suite." />
             </li>
           ) : (
             list.map((s) => (

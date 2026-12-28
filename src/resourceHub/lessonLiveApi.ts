@@ -21,7 +21,7 @@ export async function lessonLiveApi<T>(action: string, params: Record<string, un
     return (await endpoint({ action, ...params })).data;
   } catch (cause) {
     const message = (cause as Error).message || '';
-    throw new Error(/(?:network|fetch|unavailable|internal)/i.test(message) ? 'The live lesson could not connect. Check your connection and try again.' : message.replace(/^FirebaseError:\s*/, ''));
+    throw new Error(/(?:network|fetch|unavailable|internal)/i.test(message) ? 'We couldn’t connect to the live lesson. Check your connection and try again.' : message.replace(/^FirebaseError:\s*/, ''));
   }
 }
 

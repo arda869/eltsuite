@@ -31,8 +31,8 @@ export function InvitePage() {
   if (!inv)
     return (
       <Frame>
-        <h1>This invitation isn’t there any more</h1>
-        <p className="hint">The admin may have taken it back. Ask them to send a new one.</p>
+        <h1>This invitation is no longer available</h1>
+        <p className="hint">The admin may have cancelled the invitation. Ask them for a new one.</p>
         <Link className="btn" to="/">
           Go to ELT Suite
         </Link>
@@ -60,7 +60,7 @@ type Joining = Pick<OrgInvite, 'orgName'>;
 function What({ inv }: { inv: Joining }) {
   return (
     <div className="inv-what">
-      <span className="inv-h">In {inv.orgName}, its admins can set</span>
+      <span className="inv-h">In {inv.orgName}, admins can choose</span>
       <ul>
         {ADMIN_CAN.map((x) => (
           <li key={x}>{x}</li>
@@ -68,7 +68,7 @@ function What({ inv }: { inv: Joining }) {
       </ul>
       <span className="inv-h">What they see</span>
       <p>{ADMIN_SEE}</p>
-      <p>The teachers in {inv.orgName} become your colleagues, and you theirs.</p>
+      <p>You and the teachers in {inv.orgName} will be colleagues.</p>
     </div>
   );
 }
@@ -105,7 +105,7 @@ function CouldNotCheck({ again }: { again: () => void }) {
   return (
     <Frame>
       <h1>We couldn’t open the invitation</h1>
-      <p className="hint">Check your connection and try again. The invitation is still there.</p>
+      <p className="hint">Check your connection and try again. Your invitation is still there.</p>
       <button type="button" className="btn primary" onClick={again}>
         Try again
       </button>
@@ -119,10 +119,10 @@ function Moving({ from, email }: { from: Org; email: string }) {
     <div className="inv-what">
       <span className="inv-h">What you leave</span>
       <ul>
-        <li>{libName(from)}, and what you put in it stays there</li>
+        <li>{libName(from)}, and the files you added there</li>
         <li>{from.name}’s logo, apps and space</li>
-        <li>Your colleagues at {from.name}: you’re not in the same organisation any more</li>
-        {from.adminEmails.includes(email.toLowerCase()) && <li>Being one of its admins</li>}
+        <li>Your colleagues at {from.name}</li>
+        {from.adminEmails.includes(email.toLowerCase()) && <li>Your role as an admin</li>}
       </ul>
       <span className="inv-h">What you keep</span>
       <p>Your account, your classes and learners, your lessons and your files. The admins of {from.name} can still see the classes you made there, and their class lists.</p>
@@ -164,7 +164,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
     return (
       <Frame inv={inv}>
         <h1>You’re already in {inv.orgName}</h1>
-        <p className="hint">There’s nothing to do here.</p>
+        <p className="hint">There’s nothing you need to do.</p>
         <Link className="btn primary" to="/">
           Go to ELT Suite
         </Link>
@@ -175,7 +175,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       <Frame inv={inv}>
         <h1>You’re the only admin of {from.name}</h1>
         <p>
-          Joining {inv.orgName} means leaving {from.name}, and then nobody could run it. Make another teacher an admin there first, then open this invitation again. It stays open for you.
+          Joining {inv.orgName} means leaving {from.name}, and then it would have no admin. Make another teacher an admin there first, then come back to this invitation, which stays open for you.
         </p>
         <span className="inv-acts">
           <Link className="btn" to="/">
@@ -195,7 +195,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       nav('/', { replace: true });
     } catch (e) {
       console.error(e);
-      setError('We couldn’t do that just now. Check your connection and try again, or ask the admin for a new invitation.');
+      setError('Something went wrong. Check your connection and try again, or ask the admin for a new invitation.');
       setBusy('');
     }
   };
@@ -208,7 +208,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       <p>
         {inv.byName || 'An admin'} would like you to join {inv.orgName}
         {inv.title ? `, as ${inv.title}` : ''}
-        {inv.admin ? ', and to be one of its admins' : ''}. Sharing lessons and folders with your colleagues there takes one step, and your classes, lessons and files stay yours.
+        {inv.admin ? ', and to be one of its admins' : ''}. You’ll be able to share lessons and folders with your colleagues there. Your classes, lessons and files stay yours.
       </p>
       {from && <p>You’re in {from.name} now, and a teacher can be in one organisation at a time. If you join {inv.orgName}, you leave {from.name}.</p>}
       {from && <Moving from={from} email={me.email} />}
@@ -258,7 +258,7 @@ export function CodeAnswer({ code, me }: { code: string; me: { uid: string; emai
     return (
       <Frame>
         <h1>We couldn’t find this code</h1>
-        <p className="hint">Check the code and try again. It looks like ABCD-EF23. Or ask the person who sent it for a new one.</p>
+        <p className="hint">Check the code and try again. Codes look like ABCD-EF23. If the code still doesn’t work, ask the person who sent it for a new one.</p>
         <Home />
       </Frame>
     );
@@ -272,7 +272,7 @@ export function CodeAnswer({ code, me }: { code: string; me: { uid: string; emai
       <Frame>
         <h1>You’re already in {org.now.name}</h1>
         <p>
-          A code is for teachers who aren’t in an organisation yet. To move to {name}, ask its admin to invite {me.email} instead. The invitation says what you leave and what you keep, and you decide there.
+          A code is for teachers who aren’t in an organisation yet. To move to {name}, ask its admin to invite {me.email} instead. The invitation says what you’ll leave and what you’ll keep, and you decide then.
         </p>
         <Home />
       </Frame>
@@ -295,7 +295,7 @@ export function CodeAnswer({ code, me }: { code: string; me: { uid: string; emai
     } catch (e) {
       console.error(e);
       const refused = ['permission-denied', 'not-found'].includes((e as { code?: string }).code ?? '');
-      setError(refused ? `This code couldn’t add you to ${name}. It may have no places left, or not be in ELT Suite any more. Ask whoever gave you the code.` : 'We couldn’t do that just now. Check your connection and try again.');
+      setError(refused ? `This code couldn’t add you to ${name}. The code may have no places left, or the organisation may have left ELT Suite. Ask the person who gave you the code.` : 'Something went wrong. Check your connection and try again.');
       setBusy(false);
     }
   };
@@ -303,7 +303,7 @@ export function CodeAnswer({ code, me }: { code: string; me: { uid: string; emai
     <Frame>
       <span className="eyebrow">An invitation</span>
       <h1>Join your colleagues at {name}?</h1>
-      <p>Sharing lessons and folders with your colleagues there takes one step. Your account, classes, lessons and files stay yours.</p>
+      <p>You’ll be able to share lessons and folders with your colleagues there. Your account, classes, lessons and files stay yours.</p>
       <Details inv={{ orgName: name }} />
       {error && (
         <span className="error" role="alert">

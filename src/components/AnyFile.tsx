@@ -17,7 +17,7 @@ export function AnyFile({ d }: { d: SharedDoc }) {
   useEffect(() => {
     if (!picture) return;
     let on = true, made = '';
-    pictureOfDoc(d).load().then((u) => { made = u; if (on) setSrc(u); else URL.revokeObjectURL(u); }, () => on && setErr('We couldn’t show this picture just now. You can still download it.'));
+    pictureOfDoc(d).load().then((u) => { made = u; if (on) setSrc(u); else URL.revokeObjectURL(u); }, () => on && setErr('We couldn’t show this picture. You can still download it.'));
     return () => { on = false; if (made) URL.revokeObjectURL(made); };
   }, [d.id, picture]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!f) return <Opening />;
@@ -29,7 +29,7 @@ export function AnyFile({ d }: { d: SharedDoc }) {
     try {
       await downloadAnyFile(d.id, { ...f, name }, name);
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'We couldn’t download the file just now. Check your connection and try again.');
+      setErr(error instanceof Error ? error.message : 'We couldn’t download the file. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -42,7 +42,7 @@ export function AnyFile({ d }: { d: SharedDoc }) {
         <p className="anyf-meta">
           {fileKindName(f.name)} · {sizeText(f.bytes)} · from {d.ownerName}
         </p>
-        {!picture && <p className="anyf-about">ELT Suite can’t show this kind of file. Download it and open it in the app you use for it.</p>}
+        {!picture && <p className="anyf-about">ELT Suite can’t show this kind of file. Download it to open it in another app.</p>}
         <button type="button" className="btn primary" onClick={() => void go()} disabled={busy}>
           <UiIcon name="import" size={16} /> {busy ? 'Downloading…' : 'Download'}
         </button>

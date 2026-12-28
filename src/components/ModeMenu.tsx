@@ -65,13 +65,13 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
       {open && (
         <div ref={menu} className="menu mode-list" role="menu">
           {noEdit ? (
-            <span className="mode-noedit hint">Editing lessons needs a larger screen: a tablet or a computer.</span>
+            <span className="mode-noedit hint">To edit a lesson, use a tablet or a computer.</span>
           ) : (
           <button role="menuitemradio" aria-checked={mode === 'edit'} className={mode === 'edit' ? 'on' : ''} onClick={() => pick('edit')}>
             <UiIcon name="edit" />
             <span className="mode-text">
               <span>Editing</span>
-              <span className="hint">{live ? 'Change things while the class stays live' : 'Change tasks, questions and settings'}</span>
+              <span className="hint">{live ? 'Edit the lesson while you teach' : 'Change tasks, questions and settings'}</span>
             </span>
             {mode === 'edit' && <UiIcon name="check" />}
           </button>
@@ -84,7 +84,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
               <UiIcon name="sync" />
               <span className="mode-text">
                 <span>Teaching</span>
-                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Go live and see your learners’ answers as they work'}</span>
+                <span className="hint">{live ? `Live${online ? ` · ${online} ${online === 1 ? 'learner' : 'learners'} online` : ''}` : 'Teach live and see your learners’ answers as they work'}</span>
               </span>
             </button>
             {/* Ending the lesson is a button of its own in the bar (LiveBar.tsx). */}
@@ -100,7 +100,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
               <UiIcon name="revealAll" />
               <span className="mode-text">
                 <span>{tr('As a learner')}</span>
-                <span className="hint">Try the lesson as a learner sees it; nothing is saved</span>
+                <span className="hint">Try the lesson as a learner sees it. Nothing is saved</span>
               </span>
             </button>
             {viewAs && (

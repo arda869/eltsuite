@@ -81,6 +81,6 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
     typing: {}, setTyping: () => {}, reply: (id, t) => (talking?.reply ? talking.reply(id, t).then(() => true, () => false) : Promise.resolve(false)),
     remove: editable && onRemove ? (id) => onRemove(id) : undefined, back: () => {},
   };
-  return <><div className="am-text" ref={setRoot} {...(beside ? { tabIndex: 0, role: 'group', 'aria-label': 'The writing. Choose words with the arrow keys, more of them with Shift. Enter goes to the codes.', onKeyDown: byKeys } : {})}>{children}</div>
+  return <><div className="am-text" ref={setRoot} {...(beside ? { tabIndex: 0, role: 'group', 'aria-label': 'The writing. Use the arrow keys to choose words, and Shift to choose more. Press Enter to go to the codes.', onKeyDown: byKeys } : {})}>{children}</div>
     {beside && <CodesPanel side={beside} codes={gives!} ready={!!(sel ?? draft)} onComment={begin} onLeave={() => root?.focus()} first={firstCode} />}{root && <OnPage place={place} host={root} scroller={scroller.current} />}</>;
 }

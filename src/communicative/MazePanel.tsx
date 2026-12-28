@@ -18,12 +18,12 @@ function OlderMaze({ c, set }: { c: ActivityConfig; set: (patch: Partial<Activit
         return <button type="button" key={item.id} className={step >= 0 ? 'on' : ''} aria-pressed={step >= 0} aria-label={`${item.title || 'Empty'}, square ${n + 1}${step >= 0 ? `, step ${step + 1}` : ''}`} data-tip={item.title || undefined}
           disabled={step < 0 && (path.length ? !mazeAdjacent(c, path.at(-1)!, item.id) : n !== 0)} onClick={() => press(item.id)}>{step >= 0 ? step + 1 : ''}</button>;
       })}</span></div>
-    <PHint>Press the squares in order. The first is Start and the last is Finish. Press an earlier one to go back to it. Another width or kind of step clears the way out.</PHint>
+    <PHint>Press the squares in order. The first is Start and the last is Finish. Press an earlier square to go back to it. Changing the width or the kind of step clears the way out.</PHint>
   </>;
 }
 
 export function MazeSettings({ c, set }: { c: ActivityConfig; set: (patch: Partial<ActivitySettings>) => void }) {
-  if (isBlankMaze(c)) return <PHint>Choose the kind and size, type the way out and the wrong turns, then check it. Learners find the way with arrows. On paper, they draw it.</PHint>;
+  if (isBlankMaze(c)) return <PHint>Choose the kind and size, type the way out and the wrong turns, then check the maze. On screen, learners use arrows. On paper, they draw a line.</PHint>;
   if (!c.settings.maze) return <OlderMaze c={c} set={set} />;
   const way = (c.settings.mazePath ?? []).map(id => c.items.find(i => i.id === id)?.title.trim() || '…');
   return <>

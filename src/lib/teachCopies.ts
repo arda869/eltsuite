@@ -100,9 +100,9 @@ export function useTeachCopies(o: Input) {
   // A communicative activity gives each learner a screen of their own: with nothing else to answer, nobody types here together.
   const onlyActivity = !!o.task?.content && holdsActivity(o.task.content) && !questionIds(o.task.content).length;
   const says = !active ? '' : active.id === CLASS_COPY ? tr(onlyActivity ? 'The whole class is on this task.' : 'Everyone shares this copy. Learners see you typing.')
-    : exam ? `This is a test, so you can look at ${name}’s answers but not type.`
-    : done ? `${name} ${own ? 'has' : 'have'} checked this task, so you can look but not type.`
-    : own && !there ? `${name} isn’t on this task now. You can look at their answers.`
+    : exam ? `This is a test, so you can see ${name}’s answers but not type.`
+    : done ? `${name} ${own ? 'has' : 'have'} checked this task, so you can see the answers but not type.`
+    : own && !there ? `${name} isn’t on this task now. You can still see their answers.`
     : `You’re in ${name}’s copy. ${own ? `${name} can` : 'They can'} see you here.`;
   return {
     copies, data, main, active, visited, own, done, canType, says, move, pointers,

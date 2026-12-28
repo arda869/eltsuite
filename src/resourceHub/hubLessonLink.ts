@@ -28,7 +28,7 @@ const hasText = (node: JSONContent | null | undefined): boolean => !!node && ((t
 /** One part of the lesson. If it can't be read, all of it stops: a lesson is never published with a part left out. */
 const partOf = (ref: DocumentReference) => getDoc(ref).catch(cause => {
   console.error(cause);
-  throw new Error('We couldn’t read all of this lesson just now, so it can’t be published yet. Check your connection and try again.');
+  throw new Error('We couldn’t read all of this lesson, so it can’t be published yet. Check your connection and try again.');
 });
 
 /** Pictures saved in the lesson live in its owner's own space, which other teachers can't read:
@@ -47,7 +47,7 @@ async function carryPictures(content: JSONContent, owner: string, title: string)
   const data = new Map<string, string>();
   await Promise.all([...ids].map(async id => {
     const value = (await partOf(mediaDoc('user:' + owner, id))).get('data');
-    if (typeof value !== 'string' || !value.startsWith('data:image/')) throw new Error(`A picture in “${title}” isn’t there any more. Take it out of the task or add it again, then publish.`);
+    if (typeof value !== 'string' || !value.startsWith('data:image/')) throw new Error(`A picture in “${title}” is missing. Remove it from the task or add it again, then publish.`);
     data.set(id, value);
   }));
   const swap = (node: JSONContent): JSONContent => {

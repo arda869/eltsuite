@@ -234,7 +234,7 @@ export function useManifest(classId?: string, id?: string) {
 // Change the script of media that is not in the archive (it was copied in with a lesson).
 export async function setManifestScript(classId: string, id: string, script: ScriptLine[]) {
   const m = await loadManifest(classId, id);
-  if (!m) throw Error('The recording is no longer available.');
+  if (!m) throw Error('We couldn’t find the recording. It may have been deleted.');
   if (isClassSpace(classId)) {
     const batch = writeBatch(db);
     batch.set(generatedScriptRef(classId, id), classScript(script, !!m.aiGenerated));
@@ -280,7 +280,7 @@ export async function loadTeacherManifestStrict(classId: string, id: string): Pr
   const privateDoc = await getDoc(generatedScriptRef(classId, id));
   if (!privateDoc.exists()) return manifest; // Older and script-free media have no private document.
   const script: unknown = privateDoc.data()?.script;
-  if (!Array.isArray(script)) throw Error('The recording script could not be read. Please try again.');
+  if (!Array.isArray(script)) throw Error('We couldn’t read the recording’s script. Try again.');
   return { ...manifest, script: script as ScriptLine[] };
 }
 
@@ -658,10 +658,10 @@ export async function downloadZip(items: ArchiveItem[], zipName: string, base = 
     if (it.link) links.push(`${dir}${it.name}: ${it.link}`);
     else {
       const f = await itemFile(it).catch(() => null);
-      if (!f) throw new CantDownload(`“${it.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
+      if (!f) throw new CantDownload(`We couldn’t read “${it.name}”, so we didn’t download anything. Try again, or leave out that file.`);
       if (f) {
         const response = await fetch(f.url);
-        if (!response.ok) throw new CantDownload(`“${it.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
+        if (!response.ok) throw new CantDownload(`We couldn’t read “${it.name}”, so we didn’t download anything. Try again, or leave out that file.`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         let p = dir + f.name;
         for (let k = 2; files[p]; k++) p = dir + f.name.replace(/(\.[a-z0-9]+)$/i, ` (${k})$1`);

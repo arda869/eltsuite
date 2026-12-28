@@ -76,7 +76,7 @@ function Line({ id, about }: { id: TipId; about: About }) {
 }
 
 type Said = { q: string; kind: 'answer' | 'near' | 'off' | 'waiting'; answer?: Answer; near?: Answer[]; note?: string };
-const OFF = 'I only know ELT Suite, so I can’t help with that one. Ask me where to find things here.';
+const OFF = 'I only know ELT Suite, so I can’t help with that question. Ask me where to find things here.';
 const HERE = () => (document.querySelector('.document-menu-trigger') && !location.pathname.startsWith('/doc/') ? { path: location.pathname, cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] } : { cls: location.pathname.match(/^\/class\/([^/]+)/)?.[1] });
 
 function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: string }) {
@@ -163,7 +163,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
             {said.kind === 'answer' && <><p>{say(said.answer!).a}</p>
               {phone && needsWide(said.answer!) && <p className="hint">These steps need a computer or a tablet.</p>}
               {(!phone || PHONE_SHOWS.has(said.answer!.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
-            {said.kind === 'near' && <><p>{said.note ?? 'I don’t know that one.'}{said.near?.length ? ' These are the nearest I have:' : ''}</p>
+            {said.kind === 'near' && <><p>{said.note ?? 'I don’t know the answer.'}{said.near?.length ? ' These answers are the closest:' : ''}</p>
               {said.near!.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button>)}</>}
           </div>
         </div>

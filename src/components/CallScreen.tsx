@@ -446,7 +446,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         {BACKGROUNDS.map((b) => (
           <button key={b.k} type="button" role="radio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
         ))}
-        <button type="button" role="radio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="A picture of your own">
+        <button type="button" role="radio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="Your own picture">
           <span>+</span>
         </button>
         <input
@@ -657,7 +657,7 @@ export function CallScreen({ page }: { page?: boolean }) {
             )}
             {!page && (
               <>
-                <button type="button" className="ks-h" onClick={() => popOutCall()} aria-label="Open in a tab of its own" data-tip="Open in a tab of its own">
+                <button type="button" className="ks-h" onClick={() => popOutCall()} aria-label="Open in a separate tab" data-tip="Open in a separate tab">
                   <I n="tab" s={17} />
                 </button>
                 <button type="button" className="ks-h" onClick={() => setMode(mode === 'full' ? 'float' : 'full')} aria-label={mode === 'full' ? 'Smaller window' : 'Whole screen'} data-tip={mode === 'full' ? 'Smaller window' : 'Whole screen'}>
@@ -692,7 +692,7 @@ export function CallScreen({ page }: { page?: boolean }) {
             </div>
           )}
           <Controls s={s} call={call} people={people} setPeople={setPeople} />
-          <span className="ks-rec">This call keeps an attendance record.</span>
+          <span className="ks-rec">This call keeps a record of who was there.</span>
           {m === 'float' && ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map((d) => <span key={d} className={'ks-rz ks-rz-' + d} onPointerDown={(e) => dragFrom(e, d)} aria-hidden="true" />)}
         </>
       )}

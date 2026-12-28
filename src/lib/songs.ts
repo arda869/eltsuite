@@ -10,7 +10,7 @@ export const songResult=async(id:string,options:{stem?:'vocals'|'instrumental';m
 export const startSong=liveCallable<{id:string;brief:SongBrief;approved:true},unknown>('recordingSong',{timeout:550000});
 export const startLyrics=liveCallable<{id:string;brief:SongBrief},unknown>('recordingLyrics',{timeout:250000});
 export function songBlob(result:SongResult){
-  if(!result.audio||!result.mime)throw Error('The song is not ready to play.');
+  if(!result.audio||!result.mime)throw Error('The song isn’t ready yet.');
   return new Blob([Uint8Array.from(atob(result.audio),c=>c.charCodeAt(0))],{type:result.mime});
 }
 

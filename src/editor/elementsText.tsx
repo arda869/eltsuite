@@ -19,7 +19,7 @@ function ListStart({ editor, node, update }: ElementProps) {
   };
   return (
     <label className="el-field">
-      <span className="el-label">Start at</span>
+      <span className="el-label">First number</span>
       <input
         aria-label="Start numbering at"
         value={v}

@@ -122,7 +122,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     media.onloadedmetadata = () => {
       if (Number.isFinite(media.duration)) setDuration(media.duration);
       setReady(true);
-      const prior=switchPosition.current;if(prior){switchPosition.current=null;media.currentTime=Math.min(prior.time,media.duration||prior.time);if(prior.playing)void media.play().catch(()=>setError('Press play to resume the selected track.'));}
+      const prior=switchPosition.current;if(prior){switchPosition.current=null;media.currentTime=Math.min(prior.time,media.duration||prior.time);if(prior.playing)void media.play().catch(()=>setError('Press play to start the track again.'));}
     };
     media.oncanplay = () => setReady(true);
     // A page in the background gets no animation frames, but the sound plays on.
@@ -142,14 +142,14 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
       setTime(media.currentTime);
     };
     media.onended = () => setEnds((n) => n + 1);
-    media.onerror = () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track is unavailable. The original song is kept.':stored?'We couldn’t open this recording.':'We couldn’t play this file. Check the address.');if(!vocalsOn)setVocalsOn(true);};
+    media.onerror = () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track isn’t available right now. You still have the original song.':stored?'We couldn’t open this recording.':'We couldn’t play this file. Check the address.');if(!vocalsOn)setVocalsOn(true);};
     (stored ? (!vocalsOn&&m.stems?loadManifest(classId,m.stems.instrumental).then(stem=>{if(!stem)throw Error('missing stem');return soundUrl(classId,m.stems!.instrumental,stem);}):soundUrl(classId, mediaId, m)) : Promise.resolve(url)).then(
       (src) => {
         if (cancelled) return;
         media.src = src;
         if (m.duration) setDuration(m.duration);
       },
-      () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track is unavailable. The original song is kept.':'We couldn’t open this recording.');if(!vocalsOn)setVocalsOn(true);},
+      () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track isn’t available right now. You still have the original song.':'We couldn’t open this recording.');if(!vocalsOn)setVocalsOn(true);},
     );
     return () => {
       cancelled = true;
@@ -502,8 +502,8 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
 export type ScriptMode = 'karaoke' | 'after' | 'button' | 'none';
 export const SCRIPT_MODES: { k: ScriptMode; label: string; about: string }[] = [
   { k: 'karaoke', label: 'While it plays', about: 'Words light up as they’re spoken' },
-  { k: 'after', label: 'After listening', about: tr('Learners see the script once they’ve listened to the end') },
-  { k: 'button', label: 'On a button', about: tr('Learners open the script when they want it') },
+  { k: 'after', label: 'After listening', about: tr('Learners see the script after they’ve listened to the end') },
+  { k: 'button', label: 'On a button', about: tr('Learners can open the script at any time') },
   { k: 'none', label: 'Hidden', about: tr('Learners never see the script') },
 ];
 
@@ -653,7 +653,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       if(!active)return;
       if(saved?.length)setPrivateScript({key:scriptKey,lines:saved});
       setScriptRecovery('');
-    }).catch(error=>{if(active)setScriptRecovery(error.message||'The saved script could not be loaded. Try again or add it in Media Editor.');});
+    }).catch(error=>{if(active)setScriptRecovery(error.message||'We couldn’t load the script. Try again or add it in Media Editor.');});
     return()=>{active=false;};
   },[classId,mediaId,teacher,editing,scriptMode,!!e.m,e.m?.aiGenerated,open,scriptRetry,scriptKey,classMedia]); // eslint-disable-line react-hooks/exhaustive-deps
   const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId,taskId,action,session,grant:qrGrant}),[classId,mediaId,itemId,taskId,qrGrant]);
@@ -678,7 +678,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     void scriptAccess('read',scriptSession.token).then(({data})=>{
       if(!active)return;
       if(data.script?.length){setPrivateScript({key:scriptKey,lines:data.script});setScriptRecovery('');}
-      else if(data.waitMs){setScriptRecovery('The script will appear shortly.');timer=setTimeout(()=>setScriptRetry(n=>n+1),Math.max(1000,data.waitMs));}
+      else if(data.waitMs){setScriptRecovery('We’re still loading the script.');timer=setTimeout(()=>setScriptRetry(n=>n+1),Math.max(1000,data.waitMs));}
       else setScriptRecovery('');
     }).catch(()=>{if(active)setScriptRecovery('We couldn’t load the script. Play it again to try once more.');});
     return()=>{active=false;if(timer)clearTimeout(timer);};
@@ -770,10 +770,10 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const canToggleScript=!editing&&lines.length>0&&((teaching&&scriptMode!=='karaoke')||scriptMode==='button');
   const scriptMissing=!lines.length&&(editing||scriptMode==='karaoke'||scriptMode==='button'||open||(scriptMode==='after'&&e.ends>0));
   // A learner is told nothing when there is no script: it isn't theirs to add.
-  const noScript=!teacher?'':e.video?'This video has no captions yet. Add them in Media Editor, then finish it again.':'This recording has no script yet. Make one in Media Editor.';
+  const noScript=!teacher?'':e.video?'This video has no captions yet. Add them in Media Editor, then make the video again.':'This recording has no script yet. Make one in Media Editor.';
   const scriptStatus=scriptMissing&&(scriptRecovery||noScript)?<span className="mp-note" role="status">{scriptRecovery||noScript}{teacher&&scriptRecovery&&!scriptRecovery.startsWith('Loading')&&<button type="button" className="btn small-btn" onClick={()=>setScriptRetry(n=>n+1)}>Try again</button>}</span>:null;
   // A learner can't check a file or its address: only try it again.
-  const problem = e.broken && !teacher ? <>We couldn’t play this. Check your connection and try again. <button type="button" className="btn small-btn" onClick={e.retry}>Try again</button></> : e.error;
+  const problem = e.broken && !teacher ? <>We couldn’t play the recording. Check your connection and try again. <button type="button" className="btn small-btn" onClick={e.retry}>Try again</button></> : e.error;
   if (e.m === undefined) return inline ? <span className="mp mp-wait" /> : <div className="mp mp-wait" />;
   if (e.coming) return <SoundComing classId={classId} mediaId={mediaId} m={e.coming} teacher={!!teacher} inline={inline} />;
   if (e.m === null) return inline ? <span className="mp mp-missing">This sound or video is no longer in this class.</span> : <div className="mp mp-missing">This sound or video is no longer in this class.</div>;
@@ -813,7 +813,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
         {plays > 0 && <span className="mp-plays">{teacher ? tr(`Learners can play it ${plays === 1 ? 'once' : plays + ' times'}`) : used ? 'No plays left' : `${plays - e.ends} ${plays - e.ends === 1 ? 'play' : 'plays'} left`}</span>}
         {extra}
       </div>}
-      {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this. It plays here when they press play.') : tr('Your teacher plays this for the class.')}</span>}
+      {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}</span>}
       {e.video ? (teacher && cast.length > 1 && (
         <span className="mp-speakers vs-speakers" role="group" aria-label="Speakers heard">
           <span className="hint">Heard:</span>
@@ -832,7 +832,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
               {cast.map((w) => {
                 const on = !muted.includes(w);
                 return (
-                  <button key={w} type="button" className={'mp-spk' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setMuted(on ? [...muted, w] : muted.filter((x) => x !== w))} data-tip={on ? tr(`${w} is heard. Click to leave ${w} silent, so learners can say the lines.`) : `${w} is silent. Click to hear ${w}.`}>
+                  <button key={w} type="button" className={'mp-spk' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setMuted(on ? [...muted, w] : muted.filter((x) => x !== w))} data-tip={on ? tr(`You can hear ${w}. Click to silence ${w}, so learners can say the lines.`) : `${w} is silent. Click to hear ${w}.`}>
                     {w}
                   </button>
                 );
@@ -878,7 +878,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
           {showScript ? 'Hide the script' : 'Show the script'}
         </button>
       )}
-      {!teacher && scriptMode === 'after' && lines.length > 0 && e.ends === 0 && <span className="mp-note">The script appears after you listen to the end.</span>}
+      {!teacher && scriptMode === 'after' && lines.length > 0 && e.ends === 0 && <span className="mp-note">The script appears when you’ve listened to the end.</span>}
       {below?.(e)}
     </div>
   );

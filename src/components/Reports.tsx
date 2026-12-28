@@ -123,7 +123,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
       const a = avg(l.authUid);
       return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? statusText(r) : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
     }),
-    note: 'Scores are percentages, so versions and tasks of different lengths compare.',
+    note: 'Scores are percentages, so you can compare tasks of different lengths.',
   });
   const learnerReport = (uid: string): Report => {
     const l = roster.find((x) => x.authUid === uid);
@@ -172,7 +172,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
       const mine = inClass(l.authUid), mins = liveItems.map((i) => { const a = mine.in(i.id); return a ? Math.round(minutesOf(a)) : 0; });
       return [l.displayName, ...mins, ...(goneLive ? [mine.outside(liveIds)] : []), mine.minutes];
     }),
-    note: tr('Minutes each learner was in the lesson while it was live.'),
+    note: tr('Minutes each learner spent in live lessons.'),
   });
   const mistakesReport = (): Report => {
     const open = mistakes.filter((m) => !m.done);
@@ -307,7 +307,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
             )}
           </div>
         </>
-      ) : <p className="cw-topic rp-empty">{roster.length ? tr('No results yet. When learners work through a lesson or self-practice, their scores appear here.') : tr('No learners yet. Add them in Learners and their results appear here.')}</p>)}
+      ) : <p className="cw-topic rp-empty">{roster.length ? tr('No results yet. Scores appear here when learners do a lesson or self-practice.') : tr('No learners yet. Add them in Learners to see their results here.')}</p>)}
 
       {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={kept} reading onClose={() => setReading(null)} /></Suspense>}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={kept} start={marking} onClose={() => setMarking(null)} /></Suspense>}
@@ -327,7 +327,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
             );
           })}
         </ul>
-      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing or files, they appear here for you to mark and send back.')}</p>)}
+      ) : <p className="cw-topic rp-empty">{tr('Nothing to mark. When a learner hands in writing or files, you’ll find them here.')}</p>)}
 
       {view === 'learner' && (
         <>
@@ -441,7 +441,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
       {view === 'attendance' && (
         <>
           {!liveItems.length && !goneLive ? (
-            <p className="cw-topic rp-empty">No attendance yet. It is kept for you while you teach live.</p>
+            <p className="cw-topic rp-empty">No attendance yet. It’s recorded for you while you teach live.</p>
           ) : (
             <div className="rp-scroll">
               <table className="rp-table">
@@ -451,7 +451,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
                     {liveItems.map((i) => (
                       <th key={i.id} title={i.title}><button type="button" className="rp-th" onClick={() => openItem(i.id)}><span className="rp-th-name">{i.title}</span></button></th>
                     ))}
-                    {goneLive > 0 && <th title={`Minutes in ${goneLive === 1 ? 'a lesson' : `${goneLive} lessons`} deleted since`}>Deleted lessons</th>}
+                    {goneLive > 0 && <th title={`Minutes in ${goneLive === 1 ? 'a lesson' : `${goneLive} lessons`} you’ve since deleted`}>Deleted lessons</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -474,7 +474,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
             </div>
           )}
           {(liveItems.length > 0 || goneLive > 0) && <span className="rp-foot">
-            <span className="hint">{tr(`Minutes a learner was in the lesson while it was live.${canMark ? ' Choose a number or a dash to change it.' : ''}`)}</span>
+            <span className="hint">{tr(`Minutes each learner spent in the live lesson.${canMark ? ' Choose a number or a dash to change it.' : ''}`)}</span>
           </span>}
         </>
       )}
@@ -483,7 +483,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} onLearner={openLearner} onItem={openItem} />
           {mistakes.some((m) => !m.done) && <span className="rp-foot">
-            <span className="hint">{tr('Wrong answers in self-practice that each learner still has to practise. One goes when they get it right on two days in Practise mistakes.')}</span>
+            <span className="hint">{tr('Self-practice questions each learner got wrong and still has to practise. A question leaves the list when the learner gets it right on two days.')}</span>
           </span>}
         </>
       )}
@@ -512,7 +512,7 @@ function AttendanceCell({ classId, itemId, learner, a, length }: { classId: stri
   const [editing, setEditing] = useState(false);
   const [v, setV] = useState('');
   const left = useRef(false), take = useRef(false); // Escape leaves it as it was; Enter in an empty box takes the minutes shown in grey
-  const failed = () => void tell('We couldn’t change the attendance just now. Check your connection and try again.');
+  const failed = () => void tell('We couldn’t change the attendance. Check your connection and try again.');
   const open = (n: string) => { left.current = take.current = false; setV(n); setEditing(true); };
   // Nothing is written until there is a number. An empty box means not recorded, but minutes counted while
   // the learner was in the lesson are kept: emptying the box goes back to them.
@@ -532,7 +532,7 @@ function AttendanceCell({ classId, itemId, learner, a, length }: { classId: stri
         autoFocus
         inputMode="numeric"
         maxLength={4}
-        aria-label={`Minutes ${learner.displayName} was in the lesson`}
+        aria-label={`Minutes ${learner.displayName} spent in the lesson`}
         placeholder={a ? undefined : String(length)}
         value={v}
         onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
@@ -566,10 +566,10 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
     byType.set(m.type, (byType.get(m.type) ?? 0) + m.wrongCount);
   }
   const top = (map: Map<string, number>) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A lesson that has gone</span>; };
+  const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A deleted lesson</span>; };
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="cw-topic rp-empty">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
+      {open.length === 0 && <p className="cw-topic rp-empty">{tr('No mistakes yet. If a learner gets a question wrong in self-practice, it stays here until they get it right.')}</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [id, lesson(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [t, <span key={t}>{mistakeName(t)}</span>, n] as const)]] as const).map(([head, rows]) => {

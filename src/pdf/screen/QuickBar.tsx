@@ -23,7 +23,7 @@ const TOOLS: { k: PdfTool; label: string; icon: IconName; key?: ShortcutId; tip:
   { k: 'select', label: 'Select', icon: 'select', key: 'pdfSelect', tip: 'Select: choose words, boxes and highlights' },
   { k: 'mark', label: 'Highlight', icon: 'mark', key: 'pdfHighlight', tip: 'Highlight: drag across the words' },
   { k: 'draw', label: 'Draw', icon: 'draw', key: 'pdfDraw', tip: 'Draw on the page' },
-  { k: 'text', label: 'Text box', icon: 'text', key: 'pdfText', tip: 'Text box: click a place on the page, then write' },
+  { k: 'text', label: 'Text box', icon: 'text', key: 'pdfText', tip: 'Text box: click the page, then write' },
 ];
 const EDIT: (typeof TOOLS)[number] = { k: 'edit', label: 'Edit text', icon: 'draw', tip: 'Edit text: change the PDF’s own words' };
 export const questionItems = (pick: Pick) => pdfQuestions().map((q) => ({ label: q.label, icon: q.icon ?? 'question', onClick: () => pick('text', { question: q }) }));
@@ -54,13 +54,13 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
       {canEdit && <><B n="undo" label={tipOf('Undo', 'undo')} run={undo.run} off={!undo.can || busy} /><B n="redo" label={tipOf('Redo', 'redo')} run={redo.run} off={!redo.can || busy} /><span className="qb-sep" /></>}
       <span className="qb-tools" role="radiogroup" aria-label="Tool">
         {(canEdit ? (edit ? [...TOOLS, EDIT] : TOOLS) : canComment ? TOOLS.slice(0, 1) : []).map((t) => { const on = plain && !placing && st.tool === t.k && !st.pending; return <button key={t.k} type="button" role="radio" aria-checked={on} aria-keyshortcuts={t.key && hintOf(t.key)} aria-label={t.label} className={'qb-t' + (on ? ' on' : '')} data-tip={t.key ? tipOf(t.tip, t.key) : t.tip} onMouseDown={hold} onClick={() => pick(t.k)}><Ic n={t.icon} /><span>{t.label}</span></button>; })}
-        {canComment && <button type="button" role="radio" aria-checked={placing} className={'qb-t' + (placing ? ' on' : '')} aria-label="Comment on the page" data-tip="Comment: click a place on the page" onMouseDown={hold} onClick={() => pick('comment')}><Ic n="comment" /><span>Comment</span></button>}
+        {canComment && <button type="button" role="radio" aria-checked={placing} className={'qb-t' + (placing ? ' on' : '')} aria-label="Comment on the page" data-tip="Comment: click the page to place it" onMouseDown={hold} onClick={() => pick('comment')}><Ic n="comment" /><span>Comment</span></button>}
       </span>
       {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip={asks ? 'Add a picture, a question, a shape, your signature and more' : 'Add a picture, a recording or a shape'} onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addMenu(editor, pick, art, asks))}><Ic n="plus" size={16} /><span>Add</span></button>}
       <span className="qb-grow" />
       <B n="search" label={tipOf('Search the PDF', 'find')} on={finding} run={find} />
       <span className="qb-sep" />
-      <B n="prev" label="Page before" run={() => go(cur - 1)} off={cur <= 0} />
+      <B n="prev" label="Previous page" run={() => go(cur - 1)} off={cur <= 0} />
       <PageNumber cur={cur} count={count} go={go} />
       <B n="next" label="Next page" run={() => go(cur + 1)} off={cur >= count - 1} />
       <span className="qb-zoom">

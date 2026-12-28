@@ -17,7 +17,7 @@ export function ListeningCheck({ asset, classId, heard, onHeard, onAgain, disabl
       <MediaPlayer classId={classId} mediaId={asset.mediaId!} title={asset.title} scriptMode="none" teacher below={(e) => <Heard playing={e.playing} on={() => onHeard(hearKey(asset))} />} />
       {asset.plain && <p role="status">We couldn’t put the voices over each other, so people take turns and there is no room sound.</p>}
       {asset.againFailed && <p className="error" role="alert">{asset.againFailed.error} This one is still here.{asset.againFailed.paid && ' If you try again, it won’t use another credit.'}</p>}
-      <p>{heard ? 'If a voice is hard to follow, make it again. You can turn the overlaps and the room sound down in Media Editor later.' : 'Listen to it before you add it. Fast and messy sounds different each time.'}</p>
+      <p>{heard ? 'If a voice is hard to understand, make the recording again. You can change the overlaps and the room sound later in Media Editor.' : 'Listen before you add the recording. Fast and messy sounds different each time.'}</p>
       <div>
         <AiButton type="button" className="btn small-btn" credits={cost('messy')} disabled={disabled} onClick={() => onAgain('messy')}>Make it again</AiButton>
         <AiButton type="button" className="btn small-btn" credits={cost('natural')} disabled={disabled} onClick={() => onAgain('natural')}>Make it Natural</AiButton>

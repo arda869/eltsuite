@@ -21,7 +21,7 @@ import type { CollabMode } from '../collab/suggest';
 export type DocRole = 'edit' | 'suggest' | 'comment' | 'view';
 export const ROLES: { k: DocRole; label: string; about: string }[] = [
   { k: 'edit', label: 'Can edit', about: 'Write and change anything' },
-  { k: 'suggest', label: 'Can suggest and comment', about: 'Changes show as suggestions you accept or reject, and comments can be added' },
+  { k: 'suggest', label: 'Can suggest and comment', about: 'They can suggest changes for you to accept or reject, and add comments' },
   { k: 'comment', label: 'Can comment', about: 'Read and add comments' },
   { k: 'view', label: 'Can view', about: 'Read only' },
 ];

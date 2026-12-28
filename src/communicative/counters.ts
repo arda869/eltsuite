@@ -118,7 +118,7 @@ export function counterTargets(c: ActivityConfig, s: ActivityState, counter: str
 export function proposeCounter(c: ActivityConfig, s: ActivityState, mover: string, counter: unknown, to: unknown, seq: number): void {
   if (typeof counter !== 'string' || typeof to !== 'string' || ownerOf(counter) !== mover || !countersOf(c, mover).includes(counter)) throw new Error('Choose one of your counters.');
   if (s.counterMove && Object.keys(s.counterMove.votes).length) throw new Error('Wait for the group to answer.');
-  if (!counterTargets(c, s, counter).includes(to)) throw new Error('Choose a space this counter can move to.');
+  if (!counterTargets(c, s, counter).includes(to)) throw new Error('This counter can’t move there. Choose another space.');
   s.counterMove = { id: seq, by: mover, counter, from: counterPlaces(c, s)[counter], to, votes: {} };
 }
 
@@ -165,8 +165,8 @@ function settleCounter(c: ActivityConfig, s: ActivityState, ok: boolean): void {
 
 /** Take back a move before anyone has answered. */
 export function cancelCounter(s: ActivityState, who: string, teacher: boolean): void {
-  if (!s.counterMove) throw new Error('There is no move to take back.');
-  if (!teacher && s.counterMove.by !== who) throw new Error('Only the player who chose the move can take it back.');
+  if (!s.counterMove) throw new Error('There’s no move to cancel.');
+  if (!teacher && s.counterMove.by !== who) throw new Error('Only the player who chose the move can cancel it.');
   s.counterMove = null;
 }
 

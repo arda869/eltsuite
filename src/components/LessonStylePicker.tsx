@@ -24,6 +24,6 @@ export function LessonStylePicker({ value, onChange, colour, alone = false, note
         <span className="lesson-style-option__label">{s.label}</span>
       </label>)}
     </div>
-    <span className="hint">Only the look changes, on screen and on paper.{note && ` ${note}`}</span>
+    <span className="hint">Only the look changes, on screen and on paper. The tasks stay the same.{note && ` ${note}`}</span>
   </fieldset>;
 }

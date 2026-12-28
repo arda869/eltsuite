@@ -46,7 +46,7 @@ export function sortProblem(items: MiniItem[]): string {
   const n = groupsOf(items).length;
   if (!playable(items).length) return '';
   if (n < 2) return 'All the words are in one group. Give at least two groups, for example “Noun” and “Verb”.';
-  if (n > MOST_GROUPS) return `There are ${n} groups. Speed sort takes up to four, so put some of them together.`;
+  if (n > MOST_GROUPS) return `There are ${n} groups. Speed sort can have up to four, so put some of them together.`;
   return '';
 }
 /** Seconds a word stays on the belt before it comes round again: plenty at first, a little less with each word,

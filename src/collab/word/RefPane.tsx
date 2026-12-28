@@ -19,7 +19,7 @@ export function RefPane({ editor, onPick }: { editor: Editor; onPick: () => void
     return (
       <PSection title="Cross-reference">
         {t ? <p className="tp-say">{REF_KINDS.find((k) => k.k === t.kind)!.label.replace(/s$/, '')}: <b>{[t.num, t.text].filter(Boolean).join(t.kind === 'caption' ? '. ' : ' ').slice(0, 90)}</b></p>
-          : <p className="tp-say is-gone" role="status"><b>{GONE}.</b> {a.last ? `“${a.last}”` : 'What this pointed to'} is no longer in the document. Choose something else, or remove this.</p>}
+          : <p className="tp-say is-gone" role="status"><b>{GONE}.</b> {a.last ? `“${a.last}”` : 'The item'} is no longer in the document. Choose something else, or remove the cross-reference.</p>}
         {t && <Pick label="Show" value={a.show} options={showsFor(t.kind, !!t.num).map((s) => [s.k, s.label] as [string, string])} set={(show) => set({ show })} />}
         <div className="tp-acts">
           {t && <button type="button" className="btn small-btn" onClick={() => goTo(editor, t.node)}>Go to it</button>}
@@ -32,8 +32,8 @@ export function RefPane({ editor, onPick }: { editor: Editor; onPick: () => void
   if (x.node.type.name === 'indexEntry') return (
     <PSection title="Index entry">
       <Words label="Word in the index" value={String(x.node.attrs.term ?? '')} set={(term) => set({ term })} at={x.from} />
-      <Words label="Word under it" value={String(x.node.attrs.sub ?? '')} hint="Optional. “Fruit” with “apples” under it." set={(sub) => set({ sub })} at={x.from} />
-      <p className="tp-say">Only people who can edit see the marker. It doesn’t print.</p>
+      <Words label="Subentry" value={String(x.node.attrs.sub ?? '')} hint="Optional. “Fruit” with “apples” under it." set={(sub) => set({ sub })} at={x.from} />
+      <p className="tp-say">Only people who can edit can see the marker. It doesn’t print.</p>
       {remove('Remove index entry')}
     </PSection>
   );
@@ -42,7 +42,7 @@ export function RefPane({ editor, onPick }: { editor: Editor; onPick: () => void
     return (
       <PSection title={end ? 'Endnote' : 'Footnote'}>
         <Words key={x.from} label={`${end ? 'Endnote' : 'Footnote'} ${n?.label ?? ''}`} value={String(x.node.attrs.text ?? '')} long set={(text) => set({ text })} at={x.from} />
-        <PSeg label="Where it goes" value={end ? 'end' : 'foot'} options={[['foot', 'Footnote'], ['end', 'Endnote']]} set={(kind) => set({ kind })} />
+        <PSeg label="Position" value={end ? 'end' : 'foot'} options={[['foot', 'Footnote'], ['end', 'Endnote']]} set={(kind) => set({ kind })} />
         {remove(end ? 'Remove endnote' : 'Remove footnote')}
       </PSection>
     );
@@ -52,7 +52,7 @@ export function RefPane({ editor, onPick }: { editor: Editor; onPick: () => void
     <PSection title={of === 'index' ? 'Index' : of ? `List of ${of.toLowerCase()}s` : 'Table of contents'}>
       {of !== 'index' && <Pick label="Lists" value={of} options={[['', 'Headings'], ...CAP_KINDS.map((k) => [k, k + 's'] as [string, string])]} set={(v) => set({ of: v || null })} />}
       {of !== 'index' && <label className="el-check"><input type="checkbox" checked={!!x.node.attrs.pages} onChange={(e) => set({ pages: e.target.checked || null })} /><span>Page numbers</span></label>}
-      <p className="tp-say">It updates itself. Page numbers show in Pages view and in print.</p>
+      <p className="tp-say">This list updates by itself. You can see page numbers in Pages view and in print.</p>
       {remove('Remove it')}
     </PSection>
   );
@@ -74,7 +74,7 @@ export function CaptionSection({ editor }: { editor: Editor }) {
   return (
     <PSection title="Caption">
       <Pick label="Label" value={isCap(cap) ? cap : ''} options={[...CAP_KINDS.map((k) => [k, k] as [string, string]), ['', 'No label or number']]} set={(v) => setCap(editor, isCap(v) ? v : null)} />
-      {now && <p className="tp-say">This is {now}. The number updates itself.</p>}
+      {now && <p className="tp-say">This is {now}. The number updates by itself.</p>}
     </PSection>
   );
 }
@@ -88,20 +88,20 @@ export function CrossRefDialog({ editor, onClose }: { editor: Editor; onClose: (
   const list = all.filter((t) => t.kind === kind), t = list.find((x) => x.node.pos === chosen), shows = showsFor(kind, t ? !!t.num : list.some((x) => x.num)), as = shows.some((s) => s.k === show) ? show! : shows[0].k;
   const say = (x: Target) => [x.num, x.text || (x.kind === 'footnote' || x.kind === 'endnote' ? 'Empty note' : '')].filter(Boolean).join(x.kind === 'caption' ? '. ' : '  ');
   const NONE: Record<RefKind, string> = {
-    caption: 'No captions yet. Add one to a table or picture with Insert, Caption.', heading: 'No headings yet. Give a line a heading style and it appears here.', item: 'No numbered lists yet. Items in numbered lists appear here.',
+    caption: 'No captions yet. Add one to a table or picture with Insert, Caption.', heading: 'No headings yet. Give a line a heading style to add it here.', item: 'No numbered lists yet. Add one to the text first.',
     bookmark: 'No bookmarks yet. Add one with Insert, Bookmark.', footnote: 'No footnotes yet. Add one with Insert, Footnote.', endnote: 'No endnotes yet. Add one with Insert, Endnote.',
   };
   const preview = t && refText(t, as, () => pagesOf(editor.view, [t.node]) ?? null);
   return (
     <Window title={old ? 'Change cross-reference' : 'Cross-reference'} size="md" steady className="xr-win" onClose={onClose} onSubmit={() => { if (!t) return; insertRef(editor, t, as); onClose(); }}
-      note={t ? <>It says “{preview === '–' ? 'the page number' : preview}”</> : 'Choose what to point to'}
+      note={t ? <>It says “{preview === '–' ? 'the page number' : preview}”</> : 'Choose an item to link'}
       actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="submit" className="btn primary" disabled={!t}>{old ? 'Change it' : 'Add cross-reference'}</button></>}>
       <div className="xr-body">
         <div className="xr-top">
-          <Pick label="Point to" value={kind} options={REF_KINDS.map((k) => [k.k, k.label] as [string, string])} set={(v) => { setKind(v as RefKind); setChosen(undefined); }} />
+          <Pick label="Linked item" value={kind} options={REF_KINDS.map((k) => [k.k, k.label] as [string, string])} set={(v) => { setKind(v as RefKind); setChosen(undefined); }} />
           <Pick label="Show" value={as} options={shows.map((s) => [s.k, s.label] as [string, string])} set={(v) => setShow(v as Show)} />
         </div>
-        {list.length ? <div className="xr-list" role="radiogroup" aria-label="What to point to">
+        {list.length ? <div className="xr-list" role="radiogroup" aria-label="Choose an item to link">
           {list.map((x, i) => <button key={x.node.pos} type="button" role="radio" aria-checked={x === t} tabIndex={x === t || (!t && !i) ? 0 : -1} className={x === t ? 'on' : ''} onClick={() => setChosen(x.node.pos)} onKeyDown={(e) => { const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!by) return; e.preventDefault(); const next = list[i + by]; if (next) { setChosen(next.node.pos); ((e.currentTarget.parentElement as HTMLElement).children[i + by] as HTMLElement).focus(); } }}>{say(x)}</button>)}
         </div> : <p className="xr-none">{NONE[kind]}</p>}
       </div>

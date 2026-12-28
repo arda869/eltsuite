@@ -525,12 +525,12 @@ export type OrgInvite = { id: string; org: string; orgName: string; color?: stri
 export const ADMIN_CAN = [
   'Which apps you have, and how much space',
   'Whether you make your own classes, or they make them for you',
-  'Class settings for learners: emails, and how names show',
+  'Class settings for learners: email addresses, and how names are shown',
   'Whether you can add colleagues from outside the organisation',
   'Which shared folders you can view or change',
   'Your job title, and whether you’re a teacher trainer',
 ];
-export const ADMIN_SEE = 'Your name, email, job title and the profile you write, if they ask for one, and the class lists of your classes. They can add learners to your classes, and see, change and print their PINs. Not your lessons, files or messages, unless you share them.';
+export const ADMIN_SEE = 'Your name, email, job title, your profile, if they ask for one, and your class lists. They can add learners to your classes, and see, change and print their PINs. They can’t see your lessons, files or messages unless you share them.';
 
 export async function inviteTeachers(o: Org, rows: { name: string; email: string; title?: string; admin?: boolean }[], by: { uid: string; name: string }) {
   let n = 0;
@@ -722,7 +722,7 @@ export const orgHasRoom = (o: Org | null | undefined, k: LimitKey) => {
 export const limitMessage = (o: Org, k: LimitKey, to: 'teacher' | 'admin' | 'super' = 'teacher') => {
   const l = orgLimit(o, k) ?? 0;
   const what = LIMITS.find((x) => x.k === k)!;
-  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or take a teacher out first.' : 'Ask ELT Suite for more.'}`;
+  if (k !== 'callMinutes' && to !== 'teacher') return `${o.name} has ${orgUsed(o, k)} ${what.unit} and its limit is ${l}. ${to === 'super' ? 'Raise the limit in Plan and limits.' : k === 'teachers' ? 'Ask ELT Suite for more, or remove a teacher first.' : 'Ask ELT Suite for more.'}`;
   return k === 'callMinutes'
     ? `${o.name} has used its ${l} call minutes for this month. Calls open again on the 1st, or when ELT Suite raises the limit.`
     : `${o.name} has reached its limit of ${l} ${what.unit}. Ask an admin of ${o.name} to raise it with ELT Suite.`;

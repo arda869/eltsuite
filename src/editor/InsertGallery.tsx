@@ -997,7 +997,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       if (here.current) own.place(game);
     } catch (e) {
       console.warn(e);
-      if (here.current) { setCopying(''); setCopyError(`We couldn’t add “${d.title}” just now. Check your connection and try again. Your lesson is as it was.`); }
+      if (here.current) { setCopying(''); setCopyError(`We couldn’t add “${d.title}”. Check your connection and try again. Your lesson is as it was.`); }
     }
   };
 
@@ -1030,7 +1030,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   };
   const hitName = (h: AddHit) => (h.type === 'goto' ? h.goto.name : h.type === 'own' ? h.own.title : h.kind ? `${h.card.name} · ${h.kind.name.charAt(0).toLowerCase() + h.kind.name.slice(1)}` : h.card.name);
 
-  const notHereLine = (c: AddCard) => `${c.name} goes in ${c.kinds.some((k) => k.key.startsWith('studio-') || k.key.startsWith('block-') || ['cite', 'reflist', 'h1', 'h2', 'h3', 'text', 'checklist', 'divider'].includes(k.key)) ? 'a document' : 'a lesson'}, not in ${host === 'document' ? 'a document' : host === 'message' ? 'a message' : 'a lesson'}.`;
+  const notHereLine = (c: AddCard) => `You can add ${c.name} to ${c.kinds.some((k) => k.key.startsWith('studio-') || k.key.startsWith('block-') || ['cite', 'reflist', 'h1', 'h2', 'h3', 'text', 'checklist', 'divider'].includes(k.key)) ? 'a document' : 'a lesson'}, but not to ${host === 'document' ? 'a document' : host === 'message' ? 'a message' : 'a lesson'}.`;
 
   // ---------------------------------------------------------------- keys
 
@@ -1129,7 +1129,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
     );
   };
   const ownBody = () => files.failed ? (
-    <div className="add-none"><p role="alert">We couldn’t open your minigames just now. Check your connection and try again.</p><button type="button" className="btn small-btn" onClick={files.retry}>Try again</button></div>
+    <div className="add-none"><p role="alert">We couldn’t open your minigames. Check your connection and try again.</p><button type="button" className="btn small-btn" onClick={files.retry}>Try again</button></div>
   ) : games.length ? (
     <div className={'add-grid' + (list ? ' is-list' : '')} role="group" aria-label="Your minigames" onKeyDown={(e) => onGridKey(e, games.length)}>{games.map((d, i) => <Fragment key={d.id}>{ownCard(d, i)}</Fragment>)}</div>
   ) : files.mine === null || files.withMe === null ? <p className="hint" role="status">One moment…</p> : (
@@ -1172,7 +1172,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
         {copyError && <p className="add-error" role="alert">{copyError}</p>}
         {count > 0 ? (
           <>
-            {found.nearest && <p className="add-dym">Nothing has all of those words. These are the nearest.</p>}
+            {found.nearest && <p className="add-dym">No items match all your words. The closest are below.</p>}
             {found.didYouMean && <p className="add-dym">Did you mean <button type="button" className="add-chip" onClick={() => setQ(found.didYouMean!)}>{found.didYouMean}</button>?</p>}
             <ul className="add-results" role="listbox" aria-label="Matches" id={id + '-results'}>
               {hits.map((h, i) => {
@@ -1242,7 +1242,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
         <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.length ? favKeys.map((k) => pill(k, true)) : <p className="hint add-star-hint">Star what you use most. It stays here, and comes first when you type /.</p>}</div></div>
         {recent.length > 0 && <div className="add-shelf"><h3>Recently used</h3><div className="add-pills">{recent.map((k) => pill(k))}</div></div>}
         {sugg.length > 0 && <div className="add-shelf"><h3>Suggested here <small>{suggest!.why}</small></h3><div className="add-pills">{sugg.map((k) => pill(k))}</div></div>}
-        <header className="add-gh"><span><h3>Everyday</h3><p>{host === 'document' ? 'What most documents need.' : host === 'message' ? 'What you add most often.' : 'What most lessons need.'}</p></span>{switches}</header>
+        <header className="add-gh"><span><h3>Everyday</h3><p>{host === 'document' ? 'What most documents need.' : host === 'message' ? 'The items you add most often.' : 'What most lessons need.'}</p></span>{switches}</header>
         {grid(every.map((c) => ({ c })), 'Everyday')}
       </section>
     );
@@ -1255,7 +1255,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const pkinds = pc ? liveKinds(pc, has) : [];
   const learnerCol = learner && pc && shownKey ? (
     <aside className="add-learner" aria-label={tr('As a learner')}>
-      <span className="seg add-seg" role="group" aria-label="Show it">
+      <span className="seg add-seg" role="group" aria-label="Show">
         <button type="button" aria-pressed={!paperPeek} className={!paperPeek ? 'on' : ''} onClick={() => setPaperPeek(false)}>Screen</button>
         <button type="button" aria-pressed={paperPeek} className={paperPeek ? 'on' : ''} onClick={() => setPaperPeek(true)}>Paper</button>
       </span>
@@ -1263,7 +1263,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       <b className="add-learner-name">{addName(shownKey, pc.name)}</b>
       <p>{pkinds.length > 1 && pk && pkinds[0].key !== shownKey ? pk.line : pc.line}</p>
       <dl>
-        <dt>On screen</dt><dd>{paperWord(pc, shownKey) === 'Paper only' ? 'Doesn’t show on screen.' : 'As in the picture.'}</dd>
+        <dt>On screen</dt><dd>{paperWord(pc, shownKey) === 'Paper only' ? 'Not on screen.' : 'As in the picture.'}</dd>
         <dt>On paper</dt><dd>{paperWord(pc, shownKey) === 'Screen only' ? 'Doesn’t print.' : pc.onPaper}</dd>
         {pc.words.length > 0 && <><dt>Also called</dt><dd>{[...pc.old, ...pc.words].slice(0, 3).join(', ')}</dd></>}
         {pkinds.length > 1 && <><dt>Kinds</dt><dd>{pkinds.map((k) => k.name).join(', ')}</dd></>}
@@ -1277,7 +1277,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const counts = new Map<AddGroupId, number>();
   if (found) for (const h of found.hits) counts.set(h.group, (counts.get(h.group) ?? 0) + 1);
   const rail = [
-    { k: 'start', label: 'Start here', icon: 'star', about: found ? (found.hits.length ? 'All matches' : 'No matches') : 'Everyday and your favourites' },
+    { k: 'start', label: 'Start here', icon: 'star', about: found ? (found.hits.length ? 'All matches' : 'No matches') : 'Everyday items and your favourites' },
     ...groups.map((g) => ({ k: g.id, label: g.name, icon: g.icon, sep: g.id === 'teacher', about: found ? (counts.get(g.id) ? `${counts.get(g.id)} ${counts.get(g.id) === 1 ? 'match' : 'matches'}` : 'No matches') : g.rail })),
   ];
   const railValue = found ? narrow ?? 'start' : view.at === 'group' ? view.id : view.at === 'kinds' ? ADD_CARDS.find((c) => c.id === view.card)?.group ?? 'start' : 'start';
@@ -1290,12 +1290,12 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const status = copying ? 'Adding…' : !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”. Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`;
   const search = (
     <div className={'add-bar' + (q ? ' typing' : '')}>
-      <label htmlFor={id + '-q'} className="sr">Search what you can add</label>
+      <label htmlFor={id + '-q'} className="sr">Search items to add</label>
       <span className="add-bar-mag"><Magnifier /></span>
       <input ref={searchRef} id={id + '-q'} type="search" enterKeyHint="search" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" data-autofocus
-        placeholder="Search what you can add" value={q} aria-describedby={id + '-qd'} aria-controls={found ? id + '-results' : undefined} aria-activedescendant={found && hits.length ? `${id}-r-${active}` : undefined}
+        placeholder="Search items to add" value={q} aria-describedby={id + '-qd'} aria-controls={found ? id + '-results' : undefined} aria-activedescendant={found && hits.length ? `${id}-r-${active}` : undefined}
         onChange={(e) => setQ(e.target.value.replace(/^\/+/, ''))} onKeyDown={onSearchKey} />
-      <span id={id + '-qd'} className="sr">Results appear as you type. Enter adds the first.</span>
+      <span id={id + '-qd'} className="sr">Type to search. Press Enter to add the first result.</span>
       {!q && <kbd className="add-bar-key" aria-hidden="true">/</kbd>}
       {q && <span className="add-bar-count" aria-hidden="true">{n ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}` : 'No matches'}</span>}
       {q && <button type="button" className="add-bar-clear" aria-label="Clear the search" onClick={() => { setQ(''); setNarrow(null); searchRef.current?.focus(); }}><Cross /></button>}
@@ -1314,7 +1314,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       onSource={onRail}
       onClose={onClose}
       railLabel="Groups"
-      railFoot={<p className="aw-hint">Tip: type / in your text to add without opening this window.</p>}
+      railFoot={<p className="aw-hint">You can also type / in your text to add an item without opening this window.</p>}
       onKey={onKey}
       className={'add-things' + (learner && !fromFiles ? ' with-learner' : '') + (list ? ' as-list' : '')}
       status={status}

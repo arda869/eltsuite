@@ -33,7 +33,7 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
       const topicId = itemId ? ((await getDoc(doc(db, 'classes', classId, 'items', itemId))).data()?.topicId as string | null | undefined) ?? null : null;
       setMade(await createLessonFromImport(classId, topicId, draft.title, [{ title: draft.title, instructions: draft.instructions, content: draft.content, line: 0, kind: 'task' }]));
     } catch {
-      setError('We couldn’t save the draft just now. Check your connection and try again. Nothing was changed.');
+      setError('We couldn’t save the draft. Check your connection and try again. Your set is as it was.');
     } finally {
       setBusy(false);
     }
@@ -46,7 +46,7 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
             <Link className="btn primary" to={`/class/${classId}/lesson/${made}`}>Open the draft</Link>
       </>}
     >
-      <p className="hint" role="status">“{draft?.title}” is in this class, hidden from learners. Open it to edit the task, then show the lesson when you’re ready.</p>
+      <p className="hint" role="status">“{draft?.title}” is in this class, but learners can’t see it yet. Open it to edit the task, then show the lesson when you’re ready.</p>
     </Window>
     );
   }
@@ -57,7 +57,7 @@ export function ReuseDialog({ classId, itemId, setTitle, phrases, chosen, kind: 
           <button type="button" className="btn primary" disabled={!draft || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save as a new lesson draft'}</button>
       </>}
     >
-      <p className="hint">The task is saved as a new lesson draft, hidden from learners. Only the phrases and their meanings go in: no learner’s name or results.</p>
+      <p className="hint">You get a new lesson draft that learners can’t see yet. Only the phrases and their meanings are copied, not learners’ names or results.</p>
         <span className="seg small-seg" role="radiogroup" aria-label="Kind of task">
           {REUSE.map((r) => <button key={r.k} type="button" role="radio" aria-checked={kind === r.k} className={kind === r.k ? 'on' : ''} onClick={() => setKind(r.k)}>{r.label}</button>)}
         </span>

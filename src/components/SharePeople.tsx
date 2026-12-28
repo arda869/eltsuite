@@ -89,7 +89,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       if (copy) await onSendCopy!(to); else await onShare(to, role === 'copy' ? 'view' : role);
     } catch (e) {
       console.error(e);
-      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share it just now. Check your connection and try again.');
+      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share the file. Check your connection and try again.');
       return setBusy('');
     }
     if (telling) await send(to, words, copy, `Shared with ${firsts(to)}.`);
@@ -127,9 +127,9 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
       {picked.length > 0 ? (
         <div className="s2-send">
-          {about ? <p className="s2-what">{about}</p> : !noRoles && <p className="s2-what" role="status">{copying ? 'They get a copy of their own to change. Yours stays the same.' : role === 'edit' ? `They change this same file, so you see their changes in yours.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They read it, comment and suggest changes for you to accept.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.'}</p>}
+          {about ? <p className="s2-what">{about}</p> : !noRoles && <p className="s2-what" role="status">{copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `You all work in the same file, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.'}</p>}
           {!messages ? <p className="s2-msg">Messages are off for you, so they won’t be told. {link ? 'Copy the link and send it to them.' : 'Let them know yourself.'}</p>
-            : !copying && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send it in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
+            : !copying && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
           {telling && <textarea className="s2-note" aria-label="Add a message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a message" />}
           {failed && <p className="s2-msg err" role="alert">{failed}</p>}
         </div>

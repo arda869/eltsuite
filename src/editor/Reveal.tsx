@@ -14,7 +14,7 @@ function RevealView({ node, updateAttributes, selected }: NodeViewProps) {
       </div>
       <NodeViewContent className="reveal-ed-body" />
       <span className="hint" contentEditable={false}>
-        Learners see a button. The text above appears when they open it.
+        Learners press this button to see the text above.
       </span>
     </NodeViewWrapper>
   );

@@ -281,7 +281,7 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
  */
 export function gameShareBlocked(c: ActivityConfig, s: ActivityState, learnerId: string): string | null {
   if (s.phase === 'revealed') return null;
-  if (c.kind === 'backToBoard' && boardShowing(s.board) && s.board!.guesser !== learnerId) return 'This screen shows the word on the board, so the guesser would see it. You can share the guesser’s screen.';
+  if (c.kind === 'backToBoard' && boardShowing(s.board) && s.board!.guesser !== learnerId) return 'This screen shows the word, so the guesser would see it. Share the guesser’s screen instead.';
   if (c.kind === 'pairedCrossword' && s.crossword?.roles[learnerId]) return 'This screen shows one learner’s half of the crossword. Choose Show both halves first.';
   return null;
 }

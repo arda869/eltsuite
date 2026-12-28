@@ -45,5 +45,5 @@ export async function tellInChat(d: SharedDoc, me: Person, people: Who[], text: 
       await sendMsg(c, me, { text: `I mentioned you in a comment on ${d.title}: “${short(text)}” ${link}`, content: null, file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName ?? me.name }, blocks: 0, mentions: [them.key] });
     } catch (e) { console.error(e); missed.push(p.name); }
   }
-  if (missed.length) void tell(`Your comment is saved, but we couldn’t send ${missed.join(', ')} a message about it. Tell them yourself for now.`);
+  if (missed.length) void tell(`Your comment is saved, but we couldn’t send ${missed.join(', ')} a message. Tell them yourself.`);
 }

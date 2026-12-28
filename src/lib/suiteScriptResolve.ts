@@ -55,7 +55,7 @@ export async function resolveSuiteScriptContent(content: JSONContent[], destinat
         if (!media) throw new Error('missing media');
         return withChildren({ ...node, attrs: { ...rest, src: `media:${media}`, suiteRef: id } });
       } catch {
-        warnings.push(`${path}: The photo in this text is unavailable here. Add it again from My Files.`);
+        warnings.push(`${path}: The photo in this text isn’t available here. Add it again from My Files.`);
         return withChildren({ ...node, attrs: { ...rest, src: '' } });
       }
     }
@@ -116,7 +116,7 @@ export async function resolveSuiteScriptContent(content: JSONContent[], destinat
       } catch {
         warnings.push(destination.mode === 'resourceHub'
           ? `${path}: This private ${type.toLowerCase()} cannot be published in Resource Hub. Upload an asset that teachers can access.`
-          : `${path}: ${type} unavailable here. Reselect the exact item from My Files.`);
+          : `${path}: ${type} isn’t available here. Choose it again from My Files.`);
         return unavailable(type, inline);
       }
     }

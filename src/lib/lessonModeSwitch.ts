@@ -50,7 +50,7 @@ async function leaveLive(at: LessonAt, title: string): Promise<boolean> {
   if ('fileId' in at) return true;
   const state = await getDoc(liveRef(at.classId)).then((s) => (s.exists() ? (s.data() as LiveState) : null), () => null);
   if (!isLive(state) || state!.itemId !== at.itemId) return true;
-  const ok = await ask(`${title ? `“${title}”` : 'This lesson'} is being taught live. Change it to a lesson with printouts? The live lesson ends for your learners. Their answers are kept.`, { ok: 'End it and change' });
+  const ok = await ask(`${title ? `“${title}”` : 'This lesson'} is being taught live. Change it to a lesson with printouts? The live lesson will end for your learners. Their answers are saved.`, { ok: 'End it and change' });
   if (!ok) return false;
   await setLive(at.classId, { teaching: false, sync: false, board: null });
   void endRace(at.classId).catch(() => {});

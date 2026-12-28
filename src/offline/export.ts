@@ -46,7 +46,7 @@ const isGame = (s: OfflineSource) => !!s.game || s.doc?.kind === 'minigame';
 export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFile> {
   if (isGame(source)) return (await import('./gameExport')).makeGameFile(source.game ?? gameOfFile(source.doc!));
   // A live quiz from before: it can’t be opened any more, here or in the app.
-  if (source.doc?.kind === 'game') throw new CantDownload('Games are played online, so they can’t be downloaded.');
+  if (source.doc?.kind === 'game') throw new CantDownload('This game is only for playing online, so you can’t download it.');
   const lesson = await read(source);
   // What learners see on screen: not what is hidden, nor what is only for paper.
   const tasks = lesson.tasks.filter((t) => !t.hidden && t.print?.show !== 'paper');
@@ -60,7 +60,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
     async function picture(url: string, space: string): Promise<string> {
       try { return await embed(url, space); } catch (e) {
         if (e instanceof CantDownload) throw e;
-        if (!gaps.some((g) => g.task === here && g.what === 'Picture')) gaps.push({ task: here, what: 'Picture', say: 'We couldn’t add a picture to the file. It still shows in ELT Suite.' });
+        if (!gaps.some((g) => g.task === here && g.what === 'Picture')) gaps.push({ task: here, what: 'Picture', say: 'We couldn’t add a picture to the file. You can still see it in ELT Suite.' });
         return NO_PICTURE;
       }
     }
@@ -82,7 +82,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
         title ||= m.title || '';
         if (m.kind === 'link' && /youtu(?:be|\.be)|vimeo/i.test(m.url || '')) return lost(title || 'Video', videoGap(title, String(m.url)));
         const mode = modes.get(`${where}/${id}`) || 'none', shown = mode === 'karaoke' || mode === 'button';
-        if (mode === 'after') gaps.push({ task: here, what: `Script: ${title || 'Recording'}`, say: 'Learners get the script after listening in ELT Suite. The recording plays here without it.' });
+        if (mode === 'after') gaps.push({ task: here, what: `Script: ${title || 'Recording'}`, say: 'In ELT Suite, learners see the script after they listen. Here, they can play the recording without the script.' });
         const src = await embed(m.kind === 'link' ? m.url || '' : await soundUrl(where, id, m), where);
         return { type: 'offlineMedia', attrs: {
           src, video: !!m.video, title: title || 'Recording', duration: m.duration || 0,
@@ -149,7 +149,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
         if (typeof v !== 'string' || !held.has(k) || !/^(https?:|media:|data:)\S+$/.test(v)) return [k, v];
         try { return [k, await embed(v, space)]; } catch (e) {
           if (e instanceof CantDownload) throw e;
-          if (!gaps.some((g) => g.task === here && g.what.startsWith('Flashcards'))) gaps.push({ task: here, what: 'Flashcards: a picture or recording', say: 'We couldn’t add some of them to the file. The cards show their words.' });
+          if (!gaps.some((g) => g.task === here && g.what.startsWith('Flashcards'))) gaps.push({ task: here, what: 'Flashcards: a picture or recording', say: 'We couldn’t add some pictures or recordings to the file, so the cards show their words.' });
           return [k, null];
         }
       }))) }))) };
@@ -270,8 +270,8 @@ export async function downloadOfflineLesson(source: OfflineSource): Promise<stri
     const n = file.warnings.length;
     saveOfflineFile(file);
     if (what === 'game') return n ? `Your game is downloaded, but we couldn’t add ${file.warnings.join(' or ')}. Check your connection, then download it again.` : '';
-    return !n ? '' : `Your lesson is downloaded. ${n === 1 ? 'One thing in it needs' : `${n} things in it need`} the internet. The file says so in the task, and lists ${n === 1 ? 'it' : 'them'} under “About this lesson”.`;
+    return !n ? '' : `Your lesson is downloaded. ${n === 1 ? 'One thing in it needs' : `${n} things in it need`} the internet. You’ll see a note in the task and a list under “About this lesson”.`;
   } catch (e) {
-    return e instanceof CantDownload ? e.message : `We couldn’t download the ${what} just now. Check your connection and try again. Your ${what} is still here.`;
+    return e instanceof CantDownload ? e.message : `We couldn’t download the ${what}. Check your connection and try again. Your ${what} is still here.`;
   }
 }

@@ -24,7 +24,7 @@ const KINDS: Record<string, (a: Record<string, any>) => OfflineNoteAttrs | null>
   speakingPractice: (a) => ({
     name: 'AI conversation', title: text(a.title),
     lines: [text(a.scenario), a.learnerRole ? `Learner A: ${text(a.learnerRole)}` : '', a.partnerRole ? `Learner B: ${text(a.partnerRole)}` : ''].filter(Boolean),
-    say: 'The AI partner needs the internet. Here, two learners can take the parts.',
+    say: 'The AI partner needs the internet. Here, two learners can play the parts.',
   }),
   pronunciation: (a) => ({
     name: 'Pronunciation', title: text(a.title),
@@ -43,14 +43,14 @@ const KINDS: Record<string, (a: Record<string, any>) => OfflineNoteAttrs | null>
     say: 'Learners answer this in ELT Suite and see the results there. Here, you can ask the questions aloud.',
   }),
   bankLink: (a) => ({ name: a.bank === 'vocab' ? 'Vocabulary bank link' : 'Grammar bank link', title: text(a.label) || text(a.title), say: 'This page opens in ELT Suite.' }),
-  pdfBlock: (a) => ({ name: 'PDF', title: text(a.title), say: 'We couldn’t add its pages to the file. They still show in ELT Suite.' }),
+  pdfBlock: (a) => ({ name: 'PDF', title: text(a.title), say: 'We couldn’t add the PDF’s pages to the file. You can still see them in ELT Suite.' }),
   board: (a) => ({ name: a.mode === 'postits' ? 'Post-it wall' : 'Message board', title: words(a.prompt), say: 'Learners post their ideas in ELT Suite. Here, you can collect them on the board.' }),
   drawBoard: (a) => ({ name: 'Board', title: words(a.prompt), say: 'Learners draw on this in ELT Suite. Here, they can draw on paper.' }),
-  classroomGame: (a) => ({ name: 'Game', title: text(a.title), say: 'This game is played in ELT Suite, with everyone on their own device.' }),
+  classroomGame: (a) => ({ name: 'Game', title: text(a.title), say: 'Learners play this game in ELT Suite, on their own devices.' }),
 };
 
 /** The card for something that needs the internet; null for everything that works without it. */
 export const gapFor = (n: JSONContent): OfflineNoteAttrs | null => (n.type && Object.hasOwn(KINDS, n.type) ? KINDS[n.type](n.attrs ?? {}) : null);
-export const videoGap = (title: string, url: string): OfflineNoteAttrs => ({ name: 'Video from the internet', title, say: 'It plays on its own website. Open it when you’re online.', url });
-export const lostSound = (title: string): OfflineNoteAttrs => ({ name: 'Recording', title, say: 'We couldn’t add this recording to the file. It still plays in ELT Suite.' });
+export const videoGap = (title: string, url: string): OfflineNoteAttrs => ({ name: 'Video from the internet', title, say: 'This video plays on its own website. Open the video when you’re online.', url });
+export const lostSound = (title: string): OfflineNoteAttrs => ({ name: 'Recording', title, say: 'We couldn’t add this recording to the file. You can still play it in ELT Suite.' });
 export const noteNode = (attrs: OfflineNoteAttrs): JSONContent => ({ type: 'offlineNote', attrs });

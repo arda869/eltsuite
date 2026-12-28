@@ -12,7 +12,7 @@ import { rest, schwa, setSchwa, useSchwa, type About } from './store';
 // does, and changes nothing. If a button isn't there it says so, and points at nothing.
 
 type Leg = Step & { there?: () => boolean };
-const LOST = 'I can’t find that here. It may be switched off, or it may need a wider window.';
+const LOST = 'I can’t show the next step here. It may be switched off, or you may need a wider window.';
 const SIZE = 44;
 /** How long a page may take to open before Schwa says it can’t find something. A slow computer needs a while. */
 const OPENING = 60_000;

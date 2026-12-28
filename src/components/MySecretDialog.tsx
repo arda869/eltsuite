@@ -20,7 +20,7 @@ export function MySecretDialog({ classId, classCode, learnerId, onClose }: { cla
       setDone(true);
     } catch (e) {
       // Our own sentences have no code; anything else is not for a learner to read.
-      setMsg((e as { code?: string }).code ? 'We couldn’t save that just now. Check your internet and try again. Your PIN or password hasn’t changed.' : (e as Error).message);
+      setMsg((e as { code?: string }).code ? 'We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.' : (e as Error).message);
     } finally {
       setBusy(false);
     }

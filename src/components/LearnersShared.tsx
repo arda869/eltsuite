@@ -26,9 +26,9 @@ function GamePlayed({ node, learners, answers }: { node: JSONContent; learners: 
   return (
     <div className="rp-game" data-game={id}>
       <h4>{game.title.trim() || miniName(game.game)}</h4>
-      {hard.length > 0 && <p>To look at again: {hard.map((h) => `${h.word} (${h.n})`).join(', ')}</p>}
+      {hard.length > 0 && <p>Practise again: {hard.map((h) => `${h.word} (${h.n})`).join(', ')}</p>}
       <div className="rp-scroll"><table className="rp-table">
-        <thead><tr><th scope="col">Learner</th><th scope="col">Score</th><th scope="col">Not right first time</th></tr></thead>
+        <thead><tr><th scope="col">Learner</th><th scope="col">Score</th><th scope="col">Wrong the first time</th></tr></thead>
         <tbody>{lines.map((l) => <tr key={l.id}><td>{l.name}</td><td>{l.says}</td><td>{l.missed.join(', ') || '–'}</td></tr>)}</tbody>
       </table></div>
     </div>
@@ -51,7 +51,7 @@ export function LearnersShared({ c, item, learners, answers, me }: { c: ClassDoc
     <ClassAvatarsContext.Provider value={avatars}>
       {games.length > 0 && <section className="rp-shared">
         <h3>Minigames</h3>
-        <p className="hint">Scores never count as marks.</p>
+        <p className="hint">These scores don’t count as marks.</p>
         {games.map(({ t, nodes }) => (
           <div key={t.id} className="cw-topic rp-shared-task" data-task={t.id}>
             {t.title.trim() && <b>{t.title}{t.variant && t.family !== t.id ? ` · ${t.variant}` : ''}</b>}

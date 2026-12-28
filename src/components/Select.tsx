@@ -171,7 +171,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
 // Several choices at once: ticks beside each, the list stays open while you choose.
 // none: when set, nothing ticked is allowed and shows this; otherwise nothing ticked means all.
 // onCreate: a box at the end of the list adds a new choice, ticked at once.
-export function MultiSelect<T extends string>({ value, options, onChange, label, all = 'Any', none, foot = 'Teachers choose from the ticked ones.', className = '', onCreate, createLabel = 'New…' }: { value: T[]; options: Option<T>[]; onChange: (v: T[]) => void; label: string; all?: string; none?: string; foot?: string; className?: string; onCreate?: (name: string) => Promise<T>; createLabel?: string }) {
+export function MultiSelect<T extends string>({ value, options, onChange, label, all = 'Any', none, foot = 'Teachers can choose any you tick.', className = '', onCreate, createLabel = 'New…' }: { value: T[]; options: Option<T>[]; onChange: (v: T[]) => void; label: string; all?: string; none?: string; foot?: string; className?: string; onCreate?: (name: string) => Promise<T>; createLabel?: string }) {
   const uid = useId().replace(/:/g, '');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');

@@ -328,7 +328,7 @@ export function GapPanel({ editor, node, pos, update }: ElementProps) {
           {node.attrs.letters
             ? <PField label="Right answers" value={((node.attrs.answers ?? []) as string[]).join(' | ')} placeholder="answer | other answer" aria="Right answers, separated by |" set={(v) => { const list = v.split('|').map((x) => x.trim()).filter(Boolean); update({ answers: list, pattern: makePattern(list[0] ?? '', !!node.attrs.firstLetter) }); }} />
             : <PHint>Type the answers in the gap. Put | between other accepted answers.</PHint>}
-          {!node.attrs.letters && looksLikeSentence(first()) && <div className="el-warn" role="status"><p>This looks like a whole sentence. Learners would have to type all of it. Put it in the text, then choose the word to hide and press Gap.</p><button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gapToText(editor, pos, node)}>Put it in the text</button></div>}
+          {!node.attrs.letters && looksLikeSentence(first()) && <div className="el-warn" role="status"><p>Learners would have to type this whole sentence. Put it in the text, then select the word to hide and press Gap.</p><button type="button" className="btn small-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gapToText(editor, pos, node)}>Put it in the text</button></div>}
           {node.attrs.letters && <PHint>Put | between other accepted answers. The lines follow the first one.</PHint>}
           <PCheck on={!!node.attrs.caseSensitive} set={(v) => update({ caseSensitive: v })}>Capital letters must match</PCheck>
           <PCheck on={!!node.attrs.letters} set={(v) => update({ letters: v, pattern: v ? makePattern(first(), !!node.attrs.firstLetter) : '' })}>One line for each letter</PCheck>
@@ -347,9 +347,9 @@ registerElement('gap', {
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
-    { type: 'button', label: 'Add a gap', quick: true, tip: 'Another gap just after this one', run: () => addGapAfter(editor, pos, node) },
+    { type: 'button', label: 'Add a gap', quick: true, tip: 'Add another gap after this one', run: () => addGapAfter(editor, pos, node) },
     // Only where a box can stand above the text (not on a PDF's page, which has word boxes of its own).
-    ...(!editor.schema.nodes.textBox || editor.state.doc.canReplaceWith(0, 0, editor.schema.nodes.textBox) ? [{ type: 'button' as const, label: 'Word box', quick: true, tip: 'A box with the words for the gaps, above the text', run: () => wordBoxForGaps(editor) }] : []),
+    ...(!editor.schema.nodes.textBox || editor.state.doc.canReplaceWith(0, 0, editor.schema.nodes.textBox) ? [{ type: 'button' as const, label: 'Word box', quick: true, tip: 'A box above the text, with the words for the gaps', run: () => wordBoxForGaps(editor) }] : []),
   ],
   Panel: GapPanel,
 });
@@ -651,7 +651,7 @@ export function ChoicePanel({ editor, node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options where they are. Enter for the next option. Choose the right one with Mark the answer.' : 'Type the options where they are. Enter for the next option. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>
+          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : 'Type the options here. Press Enter for the next one. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>
@@ -668,7 +668,7 @@ export function ChoicePanel({ editor, node, update }: ElementProps) {
               attrs={node.attrs}
               update={update}
               text={(node.attrs.optFeedback ?? [])[i] ?? ''}
-              placeholder="Feedback if a learner picks this"
+              placeholder="Feedback if a learner chooses this option"
               set={(v, richWords) => {
                 const fb = [...(node.attrs.optFeedback ?? [])];
                 while (fb.length < options.length) fb.push('');
@@ -695,7 +695,7 @@ registerElement('choice', {
     const multi = !!node.attrs.multi;
     const right: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
     return [
-      { type: 'button', label: 'Add an option', quick: true, tip: 'One more option, at the end', run: () => update({ options: [...options, ''] }) },
+      { type: 'button', label: 'Add an option', quick: true, tip: 'Add an option at the end', run: () => update({ options: [...options, ''] }) },
       // The answer, chosen from the options as they are written. With more than one answer, choosing one adds it or takes it away.
       { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
         options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),

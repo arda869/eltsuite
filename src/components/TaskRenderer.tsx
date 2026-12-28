@@ -439,8 +439,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <button
           type="button"
           className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}
-          title={flagged ? 'You marked this to look at again. Tap to take the mark away' : 'Mark it to look at again'}
-          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
+          title={flagged ? 'You marked this question to check again. Tap to remove the mark' : 'Mark this question to check again'}
+          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to check again. Tap to remove the mark' : 'mark it to check again'}`}
           aria-pressed={flagged}
           onClick={() => onToggleFlag(id)}
         >
@@ -467,7 +467,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'mcq':
         return options[e.correct] ?? null;
       case 'multi':
-        return isTickBox(node) ? (e.correct.length ? 'Tick this one' : null) : e.correct.map((i) => options[i]).join(', ');
+        return isTickBox(node) ? (e.correct.length ? 'Tick this box' : null) : e.correct.map((i) => options[i]).join(', ');
       case 'drop':
       case 'order':
         return e.answer;

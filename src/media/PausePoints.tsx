@@ -90,13 +90,13 @@ export function PauseCard({ points, open, mediaId, use, teacher, waiting, blocke
             {open.ask && <span className="pp-q">{open.ask}</span>}
           </span>
           {canWrite ? (
-            <label className="pp-write"><span>Write your answer, then play on.</span>
+            <label className="pp-write"><span>Write your answer, then press Play on.</span>
               <input type="text" value={wrote} maxLength={300} autoComplete="off" onFocus={() => setWriting(true)} onChange={(e) => use.onAnswer!(id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !waiting && !blocked) e.preventDefault(), onPlayOn(); }} />
             </label>
           ) : wrote && !teacher ? <span className="pp-wrote">{wrote}</span> : null}
           <span className="pp-acts">
-            {waiting ? <span className="mp-note">{tr('Your teacher plays on.')}</span> : <button type="button" className="btn primary" disabled={blocked} onClick={onPlayOn}>Play on</button>}
-            {left > 0 && !held && <span className="mp-note" aria-hidden="true">Playing on in {left}…</span>}
+            {waiting ? <span className="mp-note">{tr('Your teacher will continue the recording.')}</span> : <button type="button" className="btn primary" disabled={blocked} onClick={onPlayOn}>Play on</button>}
+            {left > 0 && !held && <span className="mp-note" aria-hidden="true">Playing in {left}…</span>}
           </span>
         </span>
       )}

@@ -32,7 +32,7 @@ export async function makeVideo({ engine, project, projectId, credits, choices: 
         blob = await toMp4(blob, seconds, uid, (p, what) => progress({ stage: what, p, seconds }));
       } catch (e) {
         console.warn('MP4 not made', e);
-        note = 'We couldn’t make the MP4 just now, so it’s a WebM, which Google Chrome and Edge open. ';
+        note = 'We couldn’t make an MP4, so we made a WebM instead. You can open it in Google Chrome or Edge. ';
       }
     }
   }
@@ -61,7 +61,7 @@ export async function makeVideo({ engine, project, projectId, credits, choices: 
   }
   if (c.download || tooBig || notKept) download(blob, project.title);
   out.said = note + (tooBig
-    ? `This video is over 100 MB, so it isn’t in My Files. The ${file} is in your downloads.`
+    ? `This video is larger than 100 MB, so we couldn’t save it in My Files. The ${file} is in your downloads.`
     : notKept ? `We couldn’t save the video to My Files. The ${file} is in your downloads, and your project is still here. Check your connection and your space, then try again.`
     : `Your video is ready. ${c.library ? `It’s in My Files${c.download ? `, and the ${file} is in your downloads` : ''}.` : `The ${file} is in your downloads.`}`);
   return out;

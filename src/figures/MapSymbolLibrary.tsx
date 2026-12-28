@@ -99,7 +99,7 @@ export default function MapSymbolLibrary({selectedKey,onSelect,disabled=false,dr
           <button type="button" className={`dz-symbol-star${favourites.includes(symbol.key)?' is-favourite':''}`} onClick={()=>toggleFavourite(symbol.key)} aria-label={`${favourites.includes(symbol.key)?'Remove':'Add'} ${symbol.name} ${favourites.includes(symbol.key)?'from':'to'} favourites`} aria-pressed={favourites.includes(symbol.key)} title={favourites.includes(symbol.key)?'Remove from favourites':'Add to favourites'}>{favourites.includes(symbol.key)?'★':'☆'}</button>
         </div>;
       })}
-      {matches.length===0&&<p className="dz-symbol-empty">{category==='recent'&&!query?'Symbols you use will appear here.':category==='favourites'&&!query?'Save symbols here for quick access.':'No symbols found. Try another word or category.'}</p>}
+      {matches.length===0&&<p className="dz-symbol-empty">{category==='recent'&&!query?'No recent symbols yet. Symbols you use will appear here.':category==='favourites'&&!query?'No favourites yet. Add one and you’ll find it here.':'No symbols found. Try another word or category.'}</p>}
     </div>
     <p className="dz-symbol-count">{matches.length} {matches.length===1?'symbol':'symbols'}</p>
   </div>;

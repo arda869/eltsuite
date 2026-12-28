@@ -75,5 +75,5 @@ const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join('
 /** What is asked before a new time limit hands in exams that are still being written. */
 export function cutQuestion(cut: { name?: string }[], minutes: number): string {
   const one = cut.length === 1, who = cut.length <= 3 && cut.every((r) => r.name) ? names(cut.map((r) => r.name!)) : '';
-  return `Change the time limit to ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}? That ends the time of ${cut.length} ${one ? 'learner' : 'learners'} now${who ? `: ${who}` : ''}. ${one ? 'Their exam is' : 'Their exams are'} handed in with what is saved, and they can’t write any more. You can’t undo this.`;
+  return `Change the time limit to ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}? Time will be up now for ${cut.length} ${one ? 'learner' : 'learners'}${who ? `: ${who}` : ''}. Their saved answers will be handed in, and they can’t write any more. You can’t undo this.`;
 }

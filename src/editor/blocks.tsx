@@ -58,7 +58,7 @@ function DropGapView(p: NodeViewProps) {
             className="gap-in"
             value={value}
             size={Math.max(6, value.length + 1)}
-            aria-label="The word that goes here"
+            aria-label="Correct word"
             enterKeyHint="done"
             autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false}
             placeholder="word"
@@ -96,7 +96,7 @@ function ExtraWords({ editor }: { editor: ElementProps['editor'] }) {
       extras = n.attrs.extras ?? [];
     }
   });
-  if (at < 0) return <PHint>This task has no word bank. Add one from the Add window, and its words will come from the gaps.</PHint>;
+  if (at < 0) return <PHint>This task has no word bank. Add one from the Add window, and it will use the words from your gaps.</PHint>;
   const bank = editor.state.doc.nodeAt(at);
   return (
     <PRichList
@@ -121,7 +121,7 @@ registerElement('dropgap', {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.example ? 'An example: the word is shown in the gap and isn’t in the word bank.' : 'Type the word in the gap. It goes into the word bank by itself.'}</PHint>
+          <PHint>{node.attrs.example ? 'An example: learners see the word in the gap, and it isn’t in the word bank.' : 'Type the word in the gap. It’s added to the word bank.'}</PHint>
           <ExtraWords editor={editor} />
         </>
       }
@@ -174,7 +174,7 @@ function WordBankView(props: NodeViewProps) {
             {w}
           </span>
         ))}
-        {answers.length === 0 && <span className="hint">Add drag-and-drop gaps to the text; their words appear here.</span>}
+        {answers.length === 0 && <span className="hint">Add drag-and-drop gaps to the text and their words will appear here.</span>}
       </div>
     </NodeViewWrapper>
   );
@@ -243,7 +243,7 @@ function MatchView(props: NodeViewProps) {
           + Add pair
         </button>
       </div>
-      <span className="hint">Write the pairs in the right order. Learners see the right side shuffled.</span>
+      <span className="hint">Write the correct pairs. Learners see the right side shuffled.</span>
     </NodeViewWrapper>
   );
 }
@@ -287,7 +287,7 @@ function OrderView(props: NodeViewProps) {
   return (
     <NodeViewWrapper className="block-node q-block" contentEditable={false}>
       <input className="mcq-prompt" value={sentence} placeholder="Type the correct sentence, for example: I have never been to Japan." aria-label="The correct sentence" autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => updateAttributes({ sentence: e.target.value })} />
-      <span className="hint">Learners see the words shuffled and put them back in order.</span>
+      <span className="hint">Learners see the words shuffled and put them in order.</span>
     </NodeViewWrapper>
   );
 }
@@ -341,7 +341,7 @@ function WritingSettings({ attrs, update, before }: WritingForm) {
       {saved && <SavedFiles kinds={['write']} title="Your writing tasks" onClose={() => setSaved(false)} onPick={(d) => void use(d)} />}
       <section className="el-sec" aria-label="Marking"><div className="el-sec-body">
         {gets ? <FeedbackChoice kind="write" areas={AREAS.write} value={gets} onChange={(f) => update(feedbackAttrs(f))} /> : <>
-        <PSelect label="You mark it with" aria="Marking scale" value={(attrs.rubric ?? 'none') as string} options={MARKED} set={(r) => {
+        <PSelect label="Marking criteria" aria="Marking scale" value={(attrs.rubric ?? 'none') as string} options={MARKED} set={(r) => {
           const crit = r === 'cambridge' ? CAMBRIDGE : r === 'custom' ? (criteria.length ? criteria : [{ name: 'Ideas', max: 5 }, { name: 'Language', max: 5 }]) : null;
           update({ rubric: r, ...(r === 'custom' ? { criteria: crit } : {}), ...(crit ? { points: maxOf(crit) } : {}) });
         }} />
@@ -359,8 +359,8 @@ function WritingSettings({ attrs, update, before }: WritingForm) {
         )}
         {all ? <PHint>{attrs.rubric === 'custom' ? '' : `${all.map((c) => c.name).filter(Boolean).join(', ')}: `}{total} marks in all.</PHint>
           : <div className="el-field"><span className="el-label">Marks</span><PStep value={String(total)} less="One mark fewer" more="One mark more" down={total > 1 ? () => update({ points: total - 1 }) : undefined} up={total < 100 ? () => update({ points: total + 1 }) : undefined} /></div>}
-        <button type="button" className="btn small-btn el-wide" onClick={() => update(feedbackAttrs(newFeedback()))}>Choose what learners get back</button></>}
-        <PCheck on={!!attrs.example} tip="Learners see the model answer, and it isn’t marked" set={(v) => update({ example: v })}>It’s an example, not to be marked</PCheck>
+        <button type="button" className="btn small-btn el-wide" onClick={() => update(feedbackAttrs(newFeedback()))}>Choose the feedback learners get</button></>}
+        <PCheck on={!!attrs.example} tip="Learners see the model answer, and it isn’t marked" set={(v) => update({ example: v })}>This is an example, so it isn’t marked</PCheck>
         {!!attrs.noCorrectAnswer && <PCheck on set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>}
       </div></section>
       <PFold title="Model answer" now={String(attrs.model ?? '').trim() ? 'Added' : 'None'}>

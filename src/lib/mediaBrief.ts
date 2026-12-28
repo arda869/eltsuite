@@ -79,7 +79,7 @@ export function briefMissing(b: MediaBrief): string[] {
   }
   if (b.kind === 'recording') {
     if (!b.lines.some((l) => l.say.trim())) out.push('the words to be spoken');
-    if (b.lines.some((l) => /\[(softly|whisper|laughs?|pause|sighs?)[^\]]*\]|\((softly|whispering|laughing)\)/i.test(l.say))) out.push('acting directions moved out of the spoken words and into direction');
+    if (b.lines.some((l) => /\[(softly|whisper|laughs?|pause|sighs?)[^\]]*\]|\((softly|whispering|laughing)\)/i.test(l.say))) out.push('acting directions separate from the spoken words');
   }
   if (b.kind === 'song' && !b.lyrics.some((p) => p.lines.some((l) => l.trim()))) out.push('the lyrics');
   if (b.kind === 'song' && !b.genre.trim()) out.push('a genre');

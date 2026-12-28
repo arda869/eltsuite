@@ -266,7 +266,7 @@ export function StudioSession() {
     void (async () => { for (const t of voices.list) if (t.id !== sending) await sendTake(t); })();
   }, [!!s, ended, me, voices.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const startRound = async () => {
-    if (takes.length && !(await ask('Record again? What you’ve recorded so far stays here, and you can open it until the session ends.', { ok: 'Record again', danger: false }))) return;
+    if (takes.length && !(await ask('Record again? What you’ve recorded so far stays here until the session ends.', { ok: 'Record again', danger: false }))) return;
     setSaved(false);
     setPickRound(0);
     // Everyone starts at the same moment, three seconds from now on the shared clock.
@@ -316,8 +316,8 @@ export function StudioSession() {
   const recordingMine = recording && !!mic;
   useUnloadWarning(recordingMine || !!sending);
   const leave = async (go: () => void) => {
-    if (recordingMine) { if (!(await ask('Leave while you’re recording? Your voice in this round goes. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }))) return; }
-    else if (sending && !(await ask('Leave while your voice is being sent? We’ve kept it in this browser. Open this session here again to send it.', { ok: 'Leave the session', danger: false }))) return;
+    if (recordingMine) { if (!(await ask('Leave while you’re recording? Your voice from this round will be lost. The others can carry on. You can’t undo this.', { ok: 'Leave the session', danger: true }))) return; }
+    else if (sending && !(await ask('Leave while your voice is being sent? It’s saved in this browser. Open this session here again to send it.', { ok: 'Leave the session', danger: false }))) return;
     go();
   };
   useLeaveGuard(recordingMine || !!sending, (go) => void leave(go));
@@ -330,7 +330,7 @@ export function StudioSession() {
           <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor' }}><b className="ed-title">Recording session</b></EditorMark>
         </header>
         <main className="dp-msg"><h1>This session isn’t here any more</h1><p>It has ended, or you’re not invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link>
-          <KeptTakes list={voices.list} say={() => 'It wasn’t sent before the session ended. Download it to keep it.'} drop={(t) => void voices.drop(t)} /></main>
+          <KeptTakes list={voices.list} say={() => 'The session ended before we could send your voice. Download the recording to keep it.'} drop={(t) => void voices.drop(t)} /></main>
       </div>
     );
   if (editing)
@@ -360,7 +360,7 @@ export function StudioSession() {
   const whoIsLost = lost.length ? `${lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}` : lost[0]} ${lost.length > 1 || lost[0] === 'You' ? 'aren’t' : 'isn’t'} in this recording` : '';
   const isHere = (u: string) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000);
   const end = async () => {
-    if (!(await ask('End the session? The tracks here go for everyone who hasn’t kept their own copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
+    if (!(await ask('End the session? The tracks here will be deleted for everyone who hasn’t saved a copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
     await endSession(id);
     window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/media';
   };
@@ -402,7 +402,7 @@ export function StudioSession() {
           ))}
 
           {(recording || stopped) && (
-            <section className="rt-tracks" aria-label={`Round ${round}, as it records`}>
+            <section className="rt-tracks" aria-label={`Round ${round}, live`}>
               {lanes.map(({ u, l }, i) => {
                 const take = roundTakes.some((t) => t.uid === u), peaks = l?.peaks ?? [], rolling = peaks.length > 0 || (u === me.uid && begun === round);
                 return (
@@ -423,15 +423,15 @@ export function StudioSession() {
             </section>
           )}
 
-          {!recording && <KeptTakes list={voices.list.filter((t) => t.id !== sending)} say={() => 'It isn’t sent yet. We’ve kept it in this browser.'} again={sending ? undefined : (t) => void sendTake(t)} drop={(t) => void voices.drop(t)} />}
+          {!recording && <KeptTakes list={voices.list.filter((t) => t.id !== sending)} say={() => 'We couldn’t send your voice yet. It’s saved in this browser.'} again={sending ? undefined : (t) => void sendTake(t)} drop={(t) => void voices.drop(t)} />}
           <footer className="rt-foot">
             <div className="rt-say" role="status">
               {micError ? <><b role="alert">{micError}</b><button type="button" className="btn" onClick={() => setAskMic((n) => n + 1)}>Try again</button></>
                 : counting > 0 ? <><b className="rt-time">{counting}</b><span>Everyone starts together</span></>
                 : starting ? <><b>One moment…</b><span>Your microphone is starting.</span></>
                 : recording ? <><b className="rt-time" role="timer" aria-live="off">{mmss(elapsed)}</b>{left < 60000 && <span>Stops by itself in {mmss(left)}</span>}</>
-                  : saved ? <><b>It’s in My Files</b><span>Each voice is on its own track. Everyone here can open the same tracks.</span></>
-                    : stopped ? <><b>{sending ? 'Sending your voice' : unsent ? 'Your voice isn’t sent yet' : missing.length ? `Waiting for ${missing.join(' and ')}…` : whoIsLost || 'Everyone’s voice is here'}</b>{status ? <span>{status}</span> : !sending && !unsent && !missing.length && whoIsLost && openTakes.length ? <span>{host ? 'Record again, or open the tracks that are here.' : 'You can open the tracks that are here.'}</span> : null}</>
+                  : saved ? <><b>It’s in My Files</b><span>Each voice has its own track. Everyone here can open them all.</span></>
+                    : stopped ? <><b>{sending ? 'Sending your voice' : unsent ? 'Your voice isn’t sent yet' : missing.length ? `Waiting for ${missing.join(' and ')}…` : whoIsLost || 'Everyone’s track is ready'}</b>{status ? <span>{status}</span> : !sending && !unsent && !missing.length && whoIsLost && openTakes.length ? <span>{host ? 'Record again, or open the tracks you have.' : 'You can open the tracks you have.'}</span> : null}</>
                       : <><b>{host ? 'Press record when everyone is here' : `${nameOf(s.host)} starts the recording`}</b><span>{camError || status || 'Wear headphones, so each track has only one voice.'}</span></>}
             </div>
             <div className="rt-controls">
@@ -468,7 +468,7 @@ export async function startSessionWith(me: Person, guests: Person[], title: stri
   const chatId = inChat?.id ?? (await openChat(me, guests, title || 'Recording session'));
   await setSession(id, { chatId }).catch(() => {});
   const c = inChat ?? ({ id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat);
-  const text = `Join me in the recording studio${title ? `: ${title}` : ''}. Open the link, put on headphones, and we’ll meet in a call and record together.`;
+  const text = `Join me in the recording studio${title ? `: ${title}` : ''}. Open the link, put on your headphones, and we’ll record together on a call.`;
   await sendMsg(c, me, {
     text: `${text} Join the recording`, // as the message reads: the list and Home show it
     content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: text + ' ' }, { type: 'text', text: 'Join the recording', marks: [{ type: 'link', attrs: { href: link } }] }] }] },
@@ -504,7 +504,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
   return (
     <Window title="Choose who records with you" label="Record together" size="md" steady className="ss-invite"
       onClose={onClose} closeDisabled={busy}
-      sub="For a dialogue or an interview. You meet in a video call with its own chat, and they get the link there. Each of you records your own voice. Everyone sees the tracks as they record, and can open them all afterwards."
+      sub="Record a dialogue or an interview together on a video call. Each of you records your own voice, and you can all open the tracks afterwards. Your colleagues will get the link in a chat."
       note={err ? <span className="error" role="alert">{err}</span> : picked.length ? `${picked.length} chosen · everyone needs headphones` : 'Everyone needs headphones.'}
       actions={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>
@@ -527,7 +527,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
         picked={picked.map((p) => ({ key: p.key, name: p.name }))}
         onPick={(o) => { const p = list.find((x) => x.key === o.key); if (p) setPicked((x) => (x.some((y) => y.key === p.key) ? x : [...x, p])); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        empty="No colleagues yet. Invite one from People and they’ll appear here."
+        empty="No colleagues yet. Invite one from People to record together."
       />
     </Window>
   );

@@ -73,18 +73,18 @@ export async function loadAnyFile(id: string, info?: FileInfo): Promise<Blob> {
   if (!i) i = (await getDoc(doc(db, 'sharedDocs', id))).data()?.file as FileInfo | undefined;
   let chunks: Uint8Array[];
   if (i?.parts) {
-    if (i.parts > Math.ceil(MAX_FILE / PART) || i.parts < 1) throw new Error('This file has an invalid part count.');
+    if (i.parts > Math.ceil(MAX_FILE / PART) || i.parts < 1) throw new Error('Something is wrong with this file. Upload it again.');
     const parts = await Promise.all(Array.from({ length: i.parts }, (_, k) => getDoc(partRef(id, k))));
-    if (parts.some((part, k) => !part.exists() || part.data()?.part !== k || typeof part.data()?.data !== 'string')) throw new Error('This file did not finish uploading. Please upload it again.');
+    if (parts.some((part, k) => !part.exists() || part.data()?.part !== k || typeof part.data()?.data !== 'string')) throw new Error('This file didn’t finish uploading. Upload it again.');
     chunks = parts.map((part) => fromBase64(part.data()!.data as string));
   } else {
     const parts = (await getDocs(collection(db, 'sharedDocs', id, 'blob'))).docs.sort((a, b) => a.data().part - b.data().part);
-    if (!parts.length || parts.some((part, k) => part.data().part !== k || typeof part.data().data !== 'string')) throw new Error('This file did not finish uploading. Please upload it again.');
+    if (!parts.length || parts.some((part, k) => part.data().part !== k || typeof part.data().data !== 'string')) throw new Error('This file didn’t finish uploading. Upload it again.');
     chunks = parts.map((part) => fromBase64(part.data().data as string));
   }
   const blob = new Blob(chunks as BlobPart[], { type: i?.type || 'application/octet-stream' });
-  if (i && blob.size !== i.bytes) throw new Error('This file is incomplete. Please upload it again.');
-  if (i?.sha256 && await sha256(new Uint8Array(await blob.arrayBuffer())) !== i.sha256) throw new Error('This file was damaged during transfer. Please upload it again.');
+  if (i && blob.size !== i.bytes) throw new Error('This file is incomplete. Upload it again.');
+  if (i?.sha256 && await sha256(new Uint8Array(await blob.arrayBuffer())) !== i.sha256) throw new Error('This file is damaged. Upload it again.');
   return blob;
 }
 

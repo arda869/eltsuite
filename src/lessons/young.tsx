@@ -300,7 +300,7 @@ export function YoungScore({ on, got, total, children }: { on: boolean; got: num
 export function youngTips(content: JSONContent | null | undefined, instructions: string): string[] {
   const tips: string[] = [];
   const instr = splitWords(instructions ?? '').length;
-  if (!instr) tips.push('Add a short instruction, like “Tap the right word.” Learners see it next to a picture of what to do.');
+  if (!instr) tips.push('Add a short instruction, like “Tap the right word.” Learners see it next to a picture that shows them what to do.');
   else if (instr > 12) tips.push(`The instruction has ${instr} words. Twelve or fewer is easier for young learners to read.`);
   let questions = 0, longChoice = false, manyChoices = 0, bigMatch = 0, longOrder = 0;
   const walk = (n: JSONContent) => {
@@ -320,7 +320,7 @@ export function youngTips(content: JSONContent | null | undefined, instructions:
   if (manyChoices) tips.push(`A question has ${manyChoices} choices. Three or four is easier for young learners.`);
   if (bigMatch > 6) tips.push(`The matching has ${bigMatch} pairs. Six or fewer fit on a tablet without scrolling.`);
   if (longOrder > 8) tips.push(`A sentence to put in order has ${longOrder} words. Eight or fewer is easier.`);
-  if (questions > 10) tips.push(`This task has ${questions} questions. Shorter tasks help learners finish and feel good. You can split it into two tasks.`);
+  if (questions > 10) tips.push(`This task has ${questions} questions. Shorter tasks help young learners finish and feel good. You can split it into two tasks.`);
   return tips;
 }
 

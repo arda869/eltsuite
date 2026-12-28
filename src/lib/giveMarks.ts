@@ -35,8 +35,8 @@ async function send(uid: string, given: MarkGiven[]) {
     const mine = await ask(`Another teacher marked ${g.about}’s work too. Which mark should stay? Theirs: ${markSaid(theirs)}. Yours: ${markSaid(g.mark)}.`, { ok: 'Use mine', cancel: 'Keep theirs', danger: false });
     await Promise.all(now.map((x) => { const both = mergeMark(x.g.was, x.g.mark, x.theirs); return tried(x.g, () => save(x.g, mine ? both.mark : both.other, x.theirs)); }));
   }
-  if (newer.length) void tell(`${newer[0].about} handed in a new version while you were marking, so we didn’t put this mark on it. Open the work again to mark the new version. You gave:`, { list: [markSaid(newer[0].mark)] });
-  if (failed) void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.');
+  if (newer.length) void tell(`${newer[0].about} handed in a new version while you were marking, so we didn’t save this mark. Open the work again to mark the new version. You gave:`, { list: [markSaid(newer[0].mark)] });
+  if (failed) void tell('We couldn’t save that mark. Check your connection, then open the work and mark it again.');
 }
 
 let sending = false;

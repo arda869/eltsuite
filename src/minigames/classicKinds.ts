@@ -39,7 +39,7 @@ export const NOUGHTS: Partial<KindRules> = {
       if (t.end) return 'A draw. Nobody has a line.';
       const right = t.ok && it.c ? `“${it.c}” is right. ` : '';
       if (t.ok) return `${right}${who} ${you || who !== 'The computer' ? 'take' : 'takes'} the square.`;
-      return boardOf(c.game.settings).give ? `Not this time. The square goes to the other side.` : 'Not this time. The square stays open.';
+      return boardOf(c.game.settings).give ? `Not this time. The other side gets the square.` : 'Not this time. The square stays open.';
     }
     if (k.q !== undefined) return it.w;
     if (computersTurn(c.play, c.people, m.side)) return 'The computer is choosing a square…';
@@ -167,7 +167,7 @@ export const trayNow = (g: MiniGame, seed: string, i: number): Tray => trayAt(th
 const whole = (g: MiniGame, all: MiniItem[], t: Tray, k: number) => sentenceFor(g.settings.frame ?? '', all[t.answers[k]].w, besideOf(all, t, k));
 export const MISSING: Partial<KindRules> = {
   noun: ['round', 'rounds'], plain: 'classic', fixed: true, perWord: true, hide: ['time', 'shuffle'], ask: () => 'What’s missing?', answer: (i) => i.c,
-  touch: 'Look at everything. Then choose what has gone.', keys: 'Or press the number of the answer.',
+  touch: 'Look at everything. Then choose the missing thing.', keys: 'Or press the number of the answer.',
   list: (g, play) => {
     const all = things(g), n = roundsOf(g.settings);
     return Array.from({ length: n }, (_, r) => {

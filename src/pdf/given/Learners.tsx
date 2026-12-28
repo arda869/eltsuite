@@ -75,7 +75,7 @@ export function LearnersTab({ g, onOpen, onMark }: { g: GivenClass; onOpen: (id:
       {g.list.length > 1 && <label className="field"><span>Given</span><NSelect aria-label="Given" value={given.id} onChange={(e) => g.setAt(e.target.value)}>{g.list.map((x) => <option key={x.id} value={x.id}>{x.title} · {shortDay(x.at)}</option>)}</NSelect></label>}
       <div><h3 className="gv-cls">{g.cls}</h3>
         <p className="hint" role="status">{g.gone ? 'This PDF was deleted from the class.' : copies ? `${inCount} of ${copies.length} handed in.${g.due ? ` Hand in by ${shortDay(g.due)}.` : ''}` : 'One moment…'}</p></div>
-      {copies?.length === 0 && <p className="hint">No learners yet. Share your class code and they’ll appear here as they join.</p>}
+      {copies?.length === 0 && <p className="hint">No learners yet. Share your class code to add them.</p>}
       {!g.gone && <ul className="gv-list">{copies?.map((c) => (
         <li key={c.id}><button type="button" aria-pressed={g.open?.id === c.id} className={g.open?.id === c.id ? 'on' : ''} disabled={!c.answer} onClick={() => onOpen(c.id)}>
           <PersonFace id={c.id} name={c.name} size={32} /><span><b>{c.name}</b><small className={c.answer?.checked ? 'in' : ''}>{saysOf(c, g.task)}</small></span>
@@ -111,7 +111,7 @@ export function useMarking(g: GivenClass, me: string) {
     if (next.current) { window.clearTimeout(next.current.t); next.current = null; }
     setBusy(true);
     try { await giveBack(whose, lines, me); setState('saved'); showToast(`Given back to ${firstName(c!.name)}.`); }
-    catch (e) { console.error(e); void tell(`We couldn’t give the copy back to ${firstName(c!.name)} just now. Your marks are still here. Check your connection and try again.`); }
+    catch (e) { console.error(e); void tell(`We couldn’t give the copy back to ${firstName(c!.name)}. Your marks are still here. Check your connection and try again.`); }
     finally { setBusy(false); }
   };
   // On a small screen a finger moves the copy until Mark is pressed.
@@ -134,7 +134,7 @@ export function MarkingPanel({ g, m, onClose }: { g: GivenClass; m: Marking; onC
         <span className="pds-two">{([['tick', 'Tick', 'tick'], ['cross', 'Cross', 'close']] as const).map(([k, label, icon]) => <button key={k} type="button" className={'btn gv-stamp' + (m.hand.tool === k ? ' on' : '')} aria-pressed={m.hand.tool === k} onClick={() => tool(k)}><Ic n={icon} size={16} /> {label}</button>)}</span>
         <button type="button" className={'btn pds-big' + (m.hand.tool === 'erase' ? ' on' : '')} aria-pressed={m.hand.tool === 'erase'} disabled={!m.lines.length && m.hand.tool !== 'erase'} onClick={() => tool('erase')}><Ic n="erase" size={16} /> Eraser</button>
         <button type="button" className="btn link small" disabled={!m.canUndo} onClick={m.undo}>Undo</button>
-        {m.state === 'error' && <p className="error" role="alert">We couldn’t save your marks just now. Your marks are still on the page. <button type="button" className="btn small-btn" onClick={m.retry}>Try again</button></p>}
+        {m.state === 'error' && <p className="error" role="alert">We couldn’t save your marks. They’re still on the page. <button type="button" className="btn small-btn" onClick={m.retry}>Try again</button></p>}
       </>}
     </Panel>
   );

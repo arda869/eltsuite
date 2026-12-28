@@ -68,7 +68,7 @@ export function QuizFile({ d, canEdit }: { d: SharedDoc; canEdit: boolean }) {
       return true;
     } catch {
       setStatus('Not saved');
-      setError('We couldn’t save that just now. Check your connection and try again. Your work is still here.');
+      setError('We couldn’t save your changes. Check your connection and try again. Your work is still here.');
       return false;
     }
   };
@@ -336,7 +336,7 @@ function SlideEditor({ slide, onChange, readOnly }: { slide: QuizSlide; onChange
               <input
                 type="text"
                 className="field"
-                placeholder="An answer you accept"
+                placeholder="Accepted answer"
                 value={typed}
                 maxLength={120}
                 onChange={(e) => setTyped(e.target.value)}
@@ -415,7 +415,7 @@ function SlidePreview({ slide, n, total }: { slide: QuizSlide; n: number; total:
   const prompt = choice ? choice.prompt : slideTitle(slide);
   return (
     <details className="qe-preview" open>
-      <summary className="qe-hint">How it looks on the big screen</summary>
+      <summary className="qe-hint">On the big screen</summary>
       <Backdrop className="qz-host">
         <div className="qz-question">
           <div className="qz-panel">
@@ -465,7 +465,7 @@ function FromCards({ onUse }: { onUse: (s: QuizSlide[], replace: boolean) => voi
   return (
     <details>
       <summary>Make questions from a flashcard set</summary>
-      <p className="qe-hint">The front of each card becomes the question and the back the right answer. Other cards’ answers become the wrong ones. Your set stays as it is.</p>
+      <p className="qe-hint">The front of each card becomes the question and the back the right answer. Other cards’ answers become the wrong ones. Your set stays the same.</p>
       <div className="qe-row">
         <NSelect value={source} onChange={(e) => (setSource(e.target.value), setReady(null))} aria-label="Flashcard set">
           <option value="" disabled>Choose a set</option>

@@ -167,12 +167,12 @@ function ClockView({ node, updateAttributes, selected }: NodeViewProps) {
           <label>{set ? 'Answer (answer key)' : 'Time'}<TimeInput value={shownText} onChange={put} label={set ? 'Answer time' : 'Time shown'} placeholder="3:30" /></label>
           <span className="ck-words">{set && !a.answer ? 'No answer yet. Learners’ times won’t be marked.' : timeWords(shown)}</span>
           {set && a.answer && <button type="button" className="btn link small" onClick={() => updateAttributes({ answer: '' })}>Clear the answer</button>}
-          <label>Minute hand<NSelect value={String(a.step)} onChange={(e) => updateAttributes({ step: Number(e.target.value) })}><option value="5">Moves in fives</option><option value="1">Moves minute by minute</option></NSelect></label>
-          <label className="check-row"><input type="checkbox" checked={a.numbers} onChange={(e) => updateAttributes({ numbers: e.target.checked })} /> Numbers on the face</label>
+          <label>Minute hand<NSelect value={String(a.step)} onChange={(e) => updateAttributes({ step: Number(e.target.value) })}><option value="5">Moves in fives</option><option value="1">Hands move minute by minute</option></NSelect></label>
+          <label className="check-row"><input type="checkbox" checked={a.numbers} onChange={(e) => updateAttributes({ numbers: e.target.checked })} /> Show numbers</label>
           <label className="check-row"><input type="checkbox" checked={a.digital} onChange={(e) => updateAttributes({ digital: e.target.checked })} /> Show the digital time</label>
         </div>
       </div>
-      <span className="hint ck-hint">{set ? 'Drag the hands, or type the time, to set the answer. Learners start at twelve o’clock and move the hands.' : 'Drag the hands, or type the time. Learners see the clock as it is.'}</span>
+      <span className="hint ck-hint">{set ? 'Drag the hands or type the time to set the answer. Learners start at twelve o’clock and move the hands.' : 'Drag the hands or type the time. Learners see the clock, but can’t move it.'}</span>
     </NodeViewWrapper>
   );
 }

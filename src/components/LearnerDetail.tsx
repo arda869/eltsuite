@@ -100,7 +100,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
   useInside(onInside, !onInside ? null : portfolio ? { title: 'Portfolio', under: learner.displayName, close: () => onPortfolio?.(false) } : { title: learner.displayName, under: from, close: onBack, more: () => setSheet('more') });
   const lost = missing.length > 0 && (
     <span role="alert" className="ld-lost">
-      We couldn’t load {first}’s {missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]} just now.
+      We couldn’t load {first}’s {missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]}.
       <button type="button" className="btn small-btn" onClick={again}>Try again</button>
     </span>
   );

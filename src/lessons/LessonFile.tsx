@@ -80,13 +80,13 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
       const open = () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
       setJob(job, { says: `In ${picked.name}`, open });
       showDone(`Added to ${picked.name}.`, 'Open it', open);
-    }, 'We couldn’t add the lesson just now, so it isn’t in the class. The lesson here hasn’t changed. Check your connection and try again.');
+    }, 'We couldn’t add the lesson, so it isn’t in the class. The lesson here hasn’t changed. Check your connection and try again.');
     onClose();
   };
   // Two columns that each scroll on their own, so a long lesson or many classes never push the
   // buttons off the screen.
   return (
-    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose}
+    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose and their answers become a new lesson in the class. The original stays here." onClose={onClose}
       note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
       actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!taskCount || !picked} onClick={go}>{picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
       <section className="lf-add__col" aria-labelledby="lf-add-tasks">
@@ -130,7 +130,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
     if (liveBusy) return;
     setLiveBusy(true); setLiveError('');
     try {
-      if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson just now. Check your connection and try again.'); return; }
+      if (!(await beforeLive())) { setLiveError('We couldn’t save the lesson. Check your connection and try again.'); return; }
       navigate(await startLessonSession(d.id));
     }
     catch (cause) { setLiveError((cause as Error).message); }
@@ -188,7 +188,7 @@ function StyleDialog({ value, onClose, onSave }: { value: LessonStyle; onClose: 
           <button type="button" className="btn primary" onClick={() => onSave(v)}>Use this style</button>
       </>}
     >
-      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson takes the class’s style." />
+      <LessonStylePicker value={v} onChange={setV} alone note="In a class, the lesson uses the class’s style." />
     </Window>
   );
 }

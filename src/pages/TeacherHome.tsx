@@ -130,7 +130,7 @@ export function TeacherHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted.length]);
   const deleteNow = async (c: ClassDoc) => {
-    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts and answers go too. You can’t undo this.`))) return;
+    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts and answers will be deleted too. You can’t undo this.`))) return;
     setDeleteError('');
     setPurging(c.id);
     await purgeClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t finish deleting ${c.name}. It’s still here. Check your connection and try again.`); });
@@ -270,7 +270,7 @@ export function TeacherHome() {
           ) : active.length === 0 ? (
             <div className="empty">
               <h2>{canCreate ? 'Make your first class' : 'Your classes are on their way'}</h2>
-              <p>{canCreate ? 'A class holds your lessons, self-practice and learners. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email.' : `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`}</p>
+              <p>{canCreate ? 'Your lessons, self-practice and learners are all in your class. Add your learners’ names and each one gets a PIN. They sign in with the class code, their name and their PIN, so they don’t need an email address.' : `${myOrg?.name} makes the classes for its teachers. Yours will be here when they’re ready.`}</p>
               {canCreate && <span style={{ display: 'flex', gap: 8 }}>
                 <button className="btn primary" onClick={() => setCreating(true)}>
                   Make a class
@@ -298,7 +298,7 @@ export function TeacherHome() {
                     <CoverArt cover={c.cover} classId={c.id} />
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
-                      <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' to look at' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
+                      <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' (view only)' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
                       <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.item?.title ?? 'No lesson yet'}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
@@ -328,7 +328,7 @@ export function TeacherHome() {
 
       {showArchived && (
         <Window title="Archived classes" sub="They keep their lessons and learners. Restore one to teach it again." steady onClose={() => setShowArchived(false)}>
-          {!archived.length && <p className="hint">No archived classes. A class you archive waits here.</p>}
+          {!archived.length && <p className="hint">No archived classes. When you archive a class, you’ll find it here.</p>}
           <ul className="th-bin">
             {archived.map((c) => (
               <li key={c.id}>
@@ -340,19 +340,19 @@ export function TeacherHome() {
         </Window>
       )}
       {showDeleted && (
-        <Window title="Recently deleted" sub={`Classes stay here for ${DELETE_AFTER_DAYS} days. Then they go for good.`} onClose={() => setShowDeleted(false)}>
+        <Window title="Recently deleted" sub={`Classes stay here for ${DELETE_AFTER_DAYS} days, then we delete them for good.`} onClose={() => setShowDeleted(false)}>
           {deleteError && <p className="error" role="alert">{deleteError}</p>}
-          {!deleted.length && <p className="hint">No deleted classes. A class you delete waits here in case you want it back.</p>}
+          {!deleted.length && <p className="hint">No deleted classes. If you delete a class, you can restore it here.</p>}
           <ul className="th-bin">
             {deleted.map((c) => (
               <li key={c.id}>
                 <span>
                   <b>{c.name}</b>
                   <span className="hint" role={purging === c.id ? 'status' : undefined}>
-                    {purging === c.id ? 'Deleting for good…' : daysLeft(c) ? `Goes for good in ${daysLeft(c)} ${daysLeft(c) === 1 ? 'day' : 'days'}` : 'Goes for good today'}
+                    {purging === c.id ? 'Deleting for good…' : daysLeft(c) ? `Deleted for good in ${daysLeft(c)} ${daysLeft(c) === 1 ? 'day' : 'days'}` : 'Deleted for good today'}
                   </span>
                 </span>
-                <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} disabled={purging === c.id} onClick={() => void restoreClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t restore ${c.name} just now. Check your connection and try again.`); })}>Restore</button>
+                <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} disabled={purging === c.id} onClick={() => void restoreClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t restore ${c.name}. Check your connection and try again.`); })}>Restore</button>
                 <button type="button" className="btn small-btn danger" aria-label={`Delete ${c.name} for good`} disabled={!!purging} onClick={() => void deleteNow(c)}>Delete for good</button>
               </li>
             ))}

@@ -28,7 +28,7 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>, i
       <OverPage onFail={() => {
         const { onClose, onBack } = p as { onClose?: () => void; onBack?: () => void };
         (onClose ?? onBack)?.();
-        void tell('We couldn’t open that just now. Check your connection and try again. Your work is still here.');
+        void tell('We couldn’t load this part of the page. Check your connection and try again. Your work is still here.');
       }}>
         <Part {...p} />
       </OverPage>

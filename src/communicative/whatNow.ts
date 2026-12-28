@@ -31,7 +31,7 @@ const RUNNING: Partial<Record<ActivityConfig['kind'], string>> = {
   sealedBids: 'Decide on your own. Then see what the others chose.',
   backToBoard: 'One of you can’t see the word. The others explain it without saying it.',
   hangman: 'Guess the word, one letter at a time.',
-  caseConference: 'Read your notes. Then agree what to do with your group.',
+  caseConference: 'Read your notes. Then decide together with your group.',
 };
 
 // Sealed bids: the steps round each sentence.
@@ -49,18 +49,18 @@ export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, tea
   if (c.kind === 'cue') return { kicker, text: s.completed?.includes(selfId) ? 'You’ve finished.' : 'Read your card. Then start talking.' };
   if (c.kind === 'taboo') { const mine = s.people[s.turn % Math.max(1, s.people.length)]?.id === selfId; return { kicker, text: mine ? 'Explain the word at the top. Don’t say the words under it.' : 'Listen and guess the word.' }; }
   // Guess my answers has two stages: everyone writes, then the charts are swapped and partners guess.
-  if (c.kind === 'guessChart') return { kicker, text: s.round === 0 ? 'Write a short answer on each piece of paper. Don’t show your partner yet.' : 'Guess what each answer is about. Then ask your partner about it.' };
+  if (c.kind === 'guessChart') return { kicker, text: s.round === 0 ? 'Write a short answer on each piece of paper. Don’t show your partner yet.' : 'What do you think each answer means? Guess, then ask your partner.' };
   const done = !!s.completed?.includes(selfId);
   // Compare accounts: write alone, wait, then read the two side by side.
   if (c.kind === 'compareAccounts') {
     const together = allHandedIn(s) || s.people.some(p => p.id !== selfId && s.answers?.[p.id]);
-    return { kicker, text: together ? 'Read both accounts. Find what is different and talk about it.' : done ? 'You’ve handed in. Wait for your partner.' : RUNNING.compareAccounts! };
+    return { kicker, text: together ? 'Read both accounts. Find the differences and discuss them.' : done ? 'You’ve handed in. Wait for your partner.' : RUNNING.compareAccounts! };
   }
   if (c.kind === 'pairedCrossword' && done) return { kicker, text: 'You’ve finished. Help your partner with their words.' };
   if (c.kind === 'passWrite' && s.passed?.includes(selfId)) return { kicker, text: 'You’ve passed it on. Wait for the next story.' };
   if (c.kind === 'sealedBids' && s.auction && s.auction.step !== 'open') return { kicker, text: STEP[s.auction.step] ?? RUNNING.sealedBids! };
   // In teams, the team makes one bid between them.
-  if (c.kind === 'sealedBids' && s.people.some(p => p.id === selfId && p.teamId)) return { kicker, text: 'Agree a bid with your team. Then see what the other teams bid.' };
+  if (c.kind === 'sealedBids' && s.people.some(p => p.id === selfId && p.teamId)) return { kicker, text: 'Agree on a bid with your team. Then see what the other teams bid.' };
   if (done && ['survey', 'findSomeone', 'formFill', 'logicGrid', 'languageMaze'].includes(c.kind)) return { kicker, text: 'You’ve finished. Wait for your teacher.' };
   if (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands') return { kicker, text: 'Take turns. Add a card that matches one end.' };
   return { kicker, text: RUNNING[c.kind] ?? 'Work with your group.' };

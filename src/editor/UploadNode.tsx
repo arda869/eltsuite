@@ -254,7 +254,7 @@ function UploadPanel({ node, update }: ElementProps) {
               {SIZES.map((s) => <option key={s} value={s}>{s} MB</option>)}
             </NSelect>
           </label>
-          <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly; most work fits in 5 MB.' : 'On the free plan, smaller files are better. Photos shrink to under 1 MB.'}</PHint>
+          <PHint>{a.maxMB >= 10 ? 'Large files use up the free space quickly. Most work fits in 5 MB.' : 'On the free plan, choose smaller files. Photos are made smaller than 1 MB.'}</PHint>
           <label className="el-field">
             <span className="el-label">Files per learner</span>
             <NSelect value={a.maxFiles} onChange={(e) => update({ maxFiles: Number(e.target.value) })}>

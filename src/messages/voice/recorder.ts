@@ -59,7 +59,7 @@ export function useRecording(chatId: string, me: string, name: string) {
     return done.current;
   };
   const clear = () => { turn.current++; id.current = ''; free.current(); free.current = () => {}; done.current = new Float32Array(0); setSound(null); setSecs(0); setNote(''); setState('idle'); };
-  const LOST = 'We couldn’t keep that recording. Please record it again.';
+  const LOST = 'We couldn’t keep that recording. Record it again.';
 
   const pause = useCallback(async (why = '') => {
     if (!live.current) return;
@@ -93,7 +93,7 @@ export function useRecording(chatId: string, me: string, name: string) {
         const level = Math.min(1, Math.sqrt(wave.reduce((s, x) => s + x * x, 0) / wave.length) * 6);
         ears.current.forEach((f) => f(level));
         setSecs(gone);
-        if (gone >= VOICE_LONGEST) return void pause('That’s five minutes, the longest a voice note can be.');
+        if (gone >= VOICE_LONGEST) return void pause('Your voice note is five minutes long, which is the maximum.');
         if (now - saved > 2000) { saved = now; void keep(new Blob(parts, { type: rec.mimeType })); }
       }, 60);
       // Unplugged, or taken away: what was said stays.
@@ -109,12 +109,12 @@ export function useRecording(chatId: string, me: string, name: string) {
     setState('working');
     try {
       const x = await finish();
-      if (x.length / RATE < SHORTEST) { void drop(id.current); clear(); setError('That was too short. Press the microphone, speak, then press Send.'); return null; }
+      if (x.length / RATE < SHORTEST) { void drop(id.current); clear(); setError('Your voice note was too short. Press the microphone, speak, then press Send.'); return null; }
       const p = peaks(x, 64), top = Math.max(0.05, ...p);
       return { take: id.current, made: { blob: await encodeMp3(x, RATE, 'small'), secs: x.length / RATE, levels: Array.from(p, (v) => Math.round((v / top) * 100)) } };
     } catch (e) { console.error(e); if (alive.current) { if (length()) { setSound(done.current); setState('paused'); } else clear(); setError(LOST); } return null; }
   };
-  const failed = () => { setSound(done.current); setSecs(length()); setState('paused'); setError('We couldn’t send that just now. Check your connection and try again. Your voice note is still here.'); };
+  const failed = () => { setSound(done.current); setSecs(length()); setState('paused'); setError('We couldn’t send your voice note. Check your connection and try again. It’s still here.'); };
   const sent = (take: string) => { void drop(take); if (id.current === take) clear(); refresh(); };
 
   /** Thrown away. What comes back brings it back. */

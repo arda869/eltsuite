@@ -8,7 +8,7 @@ export type AiStepsState = 'working' | 'done' | 'error';
 
 /** Used when a job has no steps of its own to report: the request went, the work, the result to check. */
 export const AI_DEFAULT_STEPS = ['Request sent', 'Working on it', 'Ready for you to check'];
-const DEFAULT_ERROR = 'We couldn’t finish this just now. Try again in a moment. Your work is still here.';
+const DEFAULT_ERROR = 'We couldn’t finish your request. Try again in a moment. Your work is still here.';
 
 const Tick = () => <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" /></svg>;
 const Bang = () => <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M8 4v5" /><circle cx="8" cy="12" r=".6" fill="currentColor" /></svg>;
@@ -18,7 +18,7 @@ const Bang = () => <svg viewBox="0 0 16 16" width="12" height="12" fill="none" s
  * the ones done (ticked), the time so far, a Stop where the job can stop, and the problem when it fails.
  * Features keep their own calls; they say which step they are on.
  */
-export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state = 'working', error, onStop, stopLabel = 'Stop', onRetry, retryLabel = 'Try again', slowAfter = 90, slowNote = 'This is taking longer than usual. We’re still working on it. You don’t need to start again.', notes, doneSteps, className = '', children }: {
+export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state = 'working', error, onStop, stopLabel = 'Stop', onRetry, retryLabel = 'Try again', slowAfter = 90, slowNote = 'Your request is taking longer than usual, but we’re still working on it. You don’t need to start again.', notes, doneSteps, className = '', children }: {
   title: ReactNode;
   detail?: ReactNode;
   steps?: string[];
@@ -50,7 +50,7 @@ export function AiSteps({ title, detail, steps = AI_DEFAULT_STEPS, step, state =
   const list = steps.length ? steps : AI_DEFAULT_STEPS;
   const now = Math.max(0, Math.min(list.length - 1, step ?? (list === AI_DEFAULT_STEPS ? 1 : 0)));
   const stateOf = (index: number) => state === 'done' ? 'done' : index !== now && doneSteps?.[index] ? 'done' : index < now ? 'done' : index === now ? (state === 'error' ? 'failed' : 'now') : 'todo';
-  const words = { done: 'Done', now: 'Happening now', failed: 'Stopped here', todo: 'Still to come' } as const;
+  const words = { done: 'Done', now: 'Happening now', failed: 'Stopped here', todo: 'Next' } as const;
   return <div className={'ai-steps ' + className} data-state={state} role={state === 'error' ? 'alert' : 'status'} aria-live={state === 'error' ? 'assertive' : 'polite'} aria-atomic="false">
     <div className="ai-steps-head">
       <span className="ai-steps-mark" aria-hidden="true">{state === 'done' ? <Tick /> : state === 'error' ? <Bang /> : <AiMark active size={24} />}</span>

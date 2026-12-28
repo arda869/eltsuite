@@ -12,8 +12,8 @@ export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their ow
 /** One line under the choice: what learners experience. */
 export const INTERACTION_WHAT: Record<Interaction, string> = {
   own: 'Each learner has their own copy. Only you see their answers.',
-  groups: 'Each group shares one copy and sees each other typing.',
-  class: 'Everyone shares one copy. Your cursor stands out.',
+  groups: 'Each group shares one copy, and they see each other typing.',
+  class: 'Everyone shares one copy, and your cursor is easy to spot.',
 };
 
 /** What an instruction asks for in so many words: “Work in pairs”, “In small groups, …”. */
@@ -42,10 +42,10 @@ export const TIMER_KIND = 'speaking';
 export const communicativeIn = (content: JSONContent | null | undefined) => activitiesIn(content).filter(a => a.kind !== TIMER_KIND);
 /** Activities whose versions are inside the one activity, one for each partner (a card, a picture). */
 export const OWN_VERSIONS: Record<string, string> = {
-  cue: 'Each partner gets a different card, so they have to talk to finish.',
-  spot: 'Each partner sees a different picture, so they have to talk to finish.',
+  cue: 'Each partner gets a different card, and they have to talk to complete the task.',
+  spot: 'Each partner sees a different picture, and they have to talk to complete the task.',
   compareAccounts: 'Each partner writes their own account, so they have to talk to compare.',
-  pairedCrossword: 'Each partner has half of the words, so they have to talk to finish.',
+  pairedCrossword: 'Each partner has half of the words, and they have to talk to complete the task.',
 };
 /** Activities made as learner A's and learner B's halves at once: one saved activity holds both, and the
  *  task's version switcher chooses the half shown and edited. Never fewer than two. */
@@ -64,7 +64,7 @@ export function interactionRule(content: JSONContent | null | undefined): Intera
   if (rules.length === 1) return rules[0];
   const allowed = INTERACTIONS.filter(w => rules.every(r => r.allowed.includes(w)));
   const why: InteractionRule['why'] = {};
-  for (const w of INTERACTIONS) if (!allowed.includes(w)) why[w] = rules.find(r => !r.allowed.includes(w))?.why?.[w] ?? rules.find(r => !r.allowed.includes(w))?.fixed ?? 'An activity in this task can’t be done this way.';
+  for (const w of INTERACTIONS) if (!allowed.includes(w)) why[w] = rules.find(r => !r.allowed.includes(w))?.why?.[w] ?? rules.find(r => !r.allowed.includes(w))?.fixed ?? 'One of the activities in this task doesn’t work this way.';
   // Activities that share no way: keep the first activity's rule, so the task still works.
   if (!allowed.length) return rules[0];
   return { allowed, start: allowed.includes(rules[0].start) ? rules[0].start : allowed[0], why };
