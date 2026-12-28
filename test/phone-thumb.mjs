@@ -67,7 +67,25 @@ async function gaps(s, BASE) {
   }
 }
 
+async function marks(s, BASE) {
+  const { p: T, demo: d } = s, C = `classes/${d.classId}`, long = 'Last summer I went to Japan with my cousin. It surprised me because the trains were very quiet.';
+  await T.evaluate(({ C, item, long }) => {
+    const fs = JSON.parse(localStorage.mockfs), at = `${C}/items/${item}/tasks`; for (const k in fs) if (k.startsWith(at + '/') || k.startsWith(`${C}/answers/`)) delete fs[k];
+    fs[`${at}/w`] = { kind: 'task', title: 'Your experiences', instructions: 'Write.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'q', minWords: 0, points: 10, rubric: 'none', criteria: [] } }] } }; fs[`${at}/w/private/key`] = {};
+    Object.entries(fs).filter(([k]) => k.startsWith(`${C}/learners/`) && k.split('/').length === 4).slice(0, 4).forEach(([k, l], i) => { const id = k.split('/')[3]; l.authUid ||= 'u' + i; fs[`${C}/answers/w_u${i}`] = { learnerUid: l.authUid, learnerId: id, itemId: item, taskId: 'w', responses: { q: `${l.displayName}. ${long}` }, submittedAt: 1e12 + i, checked: true, toMark: ['q'], updatedAt: 1e12 + i }; });
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { C, item: d.itemId, long });
+  const f = await device(s, 390, 844), w = f.getByRole('dialog'), where = async () => Number((await w.innerText()).match(/(\d) of 4/)?.[1]);
+  await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 }); await f.locator('.rp-marks button').first().tap(); await w.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(800);
+  const next = w.locator('.wn-foot .btn.primary'); assert.equal(await where(), 1); assert.equal(await next.innerText(), 'Skip', 'no mark yet: the button says so'); await room(f, '.wn-foot .btn', 'Marking'); await pic(f, 'marking-skip');
+  // Two quick presses: one learner further, not two.
+  const [x, y] = await middle(next); await f.touchscreen.tap(x, y); await f.waitForTimeout(120); await f.touchscreen.tap(x, y); await f.waitForTimeout(1200); assert.equal(await where(), 2, 'a double tap jumps over a learner');
+  await w.locator('.mark-box input').first().fill('7'); await until(f, 'With a mark it is Next', async () => (await next.innerText()) === 'Next'); await pic(f, 'marking-next');
+  await next.tap(); await until(f, 'One further', async () => (await where()) === 3); await f.context().close();
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
+  'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
 };

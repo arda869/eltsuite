@@ -54,7 +54,7 @@ async function marking(s, BASE) {
     // To mark
     await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 });
     await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor();
-    if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
+    if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: /^(Next|Skip)$/ }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
     await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap();
