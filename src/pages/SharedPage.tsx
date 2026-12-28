@@ -39,6 +39,7 @@ import type { Responses } from '../lib/tasks';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { useSignUpOpen } from '../lib/signup';
 import { AskForInvitation } from '../public/AskInvitation';
+import { afterCheck, buzz } from '../lib/buzz';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what, from }: { what: string; /** An invitation from a colleague: their name, or '' when the link doesn’t say. */ from?: string }) {
@@ -58,12 +59,12 @@ function SignInFirst({ what, from }: { what: string; /** An invitation from a co
       <UiIcon name={from === undefined ? 'lock' : 'groups'} size={26} />
       <h1 className="page-title">{from === undefined ? `Sign in to open ${what}` : `${from || 'A teacher'} invites you to be colleagues`}</h1>
       {from !== undefined && <p>Colleagues on ELT Suite can share lessons and files, and write to each other.</p>}
-      <p className="hint">Sign in, and you come straight back here{from === undefined ? '' : ' to accept'}.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
+      <p className="hint">Sign in and you’ll come straight back here{from === undefined ? '' : ' to accept'}.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
       <span className="sp-ways">
         <button type="button" className="btn primary" onClick={() => go('/signin')}>Sign in</button>
         {!open && <button type="button" className="btn" onClick={() => go('/signin?invite')}>I have an invitation</button>}
       </span>
-      {from !== undefined && !open && <p className="hint">No account yet? This link doesn’t make one. Teacher accounts are by invitation for now. If your organisation uses ELT Suite, ask its admins for an invitation. If not, <AskForInvitation>ask us for one</AskForInvitation>. Then open this link again.</p>}
+      {from !== undefined && !open && <p className="hint">No account yet? Teachers join by invitation for now. If your organisation uses ELT Suite, ask its admins for an invitation. If not, <AskForInvitation>ask us for one</AskForInvitation>. Then open this link again.</p>}
     </div>
   );
 }
@@ -97,13 +98,13 @@ export function SharedPage() {
     });
   }, [id, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <Loader label="Opening" />;
-  if (!teacher) return <Shell>{<SignInFirst what="what a colleague shared" />}</Shell>;
-  if (sh === undefined) return <Shell>{<Loader label="Opening what was shared" />}</Shell>;
+  if (!teacher) return <Shell>{<SignInFirst what="something a colleague shared" />}</Shell>;
+  if (sh === undefined) return <Shell>{<Loader label="Opening the shared file" />}</Shell>;
   if (sh === null || sh === 'denied')
     return (
       <CantOpen account={sh === 'denied'} title={sh === null ? 'This is no longer shared' : 'This isn’t shared with you'}
         actions={<Link className="btn primary" to="/my-files?show=shared">See what’s shared with you</Link>}>
-        {sh === null ? 'The teacher who shared it has stopped sharing it. Any copy you made is still yours.' : 'Ask the teacher who sent the link to share it with you.'}
+        {sh === null ? 'The teacher has stopped sharing this page. If you made a copy, it’s still yours.' : 'Ask the teacher who sent the link to share it with you.'}
       </CantOpen>
     );
   const mine = sh.owner === user!.uid;
@@ -122,7 +123,7 @@ export function SharedPage() {
             <strong>{mine ? 'You shared this' : `${sh.ownerName} shared this`}</strong>
             <span>{sharedOn(sh)}</span>
           </div>
-          <p>{mine ? 'This is what your colleagues see.' : `You can look and try it out. To ${sh.kind === 'media' ? 'use it' : 'teach it or change it'}, make a copy. ${first}’s stays as it is.`}</p>
+          <p>{mine ? 'This is what your colleagues see.' : `You can look round and try everything here. To ${sh.kind === 'media' ? 'use the file' : 'teach or edit'}, make a copy. ${first}’s original stays as it is.`}</p>
         </section>
       } />
       {copying && <CopyOut sh={sh} tasks={tasks} onClose={() => setCopying(false)} />}
@@ -222,8 +223,8 @@ function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: Share
             </>
           ) : (
             <>
-              <span>{Object.keys(responses).length ? 'Only you see your answers.' : 'Try it as a learner would. Only you see your answers.'}</span>
-              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => setChecked(key)}>Check answers</button>
+              <span>{Object.keys(responses).length ? 'Only you see your answers.' : 'Answer as a learner. Only you see your answers.'}</span>
+              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => { const got = scoreTask(qs, key, responses); buzz(afterCheck(got)!); setChecked(key); }}>Check answers</button>
             </>
           )}
         </div>
@@ -257,7 +258,7 @@ export function SharedWindow({ id, onClose }: { id: string; onClose: () => void 
     >
         <div className="sp sp-in-window">
           {sh === undefined ? (
-            <Loader label="Opening what was shared" />
+            <Loader label="Opening the shared file" />
           ) : sh === null || sh === 'denied' ? (
             <CantOpen part title={sh === null ? 'This is no longer shared' : 'This isn’t shared with you'}>{sh === null ? 'The teacher who shared it has stopped sharing it.' : 'Ask the teacher who sent it to share it with you.'}</CantOpen>
           ) : (
@@ -328,7 +329,7 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
         const id = await addTask(toClass, toItem, order, 'task', { title: sh.title, instructions: '', content: { type: 'doc', content: [{ ...block, attrs: { ...block.attrs, docKey: key, kind: sh.src.docKind ?? 'doc', title: sh.title, scope: 'class' } }, { type: 'paragraph' }] } });
         return `/class/${toClass}/lesson/${toItem}?task=${id}`;
       }
-      throw new Error('This can’t be copied there.');
+      throw new Error('You can’t make a copy there.');
   }
   // The window closes at once, and the copy goes on in the panel at the bottom right. Open there leads to it.
   function go() {
@@ -344,8 +345,8 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={destination === 'class' && (!toClass || (needLesson && !toItem))} onClick={go}>Copy</button>
       </>}>
-        <span className="hint">Your copy is yours to change. Shared documents inside it are copied too.</span>
-        <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' && <UiIcon name="check" size={16} />}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' && <UiIcon name="check" size={16} />}</span></button>}</div>
+        <span className="hint">Your copy is yours to change. It includes copies of any shared documents.</span>
+        <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'You can edit this document and share it yourself.' : 'A lesson file to keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' && <UiIcon name="check" size={16} />}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class. Learners can’t see the lesson until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' && <UiIcon name="check" size={16} />}</span></button>}</div>
         {destination === 'class' && <DestinationPicker opens={stage === 'class' && needLesson} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,detail:classLine(item),cls:item})) : lessons.map(item => ({id:item.id,label:item.title,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(needLesson)setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : classes.find(item => item.id === toClass)?.name} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'Make a class first, or choose My Files.' : 'No lessons in this class yet.'}/>}
         <div className="destination-summary"><strong>{sh.title}</strong><br/>Copy to {destination === 'files' ? 'My Files' : `${classes.find(item => item.id === toClass)?.name || 'a class'}${needLesson ? ' / ' + (lessons.find(item => item.id === toItem)?.title || 'a lesson') : ''}`}. The original stays unchanged.</div>
     </Window>
@@ -382,7 +383,7 @@ export function ColleagueJoin() {
         {state === 'done' ? (
           <>
             <h1 className="page-title">You and {from.name.split(' ')[0]} are now colleagues</h1>
-            <p className="hint">You can share lessons, tasks, documents and media with each other. Find what they share in My Files, under Shared with me.</p>
+            <p className="hint">You can share lessons, tasks, documents and media with each other. You’ll find what they share in My Files, under Shared with me.</p>
             <Link className="btn primary" to="/people?show=colleagues">
               See my colleagues
             </Link>
@@ -390,9 +391,9 @@ export function ColleagueJoin() {
         ) : (
           <>
             <h1 className="page-title">{from.name} invites you to be colleagues</h1>
-            <p className="hint">Colleagues can share lessons, tasks, documents and media with each other, as read-only copies. Nothing is shared until one of you chooses to share it.</p>
-            {state === 'org' && <span className="error">Your organisation, or theirs, keeps colleagues within the organisation, so you can’t add each other.</span>}
-            {state === 'error' && <span className="error">That didn’t work. The link may have ended, so ask for a new one.</span>}
+            <p className="hint">Colleagues can share view-only copies of lessons, tasks, documents and media with each other. Nothing is shared until one of you chooses to share it.</p>
+            {state === 'org' && <span className="error">Your organisation or theirs only allows colleagues from inside the organisation, so you can’t add each other.</span>}
+            {state === 'error' && <span className="error">We couldn’t add you as colleagues. The link may have expired. Ask for a new one.</span>}
             <span style={{ display: 'flex', gap: 8 }}>
               <Link className="btn" to="/">
                 Not now

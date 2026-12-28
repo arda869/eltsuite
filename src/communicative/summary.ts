@@ -40,7 +40,7 @@ export function readyLine(c: ActivityConfig, issues: ActivityIssue[]): { ready: 
   if (issues.length) return { ready: false, text: issues.length === 1 ? issues[0].message : `${issues[0].message} And ${issues.length - 1} more ${issues.length === 2 ? 'thing' : 'things'} to finish.` };
   const n = c.items.length;
   if (c.kind === 'findSomeone') return { ready: true, text: `Learners need 6 to 16 prompts. You have ${n}.` };
-  if (c.kind === 'survey') return { ready: true, text: `${n === 1 ? 'Your question has' : `All ${n} questions have`} at least two answers to choose from.` };
-  return { ready: true, text: `${itemNoun(c.kind, n)} to share out. Each learner sees only their own.` };
+  if (c.kind === 'survey') return { ready: true, text: `${n === 1 ? 'Your question has' : `All ${n} questions have`} two answers or more.` };
+  return { ready: true, text: `${itemNoun(c.kind, n)} to share out. Each learner only sees their own.` };
 }
 

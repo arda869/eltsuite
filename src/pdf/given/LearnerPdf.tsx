@@ -27,6 +27,7 @@ import { PEN, penOf, usePenMarks, type Line } from './given';
 import { PenLayer, type PenHand } from './Pen';
 import { PhonePages } from './PhonePages';
 import { usePhone } from '../../components/phone';
+import { buzz } from '../../lib/buzz';
 import './given.css';
 import '../screen/screen.css';
 
@@ -106,9 +107,10 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
     try {
       if (!(await saves.flush(taskId))) return setError('Your answers are still on this device. Check your connection, then choose Hand in again.');
       setRight((await assessTask(classId, item.id, taskId)).right ?? {});
+      buzz('done');
     } catch (e) {
       console.error(e);
-      setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work just now. Your answers are saved. Check your connection and try again.');
+      setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work. Your answers are saved. Check your connection and try again.');
     } finally { setBusy(false); }
   };
   const th = theme(c?.themeColor), closed = item.locked || task?.locked;
@@ -143,8 +145,8 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
           <span className="gv-end">{count}{!phone && send}</span>
         </header>
         {!phone && more}
-        {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers just now. Your answers are still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
-        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given your PDF back. Your teacher’s marks are on the page.</p>}
+        {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers. They’re still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
+        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given back your PDF, with marks on the page.</p>}
         {closed ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />

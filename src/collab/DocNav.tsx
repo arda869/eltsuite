@@ -119,7 +119,7 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
                   ))}
                 </ul>
               ) : (
-                <p className="dn-empty">Headings you add to this tab appear here.</p>
+                <p className="dn-empty">No headings yet. Add one to this tab to see it here.</p>
               )
             )}
             {t.id === current && bookmarks.length > 0 && (

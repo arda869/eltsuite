@@ -22,7 +22,7 @@ import type { CollabMode } from '../collab/suggest';
 export type DocRole = 'edit' | 'suggest' | 'comment' | 'view';
 export const ROLES: { k: DocRole; label: string; about: string }[] = [
   { k: 'edit', label: 'Can edit', about: 'Write and change anything' },
-  { k: 'suggest', label: 'Can suggest and comment', about: 'Changes show as suggestions you accept or reject, and comments can be added' },
+  { k: 'suggest', label: 'Can suggest and comment', about: 'They can suggest changes for you to accept or reject, and add comments' },
   { k: 'comment', label: 'Can comment', about: 'Read and add comments' },
   { k: 'view', label: 'Can view', about: 'Read only' },
 ];
@@ -188,7 +188,7 @@ export const roleOf = (d: SharedDoc, uid: string): DocRole | null => (d.owner ==
 
 export async function renameDoc(id: string, title: string) {
   const ref = doc(col, id); const d = (await getDoc(ref)).data() as SharedDoc;
-  if (!d) throw new Error('This file no longer exists.');
+  if (!d) throw new Error('We couldn’t find this file. It may have been deleted.');
   await writeNamedFile(ref, d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
 }
 export const touchDoc = (id: string) => updateDoc(doc(col, id), { updatedAt: serverTimestamp() }).catch(() => {});
@@ -227,8 +227,11 @@ export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note =
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   // A minigame arrives as a game to play in the chat. Colleagues can open its file from there too.
-  if (d.kind === 'minigame' && !copy) return sendEach(me, people, async (p, chatId) => {
+  // A learner gets nothing but the game: they aren't given the file, so a card for it would open nothing.
+  if (d.kind === 'minigame' && (!copy || people.some((p) => p.role === 'learner'))) return sendEach(me, people, async (p, chatId) => {
     const { gameMessage, gameReady } = await import('./chatGames');
+    if (copy && p.role === 'teacher') return fileCard(d, me, text, note, true);
+    if (p.role === 'learner' && !gameReady(d)) throw new Error('This game can’t be played yet.');
     return gameReady(d) ? gameMessage(d, me, chatId, note, p.role === 'teacher') : fileCard(d, me, text, note);
   });
   return sendEach(me, people, () => fileCard(d, me, text, note, copy));

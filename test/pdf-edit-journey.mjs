@@ -95,7 +95,7 @@ export async function editWords(s, base, axe, found) {
   await p.keyboard.type(' '.concat('I like apples and pears and plums and grapes. '.repeat(4)));
   await p.getByRole('button', { name: 'Make the text fit' }).waitFor({ timeout: 20000 });
   await shot(p, 'edit-too-long');
-  await p.getByRole('button', { name: 'Put the old words back' }).click();
+  await p.getByRole('button', { name: 'Restore the old words' }).click();
   await p.locator('.pte-open').waitFor({ state: 'detached' });
   await waitRecords(p, id, 3);
   await shot(p, 'edit-done');
@@ -191,27 +191,27 @@ export async function editRefused(s, base, axe, found) {
   await editTool(p).click();
   // A scan is read first; then its lines can be changed, and the panel says what a change does.
   await p.locator('.pte-panel').getByText('Click any line on this scanned page and type.').waitFor({ timeout: 90000 });
-  await p.locator('.pte-panel').getByText('On a scan, the old words are still in the picture, under the cover. Don’t use Edit text to hide private details.').waitFor();
+  await p.locator('.pte-panel').getByText('On a scan, the old words are still in the picture. Don’t use Edit text to hide private details.').waitFor();
   assert.ok(await p.locator('.pte-block:not(.locked)').count() > 0, 'its lines can be clicked');
   await shot(p, 'edit-scan');
   if (axe) await axe(p, 'PDF: Edit text on a scan', found);
   await openDoc(p, base, await seedPdf(p, 'restricted', 'Locked by its maker'));
   await editTool(p).click();
-  await p.getByText('Whoever made this PDF has locked it').waitFor({ timeout: 60000 });
+  await p.getByText('This PDF is locked').waitFor({ timeout: 60000 });
   await shot(p, 'edit-restricted');
   const hard = await seedPdf(p, 'hard', 'Awkward page');
   await openDoc(p, base, hard);
   await editTool(p).click();
   await p.locator('.pte-block.locked').first().waitFor({ timeout: 60000 });
   await p.locator('.pte-block.locked').first().click();
-  await p.getByRole('alertdialog').getByText(/can’t be changed/).waitFor();
+  await p.getByRole('alertdialog').getByText(/can’t (be changed|change)/).waitFor();
   await p.getByRole('button', { name: 'Got it' }).click();
   assert.equal((await records(p, hard)).length, 0);
   // A letter the page's font doesn't have: said plainly, and drawn in a close match.
   await openBlock(p, 'Plain Windows');
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' Çiğdem agrees.');
-  await p.getByText(/doesn’t have .* in its font. We’ve used a close match, Liberation Serif/).waitFor({ timeout: 20000 });
+  await p.getByText(/This PDF’s font doesn’t have the letters? .*\. We’ve used a similar font, Liberation Serif/).waitFor({ timeout: 20000 });
   await shot(p, 'edit-font-note');
   // Everything chosen and typed over: only this block's words, never the page or its boxes.
   await p.keyboard.press('Control+a');
@@ -391,7 +391,7 @@ export async function cleanScan(s, base, axe, found) {
   const was = await info();
   await tool(p, 'Clean up a scan').click();
   await p.locator('.scan-after canvas').waitFor({ timeout: 60000 });
-  const line = p.getByRole('slider', { name: 'Where the cleaned page begins' });
+  const line = p.getByRole('slider', { name: 'Position of the cleaned page' });
   await line.focus(); await p.keyboard.press('ArrowLeft'); assert.equal(await line.getAttribute('aria-valuenow'), '45');
   const b = await line.boundingBox(); await p.mouse.move(b.x + 22, b.y + 22); await p.mouse.down(); await p.mouse.move(b.x - 78, b.y + 22, { steps: 4 }); await p.mouse.up();
   assert.ok(Number(await line.getAttribute('aria-valuenow')) < 40, 'the line follows the pointer');

@@ -114,9 +114,9 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
     const several = LIST_COLUMNS[col.key]?.(c.kind);
     if (several) { const { join, split, ...say } = several; return <WordRows key={id} {...say} words={value.split(split).map(x => x.trim()).filter(Boolean)} set={next => cell(row, col.key, next.join(join))} />; }
     if (col.key === 'useful') return <PField key={id} label={col.label} area value={value.split(' · ').join('\n')} placeholder="Phrases to use, one on each line" set={v => cell(row, col.key, v)} />;
-    if (c.kind === 'counters' && it.special && col.key === 'title') return <PField key={id} label="Words of its own (optional)" value={/^(start|finish)$/i.test(value.trim()) ? '' : value} placeholder={it.special === 'start' ? 'Everyone starts here' : 'First here wins'} set={v => cell(row, 'title', v || counterLabel({ ...it, title: '' }))} />;
+    if (c.kind === 'counters' && it.special && col.key === 'title') return <PField key={id} label="Extra words (optional)" value={/^(start|finish)$/i.test(value.trim()) ? '' : value} placeholder={it.special === 'start' ? 'Everyone starts here' : 'The first player here wins'} set={v => cell(row, 'title', v || counterLabel({ ...it, title: '' }))} />;
     if (SENTENCES[c.kind]?.includes(col.key)) return <PField key={id} label={col.label} area rows={2} value={value} placeholder={col.placeholder} set={v => cell(row, col.key, v.replace(/\s*\n\s*/g, ' '))} />;
-    return <PField key={id} label={fish && col.key === 'match' ? 'Name of its family' : col.label} value={value} placeholder={col.placeholder} area={col.key === 'text'} set={v => cell(row, col.key, v)} />;
+    return <PField key={id} label={fish && col.key === 'match' ? 'Family name' : col.label} value={value} placeholder={col.placeholder} area={col.key === 'text'} set={v => cell(row, col.key, v)} />;
   };
   return (
     <>
@@ -141,12 +141,12 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
             {fish && (
               <div className="ca-panel-acts">
                 <button type="button" className="ne-btn" onClick={() => (item.picture?.src ? setPictureAt(editor, pos, n, 'picture', undefined as ActivityItem['picture']) : setPictureOpen(true))}>{item.picture?.src ? 'Remove the picture' : fishArt(item) ? 'Use another picture' : 'Add a picture'}</button>
-                {!fishArt(item) && item.title.trim() && <PHint>We don’t have a drawing for “{item.title}”. Add a picture, or learners see the word.</PHint>}
+                {!fishArt(item) && item.title.trim() && <PHint>We don’t have a drawing for “{item.title}”. Add a picture, or learners will see the word.</PHint>}
                 {pictureOpen && <PictureDialog classId={classId} onClose={() => setPictureOpen(false)} pick={{ title: `Add a picture to “${item.title || 'this card'}”`, options: null, onPick: (src, about) => { setPictureAt(editor, pos, n, 'picture', { src, alt: about.alt || item.title, fit: 'contain' }); setPictureOpen(false); } }} />}
               </div>
             )}
             {pictures.map(col => <ActivityPictureSettings key={item.id + col.picture} label={pictures.length < 2 ? 'Picture' : col.picture === 'picture' ? 'Picture on the card' : 'Picture on the matching half'} picture={cellPicture(col, item)} about={col.get(item)} onChange={picture => setPictureAt(editor, pos, n, col.picture!, picture)} />)}
-            {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}: each learner in a group gets a different card.` : 'One card, the same for everyone. Add a version and each learner in a group gets a different card.'}</PHint>}
+            {c.kind === 'cue' && <PHint>{c.items.length > 1 ? `Versions ${c.items.map((_, i) => versionLetter(i)).join(', ')}. Each learner in a group gets a different card.` : 'One card, the same for everyone. If you add a version, each learner in a group gets a different one.'}</PHint>}
             {c.kind === 'opinion' && c.items.length > 1 && <PHint>On screen, learners see the first statement. On paper they get all of them.</PHint>}
             <div className="ca-panel-acts">
               {choice(addPartLabel(c.kind))}
@@ -163,8 +163,8 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
           {made && <div className="ca-panel-acts">{choice(noMaze ? 'Make the maze' : 'Change the maze')}</div>}
           <ActivitySettingsMain {...settings} />
           {c.kind === 'languageMaze' && !made && <div className="ca-panel-acts"><button type="button" className="ne-btn" onClick={() => askActivity(editor, pos, 'maze')}>Make a new maze in three steps</button></div>}
-          {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your families.`, () => { putFishSets(editor, pos, x.cards); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
-          {isGrid(c.kind) && <><GridSettings config={c} update={set} onExample={id => { const x = GRID_SETS.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” is in place of your headings.`, () => { putCards(editor, pos, setCards(x), setSettings(x)); choosePart(c.id, null); }); }} /><GridComputer config={c} update={set} /></>}
+          {fish && <><GoFishSettings config={c} update={set} onExample={id => { const x = FISH_EXAMPLES.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” has replaced your families.`, () => { putFishSets(editor, pos, x.cards); choosePart(c.id, null); }); }} /><GoFishComputer config={c} update={set} /></>}
+          {isGrid(c.kind) && <><GridSettings config={c} update={set} onExample={id => { const x = GRID_SETS.find(e => e.id === id); if (x) changeWithUndo(editor, `“${x.name}” has replaced your headings.`, () => { putCards(editor, pos, setCards(x), setSettings(x)); choosePart(c.id, null); }); }} /><GridComputer config={c} update={set} /></>}
           {!fixed && !noMaze && (!item || c.kind === 'findPartner') && <PHint>Click any {noun} on the activity to type on it.</PHint>}
           {/* Everything on the small bar is here too, with no part chosen as well. */}
           {!item && choice(addPartLabel(c.kind)) && <div className="ca-panel-acts">{choice(addPartLabel(c.kind))}</div>}
@@ -176,7 +176,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
       </section>
       {/* A timer once had a prompt of its own. Nothing shows it now, but its words are kept. */}
       {c.kind === 'speaking' && c.items.some(it => cols.some(col => col.get(it).trim())) && (
-        <PFold title="Prompt" now="Learners don’t see it" name="timer-prompt">{c.items.map((it, row) => cols.map(col => field(col, it, row)))}</PFold>
+        <PFold title="Prompt" now="Learners don’t see the prompt" name="timer-prompt">{c.items.map((it, row) => cols.map(col => field(col, it, row)))}</PFold>
       )}
       {main && !made && !fixed && (
         <section className={'el-sec el-sec-more ca-fold ca-panel-list' + (list ? ' is-open' : '')} data-cols={listCols.length}>

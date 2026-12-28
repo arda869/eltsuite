@@ -41,7 +41,7 @@ export function SpotPanel({ c, half, editor, pos, set }: { c: ActivityConfig; /*
               <input value={d.label} aria-label={`Name of difference ${i + 1}`} onChange={e => put(marks.map(x => (x.id === d.id ? { ...x, label: e.target.value } : x)))} />
             </PRow>)}
           </PRows>}
-          <PHint>{marks.length ? 'Another picture, or another fit, clears the marks.' : 'Learners look for these. Mark at least one.'}</PHint>
+          <PHint>{marks.length ? 'Changing a picture or its fit clears the marks.' : 'Learners look for these. Mark at least one.'}</PHint>
         </>}
       </div>
     </section>

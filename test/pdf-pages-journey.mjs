@@ -186,7 +186,7 @@ export async function takenOutStaysOut(s, base) {
   await openDoc(q, base, id); await q.waitForTimeout(2000);
   assert.equal(await q.evaluate(() => window.__seen), false, 'the old words were never on the page');
   await editTool(q).click(); await openBlock(q, 'Write your own');
-  assert.equal(await q.getByText('Put the old words back').count() + await q.getByText('You changed').count() + await q.getByText('Go back to the original').count(), 0, 'nor offered to a learner');
+  assert.equal(await q.getByText('Restore the old words').count() + await q.getByText('You changed').count() + await q.getByText('Go back to the original').count(), 0, 'nor offered to a learner');
   await q.close(); void textOf; void blockWith;
   return known(s);
 }
@@ -224,7 +224,7 @@ export async function halfUpload(s, base) {
   await p.getByText('Half a worksheet').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Delete' }).waitFor();
   assert.equal(await p.getByRole('menuitem', { name: /Share|Download/ }).count(), 0, 'it can’t be sent from My Files'); await p.keyboard.press('Escape');
   await p.goto(`${base}/doc/${id}`);
-  await p.getByRole('alert').getByText('The upload of this PDF didn’t finish').waitFor({ timeout: 60000 });
+  await p.getByRole('alert').getByText('The upload didn’t finish, so this PDF has no pages yet').waitFor({ timeout: 60000 });
   assert.equal(await p.locator('.dp-share').isDisabled(), true); assert.equal(await p.locator('.pds-tools button').count(), 0, 'no tools for pages that aren’t there');
   await shot(p, 'pdf-half-upload');
   await p.getByLabel('Choose the PDF').setInputFiles({ name: 'w.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pagesPdf(2)) });

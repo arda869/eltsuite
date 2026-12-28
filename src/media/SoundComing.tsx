@@ -12,7 +12,7 @@ export function SoundComing({ classId, mediaId, m, teacher, inline }: { classId:
   return <Tag className="mp mp-missing" role="status">{
     !teacher ? (late ? 'This sound isn’t ready yet. Ask your teacher.' : 'The sound is coming…')
       : !failed ? 'This sound is on its way…'
-        : none ? `${name} didn’t arrive. Open ELT Suite in the browser you made it in, and it goes up from there. Or make it again.`
+        : none ? `${name} didn’t arrive. To upload the sound, open ELT Suite in the browser where you made it. Or make the sound again.`
           : <>{name} didn’t arrive. Check your connection and try again. <Again on={() => (mine ? mine.again() : void lookAgain(key).then((ok) => setNone(!ok), () => setNone(true)))} /></>
   }</Tag>;
 }

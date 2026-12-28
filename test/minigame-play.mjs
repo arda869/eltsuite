@@ -199,7 +199,7 @@ export async function oneGame({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   });
   for (const p of [M, L, T]) await until(p, 'one right answer does not count for everyone', async () => (await p.locator('.mini-facts').innerText()).includes('2 / 4'));
   // Each screen counts it up when its own stars have come: then all of them say the same.
-  let scores; await until(M, 'the score does not go up on every screen', async () => { scores = await Promise.all([M, L, T].map((p) => p.locator('.mini-facts .mini-pill').nth(1).innerText())); return scores.every((x) => Number(/\d+/.exec(x)?.[0]) >= 10 && x === scores[0]); });
+  let scores; await until(M, 'the score does not go up on every screen', async () => { scores = await Promise.all([M, L, T].map((p) => p.locator('.mini-facts .mini-score').innerText())); return scores.every((x) => Number(/\d+/.exec(x)?.[0]) >= 10 && x === scores[0]); });
   assert.ok(scores.every((x) => x === scores[0]), 'the screens show different scores: ' + scores.map((x) => x.trim()).join(', '));
   // Who gave each answer is in the teacher's pane.
   await T.locator('button.lg-cell.is-mini').first().click();
@@ -260,7 +260,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Editing/ }).click();
   await editTask(T);
   await T.locator('.task-editor .ProseMirror').first().evaluate((el) => { el.editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Words for a journey.' }] }, { type: 'paragraph' }] }, true); el.editor.commands.focus('end'); });
-  const trigger = T.locator('.lesson-tools-row .tb-add').first(), add = T.getByRole('dialog', { name: 'Add to task' }), find = add.getByRole('searchbox', { name: 'Search what you can add' });
+  const trigger = T.locator('.lesson-tools-row .tb-add').first(), add = T.getByRole('dialog', { name: 'Add to task' }), find = add.getByRole('searchbox', { name: 'Search items to add' });
   await trigger.click();
   // The window is fetched the first time: a second press only if none came, as the first press would be under the window.
   await add.waitFor({ timeout: 10000 }).catch(() => trigger.click());
@@ -294,7 +294,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   const two = await minis(T); assert.equal(two.length, 2); assert.notEqual(two[0].id, two[1].id, 'a copy shares its answers with the first one');
   // As still pictures (a slide): one line, and nothing to answer.
   const paper = await T.evaluate(async (mini) => { const { minigameOnPaper } = await import('/src/minigames/paper.ts'); const m = minigameOnPaper({ mini }); if (m.count || m.answers.length) throw Error('There is nothing to answer on paper.'); return m.blocks.flatMap((b) => b.runs ?? []).map((r) => r.t).join(''); }, two[0].mini);
-  assert.equal(paper, 'Word bridge is played on screen.');
+  assert.equal(paper, 'You can only play Word bridge on screen.');
   // As a learner it is there to play.
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /As a learner/ }).first().click();
   await T.locator('.mini-go').first().waitFor(); await fits(T, 'as a learner, under a line of text');
@@ -350,7 +350,10 @@ export async function onPhones({ ctx }, BASE, { shots } = {}) {
     for (const [width, height] of [[390, 844], [844, 390]]) {
       if (width > 400) { await p.setViewportSize({ width, height }); await p.locator('.mini.is-tall').waitFor({ state: 'detached' }); await p.waitForTimeout(400); }
       const f = await p.locator('.mini-frame').first().boundingBox(), where = `${look} ${k} at ${width} by ${height}`;
-      if (f.x < -1 || f.y < -1 || f.x + f.width > width + 1 || f.y + f.height > height + 1) wrong.push(`${where}: the frame is ${Object.values(f).map(Math.round)}`);
+      // In the games drawn over the whole screen the scenery passes the edges; what is read and pressed never does.
+      const whole = await p.locator('.mini.is-planned, .mini:has(.mini-quiz)').count();
+      if (whole) { const cut = await p.locator('.mini-plate, .mini-tools button, .mini-facts .mini-pill, .mini-quiz-answers button, .mini-quiz-ask > div').evaluateAll((all) => all.map((e) => [e.getAttribute('aria-label') || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)).map(([n]) => n)); if (cut.length) wrong.push(`${where}: off the screen: ${cut.join(', ')}`); }
+      else if (f.x < -1 || f.y < -1 || f.x + f.width > width + 1 || f.y + f.height > height + 1) wrong.push(`${where}: the frame is ${Object.values(f).map(Math.round)}`);
       const out = await p.locator('.mini-hit').evaluateAll((all) => all.map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect()]).filter(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([n]) => n));
       if (out.length) wrong.push(`${where}: off the screen: ${out.join(', ')}`);
       if (shots) await p.screenshot({ path: `${shots}/phone-${k}${look}-${width}.png` });

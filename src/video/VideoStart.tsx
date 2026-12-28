@@ -13,7 +13,7 @@ export function VideoStart({ busy, error, onUpload, onFiles, onVoice }: { busy: 
         <strong>{busy || "Upload a video or a picture"}</strong>
         {error ? <span className="rs-err" role="alert">{error}</span> : <span className="rs-note">{busy ? "" : "Or drop it anywhere here."}</span>}
       </div>
-      <ul className="rs-ways" aria-label="Other ways to start">
+      <ul className="rs-ways" aria-label="More options">
         <li><button type="button" onClick={onFiles} disabled={!!busy}><span className="rs-art"><FilesArt /></span>Choose from My Files</button></li>
         <li><button type="button" onClick={onVoice} disabled={!!busy}><span className="rs-art"><VoiceArt /></span>Record your voice</button></li>
       </ul>

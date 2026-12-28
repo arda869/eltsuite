@@ -74,7 +74,7 @@ const LAYOUT_FACE: Record<PictureLayout, JSX.Element> = {
 
 /** Where the picture goes, in the picture window and in the picture's own small bar. */
 function LayoutChoice({ value, onChange }: { value: PictureLayout; onChange: (v: PictureLayout) => void }) {
-  return <div className="field cf-where"><span>Where it goes</span><span className="seg small-seg cf-where-seg" role="radiogroup" aria-label="Where the picture goes">{PICTURE_LAYOUTS.map(o => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} onClick={() => onChange(o.k)}>{LAYOUT_FACE[o.k]}{o.label}</button>)}</span></div>;
+  return <div className="field cf-where"><span>Position</span><span className="seg small-seg cf-where-seg" role="radiogroup" aria-label="Position of the picture">{PICTURE_LAYOUTS.map(o => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} onClick={() => onChange(o.k)}>{LAYOUT_FACE[o.k]}{o.label}</button>)}</span></div>;
 }
 
 export function CardField({ tools, doc, text, onChange, label, placeholder, name, picture, onPicture, compact = false, fieldAttrs, onKey, onFocus, className = '', lazy = false, ownUndo }: CardFieldProps) {

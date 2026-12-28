@@ -27,31 +27,31 @@ export function GuideWindow({ kind, guide, org, admin, onSaved, onDeleted, onClo
       const made = cleanGuide({ id: guide?.id ?? '', kind, name, scale, criteria: named.map((r) => ({ ...r, marks: guide?.criteria.find((c) => c.name === r.name.trim())?.marks ?? [] })) });
       const id = await saveGuide({ ...made, id: guide?.id, owner: school ? null : user!.uid, org: school ? org : null });
       onSaved({ ...made, id });
-    } catch (e) { console.error(e); setError('We couldn’t save the guide just now. Check your connection and try again. Your words are still here.'); setBusy(false); }
+    } catch (e) { console.error(e); setError('We couldn’t save the guide. Check your connection and try again. Your words are still here.'); setBusy(false); }
   };
   const remove = async () => {
-    if (!guide || !(await ask(`Delete “${guide.name}”? ${guide.org ? 'Teachers in your school' : 'You'} can’t choose it any more. Work already marked with it keeps its marks. You can’t undo this.`, { ok: 'Delete the guide', danger: true }))) return;
+    if (!guide || !(await ask(`Delete “${guide.name}”? ${guide.org ? 'Teachers in your school' : 'You'} won’t be able to use it. Work you’ve already marked keeps its marks. You can’t undo this.`, { ok: 'Delete the guide', danger: true }))) return;
     setBusy(true);
-    try { await deleteGuide(guide.id); onDeleted(guide.id); } catch { setError('We couldn’t delete the guide just now. Check your connection and try again.'); setBusy(false); }
+    try { await deleteGuide(guide.id); onDeleted(guide.id); } catch { setError('We couldn’t delete the guide. Check your connection and try again.'); setBusy(false); }
   };
   return (
     <Window title={guide ? 'Change this guide' : 'Your own guide'} size="md" steady outsideCloses={false} onClose={onClose} closeDisabled={busy} bodyClassName="gdw"
       note={error ? <span className="gdw-err" role="alert">{error}</span> : undefined}
       actions={<>{guide && <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>Delete the guide</button>}<button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></>}>
       <label className="field"><span>Name</span><input value={name} maxLength={80} placeholder={kind === 'write' ? 'Our B2 essay' : 'Our B2 speaking'} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field"><span>The mark is</span><NSelect value={scale} aria-label="The mark is" onChange={(e) => setScale(e.target.value as Guide['scale'])}><option value="points">All the marks added up</option><option value="bands">A band: the average of the marks</option></NSelect></label>
+      <label className="field"><span>The mark is</span><NSelect value={scale} aria-label="The mark is" onChange={(e) => setScale(e.target.value as Guide['scale'])}><option value="points">The total of all the marks</option><option value="bands">A band: the average of the marks</option></NSelect></label>
       <div className="field"><span>Criteria</span>
         <ul className="gdw-rows">{rows.map((r, i) => <li key={i}>
           <label className="field"><span>Criterion {i + 1}</span><input value={r.name} maxLength={60} placeholder={['Ideas', 'Organisation', 'Language'][i] ?? ''} onChange={(e) => set(i, { name: e.target.value })} /></label>
-          <label className="field"><span>Out of</span><input type="number" min={1} max={20} value={r.max || ''} aria-label={`Criterion ${i + 1} is out of`} onChange={(e) => set(i, { max: Math.min(20, Math.max(0, Math.round(Number(e.target.value)))) })} onBlur={() => !r.max && set(i, { max: 5 })} /></label>
-          <button type="button" className="icon-btn" aria-label={`Take out criterion ${i + 1}`} disabled={rows.length < 2} onClick={() => setRows((l) => l.filter((_, j) => j !== i))}><UiIcon name="x" size={16} /></button>
-          <label className="field gdw-looks"><span>What you look for</span><textarea rows={2} value={r.looks} maxLength={300} onChange={(e) => set(i, { looks: e.target.value })} /></label>
-          {kind !== 'write' && isHeard(r.name) && <p className="hint gdw-looks">You mark this one: it has to be heard.</p>}
+          <label className="field"><span>Maximum mark</span><input type="number" min={1} max={20} value={r.max || ''} aria-label={`Maximum mark for criterion ${i + 1}`} onChange={(e) => set(i, { max: Math.min(20, Math.max(0, Math.round(Number(e.target.value)))) })} onBlur={() => !r.max && set(i, { max: 5 })} /></label>
+          <button type="button" className="icon-btn" aria-label={`Remove criterion ${i + 1}`} disabled={rows.length < 2} onClick={() => setRows((l) => l.filter((_, j) => j !== i))}><UiIcon name="x" size={16} /></button>
+          <label className="field gdw-looks"><span>Notes for marking</span><textarea rows={2} value={r.looks} maxLength={300} onChange={(e) => set(i, { looks: e.target.value })} /></label>
+          {kind !== 'write' && isHeard(r.name) && <p className="hint gdw-looks">You mark this part yourself, because you need to hear the learner.</p>}
         </li>)}</ul>
         {rows.length < 8 && <button type="button" className="btn small-btn" onClick={() => setRows((l) => [...l, blank()])}><UiIcon name="plus" size={16} /> Add a criterion</button>}
       </div>
       {admin && org && !guide && <label className="check"><input type="checkbox" checked={school} onChange={(e) => setSchool(e.target.checked)} /> <span>For every teacher in your school</span></label>}
-      <p className="hint">Learners see the criteria and their marks, never what you look for.</p>
+      <p className="hint">Learners see the criteria and their marks, but never your notes.</p>
     </Window>
   );
 }

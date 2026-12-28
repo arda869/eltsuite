@@ -53,9 +53,11 @@ async function main() {
   const { page, close } = await openPrintPage();
   try {
     const ask = name => (edition, collections) => page.evaluate(([call, one, list]) => window.hubPictures[call](one, list ?? []), [name, edition, collections]);
-    const done = await refreshPictures({ database, draw: { known: ask('known'), now: ask('now'), make: ask('make') }, saving, say, time: 200_000 });
+    const done = await refreshPictures({ database, draw: { known: ask('known'), now: ask('now'), make: ask('make') }, saving, say, time: 420_000 });
     await say(`Pictures: ${done.right} already right, ${done.made} ${saving ? 'made' : 'to make'}${done.left ? `, ${done.left} left for the next release` : ''}${done.failed ? `, ${done.failed} we couldn’t make` : ''}.`);
   } finally { await close(); }
 }
 
 await main().catch(async error => { await say(`No pictures were made. ${error?.message ?? error} The site’s release is not affected.`, 'error'); process.exitCode = 1; });
+// The database keeps its connection open, which would hold the release until the step ran out of time.
+process.exit(process.exitCode ?? 0);

@@ -53,7 +53,7 @@ async function minigame({ mini, title, space, usual }: GameSource, { embed }: Ho
   const pictures = async (list?: string[]) => list && Promise.all(list.map(async (src) => { const at = src && (await put(src, 'one or more pictures')); return at && 'media:' + at; }));
   const items = await Promise.all(game.items.map(async (i) => ({ ...i, ...(i.p ? { p: await pictures(i.p) } : {}), ...(i.cp ? { cp: await pictures(i.cp) } : {}) })));
   const out = forGuest({ ...game, items } as MiniGame, title), look = lookOf(game, usual);
-  if (miniNeeds(out)) throw new CantDownload('We couldn’t get this game’s pictures just now. Check your connection and try again. Your game is still here.');
+  if (miniNeeds(out)) throw new CantDownload('We couldn’t get this game’s pictures. Check your connection and try again. Your game is still here.');
   const own = new Map<string, string>();
   if (out.sounds) out.sounds = (await Promise.all(out.sounds.map(async (s) => ({ ...s, audioId: await put('media:' + s.audioId, 'one or more recordings') })))).filter((s) => s.audioId);
   await Promise.all(game.items.flatMap((i, n) => (['p', 'cp'] as const).flatMap((k) => (i[k] ?? []).map(async (src, m) => { const at = items[n][k]?.[m]; if (at) own.set(at, src.startsWith('media:') ? await audioUrl(space, src.slice(6)).catch(() => '') : src); }))));
@@ -69,7 +69,7 @@ async function minigame({ mini, title, space, usual }: GameSource, { embed }: Ho
 const CARD = ['activityItemId', 'title', 'match', 'picture', 'howMany', 'accepted'];
 async function table({ table: node, space, usual }: GameSource, { embed }: Holder, lost: Lost): Promise<Made> {
   const c = configFromNode(node!, 'own'), kind = c.kind, problem = validateActivity(c)[0]?.message;
-  if (!TABLE_GAMES[kind]) throw new CantDownload('This activity needs more than one person, so it can’t be downloaded as a game.');
+  if (!TABLE_GAMES[kind]) throw new CantDownload('This activity needs more than one person, so you can’t download it as a game.');
   if (problem) throw new CantDownload(`This game isn’t ready to download yet. ${problem}`);
   const look = c.settings.look ?? usual ?? 'adult';
   const cards = await Promise.all((node!.content ?? []).map(async (card) => {

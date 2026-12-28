@@ -27,7 +27,7 @@ async function reserve(uid, kind, jobId, brief, auth) {
     // its writes. Concurrent reads can invalidate a contended reservation in
     // the emulator, especially when two requests reuse the same job ID.
     const a=await tx.get(own),b=await tx.get(all),c=await tx.get(lock);
-    if(c.get('busyUntil')>Date.now())throw new HttpsError('resource-exhausted','A song or lyric draft is already being created. Recover it before starting another.');
+    if(c.get('busyUntil')>Date.now())throw new HttpsError('resource-exhausted','We’re already making a song or lyrics for you. Open your last request before you start another.');
     await chargeFeature(tx,db,context,kind);
     tx.set(own,{[kind]:(a.get(kind)??0)+1},{merge:true});tx.set(all,{[kind]:(b.get(kind)??0)+1},{merge:true});
     tx.set(lock,{jobId,busyUntil:Date.now()+540000});
@@ -78,7 +78,7 @@ export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},asy
     await Promise.all(Array.from({length:parts},(_,i)=>job.ref.collection('parts').doc(String(i)).set({bytes:result.bytes.subarray(i*partSize,(i+1)*partSize)})));
     await finish(uid,job.ref,{status:'complete',parts,mime:result.mime,providerLyrics:result.providerLyrics});
     return {id,status:'complete'};
-  }catch(e){const error=e instanceof SongCreationError?e.message:['TimeoutError','AbortError'].includes(e.name)?'The music service took too long. Your lyrics are kept.':'The song could not be completed. Your lyrics are kept.';await finish(uid,job.ref,{status:'failed',error});throw new HttpsError('unavailable',error,{charged:true});}
+  }catch(e){const error=e instanceof SongCreationError?e.message:['TimeoutError','AbortError'].includes(e.name)?'The music service took too long. Your lyrics are still here.':'The song could not be completed. Your lyrics are kept.';await finish(uid,job.ref,{status:'failed',error});throw new HttpsError('unavailable',error,{charged:true});}
 });
 // Poll/recover separately: reading a result never starts another paid generation.
 export const recordingSongResult=onCall({...options,timeoutSeconds:60},async req=>{
@@ -86,15 +86,15 @@ export const recordingSongResult=onCall({...options,timeoutSeconds:60},async req
   if(typeof id!=='string'||!/^(song|lyrics)-[\w-]{8,100}$/.test(id))throw new HttpsError('invalid-argument','Choose a song or lyric draft.');
   const ref=getFirestore().doc(`songPrivate/${uid}/jobs/${id}`),s=await ref.get(),d=s.data();
   if(!d || d.expiresAt<Date.now())throw new HttpsError('not-found','This temporary result has expired. Saved recordings are unaffected.');
-  if(d.status==='working'&&Date.now()-d.createdAt>540000)return {status:'failed',error:'This attempt did not finish. Your words are kept; you can start a new attempt.',charged:true};
+  if(d.status==='working'&&Date.now()-d.createdAt>540000)return {status:'failed',error:'We couldn’t finish your request. Start again when you’re ready. Your words are still here.',charged:true};
   if(d.status!=='complete')return {status:d.status,error:d.error??'',...(d.status==='failed'?{charged:true}:{})};
   if(d.kind==='lyrics')return {status:'complete',lyrics:d.lyrics,title:d.title??''};
-  const stems=d.stems?.status==='working'&&d.stems.busyUntil<Date.now()?{status:'failed',error:'Track preparation took too long. Your original song is kept; retry preparing tracks.'}:d.stems;
+  const stems=d.stems?.status==='working'&&d.stems.busyUntil<Date.now()?{status:'failed',error:'The tracks took too long to prepare. Your original song is still here. Try again.'}:d.stems;
   const metadata=stems?{status:stems.status,progress:stems.progress??0,error:stems.error??''}:null;
   if(req.data?.metaOnly===true)return {status:'complete',stems:metadata};
   const stem=req.data?.stem;
   if(stem!==undefined&&!['vocals','instrumental'].includes(stem))throw new HttpsError('invalid-argument','Choose vocals or instrumental.');
-  if(stem&&stems?.status!=='complete')throw new HttpsError('failed-precondition','The sing-along tracks are still being prepared.');
+  if(stem&&stems?.status!=='complete')throw new HttpsError('failed-precondition','The sing-along tracks aren’t ready yet.');
   const bytes=await readSongParts(ref.collection(stem||'parts'),stem?stems.parts?.[stem]:d.parts);
   return {status:'complete',audio:bytes.toString('base64'),mime:stem?stems.mime:d.mime,providerLyrics:d.providerLyrics,stems:metadata};
 });

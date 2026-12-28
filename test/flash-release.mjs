@@ -202,7 +202,7 @@ const cases = {
     // The teacher's report counts the two cards, and says why the others are left out.
     await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
     await s.p.locator('.deck-table').waitFor();
-    await s.p.getByText('2 cards are left out because one side has nothing to show. The set is large, so its pictures and recordings weren’t copied. Open the set to check, then copy it again.').waitFor();
+    await s.p.getByText('2 cards are left out because one side is empty. The set is large, so its pictures and recordings weren’t copied. Open the set to check, then copy it again.').waitFor();
     assert.match((await s.p.locator('.deck-table tbody tr', { hasText: 'Mia' }).innerText()).replace(/\s+/g, ' '), /of 2\b/);
   },
 

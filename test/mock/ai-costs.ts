@@ -5,7 +5,7 @@ import {PRICING_VERSION,SOURCES,RATE_CARD} from '../../functions/costs/pricing.j
 export async function aiCosts(d:any){
  const settings=JSON.parse(localStorage.getItem('mockCostSettings')||'{"proposed":{},"version":0,"dailyGlobalMicroUsd":1000000000,"dailyTeacherMicroUsd":250000000,"paused":false}');
  if(d.action==='save'){if(d.version!==settings.version)throw Error('Another admin changed settings. Reload.');const next={...d,version:d.version+1};localStorage.setItem('mockCostSettings',JSON.stringify(next));return {data:{settings:next}};}
- if(localStorage.getItem('mockCostFailure'))throw Error('Could not load costs. Please try again.');
+ if(localStorage.getItem('mockCostFailure'))throw Error('We couldn’t load the costs. Try again.');
  const rich=localStorage.getItem('mockCostRich')&&d.action==='report'?richCosts():null;
  if(rich)return {data:{...costReport(rich.generations as any,rich.attempts as any,settings.proposed),settings,pricingVersion:PRICING_VERSION,sources:SOURCES,records:rich.attempts.slice(0,100)}};
  const empty=localStorage.getItem('mockCostEmpty'),generations=empty?[]:[{id:'song-1',feature:'song',status:'success'}];

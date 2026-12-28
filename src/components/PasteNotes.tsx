@@ -9,7 +9,7 @@ let push: ((s: Shown | null) => void) | null = null;
 let next = 1;
 export function showPasteNotes(notes: Note[], find?: Shown['find'], title?: string) {
   const left = notes.filter((n) => n.typed).length;
-  push?.(notes.length ? { id: next++, notes, find, title: title ?? (left ? `Pasted. ${left === 1 ? 'One thing' : `${left} things`} stayed as you typed ${left === 1 ? 'it' : 'them'}.` : 'Pasted. A note for you:') } : null);
+  push?.(notes.length ? { id: next++, notes, find, title: title ?? (left ? `Pasted. We couldn’t convert ${left === 1 ? 'one part, so you’ll see your own text there' : `${left} parts, so you’ll see your own text in those places`}.` : 'Pasted. Please check:') } : null);
 }
 
 export function PasteNotesHost() {

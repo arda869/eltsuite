@@ -100,7 +100,7 @@ export async function pictureAndCode(s, base, axe, found) {
   // The code: from My Files, kept with a class.
   await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Sound or video as a QR code' }).click();
   await p.getByRole('dialog').getByText('At the station').first().click();
-  const cls = p.getByRole('button', { name: 'Keep the sound or video with' }); await cls.waitFor();
+  const cls = p.getByRole('button', { name: 'Class for this code' }); await cls.waitFor();
   if ((await cls.innerText()).trim() === 'Choose a class') { await cls.click(); await p.getByRole('option').first().click(); }
   if (axe) await axe(p, 'PDF: a sound as a QR code', found);
   await shot(p, 'qr-window');
@@ -206,7 +206,7 @@ export async function smallerFile(s, base, axe, found) {
   await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await until(before.length);
   await p.getByRole('button', { name: /^Redo/ }).first().click(); await until(less);
   await tool(p, 'Smaller file').click(); // the downloads took the pane's place
-  await p.getByRole('button', { name: 'Bring the original back' }).click(); await until(before.length);
+  await p.getByRole('button', { name: 'Restore the original' }).click(); await until(before.length);
   await p.locator('.sf-to').waitFor({ timeout: 60000 });
   assert.equal(await p.getByText('The original is kept with your PDF.').count(), 0);
   assert.equal(await textOf(await grab(p)), words);
@@ -222,7 +222,7 @@ export async function explainWords(s, base, axe, found) {
   await word('station').click({ timeout: 60000 }); await p.getByLabel('Meaning of station').fill('the place where trains stop');
   await word('expensive').click(); await p.getByLabel('Meaning of expensive').fill('it costs a lot of money');
   await word('breakfast').click(); // no meaning yet, so not on the page
-  await p.getByText('One word has no meaning yet, so the word stays off the page.').waitFor();
+  await p.getByText('One word has no meaning yet, so the word is left off the page.').waitFor();
   if (axe) await axe(p, 'PDF: Explain words', found);
   assert.equal(await p.locator('[data-words]').count(), 0, 'nothing goes on the page by itself');
   await put.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 });
@@ -249,7 +249,7 @@ export async function explainWords(s, base, axe, found) {
   // Too much for the foot: we say so and offer a page.
   await tool(p, 'Explain words').click(); await p.getByLabel('Meaning of breakfast').fill('x'); for (let i = 0; i < 40; i++) { await p.getByRole('button', { name: 'Add a word' }).click(); const li = p.locator('.wds-list li').last(); await li.getByLabel('Word', { exact: true }).fill(`extra ${i}`); await li.locator('input').nth(1).fill('a meaning that takes up a little room of its own'); }
   await p.getByRole('radio', { name: 'Foot of the page' }).click(); await put.click();
-  await p.getByText('There’s no room for the words at the foot of page 1.').waitFor({ timeout: 60000 }); await p.getByRole('button', { name: 'Cancel' }).click();
+  await p.getByText('These words don’t fit at the foot of page 1.').waitFor({ timeout: 60000 }); await p.getByRole('button', { name: 'Cancel' }).click();
   assert.equal(await p.locator('.wds-list li').count(), 43, 'the list is still here');
   return known(s);
 }

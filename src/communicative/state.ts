@@ -82,7 +82,7 @@ export type ActivityAction =
   | { type: 'moveTile'; tileId: string; to: number }
   | { type: 'turnTile'; tileId: string }
   | { type: 'snapTurn' }
-  | { type: 'snap'; at: number }
+  | { type: 'snap'; at: number; /** The teacher calls for a team. */ who?: string }
   | { type: 'counterPropose'; counter: string; to: string }
   | { type: 'counterVote'; moveId: number; accept: boolean }
   | { type: 'counterCancel' | 'counterPass' }
@@ -198,7 +198,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'end': teacherOnly(); s.phase = 'ended'; s.endsAt = null; break;
     case 'assign': {
       teacherOnly();
-      if (c.kind !== 'cue') throw new Error('This activity does not use cue-card assignments.');
+      if (c.kind !== 'cue') throw new Error('This activity doesn’t use cue cards.');
       for (const [id, cards] of Object.entries(a.assignments)) {
         if (!s.people.some(p => p.id === id) || !cards.every(itemExists)) throw new Error('Choose a learner and an available card.');
       }
@@ -278,10 +278,10 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running();
       const play = c.settings.dominoPlay;
       if (play !== 'team' && play !== 'solo') ownTurn(); // As a team or on your own, there are no turns.
-      if (c.kind !== 'dominoes' || !s.hands || !s.line) throw new Error('This activity has no tiles to place.');
+      if (c.kind !== 'dominoes' || !s.hands || !s.line) throw new Error('There are no tiles in this activity.');
       const who = actor.teacher && play !== 'solo' && play !== 'team' ? currentPerson(s)?.id ?? '' : actor.teacher ? (a.who ?? '') : actor.id;
       const hand = s.hands[who] ?? [];
-      if (!hand.includes(a.tileId)) throw new Error('That tile is not in your hand.');
+      if (!hand.includes(a.tileId)) throw new Error('You don’t have that tile.');
       const line = play === 'solo' ? s.lines?.[who] ?? [] : s.line;
       // It fits when the halves that touch are a pair, whichever tile with those words it is.
       const fits = !line.length || (a.end === 'end' ? tilesJoin(c.items, line[line.length - 1], a.tileId) : tilesJoin(c.items, a.tileId, line[0]));
@@ -298,7 +298,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     }
     case 'pass':
       running(); ownTurn();
-      if (c.kind !== 'dominoes' || !s.hands) throw new Error('There is nothing to pass.');
+      if (c.kind !== 'dominoes' || !s.hands) throw new Error('There’s nothing to pass.');
       s.turn = (s.turn + 1) % Math.max(1, s.people.length);
       break;
     case 'order':
@@ -307,13 +307,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       s.order = [...a.ids]; s.agreed = []; s.submitted = false; s.checked = false; s.correct = null; break;
     case 'agree':
       running();
-      if (!['ranking', 'strips'].includes(c.kind) || !member) throw new Error('Only this group can agree its ranking.');
+      if (!['ranking', 'strips'].includes(c.kind) || !member) throw new Error('Only this group can agree on the order.');
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every(p => s.agreed.includes(p.id)); break;
     case 'check':
       running();
       if (c.kind === 'tiles') { checkTiles(c, s); break; }
-      if (!['strips', 'dominoes'].includes(c.kind)) throw new Error('This activity has no order to check.');
+      if (!['strips', 'dominoes'].includes(c.kind)) throw new Error('There’s no order to check in this activity.');
       s.checked = true; s.correct = c.kind === 'dominoes' ? checkDominoes(c.items, s.order) : sameOrder(c.items, s.order); break;
     case 'answer': {
       running();
@@ -417,13 +417,13 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false && c.kind === 'logicGrid' && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? 'Right so far. Mark a yes in every row.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All the answers we can check are correct.' : correct === false && c.kind === 'logicGrid' && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? 'Right so far. Mark a yes in every row.' : correct === false ? 'Check the marked answers and try again.' : 'Your answers are saved for your teacher.' } };
       if (correct !== false) s.completed = [...new Set([...(s.completed ?? []), actor.id])]; break;
     }
     case 'turnOrder': {
       // The teacher changes who plays after whom while the game runs. The learner whose turn it is keeps it.
       teacherOnly();
-      if (!['board', 'memory', 'taboo'].includes(c.kind)) throw new Error('This activity has no turn order.');
+      if (!['board', 'memory', 'taboo'].includes(c.kind) && !c.settings.playTeams) throw new Error('Nobody takes turns in this activity.');
       if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map(p => p.id))) throw new Error('The learners in this game have changed. Try again.');
       const now_ = currentPerson(s)?.id;
       s.people = a.ids.map(id => s.people.find(p => p.id === id)!);
@@ -469,9 +469,9 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); if (c.kind !== 'snap') throw new Error('Use the controls for this activity.');
       ownTurn(); turnSnapCard(s); advance(); break;
     case 'snap': {
-      running(); if (c.kind !== 'snap' || actor.teacher || !member) throw new Error('Only players can call Snap.');
-      const who = state.people.find(p => p.id === actor.id)!;
-      callSnap(c, s, actor.id, who.teamId ?? actor.id, a.at, id => s.people.find(p => p.id === id)?.name ?? 'Someone');
+      running(); const who = actor.teacher ? state.people.find(p => p.letter && p.id === a.who) : state.people.find(p => p.id === actor.id);
+      if (c.kind !== 'snap' || !who) throw new Error('Only players can call Snap.');
+      callSnap(c, s, who.id, who.teamId ?? who.id, a.at, id => s.people.find(p => p.id === id)?.name ?? 'Someone');
       break;
     }
     case 'counterPropose': {

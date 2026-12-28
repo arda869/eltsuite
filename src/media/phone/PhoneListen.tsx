@@ -36,7 +36,7 @@ export function PhoneListen({ uid }: { uid: string }) {
   }, [classId, mediaId, go]);
   const extra = useRecordingMenu(uid, item, () => navigate(back.to, { state: back.state }));
   if (bad === 'gone' || (items && !item && !mediaId)) return (
-    <div className="pm"><PhoneMediaBar title="Recording" {...back} /><main className="pm-ready"><h2>This recording isn’t here any more</h2><p>The recording may have been deleted, or may not be shared with you.</p><Link className="btn primary" to="/media">Open Media Editor</Link></main></div>
+    <div className="pm"><PhoneMediaBar title="Recording" {...back} /><main className="pm-ready"><h2>We couldn’t find this recording</h2><p>The recording may have been deleted, or may not be shared with you.</p><Link className="btn primary" to="/media">Open Media Editor</Link></main></div>
   );
   if (!items || (!m && !bad)) return <div className="pm"><PhoneMediaBar title="Recording" {...back} /><Loader label="Opening the recording" /></div>;
   // A link or a film kept as a recording has only its script to work on, as before.

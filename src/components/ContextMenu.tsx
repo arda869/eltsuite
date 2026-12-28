@@ -9,6 +9,7 @@ import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useLongPress } from './longPress';
+import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
@@ -78,6 +79,7 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
   e.preventDefault();
   e.stopPropagation();
   pointed = null;
+  if (e.type === 'contextmenu') buzz('tick'); // held with a finger: a computer has nothing that vibrates
   setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet() });
 }
 
@@ -128,7 +130,7 @@ export function MenuHost() {
         items.push(
           { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
           { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} instead.`))) },
           'sep',
           { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
@@ -145,6 +147,7 @@ export function MenuHost() {
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
       e.preventDefault();
+      buzz('tick');
       setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet() });
     };
     document.addEventListener('contextmenu', fallback);

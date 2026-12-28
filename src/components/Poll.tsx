@@ -29,7 +29,7 @@ export function PollPane({ classId, poll, here }: { classId: string; poll?: Live
   return (
     <form className="poll-pane" aria-label="Poll" onSubmit={(e) => { e.preventDefault(); void start(); }}>
       <label className="field"><span>Question</span><textarea rows={2} value={q.prompt} placeholder="Ask the class something" onChange={(e) => setQ({ ...q, prompt: e.target.value })} /></label>
-      <label className="field"><span>Learners answer with</span><Select label="Learners answer with" search={false} value={kind} onChange={pick} options={KINDS.map((k) => ({ v: k.id, label: k.label }))} /></label>
+      <label className="field"><span>How learners answer</span><Select label="How learners answer" search={false} value={kind} onChange={pick} options={KINDS.map((k) => ({ v: k.id, label: k.label }))} /></label>
       {listed(q) && <div className="pp-lines">
         {(q.options ?? []).map((o, k) => <input key={k} aria-label={`Answer ${k + 1}`} value={o} placeholder={`Answer ${k + 1}`} onChange={(e) => setQ({ ...q, options: (q.options ?? []).map((x, j) => (j === k ? e.target.value : x)) })} />)}
         <button type="button" className="btn link small" onClick={() => setQ({ ...q, options: [...(q.options ?? []), ''] })}>Add an answer</button>
@@ -38,7 +38,7 @@ export function PollPane({ classId, poll, here }: { classId: string; poll?: Live
         <input aria-label="What 1 means" value={q.low ?? ''} placeholder="1 means" onChange={(e) => setQ({ ...q, low: e.target.value })} />
         <input aria-label="What 5 means" value={q.high ?? ''} placeholder="5 means" onChange={(e) => setQ({ ...q, high: e.target.value })} />
       </div>}
-      <label className="switch-row"><span>Show me who said what</span><input type="checkbox" className="switch" checked={names} onChange={() => setNames((v) => !v)} /></label>
+      <label className="switch-row"><span>Show me each learner’s answer</span><input type="checkbox" className="switch" checked={names} onChange={() => setNames((v) => !v)} /></label>
       <button type="submit" className="btn primary" disabled={!q.prompt.trim() || (listed(q) && (q.options ?? []).filter((o) => o.trim()).length < 2)}>Start the poll</button>
     </form>
   );

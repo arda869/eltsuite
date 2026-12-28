@@ -59,7 +59,7 @@ function LinkSettings({ attrs, update }: { attrs: Record<string, unknown>; updat
   return (
     <section className="el-sec"><div className="el-sec-body">
       <PField label="Web address" value={url} set={(v) => update({ url: v })} placeholder="https://…" />
-      {url.trim() && !safeUrl(url) && <span className="error">Start it with https://</span>}
+      {url.trim() && !safeUrl(url) && <span className="error">Start the link with https://</span>}
       <PField label="Title" value={String(attrs.title ?? '')} set={(v) => update({ title: v })} placeholder={host(url) || 'The name of the page'} />
       <PRich label="A note for learners" field="note" attrs={attrs} update={update} placeholder="Watch from 1:20 to 2:40." />
     </div></section>

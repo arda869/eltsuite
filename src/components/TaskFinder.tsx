@@ -89,7 +89,7 @@ export function TaskFinder({ mode, classes: withClasses, here, picked, onPick }:
   useEffect(() => {
     if (!withClasses || !user) return;
     let live = true;
-    loadClasses(user.uid).then(list => { if (live) setClasses(list); }, () => { if (live) { setClasses([]); setError('We couldn’t open your classes just now. Check your connection and try again.'); } });
+    loadClasses(user.uid).then(list => { if (live) setClasses(list); }, () => { if (live) { setClasses([]); setError('We couldn’t open your classes. Check your connection and try again.'); } });
     return () => { live = false; };
   }, [withClasses, user]);
   const classRows = useMemo(() => (classes ?? []).flatMap(c => c.lessons.flatMap(l => l.tasks)), [classes]);
@@ -117,7 +117,7 @@ export function TaskFinder({ mode, classes: withClasses, here, picked, onPick }:
         <UiIcon name="search" size={16} />
         <input type="search" autoFocus value={q} onChange={e => { setQ(e.target.value); onPick(null); }} placeholder={withClasses ? 'Search your classes and the Resource Hub' : 'Search the Resource Hub'} aria-label={withClasses ? 'Search your classes and the Resource Hub' : 'Search the Resource Hub'} />
       </label>
-      {!words.length ? <p className="hint">{withClasses ? 'Type a few words from a task’s title, instruction or text. Every lesson in your classes and the Resource Hub are searched.' : 'Type a few words to find an activity.'}</p>
+      {!words.length ? <p className="hint">{withClasses ? 'Type a few words from a task’s title, instruction or text. We search the Resource Hub and every lesson in your classes.' : 'Type a few words to find an activity.'}</p>
         : loading && !foundClass.length && !foundHub.length ? <p className="hint">Searching…</p>
         : !foundClass.length && !foundHub.length ? <p className="hint">Nothing matches “{q.trim()}”. Try fewer or other words.</p>
         : <div className="tf-results">
@@ -135,7 +135,7 @@ export function TaskFinder({ mode, classes: withClasses, here, picked, onPick }:
         {l && <><span aria-hidden="true">›</span><span className="on">{l.title}</span></>}
       </nav>
       {classes === null ? <p className="hint">Opening your classes…</p>
-        : !c ? (classes.length ? <div className="tf-results">{classes.map(k => <button key={k.id} type="button" className="tf-row" style={{ ['--cc' as string]: k.accent }} onClick={() => setOpenClass(k.id)}><i className="tf-dot" /><span><strong>{k.name}</strong><small>{[k.level, `${k.lessons.length} ${k.lessons.length === 1 ? 'lesson' : 'lessons'}`].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No classes yet. Your classes’ lessons appear here once you make a class.</p>)
+        : !c ? (classes.length ? <div className="tf-results">{classes.map(k => <button key={k.id} type="button" className="tf-row" style={{ ['--cc' as string]: k.accent }} onClick={() => setOpenClass(k.id)}><i className="tf-dot" /><span><strong>{k.name}</strong><small>{[k.level, `${k.lessons.length} ${k.lessons.length === 1 ? 'lesson' : 'lessons'}`].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No classes yet. Make a class to find its lessons here.</p>)
         : !l ? (c.lessons.length ? <div className="tf-results">{c.lessons.map(x => <button key={x.id} type="button" className="tf-row" onClick={() => setOpenLesson(x.id)}><UiIcon name="task" size={18} /><span><strong>{x.title}{here && here.classId === c.id && here.itemId === x.id ? ' (this lesson)' : ''}</strong><small>{GROUP_ONE[groupOf(x.type)]} · {x.tasks.length} {x.tasks.length === 1 ? 'task' : 'tasks'}</small></span><span aria-hidden="true">›</span></button>)}</div> : <p className="hint">No lessons in this class yet.</p>)
         : (l.tasks.length ? <div className="tf-results">{l.tasks.map(r => row(r, false))}</div> : <p className="hint">This lesson has no tasks yet.</p>)}
     </>;
@@ -151,9 +151,9 @@ export function TaskFinder({ mode, classes: withClasses, here, picked, onPick }:
           {pickedRow.found.kind === 'hub' && pickedRow.preview && <span className="tf-preview__part">{pickedRow.preview}</span>}
           {pickedRow.instructions && <p className="tf-preview__instr">{pickedRow.instructions}</p>}
           <div className="tf-preview__body">
-            {pickedRow.content ? <LocalActivityMode.Provider value={true}><TaskRenderer content={pickedRow.content} responses={{}} disabled teacher classId={pickedRow.found.kind === 'class' ? pickedRow.found.classId : ''} /></LocalActivityMode.Provider> : <p className="hint">This task has no preview, but it copies in whole.</p>}
+            {pickedRow.content ? <LocalActivityMode.Provider value={true}><TaskRenderer content={pickedRow.content} responses={{}} disabled teacher classId={pickedRow.found.kind === 'class' ? pickedRow.found.classId : ''} /></LocalActivityMode.Provider> : <p className="hint">There’s no preview of this task, but you can still copy it.</p>}
           </div>
-        </> : <p className="hint tf-preview__empty">Choose a task to see it here before you add it.</p>}
+        </> : <p className="hint tf-preview__empty">Choose a task to see it before you add it.</p>}
       </aside>
     </div>
   );

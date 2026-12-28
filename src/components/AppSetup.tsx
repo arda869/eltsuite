@@ -30,7 +30,7 @@ export function usePush() {
     setErr('');
     try {
       const ok = await enablePush(user.uid, key, profile?.role ?? 'teacher', profile?.role === 'learner' ? profile.classId ?? '' : '');
-      if (!ok) setErr('Notifications aren’t allowed yet. You can allow them in the settings for this site or app.');
+      if (!ok) setErr('Notifications are off. You can allow them in the settings for this site or app.');
     } catch (e) {
       setErr(pushErrorText(e));
     } finally {
@@ -60,14 +60,14 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
   const installed = isStandalone();
   return (
     <Window title="ELT Suite on this device" size="sm" className="app-setup" onClose={onClose} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
-        <p className="ask-rest">Open it from your home screen like an app, and get a notification when a message or an announcement comes in.</p>
+        <p className="ask-rest">Open ELT Suite from your home screen like an app, and get notifications for messages and announcements.</p>
 
         <div className="as-step">
           <span className={'as-n' + (installed ? ' done' : '')}>{installed ? '✓' : '1'}</span>
           <div>
             <b>Add it to your home screen</b>
             {installed ? (
-              <span className="hint">Done: you opened ELT Suite from your home screen.</span>
+              <span className="hint">Done. You opened ELT Suite from your home screen.</span>
             ) : ios() ? (
               <span className="hint">
                 In Safari, tap <span className="as-key">Share</span>, then <span className="as-key">Add to Home Screen</span>. Then open ELT Suite from its new icon and come back here.
@@ -91,11 +91,11 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
             ) : st === 'install-first' ? (
               <span className="hint">On an iPhone or iPad, add ELT Suite to your home screen first, then open it from there.</span>
             ) : st === 'unsupported' ? (
-              <span className="hint">This browser can’t show notifications. On an iPhone or iPad, use iOS 16.4 or later and open the app from its home-screen icon.</span>
+              <span className="hint">This browser can’t show notifications. On an iPhone or iPad, use iOS 16.4 or later and open the app from your home screen.</span>
             ) : st === 'not-ready' ? (
               <span className="hint">Notifications are being set up and will be ready soon.</span>
             ) : st === 'denied' ? (
-              <span className="hint">Notifications are blocked for ELT Suite. Allow them in this device’s settings, then come back.</span>
+              <span className="hint">Notifications are blocked for ELT Suite. Allow them in this device’s settings, then come back here.</span>
             ) : st === 'on' ? (
               <span className="as-row">
                 <span className="hint">On for this device: messages and announcements.</span>
@@ -108,8 +108,8 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
                 {busy ? 'One moment…' : st === 'repair' || st === 'unavailable' ? 'Repair notifications' : 'Turn on notifications'}
               </button>
             )}
-            {st === 'repair' && <span className="hint">Permission is allowed, but this device’s registration needs to be repaired.</span>}
-            {st === 'unavailable' && <span className="hint">We couldn’t check this device’s registration. Check your connection, then try Repair notifications.</span>}
+            {st === 'repair' && <span className="hint">Notifications are allowed, but they aren’t working on this device.</span>}
+            {st === 'unavailable' && <span className="hint">We couldn’t check notifications on this device. Check your connection, then try Repair notifications.</span>}
             {(st === 'repair' || st === 'unavailable') && <button type="button" className="btn link small" disabled={busy} onClick={() => void turnOff()}>Turn off</button>}
             {err && <span className="error" role="alert">{err}</span>}
             {diagnostic && diagnostic.step !== 'saved' && <span className="hint">Setup code: {diagnostic.step} · {diagnostic.code || 'unknown'}</span>}

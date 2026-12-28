@@ -83,7 +83,7 @@ export function compileFind(query: string, o: FindOptions = {}): RegExp {
       if (u[j] === '!') { not = true; j++; }
       while (j < u.length && u[j] !== ']') {
         const a = u[j];
-        if (u[j + 1] === '-' && j + 2 < u.length && u[j + 2] !== ']') { if (a > u[j + 2]) throw new FindError('In [a-z], the first letter comes first.'); body += `${esc(a)}-${esc(u[j + 2])}`; j += 3; }
+        if (u[j + 1] === '-' && j + 2 < u.length && u[j + 2] !== ']') { if (a > u[j + 2]) throw new FindError('In [a-z], put the first letter of the alphabet first.'); body += `${esc(a)}-${esc(u[j + 2])}`; j += 3; }
         else { body += a === '-' ? '\\-' : esc(a); j++; }
       }
       if (j >= u.length || !body) throw new FindError('Close the square bracket, and put at least one character inside.');
@@ -104,7 +104,7 @@ export function compileFind(query: string, o: FindOptions = {}): RegExp {
   try {
     return new RegExp(src, o.matchCase ? 'gu' : 'giu');
   } catch {
-    throw new FindError('That pattern isn’t one we can search for. Check the brackets and braces.');
+    throw new FindError('We can’t search for that pattern. Check the brackets and braces.');
   }
 }
 

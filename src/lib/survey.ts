@@ -63,7 +63,7 @@ export const TEMPLATES: { key: string; label: string; title: string; questions: 
     title: 'About you and your English',
     questions: () => [
       { ...newQ('single', 'Why are you learning English?'), options: ['For work', 'For study', 'For travel', 'For an exam', 'For fun'] },
-      { ...newQ('multi', 'Which skills do you want to work on?'), options: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'Vocabulary', 'Pronunciation'] },
+      { ...newQ('multi', 'Which skills do you want to improve?'), options: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'Vocabulary', 'Pronunciation'] },
       { ...newQ('scale', 'How often do you use English outside class?'), low: 'Never', high: 'Every day' },
       { ...newQ('text', 'Is there anything else I should know?') },
     ],

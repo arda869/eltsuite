@@ -38,7 +38,7 @@ const call = liveCallable<Record<string, unknown>, { status: string; adaptation:
 /** Asks the server for a suggestion and checks it against the sections the teacher is looking at. */
 export async function requestEditionAdaptation(live: LiveAi, sections: HubAdaptSection[], request: { classId: string; lessonId?: string; resourceId: string; editionId?: string; nodeId?: string; quickChanges: string[]; instruction: string; requestId: string }): Promise<AdaptReviewValue> {
   const result = (await live.run(call, { action: 'resourceAdapt', ...request, lessonId: request.lessonId ?? '' })).data;
-  if (result.status !== 'completed' || result.adaptation?.kind !== 'edition') throw new Error('The adaptation is not ready. Try again shortly.');
+  if (result.status !== 'completed' || result.adaptation?.kind !== 'edition') throw new Error('The new version isn’t ready yet. Try again in a moment.');
   return checkHubAdaptation(sections, result.adaptation);
 }
 

@@ -5,9 +5,9 @@ import { authorizeTeacher } from '../speech/access.js';
 import { separateSong } from './separate.js';
 export const PART_SIZE=450*1024;
 export async function readSongParts(ref,count){
- if(!Number.isInteger(count)||count<1||count>27)throw new HttpsError('unavailable','The stored audio is incomplete. Your original song is kept.');
+ if(!Number.isInteger(count)||count<1||count>27)throw new HttpsError('unavailable','Part of the sound is missing. Your original song is still here.');
  const parts=await Promise.all(Array.from({length:count},(_,i)=>ref.doc(String(i)).get()));
- if(parts.some(p=>!p.exists||!Buffer.isBuffer(p.get('bytes'))))throw new HttpsError('unavailable','The stored audio is incomplete. Your original song is kept.');
+ if(parts.some(p=>!p.exists||!Buffer.isBuffer(p.get('bytes'))))throw new HttpsError('unavailable','Part of the sound is missing. Your original song is still here.');
  return Buffer.concat(parts.map(p=>p.get('bytes')));
 }
 export async function prepareStems(db,uid,id,separate=separateSong){
@@ -15,7 +15,7 @@ export async function prepareStems(db,uid,id,separate=separateSong){
  const reserved=await db.runTransaction(async tx=>{
   const d=(await tx.get(ref)).data();
   if(!d||d.expiresAt<Date.now())throw new HttpsError('not-found','This temporary song has expired. Saved recordings are unaffected.');
-  if(d.kind!=='song'||d.status!=='complete')throw new HttpsError('failed-precondition','Finish creating your song before preparing sing-along tracks.');
+  if(d.kind!=='song'||d.status!=='complete')throw new HttpsError('failed-precondition','Finish making your song before you prepare sing-along tracks.');
   if(d.stems?.status==='complete'||d.stems?.status==='working'&&d.stems.busyUntil>Date.now())return null;
   tx.update(ref,{stems:{status:'working',progress:0,lease,busyUntil:Date.now()+1830000}});return d;
  });

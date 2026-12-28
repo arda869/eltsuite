@@ -54,7 +54,7 @@ try {
  await pick('Add a mark',/^Event/);await until('Add a mark adds none',async()=>(await attrs('timeline')).items.length===1);
  assert.equal((await attrs('timeline')).items[0].kind,'event');
  await win.getByRole('checkbox',{name:'NOW',exact:true}).uncheck();await until('NOW stays',async()=>(await attrs('timeline')).showNow===false);
- await win.getByRole('checkbox',{name:'Past and future at the ends'}).uncheck();await until('the ends stay',async()=>(await attrs('timeline')).ends===false);
+ await win.getByRole('checkbox',{name:'Show Past and Future at the ends'}).uncheck();await until('the ends stay',async()=>(await attrs('timeline')).ends===false);
  assert.deepEqual(await onPage('timeline'),[]);
  await shot('timeline');console.log('PASS a timeline: Add a mark, NOW and the ends are in its settings, not above it');
  await p.keyboard.press('Escape');

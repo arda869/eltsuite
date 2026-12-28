@@ -7,9 +7,9 @@ import { openPdf } from './pdfData';
 // opens only with a password never gets this far: it can't be uploaded.
 const lib = () => import('pdf-lib/dist/pdf-lib.esm.js');
 export class ProtectedPdf extends Error {}
-export const PROTECTED_PAGES = 'This PDF is protected by whoever made it, so its pages can’t be changed or copied. You can still write on it, highlight and add comments. Your PDF is unchanged.';
-export const PROTECTED_OTHER = 'The PDF you chose is protected by whoever made it, so its pages can’t be copied into this one. Choose another PDF. This PDF is unchanged.';
-export const PROTECTED_COPY = 'This PDF is protected by whoever made it, so each page in this copy is a picture. It looks the same, with your notes on it, but its words can’t be selected or searched.';
+export const PROTECTED_PAGES = 'This PDF is protected, so you can’t change or copy its pages. You can still write on it, highlight and add comments.';
+export const PROTECTED_OTHER = 'The PDF you chose is protected, so we can’t copy its pages. Choose another PDF.';
+export const PROTECTED_COPY = 'This PDF is protected, so each page in this copy is a picture. The copy looks the same and has your notes, but you can’t select or search the words.';
 
 /** The PDF, to read or change its pages. A protected one is refused, never half-read. */
 export async function openPages(bytes: Uint8Array, why = PROTECTED_PAGES): Promise<PDFDocument> {

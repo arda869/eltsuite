@@ -149,7 +149,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     void act(() => removeCard(d.id, card.id), back);
     if (sel === card.id) choose(list[i + 1]?.id ?? list[i - 1]?.id ?? null);
     const word = plainOf(card.f[placeOf(now.current.cfg, 'word') ?? ''] ?? null);
-    showUndo(word ? `“${word}” is deleted.` : 'The card is deleted.', () => { past.current = past.current.filter((x) => x.undo !== back); redraw(); return back(); });
+    showUndo(word ? `“${word}” is deleted.` : 'Card deleted.', () => { past.current = past.current.filter((x) => x.undo !== back); redraw(); return back(); });
   };
   const move = (id: string, by: 1 | -1) => {
     const ids = now.current.cards.map((c) => c.id), i = ids.indexOf(id), j = i + by;
@@ -277,7 +277,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const suggest = async () => {
     setThinking(true);
     try { const got = await suggestFor(now.current.cfg, unasked, level); setDrafted((m) => new Map([...m, ...got])); }
-    catch (e) { void tell(said(e, 'We couldn’t get suggestions just now. Try again in a moment. Your set hasn’t changed.')); }
+    catch (e) { void tell(said(e, 'We couldn’t get suggestions. Try again in a moment. Your set hasn’t changed.')); }
     finally { setThinking(false); }
   };
   const waiting = missing.filter((c) => { const g = drafted.get(c.id); return g && ((g.meaning && !plainOf((meaningId && c.f[meaningId]) || null)) || (g.example && !plainOf((exampleId && c.f[exampleId]) || null))); });
@@ -439,7 +439,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, records, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
         <main className="fl-main" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           {!canEdit && finding && <span className="fl-find solo"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} /></span>}
-          {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>
+          {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">No cards yet. They’ll appear here when the set’s owner adds them.</span></div>
             : !cards.length ? (
               <section className="fl-start" aria-labelledby="fl-start-h">
                 <h2 id="fl-start-h">No cards yet. Add your first words.</h2>
@@ -447,7 +447,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                 <div className="fl-start-g">
                   <button type="button" onClick={() => setImporting('list')}><UiIcon name="paste" size={18} /><b>Paste a list</b><span>From a document or a spreadsheet, one word on each line.</span></button>
                   <button type="button" onClick={() => setImporting('quizlet')}><UiIcon name="import" size={18} /><b>Bring a Quizlet set</b><span>Export it from Quizlet, then paste the text here.</span></button>
-                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make cards with AI</b><span>Say what the words are about. You check them first. <CreditCost credits={1} /></span></button>}
+                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make cards with AI</b><span>Say what you need, and check the cards before you add them. <CreditCost credits={1} /></span></button>}
                 </div>
               </section>
             ) : <>
@@ -456,7 +456,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                   {canEdit && !q.trim() && (notes.size > 0 || (aiOn && missing.length > 0)) && (
                     <div className="fl-offer" role="group" aria-label="Suggestions">
                       {notes.size > 0 && <span><b>{notes.size === 1 ? '1 word' : `${notes.size} words`}</b> can have a pronunciation and a word class. <button type="button" className="btn small-btn" onClick={takeNotes}>Add {notes.size === 1 ? 'it' : 'them'}</button></span>}
-                      {aiOn && waiting.length > 0 && <span><b>{waiting.length === 1 ? '1 word' : `${waiting.length} words`}</b> {waiting.length === 1 ? 'has a suggestion' : 'have suggestions'} in grey. Press Tab to take one. <button type="button" className="btn small-btn" onClick={takeDrafts}>Use {waiting.length === 1 ? 'it' : 'them all'}</button></span>}
+                      {aiOn && waiting.length > 0 && <span><b>{waiting.length === 1 ? '1 word' : `${waiting.length} words`}</b> {waiting.length === 1 ? 'has a suggestion' : 'have suggestions'} in grey. Press Tab to use one. <button type="button" className="btn small-btn" onClick={takeDrafts}>Use {waiting.length === 1 ? 'the suggestion' : 'all the suggestions'}</button></span>}
                       {aiOn && unasked.length > 0 && <span className="fl-offer-ai"><AiButton type="button" className="btn small-btn" credits={1} working={thinking} disabled={thinking} onClick={() => void suggest()}>{thinking ? 'Getting suggestions…' : 'Suggest meanings and examples'}</AiButton><NSelect aria-label="Level" value={level} onChange={(e) => { setLevelState(e.target.value); keep.set('ll.flashLevel', e.target.value); }}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</NSelect></span>}
                     </div>
                   )}

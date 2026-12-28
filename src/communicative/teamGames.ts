@@ -259,7 +259,8 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
     if (b?.done) return;
     // The guesser gets no word at all. Everyone else gets only the word on the board now, once it is showing.
     const now = c.items[b?.at ?? 0]?.id;
-    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter(item => item.id === now);
+    // Teams on the class board: the team that is guessing may have a phone among them, so none of them holds the word.
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId || c.settings.playTeams ? [] : out.items.filter(item => item.id === now);
   }
   if (c.kind === 'pairedCrossword') {
     const cw = s.crossword, role = cw?.roles[learnerId];
@@ -281,7 +282,7 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
  */
 export function gameShareBlocked(c: ActivityConfig, s: ActivityState, learnerId: string): string | null {
   if (s.phase === 'revealed') return null;
-  if (c.kind === 'backToBoard' && boardShowing(s.board) && s.board!.guesser !== learnerId) return 'This screen shows the word on the board, so the guesser would see it. You can share the guesser’s screen.';
+  if (c.kind === 'backToBoard' && boardShowing(s.board) && s.board!.guesser !== learnerId) return 'This screen shows the word, so the guesser would see it. Share the guesser’s screen instead.';
   if (c.kind === 'pairedCrossword' && s.crossword?.roles[learnerId]) return 'This screen shows one learner’s half of the crossword. Choose Show both halves first.';
   return null;
 }

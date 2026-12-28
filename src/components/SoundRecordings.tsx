@@ -54,7 +54,7 @@ function SoundRow({ p, accent, target, canChange }: { p: Phoneme; accent: Accent
       <span className="snd-sym">{p.sym}</span>
       <Example ex={p.ex} />
       <span className="snd-state">
-        {lost ? <>It didn’t load <button type="button" className="btn link small" onClick={load}>Try again</button></> : st === null ? '' : target === 'mine' ? (st.mine ? <b>Yours</b> : st.def ? 'Default' : 'None yet') : st.def ? <b>Default set</b> : 'None yet'}
+        {lost ? <>We couldn’t load the recording <button type="button" className="btn link small" onClick={load}>Try again</button></> : st === null ? '' : target === 'mine' ? (st.mine ? <b>Yours</b> : st.def ? 'Default' : 'No recordings yet') : st.def ? <b>Default set</b> : 'No recordings yet'}
       </span>
       <span className="snd-acts">
         <button type="button" className="btn small-btn" disabled={!(have || st?.def)} onClick={() => play(target === 'mine' ? st?.mine ?? st?.def : st?.def)}>
@@ -98,8 +98,8 @@ export function SoundRecordings({ everyone = false }: { everyone?: boolean }) {
     <div className="snd">
       <p className="hint snd-intro">
         {everyone
-          ? `The recordings in every teacher’s charts and sound cards, until they add their own in Settings.${owner ? '' : ' Only the owner of ELT Suite can change these. Your own recordings are in Settings.'}`
-          : 'English has many accents, and no single correct way to say each sound. ELT Suite comes with a recording of every sound, and you can replace any of them with your own: your accent, a colleague, or the variety your learners need. Your learners hear your recordings in your charts and sound cards. Sounds you do not record use the default.'}
+          ? `Teachers hear these recordings in sound charts and cards unless they add their own in Settings.${owner ? '' : ' Only the owner of ELT Suite can change these. Your own recordings are in Settings.'}`
+          : 'ELT Suite comes with a recording of every sound. English has many accents, and there’s no single correct way to say each sound, so you can replace any recording with your own accent, a colleague’s, or the one your learners need. Your learners hear your recordings in your charts and sound cards.'}
       </p>
       <div className="snd-bar">
         <span className="seg small-seg" role="radiogroup" aria-label="Accent">

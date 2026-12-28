@@ -64,6 +64,6 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
       <button type="button" className="btn primary ft-check" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check</button>
     </div>
     {checked && <p role="status">{s.correct ? 'Every touching edge makes a pair.' : `${matching} of ${edges.length} touching edges make a pair. Move or turn the tiles and try again.`}</p>}
-    {teacher && s.phase === 'running' && <p className="hint">Learners in this room share one set of tiles. “Show the answer” puts every tile in its place.</p>}
+    {teacher && s.phase === 'running' && <p className="hint">Learners in this room share one set of tiles. “Show the answer” puts every tile in the right place.</p>}
   </div>;
 }

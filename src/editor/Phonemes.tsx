@@ -16,7 +16,7 @@ import './element-bar.css';
 export type ChartPart = 'all' | 'vowels' | 'diphs' | 'cons';
 export type CardKind = 'sound' | 'how';
 
-const TRY = 'It didn’t load. Press again'; // the sound is there, but couldn’t be fetched
+const TRY = 'We couldn’t load the sound. Press again'; // the sound is there, but couldn’t be fetched
 function usePlay(accent: Accent, by?: string) {
   const [on, setOn] = useState('');
   const [none, setNone] = useState('');
@@ -338,7 +338,7 @@ registerElement('phonCard', {
   name: (n) => (n.attrs.kind === 'how' ? 'How a sound is made' : 'Sound card'),
   choices: ({ node, update }) => [
     ACCENT_CHOICE(node, update),
-    { type: 'seg', label: 'Card', value: node.attrs.kind === 'how' ? 'how' : 'sound', options: [{ value: 'sound', label: 'The sound' }, { value: 'how', label: 'How it is made' }], set: (v) => update({ kind: v }) },
+    { type: 'seg', label: 'Card', value: node.attrs.kind === 'how' ? 'how' : 'sound', options: [{ value: 'sound', label: 'The sound' }, { value: 'how', label: 'How to make the sound' }], set: (v) => update({ kind: v }) },
   ],
   empty: (n) => !n.attrs.sound,
   Panel: ({ node, update }) => (

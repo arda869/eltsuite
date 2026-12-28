@@ -23,7 +23,7 @@ export function validatePassWrite(c: ActivityConfig): ActivityIssue[] {
   const n = c.settings.passLines, out: ActivityIssue[] = [];
   if (n !== undefined && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max)) out.push({ field: 'passLines', message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` });
   // Stories pass on as words: a picture on its own would never reach the writers.
-  c.items.forEach((item, k) => { if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write shows words, not pictures.` }); });
+  c.items.forEach((item, k) => { if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write doesn’t show pictures.` }); });
   return out;
 }
 

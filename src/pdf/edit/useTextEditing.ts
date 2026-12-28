@@ -144,7 +144,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       return true;
     } catch (e) {
       console.error(e);
-      if (mine === turn.current) void tell('We couldn’t change that just now. Try again. The rest of your PDF is safe.');
+      if (mine === turn.current) void tell('We couldn’t make that change. Try again. The rest of your PDF is safe.');
       return false;
     }
   }, [file, store]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,10 +176,10 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     written.current = false;
     const fit = await fitOf(c, d);
     if (now.current.chosen !== c) return;
-    if (!fit || fit < (d.fit ?? 1) * SMALLEST) return showToast('This text is too long for its place. Click the text to make the text shorter, or move the text.');
+    if (!fit || fit < (d.fit ?? 1) * SMALLEST) return showToast('This text is too long. Click the text to shorten or move it.');
     now.current.draft = { ...d, fit };
     dirty.current = true;
-    if (await settle(true)) showToast('We made the letters a little smaller, so the text fits its place.');
+    if (await settle(true)) showToast('We made the letters a little smaller to fit the text on the page.');
   };
   const close = useCallback(async (): Promise<boolean> => {
     window.clearTimeout(timer.current);
@@ -214,11 +214,11 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     try {
       const m = await import('./scanLook'), near = (now.current.pages[page]?.blocks ?? []).flatMap((x) => (x.scan ? [x.scan] : [])), { line, photo } = await m.lookAt(src, rev, b.scan!, near, size);
       if (mine !== looks.current) return null; // another line was clicked meanwhile
-      if (photo) return void tell('These words are on a photo or a pattern, so covering the words would show. Put a text box on top instead.'), null;
+      if (photo) return void tell('These words are on a photo or a pattern, so covering them would show. Add a text box on top instead.'), null;
       return lineBlock(line, size);
     } catch (e) {
       console.error(e);
-      void tell('We couldn’t open that line just now. Try again. Your PDF is unchanged.');
+      void tell('We couldn’t open that line. Try again. Your PDF is safe.');
       return null;
     } finally { if (mine === looks.current) setLooking(''); }
   };
@@ -284,7 +284,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       const c = now.current.chosen, d = now.current.draft;
       if (!c || !d) return;
       const fit = await fitOf(c, d);
-      if (!fit) return void tell(opened?.scan ? 'The text is too long to fit, even with smaller letters. Make the text shorter, or move the text.' : 'The text is too long to fit, even with smaller letters. Make the text shorter or wider, or move the text.');
+      if (!fit) return void tell(opened?.scan ? 'The text is too long to fit, even with smaller letters. Shorten or move it.' : 'The text is too long to fit, even with smaller letters. Shorten, widen or move it.');
       put({ ...d, fit }, true);
     },
     // Delete the block, or put its old words back.
@@ -294,10 +294,10 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     dropPicture: (p: PagePicture, page: number) => { savePic(p, page, { del: true }); setChosen(null); },
     replacePicture: async (p: PagePicture, page: number, f: Blob) => {
       try { savePic(p, page, { src: await savePicture(src, f), m: p.m }); }
-      catch (e) { console.error(e); void tell(e instanceof Error && e.message === 'large' ? 'That picture is too big. Try a smaller one.' : 'We couldn’t use that picture. Try a JPG or PNG. Your PDF is unchanged.'); }
+      catch (e) { console.error(e); void tell(e instanceof Error && e.message === 'large' ? 'That picture is too big. Try a smaller one.' : 'We couldn’t use that picture. Try a JPG or PNG.'); }
     },
     revert: async () => {
-      const ok = await ask('Go back to the original? The words and pictures of the PDF you’ve changed go back to how they were when you uploaded the PDF. Your boxes, highlights, drawings and comments stay.', { ok: 'Go back to the original' });
+      const ok = await ask('Go back to the original? You’ll lose your changes to the words and pictures. Your boxes, highlights, drawings and comments stay.', { ok: 'Go back to the original' });
       if (!ok) return;
       window.clearTimeout(timer.current); turn.current++; dirty.current = false;
       await close();

@@ -113,7 +113,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
         <div className="ma-empty">
           <UiIcon name="task" size={28} />
           <strong>{lib.tasks.length ? 'Nothing matches' : 'No tasks yet'}</strong>
-          <span className="hint">{lib.tasks.length ? 'Try another search or class.' : 'Tasks you write in any lesson appear here.'}</span>
+          <span className="hint">{lib.tasks.length ? 'Try another search or class.' : 'Write a task in any lesson to find it here.'}</span>
         </div>
       ) : (
         <div className="al-list">
@@ -185,7 +185,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
   const open = useOpenFile(from);
   const [moving, setMoving] = useState<SharedDoc | null>(null);
   // What the move changed for the people in the folder, with Undo.
-  const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}” just now. It’s still where it was. Check your connection and try again.`)));
+  const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`)));
   const menuFor = (d: SharedDoc): MenuItem[] => {
     const shared = d.owner !== uid;
     return [
@@ -195,7 +195,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
       'sep',
       ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
       ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : []),
-      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.'))) } as MenuItem] : []),
+      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete the document. Check your connection and try again.'))) } as MenuItem] : []),
     ];
   };
   return (
@@ -240,7 +240,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
   const makeFile = useMakeFile(f.name);
   const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode, toOpen: true }));
   const people = Object.entries(f.members ?? {});
-  const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' The people in it can’t open them any more, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder just now. Check your connection and try again.')); };
+  const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' People in the folder can’t open them now, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder. Check your connection and try again.')); };
   return (
     <section className="fd">
       <div className="ma-head">
@@ -251,7 +251,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
         <span className="fd-acts">
           <span className="fd-people">
             {people.slice(0, 4).map(([k, m]) => <Avatar key={k} k={k} name={m.name} size={30} />)}
-            <span>{own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Only you so far') : `${f.ownerName}’s folder`}</span>
+            <span>{own ? (others ? `Shared with ${others} ${others === 1 ? 'person' : 'people'}` : 'Not shared with anyone yet') : `${f.ownerName}’s folder`}</span>
           </span>
           {own && <button type="button" className="btn" onClick={() => setSharing(true)}>Share</button>}
           {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add))}>+ New</button>}
@@ -277,8 +277,8 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
             // Someone already in the folder keeps what they can do in it.
             link: async (people) => { const fresh = people.filter((p) => !f.members?.[p.key]); if (fresh.length) await shareFolder(f, fresh, 'view', docs ?? []); return { type: 'folder', id: f.id }; },
           }}
-          onRole={(k, role) => void setFolderRole(f, k, role, docs ?? []).then((left) => { if (left.length) void tell(`${f.members[k].name}’s role in the folder is changed, but not in these files. They were put in the folder before ELT Suite noted who the folder shared them with. To change one, open it and choose Share.`, { list: left }); }, () => tell('We couldn’t change the role just now. Check your connection and try again.'))}
-          onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} isn’t in the folder any more, but can still open these files. You shared them with ${f.members[k].name} by name. To stop that, open the file and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder just now. Check your connection and try again.'))}
+          onRole={(k, role) => void setFolderRole(f, k, role, docs ?? []).then((left) => { if (left.length) void tell(`${f.members[k].name}’s role in the folder is changed, but not in these files, which were added before folder roles covered files. To change the role in a file, open the file and choose Share.`, { list: left }); }, () => tell('We couldn’t change the role. Check your connection and try again.'))}
+          onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} is no longer in the folder but can still open these files. You shared them with ${f.members[k].name} by name. To stop sharing a file, open it and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder. Check your connection and try again.'))}
           onClose={() => setSharing(false)}
         />
       )}
@@ -350,7 +350,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
           { label: 'Open', icon: 'fullscreen', onClick: () => go(`/s/${x.id}`) },
           { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') },
           ...(!byMe ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => go(`/s/${x.id}?copy`) } as MenuItem] : []),
-          ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Take it off this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
+          ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Remove from this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
         ],
       };
     }),
@@ -373,7 +373,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         {waiting ? <Loader label="Opening what’s shared" /> : !items.length && !shown.length ? (
           <div className="ma-empty fd-empty">
             <strong>{byMe ? 'You haven’t shared anything yet' : 'Nothing shared with you yet'}</strong>
-            <span className="hint">{byMe ? 'Open a file and press Share, or make a shared folder for a team.' : 'When a colleague shares something with you, it appears here.'}</span>
+            <span className="hint">{byMe ? 'Open a file and press Share, or make a shared folder for a team.' : 'When a colleague shares something with you, it’ll be here.'}</span>
           </div>
         ) : (<>
           {shown.length > 0 && <section className="ma-group" aria-label="Folders"><h2 className="fh-kick">Folders</h2><div className="ftile-folders">{shown.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={byMe ? (Object.keys(f.members ?? {}).length ? withWhom(Object.values(f.members ?? {}).map((m) => m.name.split(' ')[0])) : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'fullscreen', onClick: () => setOpen(f.id) }]} />)}</div></section>}
@@ -431,13 +431,13 @@ export function ArchiveDocs({ uid }: { uid: string }) {
         <div className="ma-empty">
           <UiIcon name="discuss" size={28} />
           <strong>{lib.docs.length ? 'Nothing matches' : 'No shared documents yet'}</strong>
-          <span className="hint">{lib.docs.length ? 'Try another search or class.' : 'Documents you add to a task appear here.'}</span>
+          <span className="hint">{lib.docs.length ? 'Try another search or class.' : 'Add a document to a task to find it here.'}</span>
         </div>
       ) : (
         <TileGrid items={shown.map((d) => ({
           id: d.classId + d.key, name: d.title, open: () => setOpen(d),
           icon: <FileIcon kind={d.kind} size={20} />, preview: <FilePreview p={{ kind: d.kind, title: d.title, colour: color(d.classId) }} />,
-          note: [d.className, SCOPE[d.scope], d.uses.length ? `In ${d.uses[0].itemTitle}${d.uses.length > 1 ? ` and ${d.uses.length - 1} more` : ''}` : 'Not in a task now'].filter(Boolean).join(' · '),
+          note: [d.className, SCOPE[d.scope], d.uses.length ? `In ${d.uses[0].itemTitle}${d.uses.length > 1 ? ` and ${d.uses.length - 1} more` : ''}` : 'Not in a task'].filter(Boolean).join(' · '),
         }))} />
       )}
       {sharing && <ShareDialog what={{ kind: 'doc', title: sharing.title, src: { classId: sharing.classId, docKey: sharing.key, docKind: sharing.kind } }} onClose={() => setSharing(null)} />}
@@ -491,7 +491,7 @@ export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { 
             <button type="button" className="btn small-btn" onClick={() => copy(fresh.id)}>
               {copied === fresh.id ? 'Copied' : 'Copy link'}
             </button>
-            <button type="button" className="btn small-btn" onClick={() => dropLink(fresh.id)} data-tip="Stop this link working">
+            <button type="button" className="btn small-btn" onClick={() => dropLink(fresh.id)} data-tip="Turn off this link">
               End link
             </button>
           </span>
@@ -523,7 +523,7 @@ export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { 
                   {c.title || 'Colleague'}{c.org ? ` · ${c.orgName ?? ''}` : c.at ? ` · since ${when(c.at)}` : ''}
                 </span>
               </span>
-{!c.org && (              <button type="button" className="btn link small" onClick={() => void ask(`Stop being colleagues with ${c.name}? Things already shared stay shared until you stop sharing them.`).then((ok) => { if (ok) removeColleague(uid, c.id); })}>
+{!c.org && (              <button type="button" className="btn link small" onClick={() => void ask(`Stop being colleagues with ${c.name}? You can both still open what you’ve shared, until you stop sharing it.`).then((ok) => { if (ok) removeColleague(uid, c.id); })}>
                 Remove
               </button>)}
             </div>
@@ -535,7 +535,7 @@ export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { 
         <span className="hint">
           {links.length} invitation links are open.{' '}
           <button type="button" className="btn link small" onClick={() => links.slice(1).forEach((l) => dropLink(l.id))}>
-            End the older ones
+            Turn off the older links
           </button>
         </span>
       )}

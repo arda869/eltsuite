@@ -33,7 +33,7 @@ export function pairGridColumns(kind: string): GridColumn[] {
     case 'sealedBids': return [main('Sentence', 'A sentence learners can buy'), { key: 'verdict', label: 'Is it correct?', width: '150px', options: [{ value: '', label: 'Choose…' }, { value: 'correct', label: 'Correct' }, { value: 'incorrect', label: 'Incorrect' }], get: i => i.verdict ?? '' }, text('correction', 'Correct version', 'For an incorrect sentence', '1.4fr'), text('note', 'Note (optional)', 'Why it is right or wrong')];
     case 'compareAccounts': return [main('Question', 'What time did you meet?')];
     case 'findPartner': return [main('Card', 'First half'), text('match', 'Matching half', 'Second half')];
-    case 'caseConference': return [main('Card title', 'For example: Café owner'), { key: 'cardType', label: 'Type', width: '170px', options: [{ value: 'evidence', label: 'Evidence for everyone' }, { value: 'role', label: 'Role' }], get: i => i.cardType === 'evidence' ? 'evidence' : 'role' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What the learner reads', get: i => plainText(i.content) }];
+    case 'caseConference': return [main('Card title', 'For example: Café owner'), { key: 'cardType', label: 'Type', width: '170px', options: [{ value: 'evidence', label: 'Evidence for everyone' }, { value: 'role', label: 'Role' }], get: i => i.cardType === 'evidence' ? 'evidence' : 'role' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'Text for the learner', get: i => plainText(i.content) }];
   }
   return gameGridColumns(kind);
 }

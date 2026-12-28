@@ -40,8 +40,10 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
   const first = c.kind === 'dm' ? (c.names[others[0]] ?? 'They').split(' ')[0] : 'Everyone here';
 
   const sendFile = async (d: SharedDoc) => {
-    await shareToRead(d, people);
-    if (d.kind === 'minigame' && gameReady(d)) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
+    // A game that learners get is played in the chat: they aren't given the file.
+    const plays = d.kind === 'minigame' && gameReady(d);
+    if (!plays || !learners) await shareToRead(d, people);
+    if (plays) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
     await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}.`));
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {
@@ -82,7 +84,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
         setPicked((l) => l.filter((x) => x.id !== r.id));
       } catch (e) {
         console.error(e);
-        setError(`We couldn’t share “${r.title}” just now. Check your connection and try again. It’s still chosen.`);
+        setError(`We couldn’t share “${r.title}”. It’s still selected. Check your connection and try again.`);
         return setBusy(false);
       }
     }
@@ -140,7 +142,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
             <div className="fb-empty">
               {!ready ? <span role="status">Opening My Files…</span> : <>
                 <b>{s ? `Nothing matches “${q.trim()}”.` : at ? 'Nothing in this folder yet.' : 'No files yet.'}</b>
-                <span>{s ? 'Try another word, or part of a name.' : 'Lessons, documents, recordings and anything you upload to My Files appear here.'}</span>
+                <span>{s ? 'Try another word, or part of a name.' : 'Your lessons, documents, recordings and uploads will be here.'}</span>
               </>}
             </div>
           )}

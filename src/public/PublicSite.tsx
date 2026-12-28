@@ -1,3 +1,4 @@
+import { publicPageOpen } from '../lib/viewport';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
@@ -14,7 +15,7 @@ import './public-v2.css';
 export const publicLaunch = { checkout: false } as const;
 
 const TITLES: Record<string, string> = { '/': 'Everything you need to teach', '/tour': 'Tour', '/resources': 'Resource Hub', '/schools': 'For schools and teaching teams', '/pricing': 'Pricing', '/about': 'About', '/signin': 'Teacher sign in', '/contact': 'Contact', '/ai-and-your-teaching': 'AI and your teaching', '/accessibility': 'Accessibility statement', '/cookies': 'Cookie policy', '/safeguarding': 'Safeguarding', '/privacy': 'Privacy notice', '/privacy/learners': 'Privacy for learners', '/terms': 'Terms of use', '/acceptable-use': 'Acceptable use', '/security': 'Security', '/services-we-use': 'Services we use', '/data-processing': 'For schools: how we handle data', '/trust': 'Trust and privacy' };
-const DESCRIPTION = 'ELT Suite is a teaching space for ELT professionals. Plan lessons, teach them live, see every learner’s answer and grow as a teacher. Open by invitation.';
+const DESCRIPTION = 'ELT Suite is for English language teachers. Plan lessons, teach them live and see every learner’s answers. Open by invitation.';
 const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Explore', links: [['/resources', 'Resource Hub'], ['/tour', 'Tour'], ['/pricing', 'Pricing']] },
   { heading: 'ELT Suite', links: [['/about', 'About'], ['/contact', 'Contact']] },
@@ -28,7 +29,7 @@ export const LEARN_URL = 'https://learn.eltsuite.com/';
 
 export { AskForInvitation };
 export const EmailSchools = ({ className, children, ...rest }: { className?: string; children: ReactNode; 'aria-describedby'?: string }) => (
-  <EmailLink className={className} href={SCHOOLS} title="ELT Suite for schools" hint="Tell us about your teachers and learners, and what you need. We’ll work out a plan with you." {...rest}>{children}</EmailLink>
+  <EmailLink className={className} href={SCHOOLS} title="ELT Suite for schools" hint="Tell us about your teachers and learners, and what you need. We’ll suggest a plan." {...rest}>{children}</EmailLink>
 );
 
 // One setting decides every main button on the public pages: Open sign-up in Super Admin →
@@ -48,6 +49,7 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
   useAlwaysLight();
+  useLayoutEffect(publicPageOpen, []); // a phone may zoom a public page
   // Before the page is drawn, so it never takes back a scroll someone has already made.
   useLayoutEffect(() => {
     setMenu(false);
@@ -94,13 +96,13 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
       <footer className="pub-footer">
         <div className="pub-footer-brand">
           <Link to="/" aria-label="ELT Suite home"><Wordmark /></Link>
-          <p>Made for teachers. Built for teaching. Better together.</p>
+          <p>Plan, teach and share English lessons.</p>
         </div>
         <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
             {links.filter(inAppToo).map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
             {heading === 'ELT Suite' && !inApp() && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
-            {heading === 'ELT Suite' && !inApp() && <small id="pub-schools-note">For schools: email us, and we’ll work out a plan with you.</small>}
+            {heading === 'ELT Suite' && !inApp() && <small id="pub-schools-note">For schools: email us and we’ll suggest a plan.</small>}
           </div>
         ))}</nav>
         <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span></div>
@@ -172,12 +174,12 @@ export function AboutPage() {
 // Pages for people outside: someone signed in sees the same words under their own bar.
 export type PublicErrorKind = 'notFound' | 'recapGone' | 'restricted' | 'loadFailed' | 'auth' | 'unavailable';
 const ERRORS: Record<PublicErrorKind, { kicker: string; title: string; body: string; action: [string, string] }> = {
-  notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may no longer be available.', action: ['/', 'Go to the homepage'] },
-  recapGone: { kicker: 'LESSON RECAP', title: 'This recap isn’t open.', body: 'The teacher may not have shared it yet, or may have turned this link off. Ask them about it.', action: ['/', 'Go to the homepage'] },
-  restricted: { kicker: 'SIGN IN FIRST', title: 'You need to sign in to see this.', body: 'Sign in with an account that has access to it.', action: ['/signin', 'Sign in'] },
-  loadFailed: { kicker: 'SOMETHING WENT WRONG', title: 'This page couldn’t be loaded.', body: 'Check your connection and try again.', action: ['', 'Try again'] },
-  auth: { kicker: 'SIGNING IN', title: 'We couldn’t sign you in just now.', body: 'Your link may have expired, or something went wrong on our side. Try signing in again.', action: ['/signin', 'Sign in'] },
-  unavailable: { kicker: 'BACK SOON', title: 'ELT Suite is temporarily unavailable.', body: 'We’re having trouble loading the service. Try again in a few minutes.', action: ['', 'Try again'] },
+  notFound: { kicker: 'PAGE NOT FOUND', title: 'We couldn’t find that page.', body: 'The page may have moved, or the link may be old.', action: ['/', 'Go to the homepage'] },
+  recapGone: { kicker: 'LESSON RECAP', title: 'This recap isn’t available.', body: 'The teacher may not have shared it yet, or may have turned this link off. Ask them about it.', action: ['/', 'Go to the homepage'] },
+  restricted: { kicker: 'SIGN IN FIRST', title: 'Sign in to see this page.', body: 'Sign in with an account that has access.', action: ['/signin', 'Sign in'] },
+  loadFailed: { kicker: 'SOMETHING WENT WRONG', title: 'We couldn’t load this page.', body: 'Check your connection and try again.', action: ['', 'Try again'] },
+  auth: { kicker: 'SIGNING IN', title: 'We couldn’t sign you in.', body: 'Your link may have expired, or something went wrong on our side. Try signing in again.', action: ['/signin', 'Sign in'] },
+  unavailable: { kicker: 'SORRY', title: 'ELT Suite isn’t available right now.', body: 'Something is wrong on our side. Try again in a few minutes.', action: ['', 'Try again'] },
 };
 
 export function PublicError({ restricted = false, kind }: { restricted?: boolean; kind?: PublicErrorKind }) {
@@ -191,7 +193,7 @@ export function PublicError({ restricted = false, kind }: { restricted?: boolean
       <TopBar app="home" path={[]} title={name} />
       <main className="dp-msg">
         <h1>{restricted ? 'You can’t open this page' : 'We couldn’t find that page'}</h1>
-        <p>{restricted ? 'It’s for teachers.' : e.body}</p>
+        <p>{restricted ? 'This page is for teachers.' : e.body}</p>
         <Link className="btn primary" to="/">Go to Home</Link>
       </main>
     </div>

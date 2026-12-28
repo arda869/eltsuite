@@ -204,7 +204,7 @@ export function HomePage() {
   // Beside “Make your first class” is the demo class, unless they have files to carry on with: then it is a button here.
   const look = first && canMake && !!docs.mine && !!docs.withMe && !recent.length;
   const start = (): { text: ReactNode; pic: ReactNode } => ({
-    text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. They’ll appear here as soon as they’re ready.`, null)
+    text: !canMake ? said('Welcome', 'Your classes are on their way', `${myOrg?.name} makes the classes for its teachers. Yours will be here when they’re ready.`, null)
       : said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <>
         <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>
         {first && recent.length > 0 && <button type="button" className="btn" disabled={!!demo.step} onClick={() => void demo.make()}>{demo.step ? demo.step + '…' : 'Try a demo class'}</button>}
@@ -229,7 +229,7 @@ export function HomePage() {
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
-    if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make it in a class, give it a time, and it waits for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
+    if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make the lesson in a class and set a time, and it’ll be ready for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
     return start();
   };
@@ -285,7 +285,7 @@ export function HomePage() {
                   </Link>
                 </li>
               ))}</ul>
-            ) : <p className="hm-none">Documents, lessons, flashcards and recordings you make or open show here.</p>}
+            ) : <p className="hm-none">No recent work yet. The documents, lessons, flashcards and recordings you make or open will be here.</p>}
           </section>}
         </div>
 

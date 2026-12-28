@@ -26,7 +26,7 @@ function push(lesson: string, label: string, undo: () => Promise<void>, ahead = 
     try { await undo(); } catch (e) {
       console.error(e);
       set([...gone.slice(0, here), entry, ...gone.slice(here)]);
-      showUndo('We couldn’t undo that just now. Check your connection and try again.', entry.back);
+      showUndo('We couldn’t undo the change. Check your connection and try again.', entry.back);
       if (!ahead) throw e;
       return;
     }
@@ -69,7 +69,7 @@ async function deleteAndOffer(classId: string, itemId: string, out: Task[], { na
   const size = (k: Kept) => JSON.stringify(k.map(([, data]) => data)).length;
   const set = (k: Kept) => (b: WriteBatch) => k.forEach(([ref, data]) => b.set(ref, data)), gone = (id: string) => (b: WriteBatch) => deleteTaskIn(b, classId, itemId, id);
   const change = (patch: Partial<Task>, was = false) => (b: WriteBatch) => void b.update(taskRef(classId, itemId, main!.id), was ? asSaved(patch) : patch);
-  const back = push(lessonKey(classId, itemId), `Bring back ${name}`, async () => {
+  const back = push(lessonKey(classId, itemId), `Restore ${name}`, async () => {
     const put = keep({ add: out, ...(main ? { change: { [main.id]: main.was } } : {}) }, () => writeShares([
       ...(main ? [{ writes: 1, put: change(main.was, true), back: change(main.now) }] : []),
       ...kept.map((k, i) => ({ writes: k.length, size: size(k), put: set(k), back: gone(out[i].id) })),
@@ -94,7 +94,7 @@ export function deleteTaskWithUndo(classId: string, itemId: string, tasks: Task[
   const without = version ? unlinkedMain(tasks, t) : null;
   const name = section ? `the section heading “${t.title}”` : version ? `version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”` : `“${t.title || 'Untitled task'}”`;
   return deleteAndOffer(classId, itemId, version ? [t] : fam, {
-    name, said: section ? `Removed ${name}. Its tasks stay.` : `Deleted ${name}.`,
+    name, said: section ? `Removed ${name}. Its tasks are still here.` : `Deleted ${name}.`,
     ...(without ? { main: { id: fam[0].id, now: without as Partial<Task>, was: links(fam[0]) } } : {}),
   }, keep, () => onBack(t.id));
 }

@@ -303,10 +303,11 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
   usePullDown(panel, () => pane?.onClose?.(), !!pane?.onClose);
 
   return (
-    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
+    <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>
+      {pane?.onClose && !tabs && <div className="lp-over"><b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
+      <ActivitySideSlot />
 
       {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onClose={pane.onClose} onPopOut={pane.onClose ? undefined : onPopOut} popLabel="Open in a separate window" />}
-      {pane?.onClose && !tabs && <div className="lp-over"><b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
       {pane && top && pane.video && <div className="lp-video">{pane.video}</div>}
       {top}
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
@@ -434,7 +435,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
         </div>
       )}
 
-      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone here has started.'}</p>}
+      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear when learners hand in.' : place.status === 'working' ? 'Learners appear when they start.' : 'Everyone has started.'}</p>}
       {way !== 'class' && open && openLearner && (
         <section className="lp-response" aria-label={`${openLearner.displayName}, ${names[open.qid].long.toLowerCase()}`}>
           <header>
@@ -442,7 +443,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
             <span><b>{openLearner.displayName}</b><small>{names[open.qid].long}</small></span>
             <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </header>
-          {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} space={classId} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
+          {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} space={classId} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It will appear here as they write.</p>}
           {openScore && <span className={'lp-response-mark ' + (openScore.got === openScore.max ? 'right' : 'wrong')}>{openScore.got === openScore.max ? 'Correct' : openScore.max > 1 ? `${openScore.got} of ${openScore.max} correct` : 'Not correct yet'}</span>}
           <div className="lp-response-acts">
             {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${names[open.qid].short}. ${openText}`)}>Show to the class (name hidden)</button>}
@@ -454,14 +455,14 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
           </div>
         </section>
       )}
-      {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">{names[focus]?.long}{!nodes[focus]?.attrs?.getsBack && ' · No correct answer'}</span><p className="hint">{nodes[focus]?.attrs?.getsBack ? 'You read these, and learners get your feedback.' : 'Responses are collected without a score.'}</p></div>}
+      {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">{names[focus]?.long}{!nodes[focus]?.attrs?.getsBack && ' · No correct answer'}</span><p className="hint">{nodes[focus]?.attrs?.getsBack ? 'You read these, and learners get your feedback.' : 'These answers aren’t marked.'}</p></div>}
       {focus && !ungradedQuestion(focus, answerKey, nodes) && (
         <div className="lg-wrongs">
           <span className="lg-focus"><b>{names[focus]?.long}</b>{pct(focus) !== null && <span className="hint">{pct(focus)}% right</span>}</span>
           {wrongs.length === 0 ? (
             <span className="hint">{pct(focus) === null ? 'No answers yet.' : 'No wrong answers so far.'}</span>
           ) : (<>
-            <span className="hint">{nodes[focus]?.type === 'miniGame' ? 'Words that weren’t right first time' : 'Not right yet'}</span>
+            <span className="hint">{nodes[focus]?.type === 'miniGame' ? 'Words they didn’t get right the first time' : 'Not right yet'}</span>
             {wrongs.map(([w, n]) => (
               <span key={w} className="lg-wrong">
                 <span>{w}</span>
@@ -526,7 +527,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const now = Object.fromEntries([...unsaved.current].map((qid) => [qid, { mark: draft[qid], was: was.current[qid] ?? null, version: read.current[qid] ?? 0 }]));
     if (!kept.current && !Object.keys(now).length) return;
     kept.current = Object.keys(now).length > 0;
-    void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t keep the mark you were writing. Check your connection, then open the work and write it again.'); });
+    void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t save the mark you were writing. Check your connection, then open the work and write it again.'); });
   };
   useEffect(() => () => { if (timer.current) keepNow.current(); }, []);
   // On a phone what the task asked can fill the screen, so marking starts at what the learner wrote. The task is above it.
@@ -558,7 +559,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const again = forms.filter((id) => !unsaved.current.has(id) && answer?.marks?.[id]?.fields && !isMarked(answer.marks[id]));
     for (const id of again) was.current[id] = answer!.marks![id];
     const given = [...unsaved.current, ...again].map(save);
-    if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); });
+    if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark. Check your connection, then open the work and mark it again.'); });
   };
   async function save(qid: string) {
     if (!answer) return;
@@ -607,7 +608,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                 <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
                   {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} />}
-                  {(changing || answer.changing) && <p className="hint">{who} is changing this. You have the version that was handed in.</p>}
+                  {(changing || answer.changing) && <p className="hint">{who} is changing their answers. You can see the version they handed in.</p>}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
                     {onSpotlight && isAnswered(handedIn(q.id)) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(handedIn(q.id))}`), onClose())}>Show to the class</button>}
@@ -670,7 +671,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
 
 // Writing whose learners get feedback is read on a page of its own, with the marks and the words together. While teaching it
 // opens beside the lesson.
-const ReadIt = ({ to, live, handedIn, done }: { to: string; live: boolean; handedIn: boolean; done: boolean }) => <div className="mk-label"><p className="hint">{!handedIn ? 'You can read this when it is handed in.' : done ? 'You have sent your feedback.' : 'Learners see your feedback when you send it.'}</p>{handedIn && (live ? <a className="btn" href={to} target="_blank" rel="noreferrer">Read this text</a> : <Link className={'btn' + (done ? '' : ' primary')} to={to}>Read this text</Link>)}</div>;
+const ReadIt = ({ to, live, handedIn, done }: { to: string; live: boolean; handedIn: boolean; done: boolean }) => <div className="mk-label"><p className="hint">{!handedIn ? 'You can read the work after it’s handed in.' : done ? 'You have sent your feedback.' : 'Learners see your feedback when you send it.'}</p>{handedIn && (live ? <a className="btn" href={to} target="_blank" rel="noreferrer">Read this text</a> : <Link className={'btn' + (done ? '' : ' primary')} to={to}>Read this text</Link>)}</div>;
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
 function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; itemId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
@@ -695,7 +696,7 @@ function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, te
       visibility: 'private',
       replies: a.comment ? [{ by: 'teacher', name: 'Teacher', text: a.comment, at: Date.now(), teacher: true }] : [],
     }, itemId));
-    void Promise.all(put).catch((e) => { console.error(e); void tell('We couldn’t add that just now. Check your connection and try again.'); });
+    void Promise.all(put).catch((e) => { console.error(e); void tell('We couldn’t save your mark. Check your connection and try again.'); });
     const said = a.quote.length > 40 ? `${a.quote.slice(0, 40).trim()}…` : a.quote;
     if (a.kind !== 'comment') showUndo(a.kind === 'highlight' ? `Highlighted “${said}”.` : `Put ${a.code} on “${said}”.`, async () => { await Promise.all((await Promise.all(put)).map((x) => removeAnnotation(classId, x.id))); });
   };

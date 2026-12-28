@@ -498,7 +498,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     try {
       onOpen(await openChat(dir.me, [p]));
     } catch (e) {
-      setError(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
+      setError(chatError(e, 'We couldn’t open this chat. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
@@ -532,7 +532,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
         )}
       </div>
       {error && <p className="error pp-none" role="alert">{error}</p>}
-      {sections.length ? <PeopleList sections={sections} q={q} label="Chats" id="dk" /> : <p className="pp-none">{words ? (dir?.loading ? 'Looking…' : 'Nothing found. Try part of a name.') : 'No chats yet. Start one with + and it’ll appear here.'}</p>}
+      {sections.length ? <PeopleList sections={sections} q={q} label="Chats" id="dk" /> : <p className="pp-none">{words ? (dir?.loading ? 'Looking…' : 'Nothing found. Try part of a name.') : 'No chats yet. Start one with +.'}</p>}
     </div>
   );
 }

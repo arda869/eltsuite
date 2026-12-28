@@ -201,8 +201,8 @@ export const updateTopic = (classId: string, topicId: string, patch: Partial<Omi
 export const TRAINING_ADDS = [
   'Language analysis cards: meaning, form, pronunciation, concept questions, problems and solutions',
   'Lesson plan templates with PPP, test-teach-test, task-based, ESA and skills frameworks',
-  'Comments pinned to moments in a lesson video, for feedback',
-  'Loop input: a step-back note you reveal after modelling a technique',
+  'Comments at a moment in a lesson video, for feedback',
+  'Loop input: a note to show after you model a technique',
 ];
 
 // A class's dates, for showing: "1 Sep – 20 Dec 2026", or what there is.

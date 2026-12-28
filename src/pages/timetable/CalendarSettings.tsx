@@ -25,7 +25,7 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
       await askToken({ consent: true });
       const { calendar } = await ourEvents().catch(() => ({ calendar: '' }));
       await saveGcalSetting(uid, { on: true, epoch: Date.now(), ...(calendar.includes('@') ? { email: calendar } : {}) });
-      setNote('Done. Your classes and meetings go to Google Calendar whenever you open it in ELT Suite.');
+      setNote('Done. Google Calendar is updated whenever you have ELT Suite open.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'We couldn’t connect Google Calendar. Try again.');
     } finally {
@@ -34,13 +34,13 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
   };
   const turnOff = async () => {
     setNote('');
-    const out = await ask('Also take your ELT Suite classes and meetings out of your Google Calendar?', { ok: 'Take them out', cancel: 'Leave them there', title: 'Stop adding to Google Calendar' });
+    const out = await ask('Also remove your ELT Suite classes and meetings from your Google Calendar?', { ok: 'Remove from Google Calendar', cancel: 'Leave them there', title: 'Stop adding to Google Calendar' });
     setBusy(true);
     try {
       if (out) {
         await askToken({ hint: g?.email });
         const n = await removeAll();
-        setNote(n ? `Took ${n} out of your Google Calendar.` : '');
+        setNote(n ? `Removed ${n} from your Google Calendar.` : '');
       }
       await saveGcalSetting(uid, { on: false });
       forgetToken();
@@ -53,7 +53,7 @@ export function CalendarSettings({ uid, owner, Row, Toggle }: { uid: string; own
   };
   return (
     <>
-      <Row title="Add my classes and meetings to Google Calendar" hint={g?.on && g.email ? `On, in ${g.email}. Changes go there while ELT Suite is open.` : 'Your classes and meetings appear in your Google Calendar, with their video links and a link back here.'}>
+      <Row title="Add my classes and meetings to Google Calendar" hint={g?.on && g.email ? `On, in ${g.email}. Changes go to Google while ELT Suite is open.` : 'See your classes and meetings in Google Calendar, with their video links.'}>
         <Toggle label="Add my classes and meetings to Google Calendar" on={!!g?.on} onChange={(v) => !busy && void (v ? turnOn() : turnOff())} />
       </Row>
       {note && (
@@ -77,8 +77,8 @@ function VideoRows({ uid, Row, googleOn }: { uid: string; Row: RowT; googleOn: b
   useEffect(() => setUrl(kind === 'zoom' ? p.zoom ?? '' : kind === 'link' ? p.link ?? '' : ''), [kind, p.zoom, p.link]);
   useEffect(() => void (kind === 'teams' && prepareMicrosoft()), [kind]);
   const hint: Record<VideoKind, string> = {
-    eltsuite: 'Classes use their own video room, and meetings get one when they start.',
-    meet: googleOn ? 'Each new session gets a Google Meet link, made in your Google Calendar.' : 'Google Meet links are made with Google Calendar: turn on the switch above too.',
+    eltsuite: 'Classes use their own video room. Meetings get one when they start.',
+    meet: googleOn ? 'Each new session gets a Google Meet link from your Google Calendar.' : 'To make Google Meet links, turn on the Google Calendar switch above too.',
     teams: 'Each new session gets a Teams meeting. It needs a work or school Microsoft account.',
     zoom: 'Every new session uses your Zoom link below.',
     link: 'Every new session uses the link below.',
@@ -89,7 +89,7 @@ function VideoRows({ uid, Row, googleOn }: { uid: string; Row: RowT; googleOn: b
         <Select label="Video for new online sessions" value={kind} options={VIDEO_KINDS.map((v) => ({ v: v.k, label: v.label }))} onChange={(k) => void saveVideoPrefs(uid, { ...p, kind: k })} />
       </Row>
       {(kind === 'zoom' || kind === 'link') && (
-        <Row title={kind === 'zoom' ? 'Your Zoom link' : 'Your meeting link'} hint={kind === 'zoom' ? 'Your personal meeting room link, from the Zoom app (Meetings, Personal Room).' : 'A link that always opens your meeting room.'}>
+        <Row title={kind === 'zoom' ? 'Your Zoom link' : 'Your meeting link'} hint={kind === 'zoom' ? 'Your personal meeting room link, from the Zoom app (Meetings, Personal Room).' : 'Use a link that always opens your meeting room.'}>
           <span className="set-email">
             <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" aria-label={kind === 'zoom' ? 'Your Zoom link' : 'Your meeting link'} inputMode="url" spellCheck={false} />
             <button type="button" className="btn small-btn" disabled={!cleanUrl(url) || cleanUrl(url) === (kind === 'zoom' ? p.zoom : p.link)} onClick={() => void saveVideoPrefs(uid, { ...p, [kind]: cleanUrl(url) })}>

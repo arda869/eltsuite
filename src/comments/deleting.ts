@@ -30,11 +30,11 @@ export function deleteComment(at: CommentPlace, which: Which | Which[], what = '
   });
   const undo = async () => {
     const kept = (await taken).flatMap((d) => d.kept ?? []);
-    if (!kept.length) throw new Error('It had gone already');
+    if (!kept.length) throw new Error('Already deleted');
     for (const d of await Promise.all(kept.map((k) => ask({ restore: k })))) if (d.status !== 'ok') throw new Error(d.status);
     say(ids, false);
     more.back?.();
   };
   showUndo(`Deleted the ${what}.`, undo);
-  taken.catch(() => { say(ids, false); more.back?.(); dismissUndo(); void tell(`We couldn’t delete the ${what} just now. It’s still here. Check your connection and try again.`); });
+  taken.catch(() => { say(ids, false); more.back?.(); dismissUndo(); void tell(`We couldn’t delete the ${what}. It’s still here. Check your connection and try again.`); });
 }

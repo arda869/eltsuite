@@ -15,7 +15,7 @@ export function answerText(key:Record<string,unknown>,node?:JSONContent):string 
   if(key.k&&typeof key.k==='object')return Object.entries(key.k).map(([name,value])=>`${({answers:'Answers',fixes:'Corrections',sentence:'Sentence',odd:'Odd word',map:'Choices',order:'Order',range:'Words',groups:'Groups'} as Record<string,string>)[name]||name}: ${Array.isArray(value)?value.map(item=>typeof item==='number'?item+1:Array.isArray(item)?item.map(index=>Number(index)+1).join(', '):String(item)).join(' / '):typeof value==='number'?value+1:String(value)}`).join('; ');
   return 'No answer yet';
 }
-export function answerReviewError(node:JSONContent|undefined,key:Record<string,unknown>):string {if(!node)return 'Open the source activity to review this question.';try{checkedKey(node,key);return '';}catch(error){return error instanceof Error?error.message:'Check this answer.';}}
+export function answerReviewError(node:JSONContent|undefined,key:Record<string,unknown>):string {if(!node)return 'Open the original activity to check this question.';try{checkedKey(node,key);return '';}catch(error){return error instanceof Error?error.message:'Check this answer.';}}
 
 function Values({value,onChange,label}:{value:unknown;onChange:(value:unknown)=>void;label:string}) {
   if(typeof value==='string')return <label className="answer-review-field"><span>{label}</span><textarea rows={2} value={value} onChange={event=>onChange(event.target.value)}/></label>;

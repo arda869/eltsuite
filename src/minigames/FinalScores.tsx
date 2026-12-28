@@ -85,7 +85,7 @@ export function FinalScores({ game, look, title, final, sound, groups = false, o
         style={{ '--f': `${fit.f}px`, '--rows': Math.ceil(list.length / fit.cols), '--cols': fit.cols } as CSSProperties} data-wrap={fit.wrap || undefined} data-scrolls={fit.scrolls || undefined}>
         {steps > 0 && <ol className={'mf-steps' + (list.length ? '' : ' is-alone')}>{rows.slice(0, steps).map((r, i) => <li key={i} {...line(r)} style={{ ...rise(i), order: [2, 1, 3, 4][i] }}><div className="mf-plate">{who(r)}{score(r)}</div><div className="mf-step">{place(r)}</div></li>)}</ol>}
         {list.length > 0 && <ol className="mf-rows" start={steps + 1}>{list.map((r, i) => <li key={i} {...line(r)} style={rise(steps + i)}>{place(r)}{who(r)}{score(r)}</li>)}</ol>}
-        {!rows.length && <p className="mf-none">The scores come here when somebody finishes.</p>}
+        {!rows.length && <p className="mf-none">The scores will be here when somebody finishes.</p>}
       </div>
       {still.length > 0 && <p className="mf-still"><b>Still playing</b>{still.map((l, i) => <span key={i} className={l.me ? 'is-me' : undefined}>{l.n}<i>{unit.show(l.s)}<span className="mini-said"> {unit.say(l.s).replace(/^\S+\s*/, '')} so far</span></i></span>)}</p>}
       {onLeave && <div className="mf-foot"><button type="button" className="mini-other" onClick={onLeave}>{leave}</button></div>}

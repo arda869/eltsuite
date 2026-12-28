@@ -342,13 +342,13 @@ function Notes({ cur, canEdit, patch }: { cur: ReadSource; canEdit: boolean; pat
     let next = parts;
     if (what === 'pages') {
       if (pg) {
-        if (!(await ask('Turn off page numbers? Each line becomes a bullet point that starts with its page, like “p. 12 …”.', { ok: 'Turn off page numbers' }))) return;
+        if (!(await ask('Turn off page numbers? Each line becomes a bullet point that starts with its page number, like “p. 12 …”.', { ok: 'Turn off page numbers' }))) return;
         next = next.map((p) => ({ ...p, notes: asDoc([...blocksOf(p.notes), ...rowsToBullets(p.rows ?? [])]), rows: [] }));
       } else next = next.map((p) => ({ ...p, rows: (p.rows?.length ? p.rows : [oneRow(blocksOf(p.notes).length ? p.notes! : null)]), notes: null }));
       pg = !pg;
     } else {
       if (ch) {
-        if (!(await ask('Turn off chapters? Each chapter title becomes a heading in your notes, with its notes under it.', { ok: 'Turn off chapters' }))) return;
+        if (!(await ask('Turn off chapters? Each chapter title becomes a heading in your notes.', { ok: 'Turn off chapters' }))) return;
         next = pg
           ? [{ id: 'all', title: '', rows: next.flatMap((p) => [...(p.title.trim() ? [oneRow(asDoc([heading(p.title.trim())]))] : []), ...(p.rows ?? [])]) }]
           : [{ id: 'all', title: '', notes: asDoc(next.flatMap((p) => [...(p.title.trim() ? [heading(p.title.trim())] : []), ...blocksOf(p.notes)])) }];
@@ -361,15 +361,15 @@ function Notes({ cur, canEdit, patch }: { cur: ReadSource; canEdit: boolean; pat
     pages ? (
       <PageLines rows={p.rows ?? []} canEdit={canEdit} onChange={(r) => setPart(i, { rows: r })} />
     ) : (
-      <NoteBox key={cur.id + p.id} value={p.notes} placeholder={chapters ? 'Your notes on this chapter' : 'Your notes on this source: key ideas, quotations with their pages, how it links to your teaching'} onSave={(c) => setPart(i, { notes: c })} />
+      <NoteBox key={cur.id + p.id} value={p.notes} placeholder={chapters ? 'Your notes on this chapter' : 'Your notes on this source: key ideas, quotations with their pages, and ideas for your teaching'} onSave={(c) => setPart(i, { notes: c })} />
     );
   return (
     <section className="pd-notes">
       <span className="pd-notes-h">
         <b>Notes</b>
         <span className="pd-switches">
-          <Switch on={chapters} label="Chapters" hint="Notes under chapter titles you can fold away" disabled={!canEdit} onClick={() => void turn('chapters')} />
-          <Switch on={pages} label="Page numbers" hint="A ruled notebook: the page in the margin, your note beside it" disabled={!canEdit} onClick={() => void turn('pages')} />
+          <Switch on={chapters} label="Chapters" hint="Notes under chapter titles that open and close" disabled={!canEdit} onClick={() => void turn('chapters')} />
+          <Switch on={pages} label="Page numbers" hint="Page numbers in the margin, with your notes beside them" disabled={!canEdit} onClick={() => void turn('pages')} />
         </span>
       </span>
       {chapters ? (
@@ -475,7 +475,7 @@ export function PdReading({ d, canEdit }: { d: SharedDoc & { pd?: { style?: Cite
               </span>
             </button>
           ))}
-          {!list.length && <span className="hint pd-none">Your books, chapters, articles and web pages appear here.</span>}
+          {!list.length && <span className="hint pd-none">Your books, chapters, articles and web pages will be here.</span>}
         </nav>
         <div className="pd-style">
           <span className="pd-k">Citation style</span>
@@ -487,7 +487,7 @@ export function PdReading({ d, canEdit }: { d: SharedDoc & { pd?: { style?: Cite
           <div className="pd-sheet">
             <span className="pd-sheet-h">
               <b>{editing.id ? 'Edit the details' : 'A new source'}</b>
-              <span className="hint">Fill in what you have. The reference below is written as you type.</span>
+              <span className="hint">Fill in the details you have. The reference below is written as you type.</span>
             </span>
             <SourceForm init={editing} style={style} onSave={(s) => void save(s)} onCancel={() => setEditing(null)} />
           </div>
@@ -548,7 +548,7 @@ export function PdReading({ d, canEdit }: { d: SharedDoc & { pd?: { style?: Cite
               <TypeIcon t="book" size={34} />
             </span>
             <strong>Start your reading list</strong>
-            <span className="hint">Add what you read for your course or your own development. Each source gets its reference in the style you choose, and your collab documents can cite it.</span>
+            <span className="hint">Add what you read for a course or your own development. Each source gets a reference in the style you choose, ready to cite in your Collab documents.</span>
             {canEdit && (
               <span className="pd-empty-acts">
                 {(['book', 'chapter', 'article', 'web'] as SourceType[]).map((t) => (

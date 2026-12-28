@@ -133,7 +133,7 @@ try {
   const shareButton = t.getByRole('button', { name: 'Show this screen to the class', exact: true }), screenOf = async name => { const row = t.locator('.live-panel .lr-row', { hasText: name }); if (await row.getAttribute('aria-expanded') !== 'true') await row.click(); await shareButton.waitFor(); };
   await screenOf(other[first]);
   assert.ok(await shareButton.isDisabled(), 'an explainer’s screen shows the word, so it can’t be shared');
-  await t.getByText('This screen shows the word on the board, so the guesser would see it.', { exact: false }).waitFor();
+  await t.getByText('This screen shows the word, so the guesser would see it.', { exact: false }).waitFor();
   await screenOf(first);
   assert.ok(await shareButton.isEnabled(), 'the guesser’s screen has no word, so it can be shared');
   pass('4.12 the guesser’s screen never shows the word; everyone else sees it once the teacher shows it');
@@ -341,7 +341,7 @@ try {
   const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
-  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Crossword');
+  await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill('Crossword');
   await dialog.getByRole('option', { name: ADD_NAME.Crossword, exact: true }).click();
   const puzzle = t.locator('.pq-node[data-kind="crossword"]').last(); await puzzle.waitFor();
   const typed = [['airport', 'A place where planes land.'], ['train', 'It runs on rails.'], ['port', 'Ships stop here.']];
@@ -356,11 +356,11 @@ try {
   await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
   await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
   for (const label of ['Back to the board', 'Paired crossword']) {
-    await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(label);
+    await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
   }
   // Hangman is no longer added: Word bridge does its job. One that a lesson already has opens as before.
-  await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill('Hangman');
+  await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill('Hangman');
   await dialog.getByRole('option', { name: /word bridge/i }).first().waitFor();
   assert.equal(await dialog.getByRole('option', { name: /hangman/i }).count(), 0, 'Hangman is still offered');
   await shot(t, '4.14-hangman-gallery');

@@ -57,6 +57,7 @@ import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
 import { readyIn } from '../minigames/kinds';
+import { sureOfSamples } from '../minigames/samples';
 import { miniGroup, miniGroups, miniName, type MiniGroup } from '../minigames/model';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
@@ -83,18 +84,18 @@ type Entry = { id: string; star: string; title: string; kind: FileKind; who: str
 type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
 const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty: string }> = {
-  lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
-  collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
-  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
-  pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one to start.' },
-  minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'The games you make will appear here. Choose New minigame to make your first one.' },
-  flashcards: { name: 'Flashcards', kinds: ['flash'], color: APP_COLOUR.flashcards, empty: 'The sets you make will appear here. Choose one above to start.' },
-  writing: { name: 'Writing feedback', kinds: ['write'], color: APP_COLOUR.writing, empty: 'The writing tasks you make will appear here, with how many texts are waiting for you. Choose one above to start.' },
-  maps: { name: 'Map maker', kinds: ['map'], color: APP_COLOUR.maps, empty: 'The maps you make will appear here. Choose one above to start.' },
-  charts: { name: 'Chart maker', kinds: ['chart'], color: APP_COLOUR.charts, empty: 'The charts you make will appear here. Choose one above to start.' },
-  talks: { name: 'AI conversation', kinds: ['talk'], color: APP_COLOUR.talks, empty: 'The conversations you make will appear here. Choose a situation above to start.' },
-  pronunciation: { name: 'Pronunciation', kinds: ['say'], color: APP_COLOUR.pronunciation, empty: 'The practices you make will appear here, with how many recordings are waiting for you. Choose one above to start.' },
-  media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
+  lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Choose New lesson to start your first one.' },
+  collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Choose New document to start your first one.' },
+  reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'Keep notes and citations for the books and articles you read. Choose New Reading Journal to start one.' },
+  pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'Upload a PDF to start.' },
+  minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'Choose New minigame to make your first one.' },
+  flashcards: { name: 'Flashcards', kinds: ['flash'], color: APP_COLOUR.flashcards, empty: 'Choose an option above to start your first set.' },
+  writing: { name: 'Writing feedback', kinds: ['write'], color: APP_COLOUR.writing, empty: 'Make your first writing task. This list will show how many texts you still have to read.' },
+  maps: { name: 'Map maker', kinds: ['map'], color: APP_COLOUR.maps, empty: 'Choose an option above to start your first map.' },
+  charts: { name: 'Chart maker', kinds: ['chart'], color: APP_COLOUR.charts, empty: 'Choose an option above to start your first chart.' },
+  talks: { name: 'AI conversation', kinds: ['talk'], color: APP_COLOUR.talks, empty: 'Choose a situation above to start your first conversation.' },
+  pronunciation: { name: 'Pronunciation', kinds: ['say'], color: APP_COLOUR.pronunciation, empty: 'Make your first practice. This list will show how many recordings you still have to hear.' },
+  media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Choose New to make your first recording or video.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
 const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', flashcards: 'Filter these sets', writing: 'Filter these writing tasks', maps: 'Filter these maps', charts: 'Filter these charts', talks: 'Filter these conversations', pronunciation: 'Filter these practices', media: 'Filter this list' };
@@ -105,10 +106,10 @@ const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', spe
 /** Extra tools: what is in one file, the blank card, and what the ready-made ones are called. */
 const TOOLS: Record<ToolApp, { kind: ToolKind | 'flash'; make: string; blank: [string, string]; things?: string }> = {
   flashcards: { kind: 'flash', make: 'New set', blank: ['Blank set', 'Type, paste a list or use AI'] },
-  writing: { kind: 'write', make: 'New writing task', blank: ['Your own task', 'Write it, or paste it in'], things: 'tasks' },
+  writing: { kind: 'write', make: 'New writing task', blank: ['Your own task', 'Type or paste your own'], things: 'tasks' },
   maps: { kind: 'map', make: 'New map', blank: ['Blank map', 'Draw it yourself'] },
   charts: { kind: 'chart', make: 'New chart', blank: ['Blank chart', 'Type your own figures'] },
-  talks: { kind: 'talk', make: 'New conversation', blank: ['Your own situation', 'You choose what happens'], things: 'situations' },
+  talks: { kind: 'talk', make: 'New conversation', blank: ['Your own situation', 'You decide what happens'], things: 'situations' },
   pronunciation: { kind: 'say', make: 'New practice', blank: ['Your own words', 'Type words or a sentence'] },
 };
 const NONE: Entry[] = [];
@@ -291,14 +292,14 @@ export function AppFiles({ app }: { app: AppKey }) {
   const sheeted = handheld && (app === 'media' || (!!starts && starts !== 'minigames'));
   // Media Editor on a phone is Record and your recordings. Everything else is behind See all.
   const front = handheld && app === 'media' && !params.has('show') && !params.has('all');
-  const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
+  const say = (what: string) => () => void tell(`We couldn’t ${what}. Check your connection and try again.`);
   const remove = (d: SharedDoc) => {
     const step = instant.run({ files: { [d.id]: { gone: true } } }, () => removeSharedDoc(d.id));
     showUndo(`Deleted “${d.title}”.`, () => step.then(() => restoreSharedDoc(d)));
     step.catch(() => { dismissUndo(); say(`delete “${d.title}”`)(); });
   };
   const rename = async (d: SharedDoc) => {
-    const name = (await askText('What should it be called?', d.title))?.trim();
+    const name = (await askText('New name', d.title))?.trim();
     if (name && name !== d.title) await instant.run({ files: { [d.id]: { name } } }, () => renameDoc(d.id, name)).catch((e) => void tell(nameFailed(e)));
   };
   const copy = (d: SharedDoc) => void copyJob(d.title, () => copyBeside(d, { uid, name: user?.displayName || 'Teacher' }), (id, job) => setJob(job, { open: () => open(`/doc/${id}`) }));
@@ -317,12 +318,12 @@ export function AppFiles({ app }: { app: AppKey }) {
     const { item, project, is } = e.media!, ok = is === 'video' ? 'Delete video' : 'Delete recording';
     try {
       if (project) {
-        if (await ask(`Delete “${e.title}”? The video you’re making goes. A finished video made from it stays. You can’t undo this.`, { ok, danger: true })) await removeProject(uid, project.id);
+        if (await ask(`Delete “${e.title}”? Your unfinished video will be deleted. Any finished video you made from it stays. You can’t undo this.`, { ok, danger: true })) await removeProject(uid, project.id);
         return;
       }
       if (!item) return;
       await binMedia(uid, item, is);
-    } catch { void tell(`We couldn’t delete “${e.title}” just now. Check your connection and try again.`); }
+    } catch { void tell(`We couldn’t delete “${e.title}”. Check your connection and try again.`); }
   };
   const menuFor = (e: Entry): MenuItem[] => {
     const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
@@ -343,7 +344,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
-        { label: 'Share…', icon: 'person', onClick: () => setSharing(d) },
+        { label: 'Share…', icon: 'person', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
@@ -456,7 +457,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           <Loader label={`Opening ${a.name}`} />
         ) : failed && !shown.length ? (
           <div className="af-empty" role="alert">
-            <strong>We couldn’t load your {things} just now</strong>
+            <strong>We couldn’t load your {things}</strong>
             <span className="hint">Check your connection and try again. Your files are safe.</span>
             <button type="button" className="btn ghost" onClick={retry}>Try again</button>
           </div>
@@ -499,7 +500,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             </span>
             {app === 'media' ? <MediaEmpty tab={tab} show={show} searching={!!s} library={libName(org)} onNew={() => (show === 'all' ? setMaking('ask') : makeMedia(show === 'video' ? 'video' : 'recording'))} /> : <>
             <strong>{s ? 'Nothing matches' : tab === 'starred' ? 'Nothing starred yet' : tab === 'shared' ? 'Nothing shared with you yet' : tab === 'library' ? `Nothing in ${libName(org)} yet` : `No ${things} yet`}</strong>
-            <span className="hint">{s ? 'Try other words, or look in all your files with Search at the top.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it appears here.` : tab === 'library' ? 'What your organisation’s teachers add there appears here.' : a.empty}</span>
+            <span className="hint">{s ? 'Try other words, or use Search at the top to look in all your files.' : tab === 'starred' ? 'Star a file to find it here quickly.' : tab === 'shared' ? `When someone shares ${app === 'lessons' ? 'a lesson' : 'a file'} with you, it’ll be here.` : tab === 'library' ? 'Files your organisation’s teachers add there show here.' : a.empty}</span>
             </>}
           </div>
         )}
@@ -524,10 +525,10 @@ export function AppFiles({ app }: { app: AppKey }) {
 function MediaEmpty({ tab, show, searching, library, onNew }: { tab: Tab; show: Show; searching: boolean; library: string; onNew: () => void }) {
   const what = show === 'audio' ? 'recordings' : show === 'video' ? 'videos' : 'recordings or videos';
   const one = show === 'audio' ? 'a recording' : show === 'video' ? 'a video' : 'a recording or a video';
-  if (searching) return <><strong>Nothing matches</strong><span className="hint">Try other words. Titles, scripts and captions are all searched.</span></>;
-  if (tab === 'starred') return <><strong>No starred {what} yet</strong><span className="hint">Choose the star beside {one} to find it here quickly.</span></>;
+  if (searching) return <><strong>Nothing matches</strong><span className="hint">Try other words. We look in titles, scripts and captions.</span></>;
+  if (tab === 'starred') return <><strong>No starred {what} yet</strong><span className="hint">Star {one} to find it here quickly.</span></>;
   const files = <Link className="btn" to="/my-files">Open My Files</Link>;
-  if (tab === 'shared') return <><strong>No {what} shared with you yet</strong><span className="hint">When a colleague shares {one} with you, it appears here. They choose Share… on it in My Files and add your name.</span>{files}</>;
-  if (tab === 'library') return <><strong>No {what} in {library} yet</strong><span className="hint">Sound and video files uploaded to its folders appear here. To share {one} from your own list, choose Share… on it in My Files.</span>{files}</>;
-  return <><strong>No {what} yet</strong><span className="hint">Make one here, or add one to My Files. It can go in any of your lessons.</span><button type="button" className="btn" onClick={onNew}>{show === 'audio' ? 'Make a recording' : show === 'video' ? 'Make a video' : 'Make a recording or a video'}</button></>;
+  if (tab === 'shared') return <><strong>No {what} shared with you yet</strong><span className="hint">When a colleague shares {one} with you, it’ll be here. They choose Share… in My Files and add your name.</span>{files}</>;
+  if (tab === 'library') return <><strong>No {what} in {library} yet</strong><span className="hint">Sound and video files from the library’s folders show here. To share {one} of your own, choose Share… in My Files.</span>{files}</>;
+  return <><strong>No {what} yet</strong><span className="hint">Make a file here or add one to My Files, then use it in any lesson.</span><button type="button" className="btn" onClick={onNew}>{show === 'audio' ? 'Make a recording' : show === 'video' ? 'Make a video' : 'Make a recording or a video'}</button></>;
 }

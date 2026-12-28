@@ -154,7 +154,7 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, phot
               <div className="mail-from" {...ce}>
                 <span className="mail-face" aria-hidden="true">{(attrs.meta || 'S').trim().charAt(0).toUpperCase()}</span>
                 {field('meta', 'Sara', 'v')}
-                {editable ? <input aria-label="To whom, and when" className="mail-when box-input" value={time} placeholder="to me · 09:14" onChange={(e) => setMore({ extra: e.target.value })} /> : time && <span className="mail-when">{time}</span>}
+                {editable ? <input aria-label="Recipient and time" className="mail-when box-input" value={time} placeholder="to me · 09:14" onChange={(e) => setMore({ extra: e.target.value })} /> : time && <span className="mail-when">{time}</span>}
               </div>
             )}
             <div className="tbox-body">{children}</div>

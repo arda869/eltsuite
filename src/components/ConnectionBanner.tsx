@@ -33,7 +33,7 @@ export function ConnectionBanner() {
   return (
     <div ref={ref} className={'conn-banner' + (online ? ' ok' : '')} role="status">
       <span className="conn-dot" aria-hidden="true" />
-      {online ? 'You’re back online.' : 'You’re offline. Your work is kept on this device.'}
+      {online ? 'You’re back online.' : 'You’re offline. Your work is saved on this device.'}
     </div>
   );
 }

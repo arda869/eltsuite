@@ -63,7 +63,7 @@ export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placin
     typing: {}, setTyping: () => {}, back: () => {},
   };
   return <>
-    {placing && <div className="cx-catch" onPointerDown={(e) => { if (e.button) return; e.preventDefault(); if (draft && text.trim()) return; /* the one being written is put away first */ start('', frac(e.clientX, e.clientY)); }} aria-label="Click where the comment goes" />}
+    {placing && <div className="cx-catch" onPointerDown={(e) => { if (e.button) return; e.preventDefault(); if (draft && text.trim()) return; /* the one being written is put away first */ start('', frac(e.clientX, e.clientY)); }} aria-label="Click where you want the comment" />}
     <OnPage place={place} host={stack} scroller={scroller.current} />
   </>;
 }

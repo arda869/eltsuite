@@ -8,9 +8,9 @@ import { beatsFrom, beatsProblem, saidAlike } from './soundRules';
 // and how each word is heard. A game that says nothing aloud shows only its line, and a word game shows nothing.
 
 const TIPS: Partial<Record<MiniKind, string>> = {
-  safari: 'Learners hear the word and look for it among similar ones. Put commas between similar words: “bad, bird”.',
+  safari: 'Learners hear the word and look for it among similar words. Put commas between similar words: “bad, bird”.',
   drums: 'Write the syllables with hyphens, and the strong one in capitals: pho-TO-gra-pher.',
-  potato: 'Learners say an answer aloud and pass the potato on. Nothing is recorded or checked. An example is optional: it shows them what to say.',
+  potato: 'Learners say an answer aloud and pass the potato on. Nothing is recorded or checked. Add an example if you want to show them what to say.',
 };
 
 /** space: where the game's media are kept (media.ts): a class's id, "user:…", "share:…" or "doc:…". */

@@ -80,7 +80,7 @@ export async function lessonTaskBody(use: Use): Promise<TaskBody | null> {
   }
   const key = await loadKey(use.classId, use.itemId, use.taskId).catch(() => ({}));
   const restored=mergeKey(content,key);
-  if(hasUnresolvedActivities(restored)) throw new Error('The saved activity cards could not be loaded. Reopen the task before saving it to your resources.');
+  if(hasUnresolvedActivities(restored)) throw new Error('We couldn’t load the activity cards. Open the task again before you save it.');
   return { title: String(d.title ?? 'Task'), instructions: String(d.instructions ?? ''), instrDoc: d.instrDoc ?? null, content: restored };
 }
 

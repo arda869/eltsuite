@@ -18,6 +18,8 @@ html:root .gamecard > img { display: block; width: 100%; height: auto; aspect-ra
 .hint.gamecard-note { display: block; margin-top: 8px; font: 13px/1.4 var(--sans); }
 /* The message is as wide as the card, not as wide as a task. */
 .bub-doc.has-blocks:has(.gamecard) { min-width: 0; }
+/* Words over it don't touch it. */
+.bub-doc :not(:first-child) > .gamecard { margin-top: 8px; }
 /* Where a message is written it is one low row, clear of the buttons under it. */
 .chat-editor .gamecard { flex-direction: row; align-items: center; width: 340px; }
 html:root .chat-editor .gamecard > img { flex: 0 0 116px; width: 116px; }
@@ -38,3 +40,4 @@ html:root .gp-card img { display: block; width: 100%; height: auto; aspect-ratio
 .gp-h { margin: 0; font: 800 11px/1.3 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .gp-h:not(:first-child) { margin-top: 12px; }
 @media (max-width: 640px) { .gp-grid { grid-template-columns: 1fr 1fr; } .wn.gamecard-win { --wn-w: 100%; } }
+.bub-answers-h { flex-basis: 100%; font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

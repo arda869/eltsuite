@@ -140,9 +140,9 @@ test('a shorter time limit names the learners it would hand in, by their own sta
   assert.deepEqual(names(60, 30), ['Ada'], 'not who is in, still in time, or over already');
   assert.deepEqual(names(null, 20), ['Ada', 'Ben', 'Dia']);
   assert.deepEqual([names(60, 90), names(60, null), names(60, 50)], [[], [], []]);
-  assert.equal(cutQuestion([{ name: 'Ada' }], 30), 'Change the time limit to 30 minutes? That ends the time of 1 learner now: Ada. Their exam is handed in with what is saved, and they can’t write any more. You can’t undo this.');
-  assert.match(cutQuestion([{ name: 'Ada' }, { name: 'Ben' }], 1), /to 1 minute\? That ends the time of 2 learners now: Ada and Ben\. Their exams are/);
-  assert.match(cutQuestion(runs, 5), /^Change the time limit to 5 minutes\? That ends the time of 4 learners now\. /);
+  assert.equal(cutQuestion([{ name: 'Ada' }], 30), 'Change the time limit to 30 minutes? Time will be up now for 1 learner: Ada. Their saved answers will be handed in, and they can’t write any more. You can’t undo this.');
+  assert.match(cutQuestion([{ name: 'Ada' }, { name: 'Ben' }], 1), /to 1 minute\? Time will be up now for 2 learners: Ada and Ben\. Their saved answers will be handed in/);
+  assert.match(cutQuestion(runs, 5), /^Change the time limit to 5 minutes\? Time will be up now for 4 learners\. /);
 });
 
 test('labels show only what waits', () => {

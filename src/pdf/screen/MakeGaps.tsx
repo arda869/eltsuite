@@ -62,7 +62,7 @@ export function useGaps({ file, pages, cur, active, all, edits, store, editor, s
       }
       // Only what is different is saved.
       store.saveAll([...out].filter(([id, e]) => id === block || JSON.stringify({ ...e, at: 0, by: 0 }) !== JSON.stringify({ ...had.find((x) => x.id === id), at: 0, by: 0 })));
-    }).catch((e) => { console.error('gaps', e); void tell(e instanceof EditError && e.why === 'locked' ? LOCKED : 'We couldn’t make that gap just now. Try again. Your PDF is safe.'); });
+    }).catch((e) => { console.error('gaps', e); void tell(e instanceof EditError && e.why === 'locked' ? LOCKED : 'We couldn’t make that gap. Try again. Your PDF is safe.'); });
     line.current = run;
     return run;
   };
@@ -111,12 +111,12 @@ export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copie
   const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur], scan = here?.kind === 'scan';
   return (
     <Panel icon="gap" title="Make gaps" onClose={onClose} foot={mine.length > 0 && <button type="button" className="btn primary pds-big" onClick={copies}><Ic n="copies" /> Make the two copies</button>}>
-      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make its words into gaps. You can still put a gap box on the page.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click a gap to change or remove the gap.'}</p>
-      {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Take a gap out, or shorten it with Edit text.</p>)}
+      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make gaps in its words. You can still add a gap box.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click a gap to change or remove it.'}</p>
+      {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Remove a gap, or shorten it with Edit text.</p>)}
       {scan && addGap && <button type="button" className="btn pds-big" onClick={addGap}><Ic n="gap" /> Add a gap box</button>}
-      {(!scan || mine.length > 0) && <><Switch label="Show the answers" hint="Off shows the page as a learner sees it" on={show} set={setShow} />
-      <Switch label="All gaps the same length" hint="So the length gives nothing away." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} /></>}
-      {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'Mixed up' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag the word box where you want on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'The answers in a box, for learners to choose from.'}</small>{order !== 'none' && <button type="button" className="btn small-btn" onClick={() => toView(`.pdf-box[data-ex="${ex.key}"]`)}>Show the word box on the page</button>}</div>}
+      {(!scan || mine.length > 0) && <><Switch label="Show the answers" hint="Turn this setting off to see the page as a learner" on={show} set={setShow} />
+      <Switch label="All gaps the same length" hint="Learners can’t see how long the answer is." on={setup.sameLength !== false} set={(v) => { put({ sameLength: v }); gaps.relength(v); }} /></>}
+      {ex && <div className="pds-f"><span>Word box{mine.length > 1 ? ` for ${ex.name}${many && ex.n ? `, page ${ex.page + 1}` : ''}` : ''}</span><Seg label="Word box" value={order} set={(o) => gaps.setBox(ex, o)} options={[{ k: 'none', label: 'None' }, { k: 'mixed', label: 'In a random order' }, { k: 'az', label: 'A to Z' }]} /><small>{order !== 'none' ? 'Drag the word box to any place on the page.' : isWordBox(ex) ? 'This exercise already has a word box.' : 'Learners choose the answers from this box.'}</small>{order !== 'none' && <button type="button" className="btn small-btn" onClick={() => toView(`.pdf-box[data-ex="${ex.key}"]`)}>Show the word box on the page</button>}</div>}
       {(!scan || mine.length > 0) && <h3>Answer key</h3>}
       {!scan && !mine.length && <p className="hint">No gaps yet. The answer key fills as you make gaps.</p>}
       {mine.map((e) => (
@@ -125,7 +125,7 @@ export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copie
           <ol>{e.gaps.map((g, i) => <li key={g.id}><button type="button" className={gaps.chosen === g.id ? 'on' : ''} onClick={() => { gaps.setChosen(g.id); toView(`[data-gap="${g.id}"]`); }}><i>{i + 1}</i><span>{[g.answer, ...(g.also ?? [])].join(' / ')}</span><Ic n="draw" size={14} /></button></li>)}</ol>
         </div>
       ))}
-      {mine.length > 0 && <p className="hint">Give learners the learner’s copy, not this file. People who can open this file could find the answers.</p>}
+      {mine.length > 0 && <p className="hint">Give learners the learner’s copy, not this file. Anyone who can open this file may find the answers.</p>}
     </Panel>
   );
 }

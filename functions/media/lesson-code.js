@@ -16,7 +16,7 @@ import { issueMediaQrGrantForTeacher, qrGrant, savedMediaMode } from './script-a
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You can’t make a code for this lesson.');
-const gone = () => new HttpsError('not-found', 'This page isn’t here any more.');
+const gone = () => new HttpsError('not-found', 'We couldn’t find this page. It may have been deleted.');
 const MAX = 80;
 
 // Nobody can guess an address or list them: 12 letters and digits, about 59 bits. No letters that look alike,

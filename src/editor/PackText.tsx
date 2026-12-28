@@ -106,7 +106,7 @@ export function PackText(p: NodeViewProps) {
     ],
     content: packDoc(kind, text, d.removed),
     editorProps: {
-      attributes: { 'aria-label': 'The text learners read', role: 'textbox', 'aria-multiline': 'true' },
+      attributes: { 'aria-label': 'Text for learners', role: 'textbox', 'aria-multiline': 'true' },
       transformPastedHTML: (html) => html.replace(/<(?!\/?(p|br|div)\b)[^>]+>/gi, ''),
       handleKeyDown: (_, e) => {
         // The lesson's own Undo and Redo: what is typed here is part of the lesson.

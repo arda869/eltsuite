@@ -15,7 +15,7 @@ const DONE = { yes: 'There', partly: 'Partly there', no: 'Not there', look: 'Hav
 export function TaskList({ task, talk }: { task: TaskCheck; talk?: boolean }) {
   const { words, min, state } = task.length;
   return <section className="gfb-task" aria-label="The task"><b>The task</b><ul>
-    {(min > 0 || !talk) && <li className={state === 'ok' ? '' : 'is-lack'}><span>{talk ? `${words} words said` : min ? `${words} of ${min} words` : `${words} words`}</span><em>{state === 'ok' ? (min ? 'Long enough' : '') : state === 'short' ? 'Too short to be complete' : 'A little short'}</em></li>}
+    {(min > 0 || !talk) && <li className={state === 'ok' ? '' : 'is-lack'}><span>{talk ? `${words} words said` : min ? `${words} of ${min} words` : `${words} words`}</span><em>{state === 'ok' ? (min ? 'Long enough' : '') : state === 'short' ? 'Too short' : 'A little short'}</em></li>}
     {task.parts.map((p, i) => <li key={i} className={p.done === 'yes' ? '' : 'is-lack'}><span>{p.asks}{p.quote && <q>{p.quote}</q>}</span><em>{DONE[p.done]}</em></li>)}
   </ul></section>;
 }

@@ -28,7 +28,7 @@ export function RenameLearner({ c, learner, learners, onClose }: { c: ClassDoc; 
       onClose();
     } catch (err) {
       console.error(err);
-      setError(tr(changeProblem(err) || 'We couldn’t change the name just now. Check your connection and try again.'));
+      setError(tr(changeProblem(err) || 'We couldn’t change the name. Check your connection and try again.'));
       setBusy(false);
     }
   }
@@ -65,7 +65,7 @@ export function MoveLearner({ c, learner, uid, onClose, onMoved }: { c: ClassDoc
       onMoved(to, done.name, done.pin);
     } catch (err) {
       console.error(err);
-      setError(tr(changeProblem(err) || `We couldn’t move ${first} just now. Check your connection and try again.`));
+      setError(tr(changeProblem(err) || `We couldn’t move ${first}. Check your connection and try again.`));
       setBusy(false);
     }
   }
@@ -74,7 +74,7 @@ export function MoveLearner({ c, learner, uid, onClose, onMoved }: { c: ClassDoc
       <button type="button" className="btn" disabled={busy} onClick={onClose}>{others?.length === 0 ? 'Close' : 'Cancel'}</button>
       {others?.length !== 0 && <button type="button" className="btn primary" disabled={busy || !to} onClick={() => void move()}>{busy ? 'Moving…' : `Move ${first}`}</button>}
     </>}>
-      {others?.length === 0 ? <p className="lr-how">You have no other class to move them to. Make one in Classes, then come back here.</p>
+      {others?.length === 0 ? <p className="lr-how">You have no other class yet. Make one in Classes, then come back here.</p>
         : !others && unread ? <p className="lr-how">{unread}</p> : (
         <div className="lr-form">
           <div className="field">

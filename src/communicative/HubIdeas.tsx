@@ -97,9 +97,9 @@ export function HubIdeasDrawer({ kind, ideas, own = 0, classId, lessonId, onUse,
             {on && preview === idea.key && <IdeaPreview kind={kind} node={idea.node} />}
           </li>;
         })}</ul> : <p className="hint hub-ideas-empty">Nothing at {level} yet. Press {level} to see every level.</p>}
-        <p className="hint hub-ideas-foot">{replaces ? `The ${itemWord(kind)} here work as a set, so the Hub’s take the place of yours. Everything stays editable, and Undo puts yours back.`
-          : own > 0 ? `Use this puts the Hub’s ${itemWord(kind)} first and keeps yours after them. Everything stays editable, and Undo puts it back.`
-            : `Use this puts the Hub’s ${itemWord(kind)} in your activity. Everything stays editable, and Undo puts it back.`}</p>
+        <p className="hint hub-ideas-foot">{replaces ? `The ${itemWord(kind)} here are a set, so they’ll replace yours. You can edit everything, or undo this.`
+          : own > 0 ? `Use this adds these ${itemWord(kind)} before yours. You can edit everything, or undo this.`
+            : `Use this adds these ${itemWord(kind)} to your activity. You can edit everything, or undo this.`}</p>
       </>}
     </aside>
   </div>, document.body);
@@ -138,7 +138,7 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
     } catch (cause) {
       if (wasStopped(cause)) { setRequestId(''); return; }
       const failure = cause as { message?: string; code?: string };
-      setError(failure.message || 'We couldn’t prepare the adaptation. Your activity is unchanged.');
+      setError(failure.message || 'We couldn’t adapt the activity. Your activity is still as it was.');
       const recoverable = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/internal'].includes(failure.code ?? '') || failure.message?.includes('still being prepared');
       if (!recoverable) setRequestId('');
     } finally { setBusy(false); }
@@ -149,11 +149,11 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
       const node = findActivityNode(adaptedSections(sections, review, kept)[0]?.content, idea.nodeId);
       if (!node) throw new Error('missing');
       onUse(node as JSONContent);
-    } catch { setError('This version no longer fits the activity. Try another version.'); }
+    } catch { setError('This version doesn’t work with the activity any more. Try another version.'); }
   };
   return <div className="hub-ideas-adapt">
     <button type="button" className="btn link small hub-ideas-back-link" onClick={onBack} disabled={busy}><UiIcon name="back" size={14} />All ideas</button>
-    <div><span className="eyebrow">Adapt for my class</span><h3>{idea.title}</h3><p className="hint">For {cls.name}{cls.level ? ` · ${cls.level}` : ''}. Only the words change: the {itemWord(idea.node.attrs?.kind as ActivityKind)} and how it works stay the same.</p></div>
+    <div><span className="eyebrow">Adapt for my class</span><h3>{idea.title}</h3><p className="hint">For {cls.name}{cls.level ? ` · ${cls.level}` : ''}. Only the words change. The {itemWord(idea.node.attrs?.kind as ActivityKind)} and the rules stay the same.</p></div>
     {live.showing ? <AiLive live={live} {...suiteWork.adapt} classId={cls.id} className="is-small" /> : review ? <>
       <p className="hub-ideas-summary">{review.changeSummary || 'Check each change. Untick any you don’t want.'}</p>
       <HubAdaptReview sections={sections} review={review} kept={kept} disabled={busy} onToggle={path => setKept(current => { const next = new Set(current); if (next.has(path)) next.delete(path); else next.add(path); return next; })} />
@@ -167,7 +167,7 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
         <button type="button" className="btn small-btn" disabled={busy} onClick={() => { setReview(null); setRequestId(''); }}>Try another version</button>
         <button type="button" className="btn primary small-btn" disabled={busy || !kept.size} onClick={use}>Use the adapted version</button>
       </> : <>
-        <span className="hint hub-ideas-cost">Uses 1 AI credit. Nothing changes until you choose what to keep.</span>
+        <span className="hint hub-ideas-cost">Uses 1 AI credit. You choose which changes to keep.</span>
         <AiButton type="button" credits={1} className="btn primary small-btn" working={busy || live.showing} disabled={busy || live.showing || (!changes.length && !instruction.trim())} onClick={() => void suggest()}>{busy ? 'Preparing…' : 'Suggest changes'}</AiButton>
       </>}
     </footer>

@@ -56,7 +56,7 @@ export function SharedRecap() {
       <main>
         {r === undefined ? <p className="hint" role="status">One moment…</p> : <RecapView r={r} />}
         {r && <p className="hint" style={{ marginTop: 24 }}>
-          Shared privately by the teacher with ELT Suite. Don’t pass the link on, please.
+          The teacher shared this recap with you privately. Please don’t pass the link on.
         </p>}
       </main>
     </div>

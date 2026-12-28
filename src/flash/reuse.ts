@@ -8,7 +8,7 @@ type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[]; t
 export type TaskDraft = { title: string; instructions: string; content: Node };
 
 export const REUSE: { k: ReuseKind; label: string; about: string }[] = [
-  { k: 'quiz', label: 'Quick quiz', about: 'One question for each phrase: learners choose the phrase for its meaning. Marked by the app.' },
+  { k: 'quiz', label: 'Quick quiz', about: 'One question for each phrase. Learners choose the phrase for its meaning, and it’s marked for them.' },
   { k: 'pair', label: 'Pair task', about: 'Partners explain their phrases to each other without saying them, then use them.' },
 ];
 
@@ -26,11 +26,11 @@ export function reuseProblems(kind: ReuseKind, phrases: Phrase[]): string[] {
   const out: string[] = [];
   if (!phrases.length) return ['Choose at least one phrase.'];
   const noWords = phrases.filter((p) => !clean(p.front));
-  if (noWords.length) out.push(`${noWords.length === 1 ? '1 card has' : `${noWords.length} cards have`} no words on the front, so ${noWords.length === 1 ? 'it' : 'they'} can’t go in a task. Untick ${noWords.length === 1 ? 'it' : 'them'}.`);
+  if (noWords.length) out.push(`${noWords.length === 1 ? '1 card has' : `${noWords.length} cards have`} no words on the front, so ${noWords.length === 1 ? 'it' : 'they'} can’t be in a task. Untick ${noWords.length === 1 ? 'it' : 'them'}.`);
   if (kind === 'quiz') {
     const noMeaning = phrases.filter((p) => clean(p.front) && !clean(p.back));
     if (noMeaning.length) out.push(`${list(noMeaning.map((p) => `“${clean(p.front)}”`))} ${noMeaning.length === 1 ? 'has' : 'have'} no meaning on the card, so a quiz can’t ask about ${noMeaning.length === 1 ? 'it' : 'them'}. Untick ${noMeaning.length === 1 ? 'it' : 'them'}, or choose the pair task.`);
-    if (phrases.length < 2) out.push('A quiz needs at least two phrases, so there is a choice to make.');
+    if (phrases.length < 2) out.push('A quiz needs at least two phrases, so learners have a choice.');
     const twins = phrases.filter((p, i) => phrases.some((q, j) => j < i && same(q.front, p.front)));
     if (twins.length) out.push(`${list([...new Set(twins.map((p) => `“${clean(p.front)}”`))])} ${twins.length === 1 ? 'is' : 'are'} in the list twice. Untick one of each, so every question has one right answer.`);
   }

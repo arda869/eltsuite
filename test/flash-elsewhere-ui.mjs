@@ -61,7 +61,7 @@ try {
   await p.getByLabel('Activity description').fill('A short vocabulary lesson.');
   await p.getByLabel('Lead in').fill('Ask about the last trip.');
   await p.getByRole('button', { name: 'Publish', exact: true }).click();
-  await p.getByText(/Published\. Teachers see this copy/).waitFor({ timeout: 30000 });
+  await p.getByText(/Published\. Teachers now see this copy/).waitFor({ timeout: 30000 });
   const id = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).find((k) => /^resourceHubPublished\/[^/]+$/.test(k)).split('/')[1]);
   await p.goto(`${base}/resource-hub?activity=lesson-${id}`);
   // The pages are pictures: the lesson's page, then its sheet of cards to cut out.

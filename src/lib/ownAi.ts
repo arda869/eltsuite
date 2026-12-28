@@ -38,7 +38,7 @@ export function ownAiCopy({ request, guide, send, material = '', title = '' }: {
   };
 }
 /** What a part of the copy holds, in the teacher’s words. */
-export const ownAiCopyLabel = (send: OwnAiSend): string => (send === 'nothing' ? 'Your request and the guide' : `Your request, the guide and ${send === 'lesson' ? 'the whole lesson' : `this ${send}`}`);
+export const ownAiCopyLabel = (send: OwnAiSend): string => (send === 'nothing' ? 'Your request and our instructions' : `Your request, our instructions and ${send === 'lesson' ? 'the whole lesson' : `this ${send}`}`);
 
 export type OwnAiFound = { status: 'found'; /** What was pasted, ready to read again with the lesson’s own elements. */ text: string; tasks: PlainTask[]; made: number; notes: Note[]; /** Written in the older form. */ old: boolean };
 export type OwnAiAnswer = { status: 'empty' } | { status: 'none'; asked: boolean; reason: string } | OwnAiFound;
@@ -51,11 +51,11 @@ export function readOwnAiAnswer(text: string): OwnAiAnswer {
   if (read.made || hasTitles(text)) return { status: 'found', text, tasks: read.tasks, made: read.made, notes: read.notes, old: false };
   // Nothing to use, but questions: the guide tells the AI to ask when it doesn’t know the level, the aim or the time.
   const asked = text.split('\n').some((line) => /\?\s*\**\s*$/.test(line.trim()));
-  return { status: 'none', asked, reason: asked ? 'That’s expected. Answer them in the chat, then paste its next answer here.' : 'We couldn’t find a task in this answer. A task starts with # and its title, and its questions are in curly brackets.' };
+  return { status: 'none', asked, reason: asked ? 'This is normal. Answer the questions in the chat, then paste the AI’s next answer here.' : 'We couldn’t find a task in this answer. A task starts with # and its title, and its questions are in curly brackets.' };
 }
 export { withFormatting };
 
 const quoted = (tasks: PlainTask[]) => { const names = tasks.map((t) => t.title).filter(Boolean).slice(0, 2).map((t) => `“${t}”`); return names.length ? `: ${names.join(tasks.length > 2 ? ', ' : ' and ')}${tasks.length > 2 ? '…' : ''}` : ''; };
 /** “Found 2 tasks: “At the hotel” and “Booking a room”.” */
-export const ownAiFoundText = (a: OwnAiFound, send: OwnAiSend): string => (a.old || send === 'text' || !a.tasks.some((t) => t.title) ? 'Found something we can use.' : `Found ${a.tasks.length === 1 ? 'one task' : `${a.tasks.length} tasks`}${quoted(a.tasks)}${a.tasks.length > 2 ? '' : '.'}`);
+export const ownAiFoundText = (a: OwnAiFound, send: OwnAiSend): string => (a.old || send === 'text' || !a.tasks.some((t) => t.title) ? 'We found something you can use.' : `Found ${a.tasks.length === 1 ? 'one task' : `${a.tasks.length} tasks`}${quoted(a.tasks)}${a.tasks.length > 2 ? '' : '.'}`);
 export const ownAiUseLabel = (a: OwnAiFound, send: OwnAiSend): string => (send === 'lesson' ? 'Use in this lesson' : send === 'text' ? 'Use this text' : send === 'task' ? (a.tasks.length > 1 ? 'Use these tasks' : 'Change this task') : a.tasks.length > 1 ? `Add ${a.tasks.length} tasks` : 'Add this task');

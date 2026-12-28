@@ -55,7 +55,7 @@ function laidOut(d: MazeDraft): { draft: MazeDraft; error: string } {
 const labelOf = (d: MazeDraft) => { const words = new Map([...d.path, ...d.wrong].map(w => [w.id, w.text])); return (id: string) => words.get(id) ?? ''; };
 
 const CHECKS: { check: MazeCheck; label: (d: MazeDraft) => string }[] = [
-  { check: 'route', label: d => { const all = d.path.length === 2 ? 'both' : `all ${d.path.length}`; return d.kind === 'sounds' ? `One way out, through ${all} phrases in order, each turn matching its sound` : `One way out, through ${all} words in order`; } },
+  { check: 'route', label: d => { const all = d.path.length === 2 ? 'both' : `all ${d.path.length}`; return d.kind === 'sounds' ? `One way out, through ${all} phrases in order, and each turn matches its sound` : `One way out, through ${all} words in order`; } },
   { check: 'wrong', label: d => d.wrong.length === 1 ? 'The wrong turn leads to a dead end' : d.wrong.length ? `All ${d.wrong.length} wrong turns lead to dead ends` : 'Every wrong turn leads to a dead end' },
   { check: 'words', label: () => 'Every word is in the maze once' },
   { check: 'fit', label: () => 'Fits on one A4 page with the instruction' },
@@ -199,10 +199,10 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
   let preview: ReactNode;
   if (tryC && trying) preview = <div className="mm-try"><LanguageMaze c={configForLearner(tryC, trying, 'try-a')} s={stateForLearner(tryC, trying, 'try-a')} person="try-a" teacher={false} canAct send={trySend} body={i => i.title} /></div>;
   else if (shown) preview = <div className={`mm-preview ${showingOld ? 'old' : ''}`}>
-    {showingOld && <p className="mm-old-note">This is your last maze that worked.</p>}
+    {showingOld && <p className="mm-old-note">This is your last working maze.</p>}
     <MazeSquares rows={shown.rows} cols={shown.cols} cells={shown.cells} walled isOpen={(a, b) => shown.open.includes(openKey(a, b))} look={look} label="Your maze" className="mm-grid" />
   </div>;
-  else preview = <div className="mm-empty"><p>Your maze appears here.</p><p className="hint">{draft.path.length < 2 ? `Type at least two ${draft.kind === 'sounds' ? 'phrases' : 'words'} for the way out, in order.` : 'Add at least one wrong turn.'}</p></div>;
+  else preview = <div className="mm-empty"><p>Your maze will appear here.</p><p className="hint">{draft.path.length < 2 ? `Type at least two ${draft.kind === 'sounds' ? 'phrases' : 'words'} for the way out, in order.` : 'Add at least one wrong turn.'}</p></div>;
 
   return <Window steady title={mode === 'change' ? 'Change the maze' : 'Make a maze'} kicker={where ? `In “${where}”` : undefined} size="xl" className="mm-dialog" bodyClassName="mm-body" initial="[role=radio][aria-checked=true]" onClose={onCancel}
     box={{ onKeyDown: e => { if (e.key === 'Escape' && picked >= 0 && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); setPicked(-1); } } }}
@@ -214,15 +214,15 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
         <div className="mm-left">
           <section className="mm-step" aria-labelledby="mm-s1"><h3 id="mm-s1"><i>1</i>The kind and size</h3>
             <div className="mm-kinds" role="radiogroup" aria-label="What kind of maze?">
-              {([['words', 'Word maze', 'Step only on the right words.'], ['sounds', 'Sound maze', 'Turn by the sound that links the words.']] as const).map(([k, name, about]) =>
+              {([['words', 'Word maze', 'Step only on the right words.'], ['sounds', 'Sound maze', 'Listen for the sound that links the words. It tells you which way to turn.']] as const).map(([k, name, about]) =>
                 <button key={k} type="button" role="radio" aria-checked={draft.kind === k} className={`mm-kind ${draft.kind === k ? 'on' : ''}`} onClick={() => setKind(k)}><KindPicture kind={k} /><b>{name}</b><small>{about}</small></button>)}
             </div>
             <div className="mm-size"><span className="mm-label">Size</span><span className="seg small-seg" role="radiogroup" aria-label="Size">{MAZE_SIZES.map(s => <button key={s.id} type="button" role="radio" aria-checked={draft.size === s.id} className={draft.size === s.id ? 'on' : ''} onClick={() => s.id !== draft.size && change({ ...draft, size: s.id })}>{s.label}</button>)}</span></div>
             {draft.kind === 'sounds' && <div className="mm-size"><span className="mm-label">At Start, learners face</span><Select value={String(draft.heading) as '0' | '1' | '2' | '3'} label="At Start, learners face" options={HEADING_WORDS.map((w, n) => ({ v: String(n) as '0' | '1' | '2' | '3', label: w[0].toUpperCase() + w.slice(1) }))} onChange={v => change({ ...draft, heading: Number(v) })} /></div>}
           </section>
           <section className="mm-step" aria-labelledby="mm-s2"><h3 id="mm-s2"><i>2</i>The way out and the wrong turns</h3>
-            <WordList label={draft.kind === 'sounds' ? 'The way out, in order' : 'The way out, in order'} hint={draft.kind === 'sounds' ? 'One phrase in each box. Choose the sound that links its words: it says which way to turn.' : 'One word or phrase in each box. Learners step on these.'} inputLabel="Add to the way out" numbered sounds={draft.kind === 'sounds'} words={draft.path} wordsElsewhere={draft.wrong.map(w => w.text)} onAdd={addWords('path')} onRemove={remove} onSound={(id, sound) => change({ ...draft, path: draft.path.map(w => w.id === id ? { ...w, sound } : w) })} />
-            <WordList label="Wrong turns" hint="Things that look right but aren’t. Each one is a dead end." inputLabel="Add a wrong turn" words={draft.wrong} wordsElsewhere={draft.path.map(w => w.text)} onAdd={addWords('wrong')} onRemove={remove} />
+            <WordList label={draft.kind === 'sounds' ? 'The way out, in order' : 'The way out, in order'} hint={draft.kind === 'sounds' ? 'One phrase in each box. Choose the sound that links its words. It tells learners which way to turn.' : 'One word or phrase in each box. Learners step on these.'} inputLabel="Add to the way out" numbered sounds={draft.kind === 'sounds'} words={draft.path} wordsElsewhere={draft.wrong.map(w => w.text)} onAdd={addWords('path')} onRemove={remove} onSound={(id, sound) => change({ ...draft, path: draft.path.map(w => w.id === id ? { ...w, sound } : w) })} />
+            <WordList label="Wrong turns" hint="Words that look right but aren’t. Each one is a dead end." inputLabel="Add a wrong turn" words={draft.wrong} wordsElsewhere={draft.path.map(w => w.text)} onAdd={addWords('wrong')} onRemove={remove} />
           </section>
         </div>
         <section className="mm-right" aria-labelledby="mm-s3">
@@ -235,7 +235,7 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
           {!trying && edit}
           {!trying && <ul className="mm-checks" aria-label="Checks">{CHECKS.map(({ check, label: say }) => { const s = checkState(check); return <li key={check} className={s}><Tick state={s} /><span>{say(draft)}</span><span className="sr-only">{s === 'ok' ? ': passed' : s === 'no' ? ': not yet' : ''}</span></li>; })}</ul>}
           {!trying && started && firstProblem && <div className="mm-problem" role="alert"><p>{firstProblem}</p>{good && <button type="button" className="btn small-btn" onClick={goBack}>Go back to the last working maze</button>}</div>}
-          {!trying && ok && <p className="hint">Want to change a square? Click it to change its word or open a wall. The maze is checked again after every change.</p>}
+          {!trying && ok && <p className="hint">To change a square, click it. You can change its word or open a wall. The maze is checked again after every change.</p>}
         </section>
   </Window>;
 }

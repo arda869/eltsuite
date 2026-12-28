@@ -333,7 +333,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const ab = useAb({ of: open === 'ab' ? copyOf : null, ab: setup.ab, put: (v) => put({ ab: v }), titles: gaps.titles, gone: abGone, ready: gaps.ready, sig: forCopies, words: gaps.words });
   const larger = useLarger(open === 'larger' ? copyOf : null, abGone, gaps.ready, forCopies);
   const savers = useSavers(open === 'savers' ? copyOf : null, abGone, gaps.ready, forCopies);
-  useEffect(() => { const f = () => showToast('The pen writes. Your finger moves the page.'); window.addEventListener(PEN_USED, f); return () => window.removeEventListener(PEN_USED, f); }, []);
+  useEffect(() => { const f = () => showToast('Use the pen to write and your finger to move the page.'); window.addEventListener(PEN_USED, f); return () => window.removeEventListener(PEN_USED, f); }, []);
   const undoAll = async (back: boolean) => {
     if (te.draft && te.undo(back)) return;
     if (te.chosen) await te.close();
@@ -427,7 +427,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
     if ((pageBusy && !going) || undoing || !(await te.close())) return false;
     setPageBusy(busy);
     try { await changePages(editor, d.id, op); if (done) showUndo(done, () => { editor.commands.undo(); }); return true; }
-    catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : e instanceof ProtectedPdf || e instanceof PagesBusy ? e.message : 'We couldn’t change the pages just now. Check your connection and try again. Your PDF is unchanged.'); return false; }
+    catch (e) { console.error(e); void tell(e instanceof Error && /at least one page/.test(e.message) ? e.message : e instanceof ProtectedPdf || e instanceof PagesBusy ? e.message : 'We couldn’t change the pages. Check your connection and try again. Your PDF is safe.'); return false; }
     finally { setPageBusy(''); }
   };
   const explain = useExplain({ of: open === 'words' ? copyOf : null, words: setup.words, put: (words) => put({ words }), pageOp, empty: (n) => { let none = true; editor?.state.doc.firstChild?.forEach((x) => { if (x.attrs.page === n) none = false; }); return none; }, active: open === 'words' });
@@ -441,7 +441,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       if (!(await pageOp({ kind: 'replace', pages: these, bytes }, 'Saving the page…', these.length > 1 ? `${these.length} pages cleaned up.` : 'Page cleaned up.', true))) return;
       await openTool(null);
       if (scan.read) reading.start();
-    } catch (e) { console.error('clean up', e); void tell('We couldn’t clean up the page just now. Try again. Your PDF is unchanged.'); }
+    } catch (e) { console.error('clean up', e); void tell('We couldn’t clean up the page. Try again. Your PDF is safe.'); }
     finally { setPageBusy(''); }
   };
   const saveAsNew = async (list: number[]) => {
@@ -450,7 +450,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
     try {
       const id = await pagesToNewFile(srcNow, revNow, me, `${d.title || 'PDF'} (${list.length === 1 ? 'page' : 'pages'} ${ranges(list)})`, list);
       if (w) w.location.href = `/doc/${id}`; else nav(`/doc/${id}`);
-    } catch (e) { console.error(e); w?.close(); void tell(e instanceof ProtectedPdf ? e.message : 'We couldn’t make the new PDF just now. Try again. This PDF is unchanged.'); }
+    } catch (e) { console.error(e); w?.close(); void tell(e instanceof ProtectedPdf ? e.message : 'We couldn’t make the new PDF. Try again. This PDF is safe.'); }
     finally { setPageBusy(''); }
   };
   const canvases = () => Array.from(stage?.querySelectorAll<HTMLElement>('.pdf-page') ?? []);
@@ -510,7 +510,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       else openForPrint(bytes);
     } catch (e) {
       console.error(e);
-      setExportError(e instanceof Error && /pop-ups/.test(e.message) ? e.message : 'We couldn’t prepare the PDF just now. Try again. Your notes are safe.');
+      setExportError(e instanceof Error && /pop-ups/.test(e.message) ? e.message : 'We couldn’t prepare the PDF. Try again. Your notes are safe.');
     } finally {
       setExporting('');
     }
@@ -593,7 +593,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const rest = () => pick('select'), st = pdfStore(editor);
   const undo = { can: !!te.draft || editor.can().undo(), run: () => void undoAll(true) }, redo = { can: !!te.draft || editor.can().redo(), run: () => void undoAll(false) };
   const find = () => { setFindOpen((v) => !v); window.setTimeout(() => findInput.current?.focus(), 0); };
-  const busy = pageBusy || (undoing ? 'Bringing the pages back…' : '');
+  const busy = pageBusy || (undoing ? 'Restoring the pages…' : '');
   const teach = async () => { if (await te.close()) { setOpen(null); setShowing(true); } };
   const toShow = gaps.list.filter((e) => !isTeachersPage(gaps.titles[e.page] ?? ''));
   const showPane = (t: SideTab) => { setTab(t); if (wide && !panels.right) panels.toggleRight(); if (!side) setDrawer(true); };
@@ -647,13 +647,13 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
   const shut = side ? undefined : () => setDrawer(false);
   // The signature kept in the teacher's account: written again, or forgotten. Ones already on a page stay.
-  const signing = { again: () => setArt('sign'), forget: () => void forgetSignature(me.uid).then(() => showToast('Your saved signature is deleted.'), () => tell('We couldn’t delete your saved signature just now. Check your connection and try again.')) };
+  const signing = { again: () => setArt('sign'), forget: () => void forgetSignature(me.uid).then(() => showToast('Your saved signature is deleted.'), () => tell('We couldn’t delete your saved signature. Check your connection and try again.')) };
   const gapBox = pdfQuestions().find((q) => q.key === 'gap');
   const panel = given.open ? <MarkingPanel g={given} m={marking} onClose={() => (side ? given.setWho(null) : setDrawer(false))} />
     : editingText ? <FormatPanel te={te} sees={sees} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) ? reading.start : undefined} reading={reading.on !== null || (reading.mode !== 'off' && toRead.includes(cur))} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} addGap={gapBox && (() => pick('text', { question: gapBox }))} />
     : open === 'print' ? <PrintPanel print={the('print')[0]} download={the('download')[0]} answers={teacher && hasKey ? { on: showKey, set: setShowKey } : undefined} onClose={() => void openTool(null)}
-      more={the('savers', 'larger', 'smaller').map((t) => ({ ...t, say: { savers: 'Two or four pages on a sheet, or less ink', larger: 'For a learner who needs bigger words', smaller: 'Easier to email or upload' }[t.k]! }))} />
+      more={the('savers', 'larger', 'smaller').map((t) => ({ ...t, say: { savers: 'Two or four pages on a sheet, or less ink', larger: 'For a learner who needs larger print', smaller: 'Easier to email or upload' }[t.k]! }))} />
     : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={() => void openTool(null)} />
     : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} edges={edges} onClose={() => void openTool(null)} />
     : open === 'copies' ? <CopiesPanel c={copies} title={d.title || 'PDF'} count={pages.length} titles={gaps.titles} onAdd={setPlacing && (() => setPlacing(true))} onClose={() => void openTool(null)} />
@@ -661,11 +661,11 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
     : open === 'larger' ? <LargerPanel s={larger} title={d.title || 'PDF'} onClose={() => void openTool(null)} />
     : open === 'words' ? <ExplainPanel s={explain} words={setup.words} gaps={gaps} cur={cur} many={pages.length > 1} onClose={() => void openTool(null)} />
     : open === 'smaller' ? <SmallerPanel id={d.id} rev={revNow} scanned={!!scanned?.length} note={setup.smaller} put={put} busy={!!pageBusy || undoing} onClose={() => void openTool(null)}
-      apply={(bytes, note, done) => pageOp({ kind: 'smaller', bytes, note }, note ? 'Making the file smaller…' : 'Bringing the original back…', done)}
-      saveOriginal={async (bytes) => { try { nav(`/doc/${await newPdf(me, `${d.title || 'PDF'} (original)`, bytes)}`); } catch (e) { console.error(e); void tell('We couldn’t make the new PDF just now. Try again. This PDF is unchanged.'); } }} />
+      apply={(bytes, note, done) => pageOp({ kind: 'smaller', bytes, note }, note ? 'Making the file smaller…' : 'Restoring the original…', done)}
+      saveOriginal={async (bytes) => { try { nav(`/doc/${await newPdf(me, `${d.title || 'PDF'} (original)`, bytes)}`); } catch (e) { console.error(e); void tell('We couldn’t make the new PDF. Try again. This PDF is safe.'); } }} />
     : open === 'savers' ? <SaversPanel s={savers} title={d.title || 'PDF'} scanned={!!scanned?.length} onClose={() => void openTool(null)} />
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
-    : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
+    : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Your gaps and their answers will be added to the task.</p></Panel>
     : chosen ? <ItemPanel editor={editor} item={chosen} onClose={leaveBox} />
     : inBox && canEdit && !placingComment ? (wide ? <BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /> : <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /></ElementTabs></section>)
     : toolOn ? <ToolPanel editor={editor} colours={wide} onClose={rest} /> : null;
@@ -725,15 +725,15 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
               <span className="pdff-find-n" aria-live="polite">{query.trim().length < 2 ? '' : finding ? 'Searching…' : hits.length ? `${hitAt + 1} of ${hits.length}` : 'No matches'}</span>
               {([['prev', 'Previous match (Shift+Enter)', () => goHit(hitAt - 1), !hits.length], ['next', 'Next match (Enter)', () => goHit(hitAt + 1), !hits.length], ['close', 'Close search (Esc)', () => setFindOpen(false), false]] as const).map(([n, l, run, off]) => <button key={n} type="button" className="pds-ib" aria-label={l} data-tip={l} disabled={off} onClick={run}><Ic n={n} size={16} /></button>)}
               {hits.length > 0 && hits[hitAt] && <span className="pdff-find-snip">Page {hits[hitAt].page + 1}: {hits[hitAt].line.before}<b>{hits[hitAt].line.hit}</b>{hits[hitAt].line.after}</span>}
-              {toRead.length > 0 && <span className="pdff-find-note">{reading.on !== null ? 'Scanned pages are still being read. More matches may come.' : 'Scanned pages are searched once their text has been read.'}</span>}
+              {toRead.length > 0 && <span className="pdff-find-note">{reading.on !== null ? 'Scanned pages are still being read, so you may get more matches.' : 'You can search scanned pages once their text has been read.'}</span>}
             </div>
           )}
           {(!wide || !panels.right) && canEdit && !open && !justRead && <Palette editor={editor} />}
           <div className="pds-foot">
             {!ready && <span className="pdff-wait" role="status"><span className="pdff-spin" aria-hidden="true" />Opening the pages…</span>}
-            {!side && ((toolOn && !hand) || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? hand ? 'Tap an exercise, or draw round the part you want.' : 'Click an exercise, or drag round the part you want.' : placingComment ? hand ? 'Tap the page where the comment goes.' : 'Click on the page where the comment goes.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
+            {!side && ((toolOn && !hand) || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? hand ? 'Tap an exercise, or draw round the part you want.' : 'Click an exercise, or drag round the part you want.' : placingComment ? hand ? 'Tap the page where the comment goes.' : 'Click the page to place the comment.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
             {exportError && <p className="pds-say bad" role="alert"><span>{exportError}</span><button type="button" onClick={() => setExportError('')}>Close</button></p>}
-            {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page, then your download starts…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download with the pages read so far. The rest can’t be searched in this copy." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
+            {exportNote && <p className="pds-say pdff-reading" role="status"><span>{exportSkipping ? 'Finishing this page. Then your download will start…' : exportNote}</span>{!exportSkipping && <button type="button" data-tip="Download now. You won’t be able to search the pages we haven’t read yet." onClick={() => { exportSkip.current = true; setExportSkipping(true); }}>Download now</button>}</p>}
             {busy && open !== 'arrange' && <p className="pds-say pdff-busy" role="status">{busy}</p>}
             {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote change={pageEdit && !phone} r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
           </div>
@@ -757,7 +757,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
       {placing && setPlacing && <AddPdfToLesson d={d} onClose={() => setPlacing(false)} />}
-      {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload the picture.')); } }} />}
+      {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload it.')); } }} />}
       {art === 'sign' && <SignatureWindow uid={me.uid} name={me.name} onClose={() => setArt(null)} onAdd={(s) => { setArt(null); sign(s); }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
       {canEdit && sees && <><Guard quiet what={editor.state.selection}><ElementBar editor={editor} host={stage} space={'doc:' + d.id} skip={OWN_TOOLS} still /></Guard>{!side && <ElementPaneOpener open={() => setDrawer(true)} />}</>}
@@ -778,15 +778,15 @@ function UploadAgain({ id, mine, done }: { id: string; mine: boolean; done: () =
       const bytes = new Uint8Array(await f.arrayBuffer());
       await saveFilePdf(id, bytes, await pageSizes(await openPdf(bytes.slice())));
       done();
-    } catch (e) { console.error('upload again', e); setError('We couldn’t upload that PDF. Check that the PDF opens on your computer, then try again.'); }
+    } catch (e) { console.error('upload again', e); setError('We couldn’t upload that PDF. Check that it opens on your computer, then try again.'); }
     finally { setBusy(false); }
   };
   return (
     <div className="dp-msg" role="alert">
-      <p>{mine ? 'The upload of this PDF didn’t finish, so the PDF has no pages yet. Upload the PDF again to use it.' : 'The upload of this PDF didn’t finish. Ask the PDF’s owner to upload the PDF again.'}</p>
+      <p>{mine ? 'The upload didn’t finish, so this PDF has no pages yet. Upload the file again.' : 'The upload of this PDF didn’t finish. Ask the owner to upload it again.'}</p>
       {error && <p className="error">{error}</p>}
       {mine && <button type="button" className="btn primary" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Uploading…' : 'Upload the PDF again'}</button>}
-      <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose the PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && f.size > MAX_PDF) setError('That PDF is over 30 MB, the most a PDF here can be. Make the PDF smaller first.'); else if (f) void take(f); }} />
+      <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose the PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && f.size > MAX_PDF) setError('That PDF is larger than 30 MB. Make it smaller first.'); else if (f) void take(f); }} />
     </div>
   );
 }
@@ -835,9 +835,9 @@ function ReadingNote({ r, change, left, all, close }: { r: ScanReading; change: 
   return (
     <div className="pdff-ocr" role="status">
       <span>{r.say === 'done' ? `You can now ${change ? 'select, search and change' : 'select and search'} the words on the scanned pages.`
-        : r.say === 'failed' ? 'We couldn’t read the scanned pages just now. Check your connection and try again. Your PDF is unchanged.'
+        : r.say === 'failed' ? 'We couldn’t read the scanned pages. Check your connection and try again. Your PDF is safe.'
         : r.say === 'stopped' ? `Stopped. ${left} ${left === 1 ? 'page isn’t' : 'pages aren’t'} read yet. You can carry on later.`
-        : all ? `This PDF is a scan, so its words can’t be ${change ? 'selected, searched or changed' : 'selected or searched'} yet.` : `${left} ${left === 1 ? 'page is' : 'pages are'} scanned and not read yet.`}</span>
+        : all ? `This PDF is a scan, so you can’t ${change ? 'select, search or change' : 'select or search'} the words yet.` : `${left} scanned ${left === 1 ? 'page hasn’t' : 'pages haven’t'} been read yet.`}</span>
       {left > 0 && r.say !== 'done' && <button type="button" className="btn small-btn primary" onClick={r.start}>{r.say === 'failed' ? 'Try again' : r.say === 'stopped' ? 'Carry on' : 'Read the text'}</button>}
       <button type="button" className="pds-ib" aria-label="Close this message" onClick={close}><Ic n="close" size={16} /></button>
     </div>

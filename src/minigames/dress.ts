@@ -195,7 +195,7 @@ export function unfair(k: MiniKind, it: MiniItem): '' | 'formatting' | 'pictures
   return out;
 }
 // Marks or a picture on one answer only would point at it, so they wait until every answer has some.
-export const UNFAIR: Record<string, string> = { '': '', formatting: 'Format every answer here, or the formatting won’t show. On one answer only, it would give the answer away.', pictures: 'Give every answer here a picture, or the pictures won’t show. On one answer only, it would give the answer away.' };
+export const UNFAIR: Record<string, string> = { '': '', formatting: 'Format every answer here, or learners won’t see it. If only one answer is formatted, it gives the answer away.', pictures: 'Give every answer here a picture, or learners won’t see any. A picture on only one answer gives the answer away.' };
 type Said = { w: string; d: Dress };
 /** The parts of a field, each with how it is dressed. */
 function dressed(k: MiniKind, side: Side, it: MiniItem, cut = cutOf(k, side, it)): Said[] {

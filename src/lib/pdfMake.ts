@@ -19,7 +19,7 @@ async function withLaidOutPages<T>(html: string, use: (pages: HTMLElement[], doc
     const w = f.contentWindow as unknown as { __laidOut?: boolean };
     const t0 = Date.now();
     while (!w.__laidOut && Date.now() - t0 < 20000) await new Promise((r) => setTimeout(r, 120));
-    if (!w.__laidOut) throw new Error('The worksheet pages did not finish laying out. Please try the export again.');
+    if (!w.__laidOut) throw new Error('We couldn’t finish laying out the worksheet. Try again.');
     await d.fonts.ready;
     await Promise.all([...d.images].map((i) => (i.complete ? null : new Promise((r) => ((i.onload = r), (i.onerror = r))))));
     // The pages sit centred on a grey desk on screen; for the picture each is taken on its own, with
@@ -61,7 +61,7 @@ const NO_PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALA
 async function pagePicture(page: HTMLElement, d: Document, index: number, pixelRatio: number, quality: number): Promise<string> {
   const h2i = await import('html-to-image');
   const r = page.getBoundingClientRect();
-  if (r.width < 100 || r.height < 100) throw new Error(`Worksheet page ${index + 1} has no printable size. Please try again.`);
+  if (r.width < 100 || r.height < 100) throw new Error(`We couldn’t print worksheet page ${index + 1}. Try again.`);
   const options = { imagePlaceholder: NO_PICTURE, quality, backgroundColor: '#ffffff', cacheBust: false, width: Math.round(r.width), height: Math.round(r.height), style: { margin: '0', boxShadow: 'none', transform: 'none' } };
   let jpg = '';
   try { jpg = await h2i.toJpeg(page, { ...options, pixelRatio }); } catch { /* retry below */ }
@@ -80,7 +80,7 @@ async function pagePicture(page: HTMLElement, d: Document, index: number, pixelR
     await html2canvas(page, { canvas, scale, backgroundColor: '#ffffff', useCORS: true, logging: false });
     jpg = canvas.toDataURL('image/jpeg', quality);
   }
-  if (!(await usableJpeg(jpg))) throw new Error(`Worksheet page ${index + 1} could not be drawn. No PDF was saved; please try again.`);
+  if (!(await usableJpeg(jpg))) throw new Error(`We couldn’t draw worksheet page ${index + 1}, so we didn’t make the PDF. Try again.`);
   return jpg;
 }
 

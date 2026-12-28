@@ -39,7 +39,7 @@ async function finish(s, BASE, axe) {
     await head(M, 'You’ve reached the end, Mia').waitFor(); assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started', 'The way back · Not started']);
     await M.getByRole('link', { name: /The way back/ }).click(); await gaps.first().fill('had');
     await end.click(); await ask.getByText('2 not answered.').waitFor(); assert.match(await ask.innerText(), /Finish anyway\?/); assert.equal(await M.locator('.le').count(), 0); await pic(M, `${id}-asks`);
-    await M.getByRole('button', { name: 'Answer them' }).click(); assert.equal(await gaps.nth(1).evaluate((e) => e === document.activeElement), true, 'it goes to the first empty gap');
+    await M.getByRole('button', { name: 'Answer the rest' }).click(); assert.equal(await gaps.nth(1).evaluate((e) => e === document.activeElement), true, 'it goes to the first empty gap');
     assert.ok(!(await answer(M, d, `${id}-b`))?.checked, 'nothing is checked by asking');
     await gaps.nth(1).fill('saw'); await M.waitForTimeout(1200); await end.click(); await ask.getByText('1 not answered.').waitFor(); await M.getByRole('button', { name: 'Finish anyway' }).click();
     await head(M, 'You’ve reached the end, Mia').waitFor(); await until(M, 'The last task is checked', async () => (await answer(M, d, `${id}-b`))?.checked === true);

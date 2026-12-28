@@ -180,7 +180,7 @@ export async function addPictures(editor: Editor, files: File[], at?: number) {
     nodes.push({ type: 'picture', attrs: { src, alt: f.name.replace(/\.[a-z0-9]+$/i, ''), size: list.length > 1 ? 'm' : 'l' } });
   }
   window.clearTimeout(slow);
-  if (nodes.length && (editor.isDestroyed || !editor.isEditable)) { nodes.length = 0; done.forEach((d) => { if (d.state === 'done') Object.assign(d, { state: 'failed', why: 'The page it was going on was closed. Open it and add the picture again.' }); }); if (jobs.length) done.forEach((d, i) => setJob(jobs[i], d)); }
+  if (nodes.length && (editor.isDestroyed || !editor.isEditable)) { nodes.length = 0; done.forEach((d) => { if (d.state === 'done') Object.assign(d, { state: 'failed', why: 'The page for this picture was closed. Open the page and add the picture again.' }); }); if (jobs.length) done.forEach((d, i) => setJob(jobs[i], d)); }
   if (!jobs.length && done.some((d) => d.state === 'failed')) show(done);
   if (!nodes.length) return;
   const place = at ?? 0, now = placeNow(editor, held) ?? Math.min(start, editor.state.doc.content.size), sel = editor.state.selection;

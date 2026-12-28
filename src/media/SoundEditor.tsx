@@ -114,7 +114,7 @@ export function SoundEditor(props: EditorProps) {
       if (!d) return plain();
       if (!kept) return await drafts.remove(d), plain();
       const n = d.project.tracks.filter((t) => t.clips.length).length;
-      const a = await askChoice(`Carry on with your unsaved recording? We kept what you were doing ${whenKept(d.at)}: “${d.title.trim() || 'Recording'}”, ${n} ${n === 1 ? 'track' : 'tracks'}, ${lengthOf(d.project)}.`, { ok: 'Carry on', alt: 'Start again', cancel: '', foot: 'Kept in this browser until it’s in My Files, or you start again.' });
+      const a = await askChoice(`Carry on with your unsaved recording? You last worked on “${d.title.trim() || 'Recording'}” ${whenKept(d.at)}. The recording has ${n} ${n === 1 ? 'track' : 'tracks'} and is ${lengthOf(d.project)} long.`, { ok: 'Carry on', alt: 'Start again', cancel: '', foot: 'The recording is kept in this browser until it’s in My Files, or you start again.' });
       if (a === 'alt') return await drafts.remove(d), plain();
       setReady({ draft: d, source: { recorded: true, name: d.title, buffer: new AudioBuffer({ length: 1, sampleRate: d.rate }), opened: { project: d.project, ...kept, refs: d.refs, rate: d.rate } } });
     })().catch(plain); // no drafts in this browser: the editor works as it does without them
@@ -472,7 +472,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const { project, by } = closeGap(p, pickedClip.id);
     edit(() => project);
     setPick(null);
-    setNote((by ? 'Clip removed and the gap closed.' : 'Clip removed. Something on another track fills the gap, so nothing moved.') + ` ${keyLabel('Mod+Z')} puts it back.`);
+    setNote((by ? 'Clip removed and the gap closed.' : 'Clip removed. There’s something on another track, so the gap stays.') + ` Press ${keyLabel('Mod+Z')} to restore the clip.`);
   };
   const copyClip = () => { if (pickedClip && pickedTrack) clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind }; return !!pickedClip; };
   const pasteClip = () => {
@@ -509,7 +509,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const cutOut = (a: number, b: number) => {
     if (b - a < 0.02 || recordingNow()) return;
     cutRange(a, b);
-    setNote(`Cut ${short(a)} – ${short(b)} from every track. ${keyLabel('Mod+Z')} puts it back.`);
+    setNote(`Cut ${short(a)} – ${short(b)} from every track. Press ${keyLabel('Mod+Z')} to undo the cut.`);
   };
   // Take a stretch out of everything (clips and lines), closing the gap.
   const cutRange = (a: number, b: number) => {
@@ -630,14 +630,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const repeats = (how: 'line' | number) => {
     needSilence();
     const { project, added } = addRepeats(p, how, newId);
-    if (!added) return setNote('Every line has its gap already.');
+    if (!added) return setNote('Every line already has a gap.');
     edit(() => project);
-    setNote(`${added} ${added === 1 ? 'gap' : 'gaps'} added. ${keyLabel('Mod+Z')} takes ${added === 1 ? 'it' : 'them'} out.`);
+    setNote(`${added} ${added === 1 ? 'gap' : 'gaps'} added. Press ${keyLabel('Mod+Z')} to remove the ${added === 1 ? 'gap' : 'gaps'}.`);
   };
   const shorten = (pauses: Span[], keep: number) => {
     const { project, count, saved } = shortenPauses(p, pauses, keep, newId);
     edit(() => project);
-    setNote(`${count} ${count === 1 ? 'pause' : 'pauses'} shortened. The recording is ${lengthWords(saved)} shorter. ${keyLabel('Mod+Z')} puts ${count === 1 ? 'it' : 'them'} back.`);
+    setNote(`${count} ${count === 1 ? 'pause' : 'pauses'} shortened. The recording is ${lengthWords(saved)} shorter. Press ${keyLabel('Mod+Z')} to undo the change.`);
   };
   // Six seconds of one track, from the selection or the playhead, as recorded and as cleaned. Only that much is
   // cleaned, with the background of the whole sound, so it starts quickly on a long track.
@@ -750,7 +750,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         });
         setRecError('');
       } catch {
-        setImportBusy(`${f.name} couldn’t be opened as a sound.`);
+        setImportBusy(`We couldn’t open ${f.name} as a sound.`);
         return;
       }
     }
@@ -851,7 +851,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setPick(null);
       if (scriptChoice() !== 'closed') setTranscriptOpen(true);
       setRecError('The script is ready. Check the names and the words.');
-    } catch (e) { setRecError((e as Error).message + ' Your recording is kept. To try again, click the clip and choose Write a script from this clip.'); }
+    } catch (e) { setRecError((e as Error).message + ' Your recording is safe. To try again, click the clip and choose Write a script from this clip.'); }
     finally { transcriptionLock.current = false; setTranscribing(false); }
   };
   const startedUploadScript = useRef(false);
@@ -1214,7 +1214,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const produce = async () => {
     setSaving({ stage: 'Putting it together', p: 0.05 });
     const now = await soundReady(); // any cleaning or measuring still going on
-    const made = await makeFiles({ p, heard: now, mixer: mixer(), mix: settled, sources: sources.current, names: names.current, saved: keptTracks.current }, (q) => setSaving({ stage: 'Making it smaller', p: 0.08 + q * 0.62 }));
+    const made = await makeFiles({ p, heard: now, mixer: mixer(), mix: settled, sources: sources.current, names: names.current, saved: keptTracks.current }, (q) => setSaving({ stage: 'Making the file smaller', p: 0.08 + q * 0.62 }));
     return { ...made, name: title.trim() || 'Recording', base: 0.7 };
   };
   // A new recording in the same class and folder, with its place in My Files.
@@ -1269,7 +1269,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     stop();
     // Saved in another tab, or by someone else, since it was opened: never over that without asking.
     if (await target.changed?.().catch(() => false)) {
-      const a = await askChoice(`“${target.name}” was saved somewhere else after you opened it. Save over that version? It goes. You can’t undo this.`, { ok: 'Save over it', alt: 'Save as a new recording', danger: true });
+      const a = await askChoice(`“${target.name}” was saved somewhere else after you opened it. Replace that version? You can’t undo this.`, { ok: 'Replace the other version', alt: 'Save as a new recording', danger: true });
       if (a !== 'ok') {
         busySaving.current = false;
         if (a === 'alt') return void saveCopy();
@@ -1283,7 +1283,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const n = uses?.length ?? 0;
       const list = (uses ?? []).slice(0, 5).map((u) => `${u.lesson}: “${u.task}”, ${u.cls}`).concat(n > 5 ? [`And ${n - 5} more`] : []);
       const a = await askChoice(
-        n ? `Save the new version in ${n} ${n === 1 ? 'place' : 'places'}? Learners will hear it here instead of the old one:` : 'Save over the old recording? We couldn’t check which lessons use it. Any that do will play the new version. You can’t undo this.',
+        n ? `Save the new version in ${n} ${n === 1 ? 'place' : 'places'}? Learners will hear it instead of the old one here:` : 'Replace the old recording? We couldn’t check which lessons use it. Any that do will play the new version. You can’t undo this.',
         { ok: n > 1 ? 'Save in all of them' : 'Save', alt: 'Save as a new recording', ...(n ? { list, after: 'You can’t undo this.' } : {}) },
       );
       if (a !== 'ok') {
@@ -1308,8 +1308,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       const project = await keptOrAsk(keeping); // the old recording stays whole until everything is ready
       online();
       const stemSource=stems&&user?(quality===openedQuality.current?await keptStems(user.uid,classId,file.current?.mediaId??recId,project,vocalsOff):undefined)??await saveStems(user.uid,classId,title.trim()||target.name,folder,stems,sc,duration,vocalsOff):undefined;
-      setSaving({ stage: 'Replacing it everywhere', p: base });
-      const called = await target.run(blob, { title: title.trim() || target.name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
+      setSaving({ stage: 'Replacing the recording', p: base });
+      const called = await target.run(blob, { title: title.trim() || target.name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing the recording', p: base + q * (0.99 - base) }));
       await endDraft();
       onSaved({ mediaId: replace ? '' : file.current?.mediaId ?? '', archiveId: replace ? '' : file.current?.archiveId ?? '', title: called || target.name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
       if (typeof leaving.current === 'function') leaving.current();
@@ -1318,7 +1318,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setSaving(null);
       if (e instanceof KeepEditing) return;
       console.error(e);
-      setError('We couldn’t save over the old recording, so learners still have that one. Check your connection and try again. Your work is still here.');
+      setError('We couldn’t replace the old recording, so learners still hear it. Check your connection and try again. Your work is still here.');
     } finally { busySaving.current = false; }
   };
   // ------------------------------------------------------------ keeping itself in My Files
@@ -1467,7 +1467,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       online();
       const { mediaId, archiveId } = await store(files, name, (_, x) => step(0.8 + x * 0.2));
       const whole = await files.project;
-      setNote(`Made “${name}”. It’s in your recordings.${whole ? '' : ' We couldn’t keep its separate tracks, so it opens as one.'}${also}`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
+      setNote(`Made “${name}”. It’s in your recordings.${whole ? '' : ' We couldn’t save its separate tracks, so it opens as one track.'}${also}`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
       return true;
     } finally { own.close(); }
   };
@@ -1529,7 +1529,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording' || !!source.file && source.name !== 'Recording');
   const saveNew = async () => {
     if (!named.current) {
-      const name = (await askText('What should it be called?', title === 'Recording' ? `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give it a name, so you can find it again.') }))?.trim();
+      const name = (await askText('Name of the recording', title === 'Recording' ? `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give the recording a name you’ll recognise later.') }))?.trim();
       if (!name) return void (leaving.current = null);
       named.current = true;
       setTitle(name);
@@ -1540,13 +1540,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const pressSave = () => {
     if (saving || rec || count.left || !hasSound) return;
     if (!inLessons) return void keeper.flush(); // it keeps itself: this only does it now
-    if (transcribing) return setNote('The script is still being made. Save when it’s here.');
+    if (transcribing) return setNote('The script isn’t ready yet. Wait for it to finish, then save.');
     void (replace || file.current ? askReplace() : saveNew());
   };
   const saveCopy = async () => {
     if (saving || rec || !hasSound || transcribing) return;
     if (!inLessons) await keptUntil(() => false); // this one stays as it is now
-    const name = (await askText('What should the new recording be called?', `${title.trim() || 'Recording'} 2`, { ok: 'Save' }))?.trim();
+    const name = (await askText('Name of the new recording', `${title.trim() || 'Recording'} 2`, { ok: 'Save' }))?.trim();
     if (name) void save(name);
   };
 
@@ -1898,7 +1898,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (k.told || k.ended) return;
       k.told = true;
       k.failed = true;
-      if (inLessons || stuck) setNote('This browser couldn’t keep a draft. Don’t close this page yet.');
+      if (inLessons || stuck) setNote('This browser couldn’t keep a draft. Save your recording before you close the page.');
     });
   };
   // Closed before all of it was there: the next time ELT Suite is open it goes by itself (goOn.ts). A song’s parts need the editor.
@@ -2048,7 +2048,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (!user || (!inLessons && !(await keptUntil(() => false)))) return;
     const f = file.current, item = f && (await archiveGet(user.uid, f.archiveId).catch(() => null));
     if (item) setGiving({ to, item });
-    else setNote('We couldn’t find this recording in My Files just now. Check your connection and try again.');
+    else setNote('We couldn’t find this recording in My Files. Check your connection and try again.');
   };
 
   // Its own file has gone, or has something newer in it: this one goes beside it, as a new recording.
@@ -2105,7 +2105,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const openTab = (t: PaneTab) => { if (t === 'picked') return; setPick(null); setTake(null); setSel(null); if ((t === 'script') !== transcriptOpen) chooseTranscript(t === 'script'); };
   const listening = transcribing ? 'Writing the script from your voice…' : '';
   const notKept = !inLessons && stuck && stuck !== 'used' ? NOT_KEPT[stuck] : '';
-  const foot = silMode ? 'Press on a track where the silence should go, and drag right.' : note || importBusy || recError || error || notKept || listening;
+  const foot = silMode ? 'Press the track where you want the silence, then drag right.' : note || importBusy || recError || error || notKept || listening;
   useEffect(() => { if (foot) say(foot); }, [foot]);
   const pv = gap && gap.d > 0 ? withSilence(p, gap.t, gap.d, silTrack(gap.track), { id: 'gap', src: 'silence', a: 0, b: gap.d, at: gap.t, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }) : p;
   const voice = pv.tracks.filter((t) => t.kind === 'voice');
@@ -2131,7 +2131,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           </span>
         </span>
       )}
-      <span className="hint">{t.kind === 'sfx' ? 'For a background sound, such as café chatter.' : 'Goes down just before someone speaks, and comes back after.'}</span>
+      <span className="hint">{t.kind === 'sfx' ? 'For a background sound, such as café chatter.' : 'Gets quieter when someone speaks, then louder again.'}</span>
     </>
   );
   const insertSpeech = (rows: SpeechInsertion[], where: 'head' | 'end', spoken: Way) => {
@@ -2247,7 +2247,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     <>
       {way && <WayNow way={way} />}
       {row('Volume', `${Math.round(p.gain * 100)}%`, <input type="range" min={0.2} max={3} step={0.05} value={p.gain} onChange={(e) => edit((x) => ({ ...x, gain: Number(e.target.value) }), 'mg')} aria-label="Volume" />)}
-      {flip('As loud as it can be', p.loud, (loud) => edit((x) => ({ ...x, loud })))}
+      {flip('Maximum volume', p.loud, (loud) => edit((x) => ({ ...x, loud })))}
       {overlaps(p) && seg('Talking over each other', ['Full', 'Less', 'Off'], OVERLAPS.indexOf(p.over ?? 'full'), (i) => edit((x) => setOverlap(x, OVERLAPS[i], newId)))}
       {room && seg('Room sound', ['Full', 'Quieter', 'Off'], room.mute || !room.gain ? 2 : room.gain < 1 ? 1 : 0, (i) => setTrack(room.id, { gain: ROOM_GAINS[i] || 1, mute: !ROOM_GAINS[i] }))}
       <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onPausePoint={() => addMarker(true)} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} onAgain={voiced.length ? () => { stop(); setAgain({}); } : undefined} />
@@ -2295,7 +2295,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       ] },
       'sep',
       ...(inLessons ? [{ label: 'Discard changes', icon: 'trash', danger: true, disabled: !unsaved || !!saving, run: () => void discard() }]
-        : replace ? [{ label: 'Go back to how it was when you opened it', icon: 'undo', disabled: p === initial || off, run: () => void discard() }] : []),
+        : replace ? [{ label: 'Go back to the version you opened', icon: 'undo', disabled: p === initial || off, run: () => void discard() }] : []),
     ] },
     { label: 'Edit', items: [
       { label: 'Undo', icon: 'undo', hint: hintOf('undo'), disabled: !past.current.length || off, run: undo },
@@ -2339,7 +2339,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           <EditorTool className="sx-words" label="Share" icon="lock" tip="Share this recording with colleagues" disabled={giveOff} onClick={() => void handOn('share')} />
           {withClasses && inLessons && <EditorTool className="sx-words" label="Add to a lesson" icon="plus" tip={unsaved ? 'Update lessons first' : 'Add to a lesson'} disabled={giveOff || unsaved} onClick={() => void handOn('lesson')} />}
         </> : undefined}
-        main={inLessons ? { label: 'Update lessons', icon: 'check', tip: tipOf('Change it in the lessons that play it', 'save'), disabled: noSound || transcribing || (!unsaved && quality === openedQuality.current), onClick: pressSave }
+        main={inLessons ? { label: 'Update lessons', icon: 'check', tip: tipOf('Use the new version in your lessons', 'save'), disabled: noSound || transcribing || (!unsaved && quality === openedQuality.current), onClick: pressSave }
           : add ? { label: add, icon: 'plus', tip: add, disabled: noSound || transcribing || !!rec || keeping, onClick: () => void addIt() }
           : canGive && withClasses ? { label: 'Add to a lesson', tip: 'Add to a lesson', disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
       />
@@ -2375,7 +2375,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           let i = ls.findIndex((l) => t < l.b);
           if (i < 0) i = ls.length - 1;
           return (
-            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note={`The script follows the old timing. ${hintOf('record') ? 'Press R to stop.' : 'Press Stop when you’re done.'}`} />
+            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note={`The script uses the old timing. ${hintOf('record') ? 'Press R to stop.' : 'Press Stop when you’re done.'}`} />
           );
         })()}
         {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? hintOf('record') ? 'Last line. Press R to stop.' : 'Last line. Press Stop when you’re done.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
@@ -2460,8 +2460,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
       <span className="sr" role="status">{said}</span>
       {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Esc to stop." />}
-      {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && !notKept && transcribing)} act={foot === note ? noteAct : foot === notKept && (stuck === 'changed' || stuck === 'gone') ? { label: 'Keep it as a new recording', go: () => void asNew() } : null} />}
-      {saving && <EditorBusy words="Putting it in My Files…" done={saving.p} />}
+      {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && !notKept && transcribing)} act={foot === note ? noteAct : foot === notKept && (stuck === 'changed' || stuck === 'gone') ? { label: 'Save as a new recording', go: () => void asNew() } : null} />}
+      {saving && <EditorBusy words="Saving in My Files…" done={saving.p} />}
       {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
       {readOpen && <ReadWindow value={scriptText} onUse={(t) => { setScriptText(t); takeScript(t); setReadOpen(false); }} onClose={() => setReadOpen(false)} />}
       {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}

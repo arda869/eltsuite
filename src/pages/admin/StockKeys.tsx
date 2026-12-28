@@ -19,7 +19,7 @@ type Service = { id: string; name: string; gives: string; keyUrl: string; set: b
 type Status = { services: Service[]; safeSearch: boolean };
 type CallError = { code?: string; message?: string; details?: { reason?: string } };
 
-const REMOVE_QUESTION = 'Remove this key? Teachers won’t find stock from this service until a key is added again. What they’ve already used stays. You can’t undo this.';
+const REMOVE_QUESTION = 'Remove this key? Teachers can’t search this service until you add another key. Anything they’ve already used stays. You can’t undo this.';
 
 const call = async <T,>(data: unknown): Promise<T> =>
   (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'adminStockKeys', { timeout: 70000 })(data)).data;
@@ -32,7 +32,7 @@ const checkedOn = (at: number) => {
 function saveProblem(error: unknown, service: Service) {
   const { message, details } = (error ?? {}) as CallError;
   if (details?.reason === 'refused') return 'This key couldn’t search the stock library. Check it and try again.';
-  if (details?.reason === 'unreachable') return `We couldn’t reach ${service.name} to check this key, so nothing was saved. Try again in a few minutes.`;
+  if (details?.reason === 'unreachable') return `We couldn’t reach ${service.name} to check this key, so it isn’t saved. Try again in a few minutes.`;
   // The server's own words for a key store that isn't ready, a change already running, a key that
   // was cut short or a save it couldn't finish. Without them we can't tell whether the server
   // saved it, so never say it didn't.
@@ -53,7 +53,7 @@ const storeNote = (service: Service) =>
   service.store === 'unavailable'
     ? 'Saving keys isn’t set up on the server yet. Run “Deploy to Firebase” on GitHub again to set it up. If it has just run, wait a few minutes, then reload this page.'
     : service.store === 'unreachable'
-      ? 'We couldn’t reach the server’s key store just now, so this row may be out of date. Reload the page in a few minutes.'
+      ? 'We couldn’t reach the server’s key store, so this row may be out of date. Reload the page in a few minutes.'
       : '';
 
 // `open`: the stock part is unfolded (?tab=stock).
@@ -75,7 +75,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
   const update = (next: Service) => setStatus((s) => s && { ...s, services: s.services.map((x) => (x.id === next.id ? { ...x, ...next } : x)) });
   return (
     <div className="hq-page hq-stock">
-      <PageHead title="Keys" lede="Some things teachers search for come from other services. Each one needs a key from that service." />
+      <PageHead title="Keys" lede="Some of the media teachers search for comes from other services. Each one needs its own key." />
       <Panel className="hq-stock-panel">
         <GifKeyRow say={say} />
       </Panel>
@@ -88,15 +88,15 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           <Chevron />
         </summary>
         {open && <div className="hq-stock-body">
-      <p className="hint">Each service needs its own key. Teachers see stock only for the services with a key.</p>
+      <p className="hint">Each service needs its own key. Teachers can only search services that have one.</p>
       {failed === 'denied' ? (
         // The server lets in only a super admin signed in as themselves with a confirmed email.
         <div className="hq-stock-failed" role="alert">
-          <span>Only super admins signed in to their own account, with a confirmed email address, can see the stock keys. Sign out, then sign in again as yourself.</span>
+          <span>Only super admins can see the stock keys. Sign in to your own account with a confirmed email address.</span>
         </div>
       ) : failed ? (
         <div className="hq-stock-failed" role="alert">
-          <span>We couldn’t load the stock keys just now. Check your connection and try again.</span>
+          <span>We couldn’t load the stock keys. Check your connection and try again.</span>
           <button type="button" className="btn" onClick={() => void load()}>Try again</button>
         </div>
       ) : !status ? (
@@ -107,7 +107,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           <section className="hq-stock-row" aria-labelledby="hq-stock-free">
             <div className="hq-stock-about">
               <h2 id="hq-stock-free">Sounds and music</h2>
-              <p>Sound effects come from our own library and music from Make a song. They need no key.</p>
+              <p>Sound effects come from our own library and music from Make a song, so they don’t need a key.</p>
             </div>
           </section>
           <p className="hq-stock-safe">
@@ -185,7 +185,7 @@ function GifKeyRow({ say }: { say: (s: string) => void }) {
                 </button>
               )}
             </div>
-            {!problem && !editing && <p className="hq-stock-meta">{now.old ? 'GIF search works with an older key. Add a GIPHY key to replace it.' : 'No key yet. Until there is one, people can only send a GIF from their device.'}</p>}
+            {!problem && !editing && <p className="hq-stock-meta">{now.old ? 'GIF search works with an older key. Add a GIPHY key to replace it.' : 'No key yet, so people can only send GIFs from their device.'}</p>}
           </>
         )}
         {problem && <p className="hq-stock-problem" id={id + 'p'} role="alert">{problem}</p>}
@@ -290,10 +290,10 @@ function ServiceRow({ service, onChange, onUnsure, say }: { service: Service; on
               </button>
             </div>
             <p className="hq-stock-meta">
-              Teachers can search it for pictures and videos.
+              Teachers can use this service to search for pictures and videos.
             </p>
             <p className="hq-stock-meta">
-              {service.checkedAt ? <><UiIcon name="check" size={14} />{checkedOn(service.checkedAt)}</> : 'Not checked here yet. Choose Change and paste it again to check it.'}
+              {service.checkedAt ? <><UiIcon name="check" size={14} />{checkedOn(service.checkedAt)}</> : 'This key hasn’t been checked. To check it, choose Change and paste it again.'}
             </p>
           </>
         ) : (

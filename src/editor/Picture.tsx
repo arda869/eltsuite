@@ -115,7 +115,7 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
   );
   const tagged = !!(tags?.length || tagEdit);
   return (
-    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `View ${alt || 'picture'} larger` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
+    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `Enlarge ${alt || 'picture'}` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
       {tagged ? <span className="pic-clip">{inner}</span> : inner}
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
@@ -349,14 +349,14 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const hint = a.cover === 'grid' ? `Covered by ${a.grid || 3} × ${a.grid || 3} boxes` : a.cover === 'tap' ? 'Covered until clicked' : '';
   return (
     <NodeViewWrapper as="span" className={'pic-node' + (selected ? ' is-selected' : '') + (a.align ? ' pic-align-' + a.align : '')} ref={ref}>
-      <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || select()} title={placing ? 'Click where the label goes' : undefined}>
+      <span className={placing ? 'pic-placing' : ''} contentEditable={false} onClick={(e) => place(e) || select()} title={placing ? 'Click the picture to place the label' : undefined}>
         <PicFrame src={a.src} alt={a.alt} size={a.size} w={dragW ?? a.w} h={a.h} label={label} classId={classId} crop={a.crop} ar={a.ar} filter={a.filter} coverHint={hint} tags={tags} tagEdit={tagEdit} tagAttrs={node.attrs}>
           {editor.isEditable && (['nw', 'ne', 'sw', 'se'] as const).map((c) => <i key={c} className={'pic-corner c-' + c} onPointerDown={(e) => resize(e, c)} onClick={(e) => e.stopPropagation()} aria-hidden="true" />)}
         </PicFrame>
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
       {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={() => replacementFile.current?.click()}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
-      {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'The picture could not be replaced.'); } }} />}
+      {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'We couldn’t replace the picture.'); } }} />}
       {replacementError && <span role="alert" className="error">{replacementError}</span>}
       {editor.isEditable && briefOpen && a.generatedBrief && <BriefDialog brief={briefOf(a.generatedBrief)} onBrief={value => updateAttributes({ generatedBrief: value })} onClose={() => setBriefOpen(false)} onUse={async made => {
         if (made.kind !== 'image') throw new Error('Choose a picture.');
@@ -413,7 +413,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
       look={
         <>
           <div className="el-field pic-size-preset"><span className="el-label">Size</span>{choice('Size')}</div>
-          <PSeg label="Exact size for" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
+          <PSeg label="Exact size" value={sizeFor} options={opts(SIZE_FOR)} set={setSizeFor} />
           {sizeFor === 'screen' ? (
             <span className="pic-dims" role="group" aria-label="Size on screen">
               <DimField label="Width" unit="px" value={a.w || shown.w} min={40} max={1200} onSet={(v) => update({ w: v ?? 0 })} />
@@ -430,19 +430,19 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
               )}
             </>
           )}
-          <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. A set height crops the picture. It never stretches.'}</PHint>
+          <PHint>{sizeFor === 'paper' && !paper ? 'Prints at the same size as on screen.' : 'Leave the height empty to keep the picture’s shape. If you set a height, the picture is cropped but never stretched.'}</PHint>
           <div className="el-btns pic-replace">{choice('Replace')}</div>
           <PSeg label="Label" value={a.mark || ''} options={opts(PIC_MARKS)} set={(k) => update({ mark: k })} />
           <div className="el-field">
-            <span className="el-label">Words on it</span>
+            <span className="el-label">Labels</span>
             <span className="el-row">
               <button type="button" className="btn" onClick={() => picAct(pos, 'place')}>Add a label</button>
-              {tags.length > 0 && <span className="el-hint">{tags.length} on the picture. Drag one by its dot to move it.</span>}
+              {tags.length > 0 && <span className="el-hint">{tags.length} on the picture. Drag a label by its dot to move it.</span>}
             </span>
           </div>
-          <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for screen readers" set={(v) => update({ alt: v })} />
-          <PField label="Picture credit" value={a.credit ?? ''} placeholder="Who made it, and its licence" set={(v) => update({ credit: v.trim() })} />
-          {!!a.credit?.trim() && <PHint>It is with the picture credits at the end.</PHint>}
+          <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for people who can’t see it" set={(v) => update({ alt: v })} />
+          <PField label="Picture credit" value={a.credit ?? ''} placeholder="Who made the picture, and the licence" set={(v) => update({ credit: v.trim() })} />
+          {!!a.credit?.trim() && <PHint>The credit is with the picture credits at the end.</PHint>}
         </>
       }
       more={
@@ -451,8 +451,8 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             <div className="el-field">
               <span className="el-label">Place</span>
               <span className="el-row">
-                {pl?.canJoin && <button type="button" className="btn" onClick={joinPrev}>Next to the picture before</button>}
-                {pl?.canSplit && <button type="button" className="btn" onClick={ownLine}>On a line of its own</button>}
+                {pl?.canJoin && <button type="button" className="btn" onClick={joinPrev}>Next to the previous picture</button>}
+                {pl?.canSplit && <button type="button" className="btn" onClick={ownLine}>On its own line</button>}
               </span>
             </div>
           )}
@@ -462,7 +462,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             <PSeg
               label="Who opens it"
               value={a.coverBy || 'teacher'}
-              options={[{ value: 'teacher', label: 'You, on the teaching screen' }, { value: 'learner', label: 'Each learner' }]}
+              options={[{ value: 'teacher', label: 'Only you, on the teaching screen' }, { value: 'learner', label: 'Each learner' }]}
               set={(k) => update({ coverBy: k })}
             />
           )}
@@ -484,7 +484,7 @@ registerElement('picture', {
     // A named size takes the place of a width and height typed or dragged.
     // One size: a named one, or “Custom” when the exact width and height are the teacher's own.
     { type: 'select', label: 'Size', quick: true, inPanel: true, value: picPreset(node.attrs), options: [...PIC_SIZES.map((o) => ({ value: o.k as string, label: o.label })), ...(picPreset(node.attrs) === 'custom' ? [{ value: 'custom', label: 'Custom' }] : [])], set: (v) => { if (v !== 'custom') update({ size: v, w: 0, h: 0 }); } },
-    { type: 'button', label: 'Replace', quick: true, inPanel: true, tip: 'Put another picture here', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
+    { type: 'button', label: 'Replace', quick: true, inPanel: true, tip: 'Choose another picture', run: () => window.dispatchEvent(new CustomEvent(PIC_ACT, { detail: { pos, act: 'replace' } })) },
   ],
   Panel: PicturePanel,
 });
@@ -519,7 +519,7 @@ function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string;
       ) : (
         <span className="pic-bw">
           <button type="button" className="btn" onClick={() => file.current?.click()} disabled={busy.endsWith('…')}>Add a black-and-white version</button>
-          <span className="pic-bw-text">Optional. Without one, black-and-white prints use this picture in grey.</span>
+          <span className="pic-bw-text">Optional. If you don’t add one, this picture prints in grey.</span>
         </span>
       )}
       {busy && <span className={busy.endsWith('…') ? 'el-hint' : 'error small'} role="status">{busy}</span>}

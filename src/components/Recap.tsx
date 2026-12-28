@@ -148,7 +148,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
         {cur && !sent && <button type="button" className="btn" onClick={() => share(false)}>Share with {first}</button>}
         <button type="button" className="btn primary" disabled={!list.length} onClick={() => share(true)}>Share with everyone</button>
       </>}>
-      {!drafts ? <p className="wn-see-empty">Putting the recaps together…</p> : !list.length ? <p className="wn-see-empty">No learners in this class yet. Add them in the class, under Learners, and their recaps appear here.</p> : <>
+      {!drafts ? <p className="wn-see-empty">Making the recaps…</p> : !list.length ? <p className="wn-see-empty">No learners in this class yet. Add them under Learners, then come back for their recaps.</p> : <>
         <nav className="rc-who" aria-label="Learners">
           <div role="tablist" aria-label="Learners" aria-orientation="vertical">
             {list.map((r) => <button type="button" key={r.id} role="tab" aria-selected={cur?.id === r.id} onClick={() => { void keepComment(); setSel(r.id); }}>
@@ -164,11 +164,11 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
             <div className="rc-tools">
               <MoreButton label={`More for ${cur.name}’s recap`} items={() => [
                 { label: 'Copy a link for a parent', icon: 'link', onClick: () => void parent() },
-                ...(saved(cur)?.token ? [{ label: 'Turn the parent’s link off', onClick: () => void revokeParentLink(c.id, saved(cur)!).then(() => { setLink(''); setMsg('The parent’s link no longer works.'); }) }] : []),
+                ...(saved(cur)?.token ? [{ label: 'Turn off the parent’s link', onClick: () => void revokeParentLink(c.id, saved(cur)!).then(() => { setLink(''); setMsg('The parent’s link no longer works.'); }) }] : []),
                 ...(sent ? [{ label: `Hide it from ${first} again`, icon: 'hide', onClick: () => void unshare() }] : []),
               ]} />
             </div>
-            <div className="rc-sheet"><RecapView r={{ ...cur, comment }} comment={<textarea value={comment} aria-label={`Your comment for ${first}`} placeholder={`Write a few words for ${first}. What went well? What’s next?`} onChange={(e) => setComment(e.target.value)} onBlur={() => void keepComment()} />} /></div>
+            <div className="rc-sheet"><RecapView r={{ ...cur, comment }} comment={<textarea value={comment} aria-label={`Your comment for ${first}`} placeholder={`Write a few words for ${first}. What went well? What should they work on next?`} onChange={(e) => setComment(e.target.value)} onBlur={() => void keepComment()} />} /></div>
             {link && <label className="field rc-link"><span>Link for a parent. {parentLinkSays(sent, first)}</span><input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" /></label>}
           </>}
         </section>

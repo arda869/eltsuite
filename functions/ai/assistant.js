@@ -65,7 +65,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   const importInto = place => (['rebuildPicture','rebuildPictureStatus'].includes(d.action) ? rebuildPicture : rebuildMaterials)(req, { db, uid, place, apiKey: undefined, model: model.value() });
   if (IMPORT_ACTIONS.includes(d.action) && d.fileId !== undefined) {
     const [place, pilot] = await Promise.all([filePlace(db, uid, d.fileId), db.doc(`aiPilot/${uid}`).get()]);
-    if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'The lesson assistant is not enabled for this account yet.');
+    if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
     return importInto(place);
   }
   if (!id(d.classId)) fail('Choose a class.');
@@ -74,7 +74,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   ]);
   if (!canPlan(uid, profile.data(), account.data(), cls.data())) throw new HttpsError('permission-denied', 'You need teaching access to this class.');
   if (d.action === 'restoreAudioScript') return restorePreparedScript(db,uid,d.classId,d.mediaId);
-  if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'The lesson assistant is not enabled for this account yet.');
+  if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'You can’t use the lesson assistant with this account yet.');
   if (IMPORT_ACTIONS.includes(d.action)) return importInto(classPlace(cls));
   if (d.action === 'readiness') return requestReadiness(req,{db,uid,cls});
   if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:undefined,model:model.value()});
@@ -106,7 +106,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       });
     }
     const media=await job.collection('media').get();
-    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'Preparation was interrupted. Retry this asset.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??'',...listeningFacts(m.data())}))};
+    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'We couldn’t finish preparing the picture or recording. Try again.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??'',...listeningFacts(m.data())}))};
   }
   if (d.action === 'create') {
     if (!id(d.sourceRequestId)) fail('Prepare activities first.');
@@ -151,7 +151,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (d.action === 'load' || d.action === 'delete') {
     if (!id(d.draftId)) fail('Choose a saved plan.');
     const ref = drafts.doc(d.draftId), snap = await ref.get();
-    if (!snap.exists || snap.get('classId') !== d.classId) throw new HttpsError('not-found', 'That plan is not available.');
+    if (!snap.exists || snap.get('classId') !== d.classId) throw new HttpsError('not-found', 'We couldn’t find that plan. It may have been deleted.');
     if (d.action === 'delete') { await ref.delete(); return { deleted: true }; }
     return { draft: snap.data() };
   }
@@ -214,7 +214,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
         tx.update(job, { status: 'failed', failure: { reason: 'interrupted', phase: 'unknown' } });
         return { kind: 'abandoned' };
       }
-      throw new HttpsError('failed-precondition', j.get('status') === 'running' ? 'This request is still running. Retry shortly with the same request.' : 'This request did not finish. Start a new generation.');
+      throw new HttpsError('failed-precondition', j.get('status') === 'running' ? 'This request is still running. Try again in a moment.' : 'We couldn’t finish this request. Start a new generation.');
     }
     // Reserve the first pass; research, editorial checks and repairs reserve before each call.
     await chargeFeature(tx,db,usagePolicy,{outline:'lessonOutline',plan:'lessonPlan',activities:'lessonActivities'}[d.action]);
@@ -228,7 +228,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     return null;
   });
   if (existing?.kind === 'completed') return existing.result;
-  if (existing?.kind === 'abandoned') throw new HttpsError('failed-precondition', 'The previous request exceeded its execution window and has been released. Your brief and outline are unchanged. Start a new generation by clicking the generation button again. [request:interrupted]');
+  if (existing?.kind === 'abandoned') throw new HttpsError('failed-precondition', 'Your last request took too long, so we stopped it. Your brief and outline haven’t changed. Start a new generation with the same button. [request:interrupted]');
   const adultEditorial=cls.get('kind')!=='training'&&(!cls.get('learningProfile')?.ageGroup||cls.get('learningProfile')?.ageGroup==='Adults');
   const generationDeadline=Date.now()+510000;
   let phase = d.action;
@@ -354,7 +354,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     } catch { warn('lessonAssistant failure status could not be saved'); }
     let review=null;
     if(resumable)try{review=JSON.parse((await job.get()).get('checkpointJson')).pendingReview??null;}catch{}
-    const message=resumable?'Your generated draft is saved. Its quality review could not finish. Retry this step to continue reviewing the saved draft; your approved work is unchanged. ['+failure.phase+':'+failure.reason+']':failure.message;
+    const message=resumable?'We couldn’t finish checking your draft. The draft is saved, and nothing you approved has changed. Try this step again to carry on. ['+failure.phase+':'+failure.reason+']':failure.message;
     throw new HttpsError('unavailable',message,{reason:failure.reason,phase:failure.phase,resumable,review});
   }
 });

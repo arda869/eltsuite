@@ -51,7 +51,7 @@ export function EmailLinkFinish() {
   };
 
   if (!valid)
-    return <CantOpen title="This link doesn’t work any more" actions={<button type="button" className="btn primary" onClick={() => navigate('/')}>Go to the sign-in page</button>}>It may have run out, or been used already. Ask for a new one when you sign in.</CantOpen>;
+    return <CantOpen title="This link doesn’t work any more" actions={<button type="button" className="btn primary" onClick={() => navigate('/')}>Go to the sign-in page</button>}>The link may have expired or been used already. Ask for a new one when you sign in.</CantOpen>;
   return (
     <main className="signin">
       <div className="intro">
@@ -63,7 +63,7 @@ export function EmailLinkFinish() {
           <span className="hint">Signing you in…</span>
         ) : valid ? (
           <>
-            <span className="hint">You opened the link on a different device or browser. Confirm your email to continue.</span>
+            <span className="hint">You opened the link on a different device or browser. Type your email address to continue.</span>
             <label className="field">
               Email
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -75,7 +75,7 @@ export function EmailLinkFinish() {
           </>
         ) : (
           <>
-            <p className="hint">It may have run out, or been used already. Ask for a new one on the sign-in page.</p>
+            <p className="hint">The link may have expired or been used already. Ask for a new one on the sign-in page.</p>
             <button type="button" className="btn primary tall block" onClick={() => navigate('/signin')}>
               Go to sign in
             </button>

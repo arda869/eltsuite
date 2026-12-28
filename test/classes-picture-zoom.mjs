@@ -26,7 +26,7 @@ test('Classes pictures open at a readable size without widening the phone page',
       const page = await browser.newPage({ viewport: { width, height: 850 } });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      const opener = page.getByRole('button', { name: 'View Map of the park larger' });
+      const opener = page.getByRole('button', { name: 'Enlarge Map of the park' });
       // Vite can replace its React prebundle while the first fixture page loads.
       // Reopen the fixture if that initial render was interrupted.
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -74,7 +74,7 @@ test('Classes pictures open at a readable size without widening the phone page',
       }
       await page.keyboard.press('Escape');
       assert.equal(await dialog.count(), 0, 'Escape closes the viewer');
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View Map of the park larger');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Enlarge Map of the park');
       await opener.press('Enter');
       await dialog.waitFor();
       await dialog.getByRole('button', { name: 'Close enlarged picture' }).click();
@@ -91,7 +91,7 @@ test('Classes pictures open at a readable size without widening the phone page',
       assert.equal(await dialog.count(), 0);
       await page.evaluate(src => window.setFixture({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Hidden park map', size: 'full', w: 560, cover: 'tap', pid: 'hidden-map' } }] }] }), image);
       await page.locator('.pic.has-cover').waitFor();
-      assert.equal(await page.getByRole('button', { name: 'View Hidden park map larger' }).count(), 0, 'covered pictures cannot bypass the cover through the viewer');
+      assert.equal(await page.getByRole('button', { name: 'Enlarge Hidden park map' }).count(), 0, 'covered pictures cannot bypass the cover through the viewer');
       assert.deepEqual(errors, []);
       await page.close();
     }

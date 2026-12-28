@@ -85,36 +85,40 @@ try {
 
   // The teacher opens the task in the editor: points for each answer, and what each score range means.
   current = 'editor';
+  const openSettings = async () => { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); };
+  const named = () => t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
   await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await t.getByRole('button', { name: new RegExp('Are you a planner\\?(?:$|\\s)') }).first().click();
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
   // It shows as learners see it; clicking it chooses it, and its form is in its settings (from the small bar's
   // “Settings” where the pane is closed).
-  await t.getByRole('button', { name: 'Survey. Click to choose it', exact: true }).first().click();
-  { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
-  const node = t.locator('.sv-node').first();
-  await node.waitFor();
-  // Its name is in its bar and “Score the answers” in its Settings.
-  await node.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  await t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
-  assert.equal(await t.locator('.el-panel').getByRole('checkbox', { name: /Score the answers/ }).isChecked(), true);
-  // The form is part of the settings now, so they stay open while it is worked in.
-  const ranges = node.getByRole('region', { name: 'What the score means' });
+  await t.getByRole('button', { name: 'Questionnaire. Click to choose it', exact: true }).first().click();
+  await openSettings();
+  // Its form is in the pane at the right, under the name of what is chosen.
+  const node = t.locator('.el-win').first(), ranges = node.getByRole('region', { name: 'What the score means' });
+  await named();
+  assert.equal(await node.getByRole('checkbox', { name: 'Add up a score and say what it means' }).isChecked(), true);
   await ranges.getByText('Scores run from 3 to 11.', { exact: true }).waitFor();
   assert.equal(await ranges.locator('.sv-range').count(), 3);
   assert.equal(await node.locator('.sv-range-issues').count(), 0, 'three ranges cover every total, with no overlap');
+  // One question is open at a time.
+  const question = async (words) => { const row = node.getByRole('button', { name: words }); if (await row.getAttribute('aria-expanded') !== 'true') await row.click(); await node.locator('.el-q-body').waitFor(); assert.equal(await node.locator('.el-q-body').count(), 1); };
   // The open answer says it has no points.
-  await node.getByText('An open answer has no points. It doesn’t change the score.', { exact: true }).waitFor();
+  await question(/best tip for a busy week/);
+  await node.getByText('An open answer has no points.', { exact: true }).waitFor();
   // Give the third choice of the first question 4 points: the highest total becomes 12, which no range holds yet.
-  await node.getByRole('spinbutton', { name: 'Points for option 3' }).first().fill('4');
+  await question(/You have a free Saturday/);
+  await node.getByRole('spinbutton', { name: 'Points for answer 3' }).fill('4');
   await ranges.getByText('Scores run from 3 to 12.', { exact: true }).waitFor();
   await node.locator('.sv-range-issues').getByText('No range covers a score of 12.', { exact: true }).waitFor();
   await ranges.getByRole('spinbutton', { name: 'Range 3: to' }).fill('12');
   await node.locator('.sv-range-issues').waitFor({ state: 'detached' });
   // The scale's points can be turned round.
-  await node.getByRole('group', { name: 'Points for each answer' }).getByRole('button', { name: 'Reverse the points', exact: true }).click();
+  await question(/How often do you arrive early/);
+  const turn = node.getByRole('group', { name: 'Points for each answer' }).getByRole('button', { name: 'Reverse the points', exact: true });
+  await turn.click();
   assert.equal(await node.getByRole('spinbutton', { name: 'Points for 1' }).inputValue(), '5');
-  await node.getByRole('group', { name: 'Points for each answer' }).getByRole('button', { name: 'Reverse the points', exact: true }).click();
+  await turn.click();
   assert.equal(await node.getByRole('spinbutton', { name: 'Points for 1' }).inputValue(), '1');
   // A description for the middle range.
   await ranges.getByRole('textbox', { name: 'Range 2: description' }).fill('You plan the important things and leave room for the rest. People can count on you.');
@@ -138,9 +142,9 @@ try {
   await t.locator('.lesson-tools-row .tb-add').first().click();
   const gallery = t.getByRole('dialog', { name: 'Add to task', exact: true });
   // Look-alikes are one card with kinds (SOW-016): Questionnaire, with the scored one on its own page.
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('questionnaire');
+  await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('questionnaire');
   await gallery.getByRole('option', { name: 'Add questionnaire', exact: true }).waitFor();
-  await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('');
+  await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('');
   await gallery.getByRole('tab', { name: 'Speaking and writing', exact: true }).click();
   await gallery.getByRole('button', { name: 'Questionnaire: choose from 2 kinds', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').waitFor();
@@ -148,14 +152,15 @@ try {
   await shot(t, '4.18-questionnaire-gallery');
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').click();
   await gallery.waitFor({ state: 'detached' });
-  const added = t.locator('.sv-node').last();
-  await added.getByRole('region', { name: 'What the score means' }).click({ position: { x: 4, y: 4 } });
-  { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
-  await t.locator('.el-tabs [role="tab"][aria-selected="true"], .el-win .el-name').getByText('Scored questionnaire', { exact: true }).waitFor();
+  const items = t.getByRole('button', { name: 'Questionnaire. Click to choose it', exact: true }), added = t.locator('.el-win');
+  await items.nth(1).waitFor(); await items.nth(1).click();
+  await openSettings();
+  await named();
+  assert.equal(await added.getByRole('button', { name: /You have a free Saturday/ }).count(), 0, 'the new one is chosen');
   assert.equal(await added.locator('.sv-range').count(), 3, 'a new scored questionnaire starts with three ranges to name');
   // Delete is with the settings (and in the small bar's ⋯ menu, which the open settings cover here).
   await t.locator('.el-win .block-menu.is-inline').getByRole('button', { name: /^Delete/ }).click();
-  await added.waitFor({ state: 'detached' });
+  await items.nth(1).waitFor({ state: 'detached' });
   await t.waitForFunction(({ classId, itemId, taskId }) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${taskId}`].content).split('"type":"survey"').length === 2, d);
   pass('4.18 the Add window adds a scored questionnaire');
 

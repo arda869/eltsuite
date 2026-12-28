@@ -31,7 +31,7 @@ export async function draftFlashcards(req, { db = getFirestore(), generateImpl =
     return r;
   }).catch((e) => {
     if (e instanceof HttpsError) throw e;
-    throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still add the cards yourself.');
+    throw new HttpsError('resource-exhausted', 'AI isn’t available right now. You can still add the cards yourself.');
   });
   try {
     showJob('flashcard_drafts', flashcardsView, { read: [input.level ? `Writing for ${input.level} learners.` : ''] });
@@ -52,7 +52,7 @@ export async function draftFlashcards(req, { db = getFirestore(), generateImpl =
     return result;
   } catch {
     // The reservation stays, so retries can't get round the spending cap.
-    throw new HttpsError('unavailable', 'We couldn’t draft the cards just now. Try again in a moment. Your set hasn’t changed.');
+    throw new HttpsError('unavailable', 'We couldn’t draft the cards. Try again in a moment. Your set hasn’t changed.');
   }
 }
 

@@ -26,7 +26,7 @@ const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + 
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0, marks: Marks = (nodes) => nodes.map((n) => ({ t: n.text ?? '' }))): MiniPaper {
   const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), ...had, items: wholeItems(had?.items), settings: { ...MINI_SETTINGS, ...had?.settings } };
   const look = wardrobeOf(mini), name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before, look, marks) : mini.game === 'odd' ? sets(mini, before, look, marks) : mini.game === 'missing' ? tray(mini, before, look, marks) : mini.game === 'track' || kindOf(mini.game).card ? choices(mini, before, look, marks) : null;
-  return made ?? { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
+  return made ?? { blocks: [line(`You can only play ${title ? `${title} (${name})` : name} on screen.`, { italic: true })], count: 0, answers: [] };
 }
 
 /** Its order on paper: always the same one for the same game. */

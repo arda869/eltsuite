@@ -99,7 +99,7 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 // Saving ---------------------------------------------------------------------
 
 export async function addTask(classId: string, itemId: string, order: number, kind: 'task' | 'section' = 'task', init?: { title: string; instructions: string; content: JSONContent }, opts?: { id?: string; starter?: boolean; /** Other tasks that move up to make room (placeFor). */ others?: Record<string, number> }) {
-  if(hasUnresolvedActivities(init?.content)) throw new Error('The activity cards could not be loaded. Reopen the original task before copying it.');
+  if(hasUnresolvedActivities(init?.content)) throw new Error('We couldn’t load the activity cards. Open the original task again before you copy it.');
   const file = !!fileLessonOf(classId);
   if(init && !file) init={...init,content:await rehomeActivityPictures(init.content,classId)};
   const ref = opts?.id ? doc(tasksCol(classId, itemId), opts.id) : doc(tasksCol(classId, itemId));
@@ -145,7 +145,7 @@ export function withTakenOut(classId: string, itemId: string, taskId: string, co
 /** Which save of a task this is. A page that listens to the task can tell its own saves from a colleague's. */
 export const newSave = () => newId() + newId();
 export async function saveTask(classId: string, itemId: string, taskId: string, patch: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; restricted?: boolean }) {
-  if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
+  if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait a moment, then save again. Your saved cards are still here.');
   const file = !!fileLessonOf(classId);
   if(patch.content && !file) patch={...patch,content:await rehomeActivityPictures(patch.content,classId)};
   const batch = writeBatch(db);

@@ -24,7 +24,7 @@ export function inviteFields(): { invite?: string } {
 const loads = new Map<string, Promise<Profile | null>>();
 function profileOf(data: unknown): Profile {
   const p = data as Profile;
-  if (p?.role !== 'teacher' && p?.role !== 'learner') throw new Error('Your account profile is incomplete. Please contact support.');
+  if (p?.role !== 'teacher' && p?.role !== 'learner') throw new Error('Some of your account details are missing. Contact support and we’ll help.');
   return p;
 }
 async function provision(user: User): Promise<Profile | null> {
@@ -43,7 +43,7 @@ async function provision(user: User): Promise<Profile | null> {
       const p = { role: 'teacher' as const, displayName, email: user.email || '', onboarding: 'new' as const, createdAt: serverTimestamp(), msgPrefs: { email: true, after: 15 }, ...inviteFields() };
       if (typed) {
         const code = await tx.get(doc(db, 'inviteCodes', typed));
-        if (!code.exists()) throw new NotInvited('This invitation code isn’t there any more.', true);
+        if (!code.exists()) throw new NotInvited('We couldn’t find this invitation code.', true);
         const c = { ...code.data(), code: code.id } as InviteCode;
         const problem = codeProblem(c, user.email || '');
         if (problem) throw new NotInvited(problem, true);
@@ -62,8 +62,8 @@ async function provision(user: User): Promise<Profile | null> {
     if (refused === 'permission-denied' || (refused === 'not-found' && joining)) {
       const current = await getDoc(ref);
       if (current.exists()) return profileOf(current.data());
-      if (joining) throw new NotInvited(`This invitation code couldn’t add you to ${joining}. It may have no places left, or not be in ELT Suite any more.`, true);
-      throw new NotInvited('This email needs a valid invitation before the account can be set up.');
+      if (joining) throw new NotInvited(`This invitation code couldn’t add you to ${joining}. The code may have no places left, or the organisation may have left ELT Suite.`, true);
+      throw new NotInvited('This email address needs an invitation before you can set up your account.');
     }
     throw e;
   }
@@ -90,17 +90,17 @@ export function withSetupTimeout<T>(promise: Promise<T>, ms = 15000): Promise<T>
   });
 }
 export async function saveTeacherGoal(user: User, goal: string, retry = false) {
-  if (goal && !TEACHER_PATHS.some((p) => p.id === goal)) throw new Error('Choose one of the starting points shown.');
+  if (goal && !TEACHER_PATHS.some((p) => p.id === goal)) throw new Error('Choose one of the options.');
   // A timed-out profile read may still be in the shared loads map. A teacher's
   // next click must make a new request, including when they skip the goal.
   const p = await withSetupTimeout(retry ? retryProfile(user) : ensureProfile(user));
-  if (p?.role !== 'teacher' || auth.currentUser?.uid !== user.uid) throw new Error('Please sign in again to finish setting up your teacher account.');
+  if (p?.role !== 'teacher' || auth.currentUser?.uid !== user.uid) throw new Error('Sign in again to finish setting up your teacher account.');
   const ref = doc(db, 'users', user.uid);
   if (retry) {
     // A timed-out write may have reached Firestore after the error appeared.
     // Confirm its committed value before sending the same write again.
     const saved = await withSetupTimeout(getDocFromServer(ref));
-    if (!saved.exists() || saved.data().role !== 'teacher') throw new Error('Your account profile could not be confirmed. Please sign in again.');
+    if (!saved.exists() || saved.data().role !== 'teacher') throw new Error('We couldn’t confirm your account. Sign in again.');
     if (!saved.metadata.hasPendingWrites && saved.data().onboarding === 'done' && saved.data().teacherGoal === goal) return;
   }
   await withSetupTimeout(updateDoc(ref, { onboarding: 'done', teacherGoal: goal }));
@@ -108,10 +108,10 @@ export async function saveTeacherGoal(user: User, goal: string, retry = false) {
 export function setupErrorMessage(e: unknown) {
   switch ((e as { code?: string })?.code) {
     case 'deadline-exceeded': case 'unavailable': case 'network-request-failed':
-      return 'We couldn’t connect to finish your account setup. Your choice is kept. Check your connection, then try again.';
+      return 'We couldn’t finish setting up your account, but your choice is saved. Check your connection and try again.';
     case 'permission-denied': case 'unauthenticated':
-      return 'We couldn’t confirm your account access. Sign in again, then retry your saved choice.';
-    default: return 'Your account setup hasn’t finished. Your choice is kept; please retry in a moment.';
+      return 'We couldn’t confirm your account. Sign in again, then try again.';
+    default: return 'Your account isn’t ready yet, but your choice is saved. Try again in a moment.';
   }
 }
 

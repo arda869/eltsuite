@@ -70,7 +70,7 @@ export async function openProject(saved: SavedProject, onProgress?: (q: number) 
     const m = await loadManifest(r.classId, r.mediaId);
     if (!m) throw new Error('A track is missing');
     const res = await fetch(await soundUrl(r.classId, r.mediaId, m));
-    if (!res.ok) throw new Error('A track is unavailable');
+    if (!res.ok) throw new Error('We couldn’t find one of the tracks');
     const buf = await decodeSound(await res.blob());
     rate ||= buf.sampleRate;
     const mono = toMono(buf);

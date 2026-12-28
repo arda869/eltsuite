@@ -39,11 +39,11 @@ export function NotSaved({ words, closed, stopped, onDone }: { words: string; cl
   useEffect(() => setCopied(false), [words]);
   return (
     <div className="cd-not-saved" role="alert">
-      <p><b>{words ? 'We couldn’t save these words.' : 'We couldn’t save your last changes.'}</b> The document may have changed, or you may no longer be able to write in it. {words ? 'Copy them if you want to keep them.' : closed ? '' : 'It now shows what is saved, so check it.'}{stopped && ' For now you can only read it here. Reload the page to try again.'}</p>
+      <p><b>{words ? 'We couldn’t save these words.' : 'We couldn’t save your last changes.'}</b> The document may have changed, or you may no longer have permission to edit it. {words ? 'Copy the words if you want to keep them.' : closed ? '' : 'You can now see the saved version, so check it.'}{stopped && ' For now you can only read the document here. Reload the page to try again.'}</p>
       {words && <div className="cd-not-saved-words" role="textbox" aria-readonly="true" aria-multiline="true" tabIndex={0} aria-label="Your words that weren’t saved" onFocus={(e) => getSelection()?.selectAllChildren(e.currentTarget)}>{words}</div>}
       <div>
-        {words && <button type="button" className="btn small-btn primary" onClick={() => void navigator.clipboard.writeText(words).then(() => setCopied(true), () => void tell('We couldn’t copy that just now. Choose the words and copy them yourself.'))}>{copied ? 'Copied' : 'Copy your words'}</button>}
-        <button type="button" className="btn small-btn" onClick={async () => { if (!words || copied || (await ask('Remove these words from this device? They aren’t in the document. You can’t undo this.', { ok: 'Remove words', danger: true }))) onDone(); }}>{words ? 'Remove from here' : 'Got it'}</button>
+        {words && <button type="button" className="btn small-btn primary" onClick={() => void navigator.clipboard.writeText(words).then(() => setCopied(true), () => void tell('We couldn’t copy the words. Select and copy them yourself.'))}>{copied ? 'Copied' : 'Copy your words'}</button>}
+        <button type="button" className="btn small-btn" onClick={async () => { if (!words || copied || (await ask('Remove these words from this device? They aren’t saved in the document. You can’t undo this.', { ok: 'Remove words', danger: true }))) onDone(); }}>{words ? 'Remove from here' : 'Got it'}</button>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { NSelect } from '../components/Select';
 import { RowRemove } from './rowKeys';
 import { RichAttrField, RichListField } from './RichAttrField';
 import type { JSONContent } from '@tiptap/react';
+import { useEditorClass } from './context';
 import './element-bar.css';
 import './element-tab.css';
 import '../communicative/card-editor.css';
@@ -195,10 +196,12 @@ export function PRichList({ label, list, attrs, parts, others, set, placeholder 
 
 // Hint and feedback, the same for every question, with their marks.
 export function PNotes({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
+  // Messages always show the right answer, so a hint would never be seen there.
+  const { asking } = useEditorClass();
   return (
     <>
-      <PRich label="Hint" field="hint" attrs={attrs} update={update} placeholder="Shown when it’s wrong and they can try again" />
-      <PRich label="Feedback" field="feedback" attrs={attrs} update={update} placeholder="Shown with the correct answer when it’s wrong" />
+      {!asking && <PRich label="Hint" field="hint" attrs={attrs} update={update} placeholder="Learners see the hint when they’re wrong and can try again" />}
+      <PRich label="Feedback" field="feedback" attrs={attrs} update={update} placeholder="Learners see the feedback with the correct answer when they’re wrong" />
     </>
   );
 }

@@ -56,7 +56,7 @@ export function hubAdaptInput(sections) {
     fields: fields.map(({ path, text, label }) => ({ path, label, text })),
   };
   if (!fields.length) throw new Error('This activity has no words to adapt.');
-  if (JSON.stringify(input).length > HUB_ADAPT_LIMIT) throw new Error('This activity is too long to adapt in one go. Copy it to a class, then adapt one task at a time.');
+  if (JSON.stringify(input).length > HUB_ADAPT_LIMIT) throw new Error('This activity is too long to adapt all at once. Copy it to a class, then adapt one task at a time.');
   return input;
 }
 
@@ -118,22 +118,22 @@ export function otp002FindSomeoneNode() {
  * the text there now, each path is changed once, and nothing is emptied. Returns the changes to review.
  */
 export function checkHubAdaptation(sections, value) {
-  if (!value || typeof value !== 'object' || !Array.isArray(value.changes)) throw new Error('The adaptation is incomplete. Try again.');
-  if (value.changes.length > HUB_ADAPT_MAX_CHANGES) throw new Error('The adaptation changed too much at once. Try a smaller change.');
+  if (!value || typeof value !== 'object' || !Array.isArray(value.changes)) throw new Error('The new version is missing some parts. Try again.');
+  if (value.changes.length > HUB_ADAPT_MAX_CHANGES) throw new Error('The new version changed too much. Ask for a smaller change.');
   const fields = new Map(hubAdaptFields(sections).map(field => [field.path, field]));
   const seen = new Set();
   const changes = [];
   for (const change of value.changes) {
     const field = change && typeof change.path === 'string' ? fields.get(change.path) : null;
-    if (!field) throw new Error('The adaptation tried to change something it can’t. Try again.');
-    if (seen.has(change.path)) throw new Error('The adaptation changed the same words twice. Try again.');
+    if (!field) throw new Error('We couldn’t make that change. Try again.');
+    if (seen.has(change.path)) throw new Error('We couldn’t make that change. Try again.');
     seen.add(change.path);
-    if (typeof change.before !== 'string' || change.before.trim() !== field.text.trim()) throw new Error('The adaptation doesn’t match the activity. Try again.');
-    if (typeof change.after !== 'string' || !change.after.trim() || change.after.length > 2000) throw new Error('The adaptation left some words empty. Try again.');
+    if (typeof change.before !== 'string' || change.before.trim() !== field.text.trim()) throw new Error('The new version doesn’t match the activity. Try again.');
+    if (typeof change.after !== 'string' || !change.after.trim() || change.after.length > 2000) throw new Error('The new version has some missing words. Try again.');
     if (change.after === field.text) continue;
     changes.push({ path: field.path, section: field.section, label: field.label, before: field.text, after: change.after });
   }
-  if (!changes.length) throw new Error('The adaptation didn’t change anything. Try another change.');
+  if (!changes.length) throw new Error('AI didn’t change anything. Try asking for something else.');
   const title = typeof value.title === 'string' ? value.title.trim().slice(0, 100) : '';
   const changeSummary = typeof value.changeSummary === 'string' ? value.changeSummary.trim().slice(0, 600) : '';
   return { title, changeSummary, changes };
@@ -144,12 +144,12 @@ export function applyHubChanges(sections, changes) {
   const copy = structuredClone(sections);
   const allowed = new Set(hubAdaptFields(sections).map(field => field.path));
   for (const change of changes) {
-    if (!allowed.has(change.path)) throw new Error('This change no longer fits the activity.');
+    if (!allowed.has(change.path)) throw new Error('The activity has changed, so we can’t make this change any more.');
     const keys = change.path.split('/');
     const last = keys.pop();
     let at = copy;
     for (const key of keys) at = at?.[Array.isArray(at) ? Number(key) : key];
-    if (!at || typeof at !== 'object') throw new Error('This change no longer fits the activity.');
+    if (!at || typeof at !== 'object') throw new Error('The activity has changed, so we can’t make this change any more.');
     at[Array.isArray(at) ? Number(last) : last] = change.after;
   }
   return copy;

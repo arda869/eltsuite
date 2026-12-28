@@ -57,7 +57,6 @@ const ALLOWED = [
   [/^src\/components\/AnswerMarkup\.tsx$/, /^am-pick$/, 'only pressed in the marking screens, which bring check.css'],
   [/^src\/components\/TopBar\.tsx$/, /^is-home$/, 'the rule is about People’s own middle'],
   [/^src\/figures\/MapEditor\.tsx$/, /^is-right$/, 'the rules are about games'],
-  [/^src\/minigames\/QuizCard\.tsx$/, /^has-pic$/, 'the rules are about menus and flashcards'],
   [/^src\/speaking\/SpeakingActivity\.tsx$/, /^is-class$/, 'the rule is about the timetable'],
   [/^src\/communicative\/GoFishStage\.tsx$/, /^(gf|gft)-/, 'drawn on the table, which comes with fishTable.css'],
   [/^src\/communicative\/gridgame\/GridStage\.tsx$/, /^mini-/, 'drawn over the table, which comes with minigames.css'],

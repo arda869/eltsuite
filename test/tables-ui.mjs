@@ -72,7 +72,7 @@ async function journey(place, shots) {
   c = await box(cell(1, 1)); await drag(c.x + 40, c.y + c.height, 0, 30); near((await box(cell(1, 1))).height, c.height + 30, 3, 'a row’s border drags');
   await press('Even out rows'); await p.waitForTimeout(150); const hs = await table().locator('tr').evaluateAll((l) => l.map((x) => x.getBoundingClientRect().height)); near(Math.max(...hs), Math.min(...hs), 2, 'Even out rows');
   // An exact width, and the place on the page.
-  await panel.getByLabel('Width of the table').fill('12'); await panel.getByLabel('Width of the table').press('Enter'); await p.waitForTimeout(200);
+  await panel.getByLabel('Table width').fill('12'); await panel.getByLabel('Table width').press('Enter'); await p.waitForTimeout(200);
   near(await table().evaluate((x) => x.getBoundingClientRect().width), z * 12 * 96 / 2.54, 3, '12 cm wide');
   await pick('Place on the page', 'Centre'); await p.waitForTimeout(150);
   const mid = await box(table()), host = await table().evaluate((x) => { const r = x.parentElement.getBoundingClientRect(), s = getComputedStyle(x.parentElement); return (r.left + r.right) / 2; }); near(mid.x + mid.width / 2, host, 3, 'in the centre');

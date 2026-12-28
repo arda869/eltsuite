@@ -32,11 +32,11 @@ const CARD_TYPES = [{ value: 'character', label: 'Character' }, { value: 'inform
 export function gridColumns(kind: ActivityKind): GridColumn[] {
   const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.4fr', get: titleOf });
   switch (kind) {
-    case 'board': return [main('Square', 'What learners talk about'), { key: 'special', label: 'Special', width: '170px', options: SPECIALS, get: i => i.special ?? '' }, { ...text('move', 'Back by', '2', '90px'), get: i => i.special === 'back' ? String(i.move ?? 2) : '' }];
+    case 'board': return [main('Square', 'Topic'), { key: 'special', label: 'Special', width: '170px', options: SPECIALS, get: i => i.special ?? '' }, { ...text('move', 'Back by', '2', '90px'), get: i => i.special === 'back' ? String(i.move ?? 2) : '' }];
     case 'bingo': return [main('Word', 'On the cards'), text('call', 'Call (optional)', 'What the caller says', '1.6fr')];
     case 'dominoes': case 'memory': return [main('Card', 'First half'), text('match', 'Matching half', 'Second half')];
     case 'strips': return [main('Strip', 'In the correct order')];
-    case 'cue': return [main('Card title', 'A hotel guest'), { key: 'cardType', label: 'Type', width: '160px', options: CARD_TYPES, get: i => i.cardType ?? 'character' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What it says', get: i => plainText(i.content) }, { key: 'useful', label: 'Useful language', width: '1.2fr', placeholder: 'Phrases to use', get: i => (i.useful ?? '').split('\n').filter(Boolean).join(' · ') }];
+    case 'cue': return [main('Card title', 'A hotel guest'), { key: 'cardType', label: 'Type', width: '160px', options: CARD_TYPES, get: i => i.cardType ?? 'character' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'Words on the card', get: i => plainText(i.content) }, { key: 'useful', label: 'Useful language', width: '1.2fr', placeholder: 'Phrases to use', get: i => (i.useful ?? '').split('\n').filter(Boolean).join(' · ') }];
     case 'survey': return [main('Question', 'What learners ask'), { key: 'options', label: 'Answers', width: '1.6fr', placeholder: 'Separated by ;', get: i => (i.options ?? []).join('; ') }];
     case 'findSomeone': return [main('Find someone who…', 'has been to Japan.'), text('question', 'Question', 'Have you ever been to Japan?'), text('followUp', 'Follow-up', 'When did you go?')];
     case 'ranking': return [main('Item', 'Something to rank')];
@@ -51,8 +51,8 @@ export function gridColumns(kind: ActivityKind): GridColumn[] {
     case 'ships': return [main('Down the side', 'She'), text('match', 'Along the top', 'play tennis')];
     case 'secretPicture': return [main('Up the side', 'A'), text('match', 'Along the bottom', '1')];
     case 'goFish': return [main('Word', 'an apple'), text('match', 'Family', 'Fruit')];
-    case 'counters': return [main('Space', 'The language learners use there'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
-    case 'speaking': return [{ key: 'title', label: 'Prompt title', placeholder: 'Optional, for example: Your last holiday', width: '1fr', get: titleOf }, { key: 'text', label: 'Prompt', width: '2fr', placeholder: 'What learners talk about', get: i => plainText(i.content) }];
+    case 'counters': return [main('Space', 'Language to use on this space'), { key: 'special', label: 'Start or Finish', width: '150px', options: [{ value: '', label: 'Ordinary space' }, { value: 'start', label: 'Start' }, { value: 'finish', label: 'Finish' }], get: i => i.special === 'start' || i.special === 'finish' ? i.special : '' }];
+    case 'speaking': return [{ key: 'title', label: 'Prompt title', placeholder: 'Optional, for example: Your last holiday', width: '1fr', get: titleOf }, { key: 'text', label: 'Prompt', width: '2fr', placeholder: 'Topic', get: i => plainText(i.content) }];
     case 'taboo': return [main('Word', 'The word to describe'), { key: 'taboo', label: 'Taboo words', width: '1.6fr', placeholder: 'Up to five, separated by ,', get: i => (i.taboo ?? []).join(', ') }];
     default: return pairGridColumns(kind);
   }

@@ -72,7 +72,7 @@ async function marking(s, BASE) {
 
 async function lessons(s, BASE) {
   const files = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /^sharedDocs\/[^/]+$|^classes\/[^/]+\/items\/[^/]+$/.test(k)).length);
-  const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You write lessons on a computer or a tablet.' });
+  const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You need a computer or a tablet to write lessons.' });
   const told = async (what) => { await said.waitFor({ timeout: 8000 }).catch(() => assert.fail(`${what}: nothing says a phone can’t`)); await pic(f, what.replace(/ /g, '-')); await said.getByRole('button', { name: 'Got it', exact: true }).tap(); await said.waitFor({ state: 'detached' }); assert.equal(await had(), n, `${what} made something`); };
   const make = f.getByRole('button', { name: 'Make', exact: true }); await f.goto(`${BASE}/`); await make.waitFor(); const n = await had();
   await make.tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
@@ -111,6 +111,15 @@ async function teaching(s, BASE) {
       await seen(`Teaching, task ${i + 1}`);
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
       const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
+    }
+    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner still stays when chosen.
+    if (width < 640) for (const back of ['?teach=1', '']) {
+      await f.goto(`${BASE}/`); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}${back}`);
+      await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
+    }
+    if (width < 640) {
+      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
+      await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
     }
     await f.context().close();
   }

@@ -79,7 +79,7 @@ try {
   await p.reload(); await row('Lesson 000').waitFor();
   const sliding = () => p.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.matches?.('[data-sel]:not([data-leaving])') && a.effect.getKeyframes().some((k) => 'translate' in k)).length);
   assert.equal(await sliding(), 0, 'files are simply there when the page opens');
-  const bar = p.getByRole('toolbar', { name: 'What to do with what you chose' });
+  const bar = p.getByRole('toolbar', { name: 'Actions for the selected files' });
   // How long the page is busy from the press until the shorter list has been drawn.
   const press = async (name) => {
     await bar.getByRole('button', { name: 'Delete', exact: true }).waitFor();

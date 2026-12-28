@@ -35,7 +35,7 @@ try {
   await lesson.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await lesson.locator('.tb-add:visible').click();
   const add = lesson.getByRole('dialog', { name: 'Add to task' });
-  await add.getByRole('searchbox', { name: 'Search what you can add' }).fill('sound or video');
+  await add.getByRole('searchbox', { name: 'Search items to add' }).fill('sound or video');
   await add.getByRole('option', { name: 'Add sound or video', exact: true }).first().click();
   const upload = lesson.getByRole('button', { name: 'Upload sound or video' });
   await upload.waitFor();

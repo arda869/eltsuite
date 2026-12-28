@@ -69,7 +69,7 @@ function PicturePick({ d, change }: { d: CardDraft; change: (patch: Partial<Card
   return (
     <div className="dr-pics" role="group" aria-label={`Pictures for ${d.expression}`}>
       {!pics && <button type="button" className="btn small-btn" disabled={state === 'busy'} onClick={() => void find()}>{state === 'busy' ? 'Looking…' : `Find a picture: “${d.find}”`}</button>}
-      {state === 'error' && <span className="hint" role="alert">We couldn’t search for pictures just now. Try again.</span>}
+      {state === 'error' && <span className="hint" role="alert">We couldn’t search for pictures. Try again.</span>}
       {pics && !pics.length && <span className="hint">No free picture found for “{d.find}”. You can add your own on the card.</span>}
       {pics?.map((p) => (
         <button key={p.id} type="button" className="dr-pic-c" aria-label={`Use this picture: ${p.title}`} disabled={state === 'taking'} onClick={() => void take(p)}>
@@ -77,7 +77,7 @@ function PicturePick({ d, change }: { d: CardDraft; change: (patch: Partial<Card
         </button>
       ))}
       {state === 'lost' && <span className="hint" role="alert">We couldn’t fetch that picture. Try another one.</span>}
-      {!!pics?.length && <span className="hint">{state === 'taking' ? 'Adding the picture…' : 'From Wikimedia Commons. Choose one to add it; its credit is kept with the card.'}</span>}
+      {!!pics?.length && <span className="hint">{state === 'taking' ? 'Adding the picture…' : 'From Wikimedia Commons. Choose a picture to add it with its credit.'}</span>}
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
       const r = await live.run(drafts, { action: 'ask', request: request.trim(), level, count });
       setGot(draftsFromAi(r.data.cards as Drafted[]));
     } catch (e) {
-      if (!wasStopped(e)) setError(said(e, 'We couldn’t draft the cards just now. Try again in a moment. Your set hasn’t changed.'));
+      if (!wasStopped(e)) setError(said(e, 'We couldn’t draft the cards. Try again in a moment. Your set hasn’t changed.'));
     } finally {
       setBusy(false);
     }
@@ -111,7 +111,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     return (
       <Suspense fallback={null}>
         <DraftReview heading="Check the cards AI drafted" from="ai" drafts={got} setId={setId} defaultName={request.trim().slice(0, 60) || 'New flashcards'} extra={pictures} onClose={onClose} onOpenSet={onOpenSet}
-          intro={<p className="hint">Tick each card you want to keep. Change any words first. Cards you don’t tick aren’t added.</p>} />
+          intro={<p className="hint">Tick each card you want to add. You can change the words first.</p>} />
       </Suspense>
     );
   }
@@ -124,8 +124,8 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     >
       {busy && <AiLive live={live} {...suiteWork.flashcards} className="is-small" />}
       <div className="ai-live-form" hidden={busy}>
-      <p className="hint">Say what the cards are for. AI writes phrases, not single words: words that go together, set phrases and sentence starters, each with a meaning and an example. You check every card before it’s added.</p>
-        <label className="ai-f ai-f-wide">What should the cards teach?
+      <p className="hint">Describe the cards you want. AI writes phrases with a meaning and an example for each one. You check every card before you add it.</p>
+        <label className="ai-f ai-f-wide">Topic or language for the cards
           <textarea className="fs-in" rows={3} maxLength={300} value={request} placeholder="Travel phrases for a weekend away, with examples" onChange={(e) => setRequest(e.target.value)} autoFocus />
         </label>
         <div className="ai-row">
@@ -136,7 +136,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
             </NSelect>
           </label>
         </div>
-        <p className="hint">Only your request, the level and the number are sent. Nothing about your classes or learners.</p>
+        <p className="hint">Only your request, the level and the number of cards are sent. Nothing about your classes or learners is.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     </Window>
@@ -178,7 +178,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
       const r = await live.run(drafts, { action: 'fill', level, want: [...want], cards: todo });
       setGot(fillDrafts(cfg, cards, r.data.cards as Filled[]));
     } catch (e) {
-      if (!wasStopped(e)) setError(said(e, 'We couldn’t get suggestions just now. Try again in a moment. Your set hasn’t changed.'));
+      if (!wasStopped(e)) setError(said(e, 'We couldn’t get suggestions. Try again in a moment. Your set hasn’t changed.'));
     } finally {
       setBusy(false);
     }
@@ -187,7 +187,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
   if (got && !live.showing) {
     return (
       <Suspense fallback={null}>
-        <DraftReview heading="Check what AI suggests" from="ai" drafts={got} setId={setId} fill={{ cfg, cards }} defaultName="" extra={pictures} onClose={onClose} />
+        <DraftReview heading="Check the suggestions" from="ai" drafts={got} setId={setId} fill={{ cfg, cards }} defaultName="" extra={pictures} onClose={onClose} />
       </Suspense>
     );
   }
@@ -201,10 +201,10 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
       {busy && <AiLive live={live} {...suiteWork.fillCards} className="is-small" />}
       <div className="ai-live-form" hidden={busy}>
       {!todo.length ? (
-          <p>Every card with words already has a meaning, an example and a picture. There’s nothing to fill.</p>
+          <p>Every card with words already has a meaning, an example and a picture.</p>
         ) : (
           <>
-            <p className="hint">AI suggests what your cards are missing. You see each suggestion beside your card and tick the ones to keep. Your own words are never changed.</p>
+            <p className="hint">AI suggests the missing parts of your cards. Tick the ones you want to keep. We never change your own words.</p>
             <fieldset className="ai-want">
               <legend>Suggest</legend>
               {WANT.filter((w) => !(noExample && w.k === 'example')).map((w) => (
@@ -212,7 +212,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
               ))}
             </fieldset>
             <div className="ai-row"><Level value={level} onChange={setLevel} /></div>
-            <p className="hint">{all > todo.length ? `${all} cards have something missing. This fills the first ${todo.length}; run it again for the rest.` : `${todo.length === 1 ? 'One card has' : `${todo.length} cards have`} something missing.`} Only those cards’ words and the level are sent.</p>
+            <p className="hint">{all > todo.length ? `${all} cards have something missing. AI fills the first ${todo.length}. Run the tool again for the rest.` : `${todo.length === 1 ? 'One card has' : `${todo.length} cards have`} something missing.`} Only the words on those cards and the level are sent.</p>
           </>
         )}
         {error && <p className="error" role="alert">{error}</p>}

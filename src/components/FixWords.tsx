@@ -17,8 +17,8 @@ function onSomething(el: Element, x: number, y: number) {
   return [...el.childNodes].some((n) => { if (n.nodeType !== Node.TEXT_NODE || !n.textContent?.trim()) return false; r.selectNodeContents(n); return [...r.getClientRects()].some((b) => x >= b.left - 4 && x <= b.right + 4 && y >= b.top - 4 && y <= b.bottom + 4); });
 }
 function whyNot(el: Element) {
-  const why = el.closest('table') ? 'This is in a table.' : el.closest('img, svg, canvas, picture, figure') ? 'This is a picture.' : el.closest('[data-qid]') || el.closest('p, h3, li')?.querySelector('[data-qid], .example-q') ? 'This line has answers in it.' : 'This is more than a plain line.';
-  return `${why} Change this on a computer.`;
+  const why = el.closest('table') ? 'This line is in a table.' : el.closest('img, svg, canvas, picture, figure') ? 'This is a picture.' : el.closest('[data-qid]') || el.closest('p, h3, li')?.querySelector('[data-qid], .example-q') ? 'This line has answers in it.' : 'This line has more than plain text.';
+  return `${why} Use a computer to make this change.`;
 }
 /** A tap in the task: the plain line under the finger, or the nearest one a finger's width away. */
 export function tapWords(e: MouseEvent<HTMLElement>, open: (at: string) => void) {
@@ -79,7 +79,7 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
       <form ref={box} className="fix-sheet" role="dialog" aria-modal="true" aria-label="Correct these words" onKeyDown={key} onSubmit={(e) => { e.preventDefault(); if (ready) onSave(); }}>
         <textarea ref={field} className="fix-field" rows={1} value={text} autoFocus autoCapitalize="none" enterKeyHint="done" spellCheck aria-label="Words" aria-describedby={gone ? 'fix-gone' : undefined} onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (ready) onSave(); } }} />
-        {gone && <p id="fix-gone" className="fix-gone" role="alert">This line has just been changed by someone else. Close this, look at the line and tap it again.</p>}
+        {gone && <p id="fix-gone" className="fix-gone" role="alert">Someone else has just changed this line. Close the window, look at the line and tap it again.</p>}
         <div className="fix-acts">
           <button type="button" className="btn" onClick={onClose}>{gone ? 'Close' : 'Cancel'}</button>
           {!gone && <button type="submit" className="btn primary" disabled={!ready}>Save</button>}

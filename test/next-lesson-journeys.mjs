@@ -54,9 +54,9 @@ export const nextLessonJourneys = {
     await box.filter({ hasText: 'A job interview' }).waitFor(); assert.equal(await box.count(), 1);
     // Taken out this once: the lesson loses its date, and Undo gives it back.
     const press = async () => { await box.first().click(); await p.locator('.ttb-card').waitFor(); };
-    await press(); assert.match(await p.locator('.ttb-card').innerText(), /A job interview/); await p.getByRole('button', { name: 'Take out (Delete)' }).click();
+    await press(); assert.match(await p.locator('.ttb-card').innerText(), /A job interview/); await p.getByRole('button', { name: 'Remove (Delete)' }).click();
     await p.locator('.ttb-scope').locator('.btn.primary').click();
-    await p.getByText('Took out').waitFor(); assert.equal((await read(p, item('job'))).schedule, null);
+    await p.getByText('Removed').waitFor(); assert.equal((await read(p, item('job'))).schedule, null);
     await p.getByRole('button', { name: 'Undo' }).click(); await box.filter({ hasText: 'A job interview' }).waitFor();
     assert.equal((await read(p, item('job'))).schedule.at, at('2027-03-17T18:00'));
     assert.equal((await read(p, 'sessions/w')).itemId ?? null, null, 'nothing about the session was changed');

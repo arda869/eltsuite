@@ -33,15 +33,15 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
         void tell('Your account, your classes and your files are being deleted. It can take a few minutes. You can close this page.');
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'We couldn’t delete the account just now. Check your connection and try again.');
+      setErr(e instanceof Error ? e.message : 'We couldn’t delete the account. Check your connection and try again.');
     } finally { setBusy(false); }
   }
-  return <Window title={accepted ? 'The account is going' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>
+  return <Window title={accepted ? 'Deleting the account' : self ? 'Delete your account?' : 'Delete this account?'} label="Delete account" size="sm" onClose={onClose} closeDisabled={busy} contained>
       {accepted ? <><p role="status">{self ? 'Your account, your classes and your files are being deleted.' : 'The account, its classes and its files are being deleted.'} It can take a few minutes. You can close this window.</p><WinActions><button type="button" className="btn" onClick={onClose}>Done</button></WinActions></> : <>
         <p><strong>{target?.email || user?.email}</strong></p>
-        <p>{self ? 'Your classes, your learners’ accounts and work, and your files go for good. The teachers you share a class of yours with lose it too. Classes another teacher shares with you stay with them. Messages and copies you’ve sent stay with the people who have them. You can’t undo this.' : 'This teacher’s classes, their learners’ accounts and work, and their files go for good. The teachers they share a class of theirs with lose it too. Classes another teacher shares with them stay. Messages and copies already sent stay with the people who have them. You can’t undo this.'}</p>
-        {runs.length > 0 && <p>Library folders {self ? 'you' : 'they'} made in {runs.map((o) => o.name).join(' and ')} go too, with the files in them.</p>}
-        {self && isSuper && <p>You’re a super admin. Another super admin has to take that away first.</p>}
+        <p>{self ? 'Your classes, your learners’ accounts and work, and your files will be deleted for good. If you share a class with other teachers, they’ll lose it too. Classes other teachers share with you stay with them. People keep the messages and copies you’ve sent them. You can’t undo this.' : 'This teacher’s classes, their learners’ accounts and work, and their files will be deleted for good. If they share a class with other teachers, those teachers will lose it too. Classes other teachers share with them stay as they are. People keep the messages and copies they’ve already received. You can’t undo this.'}</p>
+        {runs.length > 0 && <p>Library folders {self ? 'you' : 'they'} made in {runs.map((o) => o.name).join(' and ')} will be deleted too, with their files.</p>}
+        {self && isSuper && <p>You’re a super admin. Ask another super admin to take away that role first.</p>}
         {alone.length > 0 && <p>{self ? 'You’re' : 'They’re'} the only admin of {alone.join(' and ')}. Make another teacher an admin first.</p>}
         <label className="field">Type DELETE to confirm<input value={typed} onChange={e => setTyped(e.target.value)} disabled={busy} autoFocus /></label>
         {typed !== 'DELETE' && <p className="hint">Use capital letters.</p>}

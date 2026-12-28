@@ -14,12 +14,12 @@ export type PastedTask = PlainTask & Partial<Pick<SuiteScriptTaskDraft, 'identit
 const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.type === 'hardBreak' ? '\n' : (n.content ?? []).map(words).join(''));
 
 /** The old reader’s own words are for its old editor: say which line, and what to do. */
-const incomplete = (errors: string[]) => { const line = /\bline (\d+)/i.exec(errors[0] ?? '')?.[1]; return `This text is in our older form, and ${line ? `something on line ${line}` : 'part of it'} isn’t complete. Copy it again, from its first line to its last, or make the task again with “Use your own AI”.`; };
+const incomplete = (errors: string[]) => { const line = /\bline (\d+)/i.exec(errors[0] ?? '')?.[1]; return `This text uses an older format, and ${line ? `something on line ${line}` : 'part of it'} isn’t complete. Copy all of it again, or make the task again with “Use your own AI”.`; };
 
 const where = (space: string): SuiteScriptDestination => (space && !space.startsWith('user:') && !space.startsWith('file:') ? { mode: 'class', classId: space } : { mode: 'private' });
 async function resolved(content: JSONContent[], space: string): Promise<JSONContent[]> {
   const out = await resolveSuiteScriptContent(content, where(space));
-  if (out.warnings.length) throw new Error('It has a picture, a recording or a file that you can’t open or that is gone. Take it out of the text, or add yours from My Files.');
+  if (out.warnings.length) throw new Error('This text has a picture, a recording or a file that was deleted or that you can’t open. Remove the item from the text, or add your own from My Files.');
   return out.content;
 }
 export async function readOldScript(text: string, types: SuiteScriptTypes, space: string): Promise<JSONContent[]> {

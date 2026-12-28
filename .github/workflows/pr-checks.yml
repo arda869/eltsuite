@@ -182,7 +182,7 @@ jobs:
           node --test test/communicative-writing-puzzles.mjs
           node --test test/communicative-games.mjs
           node --test test/calendar-pair.mjs
-          npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.communicative.json --project demo-communicative "node test/communicative-rules.mjs && node test/communicative-service.mjs && node test/communicative-pictures.mjs && node test/communicative-space.mjs && node test/communicative-pairs-service.mjs && node test/communicative-writing-service.mjs && node test/communicative-games-service.mjs && node test/communicative-go-fish-service.mjs && node test/communicative-grid-service.mjs && node test/calendar-pair-service.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.communicative.json --project demo-communicative "node test/communicative-rules.mjs && node test/communicative-service.mjs && node test/communicative-teams-service.mjs && node test/communicative-pictures.mjs && node test/communicative-space.mjs && node test/communicative-pairs-service.mjs && node test/communicative-writing-service.mjs && node test/communicative-games-service.mjs && node test/communicative-go-fish-service.mjs && node test/communicative-grid-service.mjs && node test/calendar-pair-service.mjs"
       - name: Live classroom security boundaries
         run: |
           node test/collab-access.mjs

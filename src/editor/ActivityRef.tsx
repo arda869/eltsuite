@@ -62,12 +62,12 @@ function RefPanel({ node, update }: ElementProps) {
       answer={
         <>
           {view.missing && a.anchor && <p className="aref-warn">“{refText(view)}” is no longer in this lesson. Choose another task or delete this.</p>}
-          {!a.anchor && tab === 'activity' && <PHint>Choose the task this refers to.</PHint>}
+          {!a.anchor && tab === 'activity' && <PHint>Choose the task you want to mention here.</PHint>}
           {tab === 'activity' && (
             <>
               {(targets?.length ?? 0) > 6 && <input className="link-search" type="search" aria-label="Find a task" value={q} placeholder="Find a task" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
               <span className="link-list">
-                {!targets && <span className="hint">Save this task in a lesson to refer to its other tasks.</span>}
+                {!targets && <span className="hint">Save this task in a lesson first. Then you can mention its other tasks.</span>}
                 {targets && list.length === 0 && <span className="hint">No other tasks in this lesson yet.</span>}
                 {list.map((t) => (
                   <button key={t.anchor} type="button" className={'link-item' + (a.anchor === t.anchor ? ' on' : '')} onClick={() => choose({ kind: 'activity', anchor: t.anchor, version: '' })}>
@@ -87,7 +87,7 @@ function RefPanel({ node, update }: ElementProps) {
                   <RefChip view={resolveRef({ kind: 'version', version: v }, targets)} />
                 </button>
               ))}
-              <span className="hint">Shows only the sign and name. Learners never see another version’s content.</span>
+              <span className="hint">Shows only the icon and name. Learners never see another version’s content.</span>
             </span>
           )}
         </>
@@ -101,7 +101,7 @@ registerElement('activityRef', {
   choices: ({ node, update }) => [
     {
       type: 'seg',
-      label: 'Refer to',
+      label: 'Mention',
       value: node.attrs.kind === 'version' ? 'version' : 'activity',
       options: [{ value: 'activity', label: 'A task' }, { value: 'version', label: 'A learner' }],
       set: (v) => update(v === 'version' ? { kind: 'version', version: node.attrs.version || 'A', anchor: '' } : { kind: 'activity', version: '' }),

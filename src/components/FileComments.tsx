@@ -40,9 +40,9 @@ export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; ro
             <button type="button" className="cx-ib" onClick={() => setPanel(false)} aria-label="Close"><UiIcon name="close" size={18} /></button>
           </span>
           <div className="fcm-list">
-            <CommentList notes={notes} open={open} onOpen={show} placeKey={'file:' + d.id} empty={!talk.canWrite ? 'No comments yet.' : d.kind === 'lesson' ? 'No comments yet. Choose some words in a task, or write one below.' : 'No comments yet. Write the first one below.'} />
+            <CommentList notes={notes} open={open} onOpen={show} placeKey={'file:' + d.id} empty={!talk.canWrite ? 'No comments yet.' : d.kind === 'lesson' ? 'No comments yet. Select some words in a task, or write a comment below.' : 'No comments yet. Write the first one below.'} />
           </div>
-          {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label={`Write a comment about the whole ${name}`} /> : <span className="hint">You can view this file. To comment, ask its owner.</span>}
+          {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label={`Write a comment about the whole ${name}`} /> : <span className="hint">You can only view this file. To comment, ask the owner.</span>}
         </div>
       )}
       <LessonNotes talk={talk} notes={notes} lesson={d.kind === 'lesson'} open={open} setOpen={show} />

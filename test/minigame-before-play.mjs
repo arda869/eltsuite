@@ -65,14 +65,14 @@ export async function sampleWords(s, base, axe, out) {
   const p = s.p; await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(base + '/minigames');
   await p.locator('.mk-cards').getByRole('button', { name: /^Maze run/ }).click(); await p.waitForURL('**/doc/*');
   const title = p.locator('.dp-title').first(), note = p.locator('.mini-sample'), word = (n) => p.getByLabel(`Word ${n}`, { exact: true }), clue = (n) => p.getByLabel(`Clue ${n}`, { exact: true });
-  await p.locator('.mini-go').waitFor({ timeout: 30000 }); assert.equal(await title.inputValue(), 'Jobs'); await note.getByText('These are samples', { exact: false }).waitFor(); assert.equal(await word(1).innerText(), 'nurse');
+  await p.locator('.mini-go').waitFor({ timeout: 30000 }); assert.equal(await title.inputValue(), 'Jobs'); await note.getByText('These words are samples', { exact: false }).waitFor(); assert.equal(await word(1).innerText(), 'nurse');
   await axe(p, 'A new minigame with sample words', out);
   // Turning on the link asks first, and leads back to the words.
-  const share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Share a link to play…', exact: true }).click(); await p.getByRole('button', { name: 'Turn on the link', exact: true }).last().click(); await p.getByText('This game still has the sample words it came with.', { exact: false }).waitFor(); };
+  const share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Share a link to play…', exact: true }).click(); await p.getByRole('button', { name: 'Turn on the link', exact: true }).last().click(); await p.getByText('This game still has the sample words.', { exact: false }).waitFor(); };
   await share(); await p.getByRole('button', { name: 'Change the words', exact: true }).click(); await word(1).waitFor(); assert.equal(await p.getByLabel('Link to play', { exact: true }).count(), 0);
   // Typing takes a sample's place, and its clue goes with it: it belonged to the other word.
   await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Word 1' && String(getSelection()) === 'nurse'); await p.keyboard.type('baker', { delay: 40 }); await p.waitForFunction(() => document.querySelector('[aria-label="Word 1"]')?.innerText === 'baker');
-  assert.equal((await clue(1).innerText()).trim(), ''); await note.getByText('7 of these are still samples.').waitFor();
+  assert.equal((await clue(1).innerText()).trim(), ''); await note.getByText('7 items are still samples.').waitFor();
   await p.keyboard.press('Enter'); await p.keyboard.type('This person makes bread.'); await p.waitForTimeout(900);
   assert.deepEqual((await mini(p)).mini.items[0].c, 'This person makes bread.');
   // The rest can be cleared, and Undo has them back. What the teacher wrote stays.

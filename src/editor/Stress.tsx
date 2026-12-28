@@ -113,7 +113,7 @@ registerElement('stress', {
       look={
         <>
           <PSeg label="How to show the stress" value={(node.attrs.style ?? 'box') as StressStyle} options={STRESS_STYLES.map((x) => ({ value: x.key, label: x.label }))} set={(v) => update({ style: v })} />
-          <PHint>Use the same look every time, so learners always read it the same way.</PHint>
+          <PHint>Choose one way to show stress all through this task, so learners know what the marks mean.</PHint>
         </>
       }
     />

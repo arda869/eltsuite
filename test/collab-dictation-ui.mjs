@@ -21,7 +21,7 @@ await collabDoc(Number(process.env.DICTATION_PORT || 5953), async ({ d, ctx, set
   await menuPick('Tools', 'Dictate'); await bar.getByText('Microphone on').waitFor(); await d.waitForTimeout(3000); await bar.getByRole('button', { name: 'Stop', exact: true }).click(); await bar.waitFor({ state: 'detached' });
   assert.ok(JSON.stringify(await json()).includes('suggestIns'), 'dictated as a suggestion');
   // No microphone allowed: says what to do.
-  await d.evaluate(() => { window.__no = true; }); await menuPick('Tools', 'Dictate'); await bar.getByText(/Let this site use your microphone/).waitFor(); await shot('dictation-refused');
+  await d.evaluate(() => { window.__no = true; }); await menuPick('Tools', 'Dictate'); await bar.getByText(/Allow it for this site/).waitFor(); await shot('dictation-refused');
   await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(300); const b = await bar.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= 390, JSON.stringify(b));
   await bar.getByRole('button', { name: 'Close' }).click(); await d.setViewportSize({ width: 1440, height: 900 });
   // Leaving the page with it on turns it off.

@@ -19,7 +19,7 @@ export const NOTES = [
   note(steps('Learners do the three exercises alone.', 'They check in pairs and explain any different answers.', 'Show the answers. Only talk about the ones pairs disagreed on.'), p(b('Early finishers: '), 'write two more jumbled questions for a partner.')),
   note(steps(['Ask: ', i('Where is the writer? Is it the first day of the trip?')], 'Learners read once without writing, then drag the words.', ['Focus on ', i('just'), ' and ', i('already'), ' between ', i('have'), ' and the past participle.'])),
   note(steps('Read the model aloud. Learners say what surprised the writer.', 'Two minutes to plan: what, when, how you felt.', 'Learners write. Help with language on request, at the desk.', 'Learners post one thing they would like to try and reply to two classmates.'), p(b('Language feedback: '), 'board four sentences from their writing, two of them good. Pairs find and correct the other two.')),
-  note(steps('New pairs tell each other the story they wrote about, without reading it aloud.', 'The listener asks at least two follow-up questions, then gives the story its stars.', 'Learners tick what they can do now.'), p(b('Feedback: '), 'praise two good questions I heard. Name one thing to practise next lesson.')),
+  note(steps('New pairs tell each other the story they wrote about, without reading it aloud.', 'The listener asks at least two follow-up questions, then gives the story its stars.', 'Learners tick what they can do now'), p(b('Feedback: '), 'praise two good questions I heard. Name one thing to practise next lesson.')),
 ];
 
 export const PLAN = {

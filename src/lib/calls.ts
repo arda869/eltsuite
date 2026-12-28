@@ -27,7 +27,7 @@ export const callStartError = (e: unknown, fallback: string) => (e instanceof No
 
 export class NoRoomError extends Error {
   constructor() {
-    super('No call room is free right now. Try again in a few minutes.');
+    super('All the call rooms are busy. Try again in a few minutes.');
   }
 }
 

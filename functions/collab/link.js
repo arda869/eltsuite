@@ -59,18 +59,18 @@ export const setSharedDocumentLink = onCall({ region: 'us-central1', maxInstance
 export const openSharedDocumentLink = onCall({ region: 'us-central1', maxInstances: 20 }, async req => {
   const uid = req.auth?.uid, id = req.data?.docId, supplied = req.data?.token;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to open this document.');
-  if (!safeId(id) || typeof supplied !== 'string' || !/^[A-Za-z0-9_-]{30,100}$/.test(supplied)) throw new HttpsError('invalid-argument', 'This document link is incomplete.');
+  if (!safeId(id) || typeof supplied !== 'string' || !/^[A-Za-z0-9_-]{30,100}$/.test(supplied)) throw new HttpsError('invalid-argument', 'Part of this document link is missing. Ask for the link again.');
   const db = getFirestore(), ref = db.doc(`sharedDocs/${id}`);
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
-    if (!snap.exists || snap.get('kind') !== 'doc' || snap.get('deletedAt')) throw new HttpsError('not-found', 'This document link is no longer available.');
+    if (!snap.exists || snap.get('kind') !== 'doc' || snap.get('deletedAt')) throw new HttpsError('not-found', 'This link doesn’t work any more. Ask the document’s owner for a new one.');
     const data = snap.data(), link = data.link;
-    if (!link || !sameToken(link.token, supplied) || !['org', 'anyone'].includes(link.mode)) throw new HttpsError('permission-denied', 'This document link is no longer available.');
+    if (!link || !sameToken(link.token, supplied) || !['org', 'anyone'].includes(link.mode)) throw new HttpsError('permission-denied', 'This link doesn’t work any more. Ask the document’s owner for a new one.');
     const ownerAccount = await tx.get(db.doc(`accounts/${data.owner}`));
     const ownerOrgId = ownerAccount.get('org') || null;
-    if ((link.orgId || null) !== ownerOrgId) throw new HttpsError('permission-denied', 'This document link needs to be updated by its owner.');
+    if ((link.orgId || null) !== ownerOrgId) throw new HttpsError('permission-denied', 'The document’s owner needs to update this link.');
     const org = ownerOrgId ? await tx.get(db.doc(`orgs/${ownerOrgId}`)) : null;
-    if (link.mode === 'anyone' && org?.exists && documentLinkPolicy(org.data()) === 'org') throw new HttpsError('permission-denied', 'This document link is limited by its organisation.');
+    if (link.mode === 'anyone' && org?.exists && documentLinkPolicy(org.data()) === 'org') throw new HttpsError('permission-denied', 'This organisation limits who can use its document links.');
     if (link.mode === 'org') {
       const visitorAccount = await tx.get(db.doc(`accounts/${uid}`));
       if (!org?.exists || visitorAccount.get('org') !== ownerOrgId || !org.get('teachers')?.[uid]) throw new HttpsError('permission-denied', `Only teachers in ${link.orgName || 'this organisation'} can open this link.`);

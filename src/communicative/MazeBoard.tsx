@@ -132,7 +132,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
   const status = nudge || result?.message || (done ? 'You reached Finish.' : teacher ? `${path.length} ${path.length === 1 ? 'step' : 'steps'} taken` : at >= 0 ? `You are on ‘${word(atId)}’.${live && list ? ` You can ${list}.` : ''}` : '');
   const ruleChips = sounds ? <div className="ca-mz-rules" aria-label="Linking sounds">{(Object.keys(SOUND_TURNS) as MazeSound[]).map(sound => <span key={sound}><b>{sound}</b>{TURN_WORDS[SOUND_TURNS[sound]]}</span>)}</div> : null;
   return <div className="ca-maze-wrap ca-mz">
-    <p className="hint">{sounds ? 'Say each phrase. The sound that links the words shows the way.' : grid.walled ? 'Choose a way with the arrows. Go through the gaps in the walls.' : `Choose a way with the arrows${c.settings.mazeDiagonal ? ', including diagonals' : ''}.`}</p>
+    <p className="hint">{sounds ? 'Say each phrase. The sound that links the words shows you the way.' : grid.walled ? 'Choose a way with the arrows. Go through the gaps in the walls.' : `Choose a way with the arrows${c.settings.mazeDiagonal ? ', including diagonals' : ''}.`}</p>
     {sounds && live && <p className="ca-mz-say">Say <b>‘{word(atId)}’</b>. Which sound links the words?</p>}
     <div ref={wrap} className="ca-mz-board" style={{ '--mz-cols': grid.cols, '--mz-long': longest } as CSSProperties} tabIndex={live ? 0 : -1} onKeyDown={onKey} aria-label={live ? `Language maze. You are on ‘${word(atId)}’. Use the arrow keys to choose a way, then press Enter.` : 'Language maze'}>
       <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} look={look} label="Squares of the maze" start={grid.cells.indexOf(start)} finish={grid.cells.indexOf(finish)} />
@@ -147,7 +147,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
 export function MazePicture({ c, className = '' }: { c: ActivityConfig; className?: string }) {
   const grid = mazeGrid(c), route = (c.settings.mazePath ?? []).map(id => grid.cells.indexOf(id));
   const title = (id: string) => c.items.find(i => i.id === id)?.title || '…';
-  return <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} className={className} label="The maze, with the way out" start={route[0] ?? -1} finish={route.length > 1 ? route[route.length - 1] : -1} look={i => {
+  return <MazeSquares rows={grid.rows} cols={grid.cols} cells={grid.cells} walled={grid.walled} isOpen={(a, b) => grid.ways(a).some(w => w.to === b)} className={className} label="The maze with its solution" start={route[0] ?? -1} finish={route.length > 1 ? route[route.length - 1] : -1} look={i => {
     const id = grid.cells[i], n = route.indexOf(i);
     if (id === null) return {};
     return { className: n >= 0 ? 'on' : '', content: <>{n === 0 && <small className="ca-mz-end">Start</small>}{n === route.length - 1 && n > 0 && <small className="ca-mz-end">Finish</small>}<span className="ca-mz-word">{title(id)}</span>{n >= 0 && <span className="ca-mz-step" aria-hidden="true">{n + 1}</span>}</> };

@@ -3,6 +3,7 @@ import type { ActivityState } from './state';
 import { pairResult } from './pairActivities';
 import { calledCards, rightGuesses } from './sameCard';
 import { linesBy, passLines } from './passWrite';
+import { counterTarget, counterWay, counterWin } from './counters';
 import { fishSets, seatOf } from './goFish';
 import { sameWords, saidBy } from './gridgame/game';
 import { cellAt, sentenceAt } from './gridgame/sentences';
@@ -114,6 +115,18 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
   if (!hasActivityKey(c)) correct = null;
   const started = done > 0 || (s.actorRevisions?.[person] ?? 0) > 0 || ['memory', 'taboo', 'board'].includes(c.kind) && s.phase === 'running' && s.people[s.turn]?.id === person;
   return { status: finished ? 'finished' : started ? 'playing' : 'notStarted', done: Math.min(total, done), total, correct, details };
+}
+
+/** A team's place in the game (playTeams.ts): what its row in the pane says, and how full its bar is. */
+export function teamProgress(c: ActivityConfig, s: ActivityState, team: string): { value: string; share: number } {
+  const score = (c.kind === 'backToBoard' ? s.board?.scores : s.scores)?.[team] ?? 0, at = (value: string | number, share: number) => ({ value: String(value), share: Math.max(0, Math.min(1, share || 0)) });
+  switch (c.kind) {
+    case 'board': { const done = s.positions[team] ?? 0; return at(done + 1, done / Math.max(1, c.items.length - 1)); }
+    case 'snap': return at(score, score / Math.max(1, (s.snapTurned ?? 0) + (s.snapLeft ?? 0)));
+    case 'dominoes': { const left = s.hands?.[team]?.length ?? 0, dealt = Math.ceil((c.items.length - 1) / Math.max(1, s.people.length)); return at(left ? `${left} left` : 'Done', 1 - left / Math.max(1, dealt)); }
+    case 'counters': return at(score, s.counterWinner === team ? 1 : counterWin(c) === 'points' ? score / counterTarget(c) : counterWay(c, s, team));
+    default: return at(score, score / Math.max(1, c.items.length)); // a point for each word, or each pair
+  }
 }
 
 export function activityProgress(c: ActivityConfig, s: ActivityState): number {

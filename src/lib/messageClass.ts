@@ -12,6 +12,6 @@ export async function messageClass(user: { uid: string; displayName: string | nu
     const me = { key: user.uid, name: user.displayName || 'Teacher', role: 'teacher' as const };
     return `/people?c=${await openClassChat(me, k, learners.map((l) => ({ key: l.id, name: l.displayName, role: 'learner' as const, classId: k.id, authUid: l.authUid })))}`;
   } catch (e) {
-    void tell(chatError(e, 'We couldn’t open the class chat just now. Check your connection and try again.'));
+    void tell(chatError(e, 'We couldn’t open the class chat. Check your connection and try again.'));
   }
 }

@@ -32,7 +32,7 @@ export const BLOCKS: Block[] = [
   {
     key: 'cando',
     label: 'Can-do checklist',
-    hint: 'End-of-lesson self-assessment; answers go to you',
+    hint: 'End-of-lesson self-assessment. You see the answers',
     make: () => [
       {
         type: 'reflect',

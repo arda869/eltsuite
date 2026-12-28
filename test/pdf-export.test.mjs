@@ -39,7 +39,7 @@ test('a protected PDF is refused with its reason, not written into', async () =>
     plain.addPage();
     assert.equal((await openPages(await plain.save())).getPageCount(), 1);
     plain.context.trailerInfo.Encrypt = plain.context.register(plain.context.obj({ Filter: PDFName.of('Standard'), V: 1, R: 2, P: -44 }));
-    await assert.rejects(openPages(await plain.save()), (e) => e instanceof ProtectedPdf && /protected by whoever made it/.test(e.message));
+    await assert.rejects(openPages(await plain.save()), (e) => e instanceof ProtectedPdf && /This PDF is protected/.test(e.message));
   } finally { await unlink(out).catch(() => {}); }
 });
 test('a PDF with no changes to its words is copied without being opened to change, so a protected one can be', async () => {

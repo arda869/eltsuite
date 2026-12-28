@@ -98,7 +98,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
     }
   };
   const first = l.displayName.split(' ')[0];
-  const remove = (p: Piece) => void ask(`Take “${p.title}” out of ${first}’s portfolio? Your note goes with it. The work itself stays. You can’t undo this.`, { ok: 'Take it out' }).then((ok) => { if (ok) void deleteDoc(doc(col(c.id), p.id)); });
+  const remove = (p: Piece) => void ask(`Remove “${p.title}” from ${first}’s portfolio? Your note will be deleted, but the work itself won’t. You can’t undo this.`, { ok: 'Remove from the portfolio' }).then((ok) => { if (ok) void deleteDoc(doc(col(c.id), p.id)); });
   const card = (t: (typeof timeline)[number]) => t.k === 'piece'
     ? { kind: t.p.skill || 'Kept', title: t.p.title, note: t.p.note, from: items.find((x) => x.id === t.p.itemId) }
     : t.k === 'file' ? { kind: 'Handed in', title: t.f.name, note: '', from: undefined } : { kind: 'Marked', title: t.m.title, note: t.m.comment, from: undefined };
@@ -117,16 +117,16 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
               <h3>{d.from ? <Link to={`/class/${c.id}/lesson/${d.from.id}`}>{d.title}</Link> : d.title}</h3>
               {d.note && <p>{d.note}</p>}
               {t.k === 'mark' && t.m.score !== null && <span className="pfo-score">{t.m.score}</span>}
-              {t.k === 'piece' && <MoreButton label={`More for ${d.title}`} items={() => [{ label: 'Take it out of the portfolio', icon: 'trash', danger: true, onClick: () => remove(t.p) }]} />}
+              {t.k === 'piece' && <MoreButton label={`More for ${d.title}`} items={() => [{ label: 'Remove from the portfolio', icon: 'trash', danger: true, onClick: () => remove(t.p) }]} />}
             </li>); })}
         </ul> : <div className="pfo-none">
           <UiIcon name="notebook" size={28} />
-          <p><b>Nothing here yet</b>Marked writing and files {first} hands in appear by themselves. Add anything else you want to remember, like a talk or a first long text.</p>
+          <p><b>Nothing here yet</b>{first}’s marked writing and files are added automatically. Add anything else you want to remember, like a talk or a first long text.</p>
         </div>}
       </div>
       <aside>
         <section>
-          <h2>Where {first} is now</h2>
+          <h2>{first}’s level now</h2>
           {SKILLS.map((s) => { const at = levels.indexOf(profile?.skills?.[s] ?? ''); return (
             <div key={s} className="pfo-skill" role="radiogroup" aria-label={`${s} level`}>
               <span>{s}</span>
@@ -136,12 +136,12 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
         </section>
         <section>
           <h2>In your words</h2>
-          <textarea aria-label={`How ${first} is doing, what has improved and what to work on next.`} defaultValue={profile?.summary ?? ''} placeholder={`How is ${first} doing? What has improved, and what’s next?`} onBlur={(e) => e.target.value !== (profile?.summary ?? '') && saveProfile({ summary: e.target.value })} />
+          <textarea aria-label={`How ${first} is doing, what has improved and what to work on next.`} defaultValue={profile?.summary ?? ''} placeholder={`How is ${first} doing? What has improved? What should they practise next?`} onBlur={(e) => e.target.value !== (profile?.summary ?? '') && saveProfile({ summary: e.target.value })} />
         </section>
         <section>
           <h2>Results{avg !== null && <span>{avg}% on average</span>}</h2>
           {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span><i aria-hidden="true"><s style={{ width: `${r.pct}%` }} /></i><b>{r.pct}%</b></div>)
-            : <p>Nothing marked yet. Results appear here as {first} finishes lessons.</p>}
+            : <p>Nothing marked yet. Results will appear here as {first} finishes lessons.</p>}
           {results.length > 0 && <small>{done} of {items.length} lessons finished</small>}
         </section>
         <PortfolioInvestigation key={l.id} classId={c.id} pieces={pieces}/>
@@ -176,7 +176,7 @@ function AddPiece({ first, works, onClose, onSave }: { first: string; works: { i
         <div className="field"><span className="wn-field-label">What does it show?</span>
           <div className="pfo-chips" role="radiogroup" aria-label="Skill">{SKILLS.map((s) => <button type="button" key={s} role="radio" aria-checked={skill === s} onClick={() => setSkill(skill === s ? '' : s)}>{s}</button>)}</div>
         </div>
-        <label className="field"><span>Your note</span><textarea aria-label="What it shows, and what to work on next." value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="What went well, and what to work on next." /></label>
+        <label className="field"><span>Your note</span><textarea aria-label="What the work shows and what to practise next." value={note} onChange={(e) => setNote(e.target.value)} rows={3} placeholder="What went well and what to practise next." /></label>
       </>}
     </Window>
   );

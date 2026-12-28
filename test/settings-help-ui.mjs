@@ -21,7 +21,7 @@ export async function settingsFaults(s, BASE) {
   await p.goto(BASE + '/settings#set-group-storage');
   const card = p.locator('.st-card');
   await card.getByText('Not counted yet', { exact: true }).waitFor();
-  await card.getByText('We count the space your lessons take a few times an hour.').waitFor();
+  await card.getByText('We count the space your lessons use a few times an hour').waitFor();
   need(await card.evaluate((el) => el.querySelector('.ma-space-row').getBoundingClientRect().left - el.getBoundingClientRect().left) >= 12, 'The space box’s words touch its edge.');
   await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), { lessonBytes: 0 }, { merge: true }); });
   await card.getByText('Not counted yet', { exact: true }).waitFor({ state: 'detached' });
@@ -39,7 +39,7 @@ export async function settingsFaults(s, BASE) {
   // Contact us is in your menu, and that page knows who is signed in.
   await p.getByRole('button', { name: 'Account', exact: true }).click();
   await p.getByRole('menuitem', { name: 'Contact us', exact: true }).click();
-  await p.getByText('Tell us about a problem').waitFor();
+  await p.getByRole('link', { name: 'Tell us about a problem', exact: true }).waitFor();
   for (const size of [sizes.wide, sizes.phone]) {
     await p.setViewportSize(size);
     need(!await p.locator('.pub-header').getByText(/^(Sign in|Ask for an invitation|Learner\? Join a class)$/).filter({ visible: true }).count(), 'A public page offers sign-in to someone signed in.');
@@ -51,13 +51,13 @@ export async function settingsFaults(s, BASE) {
   await p.waitForURL(BASE + '/');
   // Signing out leads to the start page. A link followed while signed out still says why.
   await p.goto(BASE + '/settings#set-group-account');
-  await p.evaluate(() => { window.__asked = false; new MutationObserver(() => { if (document.body.innerText.includes('You need to sign in to see this')) window.__asked = true; }).observe(document.body, { childList: true, subtree: true }); });
+  await p.evaluate(() => { window.__asked = false; new MutationObserver(() => { if (document.body.innerText.includes('Sign in to see this page')) window.__asked = true; }).observe(document.body, { childList: true, subtree: true }); });
   await p.getByRole('button', { name: 'Sign out', exact: true }).click();
   await p.locator('.pub-design-home').waitFor();
-  need(new URL(p.url()).pathname === '/' && !await p.evaluate(() => window.__asked), 'Signing out shows “You need to sign in to see this”.');
+  need(new URL(p.url()).pathname === '/' && !await p.evaluate(() => window.__asked), 'Signing out shows “Sign in to see this page”.');
   await p.locator('.pub-header').getByRole('link', { name: 'Sign in', exact: true }).waitFor();
   await p.goto(BASE + '/settings');
-  await p.getByRole('heading', { name: 'You need to sign in to see this.' }).waitFor();
+  await p.getByRole('heading', { name: 'Sign in to see this page.' }).waitFor();
   return s;
 }
 

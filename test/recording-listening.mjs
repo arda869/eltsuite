@@ -95,12 +95,12 @@ export async function learnerStops(s, base, axe, out) {
   await open('Stop here'); const card = p.locator('.pp-card'), play = p.locator('.mp-play');
   await p.locator('.pp-tick').nth(1).waitFor(); assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/);
   await play.click(); await card.waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point');
-  assert.equal(await play.getAttribute('aria-label'), 'Play'); assert.match(await card.innerText(), /Stop and think · Question 1\s*What does Tom buy\?\s*Write your answer, then play on\./);
+  assert.equal(await play.getAttribute('aria-label'), 'Play'); assert.match(await card.innerText(), /Stop and think · Question 1\s*What does Tom buy\?\s*Write your answer, then press Play on\./);
   await axe(p, 'As a learner: Stop and think', out); await inside(p, card, 'the card on a phone');
   await card.getByRole('textbox').fill('Two oranges'); await card.getByRole('button', { name: 'Play on' }).click(); await card.waitFor({ state: 'detached' });
   await p.waitForFunction(() => document.querySelector('.mp-play').getAttribute('aria-label') === 'Pause'); assert((await pos(p)) >= 1.45, 'it carries on from the same place');
   // The second waits ten seconds, then plays on by itself.
-  await card.waitFor(); near(await pos(p), 3, 0.2, 'the second stop'); const from = Date.now(); await p.getByText('Playing on in 10…').waitFor(); await card.waitFor({ state: 'detached', timeout: 15000 }); near((Date.now() - from) / 1000, 10, 1.2, 'it waits');
+  await card.waitFor(); near(await pos(p), 3, 0.2, 'the second stop'); const from = Date.now(); await p.getByText('Playing in 10…').waitFor(); await card.waitFor({ state: 'detached', timeout: 15000 }); near((Date.now() - from) / 1000, 10, 1.2, 'it waits');
   assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/, 'a stop isn’t a play');
   // Back past the points: neither stops it again on this visit, and the end is one play.
   const wave = p.locator('.mp .wv[role=slider]'), r = await wave.boundingBox(); await wave.click({ position: { x: r.width * 0.05, y: 30 } });
@@ -199,8 +199,8 @@ export async function gapsAndMusic(s, base, axe, out) {
   const music = { ...DIALOGUE, tracks: [...DIALOGUE.tracks.slice(0, 2), track('b', 'Band', [clip('b1', 0, 12, { a: 0, b: 12 })]), DIALOGUE.tracks[2]] };
   await openSaved(p, base, demo); await tools(p);
   const long = await total(p), size = async () => { await p.waitForTimeout(150); return total(p); }, repeat = p.locator('.sx-clip[aria-label*="gap to repeat"]');
-  await part(p, 'Gaps to repeat'); await p.getByRole('combobox', { name: 'How long each gap is' }).or(button(p, 'How long each gap is')).first().click(); await p.getByRole('option', { name: 'As long as the line' }).click();
-  await button(p, 'Add gaps to repeat').click(); await says(p, /^5 gaps added\. Ctrl\+Z takes them out\.$/); assert.equal(await repeat.count(), 5);
+  await part(p, 'Gaps to repeat'); await p.getByRole('combobox', { name: 'Length of each gap' }).or(button(p, 'Length of each gap')).first().click(); await p.getByRole('option', { name: 'As long as the line' }).click();
+  await button(p, 'Add gaps to repeat').click(); await says(p, /^5 gaps added\. Press Ctrl\+Z to remove the gaps\.$/); assert.equal(await repeat.count(), 5);
   near(await size(), long + 4 + 2.2 + 3.9 + 4 + 2, 0.06, 'longer by its lines'); await has(p, 'Maya, gap to repeat, 0:05.0 to 0:09.0');
   await axe(p, 'Recording editor: gaps to repeat', out);
   // One taken out closes its gap; one Ctrl Z each puts it, then all of them, back.
@@ -208,7 +208,7 @@ export async function gapsAndMusic(s, base, axe, out) {
   await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await p.waitForFunction(() => !document.querySelector('.sx-clip[aria-label*="gap to repeat"]')); near(await size(), long, 0.01, 'back');
   // Shorter pauses, everywhere at once.
   await tools(p); await part(p, 'Shorter pauses'); const found = p.locator('.lt').getByRole('button', { name: /^Shorten \d+ pauses$/ }); const n = Number((await found.innerText()).match(/\d+/)[0]); assert(n >= 4, `${n} pauses`);
-  await found.click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Ctrl\\+Z puts them back\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
+  await found.click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Press Ctrl\\+Z to undo the change\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
   near(long - await size(), cut, 0.6, 'the time saved'); await tools(p); await part(p, 'Shorter pauses'); await p.getByText('None that long').waitFor(); await p.keyboard.press('Control+z'); near(await size(), long, 0.01, 'all back');
   // Without a script there is nothing to repeat.
   await openSaved(p, base, demo, { ...DIALOGUE, lines: [] }, { name: 'No script' }); await tools(p); await part(p, 'Gaps to repeat'); await p.getByText('Add a script first, so we know where each line ends.').waitFor(); assert.equal(await button(p, 'Add gaps to repeat').count(), 0);
@@ -237,5 +237,5 @@ export async function noiseHeard(s, base, axe, out) {
   await button(p, 'Stop listening').click(); await ba.waitFor({ state: 'detached' });
   // The slider between the three: it has a name, says its value, and the three buttons still set the three.
   const finer = p.getByRole('slider', { name: 'Finer background noise' }); assert.equal(await finer.getAttribute('aria-valuetext'), 'Reduce'); await finer.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight');
-  assert.equal(await finer.getAttribute('aria-valuetext'), 'Between Reduce and More, 50%'); await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'More' }).click(); assert.equal(await finer.getAttribute('aria-valuetext'), 'More');
+  assert.equal(await finer.getAttribute('aria-valuetext'), 'Between Reduce and More, 50%'); await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'More' }).click(); await p.locator('[role=slider][aria-valuetext="More"], input[type=range][aria-valuetext="More"]').waitFor();
 }

@@ -100,8 +100,8 @@ export const codeLink = (code: string) => `${siteOrigin()}/?code=${encodeURIComp
 // Why a code cannot be used now, or '' when it can.
 export function codeProblem(c: InviteCode, email?: string) {
   if (c.off) return 'This invitation code has been turned off.';
-  if ((c.uses ?? 0) >= (c.maxUses ?? 1)) return 'This invitation code has been used up.';
-  if (c.expires && c.expires < Date.now()) return 'This invitation code has run out.';
+  if ((c.uses ?? 0) >= (c.maxUses ?? 1)) return 'This invitation code has no places left.';
+  if (c.expires && c.expires < Date.now()) return 'This invitation code has expired.';
   if (c.email && email && c.email !== email.trim().toLowerCase()) return `This invitation code is for ${c.email}.`;
   return '';
 }

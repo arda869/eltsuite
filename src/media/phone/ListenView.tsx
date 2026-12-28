@@ -62,7 +62,7 @@ export function SoundCard({ url, length, begin, failed, onAgain }: { url: string
         <button type="button" className="pm-go" disabled={!url} aria-label={on ? 'Pause' : 'Play'} onClick={() => { const a = el.current; if (a) void (a.paused ? a.play().catch(() => {}) : a.pause()); }}>
           <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{on ? <><rect x="6" y="4.5" width="4.2" height="15" rx="1.4" /><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" /></> : <path d="M8 5.2v13.6a.9.9 0 0 0 1.4.8l10-6.8a.9.9 0 0 0 0-1.6l-10-6.8a.9.9 0 0 0-1.4.8z" />}</svg>
         </button>
-        <button type="button" className="pm-skip" disabled={!url} aria-label="On 5 seconds" onClick={() => to(at + 5)}><Skip on /></button>
+        <button type="button" className="pm-skip" disabled={!url} aria-label="Forward 5 seconds" onClick={() => to(at + 5)}><Skip on /></button>
       </div>
     </section>
   );

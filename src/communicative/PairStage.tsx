@@ -87,7 +87,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, s
         </li>;
       })}</ol>
       <div className="ca-pair-teams" aria-label="Team budgets">{standings.map(t => <div key={t}><b>{name(t)}</b><span>{au.balances[t].left} left</span><span>{stars(au.balances[t].stars)}</span></div>)}</div>
-      <div className="ca-pair-foot"><p>Bids stay hidden until you reveal them. A tie goes to the team that bid first.</p>
+      <div className="ca-pair-foot"><p>Bids stay hidden until you reveal them. If two teams bid the same, the first bid wins.</p>
         {next ? !inPane && <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'bidStep', step: next.step })}>{next.label}</button> : <span role="status">That was the last sentence.</span>}</div>
     </div>;
   }
@@ -119,7 +119,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, s
         <ul className="ca-pair-allbids" aria-label="Every bid">{current.bids.map(b => <li key={b.team} className={b.team === current.winner ? 'won' : ''}><span>{b.team === team ? alone ? 'You' : 'Your team' : name(b.team)}</span><b>{bidText(b.amount)}</b></li>)}</ul></>}
     </div>
     {step}
-    {au.done && current && <p className="ca-pair-end" role="status">The auction has ended. {draw ? `${standings[0] === team ? alone ? 'You win' : 'Your team wins' : `${name(standings[0])} wins`}. It was a draw on stars, so the points left decided it.` : standings[0] === team ? alone ? 'You have the most stars.' : 'Your team has the most stars.' : `${name(standings[0])} has the most stars.`}</p>}
+    {au.done && current && <p className="ca-pair-end" role="status">The auction has ended. {draw ? `${standings[0] === team ? alone ? 'You win' : 'Your team wins' : `${name(standings[0])} wins`}. You had the same number of stars, so the points left decided it.` : standings[0] === team ? alone ? 'You have the most stars.' : 'Your team has the most stars.' : `${name(standings[0])} has the most stars.`}</p>}
     <div className="ca-pair-wallet"><span>{teamWord === 'You' ? 'You' : name(team)}</span><b>{wallet.left}</b><small>points left · {stars(wallet.stars)}</small></div>
     {bought.length > 0 && <div className="ca-pair-ledger"><h4>{teamWord === 'You' ? 'Your sentences' : 'Your team’s sentences'}</h4><ul>{bought.map(l => <li key={l.lot} className={l.correct ? 'ok' : 'no'}><span>{l.n + 1}</span>{plainText(c.items.find(i => i.id === l.lot)?.content) || c.items.find(i => i.id === l.lot)?.title}<b>{l.paid}</b><small>{l.correct ? 'Correct' : 'Incorrect'}</small></li>)}</ul></div>}
     <div className="ca-pair-teams small" aria-label="All teams">{standings.map(t => <div key={t} className={t === team ? 'me' : ''}><b>{t === team ? (teamWord === 'You' ? 'You' : 'Your team') : name(t)}</b><span>{au.balances[t].left} left</span><span>{stars(au.balances[t].stars)}</span></div>)}</div>
@@ -140,7 +140,7 @@ function AccountsSideBySide({ c, s, selfId, body }: PairStageProps) {
         {people.map((p, k) => <p key={p.id}><small>{p.id === selfId ? 'You' : p.name}</small>{values[k].trim() ? accountWords(values[k], values.filter((_, j) => j !== k)).map((w, i) => w.different ? <mark key={i}>{w.text}</mark> : <span key={i}>{w.text}</span>) : <em>No answer yet</em>}</p>)}
       </section>;
     })}
-    <p className="ca-pair-sum" role="status">{same} of {c.items.length} answers match. Words that differ are marked.</p>
+    <p className="ca-pair-sum" role="status">{same} of {c.items.length} answers match. Different words are marked.</p>
   </div>;
 }
 
@@ -214,8 +214,8 @@ function FindPartner({ c, s, selfId, teacher, canAct, send, picture, avatar, Pri
       <button type="button" className={`btn ${mine.correct ? 'small-btn' : 'primary'}`} disabled={!canAct} onClick={() => send({ type: 'reopenMatch' })}>Not a match</button>
     </div> : <>
       {askers.length > 0 && <div className="ca-pair-asks" role="status">{askers.map(id => <p key={id}><b>{nameOf(s, id)} thinks you’re partners.</b><button type="button" className="btn primary small-btn" disabled={!canAct} onClick={() => send({ type: 'propose', to: id })}>Confirm {nameOf(s, id)}</button></p>)}</div>}
-      {chosen ? <div className="ca-pair-chosen" role="status"><p>You chose <b>{nameOf(s, chosen)}</b>. Wait for them to choose you too.</p><button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'withdrawProposal' })}>Choose someone else</button></div>
-        : <p className="hint">Walk around and read your card to your classmates. When you find your partner, choose their name. It counts when you both choose each other.</p>}
+      {chosen ? <div className="ca-pair-chosen" role="status"><p>You chose <b>{nameOf(s, chosen)}</b>. Now they need to choose you too.</p><button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'withdrawProposal' })}>Choose someone else</button></div>
+        : <p className="hint">Walk around and read your card to your classmates. When you find your partner, choose their name. They need to choose yours too.</p>}
       <div className="ca-pair-people-pick" data-keys="" role="group" aria-label="Choose your partner">{others.map(x => <button key={x.id} type="button" className={chosen === x.id ? 'on' : ''} aria-pressed={chosen === x.id} disabled={!canAct || taken(x.id)} onClick={() => send(chosen === x.id ? { type: 'withdrawProposal' } : { type: 'propose', to: x.id })}>{avatar(x, 28)}<span className="who">{x.name}</span>{taken(x.id) && <small>Has a partner</small>}</button>)}</div>
     </>}
   </div>;
@@ -256,7 +256,7 @@ function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Pri
     <label className="ca-pair-field">Our reasons<textarea rows={3} maxLength={2000} value={reasons} disabled={!typing} onChange={e => setReasons(e.target.value)} placeholder="Give at least one reason…" /></label>
     <div className="ca-pair-actions">{record && <button type="button" className="btn small-btn" onClick={() => { setEditing(false); setTheirs(false); setDecision(record.decision); setReasons(record.reasons); }}>Keep the saved decision</button>}
       <button type="submit" className="btn primary" disabled={!canAct || !decision.trim() || !reasons.trim()}>Save our decision</button></div>
-    {record && <p className="hint">Saving a new decision asks everyone to agree again.</p>}
+    {record && <p className="hint">If you save a new decision, everyone has to agree again.</p>}
   </form></>;
   return <div className="ca-pair-case">
     {c.settings.caseQuestion && <p className="ca-pair-question">{c.settings.caseQuestion}</p>}

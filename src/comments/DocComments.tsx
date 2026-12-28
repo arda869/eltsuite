@@ -49,7 +49,7 @@ export function docNotes(o: { threads: Record<string, Thread>; spots: { id: stri
     ...Object.entries(o.threads).map(([id, t]) => {
       const tab = at.has(id) || t.resolved ? null : o.tabOf(id);
       return { from: at.get(id) ?? 1e9, n: {
-        id, colour: paperOf(t.by), quote: t.quote || wholeName(t.about), done: !!t.resolved, where: at.has(id) || t.resolved ? undefined : tab ? `In “${tab}”` : 'Its words are no longer in the text',
+        id, colour: paperOf(t.by), quote: t.quote || wholeName(t.about), done: !!t.resolved, where: at.has(id) || t.resolved ? undefined : tab ? `In “${tab}”` : 'The words this comment was about have been deleted',
         said: [['', t] as const, ...Object.entries(t.r ?? {}).sort((a, b) => a[1].at - b[1].at)].map(([key, m]) => ({ key, id: m.by, name: m.name, text: m.text, at: m.at, edited: !!m.edited, mayEdit: o.canComment && m.by === o.me && !m.from, mayDelete: o.canComment && m.by === o.me, re: m.re, from: m.from ? 'From the Word file' : undefined })),
       } };
     }),

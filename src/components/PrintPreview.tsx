@@ -8,7 +8,7 @@ import { UiIcon } from './UiIcon';
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const EDGE = 24, GAP = 20;
 
-export function PrintPreview({ draw, on, none = 'Tick a version and its pages will appear here.' }: { /** What it says when nothing prints. */ none?: string; draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
+export function PrintPreview({ draw, on, none = 'Choose a version to see its pages.' }: { /** What it says when nothing prints. */ none?: string; draw: () => Promise<string>; /** Changes when the pages do; '' when nothing prints. */ on: string }) {
   const desk = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
   const tops = useRef<number[]>([]);
@@ -93,7 +93,7 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
         const w = next.contentWindow as unknown as { __laidOut?: boolean }, since = Date.now();
         while (!off && !w.__laidOut && Date.now() - since < 20000) await new Promise((r) => setTimeout(r, 60));
         if (off) return;
-        if (!w.__laidOut) throw new Error('The pages did not finish laying out.');
+        if (!w.__laidOut) throw new Error('The pages didn’t finish loading.');
         const css = d.createElement('style');
         css.textContent = 'html, body { background: transparent !important; overflow: hidden !important; } body { padding: 0 !important; } .toolbar { display: none !important; } .page { margin: 0 !important; box-shadow: 0 0 0 1px rgba(38,36,32,.08), 0 6px 20px rgba(38,36,32,.14) !important; }';
         d.head.append(css);
@@ -143,14 +143,14 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
   const smaller = ZOOMS.filter((z) => z < shown - 0.01).at(-1), larger = ZOOMS.find((z) => z > shown + 0.01);
   return (
     <section className="prv" aria-label="Preview">
-      <div className="prv-desk" ref={desk} tabIndex={0} role="group" aria-label={pages ? `The pages as they will print, ${pages} in all` : 'The pages as they will print'} aria-busy={busy} onScroll={scrolled} onWheel={() => { going.current = 0; }} onPointerDown={() => { going.current = 0; }} onKeyDown={() => { going.current = 0; }}>
+      <div className="prv-desk" ref={desk} tabIndex={0} role="group" aria-label={pages ? `The printed pages, ${pages} in all` : 'The printed pages'} aria-busy={busy} onScroll={scrolled} onWheel={() => { going.current = 0; }} onPointerDown={() => { going.current = 0; }} onKeyDown={() => { going.current = 0; }}>
         <div ref={host} className="prv-host" />
         {!on && <p className="prv-say">{none}</p>}
       </div>
       {busy && <span className="prv-busy" role="status">{pages ? 'Updating the pages…' : 'Getting the pages ready…'}</span>}
       {failed && (
         <div className="prv-fail" role="alert">
-          <span>We couldn’t show the pages just now. You can still print them.</span>
+          <span>We couldn’t show the pages. You can still print them.</span>
           <button type="button" className="btn" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
         </div>
       )}

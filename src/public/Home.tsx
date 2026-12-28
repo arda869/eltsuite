@@ -115,7 +115,7 @@ function Hero() {
         <ol className="pub-cycle" aria-label="Your teaching cycle in ELT Suite">
           {CYCLE.map((c) => <li key={c}>{c}</li>)}
         </ol>
-        <p>Your whole teaching cycle, in one place: plan the lesson, teach it, see your learners’ results, reflect on it and share ideas with colleagues. And teach it your way: online, on the classroom screen or on paper.</p>
+        <p>Plan the lesson, teach it, see your learners’ results and share ideas with colleagues. Teach it your way: online, on the classroom screen or on paper.</p>
         <div className="pub-actions">
           <a className="pub-button" href="#invite">Ask for an invitation</a>
           <Link className="pub-secondary" to="/signin">Sign in</Link>
@@ -139,10 +139,10 @@ function Hero() {
 
 const ic = (d: ReactNode) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const WAYS: { title: string; text: string; icon: ReactNode }[] = [
-  { title: 'Teach online', text: 'Meet your class in a video room and teach from your lesson. Learners follow and answer on their own screens.', icon: ic(<><rect x="3" y="5" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3" /></>) },
-  { title: 'On the classroom screen', text: 'Put your lesson on the smart screen or projector and teach the room from it, with your notes beside you.', icon: ic(<><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M12 16v4M8 20h8" /></>) },
-  { title: 'On paper', text: 'Print any lesson as a worksheet, with an answer key, and teach without screens or a connection.', icon: ic(<><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></>) },
-  { title: 'Answers checked online', text: 'Learners answer in class or at home on a phone or laptop. Their answers are checked, and you see the results.', icon: ic(<><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.7 2.7L16 9.8" /></>) },
+  { title: 'Teach online', text: 'Meet your class in a video room and teach from your lesson. Learners answer on their own screens.', icon: ic(<><rect x="3" y="5" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3" /></>) },
+  { title: 'On the classroom screen', text: 'Show your lesson on the smart screen or projector, with your notes beside you.', icon: ic(<><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M12 16v4M8 20h8" /></>) },
+  { title: 'On paper', text: 'Print any lesson as a worksheet with an answer key. You don’t need screens or a connection.', icon: ic(<><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></>) },
+  { title: 'Answers checked online', text: 'Learners answer in class or at home, on a phone or laptop. Their answers are checked for you, and you see the results.', icon: ic(<><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.7 2.7L16 9.8" /></>) },
 ];
 
 function Ways() {
@@ -151,10 +151,10 @@ function Ways() {
       <div className="pub-band-head">
         <span className="pub-kicker">Teach your way</span>
         <h2 id="pub-ways-h">You decide how you use it.</h2>
-        <p>Every class and every room is different. Use ELT Suite online, in the classroom or on paper, and mix them as you like: print the worksheet for the lesson, then set the practice online for them to do at home.</p>
+        <p>Every class and every room is different. Use the same lesson online, in the classroom or on paper, and mix them as you like. You could teach from the printed worksheet, then set self-practice online.</p>
       </div>
       <figure className="pub-same" aria-labelledby="pub-same-cap">
-        <figcaption id="pub-same-cap"><strong>The same lesson, three ways.</strong> One lesson, “Expressing and justifying opinions”, as you edit it, as a learner sees it on their phone, and as it comes out of the printer.</figcaption>
+        <figcaption id="pub-same-cap"><strong>One lesson, three ways to teach it.</strong> “Expressing and justifying opinions” in the editor, on a learner’s phone and on paper.</figcaption>
         <div className="pub-same-row">
           <Shot name="editor" alt="The lesson in the editor: the task “Two neighbours decide” with its aims, the recording and the teacher’s notes." caption="In the editor" className="pub-same-edit" />
           <PicShot kind="phone" name="learner-phone" w={780} h={1440} alt="The same task on a learner’s phone: the recording and a question, with the right answer checked." caption="On a learner’s phone" />
@@ -179,19 +179,19 @@ function Ways() {
 const ALL: { k: string; title: string; text: string; to: string; name: string; at: Region }[] = [
   { k: '01', title: 'Lesson planning', text: 'Plan lessons task by task, with aims, activities and your notes.', to: '#plan', name: 'editor-language', at: { x: 0.17, y: 0.17, w: 0.6, h: 0.47 } },
   { k: '02', title: 'Teaching', text: 'Teach online, on the classroom screen or from printed worksheets.', to: '#your-way', name: 'teach', at: { x: 0.18, y: 0.25, w: 0.62, h: 0.4 } },
-  { k: '03', title: 'Learner progress', text: 'Every learner’s answers, results and portfolio, lesson by lesson.', to: '#understand', name: 'reports', at: { x: 0, y: 0.475, w: 0.43, h: 0.344 } },
+  { k: '03', title: 'Learner progress', text: 'Every learner’s answers, results and portfolio.', to: '#understand', name: 'reports', at: { x: 0, y: 0.475, w: 0.43, h: 0.344 } },
   { k: '04', title: 'Materials and recordings', text: 'Worksheets, dialogues, recordings and classroom songs.', to: '#audio', name: 'speech', at: { x: 0.12, y: 0.47, w: 0.55, h: 0.44 } },
-  { k: '05', title: 'Your development', text: 'Keep a reflective journal in Collab, and share ideas with colleagues.', to: '#reflect', name: 'collab-editor', at: { x: 0, y: 0, w: 0.71, h: 0.568 } },
-  { k: '06', title: 'Language', text: 'Pronunciation marks and real example sentences for your teaching.', to: '#language', name: 'concordance', at: { x: 0.19, y: 0.17, w: 0.6, h: 0.48 } },
+  { k: '05', title: 'Your development', text: 'Keep a reflective journal in Collab and share ideas with colleagues.', to: '#reflect', name: 'collab-editor', at: { x: 0, y: 0, w: 0.71, h: 0.568 } },
+  { k: '06', title: 'Language', text: 'Pronunciation marks and real example sentences.', to: '#language', name: 'concordance', at: { x: 0.19, y: 0.17, w: 0.6, h: 0.48 } },
 ];
 
 function AllInOne() {
   return (
     <section className="pub-all" aria-labelledby="pub-all-h">
       <div className="pub-band-head">
-        <span className="pub-kicker">All in one place</span>
+        <span className="pub-kicker">Planning, classes, results</span>
         <h2 id="pub-all-h">One place for everything you teach.</h2>
-        <p>No more jumping between apps, folders and spreadsheets. Your planning, your classes, your learners’ progress and your own growth as a teacher live together, and each part builds on the others.</p>
+        <p>No more looking for things in different apps, folders and spreadsheets. Your lesson plans, your classes and your learners’ results are all here.</p>
       </div>
       <ul className="pub-all-list">
         {ALL.map((a) => (
@@ -218,8 +218,8 @@ function Care() {
         <span className="pub-kicker">Why we made ELT Suite</span>
         <h2 id="pub-care-h">Made with care, by teachers, for teachers.</h2>
         <p>ELT Suite began with a love of English language teaching. We know the late nights planning, the queue at the photocopier and the moment a class finally gets it.</p>
-        <p>We built it to take some of the weight off you, so you have more time and energy for your learners. Every part of it is shaped by what teachers tell us they need.</p>
-        <p className="pub-care-ask">We’re listening. <Link to="/contact">Tell us what would help your teaching</Link>, and we’ll keep building.</p>
+        <p>We built ELT Suite to take some of the weight off you, so you have more time and energy for your learners. Teachers tell us what to improve next.</p>
+        <p className="pub-care-ask">We’re listening. <Link to="/contact">Tell us what would help your teaching</Link>.</p>
       </div>
     </section>
   );
@@ -327,7 +327,7 @@ function Live() {
       <div className="pub-band-head">
         <span className="pub-kicker">Teach live</span>
         <h2 id="pub-teach-h">See every answer as it arrives.</h2>
-        <p>Learners answer on their own phone or laptop. You see each answer the moment they choose, so you know who needs help before you move on. It works in the classroom and online.</p>
+        <p>Learners answer on their own phone or laptop. You see each answer straight away, so you know who needs help before you move on.</p>
       </div>
       <LiveDemo />
     </section>
@@ -341,28 +341,28 @@ type Showcase = { id: string; kicker: string; title: string; body: string[]; poi
 const SHOWCASES: Showcase[] = [
   {
     id: 'plan', kicker: 'Plan', title: 'From first idea to finished lesson.',
-    body: ['Plan a lesson task by task, with its aims, activities and your notes together.', 'Make materials yourself, or ask for help with a first draft when you want it. The lesson stays yours.'],
+    body: ['Plan a lesson task by task, with its aims, its activities and your notes.', 'Make materials yourself, or ask AI for a first draft and change it. The lesson stays yours.'],
     points: ['Gaps, speaking cards, recordings and more in one lesson.', 'Units and lessons for each class.', 'Print any lesson as a worksheet.'],
     main: { name: 'editor-language', alt: 'The lesson editor on the task “Notice the language”: a useful language box, sentences with gaps for point, about and because, and the teacher’s notes.' },
     details: [{ name: 'class', alt: 'The class page: Unit 1 · Talking together and Unit 2 · Opinions and decisions, with their lessons.', at: { x: 0, y: 0.435, w: 0.6, h: 0.315 } }],
   },
   {
     id: 'understand', kicker: 'Understand', title: 'See how each learner is doing.',
-    body: ['The class report shows every learner’s score in every lesson.', 'Open a learner to see their work, your feedback and what they’ve kept in their portfolio.'],
-    points: ['Results for the class, lesson by lesson.', 'A portfolio for each learner.', 'A clear picture before you plan the next lesson.'],
+    body: ['The class report shows every learner’s score in every lesson.', 'Open a learner to see their work, your feedback and their portfolio.'],
+    points: ['Results for every lesson.', 'A portfolio for each learner.', 'A clear picture before you plan the next lesson.'],
     main: { name: 'reports', alt: 'The class report: eight learners and their scores in each of eight lessons.' },
     details: [{ name: 'portfolio', alt: 'A learner’s portfolio: her average, lessons completed and pieces of work kept.', at: { x: 0.195, y: 0.555, w: 0.805, h: 0.215 }, caption: 'One learner’s portfolio' }],
   },
   {
     id: 'audio', kicker: 'Media Editor', title: 'Make recordings for your class.',
-    body: ['Record and edit audio, or make a dialogue with different voices from a script you write.', 'You can also make a short song for a lesson, at your learners’ level.'],
+    body: ['Record and edit audio, or write a dialogue and choose a voice for each speaker.', 'You can also make a short song at your learners’ level.'],
     points: ['A recording editor with the script and timings.', 'Dialogues with two or more voices.', 'Classroom songs for young learners, teenagers and adults.'],
     main: { name: 'sound', alt: 'The recording editor: a dialogue between Flo and Dan as a waveform, their lines on separate script tracks and the script with timings.' },
     details: [{ name: 'song', alt: 'Making a classroom song: choose young learners, teenagers or adults, a language level and a lesson.', at: { x: 0.145, y: 0.02, w: 0.71, h: 0.455 } }],
   },
   {
     id: 'language', kicker: 'Language', title: 'Look closely at language.',
-    body: ['Mark pronunciation and grammar in your lessons: linking, sounds and grammar labels, as you’d draw them on the board.', 'Look up how a phrase is used in real example sentences, and bring good examples back into your teaching.'],
+    body: ['Mark linking, sounds and grammar labels in your lessons, as you’d draw them on the board.', 'See how a phrase is used in real example sentences, and add the good ones to your lesson.'],
     points: ['Pronunciation and grammar marks in your lessons.', 'Example sentences for any word or phrase.'],
     status: 'Examples come from Tatoeba. They show how a phrase is used, not how common it is.',
     main: { name: 'concordance', alt: 'A concordance for “your point”: example sentences lined up around the phrase, such as “I see your point.” and “What’s your point?”' },
@@ -397,9 +397,9 @@ function ShowcaseSection({ s, i }: { s: Showcase; i: number }) {
 
 const STEPS = [
   { k: 'Plan', line: 'Prepare the activities, language and notes you’ll need.', name: 'editor-speaking', alt: 'Planning a speaking task: a prompt, questions for the card and the teacher’s notes.' },
-  { k: 'Teach', line: 'Teach from your lesson and get every learner involved.', name: 'teach', alt: 'Teaching live, with learners’ answers in the side panel.' },
+  { k: 'Teach', line: 'Teach from your lesson and see how every learner is doing.', name: 'teach', alt: 'Teaching live, with learners’ answers in the side panel.' },
   { k: 'Understand', line: 'Look at your learners’ answers, results and feedback.', name: 'reports', alt: 'The class report, learner by lesson.' },
-  { k: 'Reflect', line: 'Think back on the lesson in Collab, on your own or with colleagues.', name: 'collab', alt: 'Collab: reflect on a lesson or investigate a question.' },
+  { k: 'Reflect', line: 'Think back on the lesson in Collab, alone or with colleagues.', name: 'collab', alt: 'Collab: reflect on a lesson or investigate a question.' },
 ];
 
 function Steps() {
@@ -410,7 +410,7 @@ function Steps() {
       <div className="pub-band-head">
         <span className="pub-kicker">Plan, teach, reflect</span>
         <h2 id="pub-journey-h">One lesson leads to the next.</h2>
-        <p>Plan a lesson and teach it. See how your learners did. Think about what worked, then take it into the next lesson. ELT Suite keeps all of it together, so you build on what you’ve already done.</p>
+        <p>See what your learners found difficult, think about what worked, then plan the next lesson from there.</p>
       </div>
       <div className="pub-journey-steps" role="tablist" aria-label="From one lesson to the next">
         {STEPS.map((j, i) => (
@@ -491,11 +491,11 @@ function InviteForm() {
         </div>
       </div>
       <label className="pub-field">
-        <span>Anything you’d like us to know <i>(optional)</i></span>
-        <textarea rows={3} maxLength={600} placeholder="What you’d like to use ELT Suite for" value={f.note} onChange={set('note')} />
+        <span>Anything else you’d like to tell us <i>(optional)</i></span>
+        <textarea rows={3} maxLength={600} placeholder="How you’d like to use ELT Suite" value={f.note} onChange={set('note')} />
       </label>
       <label className="pub-hp" aria-hidden="true">Leave this empty<input tabIndex={-1} autoComplete="off" value={f.website} onChange={set('website')} /></label>
-      {state === 'failed' && <p className="pub-form-err" role="alert">We couldn’t send that just now. Check your connection and try again. What you typed is still here.</p>}
+      {state === 'failed' && <p className="pub-form-err" role="alert">We couldn’t send your request. Check your connection and try again. What you typed is still here.</p>}
       <div className="pub-actions">
         <button type="submit" className="pub-button" disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Ask for an invitation'}</button>
       </div>
@@ -510,13 +510,13 @@ function Invite() {
       <div className="pub-invite-copy">
         <span className="pub-kicker">Invitations</span>
         <h2 id="pub-invite-h">Ask for an invitation.</h2>
-        <p>We’re opening ELT Suite to teachers a few at a time, so we can listen and get things right.</p>
+        <p>We’re inviting a few teachers at a time, so we can listen to them and get things right.</p>
         <p>Tell us a little about your teaching and we’ll email you when there’s a place.</p>
-        <p className="pub-audience">ELT Suite is for ELT professionals: English language teachers, teacher trainers and the schools they work in.</p>
+        <p className="pub-audience">ELT Suite is for English language teachers, teacher trainers and their schools.</p>
         <p className="pub-invite-have">Already have an invitation code? <Link to="/signin?invite">Sign in with your code</Link></p>
         <div className="pub-future">
           <strong>Coming later: communities for teachers</strong>
-          <p>Spaces where teachers with shared interests can swap ideas and learn from each other.</p>
+          <p>Groups where teachers with shared interests can swap ideas and learn from each other.</p>
         </div>
       </div>
       <InviteForm />

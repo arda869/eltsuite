@@ -21,9 +21,9 @@ export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate
   }, [sets, sel]);
 
   return (
-    <Window steady title="Groups" label="Groups" sub="Saved ways to split the class. An online lesson starts its groups from the one you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
+    <Window steady title="Groups" label="Groups" sub="Save different ways to split the class. An online lesson starts with the groups you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
       <div className="gd-body">
-          <nav className="gd-sets" aria-label="Ways to split the class">
+          <nav className="gd-sets" aria-label="Saved groups">
             {sets.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
@@ -94,9 +94,9 @@ function NewSet({ classId, roster, here, count, onMade }: { classId: string; ros
       <div className="gd-how" role="radiogroup" aria-label="How to make the groups">
         {(
           [
-            ['size', 'Random groups of', 'Anyone left over joins one of the groups.'],
+            ['size', 'Random groups of', 'If learners are left over, they join one of the groups.'],
             ['level', 'Level groups', 'Learners with similar scores work together.'],
-            ['empty', 'I’ll put learners in groups', 'Start with two empty groups and drag learners in.'],
+            ['empty', 'I’ll choose the groups', 'Start with two empty groups and drag learners into them.'],
           ] as const
         ).map(([k, label, hint]) => (
           <label key={k} className={'gd-opt' + (how === k ? ' on' : '')}>
@@ -235,7 +235,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
           Delete groups
         </button>
       </div>
-      <span className="hint">Drag learners between groups. The order in a group gives the roles for role cards (A, B, C…).</span>
+      <span className="hint">Drag learners between groups. Their order in the group decides their role cards (A, B, C…).</span>
       <div className="gd-groups">
         {groups.map((g) =>
           zone(
