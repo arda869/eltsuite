@@ -1712,7 +1712,7 @@ const J = {
     }, { kind, who });
     for (const { kind, title } of demo.kinds) {
       await s.p.locator('.task-list .task-row', { hasText: title }).first().click({ timeout: 60000 });
-      await learner.locator('button:visible', { hasText: title }).first().click();
+      await learner.locator('button:visible', { hasText: title }).first().click({ timeout: 60000 });
       const there = learner.locator(`.ca-kind-${kind}, .cal-pair`).first(), start = s.p.getByRole('button', { name: 'Start the activity', exact: true });
       await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {});
       await there.waitFor({ timeout: 30000 });
@@ -5429,7 +5429,7 @@ const J = {
     await p.getByRole('alert').filter({hasText:'eight-character code'}).waitFor();
     // A link a colleague shared: Sign in opens the sign-in page, not the homepage.
     await p.goto(BASE+'/s/shared-lesson');
-    await p.getByRole('heading',{name:'Sign in to open what a colleague shared'}).waitFor();
+    await p.getByRole('heading',{name:'Sign in to open something a colleague shared'}).waitFor();
     if(await p.locator('.suite-mark').innerText()!=='ELT Suite\nShared with you')throw Error('The top left of a shared link is not ELT Suite, Shared with you');
     await p.locator('.sp-empty').getByRole('button',{name:'Sign in',exact:true}).click();
     await see(p,'#teacher-sign-in','the sign-in form after a shared link');
@@ -10267,7 +10267,7 @@ const J = {
     await inlineCheck('provider:openai', 'Check passed');
     await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
     await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
-    await see(p, '.routing-notice:has-text("verified and ready to save")', 'a successful baseline model check');
+    await see(p, '.routing-notice:has-text("passed its check. You can save it now.")', 'a successful baseline model check');
     await inlineCheck('model:gpt-6.1-sol', 'Check passed');
     await p.evaluate(() => localStorage.setItem('mockModelCheckError', 'gpt-6.1-sol'));
     await openaiChecks.getByRole('button', { name: 'Check GPT 6.1 Sol', exact: true }).click();
@@ -10377,7 +10377,7 @@ const J = {
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if ((await p.locator('#routing-thinking-outline').innerText()).trim() !== 'High') throw Error('Discard must restore the saved thinking effort');
     await p.getByRole('button', { name: 'Check text models', exact: true }).click();
-    await see(p, '.routing-notice:has-text("verified and ready")', 'verified cloud models');
+    await see(p, '.routing-notice:has-text("passed their checks. You can save them now.")', 'verified cloud models');
     await inlineCheck('google', 'Check passed');
     if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Verified cloud models must become selectable');
     await chooseSelect(p, outlineProvider, 'Google Cloud');
@@ -10435,7 +10435,7 @@ const J = {
     if (!await blocked()) throw Error('An unchecked voice draft must not be saved');
     await eleven.locator('.routing-provider-models summary').click();
     await eleven.getByRole('button', { name: 'Check Eleven Multilingual v2', exact: true }).click();
-    await see(p, '.routing-notice:has-text("ready to save")', 'the audio model check');
+    await see(p, '.routing-notice:has-text("passed its check. You can save it now.")', 'the audio model check');
     await inlineCheck('model:eleven_multilingual_v2', 'Check passed');
     if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await blocked()) throw Error('A successful check must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -11490,7 +11490,7 @@ const J = {
     });
     const recovery = s.p.getByRole('alertdialog', { name: 'We couldn’t open your work' });
     await recovery.waitFor();
-    await see(s.p, '#firestore-recovery-description:has-text("Nothing is lost")', 'clear device-work message');
+    await see(s.p, '#firestore-recovery-description:has-text("Your work is safe")', 'clear device-work message');
     await axe(s.p, 'Firestore cache recovery', A11Y_FOUND);
     if (process.env.ELT_RECOVERY_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_RECOVERY_SCREENSHOT });
     await s.p.setViewportSize({ width: 390, height: 760 });
@@ -12114,7 +12114,7 @@ const J = {
     if (saw.codes !== 2 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews|Game 1 Which one goes?') throw Error('There should be one 20 mm code in each version, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
     if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Game 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
     // A minigame never prints: not its words, and not its answers in the key.
-    if (saw.fours.some((x) => /spoon|passport, visa|played on screen/.test(x))) throw Error('The minigame prints its words');
+    if (saw.fours.some((x) => /spoon|passport, visa|You can only play/.test(x))) throw Error('The minigame prints its words');
     for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
     // Read the code off the drawn page, square by square, against the address printed under it.
     const { PNG } = require('pngjs'), QR = require('qrcode');
@@ -12261,7 +12261,7 @@ const J = {
   'An invitation that is gone': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/invite/nothing-here`);
-    await see(s.p, 'text=isn’t there any more', 'the gone invitation');
+    await see(s.p, 'text=We couldn’t find this invitation', 'the gone invitation');
     return s;
   },
 };

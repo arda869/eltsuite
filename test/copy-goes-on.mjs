@@ -53,7 +53,7 @@ export async function copyGoesOn(s, base) {
     await p.getByRole('option', { name: /Ten tasks/ }).click(); await w.getByText('Part 2', { exact: true }).waitFor(); for (const n of ['Part 2', 'Part 5']) await w.locator('.it-row').filter({ hasText: n }).getByRole('checkbox').check(); return w;
   };
   await slow(0); await p.goto(`${base}/class/${c}/lesson/mine`); await p.getByRole('button', { name: 'From another lesson', exact: true }).click(); win = await fromTen(); await slow(SLOW);
-  await closesFast(win, () => win.getByRole('button', { name: 'Copy 2 tasks in' }).click()); assert.ok(!(await inClass(c)).includes('My lesson: 2'), 'the window waited for the tasks');
+  await closesFast(win, () => win.getByRole('button', { name: 'Copy 2 tasks' }).click()); assert.ok(!(await inClass(c)).includes('My lesson: 2'), 'the window waited for the tasks');
   await row('done').getByText('In “My lesson”').waitFor(); await p.waitForFunction(() => document.querySelector('.frame-head input.task-title')?.value === 'Part 2');
   assert.deepEqual(await p.locator('.task-row').evaluateAll((l) => l.map((x) => x.textContent.match(/Part \d/)?.[0])), ['Part 2', 'Part 5']);
 
