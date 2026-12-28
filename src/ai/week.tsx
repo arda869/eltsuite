@@ -99,13 +99,15 @@ export function thatFit(week: AiWeek | null, jobs: AiUse[][]): number {
   return n;
 }
 export const usesWords = (n: number) => (n < 1 ? 'Uses less than 1% of this week’s AI' : `Uses about ${pct(n)} of this week’s AI`);
-const MONDAY = 'It starts again on Monday.';
+/** The day the week starts again, where the teacher is: Monday 00:00 UTC is still Sunday in the Americas. */
+export const startsDay = (timeZone?: string, now = Date.now()) => { const d = Math.floor(now / 864e5); return new Date((d - ((d + 3) % 7) + 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone }); };
+const again = () => `It starts again on ${startsDay()}.`;
 export function stopWords(week: AiWeek, uses: AiUse[], why = stopFor(week, uses)): string {
   const whose = week.shared ? 'this class’s AI for the week' : 'this week’s AI';
   if (why === 'none') return week.shared ? 'The class owner’s plan doesn’t include making things with AI. Everything else in ELT Suite works.' : 'Your plan doesn’t include making things with AI. Everything else in ELT Suite works, and what you’ve made is still here.';
   if (why === 'never') return 'This needs more than a whole week’s AI, so it can’t be made. Choose something shorter or smaller.';
-  if (why === 'left') return `This needs about ${pct(percentFor(week, uses) ?? 0)}, and there’s ${gone(100 - (week.usedPercent ?? 0))} of ${whose} left. ${MONDAY}`;
-  if (why === 'over') return `${week.shared ? 'This class has used all of its AI for this week. It comes from the class owner’s allowance.' : 'You’ve used all of this week’s AI.'} ${MONDAY} All your work is safe, and everything that doesn’t use AI still works.`;
+  if (why === 'left') return `This needs about ${pct(percentFor(week, uses) ?? 0)}, and there’s ${gone(100 - (week.usedPercent ?? 0))} of ${whose} left. ${again()}`;
+  if (why === 'over') return `${week.shared ? 'This class has used all of its AI for this week. It comes from the class owner’s allowance.' : 'You’ve used all of this week’s AI.'} ${again()} All your work is safe, and everything that doesn’t use AI still works.`;
   return '';
 }
 
@@ -126,7 +128,7 @@ export function AiWeekLine({ uses = [] }: { uses?: AiUse[] }) {
     <span className={'aw-line' + (why ? ' is-stop' : '')} role={why ? 'status' : undefined}>
       {why ? <span>{stopWords(week, uses, why)}</span> : <>
         {needs !== null && <span>{usesWords(needs)}.{picture !== null && ` Each picture with it adds about ${pct(picture)}.`}</span>}
-        {used >= 80 && <span>{week.shared ? 'This class has' : 'You’ve'} used {gone(used)}. {MONDAY}</span>}
+        {used >= 80 && <span>{week.shared ? 'This class has' : 'You’ve'} used {gone(used)}. {again()}</span>}
       </>}
       {!week.none && <a href={AI_WEEK_HREF} target="_blank" rel="noreferrer" className="aw-see" aria-label={`${week.shared ? 'This class’s AI this week' : 'Your AI this week'}: ${gone(used)} used. Opens in a new tab`}><WeekBar percent={used} next={why ? 0 : needs ?? 0} /><span>{gone(used)} used</span></a>}
     </span>
@@ -167,5 +169,5 @@ export function useAiUsed(): number | null {
 export function AiWeekUse() {
   const used = useAiUsed();
   if (used === null) return null;
-  return <div className="aw-use"><p className="aw-top"><b>AI</b><span>{used}% used</span></p><WeekBar percent={used} /><p className="hint">This week. Starts again on Monday.</p></div>;
+  return <div className="aw-use"><p className="aw-top"><b>AI</b><span>{used}% used</span></p><WeekBar percent={used} /><p className="hint">{used >= 100 ? 'This week’s AI is used.' : used >= 80 ? 'Most of this week’s AI is used.' : 'This week.'} Starts again on {startsDay()}.</p></div>;
 }

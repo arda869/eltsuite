@@ -28,7 +28,7 @@ import type { SoundSource } from '../SoundEditor';
 import { short } from '../Timeline';
 import { WayChoice } from '../WayChoice';
 import { Field, Head, More, Rule } from './bits';
-import { lines as nLines, voices as nVoices } from './cost';
+import { lines as nLines, songUse, voices as nVoices } from './cost';
 import { useKeptWork } from './kept';
 import { LinePane, Script, VoicesPane } from './ListeningWords';
 import { closeMaker, makerShown, type Maker } from './maker';

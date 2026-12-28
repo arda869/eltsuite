@@ -1,10 +1,12 @@
 import {costContext,selectCostFeature} from '../costs/context.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
+import { setMonthWords } from './budget.js';
 import { isGenerationAdmin } from './allowance.js';
 import { AI_FEATURES as ALL_AI_FEATURES, RETIRED_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
 import { DAILY_JOBS, holdWeek, readWeek, readWeeklySettings } from './weekly.js';
+setMonthWords(words=>costContext.getStore()?.weekly?'The AI that all teachers share has been used up for this month. Your work is safe, and you can still open what you’ve made. Ask your administrator when it will be back.':words);
 // Administrative checks have their own cap and never become teacher allowances.
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));

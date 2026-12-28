@@ -22,7 +22,7 @@ const micro = (typed: string) => (/^\d{1,4}(\.\d{1,2})?$/.test(typed.trim()) && 
 const day = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const share = (cost: number, amount: number) => (cost > amount ? 'more than a week' : `${Math.ceil((cost / amount) * 100)}%`);
 /** What the figure means to a teacher, in the things they make. */
-const worth = (amount: number, of: Worth) => (amount > 0 ? `1% is about ${(amount / 1e6).toFixed(1)}¢. A task takes about ${share(of.task, amount)}, a picture ${share(of.picture, amount)}, a lesson plan ${share(of.plan, amount)}.` : 'No AI.');
+const worth = (amount: number, of: Worth) => (amount > 0 ? `1% is about ${Math.round(amount / 1e4) / 100}¢. A task takes about ${share(of.task, amount)}, a picture ${share(of.picture, amount)}, a lesson plan ${share(of.plan, amount)}.` : 'No AI.');
 const wrong = (e: unknown, otherwise: string) => (e instanceof Error && / /.test(e.message) ? e.message : otherwise);
 
 function Dollars({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {

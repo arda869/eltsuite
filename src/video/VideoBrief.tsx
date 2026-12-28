@@ -1,7 +1,7 @@
 import { NSelect } from '../components/Select';
 
 import { AiLive } from '../ai/live/AiLive';
-import { pct, percentFor, stopFor, thatFit, useAiWeek, useWeekOn, type AiUse } from '../ai/week';
+import { pct, percentFor, startsDay, stopFor, thatFit, useAiWeek, useWeekOn, type AiUse } from '../ai/week';
 import { useLiveAi } from '../ai/live/run';
 import { suiteWork } from '../ai/live/words';
 import { useAiActivity } from '../components/AiActivity';
@@ -109,7 +109,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
   const weekWords=()=>{
     const all=percentFor(week,waiting.flat());
     if(all===null||tooLong||!fits)return '';
-    return fits===waiting.length?`Making it all uses about ${pct(all)} of this week’s AI.`:`Making it all needs about ${pct(all)} of a week’s AI, so this week makes ${fits===1?'the next scene':`the next ${fits} scenes`}. Carry on with the rest after Monday.`;
+    return fits===waiting.length?`Making it all uses about ${pct(all)} of this week’s AI.`:`Making it all needs about ${pct(all)} of a week’s AI, so this week makes ${fits===1?'the next scene':`the next ${fits} scenes`}. You can carry on with the rest from ${startsDay()}.`;
   };
   return <div className="vx-brief">
     <p className="vx-help">1 · Describe your video → 2 · Check the script → 3 · Generate video</p>

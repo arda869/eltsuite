@@ -1,5 +1,4 @@
 import { TEXT_MODELS } from './models.js';
-import { costContext } from '../costs/context.js';
 // USD accounting uses integer millionths of a dollar; no floating-point balance.
 // Existing OpenAI short-context rates retained; Google Cloud rates checked 6 December 2026:
 // https://developers.openai.com/api/docs/pricing
@@ -7,9 +6,11 @@ import { costContext } from '../costs/context.js';
 // https://cloud.google.com/model-garden/partner-models/pricing
 export const PILOT_MODEL = 'gpt-6.1-sol';
 export const MONTHLY_LIMIT_MICRO_USD = 20_000_000;
-// Shared by every teacher. With the weekly allowance on (ai/weekly.js) teachers see no money, so the words change; the cap doesn't.
-const MONTH_USED_UP = 'The AI that all teachers share has been used up for this month. Your work is safe, and you can still open what you’ve made. Ask your administrator when it will be back.';
-export const monthWords = words => costContext.getStore()?.weekly ? MONTH_USED_UP : words;
+// The cap is shared by every teacher. With the weekly allowance on, teachers see no money, so the server puts other
+// words in place of these (ai/feature-usage.js). The browser uses this file too: nothing here may need Node.
+let wordsFor = words => words;
+export const setMonthWords = f => { wordsFor = f; };
+export const monthWords = words => wordsFor(words);
 export const MAX_INPUT_TOKENS = 100_000;
 export const MAX_OUTPUT_TOKENS = 24_000;
 // The native import schema and instructions now occupy about 82 KB before source text.

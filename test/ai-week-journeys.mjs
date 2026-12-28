@@ -3,9 +3,10 @@
 //   node test/smoke.mjs --a11y --only="The week of AI"
 const START = 1150000;
 const must = (ok, why) => { if (!ok) throw Error(why); };
+const sharp = async (page) => { if (!process.env.AI_WEEK_SHOTS) return; const c = await page.context().newCDPSession(page); await c.send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 900, deviceScaleFactor: 2, mobile: false }); };
 export const aiWeekJourneys = (session, openComposer) => ({
   'The week of AI: a button says its share, the end is said before anything starts, and a learner sees no figures': async (b, BASE, axe) => {
-    const s = await session(b), p = s.p, dir = process.env.AI_WEEK_SHOTS;
+    const s = await session(b), p = s.p, dir = process.env.AI_WEEK_SHOTS; await sharp(p);
     const pic = async (page, name) => { if (dir) { await page.waitForTimeout(400); await page.screenshot({ path: `${dir}/${name}.png` }); } };
     // Off until a super admin turns it on: today's words and today's limits.
     const set = (page, week, on = true) => page.evaluate(([w, start, isOn]) => {
@@ -41,9 +42,14 @@ export const aiWeekJourneys = (session, openComposer) => ({
     d = await listening(p); await d.locator('.aw-line').getByText('You’ve used 84%. It starts again on Monday.', { exact: false }).waitFor(); await pic(p, '3-window-84');
     // What can't fit is said before anything starts: some of the week left but not enough, more than a whole week, none left.
     const words = await p.evaluate(async () => { const w = await import('/src/ai/week.tsx'), jobs = { taskMake: [12.6, 0], videoScene: [0, 10.44] }, at = (usedPercent) => ({ on: true, usedPercent, jobs });
-      return { left: w.stopWords(at(92), ['taskMake']), never: w.stopWords(at(0), [['videoScene', 10]]), five: w.stopFor(at(0), [['videoScene', 5]]), over: w.stopFor(at(100), ['taskMake']), fits: w.thatFit(at(0), [[['videoScene', 5]], [['videoScene', 5]]]), none: w.stopFor(null, ['taskMake']) }; });
+      return { left: w.stopWords(at(92), ['taskMake']), never: w.stopWords(at(0), [['videoScene', 10]]), five: w.stopFor(at(0), [['videoScene', 5]]), over: w.stopFor(at(100), ['taskMake']), days: ['UTC', 'Europe/Istanbul', 'America/Los_Angeles'].map((z) => w.startsDay(z, Date.parse('2026-12-30T12:00:00Z'))).join(), fits: w.thatFit(at(0), [[['videoScene', 5]], [['videoScene', 5]]]), none: w.stopFor(null, ['taskMake']) }; });
     must(words.left === 'This needs about 13%, and there’s 8% of this week’s AI left. It starts again on Monday.', words.left);
-    must(/^This needs more than a whole week’s AI/.test(words.never), words.never); must(words.five === '' && words.over === 'over' && words.fits === 1 && words.none === '', JSON.stringify(words));
+    must(/^This needs more than a whole week’s AI/.test(words.never), words.never); must(words.five === '' && words.over === 'over' && words.fits === 1 && words.none === '' && words.days === 'Monday,Monday,Sunday', JSON.stringify(words));
+
+    // A video scene of ten seconds is more than a whole week: its button is off from the first, and says so.
+    await set(p, { used: 0 }); await p.goto(`${BASE}/test/speech/fixture.html?as=teacher&mode=scenes`);
+    await p.getByText('This needs more than a whole week’s AI', { exact: false }).waitFor(); must(await p.getByRole('button', { name: 'Make a 10-second scene', exact: true }).isDisabled(), 'A scene that can’t fit can be started');
+    must(await p.getByRole('button', { name: 'Make a 5-second scene', exact: true }).isEnabled(), 'A scene that fits can’t be started'); await pic(p, '3b-video-scenes');
 
     // The end.
     await set(p, { used: START });
@@ -61,7 +67,10 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const q = await phone.newPage(); await q.goto(`${BASE}/settings#set-group-ai`); await q.locator('.aw-use').getByText('100% used', { exact: true }).waitFor();
     must(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The phone page scrolls sideways');
     await axe(q, 'Settings, AI this week, on a phone in dark'); await pic(q, '5-phone-dark-settings');
-    d = await listening(q); await d.locator('.aw-line.is-stop').waitFor(); await axe(q, 'An AI window used up, on a phone in dark'); await pic(q, '6-phone-dark-window'); await phone.close();
+    d = await listening(q); await d.locator('.aw-line.is-stop').waitFor(); // This page has no theme of its own, so dark is put on it here, and proved.
+    await q.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    must(await d.evaluate((e) => { const [r, g, b] = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number); return r + g + b < 200; }), 'The window isn’t dark');
+    await axe(q, 'An AI window used up, on a phone in dark'); await pic(q, '6-phone-dark-window'); await phone.close();
 
     // A learner: simple words, no figures, and their page still works.
     await p.evaluate(() => localStorage.setItem('mockTeachersAiUsed', '1'));
@@ -74,14 +83,14 @@ export const aiWeekJourneys = (session, openComposer) => ({
     return s;
   },
   'The week of AI: a super admin looks back, sets the amounts and turns it on; one teacher gets an amount of their own': async (b, BASE, axe) => {
-    const s = await session(b, { owner: true }), p = s.p, dir = process.env.AI_WEEK_SHOTS;
+    const s = await session(b, { owner: true }), p = s.p, dir = process.env.AI_WEEK_SHOTS; await sharp(p);
     const pic = async (name) => { if (dir) { await p.waitForTimeout(400); await p.screenshot({ path: `${dir}/${name}.png`, fullPage: true }); } };
     const saved = () => p.evaluate(() => JSON.parse(localStorage.mockfs)['aiWeeklySettings/control']);
     await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); fs['users/week-teacher'] = { role: 'teacher', displayName: 'Week teacher', email: 'week@example.test' }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
     await p.goto(`${BASE}/admin?tab=ai`);
     const panel = p.locator('.hq-panel', { has: p.getByRole('heading', { name: 'Weekly allowance of AI', exact: true }) });
     const teacher = panel.getByRole('textbox', { name: 'Teacher plan, dollars a week', exact: true }); await teacher.waitFor(); must(await teacher.inputValue() === '1.15', 'It doesn’t start at $1.15');
-    await panel.getByText('1% is about 1.2¢.', { exact: false }).first().waitFor();
+    await panel.getByText('1% is about 1.15¢.', { exact: false }).first().waitFor();
     await panel.getByRole('button', { name: 'Look at the last four weeks', exact: true }).click();
     await panel.getByRole('cell', { name: '$1.48', exact: true }).waitFor(); must(await panel.locator('tbody tr').count() === 4, 'Not four weeks'); must(!(await saved()), 'Looking back changed something');
     // An amount that isn't one can't be saved.

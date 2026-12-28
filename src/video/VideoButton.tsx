@@ -86,7 +86,7 @@ export function VideoButton({
   );
   if (!week.words && week.percent === null) return button;
   return (
-    <span className="vx-ai">
+    <span className="aw-video">
       {button}
       <span id={why} className="aw-why">{week.words || `${usesWords(week.percent!)}.`}</span>
     </span>

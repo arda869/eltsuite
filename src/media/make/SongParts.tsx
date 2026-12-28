@@ -1,3 +1,4 @@
+import { songUse } from './cost';
 import { AiButton } from '../../components/AiMark';
 import { NSelect } from '../../components/Select';
 import type { SongBrief } from '../../lib/songs';
