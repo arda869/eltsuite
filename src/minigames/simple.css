@@ -26,7 +26,7 @@ html:root .mini[data-look='simple'] .mini-back.is-soft img { filter: blur(16px);
 .mini[data-look='simple'] .mini-dots { position: absolute; top: 0; left: 50%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 44px; padding: 0 16px; border-radius: 13px; background: var(--m-cream); box-shadow: var(--m-lie); transform: translateX(-50%); }
 /* On a phone on its side the clue is in the middle of the top row, so the dots are under the buttons. */
 /* What stands at the right keeps out of the clue's way: what doesn't fit beside it goes under, and how many in a row goes first. */
-.mini[data-look='simple'].is-low:not(.is-quiz) .mini-facts { flex-wrap: wrap; left: calc(50% + min(var(--plate-w), 100% - 16px) / 2 + 8px); }
+.mini[data-look='simple'].is-low .mini-facts { flex-wrap: wrap; left: calc(50% + min(var(--plate-w), 100% - 16px) / 2 + 8px); }
 .mini[data-look='simple'].is-low .mini-more { order: 1; }
 .mini[data-look='simple'].is-low .mini-dots { top: 50px; left: 0; height: 18px; gap: 8px; padding: 0 9px; border-radius: 9px; transform: none; }
 .mini[data-look='simple'].is-tall .mini-dots { top: 50px; height: 18px; gap: 8px; padding: 0 9px; border-radius: 9px; }
