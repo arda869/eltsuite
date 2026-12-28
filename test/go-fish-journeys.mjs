@@ -84,7 +84,7 @@ async function group(s, BASE, axe) {
       await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;
     } else if (f.step === 'answer') {
       // The wrong answer is not taken: the learner is told to look again.
-      const yes = hand.includes(f.ask.card); await press(p, 'button', yes ? 'No, sorry.' : 'Yes, here you are.'); await p.getByText('Look at your cards again.', { exact: false }).first().waitFor();
+      const yes = hand.includes(f.ask.card), wrong = () => press(p, 'button', yes ? 'No, sorry.' : 'Yes, here you are.'), look = p.getByText('Look at your cards again.', { exact: false }).first(); await wrong(); await look.waitFor({ timeout: 15000 }).catch(async () => { await wrong(); await look.waitFor(); }); /* a page that was behind the others may still be drawing this question as it is pressed: once more */
       assert.equal((await room(s.p)).state.fish.n, f.n); await press(p, 'button', yes ? 'Yes, here you are.' : 'No, sorry.');
     } else if (f.step === 'please') await press(p, 'button', /^Can I have (it|them), please\?$/);
     else { const give = hand.filter(id => id !== f.last.card).sort((a, b) => hold(fam(a)) - hold(fam(b)))[0]; await press(p, 'button', of(give).title, p.locator(flat ? '.gf-hand' : '.gft-hand')); await press(p, 'button', 'Give this card'); swaps++; }
