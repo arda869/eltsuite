@@ -111,3 +111,11 @@ html[data-phone] :is(.menu-label, .rd-title, .av-label, .tm-lab, .mp-speed-head,
 @keyframes pho-fade { from { opacity: 0; } }
 @keyframes pho-rise { from { transform: translateY(100%); } }
 @media print { .pho-bar, .pho-main, .pho-over { display: none; } }
+/* A lesson's other ways (ModeMenu.tsx), in a sheet: the same rows, with room for a finger. */
+.mode-list.is-sheet { min-width: 0; font: 16px/1.35 var(--sans); }
+.mode-list.is-sheet .mode-noedit { padding: 0 4px 12px; font-size: 14px; }
+.mode-list.is-sheet button:not(.mode-switch) { min-height: 48px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
+.mode-list.is-sheet .mode-row { padding-inline: 8px; }
+.mode-list.is-sheet .mode-text { display: grid; } .mode-list.is-sheet .mode-text .hint { font: 14px/1.4 var(--sans); }
+.mode-list.is-sheet .mode-as { min-height: 44px; padding: 0 16px !important; font-size: 14px !important; }
+.mode-list.is-sheet .va-list { max-height: none; padding: 4px 0 8px; } .mode-list.is-sheet .va-list button { font-size: 15px; }

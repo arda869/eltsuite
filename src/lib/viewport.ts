@@ -48,13 +48,15 @@ const zoomsItself = (t: EventTarget | null) => {
   return false;
 };
 const VIEW = 'meta[name="viewport"]', STILL = ', maximum-scale=1';
+// An iPhone also zooms into a small field and stays there; only this line in the page's head stops that.
+const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
 let publicPages = 0;
-/** The page itself can't be zoomed: a phone, inside the app. An iPhone would also zoom into a small field and stay there. */
+/** The page itself can't be zoomed: a phone, inside the app. */
 const keepsStill = () => document.documentElement.hasAttribute('data-phone') && !publicPages;
 function setStill() {
   const still = keepsStill(), meta = document.querySelector<HTMLMetaElement>(VIEW);
   document.documentElement.toggleAttribute('data-still-page', still);
-  if (meta) meta.content = meta.content.replace(STILL, '') + (still ? STILL : '');
+  if (meta) meta.content = meta.content.replace(STILL, '') + (still && IPHONE ? STILL : '');
 }
 /** A public page is open: a phone may zoom it. Returns what to do when it closes. */
 export function publicPageOpen() { publicPages++; setStill(); return () => { publicPages--; setStill(); }; }

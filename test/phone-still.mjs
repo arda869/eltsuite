@@ -24,9 +24,16 @@ async function phoneStill(s, BASE) {
     const make = p.locator('.pho-main'); await make.waitFor(); await p.waitForTimeout(1500); await pinchOut(p);
     assert.equal(await scale(p), 1, 'A pinch zoomed Home on a phone.');
 
+    // A long page, however little this Home has on it.
+    const tall = await p.evaluate(() => {
+      const box = [...document.querySelectorAll('body *')].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > innerHeight / 2 && e.clientWidth > innerWidth / 2) ?? document.scrollingElement;
+      const x = document.createElement('div'); x.style.cssText = 'height:900px;flex:none'; (box === document.scrollingElement ? document.body : box).append(x);
+      window.goesDown = box; return box.scrollHeight - box.clientHeight;
+    });
+    assert.ok(tall > 300, `Home doesn't go down (${tall}).`);
     const wide = (await make.boundingBox()).width;
     const widths = (to) => p.evaluate((y) => new Promise((done) => {
-      const el = document.querySelector('.pho-main'), out = [], from = performance.now(); document.scrollingElement.scrollTop = y;
+      const el = document.querySelector('.pho-main'), out = [], from = performance.now(); window.goesDown.scrollTop = y;
       const look = () => { const r = el.getBoundingClientRect(); out.push([r.width, r.right]); performance.now() - from < 600 ? requestAnimationFrame(look) : done(out); };
       look();
     }), to);

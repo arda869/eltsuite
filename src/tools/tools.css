@@ -76,3 +76,14 @@ html:root .xt-eg { margin: 0; font: 400 13px/20px var(--sans); color: var(--mute
 .xt-saved small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xt-saved i { flex: none; width: 72px; height: 48px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--hair); }
 .xt-saved i canvas { width: 100%; height: 100%; object-fit: contain; }
+/* On a phone the bar is one line, as a minigame's: signs for Share, Comments and Add to a lesson, and the rest in •••. */
+@media (max-width: 640px) {
+  html:root .dp.k-tool > .dp-bar { flex-wrap: nowrap; height: 60px; min-height: 60px; }
+  html:root .dp.k-tool > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
+  html:root .dp.k-tool > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; gap: 4px; }
+  html:root .dp.k-tool > .dp-bar :is(.org-logo, .tbar-label, .pml) { display: none; }
+  html:root .dp.k-tool > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+  html:root .dp.k-tool > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
+  html:root .dp.k-tool > .dp-bar .dp-add > svg { display: block; }
+  html:root .dp.k-tool > .dp-bar .dp-add > span { display: none; }
+}
