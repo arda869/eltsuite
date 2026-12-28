@@ -76,7 +76,7 @@ try {
   assert.equal((await ask('join', { proof: await signIn('L1', 'KTR-482', '7214') })).already, true); assert.equal((await read('users/arda/learning/tr')).joinedAt, link.joinedAt);
 
   // The rules: only that person reads the link, and no browser writes one.
-  const as = (uid, token = {}) => env.authenticatedContext(uid, token).firestore();
+  const as = (uid, token = {}) => env.authenticatedContext(uid, { email: `${uid}@example.com`, ...token }).firestore();
   await assertSucceeds(getDoc(doc(as('arda'), 'users/arda/learning/tr'))); await assertSucceeds(getDocs(collection(as('arda'), 'users/arda/learning')));
   for (const [uid, token] of [['max', {}], ['elif', {}], ['u1', { email: `l_L1${DOMAIN}` }], ['u2', { email: `l_L2${DOMAIN}` }]]) {
     await assertFails(getDoc(doc(as(uid, token), 'users/arda/learning/tr'))); await assertFails(getDocs(collection(as(uid, token), 'users/arda/learning'))); await assertFails(getDocs(collectionGroup(as(uid, token), 'learning')));

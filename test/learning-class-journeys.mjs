@@ -192,6 +192,8 @@ export const learningClassJourneys = ({ session, BASE, axe, FOUND }) => {
       // Taken out of the class while it is open.
       await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); delete fs['classes/turkish/learners/turkishl0']; delete fs['users/turkishu0']; localStorage.mockfs = JSON.stringify(fs); });
       await p.goto(`${BASE}/learning/turkish`); await p.getByRole('heading', { name: 'You’re not in Turkish for beginners any more' }).waitFor(); await p.getByRole('link', { name: 'Back to my classes' }).click(); await card(p, 'Turkish for beginners').getByText('You’re not in this class any more').waitFor();
+      // What the server says when it can't sign a pass is written in its log: asked for above.
+      s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/A pass for a learner could not be made/.test(e)));
       return s;
     },
   };
