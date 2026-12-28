@@ -120,7 +120,7 @@ async function teaching(s, BASE) {
       await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
     }
     if (width < 640) {
-      await more.tap(); await f.getByRole('menu').getByText('As a learner', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
+      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools' }).getByRole('button', { name: /^More/ }).tap(); await f.getByText('As a learner', { exact: true }).last().tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
       await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
     }
     await f.context().close();
