@@ -205,6 +205,7 @@ export async function smallerFile(s, base, axe, found) {
   const until = (n) => p.waitForFunction(([id, n]) => JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/info`].bytes === n, [id, n], { timeout: 30000 });
   await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await until(before.length);
   await p.getByRole('button', { name: /^Redo/ }).first().click(); await until(less);
+  await tool(p, 'Smaller file').click(); // the downloads took the pane's place
   await p.getByRole('button', { name: 'Bring the original back' }).click(); await until(before.length);
   await p.locator('.sf-to').waitFor({ timeout: 60000 });
   assert.equal(await p.getByText('The original is kept with your PDF.').count(), 0);
