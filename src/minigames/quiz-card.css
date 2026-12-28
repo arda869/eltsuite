@@ -58,7 +58,8 @@ html:root .mini-quiz-word img.mini-shot { max-height: calc(var(--row) * 0.74); b
 .mini-quiz-helps button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 132px; height: 44px; white-space: nowrap; margin: 0; padding: 0 14px; border: 0; border-radius: 14px; color: #fff; font: 800 16px/1.1 Karla, sans-serif; letter-spacing: 0; text-shadow: none; background: #7a3fd0; box-shadow: 0 3px 0 #00000040; cursor: pointer; pointer-events: auto; }
 .mini-quiz-helps [data-help='ask'] { background: #0b7676; }
 .mini-quiz-helps [data-help='clue'] { background: #b8317a; }
-.mini-quiz-helps [data-help='keep'] { color: var(--q-ink); background: var(--q-card); }
+/* Green, so that it is a button on the card as well as beside the scene. */
+.mini-quiz-helps [data-help='keep'] { background: #17794a; }
 .mini-quiz-helps .is-used { opacity: 1; color: #ffffffd9; background: #3b3f63b8; box-shadow: none; text-decoration: line-through; }
 .is-wide .mini-quiz-helps:has(button:nth-child(3)) button { height: min(44px, calc((100% - 12px) / 3)); }
 .is-tall .mini-quiz-helps { flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; }
@@ -112,7 +113,7 @@ html:root .mini-quiz-word img.mini-shot { max-height: calc(var(--row) * 0.74); b
 .mini.is-quiz.is-side .mini-facts { inset: calc(8px + var(--st)) auto auto calc(108px + var(--sl)); width: calc(var(--col) - 112px); gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
 .mini.is-quiz.is-side:has(.mini-tools button:nth-child(3)) .mini-facts { top: calc(56px + var(--st)); left: calc(8px + var(--sl)); width: calc(var(--col) - 16px); }
 .mini.is-quiz.is-side .mini-facts .mini-pill { height: 34px; margin-top: 5px; padding: 0 8px; gap: 5px; font-size: 14px; }
-.mini.is-quiz .mini-time { top: var(--cy) !important; left: var(--cx) !important; right: auto !important; width: var(--cw) !important; height: 6px !important; padding: 0; border-radius: 0; transform: none; background: #0000002e; box-shadow: none; }
+.mini.is-quiz .mini-time { top: var(--cy) !important; left: var(--cx) !important; right: auto !important; width: var(--cw) !important; height: 6px !important; padding: 0; border-radius: 0; transform: none !important; background: #0000002e; box-shadow: none; }
 .mini.is-quiz .mini-time i { border-radius: 0; }
 .mini.is-quiz .mini-quiz-answers .mini-votes { top: -9px; }
 
@@ -145,7 +146,7 @@ html:root .mini-quiz-word img.mini-shot { max-height: calc(var(--row) * 0.74); b
 .mini[data-look='simple'] .mini-quiz-helps button { border-radius: 22px; color: #fffdf8; background: #6c569f; box-shadow: 0 3px 5px rgba(43, 33, 24, 0.28); }
 .mini[data-look='simple'] .mini-quiz-helps [data-help='ask'] { background: #2f6f76; }
 .mini[data-look='simple'] .mini-quiz-helps [data-help='clue'] { background: #a8432a; }
-.mini[data-look='simple'] .mini-quiz-helps [data-help='keep'] { color: #262420; background: #fffdf8; }
+.mini[data-look='simple'] .mini-quiz-helps [data-help='keep'] { background: #2f6b4c; }
 .mini[data-look='simple'] .mini-quiz-helps .is-used { color: #5f5443; background: #e9dfca; box-shadow: none; }
 .mini.is-quiz[data-look='simple'].is-side .mini-facts { justify-content: flex-start; flex-wrap: wrap; }
 .mini.is-quiz[data-look='simple'].is-side { --pad: 8px; }

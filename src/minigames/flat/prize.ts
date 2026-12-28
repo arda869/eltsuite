@@ -1,5 +1,5 @@
 import { full, short, stepsFor } from '../prizeRules';
-import { along, between, climber, HEAPS, landed, piles } from '../prizeScene';
+import { SHELF, along, between, climber, HEAPS, landed, piles } from '../prizeScene';
 import type { World } from '../world';
 import { friend } from './parts';
 import { C, scatter, shake, type Cutter, type Sheet } from './sheet';
@@ -39,7 +39,7 @@ export function ladder(s: Sheet): World {
 
 /** Jars on a shelf. The coins in them double. */
 export function double(s: Sheet): World {
-  const { v, world, tick } = piles(s.api), LINE = 338, J = [[196, 56, 1], [270, 66, 2], [354, 80, 4], [456, 100, 8], [582, 126, 16], [776, 164, 32]] as const;
+  const { v, world, tick } = piles(s.api), { LINE, J } = SHELF;
   const jar = (w: number, h: number) => (g: CanvasRenderingContext2D) => { const r = w * 0.16; g.roundRect(-w / 2, -h, w, h, [r * 1.5, r * 1.5, r, r]); };
   const piece = (c: Cutter, w: number, n: number, ghost: boolean) => {
     const h = w * 1.3, R = 10.2; if (ghost) { c.strip(jar(w, h), C.cream, 5, 0, [14, 13]); c.strip((g) => g.roundRect(-w * 0.36, -h - 18, w * 0.72, 16, 5), C.cream, 5, 0, [12, 11]); }

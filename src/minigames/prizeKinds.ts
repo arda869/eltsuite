@@ -17,7 +17,7 @@ export function noteOf(c: Ctx): string {
     if (c.ended) return `The answer is ${quoted(q.right)}. ${now.money ? `You keep ${coins(now.money)}.` : 'You have no coins this time.'}`;
   } else {
     const p = pileOf(c.play);
-    if (c.ended) return q.got ? `Right. You have ${coins(p.pile)}.` : `The answer is ${quoted(q.right)}. Your coins are gone. Start again with ${FIRST}.`;
+    if (c.ended) return q.got ? `Right. You have ${coins(p.pile)}.` : `The answer is ${quoted(q.right)}. ${p.kept ? `This pile is gone. You still have the ${coins(p.kept)} you kept.` : 'Your coins are gone.'} Start again with ${FIRST}.`;
     if ((q.k.s ?? 0) & KEPT) return `You kept your coins: ${full(p.kept)} so far. Your new pile is ${FIRST}.`;
   }
   const helps = [(q.k.s ?? 0) & HELP.half ? `Not ${q.gone.map(quoted).join(' or ')}.` : '', (q.k.s ?? 0) & HELP.clue ? clueFor(q.options, q.right, q.gone) || clueFor(q.options, q.right) : ''].filter(Boolean).join(' ');
