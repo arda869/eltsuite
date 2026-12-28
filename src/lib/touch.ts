@@ -3,7 +3,6 @@ import { E, T, lessMotion } from './motion';
 import { buzz } from './buzz';
 export { useBackCloses } from './backStep';
 export { usePullDown } from './pullDown';
-export { useRowSwipe } from './rowSwipe';
 export { usePageSwipe, PageSwipe } from './pageSwipe';
 
 /* Fingers on the page, one way everywhere. Mouse and keyboard are left alone: each of these only adds to a button.
@@ -16,7 +15,6 @@ export { usePageSwipe, PageSwipe } from './pageSwipe';
      glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
      useBackCloses()   the phone's Back closes what is open over the page, the newest first, not the page (backStep.ts)
      usePullDown()     a sheet at the foot of the screen goes down with the finger and closes (pullDown.ts)
-     useRowSwipe()     a row of a list to the left does one thing of its menu (rowSwipe.ts)
      usePageSwipe()    sideways is the next or the one before: a day, a task, a learner's work (pageSwipe.tsx)
 
    The first four give back a function that takes them away. In React: useEffect(() => swipe(ref.current!, {…}), []).
@@ -101,6 +99,8 @@ export type SwipeOpts = {
   move: (d: number) => void;
   /** The finger has gone: 1 or -1 it goes on that way, 0 it goes back. `d` is where it was left. */
   end: (way: Way, d: number) => void;
+  /** Letting go only shows something: what follows the finger says itself when it does more (RowSwipe). */
+  quiet?: boolean;
 };
 export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
   let id = -1, from = { x: 0, y: 0, t: 0 }, ours = false, sure = false, d = 0, trail: { t: number; d: number }[] = [], away: (() => void) | null = null;
@@ -125,7 +125,7 @@ export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
     trail = [...trail, { t: e.timeStamp, d }].slice(-12);
     o.move(d);
     passes(open && isSure(d, size(), sure));
-    if (sure !== before) buzz('tick');
+    if (sure !== before && !o.quiet) buzz('tick');
   };
   const up = (e: PointerEvent) => {
     fingers.delete(e.pointerId);

@@ -37,12 +37,13 @@ async function holdsAndSwipes(s, BASE) {
   await f.locator('.pp-row b').first().waitFor(); await f.evaluate(() => { window.felt.length = 0; });
   // A tap, and a page that scrolls, say nothing. (The first press of all also lets the page vibrate.)
   await f.getByRole('searchbox').or(f.locator('input')).first().tap(); await f.waitForTimeout(300); assert.deepEqual(await felt(f), [], 'an ordinary tap');
-  // Over the point, back over it, and over it again: one tick each time. Let go on this side of it, nothing is done.
-  const [x, y] = await middle(row), from = x + 90, sure = () => row.evaluate((e) => e.hasAttribute('data-sure'));
-  const seen = []; await finger(f, [[from, y], [from - 70, y], [from - 170, y], [from - 60, y], [from - 170, y], [from - 60, y]], { at: async () => seen.push(await sure()) });
+  // Over the point where letting go does it, back over it, and over it again: one tick each time. Let go on this side of it, the buttons wait.
+  const [x, y] = await middle(row), from = x + 135, sure = async () => !!(await f.locator('.row-swipe[data-all]').count());
+  const seen = []; await finger(f, [[from, y], [from - 130, y], [from - 270, y], [from - 130, y], [from - 270, y], [from - 130, y]], { at: async () => seen.push(await sure()) });
   assert.deepEqual(seen, [false, false, true, false, true, false], 'the row shows when letting go does it'); assert.deepEqual(await felt(f), ['tick', 'tick', 'tick', 'tick']);
   assert.ok(await row.locator('.pp-new').count(), 'let go before the point, it does nothing');
-  await finger(f, [[from, y], [from - 170, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count())); assert.deepEqual(await felt(f), ['tick']);
+  await f.locator('.row-swipe').getByRole('button', { name: 'Read' }).waitFor(); await f.touchscreen.tap(195, 780); await f.locator('.row-swipe').waitFor({ state: 'hidden' }); await felt(f);
+  await finger(f, [[from, y], [from - 270, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count())); assert.deepEqual(await felt(f), ['tick']);
   // A message held: pressed at once, then its menu, with one tick. Lifting the finger adds nothing.
   await row.tap(); const said = f.locator('.bub[data-hold]:has(.bub-doc, .bub-box)').last(); await said.waitFor(); await f.waitForTimeout(600); await felt(f);
   const box = said.locator('.bub-box').first(), [mx, my] = await middle((await box.count()) ? box : said);
@@ -55,7 +56,7 @@ async function holdsAndSwipes(s, BASE) {
   // The setting: there on a phone, and off is off.
   await f.goto(`${BASE}/settings#set-appearance-and-this-device`); const sw = f.getByRole('switch', { name: 'Vibration' }); await sw.waitFor(); assert.equal(await sw.getAttribute('aria-checked'), 'true');
   await sw.tap(); assert.equal(await sw.getAttribute('aria-checked'), 'false'); await f.waitForTimeout(200); await felt(f);
-  await f.goto(`${BASE}/people`); await row.waitFor(); await f.locator('input').first().tap(); await finger(f, [[from, y], [from - 170, y], [from - 60, y]]); assert.deepEqual(await felt(f), [], 'off is off');
+  await f.goto(`${BASE}/people`); await row.waitFor(); await f.locator('input').first().tap(); await finger(f, [[from, y], [from - 270, y], [from - 130, y]]); assert.deepEqual(await felt(f), [], 'off is off');
   // A computer has no such setting.
   await s.p.goto(`${BASE}/settings#set-appearance-and-this-device`); await s.p.getByText('Light or dark').waitFor(); assert.equal(await s.p.getByRole('switch', { name: 'Vibration' }).count(), 0);
   await f.context().close();
