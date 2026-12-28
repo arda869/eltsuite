@@ -52,6 +52,8 @@ import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useBackCloses } from '../lib/touch';
+import { showToast } from '../components/Window';
 import { glide, useSwipe, type Way } from '../lib/touch';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -783,6 +785,8 @@ export function LearnerLesson() {
   const examShared = !!scope && sharedWith(scope.released, run);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
   examStateNow.current = examState;
+  // The clock doesn't wait, so one press of a phone's Back is never enough to leave (as while teaching live).
+  useBackCloses(examState === 'running', () => showToast(left === null ? 'Press Back again to leave. Your answers are kept.' : 'Press Back again to leave. Your time keeps running.', true), 3000);
   const examIn = scope?.kind === 'item' && (examState === 'submitted' || examState === 'released');
   useEffect(() => { if (linked && examState !== 'loading') { if (examIn) setExamSeen(examState); setLinked(false); } }, [linked, examState]); // eslint-disable-line react-hooks/exhaustive-deps
   const examEnd = examIn && !synced && !linked && !item?.locked && examSeen !== examState;
@@ -999,6 +1003,8 @@ export function LearnerLesson() {
       <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
         inside back={{ label: 'Home', to: '/' }} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
+          {/* The row at the foot goes while the keyboard is open; the time doesn't. */}
+          {phone && scope && examState === 'running' && left !== null && <span className={'exam-left' + (left < 60000 ? ' soon' : '')} role="timer" aria-label={`${fmt(left)} left`}>{fmt(left)}</span>}
       </LearnerBar>
 
       <AnnouncementCards live={live} classId={classId} learnerId={learnerId} exam={examState === 'running'} />
@@ -1243,7 +1249,7 @@ export function LearnerLesson() {
               {!allNotBegun && <div className="frame-foot">
                 {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
-                    {left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && ` · ${answered} of ${numbered} answered`}
+                    {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. We couldn’t save the last words you wrote. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>

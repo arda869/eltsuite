@@ -29,6 +29,11 @@ html[data-phone] .foot-acts.is-asking { display: flex; gap: 8px; }
 /* While the keyboard is open the row waits at the end of the task: only what is being written, and its keys. */
 html[data-phone][data-keyboard] .lesson-layout.learner .frame-foot { display: none; }
 
+/* The time left in an exam, in the bar. The bar stays in sight while the keyboard is open. */
+.exam-left { flex: none; padding: 0 8px; color: var(--ink); font: 700 16px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.exam-left.soon { color: var(--accent-text); }
+html:root[data-phone][data-keyboard] .topbar.learner-top:has(.exam-left) { top: var(--vv-top, 0px); }
+
 /* What has no answer yet, after Check */
 [data-missing] :is(.drop-slot:not(.filled), .gap-input, .lg-slot) { outline: 2px dashed var(--accent-text); outline-offset: -1px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 [data-missing].match-q li:has(.match-slot:not(.filled)) > .match-item { border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
