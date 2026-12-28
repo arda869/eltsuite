@@ -865,8 +865,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The Paper view, from the View menu: any lesson as it is, whatever its type, for this look only.
   const showPaper = (on: boolean) => { setPlanOpen(false); if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
-  const onPage = !!item;
-  useEffect(() => (onPage ? fetchNextPage(fetchLessonWindows) : undefined), [onPage]); // so the first Add, Print or Share opens at once
   const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -2739,7 +2737,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             />
           ) : null;
   // Its task is on the screen, or there is none to wait for.
-  useDrawn(!!item && !!(planShown || boardView || (task && draft && editorKey.startsWith(task.id + ':'))));
+  const drawn = !!item && !!(planShown || boardView || (task && draft && editorKey.startsWith(task.id + ':')));
+  useDrawn(drawn);
+  // So the first Add, Print or Share opens at once. Never before the lesson is on the screen: on a slow line it would hold that up.
+  useEffect(() => (drawn ? fetchNextPage(fetchLessonWindows) : undefined), [drawn]);
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
   const editing = mode === 'edit' && !boardView && !nb.open;
