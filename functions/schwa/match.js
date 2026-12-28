@@ -41,7 +41,8 @@ const near1 = (a, b) => {
 const fix = (w) => (w.length < 5 || knows(w) ? w : LONG.find((x) => x[0] === w[0] && near1(w, x)) ?? w);
 const said = (question) => [...new Set(wordsOf(question).map(fix))];
 const line = (t) => plainText(t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const EXACT = new Map(ROWS.map((r) => [line(r.e.q), r.e]));
+// A written answer comes before an entry with the same question.
+const EXACT = new Map([...ROWS].reverse().map((r) => [line(r.e.q), r.e]));
 
 /** Everything Schwa knows, the nearest to the question first. */
 function rank(ws) {
@@ -79,7 +80,7 @@ export function match(question, { after = false } = {}) {
   const exact = EXACT.get(line(question));
   if (exact) return { kind: 'answer', answer: exact };
   const ws = said(question), rows = ws.length ? rank(ws) : [];
-  const near = rows.filter((r) => r.share >= 0.3 && !r.r.e.id.startsWith('key:')).slice(0, 3).map((r) => r.r.e);
+  const near = rows.filter((r) => r.share >= 0.3 && !r.r.e.id.startsWith('key:') && (r.r.written || EXACT.get(line(r.r.e.q)) === r.r.e || !rows.some((x) => x.r.written && x.r.e.q === r.r.e.q))).slice(0, 3).map((r) => r.r.e);
   const [first, second] = settle(rows), ask = { kind: 'near', near };
   if (!first || (!first.all && !first.named) || (after && leans(question))) return ask;
   // Who, why and when ask for more than the name of a button.
@@ -98,8 +99,8 @@ export function facts(question, before = '', most = 40) {
   for (let i = 0; list.length < most && (i < out.length || i < both.length); i++) for (const x of [both[i], out[i]]) if (x && !ids.has(x.r.e.id) && list.length < most) { ids.add(x.r.e.id); list.push(x.r.e); }
   return list;
 }
-/** The questions most like an answer, for the quiet rows under it: for a thing to add, others of its group; else answers about the same thing. */
-const PLAIN = new Set(['add', 'chang', 'show', 'see', 'open', 'work', 'find', 'lesson', 'learner', 'task', 'clas', 'question', 'not', 'colleagu']);
+/** The questions most like an answer, for the quiet rows under it: for a thing to add, near things of its group, or none; else answers about the same thing. */
+const PLAIN = new Set(['add', 'box', 'grid', 'chart', 'picture', 'break', 'board', 'secret', 'communicativ', 'card', 'tim', 'game', 'text', 'word', 'reading', 'form', 'chang', 'show', 'see', 'open', 'work', 'find', 'lesson', 'learner', 'task', 'clas', 'question', 'not', 'colleagu']);
 const groupOf = (e) => e.more?.match(/^In the group [^.]+\./)?.[0];
 export function related(id, most = 2) {
   const me = ROWS.find((r) => r.e.id === id);
@@ -107,8 +108,9 @@ export function related(id, most = 2) {
   const group = groupOf(me.e), of = (r, w) => (r.own.has(w) ? 1 : r.keys.has(w) ? 0.4 : 0), key = me.e.show.join('|');
   const pool = group ? ROWS.filter((r) => groupOf(r.e) === group && !r.e.id.includes('/')) : ROWS.filter((r) => r.written);
   return pool.filter((r) => r.e.id !== id && (group ? !id.startsWith(r.e.id + '/') : true)).map((r) => {
-    const shared = [...me.own].filter((w) => !PLAIN.has(w) && r.own.has(w)).length;
+    // Two things of one group are near when they share a word of their names, or two words teachers use for both.
+    const shared = [...new Set([...me.own, ...(group ? me.keys : [])])].filter((w) => !PLAIN.has(w)).reduce((t, w) => t + (group ? (r.own.has(w) ? 2 : r.keys.has(w) ? (me.own.has(w) ? 2 : 1) : 0) : r.own.has(w) ? 2 : 0), 0) > 1;
     const n = [...new Set([...me.own, ...me.keys])].reduce((t, w) => t + (PLAIN.has(w) ? 0.1 : 1) * rare(w) * of(me, w) * of(r, w), 0);
-    return { e: r.e, n: (group || shared || (key && key.startsWith('@') && r.e.show.slice(0, 2).join('|') === me.e.show.slice(0, 2).join('|')) ? n + 0.01 : 0) / Math.sqrt(r.own.size + r.keys.size) };
+    return { e: r.e, n: (shared || (!group && key.startsWith('@') && r.e.show.slice(0, 2).join('|') === me.e.show.slice(0, 2).join('|')) ? n + 0.01 : 0) / Math.sqrt(r.own.size + r.keys.size) };
   }).filter((r) => r.n > 0).sort((x, y) => y.n - x.n).slice(0, most).map((r) => r.e);
 }

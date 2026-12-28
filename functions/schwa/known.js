@@ -3,19 +3,23 @@
 // (answers.js) for the same place wins, so its entry is left out here.
 import { ANSWERS } from './answers.js';
 import { DATA } from './known.data.js';
+import { onPaper, thing } from './naming.js';
 
 const low = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 const bare = (s) => s.replace(/…$/, '');
 const list = (xs, last = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${last} ${xs.at(-1)}`);
 const entry = (id, name, q, keys, what, how, show, more = '') => ({ id, name, q, keys, what, how, a: [what, how].filter(Boolean).join(' '), show, more });
 
-const add = ([k, name, line, words, group, type, where, label, onPaper]) => {
+// A kind of a thing prints as the thing does.
+const SAID = new Map(DATA.add.map((r) => [r[0], r[8]]));
+const paper = (k, name, said, where) => onPaper(k, name, said || SAID.get(k.split('/')[0]) || '', where);
+const add = ([k, name, line, words, group, type, where, label, said]) => {
   const own = where === 'doc', ask = `“${low(type)}”`, pick = `choose ${bare(label)}.`, mini = k.startsWith('mini-');
   const how = own ? `Open a Collab document, then Insert, and choose Everything you can add. Type ${ask} and ${pick}`
     : `Open ${where === 'training' ? 'a lesson in a teacher training class' : 'a lesson'}, press Add to task, type ${ask} and ${pick}`;
   // Only a teacher training class has these, and Schwa can’t know which class that is.
   const steps = where === 'training' ? [] : [...(own ? ['@doc', 'menu:Insert', 'item:Everything you can add…'] : ['@lesson', 'button:Add to task']), `type:${low(type)}`, `add:${label}`];
-  return entry(`add:${k}`, name, `How do I add “${bare(name)}”?`, words, line, how, steps, [`In the group ${group}.`, onPaper && `On paper: ${onPaper}`, mini && 'The game can also be made in the Minigames app and shared with a link.'].filter(Boolean).join(' '));
+  return entry(`add:${k}`, name, `How do I add ${thing(k, name)}?`, words, line, how, steps, [`In the group ${group}.`, paper(k, name, said, where), mini && 'The game can also be made in the Minigames app and shared with a link.'].filter(Boolean).join(' '));
 };
 const IN = { lesson: ['a lesson', '@lesson'], doc: ['a Collab document', '@doc'], pdf: ['a PDF', '@pdffile'], cards: ['a flashcard set', '@cards'], recording: ['a recording in Media Editor', '@media'], video: ['a video in Media Editor', '@media'] };
 function menus() {

@@ -42,6 +42,24 @@ test('teachers’ questions: few wrong, never “not about ELT Suite”, and the
   assert.equal(r.told.length + n.told.length, 0);
   assert.ok(r.found >= r.needed * 0.97 && n.found >= n.needed * 0.97, `not sent: ${[...r.missing, ...n.missing].join('\n')}`);
 });
+test('each thing has its own words in a question, and its own sentence about paper', () => {
+  const adds = KNOWN.filter((e) => e.id.startsWith('add:'));
+  for (const e of [...ANSWERS, ...KNOWN]) assert.doesNotMatch(e.q, /\badd “|\badd an? (an?|the) /i, e.q);
+  for (const e of adds) {
+    assert.doesNotMatch(e.q, /\ba [“]?[aeio]/i, e.q);
+    const paper = e.more.replace(/^In the group [^.]+\. /, '').replace(/^In the group [^.]+\.$/, '');
+    assert.doesNotMatch(e.more, /null|undefined|As on screen|On paper:/, e.id);
+    if (!paper) continue;
+    // It starts with the thing, or a gap's or a postcard's own words, and has a verb about printing.
+    assert.match(paper, /\b(prints?|works on paper)\b/, `${e.id}: ${paper}`);
+    assert.doesNotMatch(paper, /^(It|They|A form|Cut-out|The title)\b/, `${e.id}: ${paper}`);
+  }
+  for (const [k, , , , , , , , said] of DATA.add) if (said) assert.ok(/ (doesn’t |don’t )?prints?\b|on paper/.test(entryOf(`add:${k}`).more), `${k} has no sentence about paper: add one in functions/schwa/naming.js`);
+  assert.equal(entryOf('add:clock').q, 'How do I add a clock?');
+  assert.equal(entryOf('add:find-your-partner').q, 'How do I add a “Find your partner” activity?');
+  assert.match(entryOf('add:timeline').more, /A timeline prints the way learners see it on the screen\./);
+  assert.ok(!related('add:timeline').some((x) => x.id === 'add:clock'));
+});
 test('a question that goes on from the last one is left to the server, and an answer has related questions', () => {
   for (const q of ['and on paper?', 'how do I delete it?', 'what about learners?']) { assert.equal(match(q, { after: true }).kind, 'near', q); }
   for (const a of ANSWERS) for (const x of related(a.id)) assert.ok(entryOf(x.id) && x.id !== a.id, a.id);
