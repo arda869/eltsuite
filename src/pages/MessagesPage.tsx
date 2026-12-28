@@ -408,11 +408,12 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const ofClass = isClassChat(c), since = talk.lesson?.since ?? 0;
   const hint = isSelf(c) ? 'Write a note…' : ofClass ? 'Write to the class…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
-  const groupRows: MenuItem[] = [
+  const groupRows: MenuItem[] = c.shut ? [] : [
     ...(me.role === 'teacher' && !ofClass ? [{ label: 'Rename the group', icon: 'rename', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
     ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
     ...(ofClass ? [] : [{ label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) }] satisfies MenuItem[]),
   ];
+  const pageRows: MenuItem[] = page ? [...(c.kind === 'group' && !page.pane ? groupRows : []), ...page.more] : [];
   // The + in the writing box: what else can go in a message. The same menu for everyone, with what their class allows.
   const plus = () => boxRef.current?.querySelector<HTMLElement>('.chat-plus')?.focus();
   // The writing box opens its own windows, so what is chosen goes where the cursor is, with words round it.
@@ -456,9 +457,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
                 <UiIcon name="info" size={18} />
               </button>
             )}
-            <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [...(c.kind === 'group' && !page.pane ? groupRows : []), ...page.more])}>
+            {pageRows.length > 0 && <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, pageRows)}>
               <UiIcon name="more" size={18} />
-            </button>
+            </button>}
           </span>
         ) : c.kind === 'group' && groupRows.length > 0 && (
           <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, groupRows)}><UiIcon name="more" size={18} /></button>
@@ -477,7 +478,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
         {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
-        {msgs && msgs.length === 0 && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
+        {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
+        {msgs && msgs.length === 0 && !c.shut && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}
@@ -602,7 +604,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
 const gameIn = (n?: JSONContent | null) => !!n && questionIds(n).some((q) => q.type === 'miniGame');
 
 function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
-  const mine = m.by === me.key;
+  const mine = m.by === me.key, past = !!c.shut; // only to read
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
@@ -684,16 +686,16 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   // What else can be done with a message: the same menu from its … and from a right-click.
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
-  const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
+  const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} past={past} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !m.att && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
   const rows: MenuItem[] = [
-    ...(!callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
+    ...(!past && !callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
-    ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
-    ...(mine ? ['sep', ...(m.fwd || m.voice || m.att ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
+    ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
+    ...(!past && mine ? ['sep', ...(m.fwd || m.voice || m.att ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   return (
     <div
@@ -701,12 +703,12 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '') + (swipe.dx ? ' swiping' : '')}
       id={'m-' + m.id}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
-      onTouchStart={(e) => !m.deleted && swipeStart(e)}
+      onTouchStart={(e) => !m.deleted && !past && swipeStart(e)}
       onTouchMove={swipeMove}
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
-      onContextMenu={(e) => { if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
+      onContextMenu={(e) => { if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; const all = [...(past ? [] : [{ label: 'Reply', icon: 'reply', onClick: onReply } as MenuItem]), ...rows]; if (all.length) openMenu(e, all); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
@@ -772,14 +774,14 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                   </button>
                 </span>
               )}
-              {qs.length > 0 && !mine && !viewing && (
+              {qs.length > 0 && !mine && !viewing && (!past || !!checked) && (
                 <span className="bub-check">
                   {checked ? (
                     <>
                       <span className="ld-pct">{score!.total ? `${score!.score} of ${score!.total}` : 'Sent'}</span>
-                      <button type="button" className="btn link small" onClick={() => (setChecked(null), setResponses({}))}>
+                      {!past && <button type="button" className="btn link small" onClick={() => (setChecked(null), setResponses({}))}>
                         Try again
-                      </button>
+                      </button>}
                     </>
                   ) : (
                     <button type="button" className="btn small-btn primary" disabled={saving || !Object.keys(responses).length} onClick={() => void submit()}>
@@ -799,7 +801,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                     </button>
                   ))}
                 </span>
-              ) : !mine && (
+              ) : !mine && !past && (
                 <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
               ))}
               {fileOf(m) && !hasGame && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
@@ -826,13 +828,13 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
         {!m.deleted && m.reactions && Object.values(m.reactions).some((l) => l.length) && (
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
-              <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '') + madeNow(m.id + k)} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
+              <button key={k} type="button" disabled={past} className={'bub-react' + (l.includes(me.key) ? ' on' : '') + madeNow(m.id + k)} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
                 {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
               </button>
             ))}
           </span>
         )}
-        {!m.deleted && (
+        {!m.deleted && !past && (
           <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
             {facing ? (
               <span className="bub-emo" role="group" aria-label="React">

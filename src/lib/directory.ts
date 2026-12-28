@@ -1,6 +1,7 @@
 import { currentOrg } from './admin';
 import { shownName, type MessagingMode } from './classes';
-import { messageRules, type MessageRules, type Shown } from './classRules';
+import { CLASS_SHUT } from '../messages/classChat/shut';
+import { messageRules, shutState, type MessageRules, type Shown } from './classRules';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
@@ -22,6 +23,12 @@ export function useDirectory(): Directory | null {
   const { user, profile } = useAuth();
   const [dir, setDir] = useState<Directory | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The learners of a class that was archived or deleted here leave with it.
+  useEffect(() => {
+    const again = () => { teacherDirectoryCache.clear(); setAttempt((a) => a + 1); };
+    window.addEventListener(CLASS_SHUT, again);
+    return () => window.removeEventListener(CLASS_SHUT, again);
+  }, []);
   useEffect(() => {
     setDir(null);
     if (!user || !profile) return;
@@ -46,7 +53,7 @@ export function useDirectory(): Directory | null {
             ...(cd?.org ? { orgId: cd.org } : {}),
             nameFor: (k, n) => shownName(n, k, cd),
             groups:
-              mode === 'off'
+              mode === 'off' || shutState(cd)
                 ? []
                 : [
                     { id: 'teachers', label: 'Teachers', people: teachers },

@@ -130,7 +130,7 @@ export function TeacherHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted.length]);
   const deleteNow = async (c: ClassDoc) => {
-    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts and answers will be deleted too. You can’t undo this.`))) return;
+    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts, answers and chats will be deleted too. You can’t undo this.`))) return;
     setDeleteError('');
     setPurging(c.id);
     await purgeClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t finish deleting ${c.name}. It’s still here. Check your connection and try again.`); });

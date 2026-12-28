@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { isLive, liveRef, type LiveState } from '../../lib/live';
 import type { ClassDoc } from '../../lib/classes';
 import type { Chat } from '../../lib/chat';
+import { shutWords } from './shut';
 import { isClassChat, mayCall, messageRules, useOrgShown, useWhyNot, type Kind, type MessageRules } from '../../lib/classRules';
 
 /** A learner's own class, as it is now. Null for a teacher, and until it is known. */
@@ -38,9 +39,9 @@ export type Talk = { words: string; can: (k: Kind) => boolean; lesson: ReturnTyp
 /** Whether I can write in this chat, why not in words, and what I can send. Teachers always can. */
 export function useTalk(c: Chat): Talk {
   const rules = useMyMessageRules(), lesson = useLessonChat(c), { words } = useWhyNot(rules, c, lesson?.chat);
-  return { words, lesson, can: (k) => !rules || !rules.no.includes(k) };
+  return { words: c.shut ? shutWords(c.shut) : words, lesson, can: (k) => !rules || !rules.no.includes(k) };
 }
 export function useMayCall(c: Chat) {
   const rules = useMyMessageRules(), { profile } = useAuth();
-  return profile?.role !== 'learner' || (!!rules && mayCall(rules, c));
+  return !c.shut && (profile?.role !== 'learner' || (!!rules && mayCall(rules, c)));
 }

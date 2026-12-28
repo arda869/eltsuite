@@ -95,5 +95,64 @@ await put({ 'chats/dm/media/f1': { kind: 'file', parts: 2, msg: 'f' }, 'chats/dm
 assert.equal(await clearFile(db, 'dm', 'f', { media: 'f1' }, { wait: 0 }), false, 'back with Undo');
 await db.doc('chats/dm/msgs/f').set({ deleted: true, att: null }); assert.equal(await clearFile(db, 'dm', 'other', { media: 'f1' }, { wait: 0 }), false); assert.equal(await clearFile(db, 'dm', 'f', { media: 'f1' }, { wait: 0 }), true);
 assert.equal((await db.collection('chats/dm/media').get()).size, 0);
+// ---- the class is archived, restored and deleted: its chats can only be read, and open again as they were
+const { chatsFollowClass, eraseClassChats } = await import('../functions/messaging/class-shut.js'), { FieldValue } = require('firebase-admin/firestore'), { closeOldClassChats } = await import('../scripts/class-chats.mjs');
+const { startChatFor } = await import('../functions/messaging/start.js'), { deleteConversationFor } = await import('../functions/messaging/delete.js');
+const none = () => FieldValue.delete(), follow = (db, id, stopped) => chatsFollowClass(db, id, none(), stopped), get = async (i) => (await db.doc('chats/' + i).get()).data(), why = async (...ids) => Promise.all(ids.map(async (i) => (await get(i))?.shut?.why ?? ''));
+const TEACHERS = ['ana', 'ben', 'dee'], kc = (more, ...m) => ({ kind: 'dm', classId: 'k1', createdBy: m[0], members: m, names: Object.fromEntries(m.map((k) => [k, k.toUpperCase()])), roles: Object.fromEntries(m.map((k) => [k, TEACHERS.includes(k) ? 'teacher' : 'learner'])), lastAt: 50, seen: { [m[0]]: 9 }, last: { text: 'Hi', by: m[1] ?? m[0] }, ...more });
+await put({
+  'classes/k1': cls({ name: 'Moving' }), 'classes/k2': cls({ name: 'Next' }), 'classes/k1/learners/una': learner('Una'), 'classes/k2/learners/max': learner('Max'),
+  'users/u-una': { role: 'learner', learnerId: 'una', classId: 'k1' }, 'users/u-max': { role: 'learner', learnerId: 'max', classId: 'k2' }, 'users/dee': { role: 'teacher' }, 'users/ben': { role: 'teacher' },
+  'chats/k-dm': kc({}, 'ana', 'una'), 'chats/k-ben': kc({}, 'ben', 'una'), 'chats/k-group': kc({ kind: 'group', title: 'Trip' }, 'ana', 'ben', 'una'), 'chats/k-bens': kc({ kind: 'group', title: 'Club' }, 'ben', 'una'),
+  'chats/k-moved': kc({}, 'ana', 'max'), 'chats/k-mates': kc({ kind: 'group', title: 'Teachers' }, 'ana', 'ben'), 'chats/k-self': kc({}, 'una'), 'chats/k-dee': kc({ roles: { ana: 'teacher', dee: 'learner' } }, 'ana', 'dee'),
+});
+const room = await classChatFor(db, 'k1', { make: true }), all = ['k-dm', 'k-ben', 'k-group', room], before = JSON.stringify(await get('k-dm')), others = ['k-mates', 'k-self', 'k-moved', 'k-dee'];
+assert.equal(await follow(db, 'k1'), 0, 'an active class changes nothing');
+const deletedAt = new Date(1_800_000_000_000);
+for (const status of ['archived', 'deleted']) {
+  await db.doc('classes/k1').update({ status, deletedAt }); await follow(db, 'k1'); assert.deepEqual(await why(...all), all.map(() => status));
+  assert.equal(await follow(db, 'k1'), 0, 'told twice, done once'); assert.deepEqual(await why(...others), ['', '', '', ''], 'colleagues, notes to self, and a learner in another class now');
+  await put({ 'chats/dm_ana_una': kc({ shut: { why: status } }, 'ana', 'una') });
+  await assert.rejects(startChatFor(db, { uid: 'ana', token: {} }, { people: [{ key: 'una', name: 'Una', classId: 'k1' }] }, 60), /only read/);
+  await db.doc('chats/dm_ana_una').delete();
+}
+assert.deepEqual((await get('k-dm')).shut, { why: 'deleted', name: 'Moving', until: 1_800_000_000_000 + 30 * 86400_000 }); assert.equal((await get('k-moved')).classId, 'k2');
+await db.doc('classes/k1').update({ status: 'active', deletedAt: null }); await follow(db, 'k1'); assert.deepEqual(await why(...all), ['', '', '', '']); assert.equal(JSON.stringify(await get('k-dm')), before, 'back as it was, unread too');
+
+// ---- a teacher stops teaching the class: out of its chats, and back in them when they are added again
+await db.doc('classes/k1').update({ coTeachers: {} }); await follow(db, 'k1', ['ana', 'ben']); await classChatFor(db, 'k1');
+for (const i of all.concat('k-bens')) assert.ok(!(await get(i)).members.includes('ben'), i); assert.deepEqual(await why(...all), ['', 'left', '', '']); assert.deepEqual((await get('k-ben')).shut, { why: 'left', name: 'Moving', who: 'BEN' }); assert.deepEqual(await why('k-bens'), ['left']);
+assert.ok((await get('k-mates')).members.includes('ben'), 'colleagues’ own group'); assert.equal(await follow(db, 'k1', ['ana', 'ben']), 0);
+await assert.rejects(startChatFor(db, { uid: 'ben', token: {} }, { people: [{ key: 'una', name: 'Una', classId: 'k1' }] }, 60)); await assert.rejects(deleteConversationFor(db, { uid: 'ben' }, { chatId: 'k-ben' }), /Only a teacher/); await assert.rejects(deleteConversationFor(db, { uid: 'u-una' }, { chatId: 'k-ben' }), /Only a teacher/);
+await db.doc('classes/k1').update({ status: 'archived' }); await follow(db, 'k1'); assert.deepEqual(await why('k-ben'), ['archived']); await db.doc('classes/k1').update({ status: 'active' }); await follow(db, 'k1'); assert.deepEqual(await why('k-ben'), ['left']);
+await db.doc('classes/k1').update({ coTeachers: { ben: { role: 'co', name: 'Ben' } } }); await follow(db, 'k1', ['ana']); await classChatFor(db, 'k1');
+for (const i of all.concat('k-bens')) { const g = await get(i); assert.equal(i === 'k-dm', !g.members.includes('ben'), i); assert.equal(g.was, undefined); assert.equal(g.shut, undefined); }
+let g; await db.doc('classes/k1').update({ teacherIds: ['ben'] }); await put({ 'chats/dm_ben_una': kc({ shut: { why: 'left' }, was: ['ben'], members: ['una'] }, 'ben', 'una') }); await startChatFor(db, { uid: 'ben', token: {} }, { people: [{ key: 'una', name: 'Una', classId: 'k1' }] }, 60);
+g = await get('dm_ben_una'); assert.deepEqual([g.shut, g.was, g.members.sort().join()], [undefined, undefined, 'ben,una'], 'open again for a teacher who teaches them again'); await db.doc('chats/dm_ben_una').delete();
+// The class passes to somebody else.
+await db.doc('classes/k1').update({ teacherId: 'dee', teacherName: 'Dee' }); await follow(db, 'k1', ['ana', 'ben']); await classChatFor(db, 'k1'); assert.deepEqual((await get('k-dm')).members, ['una']); assert.ok(!(await get(room)).members.includes('ana')); assert.ok((await get(room)).members.includes('dee'));
+await db.doc('classes/k1').update({ teacherId: 'ana', teacherName: 'Ana' }); await follow(db, 'k1', ['dee', 'ben']); await classChatFor(db, 'k1'); assert.ok((await get('k-dm')).members.includes('ana'));
+// The learner is in another class of that teacher now: the chat goes on there.
+await db.doc('classes/k1').update({ coTeachers: {} }); await follow(db, 'k1', ['ben']); await db.doc('classes/k1/learners/una').delete(); await db.doc('classes/k2/learners/una').set(learner('Una')); await db.doc('users/u-una').update({ classId: 'k2' });
+await follow(db, 'k1'); g = await get('k-ben'); assert.deepEqual([g.classId, g.shut, g.was, g.members.sort().join()], ['k2', undefined, undefined, 'ben,una']);
+await db.doc('chats/k-ben').update({ classId: 'k1' }); await db.doc('users/u-una').update({ classId: 'k1' }); await db.doc('classes/k2/learners/una').delete(); await db.doc('classes/k1/learners/una').set(learner('Una'));
+
+// ---- Delete for good, for one chat
+const inside = async (i) => (await Promise.all(['msgs', 'media', 'voice'].map(async (p) => (await db.collection(`chats/${i}/${p}`).get()).size))).join(), fill = (i) => put({ [`chats/${i}/msgs/a`]: { by: 'ana', voice: { media: 'v' } }, [`chats/${i}/msgs/a/answers/una`]: { by: 'una' }, [`chats/${i}/media/v_p0`]: {}, [`chats/${i}/voice/a`]: { w: ['hi'] } });
+await put({ 'chats/x-one': kc({}, 'una', 'ana'), 'chats/x-two': kc({ classId: 'k2' }, 'ana', 'max') }); await fill('x-one'); await fill('x-two'); await fill('k-dm'); await fill('k-mates');
+await assert.rejects(deleteConversationFor(db, { uid: 'ana' }, { chatId: 'x-one' }), /started this chat/); await db.doc('classes/k1').update({ status: 'archived' }); await follow(db, 'k1');
+await assert.rejects(deleteConversationFor(db, { uid: 'u-una' }, { chatId: 'x-one' }), /Only a teacher/, 'the learner who started the chat'); await assert.rejects(deleteConversationFor(db, { uid: 'dee' }, { chatId: 'x-one' }), /Only a teacher/);
+await deleteConversationFor(db, { uid: 'ana' }, { chatId: 'x-one' }); assert.equal(await get('x-one'), undefined); assert.equal(await inside('x-one'), '0,0,0'); assert.equal((await db.doc('chats/x-one/msgs/a/answers/una').get()).exists, false);
+
+// ---- the class is deleted for good: its chats and everything in them, nobody else's, and safe to run again
+await db.doc('classes/k1').update({ status: 'deleted' }); await follow(db, 'k1');
+await put(Object.fromEntries(Array.from({ length: 450 }, (_, i) => [`chats/${room}/msgs/n${i}`, { by: 'ana', text: 'x' }])));
+assert.ok(await eraseClassChats(db, 'k1', none()) >= 4); for (const i of all.concat('k-bens').filter((i) => i !== 'k-ben')) { assert.equal(await get(i), undefined, i); assert.equal(await inside(i), '0,0,0', i); }
+for (const i of [...others, 'x-two']) assert.ok(await get(i), i); assert.equal(await inside('x-two'), '1,1,1'); assert.equal(await inside('k-mates'), '1,1,1'); assert.equal(await eraseClassChats(db, 'k1', none()), 0, 'run again');
+
+// ---- older chats, once: a class archived long ago, one that can't be found any more, and one people are in
+await put({ 'classes/k3': cls({ status: 'archived' }), 'classes/k3/learners/una': learner('Una'), 'chats/o1': kc({ classId: 'k3' }, 'ana', 'una'), 'chats/o2': kc({ classId: 'erased' }, 'ana', 'una'), 'chats/o3': kc({ classId: 'k2' }, 'ana', 'max') }); await db.doc('users/u-una').update({ classId: 'k3' });
+assert.ok(await closeOldClassChats(db, follow) >= 2); assert.deepEqual(await why('o1', 'o2', 'o3'), ['archived', 'archived', '']); // o2: its learner is in the archived class now, with the same teacher
+assert.equal(await closeOldClassChats(db, follow), null, 'the older chats are done once');
 console.log('class chat: made once, adopted, renamed, followed as people join and leave, off and on, for 200 learners, and messages checked');
 process.exit(0);

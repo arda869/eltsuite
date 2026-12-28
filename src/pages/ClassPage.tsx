@@ -150,7 +150,7 @@ export function ClassPage() {
 
   async function archive() {
     if (!c) return;
-    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore it later.`))) return;
+    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore the class later. Until then, the class’s chats are under Past classes in People, and people can only read them.`))) return;
     await updateClass(c, { status: 'archived' });
     navigate('/classes');
   }
@@ -163,7 +163,7 @@ export function ClassPage() {
   const actions = (k: ClassDoc): MenuItem[] => [
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
-    ...(appOn('messages') && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
+    ...(appOn('messages') && k.status === 'active' && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },

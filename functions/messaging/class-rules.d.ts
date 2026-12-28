@@ -31,6 +31,8 @@ export function isOpen(hours: Hours[], at: number): boolean;
 export function opensAt(hours: Hours[], at: number): number | null;
 export function kindsIn(m: { text?: string; content?: unknown; blocks?: number; voice?: unknown; att?: unknown }): Kind[];
 export function kindsInPost(text: string): PostKind[];
+export type ShutState = '' | 'archived' | 'deleted' | 'gone';
+export function shutState(c?: { status?: string } | null): ShutState;
 export function isClassChat(chat?: { createdBy?: string } | null): boolean;
 export function whyNot(r: MessageRules, chat: InChat, at: { now: number; live?: LessonChat | null }): WhyNot;
 export function mayCall(r: MessageRules, chat: InChat): boolean;

@@ -127,6 +127,29 @@ try {
     await set(next); await is(teacher, () => start('t' + ++n, 'ana'), `${what}: a chat with a teacher`); await is(mate, () => start('l' + ++n, 'leo'), `${what}: a chat with a classmate`);
   }
 
+  // ---- a past class: everybody still reads its chats, nobody writes, calls, reacts or starts one; restored, all as before
+  for (const why of ['archived', 'deleted']) {
+    await set({}); const mid = await send('ana', 'ana', 'teacher', BODY.questions), own = await send('u-mia', 'mia', 'teacher'); await server(async (db) => { await updateDoc(doc(db, 'classes/c1'), { status: why }); });
+    await is(false, () => start('s' + ++n, 'ana'), `${why}: a learner starting a chat`); await is(false, () => setDoc(doc(as('ana'), 'chats/s' + ++n), { ...chat('ana', 'dm', 'ana', 'mia'), at: 1 }), `${why}: a teacher starting a chat with a learner`);
+    await is(false, () => send('u-mia', 'mia', 'teacher'), `${why}: a learner writing before our server closed the chat`);
+    await server(async (db) => { for (const id of ['room', 'teacher', 'group', 'mate']) await updateDoc(doc(db, 'chats/' + id), { shut: { why, name: 'B1' } }); });
+    for (const id of ['room', 'teacher', 'group']) {
+      const at = (u) => doc(as(u), 'chats/' + id);
+      await is(false, () => send('ana', 'ana', id), `${why}: the teacher in ${id}`); await is(false, () => send('u-mia', 'mia', id), `${why}: a learner in ${id}`); await is(false, () => updateDoc(at('ana'), { call: { by: 'ana', name: 'Ana', kind: 'audio', at: Date.now(), room: 'r' } }), `${why}: a call in ${id}`);
+      await is(true, () => getDoc(at('u-mia')), `${why}: reading ${id}`); await is(false, () => updateDoc(at('ana'), { shut: null }), `${why}: opening ${id} from a page`); await is(false, () => deleteDoc(at('ana')), `${why}: deleting ${id} from a page`); await is(false, () => updateDoc(at('ana'), { 'seen.ana': Date.now() }), `${why}: marking ${id}`);
+      await is(true, () => updateDoc(at('u-mia'), { 'hidden.mia': Date.now() }), `${why}: a learner taking ${id} out of their own list`); await is(false, () => updateDoc(at('u-mia'), { 'hidden.ana': Date.now() }), `${why}: out of the teacher’s list`);
+    }
+    const msg = (u, m) => doc(as(u), 'chats/teacher/msgs/' + m);
+    await is(true, () => getDoc(msg('u-mia', mid)), `${why}: reading a message`); await is(false, () => updateDoc(msg('u-mia', mid), { reactions: { ok: ['mia'] } }), `${why}: a reaction`); await is(false, () => updateDoc(msg('ana', mid), { ...word('New'), edited: 1 }), `${why}: an edit`); await is(false, () => deleteDoc(msg('u-mia', own)), `${why}: deleting a message`);
+    await is(false, () => setDoc(doc(as('u-mia'), `chats/teacher/msgs/${mid}/answers/mia`), { by: 'mia' }), `${why}: an answer`); await is(false, () => setDoc(doc(as('ana'), 'chats/teacher/media/z'), { kind: 'audio' }), `${why}: a voice note’s sound`);
+    await is(true, () => send('u-mia', 'mia', 'self'), `${why}: notes to self`);
+  }
+  await set({}); await is(true, () => send('ana', 'ana', 'teacher'), 'restored: the teacher'); await is(true, () => send('u-mia', 'mia', 'room'), 'restored: a learner'); await is(false, () => updateDoc(doc(as('ana'), 'chats/teacher'), { shut: { why: 'archived', name: '' } }), 'closing a chat from a page');
+  // ---- a teacher who no longer teaches the class isn't in its chats: nothing in them is theirs to read or to delete
+  await set({}); const said = await send('ana', 'ana', 'teacher'); await server(async (db) => { await updateDoc(doc(db, 'chats/teacher'), { members: ['mia'], was: ['ana'], shut: { why: 'left', name: 'B1', who: 'Ana' } }); await setDoc(doc(db, 'chats/teacher/media/v1'), {}); await setDoc(doc(db, 'chats/teacher/voice/' + said), { w: ['hi'] }); });
+  for (const at of ['', '/msgs/' + said, '/media/v1', '/voice/' + said]) { await is(false, () => getDoc(doc(as('ana'), 'chats/teacher' + at)), 'a teacher who left reading ' + (at || 'the chat')); await is(true, () => getDoc(doc(as('u-mia'), 'chats/teacher' + at)), 'the learner still reading ' + (at || 'the chat')); }
+  await is(false, () => deleteDoc(doc(as('ana'), 'chats/teacher')), 'a teacher who left deleting'); await is(false, () => deleteDoc(doc(as('ana'), 'chats/teacher/msgs/' + said)), 'a teacher who left deleting a message'); await is(false, () => updateDoc(doc(as('ana'), 'chats/teacher'), { members: ['mia', 'ana'] }), 'a teacher who left coming back from a page');
+
   // ---- discussion
   const topic = (uid, by, more = {}) => ({ title: 'Films', body: 'My favourite film', tag: '', by: uid, name: names[by], learnerId: role(by) === 'learner' ? by : null, teacher: role(by) === 'teacher', at: Timestamp.now(), lastAt: Timestamp.now(), replyCount: 0, approved: true, hidden: false, pinned: false, locked: false, ...more });
   const post = (uid, by, more = {}) => { const { title: _t, tag: _g, pinned: _p, locked: _l, replyCount: _r, lastAt: _a, ...p } = topic(uid, by, more); return p; };

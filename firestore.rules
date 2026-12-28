@@ -1295,6 +1295,12 @@ service cloud.firestore {
     }
     function myClass() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.classId; }
     function chatOf(id) { return get(/databases/$(database)/documents/chats/$(id)).data; }
+    // The chats of a past class can only be read: our server says so on each one (`shut`, functions/messaging/class-shut.js),
+    // and takes out a teacher who no longer teaches the class. A new chat isn't started with an archived class either.
+    function classIsOpen(c) {
+      return !('learner' in c.roles.values()) || !(c.get('classId', null) is string) || !exists(/databases/$(database)/documents/classes/$(c.classId))
+        || !(classData(c.classId).get('status', 'active') in ['archived', 'deleted']);
+    }
     function inChat(c) { return signedIn() && chatKey() in c.members; }
     // What a class's teachers chose for messages, inside what their organisation allows. functions/messaging/class-rules.js
     // says the same for the app and our server (test/class-rules-access.mjs). Nothing saved: everybody writes, at any time.
@@ -1337,7 +1343,7 @@ service cloud.firestore {
     function learnerMessage(c, x) {
       let cls = classData(myClass());
       let o = orgPolicyOf(cls).get('messages', {});
-      return learnerWrites(c, talkOf(cls), o, c.createdBy == 'class' ? lessonChat(c.classId) : '') && learnerSends(x, talkOf(cls), o);
+      return (c.members.size() == 1 || cls.get('status', 'active') == 'active') && learnerWrites(c, talkOf(cls), o, c.createdBy == 'class' ? lessonChat(c.classId) : '') && learnerSends(x, talkOf(cls), o);
     }
     function learnerMayCall(c) {
       let cls = classData(myClass());
@@ -1952,21 +1958,24 @@ service cloud.firestore {
       allow read: if inChat(resource.data);
       allow create: if working() && inChat(request.resource.data) && request.resource.data.members.size() <= 60
         && request.resource.data.createdBy == chatKey()
+        && classIsOpen(request.resource.data)
         && ((isTeacher() && teacherMayStart(request.resource.data)) || (learnerAccount() && request.resource.data.classId == myClass() && learnerMayStart(request.resource.data)));
+      // A chat of a past class is only read: each person can still take it out of their own list.
       allow update: if working() && inChat(resource.data)
+        && (!('shut' in resource.data) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']))
         && (chatMetadataOnly() || teacherGroupMembershipChange()
           // nobody leaves the class chat by themselves: it follows the class
           || (resource.data.kind == 'group' && resource.data.createdBy != 'class'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
             && request.resource.data.members == resource.data.members.removeAll([chatKey()])));
-      allow delete: if working() && resource.data.createdBy == chatKey();
+      allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data);
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
-        allow create: if working() && inChat(chatOf(id)) && request.resource.data.by == chatKey()
+        allow create: if working() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && request.resource.data.by == chatKey()
           && (!learnerAccount() || (request.resource.data.get('role', 'learner') == 'learner' && learnerMessage(chatOf(id), request.resource.data)))
           && (request.resource.data.get('voice', null) == null || voiceNote(request.resource.data.voice))
           && (request.resource.data.get('att', null) == null || chatFile(request.resource.data.att));
-        allow update: if working() && inChat(chatOf(id)) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+        allow update: if working() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           // each person says only for themselves that they have heard a voice note
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['heard'])
             && request.resource.data.heard.toSet() == resource.data.get('heard', []).toSet().union([chatKey()].toSet()))
@@ -1979,7 +1988,7 @@ service cloud.firestore {
               || (resource.data.get('deleted', false) == true && voiceNote(request.resource.data.voice)))
             && (request.resource.data.get('att', null) == resource.data.get('att', null) || request.resource.data.get('att', null) == null
               || (resource.data.get('deleted', false) == true && chatFile(request.resource.data.att)))));
-        allow delete: if working() && resource.data.by == chatKey();
+        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id));
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
         match /answers/{who} {
@@ -1987,8 +1996,8 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
             || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/answers/$(chatKey()))));
-          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
-          allow delete: if working() && who == chatKey();
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && request.resource.data.by == chatKey();
+          allow delete: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id));
         }
         // Minigames in a message: each person's best go, written by them alone. The sender sees them all, the others as with answers.
         match /games/{game}/plays/{who} {
@@ -1996,7 +2005,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
             || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/games/$(game)/plays/$(chatKey()))));
-          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && playIsPossible(request.resource.data)
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && playIsPossible(request.resource.data)
             && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('blocks', 0) > 0
             && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by != chatKey()
             // The best is never made worse, and every write is another go.
@@ -2005,7 +2014,7 @@ service cloud.firestore {
       }
       match /media/{mediaId} {
         allow read: if inChat(chatOf(id));
-        allow create: if working() && inChat(chatOf(id));
+        allow create: if working() && inChat(chatOf(id)) && !('shut' in chatOf(id));
         // Sent twice after a lost connection: the same sound or picture again, never another in its place.
         allow update: if working() && inChat(chatOf(id))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);

@@ -119,6 +119,9 @@ export function kindsInPost(text) {
 /** The chat every class has: only our server makes one, looks after who is in it, and signs it so. */
 export const CLASS_CHAT = 'class';
 export const isClassChat = (chat) => chat?.createdBy === CLASS_CHAT;
+/** What an archived or deleted class does to its chats: people can only read them, until the class is
+ *  restored. '' for a class people are in; 'gone' when the class itself was erased. */
+export const shutState = (c) => (!c ? 'gone' : c.status === 'archived' || c.status === 'deleted' ? c.status : '');
 /** Why a learner can't write in this chat now, or '' when they can.
  *  off: messages are off. who: not with these people. teachers: only teachers write here. lesson: the chat is off in
  *  this lesson. hours: outside the times. `live`: who can write in the online lesson being taught now, or none. */

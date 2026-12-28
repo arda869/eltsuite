@@ -1,7 +1,8 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { CLASS_CHAT, messageRules } from './class-rules.js';
+import { chatsFollowClass, teachersIn } from './class-shut.js';
+import { CLASS_CHAT, messageRules, isClassChat, shutState } from './class-rules.js';
 
 // The chat every class has while its messages and its class chat are on. Only this file makes one or changes who is in
 // it: the class's teachers and its learners, always. A teacher who had made a chat for the class (openClassChat in
@@ -101,6 +102,7 @@ const shapes = (c) => [c?.name, c?.teacherId, c?.coTeachers ?? {}, c?.messaging?
 /** The class's name, teachers or class chat changed. A new class gets its chat with it. */
 export const classChatFollows = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 5, retry: true }, async (event) => {
   const before = event.data?.before.data(), after = event.data?.after.data();
+  if (before && (shutState(before) !== shutState(after) || String(teachersIn(before).sort()) !== String(teachersIn(after).sort()))) await chatsFollowClass(getFirestore(), event.params.classId, FieldValue.delete(), teachersIn(before));
   if (!open(after) || (before && same(shapes(before), shapes(after)))) return;
   await classChatFor(getFirestore(), event.params.classId, { make: !before || messageRules(after).chat !== messageRules(before).chat });
 });

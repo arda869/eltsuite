@@ -482,6 +482,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const [{ openClassChatsFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/class-chat.js'), import('./quiz-admin'), import('./auth')]);
     return { data: await openClassChatsFor(adminDb as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
   }
+  if (name === 'deleteConversation') {
+    const [{ deleteConversationFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/delete.js'), import('./quiz-admin'), import('./auth')]);
+    try { return { data: await deleteConversationFor(adminDb as never, { uid: getAuth().currentUser?.uid } as never, d as never) }; }
+    catch (e) { throw Object.assign(e as Error, { code: 'functions/' + String((e as { code?: string }).code ?? 'internal').replace('functions/', '') }); }
+  }
   if (name === 'startChat') {
     const [{ startChatFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/start.js'), import('./quiz-admin'), import('./auth')]);
     const me = getAuth().currentUser;

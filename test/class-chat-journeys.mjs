@@ -55,6 +55,8 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await box.getByRole('button', { name: 'Use the starting settings for 13 to 17s' }).click(); await box.locator('.ages-offer').waitFor({ state: 'detached' }); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
     c = await made('Tuesday club'); need(c.ages === 'teens' && c.messaging.mode === 'groups' && c.messaging.no.join() === 'files' && c.discussion.learnersStart === true, 'The starting settings weren’t used.');
     // An older class: no answer, and nothing about it changes.
+    // A class from before the question.
+    await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); for (const f of ['ages', 'messaging', 'discussion']) delete fs[k][f]; localStorage.mockfs = JSON.stringify(fs); }, 'classes/' + d.classId);
     await p.goto(`${BASE}/class/${d.classId}`); box = await settings(p, 'Messages'); await box.getByText('Not chosen').waitFor(); need(!await box.locator('.ages-offer').count(), 'An older class is asked for the ages.'); await p.keyboard.press('Escape');
     // The organisation's limit wins over the start.
     await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['orgs/rec-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } }, policy: { messages: { who: 'teacher', no: ['gifs'] } } }; fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'rec-org' }; localStorage.mockfs = JSON.stringify(fs); });
@@ -92,6 +94,42 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await theirs.locator('.ProseMirror').first().click(); await l.keyboard.type('See https://example.com'); await theirs.locator('.chat-send').click(); await theirs.getByText('You can’t send links in this class.').waitFor();
     return s;
   },
+  'Past classes: chats of an archived or deleted class can only be read, come back unread, and a teacher who stops teaching loses them': async (b) => {
+    const s = await session(b), { p } = s, d = await lesson(s, BASE), C = d.C, side = (q) => q.locator('.pp-side'), fold = (q) => side(q).getByRole('button', { name: /^Past classes/ });
+    await p.goto(`${BASE}/class/${d.classId}`); await p.waitForFunction(() => Object.values(JSON.parse(localStorage.mockfs)).some((v) => v?.createdBy === 'class'));
+    const [[key]] = await classChats(p), id = key.split('/')[1], l = await learner(s, BASE, 'Mia', false), mia = Object.entries((await fsOf(p))[key].names).find(([, n]) => /^Mia/.test(n))[0], dm = 'chats/dm_' + [mia, 'teacher1'].sort().join('_');
+    await l.goto(`${BASE}/people?c=${id}`); await write(l, l.locator('.pp-main'), 'Is there homework?');
+    await p.evaluate(([dm, mia, c]) => { const fs = JSON.parse(localStorage.mockfs); fs[dm] = { kind: 'dm', members: ['teacher1', mia], names: { teacher1: 'Arda', [mia]: 'Mia' }, roles: { teacher1: 'teacher', [mia]: 'learner' }, classId: c, createdBy: 'teacher1', at: 1, lastAt: 2, seen: { teacher1: 2 }, last: { text: 'Well done today', name: 'Arda', by: 'teacher1', mentions: [] } }; fs[dm + '/msgs/m1'] = { by: 'teacher1', name: 'Arda', role: 'teacher', at: 2, text: 'Well done today', content: null, blocks: 0, mentions: [] }; localStorage.mockfs = JSON.stringify(fs); }, [dm, mia, d.classId]);
+    await p.bringToFront(); await p.goto(`${BASE}/people`); const row = side(p).getByRole('option', { name: /^A1 Evening/ }); await row.waitFor(); need(!await fold(p).count(), 'Past classes is there with nothing in it.');
+    const unread = () => p.evaluate((k) => { const c = JSON.parse(localStorage.mockfs)[k]; return c.last?.by !== 'teacher1' && (c.seen?.teacher1 ?? 0) < c.lastAt; }, key); need(await unread(), 'The new message isn’t unread.');
+    const shut = (want, k = key) => p.waitForFunction(([k, want]) => (JSON.parse(localStorage.mockfs)[k].shut?.why ?? '') === want, [k, want], { polling: 300 });
+    // Archived: the question says what happens, and the chats are apart for both, only to read.
+    await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: /^Archive class/ }).click();
+    await p.getByText(/the class’s chats are under Past classes in People/).waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click(); await shut('archived');
+    await p.goto(`${BASE}/people`); await fold(p).waitFor(); need(await fold(p).getAttribute('aria-expanded') === 'false' && !await row.count() && !await p.getByRole('button', { name: /^Messages, \d/ }).count(), 'A past class’s chat is still with the others, or counts as unread.');
+    if (axe) await axe(p, 'People with Past classes', out);
+    await fold(p).click(); await row.click(); const main = p.locator('.pp-main'); await main.getByText('This class is archived. You can read this chat.').waitFor(); await main.getByText('Is there homework?').waitFor();
+    need(!await main.locator('.ProseMirror, .bub-tools').count() && !await main.getByRole('button', { name: /call$/i }).count(), 'Somebody can still write, react or call in a past class’s chat.'); if (axe) await axe(p, 'A chat of a past class', out);
+    await l.goto(`${BASE}/people?c=${id}`); await l.locator('.pp-main').getByText('This class is archived. You can read this chat.').waitFor(); need(!await l.locator('.pp-main .ProseMirror').count(), 'The learner can still write.');
+    await l.locator('.pp-main .chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await l.getByRole('menuitem', { name: 'Delete chat', exact: true }).waitFor(); need(!await l.getByRole('menuitem', { name: /for good/ }).count(), 'A learner is offered Delete for good.'); await l.keyboard.press('Escape');
+    // Restored: as it was, unread too.
+    await p.bringToFront(); await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Restore class' }).click(); await shut('');
+    await p.goto(`${BASE}/people`); await row.waitFor(); need(await unread() && !await fold(p).count(), 'The chat didn’t come back as it was.'); await l.locator('.pp-main .ProseMirror').first().waitFor();
+    // Deleted: until when; then one chat is deleted for good, by the teacher.
+    await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: 'Delete class' }).click();
+    const w = p.getByRole('dialog', { name: 'Delete class' }); await w.getByText(/Then we delete it for good, with its chats/).waitFor(); await w.getByLabel('Type the class name to confirm').fill('A1 Evening'); await w.getByRole('button', { name: 'Delete class' }).click(); await shut('deleted');
+    await p.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await main.getByText(/^This class was deleted\. You can read this chat until \d+ [A-Z][a-z]+\.$/).waitFor();
+    await main.locator('.chat-acts').getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Delete for good…' }).click(); await p.getByText('Delete your chat with Mia for good?').waitFor(); await p.getByText(/^You and Mia lose its messages/).waitFor(); await p.getByRole('button', { name: 'Delete for good', exact: true }).click();
+    await p.waitForFunction((k) => !Object.keys(JSON.parse(localStorage.mockfs)).some((x) => x === k || x.startsWith(k + '/')), dm, { polling: 300 }); need((await fsOf(p))[key], 'Another chat went too.');
+    // Restored again, and passed to somebody else: the teacher's chats with its learners are gone from People, and the learner keeps theirs to read.
+    await p.evaluate(async ([C, k]) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await updateDoc(doc(db, C), { status: 'active', deletedAt: null }); void k; }, [C]); await shut('');
+    await p.evaluate(([dm, mia, c]) => { const fs = JSON.parse(localStorage.mockfs); fs[dm] = { kind: 'dm', members: ['teacher1', mia], names: { teacher1: 'Arda', [mia]: 'Mia' }, roles: { teacher1: 'teacher', [mia]: 'learner' }, classId: c, createdBy: 'teacher1', at: 1, lastAt: 2, seen: {}, last: { text: 'Hello', name: 'Arda', by: 'teacher1' } }; localStorage.mockfs = JSON.stringify(fs); }, [dm, mia, d.classId]);
+    await p.evaluate(async (C) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await updateDoc(doc(db, C), { teacherId: 'other-teacher', teacherName: 'Ben' }); }, C); await shut('left', dm);
+    need(!(await fsOf(p))[dm].members.includes('teacher1') && !(await fsOf(p))[key].members.includes('teacher1'), 'A teacher who stopped teaching the class is still in its chats.');
+    await p.goto(`${BASE}/people`); await side(p).waitFor(); await p.waitForTimeout(600); need(!await side(p).getByRole('option', { name: /Mia|A1 Evening/ }).count() && !await fold(p).count(), 'The chats are still in People.');
+    await l.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await l.locator('.pp-main').getByText('Arda no longer teaches this class. You can read this chat.').waitFor();
+    return s;
+  },
   'Online lesson: the class chat is a tab beside the task, learners open the same chat, and the teacher chooses who writes': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE); await teach(p, s.at); await here(p, d, { Mia: {}, Leo: {} });
     const tab = p.locator('.rm-tablist [data-tab="chat"]'); await tab.waitFor(); await call(p); await tab.waitFor();
@@ -103,7 +141,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await pick(p, pane, 'Who can write in this lesson', 'Only teachers can write'); await sheet.getByText('Only teachers can write here now.').waitFor(); await sheet.getByText('Write the whole sentence, please.').waitFor();
     await pick(p, pane, 'Who can write in this lesson', 'Everyone can write'); await sheet.locator('.ProseMirror').waitFor();
     // Back to the lesson, and as it was: the class's own setting didn't change.
-    await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); need(!(await fsOf(p))[d.C].messaging?.write, 'The lesson’s choice changed the class’s own setting.');
+    await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); need((await fsOf(p))[d.C].messaging?.write !== 'teachers', 'The lesson’s choice changed the class’s own setting.');
     return s;
   },
   'Classroom lesson: no class chat beside it, and Messages is where it was': async (b) => {

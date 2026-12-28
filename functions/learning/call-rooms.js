@@ -26,6 +26,7 @@ export async function reserveCallRooms(db, uid, forWhats) {
     const chat = (await db.doc(`chats/${id}`).get()).data();
     const key = learner ? user.learnerId : uid;
     if (!chat?.members?.includes(key)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
+    if (chat.shut) throw new HttpsError('failed-precondition', 'You can only read this chat.');
     // A learner rings the people their class allows.
     const rules = learner ? await rulesOfLearner(db, key, user.classId) : null;
     if (rules && !mayCall(rules, chat)) throw new HttpsError('permission-denied', 'You can’t start a call in this chat.');

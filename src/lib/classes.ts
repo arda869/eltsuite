@@ -1,3 +1,4 @@
+import { classShut } from '../messages/classChat/shut';
 import { startFor, type Ages, type Limits } from '../../functions/messaging/class-rules.js';
 import { localDay } from './days';
 import { markStep } from '../start/steps';
@@ -160,6 +161,7 @@ export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'sp
   batch.update(doc(db, 'classes', c.id), patch);
   if (patch.name) batch.update(doc(db, 'classCodes', c.classCode), { className: patch.name });
   await batch.commit();
+  if (patch.status) classShut(c.id, patch.status === 'archived' ? 'archived' : '', c.name);
 }
 
 // Topics and items ------------------------------------------------------------

@@ -194,7 +194,7 @@ for (const c of threads.docs) {
   const d = c.data();
   const learner = d.members.find((k) => d.roles?.[k] === 'learner');
   const teacher = d.members.find((k) => d.roles?.[k] === 'teacher');
-  if (!learner || !teacher || d.last?.by !== teacher) continue;
+  if (!learner || !teacher || d.shut || d.last?.by !== teacher) continue;
   const since = Math.max(d.mailed?.[learner] ?? 0, d.seen?.[learner] ?? 0);
   if (since >= d.lastAt) continue;
   const us = await db.collection('users').where('learnerId', '==', learner).limit(1).get();

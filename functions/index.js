@@ -149,7 +149,7 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
     const title = d.kind === 'group' ? groupName(d) : call.byName || 'Incoming call';
     if (keys.length) await sendTo(keys, { title: String(title).slice(0, 80), body: callBody(call.kind, call.byName), link: `/messages?c=${event.params.chatId}`, tag: 'call-' + event.params.chatId, call: '1' }, 60);
   }
-  if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt) return;
+  if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt || d.shut) return;
   // "Started a call" messages: the call notification already said so.
   if (call?.at && d.last.by === call.by && Math.abs(d.lastAt - call.at) < 15e3) return;
   // The class chat during an online lesson is beside the lesson, so nobody's phone rings for it.

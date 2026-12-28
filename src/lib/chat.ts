@@ -1,3 +1,4 @@
+import { asShut, CLASS_SHUT } from '../messages/classChat/shut';
 import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +35,8 @@ export type Chat = {
   title?: string;
   usual?: string; // the name a group was given when nobody typed one (functions/messaging/group-name.js)
   classId?: string | null; // set when learners are in it: their teachers can read it
+  shut?: Shut; // people can only read it, under Past classes
+  was?: string[]; // teachers who no longer teach its class, and aren't in it any more
   createdBy: string;
   at: number;
   lastAt: number;
@@ -92,7 +95,15 @@ const anyNew = (c: Chat, me: string) => {
   stillNew.set(key, p);
   return p;
 };
+/** Why a chat can only be read (functions/messaging/class-shut.js): its class is archived, deleted or gone, or its teacher left. */
+export type Shut = { why: 'archived' | 'deleted' | 'gone' | 'left'; name: string; until?: number; who?: string };
+/** My chats, without those of past classes: what everything but People and search uses. */
 export function useChats(me?: string) {
+  const all = useEveryChat(me);
+  return useMemo(() => all && all.filter((c) => !c.shut), [all]);
+}
+/** With those of past classes, which have `shut`. */
+export function useEveryChat(me?: string) {
   const all = useChatList(me);
   const [news, setNews] = useState<Record<string, boolean>>({});
   const asked = me && all ? all.filter((c) => takenBack(c, me)) : [], key = asked.map((c) => backKey(c, me!)).join('|');
@@ -120,10 +131,10 @@ function useChatList(me?: string) {
   }, [me]);
   useEffect(() => {
     const look = () => setList((l) => l && [...l]);
-    window.addEventListener('ll-seen', look);
-    return () => window.removeEventListener('ll-seen', look);
+    for (const e of ['ll-seen', CLASS_SHUT]) window.addEventListener(e, look);
+    return () => { for (const e of ['ll-seen', CLASS_SHUT]) window.removeEventListener(e, look); };
   }, []);
-  return list;
+  return useMemo(() => list && list.map(asShut), [list]);
 }
 // For learners, other learners' names as the class shows them (first name, initial, nickname…).
 export function withShownNames(list: Chat[] | null, nameFor?: (key: string, name: string) => string): Chat[] | null {
@@ -189,6 +200,9 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const s = await getDoc(ref).catch(() => null);
     // The rules let a teacher start one with a learner of theirs or a colleague. The server looks at the rest:
     // a teacher they share a class with, for one. It says no in words when it is neither.
+    const old = s?.exists() ? (s.data() as Chat) : null;
+    // Only to read until now: the server opens it when they are in a class of mine again, or says why not.
+    if (old?.shut) return me.role === 'teacher' ? serverChat({ me: me.name, people: named(people.slice(1)) }) : id;
     if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' }).catch((e: { code?: string }) => {
       if (me.role !== 'teacher' || e?.code !== 'permission-denied') throw e;
       return serverChat({ me: me.name, people: named(people.slice(1)) });
@@ -202,7 +216,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
 const named = (people: Person[]) => people.map((p) => ({ key: p.key, name: p.name, classId: p.classId ?? null }));
 const serverChat = async (data: { chatId?: string; me?: string; title?: string; people: ReturnType<typeof named> }) => (await httpsCallable<typeof data, { id: string }>(getFunctions(app, 'us-central1'), 'startChat')(data)).data.id;
 /** Why a chat couldn't be started, when it is because of who it was with; otherwise the usual words. */
-export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' ? (e as Error).message : usual);
+export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' || (e as { code?: string })?.code === 'functions/failed-precondition' ? (e as Error).message : usual);
 /** The chats of these classes, made and put right by our server (functions/messaging/class-chat.js): class → chat. */
 export const openClassChats = async (classIds: string[]) => (await httpsCallable<{ classIds: string[] }, { chats: Record<string, string> }>(getFunctions(app, 'us-central1'), 'openClassChats')({ classIds })).data.chats;
 /** The class's own chat, back in the list if this person had taken it out. Nothing when the class has none now. */
@@ -217,14 +231,17 @@ export const addToGroup = (c: Chat, people: Person[]) => serverChat({ chatId: c.
 export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id), groupWithout(c, key));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.
-export const deletesForAll = (c: Chat, me: string) => c.createdBy === me;
+export const deletesForAll = (c: Chat, me: string) => c.createdBy === me && !c.shut;
 export const deleteChat = (c: Chat, me: string) => (deletesForAll(c, me)
   ? httpsCallable(getFunctions(app, 'us-central1'), 'deleteConversation')({ chatId: c.id })
   : updateDoc(doc(col, c.id), { [`hidden.${me}`]: serverNow() }));
+/** For everyone, with all its messages: a teacher of a past class (functions/messaging/delete.js). */
+export const deleteForGood = (c: Chat) => httpsCallable(getFunctions(app, 'us-central1'), 'deleteConversation')({ chatId: c.id });
 export const leaveGroup = (c: Chat, me: string) => updateDoc(doc(col, c.id), { members: arrayRemove(me) });
 export const renameGroup = (c: Chat, title: string) => updateDoc(doc(col, c.id), { title: title.trim() });
 // Opening a chat marks it read; with read receipts on, the others can see that too.
 export const markRead = (c: Chat, me: string, receipts = true) => {
+  if (c.shut) return;
   const now = serverNow();
   const p: Record<string, number> = {};
   if (inMany(c)) {

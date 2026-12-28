@@ -50,7 +50,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
                   <option value="co">Co-teacher</option>
                   <option value="viewer">Viewer</option>
                 </NSelect>
-                <button type="button" className="btn link small" onClick={() => void ask(`Remove ${t.name} from this class? They won’t be able to open it. You can add them again later.`, { ok: 'Remove teacher' }).then((ok) => { if (ok) removeCoTeacher(c, uid); })}>
+                <button type="button" className="btn link small" onClick={() => void ask(`Remove ${t.name} from this class? They won’t be able to open the class or its chats, or read their own chats with its learners. You can add them again later.`, { ok: 'Remove teacher' }).then((ok) => { if (ok) removeCoTeacher(c, uid); })}>
                   Remove
                 </button>
               </span>
