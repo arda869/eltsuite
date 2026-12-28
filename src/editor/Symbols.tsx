@@ -180,7 +180,7 @@ export function SymbolPicker({ onPick, onClose, onSubst }: { onPick: (a: SymAttr
               </button>
             ))}
           </span>
-          <span className="hint">{sys.hint}. Use one system in a lesson so learners always read it the same way.</span>
+          <span className="hint">{sys.hint}. Use one system in each lesson, so learners know what the labels mean.</span>
           <span className="sym-row">
             {sys.items.map((i) => (
               <button key={i.text} type="button" className="sym-btn labelled" title={i.label} onMouseDown={(e) => e.preventDefault()} onClick={() => pick({ text: i.text, shape: sys.shape, tone })}>
@@ -229,7 +229,7 @@ export function SymbolPicker({ onPick, onClose, onSubst }: { onPick: (a: SymAttr
       )}
       {tab === 'subst' && (
         <span className="sym-subst">
-          <span className="hint">{onSubst ? 'Words that can go in one place, stacked between two lines: I go / went / will go.' : 'A substitution slot goes in the task’s text. Put the cursor there first.'}</span>
+          <span className="hint">{onSubst ? 'Words that can fill the same place, between two lines: I go / went / will go.' : 'Put the cursor in the task’s text first, then add a substitution slot.'}</span>
           <button type="button" className="btn small-btn primary" disabled={!onSubst} onMouseDown={(e) => e.preventDefault()} onClick={() => (onSubst?.(), onClose?.())}>
             Add a substitution slot
           </button>
@@ -327,9 +327,9 @@ export function SymbolTool({ editor }: { editor: Editor }) {
             <span className="sym-label-head">
               <span>
                 <b>Label the selected words</b>
-                <span className="hint">The label sits on the words, and they are softly marked</span>
+                <span className="hint">Labels appear on the words, with light shading</span>
               </span>
-              <span className="seg small-seg" role="radiogroup" aria-label="Where the label goes">
+              <span className="seg small-seg" role="radiogroup" aria-label="Position of the label">
                 {(['above', 'below', 'inline'] as const).map((k) => (
                   <button key={k} type="button" role="radio" aria-checked={at === k} className={at === k ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => pickAt(k)}>
                     {k === 'above' ? 'Above' : k === 'below' ? 'Below' : 'In the line'}

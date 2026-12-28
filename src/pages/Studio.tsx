@@ -94,7 +94,7 @@ function SavedRecording() {
             const opened = await openProject(saved);
             const firstId = Object.keys(opened.sources)[0];
             if (active && firstId) { setSource({ buffer: bufferOf(opened.sources[firstId], opened.rate), name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], opened, way: m.way, aiMade: m.aiGenerated }); return; }
-          } catch { if (active) setStemWarning('Some of the separate tracks are unavailable, so the mixed recording is open instead. What you change is kept as a new recording, and this one stays as it is.'); mixOnly = true; }
+          } catch { if (active) setStemWarning('Some of the separate tracks are unavailable, so the mixed recording is open instead. What you change is kept as a new recording, and the original stays as it is.'); mixOnly = true; }
         }
         const url = await soundUrl(classId, mediaId, m);
         const response = await fetch(url);
@@ -104,7 +104,7 @@ function SavedRecording() {
         if(m.stems){try{
           const read=async(id:string)=>{const manifest=await loadManifest(classId,id);if(!manifest)throw Error('missing stem');const response=await fetch(await soundUrl(classId,id,manifest));if(!response.ok)throw Error('unavailable stem');return decodeSound(await response.blob());};
           const [vocals,instrumental]=await Promise.all([read(m.stems.vocals),read(m.stems.instrumental)]);stems={vocals,instrumental};
-        }catch{if(active)setStemWarning('A separate song track is unavailable. The original recording is open and can still be used.');}} 
+        }catch{if(active)setStemWarning('We couldn’t load a separate song track, so we’ve opened the original recording. You can still use it.');}} 
         if (active) setSource({ buffer:stems?.vocals||buffer, name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], way: m.way, aiMade: m.aiGenerated && !m.stems, mixOnly,...(stems?{songStems:true,songVocalsMuted:!!m.stems?.vocalsOff,extra:[{name:'Sing-along backing',buffer:stems.instrumental,at:0}]}:{}) });
       } catch (e) { if (active) setError((e as Error).message === 'missing' ? 'gone' : 'failed'); }
     })();
@@ -118,7 +118,7 @@ function SavedRecording() {
   const saveLines = (lines: import('../lib/archive').ScriptLine[]) => saveScript(uid, classId, mediaId, archived?.id || '', lines);
   if (error || missing) return <div className="studio"><StudioBar title="Recording" classId={classId} done={false} /><main className="dp-msg">{error === 'failed'
     ? <><h1>We couldn’t open this recording</h1><p>Check your connection and try again.</p></>
-    : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
+    : <><h1>We couldn’t find this recording</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
   if (coming && !manifest) return <div className="studio"><StudioBar title={archived?.name || 'Recording'} classId={classId} done={false} /><main className="dp-msg"><h1>The tracks of this recording are still arriving</h1>
     <p>The tracks are coming from the browser the recording was made in. The recording opens here by itself when every track has arrived.</p>
     <p>If you don’t want to wait, open the recording as one track. What you change is then kept as a new recording, and the first recording stays as it is.</p>

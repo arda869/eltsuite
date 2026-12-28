@@ -88,7 +88,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const tally = (t: { r: number; w: number }) => `${t.r} of ${t.r + t.w} right`;
   const csv = () => {
     const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Said they know', 'Right with help', 'Right on their own', 'Earlier progress', 'Marked right themselves', 'Nearly right', 'Not answered', 'Cards', 'Ways used', 'Hardest for them', 'Status', 'Practice time (minutes)', 'Best Test score', 'Race answers right', 'Race answers', 'Game answers right', 'Game answers'],
+    const lines = [['Learner', 'First opened', 'Last opened', 'Cards known', 'Said they know', 'Right with help', 'Right on their own', 'Earlier progress', 'Marked right themselves', 'Nearly right', 'Not answered', 'Cards', 'Ways used', 'Hardest words', 'Status', 'Practice time (minutes)', 'Best Test score', 'Race answers right', 'Race answers', 'Game answers right', 'Game answers'],
       ...named.map((r) => { const m = sumOf(r); return [r.name, r.firstAt ? localDay(r.firstAt) : '', r.lastAt ? localDay(r.lastAt) : '', m.known, m.confidence, m.assisted, m.unaided, m.earlier, m.override, m.near, m.skipped, cards.length, modesOf(r).join('; '), hardFor(r).join('; '), STATUS_LABEL[learnerStatus(rule, recOf(r), ids)], Math.round(r.time / 60000), r.test ? r.test.best : '', m.race.r, m.race.r + m.race.w, m.game.r, m.game.r + m.game.w]; }),
       ...notStarted.map((l) => [l.name, '', '', 0, 0, 0, 0, 0, 0, 0, 0, cards.length, '', '', STATUS_LABEL['not started'], 0, '', 0, 0, 0, 0])];
     downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
@@ -109,7 +109,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
       setSent(true);
       showToast(`Reminder sent to ${people(notStarted.length)}.`);
     } catch {
-      setError('We couldn’t send the reminder just now. Check your connection and try again.');
+      setError('We couldn’t send the reminder. Check your connection and try again.');
     } finally {
       setSending(false);
     }
@@ -120,19 +120,19 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
       <UiIcon name="bell" size={16} /> {sent ? 'Reminder sent' : sending ? 'Sending…' : `Remind ${people(notStarted.length)}`}
     </button>
   );
-  const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved to any learner. To see each learner here, set the cards for individual learners.</p>;
+  const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved for each learner. To see each learner here, set the cards for individual learners.</p>;
   if (!rows.length) {
     return (
       <div className="ma-empty">
         {who === 'groups' ? <>
           <strong>Pairs and groups aren’t shown here</strong>
-          <span className="hint">They share one device, so their practice isn’t saved to any learner. To see each learner here, set the cards for individual learners.</span>
+          <span className="hint">Learners share one device, so their practice isn’t saved for each learner. To see each learner here, set the cards for individual learners.</span>
         </> : use.race && who === 'class' ? <>
           <strong>No race with these cards yet</strong>
-          <span className="hint">Race in Teach live: open Tools, then Flashcards race. Each learner’s answers appear here, as race answers.</span>
+          <span className="hint">To start a race, open Tools in Teach live, then Flashcards race. Each learner’s answers will be here.</span>
         </> : <>
           <strong>No one has studied these cards yet</strong>
-          <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here as they start, with how many cards they know.` : 'Learners appear here as they start, with how many cards they know.'}</span>
+          <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here when they start, with the number of cards they know.` : 'Learners appear here when they start, with the number of cards they know.'}</span>
           {reminder}
           {error && <span className="error" role="alert">{error}</span>}
         </>}
@@ -147,11 +147,11 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const facts = (r: DeckRow): [string, ReactNode, string?][] => {
     const m = sumOf(r);
     return [
-      ['Practice time', timeLabel(r.time), 'A break of more than two minutes isn’t counted'],
+      ['Practice time', timeLabel(r.time), 'Breaks of more than two minutes aren’t counted'],
       ['Right on their own', cardsOf(m.unaided)],
-      ['Right with help', cardsOf(m.assisted), 'The choices were on screen, or the answer had been shown'],
+      ['Right with help', cardsOf(m.assisted), 'They saw the choices or the answer first'],
       ['Said they know', cardsOf(m.confidence), '“I know it” in Flashcards, and the ratings in Review'],
-      ...(m.earlier > 0 ? [['Earlier progress', cardsOf(m.earlier), 'Saved before ELT Suite kept how each card was answered'] as [string, ReactNode, string]] : []),
+      ...(m.earlier > 0 ? [['Earlier progress', cardsOf(m.earlier), 'Saved before we recorded how each card was answered'] as [string, ReactNode, string]] : []),
       ...(r.test ? [['Best in Test', `${r.test.best}%`] as [string, ReactNode]] : rule.k === 'test' ? [['Best in Test', 'No Test yet'] as [string, ReactNode]] : []),
       ...(m.race.r + m.race.w > 0 ? [['Race', tally(m.race)] as [string, ReactNode]] : []),
       ...(m.game.r + m.game.w > 0 ? [['Games', tally(m.game)] as [string, ReactNode]] : []),

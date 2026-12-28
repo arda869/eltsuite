@@ -16,7 +16,7 @@ test('Guess my answers: write first, then guess once the charts are swapped', ()
   assert.doesNotMatch(whatNow(c, s, 'a').text, /Guess/);
   assert.match(whatNow(c, s, 't', true).text, /write their answers/);
   s = transition(c, s, { type: 'swap' }, teacher, 2, () => 0.4);
-  assert.match(whatNow(c, s, 'a').text, /^Guess what each answer is about/);
+  assert.match(whatNow(c, s, 'a').text, /^What do you think each answer means/);
   s = transition(c, s, { type: 'reveal' }, teacher, 3, () => 0.4);
   assert.equal(whatNow(c, s, 'a').kicker, 'Together');
 });
@@ -48,7 +48,7 @@ test('Sealed bids follows the teacher’s steps', () => {
   assert.match(whatNow(c, { ...s, auction: { ...s.auction, step: 'closed' } }, 'a').text, /closed/);
   // In teams the team bids together, so it never says to decide alone.
   const teams = { ...s, people: s.people.map((p, n) => ({ ...p, teamId: n % 2 ? 'blue' : 'red' })), auction: { ...s.auction, step: 'open' } };
-  assert.match(whatNow(c, teams, teams.people[0].id).text, /^Agree a bid with your team/);
+  assert.match(whatNow(c, teams, teams.people[0].id).text, /^Agree on a bid with your team/);
 });
 
 test('What to do says what learners really do', () => {

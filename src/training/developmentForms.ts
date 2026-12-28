@@ -16,24 +16,24 @@ export const OBSERVE_CRITERIA: { g: string; items: { id: string; t: string }[] }
 
 export const DEVELOPMENT_FORMS: Partial<Record<TTKind, TTFormDef>> = {
  rehearsal:{id:'rehearsal',name:'Microteaching rehearsal',fields:[
-  {id:'focus',label:'Teaching move and intended learner outcome',kind:'long'},
+  {id:'focus',label:'Teaching technique, and what learners should be able to do',kind:'long'},
   {id:'script',label:'Your instructions, model and checking questions',kind:'long'},
-  {id:'criteria',label:'What will your observer look for?',kind:'long'},
-  {id:'evidence',label:'What actually happened? Record words or actions',kind:'long'},
+  {id:'criteria',label:'What should your observer notice?',kind:'long'},
+  {id:'evidence',label:'What happened? Write down words or actions',kind:'long'},
   {id:'feedback',label:'Peer feedback: evidence and its effect',kind:'long'},
   {id:'retry',label:'What will you change in the second rehearsal?',kind:'long'}]},
  exam:{id:'exam',name:'Exam practice debrief',fields:[
   {id:'demand',label:'What did the task require?',kind:'long'},
   {id:'timing',label:'Time planned, time used and pacing decision',kind:'short'},
   {id:'evidence',label:'Evidence supporting your answer',kind:'long'},
-  {id:'review',label:'Compare with the key or criteria: what explains the difference?',kind:'long'},
+  {id:'review',label:'Compare with the key or criteria. What explains the difference?',kind:'long'},
   {id:'strategy',label:'Separate a knowledge gap from an exam-technique issue',kind:'long'},
   {id:'next',label:'Your next focused practice task',kind:'long'}]},
  reflection:{id:'reflection',name:'Reflective inquiry',fields:[
   {id:'question',label:'A focused question about your practice',kind:'long'},
-  {id:'evidence',label:'Observed evidence, including a counter-example if available',kind:'long'},
-  {id:'interpretation',label:'Possible explanations and what remains uncertain',kind:'long'},
-  {id:'change',label:'One feasible change and your rationale',kind:'long'},
-  {id:'check',label:'How and when will you check its effect?',kind:'long'},
-  {id:'followup',label:'Follow-up evidence and next decision',kind:'long'}]},
+  {id:'evidence',label:'What you saw, including anything that doesn’t fit',kind:'long'},
+  {id:'interpretation',label:'Possible explanations, and any doubts',kind:'long'},
+  {id:'change',label:'One small change, and your reason',kind:'long'},
+  {id:'check',label:'How and when will you check if it worked?',kind:'long'},
+  {id:'followup',label:'New evidence and your next decision',kind:'long'}]},
 };

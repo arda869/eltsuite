@@ -21,12 +21,12 @@ export const exportForRole = (options: ExportOpts, teacher: boolean, mayReview =
 /** The page a document prints from, opened in the click itself: a browser stops one that opens later. */
 export function printWindow(): Window | null {
   const w = window.open('', '_blank');
-  if (!w) { void tell('Your browser stopped the page to print from opening. Allow pop-ups for ELT Suite, then print again.'); return null; }
+  if (!w) { void tell('Your browser stopped the print page from opening. Allow pop-ups for ELT Suite, then print again.'); return null; }
   // A long document takes a while to lay out: the new page says so instead of staying empty.
   if (w.document.body) {
-    w.document.title = 'Getting it ready to print…';
-    w.document.body.innerHTML = '<p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting it ready to print…</p>';
+    w.document.title = 'Getting the document ready to print…';
+    w.document.body.innerHTML = '<p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting the document ready to print…</p>';
   }
   return w;
 }
-export const notPrinted = (w: Window) => { w.close(); void tell('We couldn’t get it ready to print just now. Try again. Your document is still here.'); };
+export const notPrinted = (w: Window) => { w.close(); void tell('We couldn’t get the document ready to print. Try again. Your document is still here.'); };

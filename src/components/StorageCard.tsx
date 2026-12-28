@@ -48,8 +48,8 @@ export function StorageCard({ uid }: { uid: string }) {
           </span>
         ))}
       </span>
-      {notYet && <span className="hint small">We count the space your lessons take a few times an hour. Until then they aren’t in the total.</span>}
-      <span className="hint small">{space.org ? `${space.org} gives you ${space.gb} GB.` : `Your plan has ${space.gb} GB for the whole app.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links take no space.</span>
+      {notYet && <span className="hint small">We count the space your lessons use a few times an hour, so new ones may not be in this total yet.</span>}
+      <span className="hint small">{space.org ? `${space.org} gives you ${space.gb} GB.` : `Your plan includes ${space.gb} GB.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links don’t.</span>
     </div>
   );
 }

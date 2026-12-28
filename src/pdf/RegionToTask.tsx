@@ -122,7 +122,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
   const [done, setDone] = useState<{ classId: string; itemId: string; taskId: string } | null>(null);
   useEffect(() => {
     let url = '';
-    void cut(src, rev, first, region).then((p) => { url = URL.createObjectURL(p.blob); setPreview({ ...p, url }); if (!p.text.length && !exercise) setWithText(false); }).catch(() => setError('We couldn’t cut out that part of the page. Try again.'));
+    void cut(src, rev, first, region).then((p) => { url = URL.createObjectURL(p.blob); setPreview({ ...p, url }); if (!p.text.length && !exercise) setWithText(false); }).catch(() => setError('We couldn’t copy that part of the page. Try again.'));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [src, rev, first, region]);
   const make = async () => {
@@ -139,7 +139,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
       setDone({ classId, itemId, taskId });
     } catch (e) {
       console.error(e);
-      setError('We couldn’t add the task just now. Check your connection and try again. The PDF is unchanged.');
+      setError('We couldn’t add the task. Check your connection and try again. Your PDF is safe.');
     } finally {
       setBusy('');
     }
@@ -172,7 +172,7 @@ export function RegionToTaskDialog({ region, src, rev, first, title, exercise, o
               <label className="field"><span>Task title</span><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
               <LessonChoice c={choice} />
               {exercise && <label className="rtt-check"><input type="checkbox" checked={withPic} onChange={(e) => setWithPic(e.target.checked)} disabled={withPic && !withText} /><span>A picture, as the part looks on the page</span></label>}
-              {!!(words ?? preview?.text)?.length && <label className="rtt-check"><input type="checkbox" checked={withText} disabled={withText && !withPic} onChange={(e) => setWithText(e.target.checked)} /><span>{exercise ? <>The words{gapCount > 0 && <> and {gapCount} {gapCount === 1 ? 'gap' : 'gaps'}</>} <small>{gapCount ? 'The answers go in the lesson’s key' : 'To edit or make into gaps'}</small></> : <>Put the words under the picture, to edit or make into gaps <small>{preview!.text.length} {preview!.text.length === 1 ? 'line' : 'lines'} found</small></>}</span></label>}
+              {!!(words ?? preview?.text)?.length && <label className="rtt-check"><input type="checkbox" checked={withText} disabled={withText && !withPic} onChange={(e) => setWithText(e.target.checked)} /><span>{exercise ? <>The words{gapCount > 0 && <> and {gapCount} {gapCount === 1 ? 'gap' : 'gaps'}</>} <small>{gapCount ? 'The answers go to the lesson’s key' : 'To edit or make into gaps'}</small></> : <>Add the text under the picture, to edit or turn into gaps <small>{preview!.text.length} {preview!.text.length === 1 ? 'line' : 'lines'} found</small></>}</span></label>}
               {(error || choice.error) && <p className="error" role="alert">{error || choice.error}</p>}
             </div>
           )}

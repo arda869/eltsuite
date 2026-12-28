@@ -287,7 +287,7 @@ function WhoseWork({ data }: { data: OfflinePackage }) {
   if (state === 'gone') return null;
   const close = () => { remember(data.id); setState('going'); window.setTimeout(() => setState('gone'), 220); };
   return (
-    <section className={'offline-credit' + (state === 'going' ? ' is-going' : '')} aria-label="Whose work this is">
+    <section className={'offline-credit' + (state === 'going' ? ' is-going' : '')} aria-label="Learner’s name">
       <span className="cover offline-credit-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: data.cover }} />
       <div className="offline-credit-words"><strong>{data.credit.by}</strong><p>{data.credit.note}</p></div>
       <button type="button" className="btn primary small-btn" onClick={close}>Got it</button>
@@ -300,9 +300,9 @@ function About({ data, onClose }: { data: OfflinePackage; onClose: () => void })
   const byTask = [...data.gaps.reduce((m, g) => m.set(g.task, [...(m.get(g.task) ?? []), g]), new Map<string, OfflinePackage['gaps']>())];
   return (
     <Window title="About this lesson" onClose={onClose} size="sm" className="offline-about" note={`Downloaded on ${data.made}`} actions={<button type="button" className="btn primary" onClick={onClose}>Done</button>}>
-      <section><h3>Whose work it is</h3><p><strong>{data.credit.by}</strong></p><p>{data.credit.note}</p></section>
-      <section><h3>This copy</h3><p>{tr('It opens without the internet, and it doesn’t change when the lesson does. The answers are in the file, so share it with teachers, not learners. Your notes stay in ELT Suite.')}</p></section>
-      {byTask.length > 0 && <section><h3>What needs the internet</h3><dl>{byTask.map(([task, list]) => <div key={task}><dt>{task}</dt>{list.map((g, i) => <dd key={i}><b>{g.what}</b> {tr(g.say)}</dd>)}</div>)}</dl></section>}
+      <section><h3>Learner’s name</h3><p><strong>{data.credit.by}</strong></p><p>{data.credit.note}</p></section>
+      <section><h3>This copy</h3><p>{tr('This file opens without the internet. If you change the lesson later, the file stays the same. It has the answers, so share it with teachers, not learners. Your notes aren’t included.')}</p></section>
+      {byTask.length > 0 && <section><h3>Needs the internet</h3><dl>{byTask.map(([task, list]) => <div key={task}><dt>{task}</dt>{list.map((g, i) => <dd key={i}><b>{g.what}</b> {tr(g.say)}</dd>)}</div>)}</dl></section>}
     </Window>
   );
 }

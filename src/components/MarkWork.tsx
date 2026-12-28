@@ -25,7 +25,7 @@ async function readPiece(classId: string, piece: Piece): Promise<Opened> {
   const [task, key] = await Promise.all([getDoc(taskRef(classId, piece.item.id, piece.taskId)), loadKey(classId, piece.item.id, piece.taskId)]);
   const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean; exam?: Task['exam']; examReleased?: boolean } | undefined;
   const content = (data?.restricted ? ((await getDoc(bodyRef(classId, piece.item.id, piece.taskId))).data()?.content as JSONContent | undefined) : undefined) ?? data?.content;
-  if (!content) throw new Error('The task has gone');
+  if (!content) throw new Error('This task has been deleted');
   // Anything still in the task's own words comes out here too, so the page shows it as learners see it.
   const split = openCopy(content, key, true);
   return { id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key, exam: { exam: data?.exam, examReleased: data?.examReleased } };
@@ -88,7 +88,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
   if (error || loaded?.id !== piece.taskId) return (
     <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move(() => {})}>
-      {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
+      {error ? <p role="alert">We couldn’t open this piece of work. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
   return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose}

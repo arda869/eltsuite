@@ -303,8 +303,8 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What’s the best meal you’ve ever had?" maxLength={140} autoFocus />
           </label>
           {me.teacher && <TaskLinkPicker classId={c.id} value={link} onChange={setLink} />}
-          <Composer draftKey={`disc:${c.id}:new`} people={people} label={me.teacher ? 'What learners should do' : 'What you want to say'} placeholder={me.teacher ? 'Say where you were and who you were with.' : 'Write a few sentences.'} onSend={start} from={post} onTyped={setTyped} busy={busy} />
-          {!me.teacher && s.approval && <p className="hint">Your teacher reads it first. Then your classmates see it.</p>}
+          <Composer draftKey={`disc:${c.id}:new`} people={people} label={me.teacher ? 'What learners should do' : 'Your message'} placeholder={me.teacher ? 'Say where you were and who you were with.' : 'Write a few sentences.'} onSend={start} from={post} onTyped={setTyped} busy={busy} />
+          {!me.teacher && s.approval && <p className="hint">Your teacher reads your post first, then your classmates see it.</p>}
         </Window>
       )}
       {settings && (
@@ -317,7 +317,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
           <UiIcon name="discuss" size={28} />
           {threads.length ? <strong>Nothing here yet</strong> : <>
             <strong>No discussions yet</strong>
-            <span className="hint">{runs ? 'Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : canStart(c, me) ? 'Start one, or wait for your teacher to start one.' : 'When your teacher starts one, it appears here.'}</span>
+            <span className="hint">{runs ? 'Ask a question and your learners’ answers appear here. Your question can be about a task in one of your lessons.' : canStart(c, me) ? 'Start a discussion, or wait for your teacher to start one.' : 'When your teacher starts a discussion, you’ll see it here.'}</span>
           </>}
         </div>
       ) : (
@@ -380,7 +380,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">This discussion isn’t here any more.</p>;
+  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">We couldn’t find this discussion. It may have been deleted.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const runs = me.teacher && !me.look; // a colleague who can only look has none of the teacher's tools
   const canReply = canPost(c, me) && (!t.locked || me.teacher);
@@ -400,7 +400,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     try {
       await reply(c.id, c, me, tid, text, mentions);
       tell(text, mentions, me, !me.teacher && s.approval ? 'waits' : 'now');
-      if (!me.teacher && s.approval) setMsg('Posted. Your teacher will see it first and approve it.');
+      if (!me.teacher && s.approval) setMsg('Sent. The class will see your post when your teacher approves it.');
     } finally {
       setBusy(false);
     }
@@ -411,7 +411,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const own = item.by === me.uid;
     const reported = Object.keys(item.reported ?? {}).length;
     const id = p?.id ?? 'thread', person = learnerOf(item.by), first = item.byName.split(' ')[0];
-    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? Every reply in it goes too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
+    const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? All the replies will be deleted too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
     const more: MenuItem[] = [
       ...(own && p && canPost(c, me) ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
       ...(runs && !p ? [

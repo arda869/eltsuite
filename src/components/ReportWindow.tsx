@@ -53,7 +53,7 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
     } catch (e) {
       console.error(e);
       const said = (e as { code?: string; message?: string }) ?? {};
-      setError(/not-found|permission-denied|resource-exhausted|invalid-argument/.test(said.code ?? '') && said.message ? said.message : 'We couldn’t send your report just now. Check your connection and try again. What you wrote is still here.');
+      setError(/not-found|permission-denied|resource-exhausted|invalid-argument/.test(said.code ?? '') && said.message ? said.message : 'We couldn’t send your report. Check your connection and try again. What you wrote is still here.');
       setBusy(false);
     }
   };
@@ -102,7 +102,7 @@ export async function askToBlock(p: { key: string; name: string }, on: boolean) 
   } catch (e) {
     console.error(e);
     const said = e as { code?: string; message?: string };
-    void tell(/failed-precondition/.test(said.code ?? '') && said.message ? said.message : `We couldn’t ${on ? 'block' : 'unblock'} ${p.name} just now. Check your connection and try again.`);
+    void tell(/failed-precondition/.test(said.code ?? '') && said.message ? said.message : `We couldn’t ${on ? 'block' : 'unblock'} ${p.name}. Check your connection and try again.`);
   }
 }
 /** The rows about one person: Report, and Block or Unblock. `own`: a learner's own teacher, who can't be blocked. */

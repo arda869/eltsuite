@@ -15,7 +15,7 @@ import { AttrWords } from '../communicative/richText';
 
 export type PairContext = { classId?: string; itemId?: string; taskId?: string; teacher?: boolean };
 const call = httpsCallable<Record<string, unknown>, unknown>(getFunctions(app, 'us-central1'), 'communicativeActivity');
-const message = (e: unknown) => String((e as { message?: string })?.message ?? '').replace(/^.*?:\s*(?=[A-Z])/, '') || 'We couldn’t send that just now. Check your connection and try again.';
+const message = (e: unknown) => String((e as { message?: string })?.message ?? '').replace(/^.*?:\s*(?=[A-Z])/, '') || 'We couldn’t send your change. Check your connection and try again.';
 const runOf = (ctx: PairContext, id: string) => doc(db, 'classes', ctx.classId!, 'activities', `${ctx.taskId}_cal-${id}`);
 
 export function CalendarPair({ attrs, value, onChange, disabled, ctx, num }: {

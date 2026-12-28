@@ -15,5 +15,5 @@ export function checkFeatureRelease(feature,states,testingAccess,isAdmin=false){
  if(isAdmin)return;
  const state=states?.[feature]??'live';
  if(state==='live'||state==='testing'&&Array.isArray(testingAccess)&&testingAccess.includes(feature))return;
- throw new HttpsError('permission-denied',state==='testing'?'This AI feature is in testing. Ask your administrator for testing access.':'This AI feature is currently turned off. Your saved work remains available.');
+ throw new HttpsError('permission-denied',state==='testing'?'This AI feature is in testing. Ask your administrator for testing access.':'This AI feature is switched off for now. You can still open your saved work.');
 }

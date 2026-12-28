@@ -105,9 +105,9 @@ try {
   await pane.getByRole('button', { name: /Page number style/ }).click();
   await d.getByRole('option', { name: 'i, ii, iii', exact: true }).click();
   await until(async () => (await feet()).includes(`Page ii of ${count}`), 'in the style chosen');
-  await pane.getByRole('spinbutton', { name: 'Start at', exact: true }).fill('5');
+  await pane.getByRole('spinbutton', { name: 'First page number', exact: true }).fill('5');
   await until(async () => (await feet()).includes(`Page vi of ${count}`), 'from the number chosen');
-  await pane.getByRole('spinbutton', { name: 'Start at', exact: true }).fill('1');
+  await pane.getByRole('spinbutton', { name: 'First page number', exact: true }).fill('1');
   await pane.getByRole('checkbox', { name: 'Different first page', exact: true }).check();
   await until(async () => (await d.locator('.pg-run-tag').innerText()) === 'First page footer', 'the first page has its own footer');
   await until(async () => !(await feet()).includes(`Page i of ${count}`), 'which starts empty');
@@ -165,7 +165,7 @@ try {
   await d.mouse.dblclick(...await zone(await lastPage(), 'bottom'));
   await footer.waitFor();
   await d.locator('.pg-run-quick').getByRole('button', { name: 'Options', exact: true }).click();
-  const same = pane.getByRole('checkbox', { name: 'Same as the section before', exact: true });
+  const same = pane.getByRole('checkbox', { name: 'Same as the previous section', exact: true });
   assert.ok(await same.isChecked(), 'a new section follows the one before');
   await same.uncheck();
   await until(async () => /^Footer, section 2$/.test(await d.locator('.pg-run-tag').innerText()) || d.locator('.pg-run-tag').innerText(), 'then it has its own');
@@ -277,7 +277,7 @@ try {
   const mode = async (to) => { await d.locator('.cd-mode button').first().click(); await d.getByRole('option', { name: new RegExp('^' + to) }).first().click(); };
   await mode('Suggesting');
   await d.mouse.dblclick(...await zone(0, 'top'));
-  await d.getByText('Headers and footers don’t take suggestions or comments').waitFor();
+  await d.getByText('To write in headers and footers, switch to Editing.').waitFor();
   assert.equal(await header.count(), 0);
   await d.keyboard.press('Escape');
   await d.waitForTimeout(300);

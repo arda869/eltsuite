@@ -49,21 +49,21 @@ export function DeckUseSettings({ deck, use, onUse }: { deck: Deck | null; use: 
         </div>
         {deck && use.ways.includes('spell') && <span className="hint du-listen"><ListenNote deck={deck} /></span>}
       </fieldset>
-      <div className="du-f"><span>Play with</span>
-        <Select value={use.who} label="Play with" options={[...WHO].reverse().map((w) => ({ v: w.k, label: w.label }))} onChange={(who: DeckWho) => onUse({ ...use, who })} />
-        {use.who === 'groups' && <span className="hint">One device for each pair or group, so their practice isn’t in any learner’s progress.</span>}
+      <div className="du-f"><span>Interaction</span>
+        <Select value={use.who} label="Interaction" options={[...WHO].reverse().map((w) => ({ v: w.k, label: w.label }))} onChange={(who: DeckWho) => onUse({ ...use, who })} />
+        {use.who === 'groups' && <span className="hint">One device for each pair or group, so their practice isn’t added to any learner’s progress.</span>}
       </div>
       {use.who === 'individual' && (
-        <div className="du-f"><span>A learner is done when</span>
+        <div className="du-f"><span>A learner has finished when</span>
           <span className="du-two">
-            <Select value={rule.k} label="A learner is done when" options={DONE} onChange={(k: DoneRule['k']) => setRule(k === 'test' ? { k, pct: 80 } : { k })} />
+            <Select value={rule.k} label="A learner has finished when" options={DONE} onChange={(k: DoneRule['k']) => setRule(k === 'test' ? { k, pct: 80 } : { k })} />
             {rule.k === 'test' && <Select value={String(rule.pct)} label="Score to reach" className="du-pct" options={[...new Set([...TEST_PCTS, rule.pct])].sort((a, b) => a - b).map((p) => ({ v: String(p), label: `${p}%` }))} onChange={(p) => setRule({ k: 'test', pct: Number(p) })} />}
           </span>
-          {rule.k === 'known' && !answering && <span className="hint" role="status">None of these ways asks for an answer, so no one can finish. Add Learn, Write, Spell or Test.</span>}
+          {rule.k === 'known' && !answering && <span className="hint" role="status">Learners can’t finish, because none of these activities ask for an answer. Add Learn, Write, Spell or Test.</span>}
         </div>
       )}
-      <div className="du-f"><span>Learners answer with</span>
-        <span className="seg" role="radiogroup" aria-label="Learners answer with">
+      <div className="du-f"><span>How learners answer</span>
+        <span className="seg" role="radiogroup" aria-label="How learners answer">
           <button type="button" role="radio" aria-checked={use.ask === 'back'} className={use.ask === 'back' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'back' })}>The back</button>
           <button type="button" role="radio" aria-checked={use.ask === 'front'} className={use.ask === 'front' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'front' })}>The front</button>
         </span>

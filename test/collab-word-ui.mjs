@@ -138,7 +138,7 @@ try {
   await find.getByRole('textbox', { name: 'Find', exact: true }).fill('<[0-9]{4}>');
   await status.filter({ hasText: '1 of 2 matches' }).waitFor();
   await find.getByRole('textbox', { name: 'Replace with', exact: true }).fill('(year)');
-  await find.getByText('Replace all changes 2 matches. You can undo it in one step.').waitFor();
+  await find.getByText('Replace all changes 2 matches. You can undo this.').waitFor();
   // Board 08, row 39: no ruler over the top of the window (Pages view keeps its ruler pinned).
   const covered = await d.evaluate(() => {
     const w = document.querySelector('.document-find-bar').getBoundingClientRect();

@@ -43,7 +43,7 @@ export function Reports({ org, wordsToo }: { org?: { id: string; name: string };
     <div className="hq-page">
       <PageHead title="Reports" lede={org ? 'What teachers and learners have reported. The person who is reported isn’t told who sent the report.' : 'Reports with no organisation, about an admin or somebody from outside, and reports nobody answered in 24 hours.'} />
       {!!list?.length && <Pills label="Which reports" value={show} onChange={(v) => setShow(v as 'open' | 'closed')} options={[{ v: 'open', label: 'To answer', n: open.length }, { v: 'closed', label: 'Closed', n: closed.length }]} />}
-      {error ? <Panel><p className="error" role="alert">{org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports just now. Check your connection and try again.'}</p></Panel>
+      {error ? <Panel><p className="error" role="alert">{org ? `${org.name}’s admins read these reports. If you’re one of them, check your connection and try again.` : 'We couldn’t open the reports. Check your connection and try again.'}</p></Panel>
         : !list ? <Panel><p role="status">One moment…</p></Panel>
         : !shown.length ? <Panel><Empty title={show === 'open' ? 'No reports to answer' : 'No closed reports'} text={show === 'open' ? 'When someone reports a message, a person or a post, the report appears here.' : 'Reports you’ve answered stay here for 90 days.'} /></Panel>
         : <ul className="rq">{shown.map((r) => <li key={r.id}><OneReport r={r} team={!org} /></li>)}</ul>}
@@ -60,7 +60,7 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
     try { await answer(d); showToast(done); } catch (e) {
       console.error(e);
       const said = e as { code?: string; message?: string };
-      void tell(/permission-denied|failed-precondition/.test(said.code ?? '') && said.message ? said.message : 'We couldn’t do that just now. Check your connection and try again.');
+      void tell(/permission-denied|failed-precondition/.test(said.code ?? '') && said.message ? said.message : 'We couldn’t answer the report. Check your connection and try again.');
     } finally { setBusy(false); }
   };
   const down = r.result === 'down' || r.result === 'both', stopped = !!r.stop && r.stop.until > Date.now(), canTake = r.copy.length > 0 && !down && !r.gone;

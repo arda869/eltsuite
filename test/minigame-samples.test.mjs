@@ -28,4 +28,4 @@ test('The name goes with the samples, unless the teacher gave it', () => {
   assert.equal(namedBySamples(fresh(), 'Jobs'), true); assert.equal(namedBySamples(fresh(), 'Jobs (2)'), true); assert.equal(namedBySamples(fresh(), 'Unit 3'), false);
 });
 test('A game with no samples left is shared without a question', async () => { assert.equal(await sureOfSamples(theirs(fresh()), 'Share'), true); assert.equal(globalThis.asked, undefined); });
-test('With samples left it asks, and no means no', async () => { assert.equal(await sureOfSamples(fresh(), 'Share'), false); assert.match(globalThis.asked, /sample words it came with/); });
+test('With samples left it asks, and no means no', async () => { assert.equal(await sureOfSamples(fresh(), 'Share'), false); assert.match(globalThis.asked, /still has the sample words/); });

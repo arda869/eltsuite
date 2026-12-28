@@ -9,9 +9,9 @@ export async function searchTatoeba({query,cursor='',caseSensitive=false,fetchIm
  const escaped=phrase.replace(/[\\"()|!@~&/^$=<\-]/g,'\\$&');
  for(const [key,value] of Object.entries({lang:'eng',q:'"'+escaped+'"',sort:'relevance',limit:'20',is_unapproved:'no',is_orphan:'no',showtrans:'none',license:'CC BY 2.0 FR,CC0 1.0'}))url.searchParams.set(key,value);
  if(cursor)url.searchParams.set('after',cursor);
- let response;try{response=await fetchImpl(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});}catch{throw new HttpsError('unavailable','Tatoeba could not be reached. Your saved evidence is unchanged. Try again shortly.');}
- if(!response.ok)throw new HttpsError('unavailable',response.status===429?'Tatoeba is busy. Please wait before searching again.':'Tatoeba search is temporarily unavailable. Your saved evidence is unchanged.');
- const result=await response.json();if(!Array.isArray(result.data))throw new HttpsError('unavailable','Tatoeba did not return usable sentence examples.');
+ let response;try{response=await fetchImpl(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(20000)});}catch{throw new HttpsError('unavailable','We couldn’t reach Tatoeba. Try again in a moment. Your saved evidence is still here.');}
+ if(!response.ok)throw new HttpsError('unavailable',response.status===429?'Tatoeba is busy. Wait a moment before you search again.':'Tatoeba search isn’t working right now. Your saved evidence is still here.');
+ const result=await response.json();if(!Array.isArray(result.data))throw new HttpsError('unavailable','Tatoeba didn’t send any sentences we can use.');
  let nextCursor='';try{const next=new URL(result.paging?.next);if(next.origin===url.origin&&next.pathname===url.pathname)nextCursor=next.searchParams.get('after')||'';}catch{}
  const lines=result.data.slice(0,20).filter(s=>Number.isSafeInteger(s.id)&&s.id>0&&s.lang==='eng'&&typeof s.text==='string'&&s.text.length<=6000&&s.is_unapproved===false&&typeof s.owner==='string'&&s.owner&&Object.hasOwn(licences,s.license)).flatMap(s=>{
  const at=(caseSensitive?s.text:s.text.toLowerCase()).indexOf(caseSensitive?phrase:phrase.toLowerCase());if(at<0)return [];

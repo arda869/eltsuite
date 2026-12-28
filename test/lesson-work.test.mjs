@@ -55,7 +55,7 @@ test('a learner’s time in class is the same in every report, with a lesson del
   assert.equal(30 + 5 + t.outside(['i', 'j']), t.minutes, 'the columns add up to the total');
 });
 test('a parent’s link says when it opens', () => {
-  assert.match(parentLinkSays(false, 'Ana'), /once you share this recap with Ana/); assert.match(parentLinkSays(true, 'Ana'), /Anyone who has it can read/);
+  assert.match(parentLinkSays(false, 'Ana'), /after you share this recap with Ana/); assert.match(parentLinkSays(true, 'Ana'), /Anyone who has it can read/);
 });
 test('an exam with writing left to mark has no result yet, and one opened again is being written', () => {
   const exam = (examReleased) => ({ id: 'i', type: 'exam', taskCount: 2, examReleased });

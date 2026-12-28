@@ -21,7 +21,7 @@ export function HostPage() {
   const { runId = '' } = useParams();
   const live = useLive(runId);
   if (live === null) return <Backdrop className="qz-host"><p className="qz-loading" role="status">One moment…</p></Backdrop>;
-  if (live === false) return <Backdrop className="qz-host"><div className="qz-center"><h1 className="qz-big">This game isn’t here any more.</h1><a className="qz-btn" href="/classes">Open Classes</a></div></Backdrop>;
+  if (live === false) return <Backdrop className="qz-host"><div className="qz-center"><h1 className="qz-big">We couldn’t find this game. It may have been deleted.</h1><a className="qz-btn" href="/classes">Open Classes</a></div></Backdrop>;
   return <Host runId={runId} live={live} />;
 }
 
@@ -163,7 +163,7 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
   useShortcutPlace(['quizHost']);
 
   const end = async () => {
-    if (!(await ask('End this game? Players can’t join or answer after this. Everyone’s answers are kept.', { ok: 'End game' }))) return;
+    if (!(await ask('End this game? Players won’t be able to join or answer any more. Everyone’s answers are saved.', { ok: 'End game' }))) return;
     if (await act('end')) nav('/game-results/' + runId);
   };
   const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
@@ -223,7 +223,7 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
             {nextLabel}
           </button>
         )}
-        {phase === 'lobby' && count === 0 && <span className="qz-hint">The game can start when someone has joined.</span>}
+        {phase === 'lobby' && count === 0 && <span className="qz-hint">You can start the game after someone has joined.</span>}
         {(phase === 'reveal' || phase === 'board') && <span className="qz-hint">Space: next</span>}
         {open && hintOf('nextAnswer') && <span className="qz-hint">{hintOf('nextAnswer')}: show the answer</span>}
       </footer>
@@ -280,7 +280,7 @@ function Lobby({ live, count, act, compact }: { live: LiveState; count: number; 
         {list.map(([id, p]) => (
           <li key={id} className="qz-name">
             {p.n}
-            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => void ask(`Remove ${p.n} from the game? Their answers so far go. They can join again with the code.`, { ok: 'Remove player' }).then((ok) => { if (ok) void act('kick', { pid: id }); })}>
+            <button type="button" className="qz-kick" aria-label={`Remove ${p.n}`} title={`Remove ${p.n}`} onClick={() => void ask(`Remove ${p.n} from the game? Their answers so far will be deleted. They can join again with the code.`, { ok: 'Remove player' }).then((ok) => { if (ok) void act('kick', { pid: id }); })}>
               ×
             </button>
           </li>

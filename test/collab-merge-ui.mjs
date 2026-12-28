@@ -46,7 +46,7 @@ await collabDoc(Number(process.env.MERGE_PORT || 5956), async ({ d, ctx, base, s
   assert.ok(JSON.stringify(await json()).includes('mergeField'), 'the first document keeps its fields');
 
   // A pasted table, and a field it doesn't have.
-  await pane.getByRole('button', { name: 'A table' }).click(); await pane.getByRole('textbox', { name: 'Table' }).fill('just words'); await pane.getByRole('button', { name: 'Use this table' }).click(); await pane.getByText('We couldn’t find a table in that.').waitFor();
+  await pane.getByRole('button', { name: 'A table' }).click(); await pane.getByRole('textbox', { name: 'Table' }).fill('just words'); await pane.getByRole('button', { name: 'Use this table' }).click(); await pane.getByText('We couldn’t find a table.').waitFor();
   await pane.getByRole('textbox', { name: 'Table' }).fill('Full name\tHours\nJosé Pérez\t40\nAylin Ç\t'); await pane.getByRole('button', { name: 'Use this table' }).click(); await pane.getByText('2 people, 2 columns').waitFor(); await pane.getByText('«Class» isn’t in this table').waitFor(); await shot('merge-table');
   await pane.getByRole('button', { name: 'Use another table' }).click(); await pane.locator('input[type=file]').setInputFiles({ name: 'people.csv', mimeType: 'text/csv', buffer: Buffer.from('Full name,Class\r\n"Lee, Ann",B2\r\n') }); await pane.getByText('1 person, 2 columns').waitFor();
   await pane.getByRole('button', { name: 'Next person' }).click(); await until(async () => (await seen()).includes('Lee, Ann') || seen(), 'from the file'); await d.keyboard.press('Escape'); await pane.waitFor({ state: 'detached' }); await until(async () => (await seen()).includes('«Full name»') || seen(), 'closing shows the fields');

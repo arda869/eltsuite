@@ -113,7 +113,7 @@ export function gridTransition(c: ActivityConfig, s: ActivityState, a: { type: s
       if (c.settings.gridWhole && side === g.turn) throw new Error('Tell them your picture first.');
       if (g.secret!.waits[side]) throw new Error('Wait for the next point, then guess again.');
       const said = strings(act.said); if (!said.length) throw new Error('Say it or type it first.');
-      if (!g.secret!.marks[across(side)].length) throw new Error('Wait until there is a line to look at.');
+      if (!g.secret!.marks[across(side)].length) throw new Error('Wait until there’s a line on the grid, then guess.');
       guess(c, g, side, said); break;
     }
     case 'gridComputer':

@@ -102,7 +102,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
         loading={dir.loading}
         onPick={(o) => { const p = byKey.get(o.key); if (p && !picked.some((x) => x.key === p.key)) onToggle(p); }}
         onUnpick={(k) => { const p = picked.find((x) => x.key === k); if (p) onToggle(p); }}
-        empty={dir.groups.every((g) => !g.people.length) ? 'There’s no one to write to yet.' : 'Everyone here is already in the chat.'}
+        empty={dir.groups.every((g) => !g.people.length) ? 'There’s nobody to message yet.' : 'Everyone here is already in the chat.'}
       />
       {dir.loading && <span className="hint" role="status">Finding people from your classes…</span>}
       {dir.error && <span className="error" role="alert">{dir.error} <button type="button" className="btn link small" onClick={dir.retry}>Try again</button></span>}
@@ -110,7 +110,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
   );
 }
 
-const ONE_CLASS = 'Put learners from one class in a group at a time.';
+const ONE_CLASS = 'A group can only have learners from one class.';
 // New chat: pressing a person opens the chat with them. New group: tick two or more, and name it.
 export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
   const [group, setGroup] = useState(asGroup);
@@ -159,7 +159,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
           </button>}
           <button type="button" className="msg-self-row" disabled={busy} onClick={() => void go([])}>
             <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
-            <span className="sh-pt"><b>Notes to self</b><span className="hint">Links and ideas to keep for later</span></span>
+            <span className="sh-pt"><b>Notes to self</b><span className="hint">Links and ideas for later</span></span>
           </button>
         </div>
       )}
@@ -328,10 +328,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const send = async (keepFocus = false) => {
     if (isEmptyContent(content) || busy) return;
     const hasLiveActivity = (node: JSONContent): boolean => node.type === 'communicativeActivity' || !!node.content?.some(hasLiveActivity);
-    if (hasLiveActivity(content)) return setErr('Add this live activity to a class lesson instead. Your message is still here.');
-    if (!teacher && gameIn(content)) return setErr('Only teachers can send a minigame. Take it out to send your message.');
+    if (hasLiveActivity(content)) return setErr('Live activities don’t work in messages. Add the activity to a class lesson instead. Your message is still here.');
+    if (!teacher && gameIn(content)) return setErr('Only teachers can send a minigame. Remove the minigame to send your message.');
     const tasky = blocksIn(content) + questionIds(content).length;
-    if (!elementsOk && tasky) return setErr('Your teacher has turned off task elements in messages. Take out the questions to send.');
+    if (!elementsOk && tasky) return setErr('Your teacher has turned off questions in messages. Remove them to send your message.');
     setErr('');
     setBusy(true);
     try {
@@ -353,7 +353,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           setContent(joined);
           draft.write(JSON.stringify(joined(JSON.parse(draft.read() ?? 'null')))); // also when another chat is open by now
           setEdKey((k) => k + 1);
-          void whyRefused(e, m.text).then((why) => tell(why ? `${why.replace(' Your message is still here.', '')} Your words are back in the chat’s writing box.` : 'We couldn’t send your message. Your words are back in the chat’s writing box.'));
+          void whyRefused(e, m.text).then((why) => tell(why ? `${why.replace(' Your message is still here.', '')} It’s back in the writing box.` : 'We couldn’t send your message. It’s back in the writing box.'));
         });
       } catch (e) {
         console.error(e);
@@ -363,7 +363,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         setEditing(was.editing);
         before.current = was.before;
         if (!was.editing) keepDraft(was.content);
-        const usual = 'We couldn’t send that just now. Check your connection and try again. Your message is still here.';
+        const usual = 'We couldn’t send your message. Check your connection and try again. What you wrote is still here.';
         const why = await whyRefused(e, m.text, other ? title.split(' ')[0] : '');
         setErr(why ?? usual);
       }
@@ -457,7 +457,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
         {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
-        {msgs && msgs.length === 0 && !shut && !stopped && <span className="hint chat-start">Say hello. You can tag people with @, and add questions, vocabulary boxes and more with +.</span>}
+        {msgs && msgs.length === 0 && !shut && !stopped && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             <span className="chat-day-h">{d}</span>
@@ -564,9 +564,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         {/* With two people there are no others to ask about. */}
         {c.members.length > 2 && questionIds(content).length > 0 && (
           <span className="chat-actions">
-            <label className="chat-opt" data-tip="Each person sees the others’ answers once they’ve sent their own. You always see everyone’s.">
+            <label className="chat-opt" data-tip="Each person sees the others’ answers after they send their own. You can always see everyone’s.">
               <input type="checkbox" checked={shareAns} onChange={(e) => setShareAns(e.target.checked)} />
-              {questionIds(content).every((q) => q.type === 'miniGame') ? 'Others see scores after playing' : 'Others see answers after answering'}
+              {questionIds(content).every((q) => q.type === 'miniGame') ? 'Others see scores after playing' : 'Others see the answers once they’ve answered'}
             </label>
           </span>
         )}
@@ -611,7 +611,7 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
     } catch (e) {
       console.error(e);
       setChecked(null);
-      void tell('We couldn’t send your answers just now. Check your connection and try again. Your answers are still here.');
+      void tell('We couldn’t send your answers. Check your connection and try again. Your answers are still here.');
     } finally {
       setSaving(false);
     }
@@ -667,8 +667,8 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
   const faces = !gifAlone && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share && !fileOf(m) && !callOf(m) ? onlyEmoji(m.text ?? '') : 0;
   const [facing, setFacing] = useState(false), [unfolded, setUnfolded] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
-  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
-  const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy just now. Check your connection and try again.'); });
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
+  const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
@@ -866,12 +866,12 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
       onClose();
     } catch (e) {
       console.error(e);
-      setErr(chatError(e, 'We couldn’t add them just now. Check your connection and try again.'));
+      setErr(chatError(e, 'We couldn’t add these people. Check your connection and try again.'));
       setBusy(false);
     }
   };
   return (
-    <Window title="Add people" sub={chatTitle(c, '')} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They see everything written here so far'}
+    <Window title="Add people" sub={chatTitle(c, '')} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They’ll see all earlier messages'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!picked.length || busy || mixed} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
@@ -920,7 +920,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
       const id = await addTask(toClass, toItem, order, 'task', { title: `From ${m.name.split(' ')[0]}`, instructions: '', content: ownClassIds(remap(full, map) as JSONContent) });
       navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
     } catch (e) {
-      console.error(e);setError('We couldn’t copy that just now. Check your connection and try again.');
+      console.error(e);setError('We couldn’t make the copy. Check your connection and try again.');
       setBusy(false);
     }
   };
@@ -930,7 +930,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !toItem} onClick={go}>{busy ? 'Copying…' : 'Copy'}</button>
       </>}>
-        <span className="hint">The message becomes a new task in the lesson you choose, with its answers.</span>
+        <span className="hint">The message becomes a new task in your lesson, with its answers.</span>
         <DestinationPicker opens={stage === 'class'} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,detail:classLine(item),cls:item})) : lessons.map(item => ({id:item.id,label:item.title,detail:classes.find(cls => cls.id === toClass)?.name,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(item => item.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined}/>
         <label className="field"><span>Position in lesson</span><NSelect value={position} onChange={event => setPosition(event.target.value as 'start'|'end')} aria-label="Position in lesson"><option value="end">At the end</option><option value="start">At the start</option></NSelect></label>
         <div className="destination-summary">{classes.find(item => item.id === toClass)?.name || 'Choose a class'} / {lessons.find(item => item.id === toItem)?.title || 'Choose a lesson'} · {position === 'start' ? 'First task' : 'Last task'}</div>
@@ -987,7 +987,7 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
         <PersonFace id={k} name={c.names[k] ?? ''} size={30} />
         <span className="mi-who">
           <b>{c.names[k] ?? 'Someone'}</b>
-          <span className="hint">{read ? `Read by ${when(read)}` : got ? 'Delivered, not read yet' : m.waiting ? 'Waiting to send: you’re offline' : 'Not delivered yet: their app isn’t open'}</span>
+          <span className="hint">{read ? `Read by ${when(read)}` : got ? 'Delivered, not read yet' : m.waiting ? 'Waiting to send: you’re offline' : 'Not delivered yet: they don’t have ELT Suite open'}</span>
         </span>
         <Ticks t={read ? 'read' : got ? 'got' : m.waiting ? 'waiting' : 'sent'} />
       </li>
@@ -1046,7 +1046,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
       onClose();
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t forward it just now. Check your connection and try again.');
+      setErr('We couldn’t forward the message. Check your connection and try again.');
       setBusy(false);
     }
   };
@@ -1068,7 +1068,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
         picked={picked.map((id) => { const x = list.find((c) => c.id === id); return { key: id, name: x ? chatTitle(x, me.key) : 'Chat' }; })}
         onPick={(o) => setPicked((p) => (p.includes(o.key) ? p : [...p, o.key]))}
         onUnpick={(k) => setPicked((p) => p.filter((y) => y !== k))}
-        empty="No other chats yet. Start a new one and it’ll appear here."
+        empty="No other chats yet. Start one first, then forward the message."
       />
       <label className="field"><span>Add a note · optional</span><textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => setNote(event.target.value)} placeholder="A short note to send with the message"/></label>
       <section className="fw-see" aria-label="How it will look">

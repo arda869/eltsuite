@@ -7,11 +7,15 @@ const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${proce
 /** Fingers on the glass: `path` is where each of them goes, one step after another. `rest`: how long they stay first. */
 async function touch(p, path, { rest = 0, step = 25, last } = {}) {
   const c = await p.context().newCDPSession(p), at = (l) => l.map(([x, y], id) => ({ x, y, id }));
-  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(path[0]) }); await p.waitForTimeout(rest);
-  for (const l of path.slice(1)) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(l) }); await p.waitForTimeout(step); }
+  // Each touch says when the finger moved, as a phone's glass does: a page too busy to answer doesn't make a quick finger a slow one.
+  let when = Date.now() / 1000; const send = (type, touchPoints, ms) => c.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: (when += ms / 1000) });
+  await send('touchStart', at(path[0]), 0); await p.waitForTimeout(rest);
+  for (const [i, l] of path.slice(1).entries()) { await send('touchMove', at(l), step + (i ? 0 : rest)); await p.waitForTimeout(step); }
   await last?.();
-  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await p.waitForTimeout(450);
+  await send('touchEnd', [], step); await c.detach(); await p.waitForTimeout(450);
 }
+/** The task is there and stays: the cover that says it is opening can come a moment after the bar does. */
+const settled = async (p) => { for (let calm = 0; calm < 8; await p.waitForTimeout(150)) calm = (await p.locator('.task-frame :is(.frame-veil, .loader)').count()) ? 0 : calm + 1; };
 const line = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [[x + (dx * i) / n, y + (dy * i) / n]]);
 const swipe = (p, x, y, dx, dy, o) => touch(p, line(x, y, dx, dy), o);
 const spread = (p, x, y, from, to) => touch(p, Array.from({ length: 11 }, (_, i) => { const d = from + ((to - from) * i) / 10; return [[x, y - d], [x, y + d]]; }));
@@ -126,7 +130,7 @@ async function work(s, BASE) {
   await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=one`); const title = f.locator('.task-title').first(); await title.waitFor(); await f.waitForTimeout(500);
   const both = async (what) => { await swipe(f, 320, 420, -220, 0); await until(f, `${what}: the next task`, async () => /like to see/.test(await title.innerText())); await swipe(f, 80, 420, 220, 0); await until(f, `${what}: the task before`, async () => /you know/.test(await title.innerText())); };
   await both('Looking through'); await swipe(f, 80, 420, 220, 0); assert.ok(/you know/.test(await title.innerText()), 'there is nothing before the first');
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await f.locator('.pt-bar').waitFor(); await both('Teaching');
+  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await f.locator('.pt-bar').waitFor(); await settled(f); await both('Teaching'); // the task is there, not the cover that says it is opening
   // On its side: the arrows and the answers are on the screen, and the end of the task can be reached.
   await f.setViewportSize({ width: 844, height: 340 }); await f.waitForTimeout(500);
   assert.equal(await f.locator('.pt-bar button:visible').count(), 6); const out = await f.locator('.pt-bar button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'what is pressed is cut off sideways'); await pic(f, 'sideways');

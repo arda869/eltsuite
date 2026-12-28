@@ -11,11 +11,11 @@ export function SchwaQuestions() {
   useEffect(() => onSnapshot(query(collection(db, 'schwaQuestions'), orderBy('count', 'desc'), limit(200)), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Asked, 'id'>) }))), () => setError(true)), []);
   return (
     <div className="hq-page">
-      <PageHead title="Questions for Schwa" lede="What teachers asked that has no written answer yet. Emails, links and numbers are taken out, nothing says who asked, and each question goes after 90 days." />
+      <PageHead title="Questions for Schwa" lede="Questions teachers asked that have no written answer yet. We remove email addresses, links and numbers, we don’t record who asked, and we delete each question after 90 days." />
       <Panel>
-        {error ? <p className="error" role="alert">We couldn’t open the questions just now. Check your connection and try again.</p>
+        {error ? <p className="error" role="alert">We couldn’t open the questions. Check your connection and try again.</p>
           : !list ? <p role="status">One moment…</p>
-          : !list.length ? <Empty title="No questions waiting" text="When a teacher asks something with no answer, it appears here." />
+          : !list.length ? <Empty title="No questions waiting" text="When a teacher asks a question with no answer, it appears here." />
           : list.map((q) => <Setting key={q.id} title={q.question} about={`Asked ${plural(q.count, 'time')}, last ${ago(q.last)}`} />)}
       </Panel>
     </div>

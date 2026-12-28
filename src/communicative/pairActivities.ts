@@ -154,7 +154,7 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
       learner();
       const au = s.auction;
       if (!au) throw new Error('Wait for your teacher to start.');
-      if (act.lot !== au.lot) throw new Error('The auction has moved on. Look at the sentence on your screen now.');
+      if (act.lot !== au.lot) throw new Error('The auction has moved on. Look at the new sentence on your screen.');
       if (au.step === 'ready') throw new Error('Wait for your teacher to open bidding.');
       if (au.step !== 'open') throw new Error('Bidding has closed for this sentence.');
       const team = teamOf(state, actor.id);
@@ -182,7 +182,7 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
     }
     case 'changeAccount': {
       only('compareAccounts'); running(); learner();
-      if (allHandedIn(state)) throw new Error('Everyone has handed in, so the accounts are side by side now.');
+      if (allHandedIn(state)) throw new Error('Everyone has handed in. Now you can compare the two accounts.');
       s.completed = (s.completed ?? []).filter(id => id !== actor.id);
       return true;
     }

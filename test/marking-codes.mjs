@@ -44,7 +44,7 @@ async function codes(s, BASE, axe) {
 
   // The same with the keyboard alone: words with the arrows, Enter to the codes, the arrows between them, back to the words.
   await words.focus(); await T.keyboard.press('Home'); assert.equal(await chosen(), 'Last'); await T.keyboard.press('ArrowRight'); await T.keyboard.press('Shift+ArrowRight'); assert.equal(await chosen(), 'summer I');
-  await T.keyboard.press('Enter'); const on = () => T.evaluate(() => document.activeElement.getAttribute('aria-label')); await until(T, 'Enter goes to the codes', async () => !!(await on()) && !!(await T.evaluate(() => !!document.activeElement.closest('.mk-codes-all'))));
+  await T.keyboard.press('Enter'); const on = () => T.evaluate(() => document.activeElement.getAttribute('aria-label')); await until(T, 'Press Enter to go to the codes', async () => !!(await on()) && !!(await T.evaluate(() => !!document.activeElement.closest('.mk-codes-all'))));
   for (let n = 0; n < 12 && (await on()) !== 'Tense'; n++) await T.keyboard.press('ArrowLeft'); assert.equal(await on(), 'Tense'); assert.equal(await chosen(), 'summer I', 'the words stay chosen');
   await T.keyboard.press('ArrowDown'); assert.equal(await on(), 'Wrong word'); await T.keyboard.press('ArrowRight'); assert.equal(await on(), 'Spelling'); await T.waitForTimeout(400); await kept(three); await pic(T, 'keyboard');
   await T.keyboard.press('Enter'); await kept([...three, 'code Sp: summer I']); assert.equal(await T.evaluate(() => document.activeElement.classList.contains('am-text')), true, 'back at the words');

@@ -17,7 +17,7 @@ export function LineDrawer({ config: c, update }: { config: ActivityConfig; upda
     update({ counterLines: [...now] }); setFrom('');
   };
   return <div className="ct-draw" style={{ ['--ct-cols' as string]: cols }}>
-    <span className="hint" role="status">{from ? `Choose another space to join it to space ${index(from) + 1}, or to take that line away.` : 'Choose two spaces to join them with a line. Choose them again to take the line away.'}</span>
+    <span className="hint" role="status">{from ? `Choose another space to join it to space ${index(from) + 1}. If a line already joins them, it’s removed.` : 'Choose two spaces to join them with a line. Choose them again to remove the line.'}</span>
     <div className="ct-board">
       <svg className="ct-lines pa-ct-lines" viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true"><CounterRoad lines={lines.map(([a, b]) => [at(index(a)), at(index(b))])} /></svg>
       {c.items.map((item, n) => <button type="button" key={item.id} className={`ct-space ${item.special ?? ''} ${from === item.id ? 'on' : ''}`} style={{ gridColumn: n % cols + 1, gridRow: Math.floor(n / cols) + 1 }} aria-pressed={from === item.id} aria-label={`Space ${n + 1}: ${counterLabel(item) || 'empty'}. Joined to ${lines.filter(([a, b]) => a === item.id || b === item.id).map(([a, b]) => index(a === item.id ? b : a) + 1).join(', ') || 'no spaces'}.`} onClick={() => choose(item.id)}>

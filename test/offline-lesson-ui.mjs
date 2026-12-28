@@ -52,7 +52,7 @@ try{
  // A key goes straight in; the note comes, closes, and stays closed the next time.
  const lesson=resolve('outputs/friday/offline-full.html');writeFileSync(lesson,full.html);const q=await context.newPage();q.setDefaultTimeout(30000);q.on('pageerror',e=>errors.push(e.message));q.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});q.on('console',m=>{if(m.type()==='error')errors.push(m.text());});await q.setViewportSize({width:1280,height:800});
  const open=async()=>{await q.goto(pathToFileURL(lesson).href,{waitUntil:'commit'});await q.locator('#offline-loading').waitFor();await q.keyboard.press('Space');await q.locator('#offline-loading').waitFor({state:'detached'});};
- await open();const note=q.getByRole('region',{name:'Whose work this is'});await note.waitFor();assert.equal(await note.locator('strong').innerText(),full.words.by);assert.equal(await note.locator('p').innerText(),full.words.note);
+ await open();const note=q.getByRole('region',{name:'Learner’s name'});await note.waitFor();assert.equal(await note.locator('strong').innerText(),full.words.by);assert.equal(await note.locator('p').innerText(),full.words.note);
  assert.equal(await q.locator('.suite-title').innerText(),'A night at the market');assert.equal(await q.locator('.task-frame').getAttribute('data-density'),'dense');assert.equal(await q.locator('.task-frame').getAttribute('data-lesson-style'),'adult');
  await note.getByRole('button',{name:'Got it',exact:true}).click();await note.waitFor({state:'detached'});await open();assert.equal(await note.count(),0,'the note stays closed');
  // About says it again, with what needs the internet.

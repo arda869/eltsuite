@@ -48,7 +48,7 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
     const until = Date.now() + 550000;
     while (alive.current) {
       const r = await songResult(id);
-      if (r.status === 'failed') { patch({ pending: undefined }); throw Object.assign(Error(r.error || 'This didn’t finish. Your words are still here.'), { details: r.charged === undefined ? null : { charged: r.charged } }); }
+      if (r.status === 'failed') { patch({ pending: undefined }); throw Object.assign(Error(r.error || 'We couldn’t finish your song. Your words are still here.'), { details: r.charged === undefined ? null : { charged: r.charged } }); }
       if (r.status === 'complete') {
         const w = now.current;
         if (id.startsWith('lyrics-')) {
@@ -63,7 +63,7 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
         }
         return;
       }
-      if (Date.now() > until) throw Error('Your song is still being made. Close this and open it again in a few minutes. It won’t be charged twice.');
+      if (Date.now() > until) throw Error('Your song is still being made. Close this window and open it again in a few minutes. You won’t be charged twice.');
       await wait(3000);
     }
   };
@@ -100,7 +100,7 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
       live.settle();
       if (!alive.current) return;
       if (codeOf(e).includes('not-found')) patch({ pending: undefined });
-      setError(failedWords(e, 'We couldn’t finish it just now. Your words are still here.'));
+      setError(failedWords(e, 'We couldn’t finish the song. Your words are still here.'));
     } finally { lock.current = false; if (alive.current) setDoing(''); }
   };
 
@@ -134,7 +134,7 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
           setStems({ status: 'working', progress: r.stems?.progress || 0 });
           await wait(4000);
         }
-      } catch (e) { console.warn(e); if (active) setStems({ status: 'failed', progress: 0, error: 'We couldn’t make the sing-along just now. Your song is still here.' }); }
+      } catch (e) { console.warn(e); if (active) setStems({ status: 'failed', progress: 0, error: 'We couldn’t make the sing-along. Your song is still here.' }); }
     })();
     return () => { active = false; };
   }, [vid, have, asOne, attempt]); // eslint-disable-line react-hooks/exhaustive-deps

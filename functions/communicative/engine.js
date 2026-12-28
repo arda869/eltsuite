@@ -163,7 +163,7 @@ function mazeProblems(l, o = {}) {
   if (route.length < 2 || onRoute.size !== route.length || route.some((i) => !Number.isInteger(i) || i < 0 || i >= cells.length || cells[i] === null)) out.push({ check: "route", message: "The way out needs at least two squares, each used once. Make the maze again.", squares: [] });
   else {
     for (let n = 1; n < route.length; n++) if (!isOpen(route[n - 1], route[n])) out.push({ check: "route", message: `The way out is blocked between ${word(route[n - 1])} and ${word(route[n])}. Open the wall between them.`, squares: [route[n - 1], route[n]] });
-    for (const [a, b] of edges) if (onRoute.has(a) && onRoute.has(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) !== 1) out.push({ check: "route", message: `There is a shortcut between ${word(a)} and ${word(b)}. Close one opening or choose another layout.`, squares: [a, b] });
+    for (const [a, b] of edges) if (onRoute.has(a) && onRoute.has(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) !== 1) out.push({ check: "route", message: `There\u2019s a shortcut between ${word(a)} and ${word(b)}. Close one opening or choose another layout.`, squares: [a, b] });
     if (l.kind === "sounds" && l.sounds && Number.isInteger(l.heading)) {
       let facing = l.heading;
       for (let n = 1; n < route.length; n++) {
@@ -179,7 +179,7 @@ function mazeProblems(l, o = {}) {
   const finish = route[route.length - 1];
   for (const i of active.filter((i2) => !onRoute.has(i2))) {
     const links = edges.filter(([a, b]) => a === i || b === i).map(([a, b]) => a === i ? b : a);
-    if (!links.length) out.push({ check: "wrong", message: `${word(i)} can\u2019t be reached. Open one wall between it and a square on the way out.`, squares: [i] });
+    if (!links.length) out.push({ check: "wrong", message: `Learners can\u2019t reach ${word(i)}. Open one wall between it and a square on the way out.`, squares: [i] });
     else if (links.length > 1 || !onRoute.has(links[0])) out.push({ check: "wrong", message: `${word(i)} isn\u2019t a dead end. Close walls around it until it has one opening, onto the way out.`, squares: [i, ...links] });
     else if (links[0] === finish) out.push({ check: "wrong", message: `${word(i)} opens onto Finish. Join it to a square earlier on the way out.`, squares: [i, finish] });
   }
@@ -608,7 +608,7 @@ function validateTeamGame(c2, issue) {
     const keys = c2.items.map((item) => crosswordLetters(wordOf(item)));
     if (new Set(keys).size !== keys.length) issue("items", "Use each word once.");
     const { slots } = crosswordOf(c2.items);
-    if (c2.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.");
+    if (c2.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share some letters, so they cross each other. Learner A explains the across words and learner B the down words.");
   }
   if (c2.kind === "hangman") {
     if (c2.items.length < 1 || c2.items.length > 50) issue("items", "Use between 1 and 50 words.");
@@ -686,7 +686,7 @@ function validatePassWrite(c2) {
   const n = c2.settings.passLines, out = [];
   if (n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max)) out.push({ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` });
   c2.items.forEach((item, k) => {
-    if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write shows words, not pictures.` });
+    if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write doesn\u2019t show pictures.` });
   });
   return out;
 }
@@ -900,7 +900,7 @@ function validateSnap(c2) {
     }
   });
   const p = c2.settings.snapPenalty;
-  if (p !== void 0 && !["card", "wait", "none"].includes(p)) out.push({ field: "snapPenalty", message: "Choose what a wrong Snap costs." });
+  if (p !== void 0 && !["card", "wait", "none"].includes(p)) out.push({ field: "snapPenalty", message: "Choose what a wrong Snap means." });
   return out;
 }
 function dealSnap(c2, random) {
@@ -951,7 +951,7 @@ function snapMatches(s) {
 }
 function turnSnapCard(s) {
   const deck = s.snapDeck ?? [];
-  if (!deck.length) throw new Error("Every card has turned over.");
+  if (!deck.length) throw new Error("That was the last card.");
   const id = deck[0], card = s.snapCards?.[id];
   if (!card) throw new Error("Shuffle the cards again.");
   s.snapDeck = deck.slice(1);
@@ -1099,7 +1099,7 @@ function counterTargets(c2, s, counter) {
 function proposeCounter(c2, s, mover, counter, to, seq) {
   if (typeof counter !== "string" || typeof to !== "string" || ownerOf(counter) !== mover || !countersOf(c2, mover).includes(counter)) throw new Error("Choose one of your counters.");
   if (s.counterMove && Object.keys(s.counterMove.votes).length) throw new Error("Wait for the group to answer.");
-  if (!counterTargets(c2, s, counter).includes(to)) throw new Error("Choose a space this counter can move to.");
+  if (!counterTargets(c2, s, counter).includes(to)) throw new Error("This counter can\u2019t move there. Choose another space.");
   s.counterMove = { id: seq, by: mover, counter, from: counterPlaces(c2, s)[counter], to, votes: {} };
 }
 var counterVoters = (s, mover) => s.people.filter((p) => p.id !== mover).map((p) => p.id);
@@ -1148,8 +1148,8 @@ function settleCounter(c2, s, ok) {
   }
 }
 function cancelCounter(s, who, teacher) {
-  if (!s.counterMove) throw new Error("There is no move to take back.");
-  if (!teacher && s.counterMove.by !== who) throw new Error("Only the player who chose the move can take it back.");
+  if (!s.counterMove) throw new Error("There\u2019s no move to cancel.");
+  if (!teacher && s.counterMove.by !== who) throw new Error("Only the player who chose the move can cancel it.");
   s.counterMove = null;
 }
 
@@ -1200,8 +1200,8 @@ var filled = (i) => !!i.title.trim();
 function validateFish(c2) {
   const out = [], sets = fishSets(c2.items);
   const bad = (id, message, part = "") => out.push({ field: `items.${c2.items.findIndex((i) => i.id === id)}${part}`, message });
-  if (sets.length < FISH_SETS.min) out.push({ field: "items", message: "Go fish needs at least four families of four cards." });
-  if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "Go fish takes eight families at most." });
+  if (sets.length < FISH_SETS.min) out.push({ field: "items", message: "You need at least four families of four cards for Go fish." });
+  if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "You can have up to eight families in Go fish." });
   for (const set of sets) {
     if (!set.key) {
       bad(set.cards[0].id, "Give every family a name. Only you see it.");
@@ -1215,7 +1215,7 @@ function validateFish(c2) {
   for (const i of c2.items) {
     const word = norm3(nounOf(i.title));
     if (!word) continue;
-    if (seen2.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
+    if (seen2.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is in the set twice. Use each word once.`);
     seen2.set(word, i.id);
   }
   return out;
@@ -1418,13 +1418,13 @@ function fishTransition(c2, s, a, actor, now, random = Math.random) {
       break;
     case "fishDeal":
       if (!actor.teacher && f2.step !== "won" && f2.step !== "look") throw new Error("Finish this round first.");
-      if (!actor.teacher && f2.step === "won" && !seatOf(f2, actor.id)) throw new Error("You get cards at the next deal.");
+      if (!actor.teacher && f2.step === "won" && !seatOf(f2, actor.id)) throw new Error("You\u2019ll get cards in the next deal.");
       dealFish(c2, s, now, random);
       return true;
     case "fishOut":
       if (!actor.teacher) throw new Error("Your teacher controls this step.");
       if (!s.people.some((p) => p.id === act.id)) throw new Error("Choose a learner in this game.");
-      if (act.out && s.people.filter((p) => !f2.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error("Somebody has to play.");
+      if (act.out && s.people.filter((p) => !f2.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error("Someone has to play, so keep at least one player.");
       f2.out = act.out ? [.../* @__PURE__ */ new Set([...f2.out, act.id])] : f2.out.filter((id) => id !== act.id);
       if (f2.step === "look") break;
       dealFish(c2, s, now, random);
@@ -1731,15 +1731,15 @@ var longEnough = (g, now) => now - g.at >= GRID_WAIT;
 var OTHERS = "needs other players.";
 var KIND_INTERACTION = {
   board: { allowed: ["groups", "class"], start: "groups", why: { own: "A board game " + OTHERS } },
-  bingo: { allowed: ["own"], start: "own", fixed: "In bingo each learner has their own card, so it\u2019s always played this way.", rooms: { own: "class" } },
+  bingo: { allowed: ["own"], start: "own", fixed: "In bingo, learners always have their own cards. You can\u2019t change this setting.", rooms: { own: "class" } },
   dominoes: { allowed: ["own", "groups"], start: "groups", why: { class: "Dominoes work best in small groups." } },
   memory: { allowed: ["groups", "class"], start: "groups", why: { own: "Pelmanism " + OTHERS } },
   strips: { allowed: ["own", "groups", "class"], start: "groups" },
-  ranking: { allowed: ["groups", "class"], start: "groups", why: { own: "Ranking by opinion needs someone to agree with." } },
+  ranking: { allowed: ["groups", "class"], start: "groups", why: { own: "Learners need a partner to agree on an order." } },
   cue: { allowed: ["groups", "class"], start: "groups", why: { own: "Role cards need a partner." } },
   survey: { allowed: ["groups", "class"], start: "class", why: { own: "A survey needs people to ask." } },
   findSomeone: { allowed: ["class"], start: "class", fixed: "Learners walk round and ask the whole class, so it\u2019s always done as a class." },
-  opinion: { allowed: ["groups", "class"], start: "class", why: { own: "An opinion line needs other opinions." } },
+  opinion: { allowed: ["groups", "class"], start: "class", why: { own: "An opinion line only works with other people\u2019s opinions." } },
   spot: { allowed: ["groups"], start: "groups", fixed: "Each partner sees a different picture, so it\u2019s always done in pairs." },
   taboo: { allowed: ["groups", "class"], start: "groups", why: { own: "Taboo needs someone to guess." } },
   // The timer: a classroom tool, not a communicative activity. Alone in a task it is the class's timer.
@@ -1748,20 +1748,20 @@ var KIND_INTERACTION = {
   languageMaze: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own maze, so there is no one copy for the class." }, rooms: { own: "class" } },
   logicGrid: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own grid, so there is no one copy for the class." }, rooms: { own: "class" } },
   formFill: { allowed: ["own", "groups"], start: "own", why: { class: "Each learner has their own form, so there is no one copy for the class." }, rooms: { own: "class" } },
-  passWrite: { allowed: ["groups", "class"], start: "groups", why: { own: "The story has to be passed to someone." } },
+  passWrite: { allowed: ["groups", "class"], start: "groups", why: { own: "Learners need classmates to pass the story round." } },
   tiles: { allowed: ["own", "groups"], start: "groups", why: { class: "Tiles work best in small groups." } },
   snap: { allowed: ["groups"], start: "groups", fixed: "Snap is a race between partners, so it\u2019s always played in pairs or groups." },
-  counters: { allowed: ["groups"], start: "groups", fixed: "Players take turns and judge each other, so it\u2019s always played in groups." },
+  counters: { allowed: ["groups"], start: "groups", fixed: "Players take turns and judge each other\u2019s language, so the game is always played in groups." },
   // On your own, computer players sit at the table (computerPlayer.ts).
   goFish: { allowed: ["own", "groups", "class"], start: "groups", size: 4, what: { own: "Each learner plays the computer.", groups: "Each group plays its own game. Nobody sees anyone else\u2019s cards.", class: "Everyone plays one game. In a big class, teams share a hand of cards." } },
   ships: { allowed: ["own", "groups", "class"], start: "groups", size: 2, what: { own: "Each learner plays the computer.", groups: "Two learners play each other. In a bigger group, two teams take turns to speak.", class: "Two teams play one game and take turns to speak." } },
   secretPicture: { allowed: ["own", "groups", "class"], start: "groups", size: 2, what: { own: "Each learner plays the computer.", groups: "Two learners play each other. In a bigger group, two teams take turns to speak.", class: "Two teams play one game and take turns to speak." } },
   sealedBids: { allowed: ["class"], start: "class", fixed: "Everyone bids in one auction, so it\u2019s always done as a class." },
   compareAccounts: { allowed: ["groups"], start: "groups", fixed: "Partners write apart, then compare, so it\u2019s always done in pairs or groups." },
-  findPartner: { allowed: ["groups", "class"], start: "class", why: { own: "Learners need someone to find." } },
-  caseConference: { allowed: ["groups", "class"], start: "groups", why: { own: "A case conference needs other roles." } },
+  findPartner: { allowed: ["groups", "class"], start: "class", why: { own: "Learners need a partner to find." } },
+  caseConference: { allowed: ["groups", "class"], start: "groups", why: { own: "A case conference needs people for the other roles." } },
   backToBoard: { allowed: ["class"], start: "class", fixed: "One learner guesses while everyone else helps, so it\u2019s always done as a class." },
-  pairedCrossword: { allowed: ["groups", "class"], start: "groups", why: { own: "Each half of the crossword needs the other." } },
+  pairedCrossword: { allowed: ["groups", "class"], start: "groups", why: { own: "Learners need a partner with the other half of the crossword." } },
   hangman: { allowed: ["own", "groups", "class"], start: "class" }
 };
 var ANY_INTERACTION = { allowed: ["own", "groups", "class"], start: "own" };
@@ -2069,7 +2069,7 @@ function bingoCards(c2, people, random = Math.random) {
       if (c2.settings.freeCentre && size % 2) card[Math.floor(count / 2)] = "__free__";
       signature = card.join("\0");
       if (!used.has(signature)) break;
-      if (attempt === 999) throw new Error("Could not make different cards. Shuffle the cards again.");
+      if (attempt === 999) throw new Error("We couldn\u2019t make different cards. Shuffle the cards again.");
     }
     used.add(signature);
     cards[person.id] = card;
@@ -3004,7 +3004,7 @@ function gameConfigForLearner(c2, s, learnerId, out) {
     const b = s.board;
     if (b?.done) return;
     const now = c2.items[b?.at ?? 0]?.id;
-    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId || c2.settings.playTeams ? [] : out.items.filter((item) => item.id === now);
   }
   if (c2.kind === "pairedCrossword") {
     const cw = s.crossword, role = cw?.roles[learnerId];
@@ -3019,7 +3019,7 @@ function gameConfigForLearner(c2, s, learnerId, out) {
 }
 function gameShareBlocked(c2, s, learnerId) {
   if (s.phase === "revealed") return null;
-  if (c2.kind === "backToBoard" && boardShowing(s.board) && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
+  if (c2.kind === "backToBoard" && boardShowing(s.board) && s.board.guesser !== learnerId) return "This screen shows the word, so the guesser would see it. Share the guesser\u2019s screen instead.";
   if (c2.kind === "pairedCrossword" && s.crossword?.roles[learnerId]) return "This screen shows one learner\u2019s half of the crossword. Choose Show both halves first.";
   return null;
 }
@@ -3200,7 +3200,7 @@ function pairTransition(c2, state, s, a, actor) {
       learner();
       const au = s.auction;
       if (!au) throw new Error("Wait for your teacher to start.");
-      if (act.lot !== au.lot) throw new Error("The auction has moved on. Look at the sentence on your screen now.");
+      if (act.lot !== au.lot) throw new Error("The auction has moved on. Look at the new sentence on your screen.");
       if (au.step === "ready") throw new Error("Wait for your teacher to open bidding.");
       if (au.step !== "open") throw new Error("Bidding has closed for this sentence.");
       const team = teamOf(state, actor.id);
@@ -3239,7 +3239,7 @@ function pairTransition(c2, state, s, a, actor) {
       only("compareAccounts");
       running();
       learner();
-      if (allHandedIn(state)) throw new Error("Everyone has handed in, so the accounts are side by side now.");
+      if (allHandedIn(state)) throw new Error("Everyone has handed in. Now you can compare the two accounts.");
       s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
       return true;
     }
@@ -4159,7 +4159,7 @@ function gridTransition(c2, s, a, actor, now, random = Math.random) {
       if (g.secret.waits[side]) throw new Error("Wait for the next point, then guess again.");
       const said = strings2(act.said);
       if (!said.length) throw new Error("Say it or type it first.");
-      if (!g.secret.marks[across(side)].length) throw new Error("Wait until there is a line to look at.");
+      if (!g.secret.marks[across(side)].length) throw new Error("Wait until there\u2019s a line on the grid, then guess.");
       guess(c2, g, side, said);
       break;
     }
@@ -4381,7 +4381,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     case "assign": {
       teacherOnly();
-      if (c2.kind !== "cue") throw new Error("This activity does not use cue-card assignments.");
+      if (c2.kind !== "cue") throw new Error("This activity doesn\u2019t use cue cards.");
       for (const [id, cards] of Object.entries(a.assignments)) {
         if (!s.people.some((p) => p.id === id) || !cards.every(itemExists)) throw new Error("Choose a learner and an available card.");
       }
@@ -4490,10 +4490,10 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       running();
       const play2 = c2.settings.dominoPlay;
       if (play2 !== "team" && play2 !== "solo") ownTurn();
-      if (c2.kind !== "dominoes" || !s.hands || !s.line) throw new Error("This activity has no tiles to place.");
+      if (c2.kind !== "dominoes" || !s.hands || !s.line) throw new Error("There are no tiles in this activity.");
       const who = actor.teacher && play2 !== "solo" && play2 !== "team" ? currentPerson(s)?.id ?? "" : actor.teacher ? a.who ?? "" : actor.id;
       const hand = s.hands[who] ?? [];
-      if (!hand.includes(a.tileId)) throw new Error("That tile is not in your hand.");
+      if (!hand.includes(a.tileId)) throw new Error("You don\u2019t have that tile.");
       const line = play2 === "solo" ? s.lines?.[who] ?? [] : s.line;
       const fits2 = !line.length || (a.end === "end" ? tilesJoin(c2.items, line[line.length - 1], a.tileId) : tilesJoin(c2.items, a.tileId, line[0]));
       if (!fits2) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
@@ -4527,7 +4527,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
     case "pass":
       running();
       ownTurn();
-      if (c2.kind !== "dominoes" || !s.hands) throw new Error("There is nothing to pass.");
+      if (c2.kind !== "dominoes" || !s.hands) throw new Error("There\u2019s nothing to pass.");
       s.turn = (s.turn + 1) % Math.max(1, s.people.length);
       break;
     case "order":
@@ -4541,7 +4541,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     case "agree":
       running();
-      if (!["ranking", "strips"].includes(c2.kind) || !member) throw new Error("Only this group can agree its ranking.");
+      if (!["ranking", "strips"].includes(c2.kind) || !member) throw new Error("Only this group can agree on the order.");
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every((p) => s.agreed.includes(p.id));
       break;
@@ -4551,7 +4551,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
         checkTiles(c2, s);
         break;
       }
-      if (!["strips", "dominoes"].includes(c2.kind)) throw new Error("This activity has no order to check.");
+      if (!["strips", "dominoes"].includes(c2.kind)) throw new Error("There\u2019s no order to check in this activity.");
       s.checked = true;
       s.correct = c2.kind === "dominoes" ? checkDominoes(c2.items, s.order) : sameOrder(c2.items, s.order);
       break;
@@ -4713,13 +4713,13 @@ function transition(c2, state, a, actor, now, random = Math.random) {
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c2.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All the answers we can check are correct." : correct === false && c2.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your answers are saved for your teacher." } };
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
     case "turnOrder": {
       teacherOnly();
-      if (!["board", "memory", "taboo"].includes(c2.kind)) throw new Error("This activity has no turn order.");
+      if (!["board", "memory", "taboo"].includes(c2.kind) && !c2.settings.playTeams) throw new Error("Nobody takes turns in this activity.");
       if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map((p) => p.id))) throw new Error("The learners in this game have changed. Try again.");
       const now_ = currentPerson(s)?.id;
       s.people = a.ids.map((id) => s.people.find((p) => p.id === id));
@@ -4797,9 +4797,9 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     case "snap": {
       running();
-      if (c2.kind !== "snap" || actor.teacher || !member) throw new Error("Only players can call Snap.");
-      const who = state.people.find((p) => p.id === actor.id);
-      callSnap(c2, s, actor.id, who.teamId ?? actor.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
+      const who = actor.teacher ? state.people.find((p) => p.letter && p.id === a.who) : state.people.find((p) => p.id === actor.id);
+      if (c2.kind !== "snap" || !who) throw new Error("Only players can call Snap.");
+      callSnap(c2, s, who.id, who.teamId ?? who.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
       break;
     }
     case "counterPropose": {
@@ -4973,6 +4973,49 @@ function opinionsShown(c2, s, learnerId) {
   return s.phase === "revealed" || c2.settings.pinsVisible === "always" || c2.settings.pinsVisible === "after" && !!s.opinions[learnerId];
 }
 
+// src/communicative/playTeams.ts
+var TEAM_KINDS = ["board", "counters", "memory", "snap", "taboo", "dominoes", "backToBoard"];
+var TEAM_LETTERS = ["A", "B", "C", "D", "E", "F"];
+var TEAM_COUNT = { min: 2, max: TEAM_LETTERS.length, name: 30 };
+var TEAM_COLOURS = { A: 3, B: 0, C: 5, D: 2, E: 4, F: 7 };
+var idOf = (letter) => `team-${letter.toLowerCase()}`;
+var letterOf = (team) => team.id.slice(-1).toUpperCase();
+var newTeam = (letter) => ({ id: idOf(letter), name: `Team ${letter}` });
+var firstTeams = () => TEAM_LETTERS.slice(0, TEAM_COUNT.min).map(newTeam);
+function addTeam(teams) {
+  const letter = TEAM_LETTERS.find((l) => !teams.some((t) => t.id === idOf(l)));
+  return letter ? [...teams, newTeam(letter)] : [...teams];
+}
+function cleanTeams(raw) {
+  if (!Array.isArray(raw) || raw.length < TEAM_COUNT.min || raw.length > TEAM_COUNT.max) return null;
+  const out = [];
+  for (const t of raw) {
+    const letter = TEAM_LETTERS.find((l) => idOf(l) === t?.id);
+    if (!letter || out.some((x) => x.id === t.id)) return null;
+    out.push({ id: idOf(letter), name: (typeof t.name === "string" ? t.name.replace(/\s+/g, " ").trim().slice(0, TEAM_COUNT.name).trim() : "") || `Team ${letter}` });
+  }
+  return out;
+}
+var teamPlayer = (team) => ({ id: team.id, name: team.name, letter: letterOf(team) });
+function configForTeams(c2) {
+  const { teamNames: _names, turnOrderIds: _order, ...settings } = c2.settings;
+  return { ...c2, settings: {
+    ...settings,
+    playTeams: true,
+    way: "class",
+    mode: "class",
+    teamScoring: false,
+    turnOrder: "fixed",
+    ...c2.kind === "dominoes" ? { dominoPlay: "hands" } : {},
+    ...c2.kind === "counters" ? { counterAccept: "teacher" } : {},
+    ...c2.kind === "backToBoard" ? { guesserChange: "each" } : {}
+  } };
+}
+var takeTurns = (teams) => {
+  const names2 = teams.map((t) => t.name);
+  return `${names2.slice(0, -1).join(", ")} and ${names2[names2.length - 1]} take turns.`;
+};
+
 // src/lib/calendarPair.ts
 var PAIR_STALE = "The suggested time has changed. Check the new time.";
 var ROLES = ["A", "B"];
@@ -5074,6 +5117,10 @@ export {
   RETIRED_KINDS,
   RETIRED_NOTE,
   ROLES,
+  TEAM_COLOURS,
+  TEAM_COUNT,
+  TEAM_KINDS,
+  TEAM_LETTERS,
   TOOL_KINDS,
   VERSIONED_KINDS,
   WAYS,
@@ -5081,6 +5128,7 @@ export {
   WAY_NAME_LEARNER,
   accountVerdict,
   accountWords,
+  addTeam,
   allHandedIn,
   auctionOutcome,
   bingoCards,
@@ -5097,12 +5145,15 @@ export {
   calAttrs,
   calledCards,
   checkDominoes,
+  cleanTeams,
   configForLearner,
+  configForTeams,
   configFromNode,
   currentPerson,
   dealPartners,
   dominoPlayFor,
   dominoTiles,
+  firstTeams,
   groupSizeOf,
   hasActivityKey,
   hasSealedPart,
@@ -5115,6 +5166,7 @@ export {
   lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
+  letterOf,
   lotText,
   matchOf,
   mazeAdjacent,
@@ -5162,8 +5214,10 @@ export {
   slotId,
   stateForLearner,
   surveyCounts,
+  takeTurns,
   teamName2 as teamName,
   teamOf,
+  teamPlayer,
   transition,
   unsealRoomState,
   validateActivity,

@@ -182,7 +182,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
       <Full label="Practise" onClose={onClose} bar={bar} className="fl-sum-full">
         <MarksOf cfg={cfg} cards={all}>
         <RoundEnd cfg={cfg} accent={opts.accent} title={words.length ? 'That’s enough for now' : 'Nothing to practise yet'} good={good} hard={hard} names={['Learnt today', 'To see again']}
-          line={<>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next && !hard.length ? ` The next word comes back ${whenLabel(after.next)}.` : ''}</>}
+          line={<>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next && !hard.length ? ` Your next review is ${whenLabel(after.next)}.` : ''}</>}
           actions={<>
             {hard.length > 0 ? <button type="button" className="btn" onClick={() => again(hard)}>Practise {hard.length === 1 ? 'that word' : `those ${hard.length}`} again</button> : more.length > 0 && <button type="button" className="btn" onClick={() => again(more)}>Do {Math.min(PER_SESSION, more.length)} more</button>}
             <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>

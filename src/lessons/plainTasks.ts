@@ -97,7 +97,7 @@ const named = (tasks: PastedTask[]) => (tasks.length === 1 ? (tasks[0].title ? `
 /** Adds tasks after one of the lesson’s tasks (or at the end), or in place of an empty one. */
 export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: Note[] }, { before, blank }: Place): Promise<Put> {
   const notes = [...given.notes], made: ActivityIdentity[] = [], tasks = given.tasks.map((t) => ready(l, t, notes));
-  if (!tasks.length) throw new Error('There is no task in this text. A task starts with # and its title.');
+  if (!tasks.length) throw new Error('We couldn’t find a task in this text. A task starts with # and its title.');
   // A title the teacher has already written on the empty task stays.
   if (blank && !untouchedTitle(blank.title)) tasks[0] = { ...tasks[0], title: blank.title };
   if (blank && blank.instructions?.trim() && empty(tasks[0].instructions)) tasks[0] = { ...tasks[0], instructions: blank.instrDoc?.content ?? [{ type: 'paragraph', content: [{ type: 'text', text: blank.instructions }] }] };
@@ -130,7 +130,7 @@ export async function intoPlace(l: Lesson, { before, blank }: Place, what: strin
   rows.forEach((id, order) => place.update(taskRef(l.classId, l.itemId, id), { order }));
   await place.commit();
   if (blank) await deleteTask(l.classId, l.itemId, blank.id);
-  const back = taskStep(l.classId, l.itemId, `Take back ${what}`, async () => {
+  const back = taskStep(l.classId, l.itemId, `Undo ${what}`, async () => {
     const b = writeBatch(db);
     for (const [ref, data] of kept) b.set(ref, data);
     for (const [id, order] of was) if (id !== blank?.id && (await getDoc(taskRef(l.classId, l.itemId, id)).catch(() => null))?.exists()) b.update(taskRef(l.classId, l.itemId, id), { order });
@@ -194,7 +194,7 @@ export async function changeTasks(l: Lesson, given: { tasks: PastedTask[]; notes
   const rest = given.tasks.filter((_, i) => !ids[i]), lastAt = l.tasks.findIndex((t) => t.id === targets[targets.length - 1]?.id);
   const next = l.tasks.slice(lastAt + 1).find((t) => !(t.family && t.family !== t.id));
   const added = rest.length ? await addTasks(l, { tasks: rest, notes: [] }, { before: next?.id ?? null }) : null;
-  const back = taskStep(l.classId, l.itemId, `Take back the changes to ${named(changed.length ? changed : rest)}`, async () => {
+  const back = taskStep(l.classId, l.itemId, `Undo the changes to ${named(changed.length ? changed : rest)}`, async () => {
     const b = writeBatch(db);
     for (const [ref, data] of was) b.set(ref, data);
     for (const id of noNotes) b.delete(notesRef(l.classId, l.itemId, id));

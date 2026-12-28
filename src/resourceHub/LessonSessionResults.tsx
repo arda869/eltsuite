@@ -25,7 +25,7 @@ export function LessonSessionResults({ lesson }: { lesson: PastLesson }) {
     ];
     return () => stops.forEach((stop) => stop());
   }, [lesson.classId]);
-  if (error || c === null) return <p role="alert" className="rll-error">We couldn’t load these answers just now. Check your connection and try again.</p>;
+  if (error || c === null) return <p role="alert" className="rll-error">We couldn’t load these answers. Check your connection and try again.</p>;
   if (!c || !items || !learners) return <p role="status">One moment…</p>;
   return (
     <>

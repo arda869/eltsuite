@@ -73,7 +73,7 @@ for (const u of users.docs) {
     from: FROM,
     to: email,
     subject: `${n} unread ${n === 1 ? 'message' : 'messages'} on ELT Suite`,
-    html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('New messages have been waiting unread.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? LEARN : SITE}/settings">Settings</a>.` }),
+    html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? LEARN : SITE}/settings">Settings</a>.` }),
   });
   for (const c of waiting) await c.ref.update({ [`digested.${uid}`]: c.data().lastAt });
   console.log(`Sent a summary of ${waiting.length} chats.`);

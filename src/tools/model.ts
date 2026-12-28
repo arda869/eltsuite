@@ -78,5 +78,5 @@ export const TOOL: Record<ToolKind, { app: 'writing' | 'maps' | 'charts' | 'talk
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */
 export const AREAS = {
   write: ['Linking words', 'Paragraphs', 'Past tenses', 'Articles', 'Giving reasons'],
-  talk: ['Present perfect', 'Asking questions', 'Giving examples', 'Polite language', 'Keeping it going'],
+  talk: ['Present perfect', 'Asking questions', 'Giving examples', 'Polite language', 'Keeping the conversation going'],
 };

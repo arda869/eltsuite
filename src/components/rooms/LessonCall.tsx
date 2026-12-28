@@ -79,7 +79,7 @@ const lastSeen = (ms?: number) => {
   const d = new Date(ms);
   return 'Last seen ' + (n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}` : `on ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`);
 };
-const failed = 'We couldn’t do that just now. Check your connection and try again. The call is still on.';
+const failed = 'Something went wrong. Check your connection and try again. You’re still in the call.';
 
 export function LessonCall(p: Props) {
   const { c, live, itemId, tasks, task, sets, roster, presence, signals, avatars, stage, setStage } = p;
@@ -210,7 +210,7 @@ export function LessonCall(p: Props) {
       setMic(false);
       setStage('board');
       setTab('groups');
-    }, 'We couldn’t start the groups. Nobody has moved. Try again in a moment.');
+    }, 'We couldn’t start the groups. Everyone is still in the main room. Try again in a moment.');
   const put = (id: string, to: string, sheet: number | null) => guard('Moving…', () => changeGroups(lesson, moveTo(groups, id, to, sheet, sheets), rooms));
   const waiting = running ? arrivals(groups, people, sheets).filter((a) => !left.includes('late:' + a.id)) : [];
   const alone = running ? leftAlone(groups, people, sheets).filter((a) => !left.includes('alone:' + a.id)) : [];
@@ -240,7 +240,7 @@ export function LessonCall(p: Props) {
       if (at) await joinClassVideo(c, true, undefined, { micOff: true });
       setStage('task');
       setTab('task');
-    }, 'We couldn’t bring everyone back just now. Check your connection and press it again.');
+    }, 'We couldn’t bring everyone back. Check your connection and try again.');
   // A group's room that won't open never costs the teacher the call: back to the main room.
   useEffect(() => {
     if (here && at && s.status === 'error') {
@@ -328,8 +328,8 @@ export function LessonCall(p: Props) {
   if (!here || !open || !visible) return here ? <Voices tiles={s.tiles} /> : null;
 
   const leave = async () => {
-    if (running && !(await ask('Leave the call? Your groups keep working without you. Bring everyone back first if you’ve finished.', { ok: 'Leave the call' }))) return;
-    if (!running && s.tiles.some((t) => !t.local && roster.some((r) => r.id === t.key)) && !(await ask('Leave the call? Your learners stay in it without you.', { ok: 'Leave the call' }))) return;
+    if (running && !(await ask('Leave the call? Your groups will carry on without you. If you’ve finished, bring everyone back first.', { ok: 'Leave the call' }))) return;
+    if (!running && s.tiles.some((t) => !t.local && roster.some((r) => r.id === t.key)) && !(await ask('Leave the call? Your learners will stay in it.', { ok: 'Leave the call' }))) return;
     if (at) void tellGroup(c.id, rooms, null, null).catch(() => {});
     if (s.sharing) toggleShare();
     leaveCall();
@@ -369,7 +369,7 @@ export function LessonCall(p: Props) {
   const peoplePane = (
     <>
       {learnersWatch && stage !== 'video' && (
-        <div className="rm-row"><Ic n="eye" s={16} /><span className="g">Learners see you large</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>
+        <div className="rm-row"><Ic n="eye" s={16} /><span className="g">Learners see you in a large window</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>
       )}
       {handsPart}
       {missingPart}
@@ -396,9 +396,9 @@ export function LessonCall(p: Props) {
   const micsRow = (
     <div className="rm-row rm-muted rm-foot">
       <Ic n={micsOff ? 'micOff' : 'mic'} s={16} />
-      <span className="g">{micsOff ? 'Microphones are off while you explain' : 'Learners’ microphones start on'}</span>
+      <span className="g">{micsOff ? 'Microphones are off while you explain' : 'Learners join with microphones on'}</span>
       <Menu size="sm" up name="Change learners’ microphones" label="Change" chevron={false} className="end" items={[
-        { k: 'off', label: 'Turn everyone’s off', go: () => mics('off', 'mute') },
+        { k: 'off', label: 'Turn off everyone’s', go: () => mics('off', 'mute') },
         { k: 'on', label: 'Ask everyone to turn theirs on', go: () => mics('on', 'askMic') },
       ]} />
     </div>
@@ -446,10 +446,10 @@ export function LessonCall(p: Props) {
     if (x.kind === 'alone')
       return (
         <div className="rm-note" key={checkKey(x)}>
-          <span><Ic n="warn" s={18} /><span><b>{name(x.id)} has nobody to talk to.</b>{x.move && ' '}{x.move && (x.why?.kind === 'voice' ? `${name(x.why.id)} can’t speak yet, so Group ${n(x.move.to)} needs a second voice too.` : `Group ${n(x.move.to)} can be a group of three.`)}</span></span>
+          <span><Ic n="warn" s={18} /><span><b>{name(x.id)} has no partner.</b>{x.move && ' '}{x.move && (x.why?.kind === 'voice' ? `${name(x.why.id)} can’t speak yet, so Group ${n(x.move.to)} needs someone else who can.` : `Group ${n(x.move.to)} can be a group of three.`)}</span></span>
           <span className="rm-acts">
             {x.move && <Btn primary size="sm" onClick={() => edit(moveTo(plan.groups, x.id, x.move!.to, x.move!.sheet, sheets))}>Move {name(x.id)} to Group {n(x.move.to)}{x.move.sheet !== null && `, sheet ${letterOf(x.move.sheet)}`}</Btn>}
-            <Btn size="sm" onClick={skip}>{x.waitFor.length ? `Wait for ${nameList(x.waitFor.map(name))}` : 'Leave it'}</Btn>
+            <Btn size="sm" onClick={skip}>{x.waitFor.length ? `Wait for ${nameList(x.waitFor.map(name))}` : 'Keep the group as it is'}</Btn>
           </span>
         </div>
       );
@@ -459,14 +459,14 @@ export function LessonCall(p: Props) {
           <span><Ic n="warn" s={18} /><span><b>Nobody here in Group {n(x.group)} has sheet {nameList(x.sheets.map(letterOf))}.</b> They need it to do this task.</span></span>
           <span className="rm-acts">
             {x.fix && <Btn primary size="sm" onClick={() => edit(setSheet(plan.groups, x.fix!.id, x.fix!.sheet))}>Give {name(x.fix.id)} sheet {letterOf(x.fix.sheet)}</Btn>}
-            <Btn size="sm" onClick={skip}>Leave it</Btn>
+            <Btn size="sm" onClick={skip}>Keep the group as it is</Btn>
           </span>
         </div>
       );
     return (
       <div className="rm-note" key={checkKey(x)}>
-        <span><Ic n="warn" s={18} /><span><b>{nameList(x.ids.map(name))} can’t speak yet.</b> Group {n(x.group)} would be silent. Move somebody there, or ask them to allow their microphones.</span></span>
-        <span className="rm-acts"><Btn size="sm" onClick={skip}>Leave it</Btn></span>
+        <span><Ic n="warn" s={18} /><span><b>{nameList(x.ids.map(name))} can’t speak yet.</b> Group {n(x.group)} would be silent. Move someone there, or ask them to allow their microphones.</span></span>
+        <span className="rm-acts"><Btn size="sm" onClick={skip}>Keep the group as it is</Btn></span>
       </div>
     );
   };
@@ -607,7 +607,7 @@ export function LessonCall(p: Props) {
         {visited && <Btn size="bar" icon="back" className="l" disabled={!!busy} onClick={() => void bringBack()}>{busy || 'Bring everyone back'}</Btn>}
       </section>
       {!visited && live?.timer && (
-        <section><span className="rm-k">What happens next</span><p className="rm-soft">Learners see “1 minute left” at 1:00. When time is up they stay where they are until you bring them back.</p></section>
+        <section><span className="rm-k">What happens next</span><p className="rm-soft">Learners see “1 minute left” at 1:00. When time is up, they stay in their groups until you bring them back.</p></section>
       )}
     </>
   );
@@ -675,7 +675,7 @@ export function LessonCall(p: Props) {
   // ---- compare
   const compareStage = compare && (
     <div className="rm-stage">
-      <header className="rm-row"><span className="g"><b className="rm-h">{compare.title}</b><span className="rm-soft">The class sees these two answers now. {compare.answers.some((a) => a.who.some((w) => w.name)) ? 'They can see the names you’ve shown.' : 'They don’t see whose they are.'}</span></span>
+      <header className="rm-row"><span className="g"><b className="rm-h">{compare.title}</b><span className="rm-soft">The class sees these two answers now. {compare.answers.some((a) => a.who.some((w) => w.name)) ? 'They can see the names you’ve shown.' : 'They can’t see whose they are.'}</span></span>
         <Btn size="bar" onClick={() => reveal()}>{compare.answers.every((a) => a.who.every((w) => w.name)) ? 'Hide the names' : 'Show the names'}</Btn>
         <Btn size="bar" onClick={stopCompare}>Stop showing</Btn>
       </header>
@@ -700,7 +700,7 @@ export function LessonCall(p: Props) {
           })}
           {picked.length === 2 && !(compare && stage === 'compare') && <Btn primary size="big" className="mt" disabled={!!busy} onClick={() => void showTwo()}>Show these two to the class</Btn>}
           {!running && shownGroups.some((g) => groupState(g.seats.map((x) => work(x.id, x.sheet))) !== 'submitted') && (
-            <div className="rm-row rm-muted top"><Ic n="groups" s={17} /><span className="g">{groupNames(shownGroups.flatMap((g, i) => (groupState(g.seats.map((x) => work(x.id, x.sheet))) !== 'submitted' ? [String(i + 1)] : [])))} didn’t finish. Their sheets are still open, so they can finish.</span></div>
+            <div className="rm-row rm-muted top"><Ic n="groups" s={17} /><span className="g">{groupNames(shownGroups.flatMap((g, i) => (groupState(g.seats.map((x) => work(x.id, x.sheet))) !== 'submitted' ? [String(i + 1)] : [])))} didn’t finish. Their sheets are still open, so they can carry on.</span></div>
           )}
         </section>
       )}
@@ -709,8 +709,8 @@ export function LessonCall(p: Props) {
   );
   const shareNote = (
     <div className="rm-stack">
-      <p><b>This is hidden while you share your screen.</b> Learners could see it here. Open the pane in its own window to keep watching.</p>
-      <Btn size="bar" icon="share" onClick={p.onPopOut}>Open in its own window</Btn>
+      <p><b>The pane is hidden while you share your screen, so learners don’t see it.</b> Open it in a separate window to keep watching.</p>
+      <Btn size="bar" icon="share" onClick={p.onPopOut}>Open in a separate window</Btn>
     </div>
   );
   const hide = p.sharing && !p.own && tab !== 'people';
@@ -740,7 +740,7 @@ export function LessonCall(p: Props) {
     <div className="rm-pane">
       {!p.strip && <RecordingNotice call={open} />}
       <PaneTabs tabs={p.tools ? ['people', 'groups', 'task', 'tools'] : ['people', 'groups', 'task']} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={hands.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
-      {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>Your connection has gone.</b> We’re trying to get it back. The lesson and answers are safe.</span></span></div>}
+      {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>You’ve lost your connection.</b> We’re trying to reconnect you. The lesson and the answers are safe.</span></span></div>}
       {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span>{s.error || 'The call stopped.'}</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Join again</Btn></span></div>}
       {s.status === 'joined' && (note || s.error) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{s.error && !note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
       {showVideo && <VideoSlot host={videoHost} />}
@@ -802,7 +802,7 @@ function Missing({ list, face, seen, open, now }: { list: { id: string; name: st
   const calling = (id: string) => now - (rang[id] ?? 0) < 45_000;
   const ring = (id: string) => {
     setRang((r) => ({ ...r, [id]: serverNow() }));
-    void ringPerson(id, { url: open.url, title: open.title, kind: open.kind, classId: open.classId ?? null, code: open.code ?? null, byName: callMe().name }).catch(() => (setRang((r) => ({ ...r, [id]: 0 })), void tell('We couldn’t call them just now. Try again.')));
+    void ringPerson(id, { url: open.url, title: open.title, kind: open.kind, classId: open.classId ?? null, code: open.code ?? null, byName: callMe().name }).catch(() => (setRang((r) => ({ ...r, [id]: 0 })), void tell('We couldn’t make this call. Try again.')));
   };
   return (
     <section>

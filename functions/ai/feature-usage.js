@@ -32,8 +32,8 @@ export async function chargeFeature(tx,db,context,feature) {
  const p=await tx.get(policy),u=await tx.get(usage),r=await tx.get(db.doc('aiFeatureReleases/settings'));
  checkFeatureRelease(feature,r.get('states')??{},p.get('testingAccess')??[],context.isAdmin);
  const limit=effectiveLimit(feature,p.get('limits')??{},context.isAdmin),used=u.get('counts.'+feature)??0;
- if(!Number.isSafeInteger(used)||used<0)throw new HttpsError('internal','AI usage could not be checked. Please contact support.');
- if(limit!==null&&used>=limit)throw new HttpsError('resource-exhausted',limit===0?catalog.get(feature).label+' are disabled for your account. Contact your administrator.':catalog.get(feature).label+': you have used your '+limit+' daily uses. Your work is kept. The allowance resets at 00:00 UTC; ask your administrator to change it.');
+ if(!Number.isSafeInteger(used)||used<0)throw new HttpsError('internal','We couldn’t check your AI usage. Contact support.');
+ if(limit!==null&&used>=limit)throw new HttpsError('resource-exhausted',limit===0?catalog.get(feature).label+' are disabled for your account. Contact your administrator.':catalog.get(feature).label+': you have used your '+limit+' daily uses. Your work is still here. You can use it again after 00:00 UTC, or ask your administrator for more.');
  selectCostFeature(feature,context.uid);
  tx.set(usage,{counts:{[feature]:used+1},day:context.day,updatedAt:Date.now()},{merge:true});
 }

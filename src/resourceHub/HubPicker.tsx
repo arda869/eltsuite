@@ -39,11 +39,11 @@ export function HubPicker({ classLevel = '', onClose, onAdd }: { classLevel?: st
     if (!picked || !parts.size || busy) return;
     setBusy(true); setError('');
     try { await onAdd(tasksFor(picked, parts), picked); recordResourceMetric(picked.id, 'copy'); }
-    catch { setError('We couldn’t add the activity just now. Check your connection and try again. Your lesson hasn’t changed.'); setBusy(false); }
+    catch { setError('We couldn’t add the activity. Check your connection and try again. Your lesson hasn’t changed.'); setBusy(false); }
   };
   const count = parts.size;
   return (
-    <AddWindow title="Add a task" sources={[{ k: 'hub', label: 'Resource Hub', icon: 'bank', about: 'Ready-made activities. Teaching notes and answers stay private.' }]} source="hub" onSource={() => {}} onClose={() => { if (!busy) onClose(); }}
+    <AddWindow title="Add a task" sources={[{ k: 'hub', label: 'Resource Hub', icon: 'bank', about: 'Ready-made activities. Learners can’t see the teaching notes and answers.' }]} source="hub" onSource={() => {}} onClose={() => { if (!busy) onClose(); }}
       status={picked ? `${count} part${count === 1 ? '' : 's'} chosen` : published.items === null ? 'One moment…' : `${shown.length} ${shown.length === 1 ? 'activity' : 'activities'}`}
       options={<div className="library-options">
         {error && <span className="hint" role="alert">{error}</span>}

@@ -105,7 +105,7 @@ export async function writePaperInstruction(req, { db = getFirestore(), generate
     return r;
   }).catch((e) => {
     if (e instanceof HttpsError) throw e;
-    throw new HttpsError('resource-exhausted', 'AI is unavailable for this just now. You can still write the paper instruction yourself.');
+    throw new HttpsError('resource-exhausted', 'AI isn’t available right now. You can still write the paper instruction yourself.');
   });
   try {
     showJob('paper_instruction', null);
@@ -126,7 +126,7 @@ export async function writePaperInstruction(req, { db = getFirestore(), generate
     return result;
   } catch {
     // The reservation stays, so retries can't get round the spending cap.
-    throw new HttpsError('unavailable', 'We couldn’t write the paper instruction just now. Try again in a moment. Your instruction hasn’t changed.');
+    throw new HttpsError('unavailable', 'We couldn’t write the paper instruction. Try again in a moment. Your instruction hasn’t changed.');
   }
 }
 

@@ -43,7 +43,7 @@ export function VoicePreviews() {
   };
   return (
     <>
-      <p className="hint">A short sample of each voice, up to 30 seconds. Teachers hear it when they listen to a voice before they choose it. It doesn’t change the voice itself.</p>
+      <p className="hint">A short sample of each voice, up to 30 seconds. Teachers listen to it before they choose a voice. The voice itself stays the same.</p>
       <div className="sfx-list">
         {SPEECH_VOICES.map((voice) => (
           <div key={voice} className="sfx-row vp-row">

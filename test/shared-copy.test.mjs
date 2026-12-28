@@ -126,8 +126,8 @@ test('lessons that ended before: once, when a teacher opens Reports; never the o
   const s = lesson({ who: { mia: 'class' }, c: { class: { r: { t: say({ a: 'went' }) } } } });
   s.rt.copies.c.t2 = { who: { leo: 'class' }, c: { class: { r: { t2: say({ z: 'yes' }) } } } };
   s.docs['classes/c/live/state'] = { teaching: true, itemId: 'l' };
-  await assert.rejects(keepForTeacher(s.db, s.realtime, { uid: 'mia' }, { classId: 'c' }), /not available/);
-  await assert.rejects(keepForTeacher(s.db, s.realtime, { uid: 'viewer' }, { classId: 'c' }), /not available/);
+  await assert.rejects(keepForTeacher(s.db, s.realtime, { uid: 'mia' }, { classId: 'c' }), /don’t have access to this class/);
+  await assert.rejects(keepForTeacher(s.db, s.realtime, { uid: 'viewer' }, { classId: 'c' }), /don’t have access to this class/);
   assert.deepEqual(await keepForTeacher(s.db, s.realtime, teacher, { classId: 'c' }), { kept: 1 });
   assert.deepEqual([s.of('leo', 't2').itemId, s.of('mia')], ['old', undefined]);
   delete s.docs['classes/c/answers/t2_leo'];

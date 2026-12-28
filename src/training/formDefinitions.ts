@@ -2,12 +2,12 @@ import { tr } from '../lib/terms';
 import { DEVELOPMENT_FORMS, OBSERVE_CRITERIA, type TTField, type TTFormDef, type TTKind } from './developmentForms';
 export { DEVELOPMENT_FORMS, type TTField, type TTFormDef, type TTKind };
 export const TT_KINDS: { k: TTKind; label: string; about: string }[] = [
-  { k: 'analysis', label: 'Language analysis', about: tr('Meaning, form and pronunciation, concept-checking questions, and problems learners may have with solutions') },
+  { k: 'analysis', label: 'Language analysis', about: tr('Meaning, form and pronunciation, concept-checking questions, and possible problems with solutions') },
   { k: 'plan', label: 'Lesson plan', about: 'Aims, assumptions and the stages with aims, procedure, interaction and timing' },
   { k: 'observe', label: 'Observation form', about: tr('Strengths and action points against criteria for planning, language, teaching and learners') },
-  { k:'rehearsal',label:'Microteaching rehearsal',about:'Plan a short teaching move, rehearse it, collect evidence and try again' },
-  { k:'exam',label:'Exam practice debrief',about:'Analyse task demands, timing, evidence and the next practice target' },
-  { k:'reflection',label:'Reflective inquiry',about:'Connect classroom evidence to a specific change and a follow-up check' },
+  { k:'rehearsal',label:'Microteaching rehearsal',about:'Plan a short teaching technique, rehearse it, collect evidence and try again' },
+  { k:'exam',label:'Exam practice debrief',about:'Look at the demands of a task, timing and evidence, and choose what to practise next' },
+  { k:'reflection',label:'Reflective inquiry',about:'Use evidence from your classroom to plan a change, then check if it worked' },
   { k: 'loop', label: 'Loop input: step back', about: 'After you model a technique, trainees open this to see what you did and why' },
 ];
 

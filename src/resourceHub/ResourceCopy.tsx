@@ -75,8 +75,8 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
 
   const selectedCount = parts.size;
   const destinationOptions = useMemo(() => [
-    { v: 'new', label: 'A new lesson', hint: 'A lesson of its own in this class' },
-    ...(lessons ?? []).map(lesson => ({ v: lesson.id, label: lesson.title, hint: lesson.hidden ? 'The tasks go at the end. Hidden from learners' : 'The tasks go at the end' })),
+    { v: 'new', label: 'A new lesson', hint: 'A new lesson in this class' },
+    ...(lessons ?? []).map(lesson => ({ v: lesson.id, label: lesson.title, hint: lesson.hidden ? 'At the end of the lesson, which learners can’t see yet' : 'At the end of the lesson' })),
   ], [lessons]);
 
   // The window closes at once, and the copying goes on in the panel at the bottom right, wherever the teacher goes.
@@ -97,10 +97,10 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       return destination;
     }, (id, job) => {
       const day = destination === 'new' && Number.isFinite(teachAt) ? `, for ${new Date(teachAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
-      setJob(job, { says: `It’s in ${to.name}${day}. ${hidden ? 'It’s hidden, so your learners can’t see it yet. Show it when you’re ready.' : 'Your learners can see it now.'}`, open: () => navigate(`/class/${to.id}/lesson/${id}`) });
+      setJob(job, { says: `The activity is in ${to.name}${day}. ${hidden ? 'Your learners can’t see the activity yet. Show it when you’re ready.' : 'Your learners can see it now.'}`, open: () => navigate(`/class/${to.id}/lesson/${id}`) });
       recordResourceMetric(activity.id, 'copy');
       recordAddedToClass(user?.uid, activity.id);
-    }, 'We couldn’t add it to the class, so nothing was added. Check your connection and try again.');
+    }, 'We couldn’t add the activity to the class. Check your connection and try again.');
     onClose();
   };
 
@@ -111,20 +111,20 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
           <div className="rh-copy-body">
             <div className="rh-copy-main">
               {compactClass ? <div className="rh-copy-class-summary"><ClassPic c={selectedClass} /><span><b>{selectedClass.name}</b><small>{classLine(selectedClass)}</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1 · Which class?</h3>}
-              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to add this activity.</p> : <ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => { setClassId(id); setDestination('new'); setError(''); setShowClassPicker(false); }} />)}
+              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then add this activity.</p> : <ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => { setClassId(id); setDestination('new'); setError(''); setShowClassPicker(false); }} />)}
               <h3>{compactClass ? '1' : '2'} · Where should it go?</h3>
               <div className="rh-field"><span>Lesson</span>
                 <Select value={destination} options={destinationOptions} onChange={setDestination} label="Lesson" disabled={!classId || lessons === null} />
               </div>
               {destination === 'new' && <div className="rh-field"><label htmlFor="rh-new-lesson-title">New lesson name</label><input id="rh-new-lesson-title" value={newTitle} onChange={event => setNewTitle(event.target.value)} maxLength={120} /></div>}
               {destination === 'new' && <TopicChoice className="rh-field" topics={topics} value={topicId} onChange={setTopicId} />}
-              {destination === 'new' && <DateTimeField className="rh-field" label="When will you teach it? (if you know)" value={when} onChange={setWhen} />}
+              {destination === 'new' && <DateTimeField className="rh-field" label="Teaching date and time (optional)" value={when} onChange={setWhen} />}
               {destination === 'new' && <label className="check-row"><input type="checkbox" checked={showNow} onChange={event => setShowNow(event.target.checked)} />Show it to learners now</label>}
-              <p className="rh-muted">{destination !== 'new' ? 'The tasks go at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
+              <p className="rh-muted">{destination !== 'new' ? 'The tasks are added at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
             </div>
             <div className="rh-copy-parts">
               <h3>{compactClass ? '2' : '3'} · Which tasks?</h3>
-              <p className="rh-muted">Your notes and the answers come too. Learners never see them.{hasVersions && ' You choose who gets Learner A and Learner B in the lesson, under Versions beside the task.'}</p>
+              <p className="rh-muted">Your notes and the answers are copied too. Learners never see them.{hasVersions && ' You choose who gets Learner A and Learner B in the lesson, under Versions beside the task.'}</p>
               {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
             </div>
           </div>

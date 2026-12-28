@@ -70,7 +70,7 @@ try {
   assert.equal(await maker.getByRole('radio', { name: /Word maze/ }).getAttribute('aria-checked'), 'true', 'a word maze to start with');
   assert.equal(await maker.getByRole('radio', { name: 'Medium · 4 × 6' }).getAttribute('aria-checked'), 'true', 'medium to start with');
   assert.ok(await maker.getByRole('button', { name: 'Add the maze', exact: true }).isDisabled(), 'nothing to add yet');
-  await maker.getByText('Your maze appears here.').waitFor();
+  await maker.getByText('Your maze will appear here.').waitFor();
   await shot(teacher, '4.05-make-maze-start');
   const wayIn = maker.getByRole('textbox', { name: 'Add to the way out' });
   for (const word of ['went', 'bought', 'saw', 'ate', 'made', 'drank', 'ran']) { await wayIn.fill(word); await wayIn.press('Enter'); }
@@ -158,7 +158,7 @@ try {
   assert.equal(await sound.getByRole('radio', { name: /Sound maze/ }).getAttribute('aria-checked'), 'true');
   assert.equal(await sound.locator('.mm-rows .mm-sound').count(), 6, 'a linking sound for every phrase but the last');
   await sound.getByRole('list', { name: 'Checks' }).locator('li.ok').nth(3).waitFor();
-  assert.ok(said.length === 4 && (await sound.getByRole('list', { name: 'Checks' }).innerText()).includes('each turn matching its sound'));
+  assert.ok(said.length === 4 && (await sound.getByRole('list', { name: 'Checks' }).innerText()).includes('each turn matches its sound'));
   await shot(teacher, '4.05-sound-maze-maker');
   await sound.getByRole('button', { name: 'Cancel', exact: true }).click();
 

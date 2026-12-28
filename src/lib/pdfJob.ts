@@ -14,7 +14,7 @@ export function pdfJob(name: string, make: (at: (part?: number, says?: string) =
     // The viewer is open, so the panel has nothing more to say.
     if (show({ bytes, name: title })) window.setTimeout(() => jobsNow().forEach((j) => { if (j.name === file && j.state === 'done') dropJob(j.id); }), 0);
     else savePdf(bytes, title);
-  }, 'We couldn’t make the PDF just now. Your document is still here.');
+  }, 'We couldn’t make the PDF. Your document is still here.');
 }
 /** “Page 3 of 12”, as each page is drawn. */
 export const pageOf = (at: (part?: number, says?: string) => void) => (n: number, of: number) => at((n - 1) / of, `Page ${n} of ${of}`);

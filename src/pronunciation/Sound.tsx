@@ -14,7 +14,7 @@ import type { SayTime } from './model';
 /** Where a sound is: made just now, sent by a learner, or kept with the class. */
 export type From = { url: string } | { classId: string; file: SentFile } | { space: string; media: string };
 const keyOf = (f: From) => ('url' in f ? f.url : 'file' in f ? f.classId + f.file.id : f.space + '/' + f.media);
-export const urlOf = async (f: From): Promise<string> => { const u = 'url' in f ? f.url : 'file' in f ? await fileUrl(f.classId, f.file) : await audioUrl(f.space, f.media); if (!u) throw new Error('This sound has gone.'); return u; };
+export const urlOf = async (f: From): Promise<string> => { const u = 'url' in f ? f.url : 'file' in f ? await fileUrl(f.classId, f.file) : await audioUrl(f.space, f.media); if (!u) throw new Error('We couldn’t find this sound. It may have been deleted.'); return u; };
 
 let playing: HTMLAudioElement | null = null;
 export function usePlay(from: From, /** An example, which waits while the teacher plays the sounds for the class. */ example = false) {
@@ -38,7 +38,7 @@ export function usePlay(from: From, /** An example, which waits while the teache
   };
   return { state, toggle };
 }
-const SAID = { wait: 'Your teacher plays the sounds now.', failed: 'We couldn’t play that just now. Check your connection and try again.' };
+const SAID = { wait: 'Your teacher is playing the sounds now.', failed: 'We couldn’t play the sound. Check your connection and try again.' };
 export function PlayButton({ from, name, example, onPlayed }: { from: From; name: string; example?: boolean; onPlayed?: () => void }) {
   const { state, toggle } = usePlay(from, example);
   return <><button type="button" className="sy-play" aria-label={state === 'on' ? `Stop: ${name}` : `Play: ${name}`} aria-busy={state === 'loading'} onClick={() => { void toggle(); onPlayed?.(); }}><UiIcon name={state === 'on' ? 'videoStop' : 'videoPlay'} size={18} /></button>

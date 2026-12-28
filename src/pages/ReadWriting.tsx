@@ -108,7 +108,7 @@ export default function ReadWriting() {
     setError(''); setAsking({ done, of: list.length });
     const worker = async () => { for (let t = left.shift(); t; t = left.shift()) { try { await draftWriting({ classId, itemId, taskId, qid, learnerUid: t.uid }); } catch (e) { last = e as Error; if ((e as { code?: string }).code === 'functions/resource-exhausted') left.length = 0; } setAsking({ done: ++done, of: list.length }); } };
     await Promise.all([worker(), worker(), worker()]);
-    setAsking(null); if (last) setError((last as Error).message || 'We couldn’t make some of the first drafts just now. Try again, or write the feedback yourself.');
+    setAsking(null); if (last) setError((last as Error).message || 'We couldn’t make some of the first drafts. Try again, or write the feedback yourself.');
   };
   const go = (id: string | null) => { void flush(); setParams(id ? { of: id } : {}, { replace: !!open && !!id }); };
   const send = async (ids: string[]) => {
@@ -147,7 +147,7 @@ export default function ReadWriting() {
           : <CheckQueue rows={texts.map((t) => rowOf(t, node.choice, node.minWords))} one="text" many="texts" open={now ? open : null} onOpen={go} onSend={send} own
               tools={none.length > 0 && <div className="wfr-ask">
                 <AiButton type="button" className="btn" disabled={!!asking} onClick={() => void ask(none)}>{asking ? `Reading ${Math.min(asking.done + 1, asking.of)} of ${asking.of}…` : none.length === 1 ? 'Get a first draft' : `Get a first draft for ${none.length} texts`}</AiButton>
-                <p>Learners get back: {feedbackLine(node.choice)}. You check each one before you send it.{node.choice.kind === 'mark' && ' Marks from AI are estimates.'}</p>
+                <p>What learners get: {feedbackLine(node.choice)}. You check each one before you send it.{node.choice.kind === 'mark' && ' Marks from AI are estimates.'}</p>
                 {error && <p role="alert">{error}</p>}
               </div>}
               aside={summed.length > 0 ? <ClassMistakes rows={summed} many="texts" onOpen={go} /> : undefined}>
@@ -192,32 +192,32 @@ function OneText({ t, node, title, codes, classId, edit, change, unsaved, busy, 
           {mark && <div className="wfr-mark" role="dialog" aria-label={`The mark on “${mark.quote}”`} style={{ top }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicked(null); } }}>
             <p>{mark.quote}{mark.fix && ` › ${mark.fix}`}</p>
             {!mark.kind && <div className="wfr-codes" role="group" aria-label="Code">{codes.map((x) => <button key={x.code} type="button" title={x.meaning} aria-label={x.meaning} aria-pressed={mark.codes.includes(x.code)} onClick={() => { const next = mark.codes.includes(x.code) ? mark.codes.filter((y) => y !== x.code) : [...mark.codes, x.code]; if (next.length) put(mark.id, { codes: next }); }}>{x.code}</button>)}</div>}
-            <CheckText hint={mark.fix ? `${first} doesn’t see the correction.` : undefined} label={`What ${first} reads with it`} rows={1} max={400} value={mark.why} onChange={(why) => put(mark.id, { why })} />
-            <footer><button type="button" className="btn small-btn" onClick={() => off(mark.id)}>Take it off</button><button type="button" className="btn small-btn primary" autoFocus onClick={() => setPicked(null)}>Done</button></footer>
+            <CheckText hint={mark.fix ? `${first} doesn’t see the correction.` : undefined} label={`Comment for ${first}`} rows={1} max={400} value={mark.why} onChange={(why) => put(mark.id, { why })} />
+            <footer><button type="button" className="btn small-btn" onClick={() => off(mark.id)}>Remove the mark</button><button type="button" className="btn small-btn primary" autoFocus onClick={() => setPicked(null)}>Done</button></footer>
           </div>}
         </div>
       </section>
       <div className="chw-side">
         <TaskList task={d.task} />
         {guide && <section className="mkc">
-          <p className="mkc-head"><b>{whole ? (guide.scale === 'bands' ? `Band ${whole}` : whole) : 'No whole mark yet'}</b><span>{guide.name}. {t.check ? 'Our estimate. You decide.' : 'Choose a mark for each criterion.'}</span></p>
+          <p className="mkc-head"><b>{whole ? (guide.scale === 'bands' ? `Band ${whole}` : whole) : 'No whole mark yet'}</b><span>{guide.name}. {t.check ? 'The mark is our estimate. You decide.' : 'Choose a mark for each criterion.'}</span></p>
           {short && <p className="mkc-note">{short}</p>}
           <CriteriaFields guide={guide} first={d.first ?? {}} value={o.crit} why={d.why} proof={d.proof} onChange={(name, m) => change({ crit: { ...edit.crit, [name]: m } })} />
         </section>}
         <section className="chw-to">
           <h2>To {t.uids.length > 1 ? t.name : first}</h2>
           {t.uids.length > 1 && <p>{t.who} get the same feedback.</p>}
-          {t.check ? <p>{isMarked(t.mark) ? 'You sent this. Change it and send it again if you need to.' : 'A first draft from AI. Change anything you like. Nothing goes until you send it.'}</p>
-            : <><p>Write it yourself, or start from a first draft.</p><AiButton type="button" className="btn" disabled={busy} onClick={onAsk}>{busy ? 'Reading…' : 'Get a first draft'}</AiButton>{error && <p role="alert">{error}</p>}</>}
+          {t.check ? <p>{isMarked(t.mark) ? 'You’ve sent this feedback. You can still change it and send it again.' : 'This is a first draft from AI. Change anything you like. Your learner only sees the feedback when you press Send.'}</p>
+            : <><p>Write your own feedback, or start from a first draft.</p><AiButton type="button" className="btn" disabled={busy} onClick={onAsk}>{busy ? 'Reading…' : 'Get a first draft'}</AiButton>{error && <p role="alert">{error}</p>}</>}
           <CheckText label="What went well" value={o.well} onChange={(well) => change({ well })} />
           <CheckText label="Try this next" value={o.next} onChange={(next) => change({ next })} />
-          <CheckText label="The task" rows={1} max={300} value={o.tip} onChange={(tip) => change({ tip })} hint="Leave it empty to say nothing." />
-          {unsaved && <p role="alert">We couldn’t save your changes just now. They are still here, and go with the feedback when you send it.</p>}
+          <CheckText label="The task" rows={1} max={300} value={o.tip} onChange={(tip) => change({ tip })} hint="You can leave this box empty." />
+          {unsaved && <p role="alert">We couldn’t save your changes. They’re still here, and they’ll be included when you send the feedback.</p>}
         </section>
         {(d.forTeacher || o.rest.length > 0) && <section className="chw-you">
           <h2>For you</h2><p>{first} never sees this.</p>
           {d.forTeacher && <p>{d.forTeacher}</p>}
-          {o.rest.length > 0 && <><h3>Noticed, not sent: {o.rest.length}</h3><ul>{o.rest.map((r) => <li key={r.start}><span>“{r.quote}” › {r.fix}</span><button type="button" className="btn link small" onClick={() => change({ rest: o.rest.filter((x) => x !== r), marks: [...o.marks, { id: 'r' + r.start, start: r.start, end: r.end, quote: r.quote, codes: r.code ? [r.code] : [], fix: r.fix, why: r.why || (r.code ? '' : `Better: ${r.fix}`), ...(r.code ? {} : { kind: 'comment' as const }) }].sort((x, y) => x.start - y.start) })}>Mark it too</button></li>)}</ul></>}
+          {o.rest.length > 0 && <><h3>Noticed but not sent: {o.rest.length}</h3><ul>{o.rest.map((r) => <li key={r.start}><span>“{r.quote}” › {r.fix}</span><button type="button" className="btn link small" onClick={() => change({ rest: o.rest.filter((x) => x !== r), marks: [...o.marks, { id: 'r' + r.start, start: r.start, end: r.end, quote: r.quote, codes: r.code ? [r.code] : [], fix: r.fix, why: r.why || (r.code ? '' : `Better: ${r.fix}`), ...(r.code ? {} : { kind: 'comment' as const }) }].sort((x, y) => x.start - y.start) })}>Mark it too</button></li>)}</ul></>}
         </section>}
       </div>
     </div>

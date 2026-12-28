@@ -107,7 +107,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
           </span>
         </div>
         <div className="ttb-card-tools">
-          {mine && !lone && <IconBtn icon="trash" label="Take out (Delete)" onClick={onDelete} />}
+          {mine && !lone && <IconBtn icon="trash" label="Remove (Delete)" onClick={onDelete} />}
           <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
         </div>
       </div>
@@ -115,7 +115,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
         {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
         {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
-        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room is on its way'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
+        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
         {online && external(s) && (
           <Line
@@ -127,7 +127,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
                   {link.replace(/^https:\/\//, '').replace(/\?.*$/, '')}
                 </a>
               ) : s.video?.kind === 'meet' ? (
-                'The link is made in Google Calendar, once it’s connected in Settings'
+                'To make the link, connect Google Calendar in Settings'
               ) : (
                 'The link isn’t ready yet'
               )
@@ -138,7 +138,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {lone && <Line icon="calendar" title="A lesson with a time" sub={byTouch() ? 'Choose Edit to put the lesson in the calendar' : 'Drag it, or choose Edit, to put it in the calendar'} />}
         {clocks.length > 0 && <Line icon="timer" title={`${clock(o.start)} your time`} sub={clocks.join(' · ')} />}
         {!isClass && <Line icon="person" title={[s.ownerName ? `${s.ownerName} (organiser)` : '', ...(s.attendees ?? []).map((a) => s.names?.[a] ?? 'Colleague')].filter(Boolean).join(', ') || 'Just you'} />}
-        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation goes out within 15 minutes'} />}
+        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation will be sent within 15 minutes'} />}
         {!isClass && s.online && !external(s) && !lone && (mine || !!s.guest) && <GuestInvite s={s} o={o} mine={mine} />}
         {s.notes && <li className="ttb-notes">{s.notes}</li>}
       </ul>

@@ -6,7 +6,7 @@ import { tell } from '../lib/ask';
 import { Window } from './Window';
 import './aiYes.css';
 
-const NOT_SAVED = 'We couldn’t save your answer just now. Check your connection and try again. Nothing was sent.';
+const NOT_SAVED = 'We couldn’t save your answer. Check your connection and try again. Nothing was sent.';
 
 /** Who gets what, in plain words. The same list as on the Trust pages (services we use). */
 export function AiWho({ learner }: { learner: boolean }) {
@@ -54,7 +54,7 @@ type Parts = { Row: (p: { title: string; hint?: string; children: React.ReactNod
 /** Settings, AI. */
 export function AiYesSettings({ learner, Row, Toggle }: { learner: boolean } & Parts) {
   const answer = useAiAnswer(), [error, setError] = useState('');
-  const save = (yes: boolean) => { setError(''); void saveAiAnswer(yes ? 'yes' : 'later').catch(() => setError('We couldn’t save that just now. Check your connection and try again.')); };
+  const save = (yes: boolean) => { setError(''); void saveAiAnswer(yes ? 'yes' : 'later').catch(() => setError('We couldn’t save your answer. Check your connection and try again.')); };
   const label = learner ? 'AI can help me' : 'Use AI with my work';
   return (
     <>

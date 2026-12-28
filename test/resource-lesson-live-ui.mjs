@@ -247,7 +247,7 @@ try {
   await teacher.locator('.lesson-file-shell .task-frame .ca-cue').waitFor();
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
   assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');
-  assert.equal(await teacher.getByRole('radiogroup', { name: 'Whose screen to show' }).count(), 0, 'learner preview has no switch into the teacher or another learner view');
+  assert.equal(await teacher.getByRole('radiogroup', { name: 'Choose a screen to show' }).count(), 0, 'learner preview has no switch into the teacher or another learner view');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/standalone-cue-learner-preview.png` });
   console.log('PASS Resource Hub and personal Lesson file live entry, guest join, task, submit, end, history, and Class-origin gate (mock callable).');
 } finally {

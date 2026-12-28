@@ -43,7 +43,7 @@ export async function makingThings(s, base) {
   // It couldn't be made: the page is as it was, the usual message, and it works the next time.
   await slow(0); await p.goto(base + '/minigames'); const game = p.locator('.mk-card').first(); await game.waitFor(); await p.waitForTimeout(900); await fail();
   await game.focus(); await p.keyboard.press('Enter'); await screen.getByText('Making your minigame…').waitFor();
-  const told = p.getByRole('alertdialog'); await told.waitFor(); assert.match(await told.innerText(), /We couldn’t make the minigame just now\.\s+Check your connection and try again\./);
+  const told = p.getByRole('alertdialog'); await told.waitFor(); assert.match(await told.innerText(), /We couldn’t make the minigame\.\s+Check your connection and try again\./);
   assert.equal(await screen.count(), 0); assert.match(p.url(), /\/minigames$/); assert.deepEqual(await files('minigame'), []);
   await told.getByRole('button', { name: 'Got it' }).click(); assert.ok(await game.evaluate((e) => e === document.activeElement), 'and the keyboard is where it was');
   // Left with Escape while it is made: the page stays, and it says where the file is when it is ready.
@@ -53,9 +53,9 @@ export async function makingThings(s, base) {
 
   // With no connection the lesson can still be used: what waits to be saved is said, and nothing covers the page.
   await p.goto(`${base}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await p.locator('.task-frame .task-title').first().waitFor(); await s.ctx.setOffline(true);
-  await p.locator('.task-frame .task-title').first().click(); await p.keyboard.type('Written offline'); await p.getByText('Waiting for connection').waitFor();
+  await p.locator('.task-frame .task-title').first().click(); await p.keyboard.type('Written offline'); await p.getByText('No connection').waitFor();
   assert.ok(await p.evaluate(() => { const e = document.querySelector('.task-frame .task-title'), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'with no connection the lesson is covered');
-  await s.ctx.setOffline(false); await p.getByText('Waiting for connection').waitFor({ state: 'detached' });
+  await s.ctx.setOffline(false); await p.getByText('No connection').waitFor({ state: 'detached' });
   // A new lesson in a class: the same screen, over its window; a failure keeps the window and its words.
   await p.evaluate(async (c) => { const { collection, getDocs, deleteDoc } = await import('/test/mock/firestore.ts'); for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref); }, s.demo.classId);
   await p.goto(`${base}/class/${s.demo.classId}`); await p.getByRole('button', { name: 'Make a lesson', exact: true }).click(); await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();

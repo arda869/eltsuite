@@ -6,7 +6,7 @@ import './rooms/rooms.css';
 // Task and Tools. A dot says a hand is up; the time left stands on Tools, so it is seen from any tab.
 export type PaneTab = 'people' | 'groups' | 'task' | 'tools';
 const NAMES: Record<PaneTab, string> = { people: 'People', groups: 'Groups', task: 'Task', tools: 'Tools' };
-export function PaneTabs({ tabs, tab, onTab, names, hand, note, onPopOut, onClose, popLabel = 'Open in its own window' }: { /** On a phone, where the pane lies over the task. */ onClose?: () => void; tabs: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; names?: Partial<Record<PaneTab, string>>; hand?: boolean; note?: ReactNode; onPopOut?: () => void; popLabel?: string }) {
+export function PaneTabs({ tabs, tab, onTab, names, hand, note, onPopOut, onClose, popLabel = 'Open in a separate window' }: { /** On a phone, where the pane lies over the task. */ onClose?: () => void; tabs: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; names?: Partial<Record<PaneTab, string>>; hand?: boolean; note?: ReactNode; onPopOut?: () => void; popLabel?: string }) {
   return (
     <div className="rm-tabs">
       <div className="rm-tablist" role="tablist" aria-label="In this lesson" onKeyDown={(e) => {

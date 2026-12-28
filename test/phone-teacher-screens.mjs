@@ -96,7 +96,7 @@ async function teaching(s, BASE, axe) {
   const shown = () => f.locator('.frame-body .gap-result, .frame-body .gap-revealed, .frame-body [data-revealed]').count();
   await press('Show answers').tap(); await press('Hide answers').waitFor(); assert.equal((await live()).revealed.one, -1); await pic(f, 'answers-on'); await press('Hide answers').tap(); await press('Show answers').waitFor(); assert.ok(!(await live()).revealed.one, `answers stay: ${await shown()}`);
   await press('Tools').tap(); await axe(f, 'Tools on a phone'); await sheet('Tools').getByRole('switch', { name: /^Follow me/ }).tap(); await until(f, 'nobody follows', async () => (await live()).sync === true); await pic(f, 'tools');
-  await sheet('Tools').getByRole('button', { name: /^How answers show/ }).tap(); await sheet('How answers show').getByRole('radio', { name: /^One at a time/ }).tap(); await top.getByText('Following you').waitFor();
+  await sheet('Tools').getByRole('button', { name: /^How to show answers/ }).tap(); await sheet('How to show answers').getByRole('radio', { name: /^One at a time/ }).tap(); await top.getByText('Following you').waitFor();
   await press('Show answers').tap(); await press('Next answer').tap(); await press('Hide answers').tap(); await press('Show answers').waitFor();
   // The timer: its time is on the button.
   await press('Tools').tap(); await sheet('Tools').getByRole('button', { name: 'Timer', exact: true }).tap(); await sheet('Timer').getByRole('button', { name: '5 min', exact: true }).tap(); await until(f, 'no time on the button', async () => /4:|5:/.test(await bar.innerText())); assert.equal(await f.locator('.pho-sheet').count(), 0);
@@ -108,7 +108,7 @@ async function teaching(s, BASE, axe) {
   await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(400); await pic(f, 'teaching-sideways'); await axe(f, 'Teaching on a phone on its side'); await roomy(f, 'Teaching on its side', '.suite-topbar button, .suite-topbar a, .pt-bar button');
   assert.deepEqual(await bar.locator('button:visible').evaluateAll((l) => l.filter((b) => { const r = b.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || r.right > innerWidth; }).length), 0); await press('Notes').tap(); await sheet('Your notes').waitFor(); await close(sheet('Your notes'));
   // End asks first.
-  await top.getByRole('button', { name: 'End the lesson', exact: true }).tap(); await f.getByRole('button', { name: 'End the lesson', exact: true }).last().waitFor(); await f.getByText(/Learners stop following/).waitFor(); await f.getByRole('button', { name: 'Cancel', exact: true }).tap(); assert.ok(await bar.count());
+  await top.getByRole('button', { name: 'End the lesson', exact: true }).tap(); await f.getByRole('button', { name: 'End the lesson', exact: true }).last().waitFor(); await f.getByText(/screens stop following yours/).waitFor(); await f.getByRole('button', { name: 'Cancel', exact: true }).tap(); assert.ok(await bar.count());
   await f.context().close();
 }
 

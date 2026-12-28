@@ -19,9 +19,9 @@ export function PausedGate({ children }: { children: ReactNode }) {
           <Wordmark />
         </span>
         <h1>{going ? 'Your account is being deleted' : 'Your account is paused'}</h1>
-        {going ? <p className="hint">Your classes and your files are going too. It can take a few minutes. You can close this page.</p> : <>
-          <p className="hint">Your classes, lessons and files are kept. To use ELT Suite again, write to the person who runs your account or your organisation.</p>
-          <p className="hint">If you were changing something when it was paused, the last change may not be saved.</p>
+        {going ? <p className="hint">Your classes and files are being deleted too. Deleting can take a few minutes. You can close this page.</p> : <>
+          <p className="hint">Your classes, lessons and files are safe. To use ELT Suite again, write to the person who runs your account or your organisation.</p>
+          <p className="hint">If you were changing something, your last change may not be saved.</p>
         </>}
         <button type="button" className="btn" onClick={() => void signOutNow()}>
           Sign out

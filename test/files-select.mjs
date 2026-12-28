@@ -16,7 +16,7 @@ export async function filesSelect(s, b, base, axe, out) {
   const names = ['Alpha notes', 'Bravo words', 'Charlie plan', 'Delta letter'];
   const item = (n, q = p) => q.locator('[data-sel]').filter({ hasText: n }).first();
   const chosen = async (q = p) => (await q.locator('[data-sel].chosen').allInnerTexts()).map((t) => names.find((n) => t.includes(n)) ?? t).sort();
-  const bar = p.getByRole('toolbar', { name: 'What to do with what you chose' });
+  const bar = p.getByRole('toolbar', { name: 'Actions for the selected files' });
   const here = () => p.url().includes('/my-files') || p.url().includes('/collab');
 
   // The first page shows the files, old ones too, and a filter from another day is gone.
@@ -168,7 +168,7 @@ export async function filesTold(s, base, sound) {
 
   // A lesson can't take the name of another in its folder, and says so.
   await p.goto(base + '/doc/' + ids['Second lesson']); const name = p.getByRole('textbox', { name: 'Title', exact: true }); await name.click(); await name.fill('First lesson'); await p.keyboard.press('Enter');
-  await p.getByRole('dialog').or(p.getByRole('alertdialog')).filter({ hasText: 'already called “First lesson”' }).waitFor();
+  await p.getByRole('dialog').or(p.getByRole('alertdialog')).filter({ hasText: 'already a file called “First lesson”' }).waitFor();
   assert.equal(await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k].title, doc('Second lesson')), 'Second lesson');
   await p.keyboard.press('Escape'); await name.click(); await name.fill('Third lesson'); await p.keyboard.press('Enter');
   await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k].title === 'Third lesson', doc('Second lesson'));

@@ -94,7 +94,7 @@ function run(build: () => Promise<Built>, to: Going & { ids: { mediaId: string; 
       void keeping.then(() => drafts.remove(draft)).catch((e) => console.warn(e)).then(free);
     } catch (e) {
       if (!(e instanceof KeepEditing) && navigator.onLine !== false) console.error('A recording did not go up', e);
-      const why = navigator.onLine === false ? 'You’re offline. Try again when you’re back.' : (e as { code?: string })?.code === 'permission-denied' ? 'There may not be enough space left for it. Delete something you don’t need, then try again.' : 'It didn’t go up. Check your connection and try again.';
+      const why = navigator.onLine === false ? 'You’re offline. Try again when you’re back.' : (e as { code?: string })?.code === 'permission-denied' ? 'You may not have enough space left. Delete something you don’t need, then try again.' : 'The upload didn’t finish. Check your connection and try again.';
       const again = () => { if (jobOf(job)?.state !== 'going') void go(); };
       setJob(job, { state: 'failed', why, again });
       setSending(key, { failed: true, again });

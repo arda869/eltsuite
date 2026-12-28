@@ -207,7 +207,7 @@ function People() {
       setQ('');
       openC(id);
     } catch (e) {
-      setError(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
+      setError(chatError(e, 'We couldn’t open this chat. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
@@ -224,7 +224,7 @@ function People() {
       goto({ c: id, tab: 'shared' }, show, true);
       setGiving(id);
     } catch (e) {
-      void tell(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
+      void tell(chatError(e, 'We couldn’t open this chat. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
@@ -236,13 +236,13 @@ function People() {
     const all = deletesForAll(c, me.key) && !isSelf(c);
     const name = chatTitle(c, me.key);
     const which = c.kind === 'dm' ? `your chat with ${name}` : `“${name}”`;
-    const ok = await ask(all ? `Delete ${which}? It goes for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? It goes from your list, with its messages so far. The others keep theirs. If someone writes again, it comes back.`, { ok: 'Delete chat', cancel: 'Keep it' });
+    const ok = await ask(all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: 'Delete chat', cancel: 'Keep it' });
     if (!ok) return;
     try {
       await deleteChat(c, me.key);
       if (c.id === cur?.id) goto({}, show, true);
     } catch {
-      void tell('We couldn’t delete the chat just now. Try again.');
+      void tell('We couldn’t delete the chat. Try again.');
     }
   };
   const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
@@ -331,10 +331,10 @@ function People() {
       const near = (book ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
       const rest = (book ?? []).filter((m) => !near.includes(m));
       const count = (inOrg: boolean) => (book ?? []).filter((m) => m.inOrg === inOrg).length;
-      add('around', 'Around now', near.map((m) => mateRow(m)));
+      add('around', 'Online now', near.map((m) => mateRow(m)));
       if (org) add('org', `${org.name} · ${count(true)}`, rest.filter((m) => m.inOrg).map((m) => mateRow(m)));
       add('others', org ? `Elsewhere · ${count(false)}` : `Your colleagues · ${count(false)}`, rest.filter((m) => !m.inOrg).map((m) => mateRow(m)));
-      if (canInvite && links.length) add('links', `Invitations · ${links.length}`, [{ key: 'links', name: links.length === 1 ? 'An invitation link is open' : `${links.length} invitation links are open`, sub: 'Whoever opens it can become your colleague', face: <span className="pp-add-ic is-row" aria-hidden="true"><UiIcon name="link" size={18} /></span>, on: inviting, open: () => goto({ invite: '' }) }]);
+      if (canInvite && links.length) add('links', `Invitations · ${links.length}`, [{ key: 'links', name: links.length === 1 ? 'An invitation link is open' : `${links.length} invitation links are open`, sub: 'Anyone who opens the link can become your colleague', face: <span className="pp-add-ic is-row" aria-hidden="true"><UiIcon name="link" size={18} /></span>, on: inviting, open: () => goto({ invite: '' }) }]);
     } else {
       const mine = chats.filter((c) => show === 'all' || (show === 'groups' ? c.kind === 'group' : c.kind === 'dm' && c.members.some((k) => k !== me.key && c.roles[k] === 'learner')));
       const wait = mine.filter((c) => isNew(c) || c.id === stay.current);
@@ -347,10 +347,10 @@ function People() {
   }
   const nobody = !me || chats === null ? 'Opening your chats…'
     : looking ? (dir?.loading || stillLooking ? 'Looking…' : 'Nothing found. Try part of a name.')
-      : show === 'colleagues' ? (book === null ? 'One moment…' : canInvite ? 'No colleagues yet. Send a teacher your link, and they’ll appear here when they say yes.' : 'No colleagues yet. Teachers your organisation adds appear here.')
-        : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class and they’ll appear here.')
-          : show === 'groups' ? 'No groups yet. Start one with + and it’ll appear here.'
-            : teacher ? 'No chats yet. Start one with + and it’ll appear here.'
+      : show === 'colleagues' ? (book === null ? 'One moment…' : canInvite ? 'No colleagues yet. Send a teacher your link to add one.' : 'No colleagues yet. Teachers your organisation adds will be here.')
+        : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class to see them here.')
+          : show === 'groups' ? 'No groups yet. Start one with +.'
+            : teacher ? 'No chats yet. Start one with +.'
               : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
@@ -431,7 +431,7 @@ function People() {
               </div>
             )}
             {onePane && teacher && !looking && show === 'all' && (
-              <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s around, and what’s shared</span><UiIcon name="next" size={16} /></button>
+              <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s online, and shared files</span><UiIcon name="next" size={16} /></button>
             )}
             {me && <ReportNews me={me.key} />}
             {sections.length ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} /> : <p className="pp-none" role="status">{nobody}</p>}
@@ -462,7 +462,7 @@ function People() {
                 {tabs}
                 {shared ?? <div className="msg-empty">
                   <strong>{withChats ? `You haven’t written to ${firstOf(person!.name)} yet` : 'Messages are off for you'}</strong>
-                  <span className="hint">{!withChats ? 'Your chats are kept. If you need them, ask the person who runs your account or your organisation.' : person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
+                  <span className="hint">{!withChats ? 'Your chats are safe. If you need them, ask the person who runs your account or your organisation.' : person!.role === 'teacher' ? 'Send a message, a file or a lesson to copy.' : 'Send a message, or a question they can answer in the chat.'}</span>
                   {withChats && <button type="button" className="btn primary" disabled={!!busy} onClick={() => void write(person!)}>{busy ? 'Opening the chat…' : `Write to ${firstOf(person!.name)}`}</button>}
                 </div>}
               </div>

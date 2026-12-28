@@ -8,7 +8,7 @@ const why = (kind: Exclude<Heard['kind'], 'said'>, instead: Instead) => ({
   nothing: `We didn’t hear any words. Try again, or ${instead}.`,
   refused: `The microphone is off for this page. You can ${instead} instead.`,
   noMic: `We can’t find a microphone. You can ${instead} instead.`,
-  cannot: `Your browser can’t listen just now. You can ${instead} instead.`,
+  cannot: `Your browser can’t listen right now. You can ${instead} instead.`,
 }[kind]);
 // Told once in a visit, not kept anywhere.
 let told = false;

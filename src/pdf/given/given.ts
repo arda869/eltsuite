@@ -52,7 +52,7 @@ export const putInLesson = (fileId: string, classId: string, lesson: string, tit
 /** What the server said, when it had words of its own for why not. */
 export const ownWords = (e: unknown) => (/(failed-precondition|permission-denied|invalid-argument)$/.test((e as { code?: string })?.code ?? '') && / /.test((e as Error).message) ? (e as Error).message : '');
 /** Why it wasn't given. */
-export const whyNotGiven = (e: unknown) => ownWords(e) || 'We couldn’t give the PDF to the class just now. Check your connection and try again. Your PDF is safe.';
+export const whyNotGiven = (e: unknown) => ownWords(e) || 'We couldn’t give the PDF to the class. Check your connection and try again. Your PDF is safe.';
 
 /** Everybody's answers to one given PDF, for the class's teachers. */
 export function useGivenAnswers(g: Given | null): AnswerDoc[] | null {

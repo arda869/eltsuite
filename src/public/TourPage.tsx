@@ -17,34 +17,34 @@ type Entry = { id: string; name: string; app?: string; icon?: string; lines: str
 type Part = { id: string; menu: string; heading: string; shots: Panel[]; entries: Entry[] };
 
 const PARTS: Part[] = [
-  { id: 'plan', menu: 'Plan', heading: 'Plan with a clear purpose.', shots: [SHOTS.classes, SHOTS.hub], entries: [
+  { id: 'plan', menu: 'Plan', heading: 'Plan your lessons.', shots: [SHOTS.classes, SHOTS.hub], entries: [
     { id: 'classes', app: 'classes', name: 'Classes', lines: ['Keep each class with its lessons, learners and work.', 'Add your learners’ names. They sign in with the class code and a PIN.'] },
-    { id: 'lessons', app: 'lessons', name: 'Lessons', lines: ['Every lesson you make, in your classes and on its own.'] },
-    { id: 'lesson-editor', icon: 'edit', name: 'Lesson editor', lines: ['Bring text, questions, pictures and recordings together, with your notes beside each activity.', 'Mark stress and phonemic symbols as you would on the board.', 'See it on Screen and on Paper as you write.'] },
-    { id: 'resource-hub', app: 'resourcehub', name: 'Resource Hub', lines: ['Find a ready activity and look through every page.', 'Adapt it for your class, or copy it straight into a lesson.'] },
-    { id: 'timetable', app: 'timetable', name: 'Calendar', lines: ['Your classes and meetings, week by week.'] },
+    { id: 'lessons', app: 'lessons', name: 'Lessons', lines: ['Every lesson you’ve made.'] },
+    { id: 'lesson-editor', icon: 'edit', name: 'Lesson editor', lines: ['Put text, questions, pictures and recordings together, with your notes beside each activity.', 'Mark stress and phonemic symbols, as you would on the board.', 'See it on Screen and on Paper as you write.'] },
+    { id: 'resource-hub', app: 'resourcehub', name: 'Resource Hub', lines: ['Find a ready-made activity and look through every page.', 'Adapt an activity for your class or copy it into a lesson.'] },
+    { id: 'timetable', app: 'timetable', name: 'Calendar', lines: ['Your classes and meetings for the week.'] },
     { id: 'home', app: 'home', name: 'Home', lines: ['Your day at a glance, and the work you last opened.'] },
   ] },
   { id: 'make', menu: 'Make materials', heading: 'Make materials that fit your lesson.', shots: [SHOTS.recording, SHOTS.board, SHOTS.balloon], entries: [
-    { id: 'media-editor', app: 'media', name: 'Media Editor', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.', 'Edit classroom clips and add captions.'] },
-    { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Scanned pages become searchable, on your own computer.'] },
-    { id: 'communicative-activities', icon: 'board', name: 'Communicative activities', lines: ['Board games, bingo, cards and dominoes, ready to fill with your language.', 'Play them on screen or print them to cut out.'] },
+    { id: 'media-editor', app: 'media', name: 'Media Editor', lines: ['Record and edit the listening for your lesson, with its script.', 'Each speaker can have their own track and voice.', 'Edit classroom videos and add captions.'] },
+    { id: 'pdf', app: 'pdf', name: 'PDF', lines: ['Write on PDFs, alone or with colleagues.', 'Make scanned pages searchable, on your own computer.'] },
+    { id: 'communicative-activities', icon: 'board', name: 'Communicative activities', lines: ['Board games, bingo, cards and dominoes with your own language.', 'Play the games on screen, or print and cut them out.'] },
     { id: 'minigames', app: 'minigames', name: 'Minigames', lines: ['Short games for words, sounds and sentences.', 'Put one in a lesson, or share it with a link or a QR code.'] },
-    { id: 'my-files', app: 'files', name: 'My Files', lines: ['Your lessons, documents, flashcards and recordings, in folders you choose.'] },
+    { id: 'my-files', app: 'files', name: 'My Files', lines: ['Your lessons, documents, flashcards and recordings, in your own folders.'] },
   ] },
   { id: 'teach', menu: 'Teach', heading: 'Teach from the lesson you prepared.', shots: [SHOTS.live, SHOTS.calendar, SHOTS.print], entries: [
-    { id: 'teach-live', icon: 'followMe', name: 'Teach live', lines: ['Open your lesson and teach it live.', 'Reveal each step and see learners’ answers as they arrive.'] },
-    { id: 'rooms', app: 'timetable', name: 'Video rooms and calls', lines: ['A video room for each class, and calls with a colleague or learner, from your Calendar.'] },
-    { id: 'print', icon: 'print', name: 'Print', lines: ['Every lesson becomes professionally designed A4 pages.', 'The answer key and cut-out cards come with it.'] },
+    { id: 'teach-live', icon: 'followMe', name: 'Teach live', lines: ['Open your lesson and start teaching.', 'Show one step at a time and see learners’ answers as they arrive.'] },
+    { id: 'rooms', app: 'timetable', name: 'Video rooms and calls', lines: ['Each class has a video room. You can also call a colleague or learner from your Calendar.'] },
+    { id: 'print', icon: 'print', name: 'Print', lines: ['Every lesson prints as a clear A4 worksheet.', 'The answer key and cut-out cards come with it.'] },
   ] },
-  { id: 'follow-up', menu: 'Follow up', heading: 'Let learner work inform what comes next.', shots: [SHOTS.results], entries: [
-    { id: 'answers', icon: 'answers', name: 'Answers and feedback', lines: ['Look at each answer, add a mark or a comment.', 'Keep good work in a learner’s portfolio.'] },
-    { id: 'progress', icon: 'poll', name: 'Class progress', lines: ['Class and learner reports bring results together across lessons, so you can see what to go back to.'] },
-    { id: 'people', app: 'people', name: 'People', lines: ['Chat with learners and colleagues, next to the work you’re talking about.', 'See the teachers you work with, and what you share with them.'] },
+  { id: 'follow-up', menu: 'Follow up', heading: 'Use learners’ work to plan what comes next.', shots: [SHOTS.results], entries: [
+    { id: 'answers', icon: 'answers', name: 'Answers and feedback', lines: ['Look at each answer, and add a mark or a comment.', 'Add good work to a learner’s portfolio.'] },
+    { id: 'progress', icon: 'poll', name: 'Class progress', lines: ['Class and learner reports show results across lessons, so you can see what to go over again.'] },
+    { id: 'people', app: 'people', name: 'People', lines: ['Message learners and colleagues next to your lesson or document.', 'See your colleagues and what you share with them.'] },
   ] },
   { id: 'grow', menu: 'Grow', heading: 'Keep your own learning close.', shots: [SHOTS.plan], entries: [
-    { id: 'reading-journal', icon: 'notebook', name: 'Reading Journal', lines: ['Keep notes on what you read about teaching.'] },
-    { id: 'collab', app: 'collab', name: 'Collab', lines: ['Write documents together, live, with comments and suggestions.', 'Pronunciation marks work there too.'] },
+    { id: 'reading-journal', icon: 'notebook', name: 'Reading Journal', lines: ['Keep notes on your reading about teaching.'] },
+    { id: 'collab', app: 'collab', name: 'Collab', lines: ['Write documents with colleagues, and add comments and suggestions.', 'Pronunciation marks work there too.'] },
   ] },
 ];
 
@@ -66,7 +66,7 @@ export function TourPage() {
       <main id="public-main" className="pub-page tour">
         <header className="tour-intro">
           <h1>Take a look around.</h1>
-          <p className="ht-lede">ELT Suite is organised around what you do as a teacher. Jump to the part you’re most curious about.</p>
+          <p className="ht-lede">Choose a part of your teaching to see how ELT Suite helps.</p>
         </header>
         <nav className="tour-menu" aria-label="Parts of the tour">
           {PARTS.map((p) => <Link key={p.id} to={`/tour#${p.id}`} aria-current={at === p.id ? 'true' : undefined}>{p.menu}</Link>)}

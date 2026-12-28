@@ -29,7 +29,7 @@ function usePresenceAll(ids: string[]) {
 function Average({ classId, item }: { classId: string; item: Item }) {
   const answers = useItemAnswers(classId, item.id, item.type === 'exam');
   const v = itemAverage([...new Set(answers.map((a) => a.learnerUid))].map((uid) => itemResult(item, answers.filter((a) => a.learnerUid === uid))));
-  return v === null ? null : <span className="ch-pct" title="The average so far">{v}%</span>;
+  return v === null ? null : <span className="ch-pct" title="Average so far">{v}%</span>;
 }
 
 export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items: Record<string, Item[]> }) {
@@ -54,7 +54,7 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
   const who = (people: string[]) => people.length <= 2 ? people.join(' and ') : `${people.slice(0, 2).join(', ')} and ${people.length - 2} more`;
   if (!online.length && !day.length) return null;
   return (
-    <section className="ch-act" aria-label="Learners now and lately">
+    <section className="ch-act" aria-label="Recent activity">
       {online.length > 0 && <h2>Here now</h2>}
       {online.slice(0, 5).map((p) => {
         const item = (items[p.classId] ?? []).find((i) => i.id === p.itemId);

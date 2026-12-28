@@ -43,7 +43,7 @@ export function ResourceLessonLiveLearner() {
   const task = state?.currentTask;
   useEffect(() => { setResponses(state?.responses || {}); setSubmittedTask(state?.responses && Object.keys(state.responses).length ? task?.id || '' : ''); }, [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const join = async () => {
-    if (!/^\d{6}$/.test(code)) { setError('Enter the 6-digit code shown by your teacher.'); return; }
+    if (!/^\d{6}$/.test(code)) { setError('Type the 6-digit code from your teacher.'); return; }
     if (!name.trim()) { setError('Add your name to join.'); return; }
     setBusy(true); setError('');
     try {
@@ -85,7 +85,7 @@ export function ResourceLessonLiveLearner() {
         </main>
         {!finished && <LiveDock className="rll-live-float"><div className="signal-bar" role="group" aria-label="Tell your teacher">
           <IconBtn icon="hand" label={state?.signal?.hand ? 'Lower your hand' : 'Raise your hand'} active={!!state?.signal?.hand} onClick={() => void signal('hand', !state?.signal?.hand)} />
-          <IconBtn icon="stuck" label={state?.signal?.stuck ? 'I am OK now' : 'I’m stuck: tell your teacher'} active={!!state?.signal?.stuck} onClick={() => void signal('stuck', !state?.signal?.stuck)} />
+          <IconBtn icon="stuck" label={state?.signal?.stuck ? 'I’m OK now' : 'I’m stuck: tell your teacher'} active={!!state?.signal?.stuck} onClick={() => void signal('stuck', !state?.signal?.stuck)} />
           <span className="sig-react"><IconBtn icon="react" label="Send a reaction" active={reactionsOpen} aria-expanded={reactionsOpen} onClick={() => setReactionsOpen(open => !open)} />
             {reactionsOpen && <span className="sig-pop">{REACTIONS.map(reaction => <button key={reaction.key} type="button" aria-label={reaction.label} title={reaction.label} onClick={() => { void signal('reaction', reaction.key); setReactionsOpen(false); }}><Icon name={reaction.icon} size="22" /></button>)}</span>}
           </span>

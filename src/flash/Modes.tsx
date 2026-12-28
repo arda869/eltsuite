@@ -42,7 +42,7 @@ export const MODES: { k: Mode; label: string; about: string; icon: string }[] = 
   { k: 'test', label: 'Test', about: 'A practice test with the question types you choose.', icon: 'quiz' },
   { k: 'match', label: 'Match', about: 'Match the pairs against the clock.', icon: 'timer' },
   { k: 'spell', label: 'Spell', about: 'Listen and write the word.', icon: 'mic' },
-  { k: 'review', label: 'Review', about: 'The cards that are due today, spaced out so they stay in your memory.', icon: 'calendar' },
+  { k: 'review', label: 'Review', about: 'The cards that are due today. They’re spaced out to help you remember them.', icon: 'calendar' },
 ];
 
 export type Opts = { ask: Ask; starred: boolean; accent: Accent; audio: boolean };
@@ -106,7 +106,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
     const plan = reviewPlan(cards, study.progress, { starred: opts.starred });
     return { known: k, learning: l, fresh: cards.length - k - l, due: plan.due.length, next: plan.next, starred: s, said };
   }, [cards, study.progress, opts.starred]);
-  if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add a few words to the set, then come back to practise them.</span></div>;
+  if (!cards.length) return <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Add a few words to the set, then practise them.</span></div>;
   const props = { set, cfg, cards: pool, all: cards, study, opts };
   // Closing it goes back to where it was opened: the ways to study, or the set.
   const leave = () => { setMode(null); setSubset(null); stopSaying(); if (straight) onClose?.(); };
@@ -192,7 +192,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
           <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !heard.on}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>
-            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. The next card comes back ${whenLabel(counts.next)}.` : 'Nothing due now.'} Cards come back just before you’d forget them.` : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.about}</span>
+            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. Your next review is ${whenLabel(counts.next)}.` : 'Nothing due now.'} You see each card again just before you’d forget it.` : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.about}</span>
           </button>
         ))}
       </div>
@@ -221,7 +221,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
             <label>Accent
               <NSelect value={opts.accent} onChange={(e) => setOpts({ accent: e.target.value as Accent })}><option value="en-GB">British</option><option value="en-US">American</option><option value="en-AU">Australian</option></NSelect>
             </label>
-            <button type="button" className="btn link small" onClick={() => void ask('Start again with this set? Your known and still learning cards are cleared. Starred cards stay starred. You can’t undo this.', { ok: 'Start again', danger: true }).then((ok) => ok && study.reset(cards.map((c) => c.id)))}>Start again</button>
+            <button type="button" className="btn link small" onClick={() => void ask('Start again with this set? You’ll lose your record of known and still learning cards. Starred cards stay starred. You can’t undo this.', { ok: 'Start again', danger: true }).then((ok) => ok && study.reset(cards.map((c) => c.id)))}>Start again</button>
           </div>
         )}
       </section>
@@ -365,8 +365,8 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   if (!c) {
     const learnIds = round.learn;
     return framed(
-      <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You went through every card' : 'You know every card in this round') : 'That’s the end of the set'} actions={<>
-        {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Keep going with {learnIds.length} still learning</button>}
+      <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You’ve seen every card' : 'You know every card in this round') : 'You’ve reached the end of the set'} actions={<>
+        {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Practise the {learnIds.length} you’re still learning</button>}
         <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Start again</button>
         {track && last && <button type="button" className="btn" onClick={undo}>Undo the last answer</button>}
       </>}>
@@ -389,9 +389,9 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
         <div className="st-say-line">
           {track && was
             ? <span className="st-was" role="status"><span><b>{promptOf(sidesOf(cfg, was), opts.ask).front || 'The last card'}</b>: {knew ? 'I know it' : 'Still learning'}</span><button type="button" onClick={undo}><Glyph icon="undo" size={18} />Undo</button></span>
-            : <span className="st-rest">{track ? 'Tap to turn. Swipe right if you know it, left if you’re still learning.' : 'Tap to turn. Swipe to go from card to card.'}</span>}
-          {track && <span className="st-let know" aria-hidden="true">Let go to say you know it.</span>}
-          {track && <span className="st-let learn" aria-hidden="true">Let go to keep learning it.</span>}
+            : <span className="st-rest">{track ? 'Tap to turn. Swipe right if you know the card, left if you’re still learning.' : 'Tap to turn. Swipe to go from card to card.'}</span>}
+          {track && <span className="st-let know" aria-hidden="true">Let go to say you know this card.</span>}
+          {track && <span className="st-let learn" aria-hidden="true">Let go to keep learning this card.</span>}
         </div>
         {track ? (
           <div className="st-sort">
@@ -649,7 +649,7 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
   return (
     <div className="st-test">
       {done && (
-        <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, each.length) ?? 0)}%</span><span><b>{score}</b> of {each.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === each.length ? 'Every answer is right.' : 'The right answers are shown under each question.'}</span>
+        <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, each.length) ?? 0)}%</span><span><b>{score}</b> of {each.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === each.length ? 'Every answer is right.' : 'The right answers are under each question.'}</span>
           <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
       )}
       {done && (() => {
@@ -657,7 +657,7 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
         const ok = words('right'), no = words('wrong', 'near'), blank = words('skipped');
         return (
           <div className="st-review-g" aria-label="Your answers by word">
-            <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">{blank.length ? 'Nothing you answered was wrong.' : 'Nothing. Every word was right.'}</p>}</section>
+            <section><h3>To practise <span className="hint">{no.length}</span></h3>{no.length ? <ul>{no.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">{blank.length ? 'No wrong answers.' : 'None. Every word was right.'}</p>}</section>
             <section><h3>Right <span className="hint">{ok.length}</span></h3>{ok.length ? <ul>{ok.map((w, i) => <li key={i}>{w}</li>)}</ul> : <p className="hint">None yet. Try Learn first, then test again.</p>}</section>
             {blank.length > 0 && <section><h3>Not answered <span className="hint">{blank.length}</span></h3><ul>{blank.map((w, i) => <li key={i}>{w}</li>)}</ul></section>}
           </div>
@@ -856,13 +856,13 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
     const now = reviewPlan(cards, study.progress);
     const fresh = now.fresh.slice(0, NEW_PER_SESSION);
     const startNew = fresh.length ? <button type="button" className="btn primary" onClick={() => (setQueue(shuffle(fresh).map((x) => x.id)), setI(0), setShown(false), setPhase('new'))}>Start {fresh.length === 1 ? '1 new card' : `${fresh.length} new cards`}</button> : null;
-    const again = now.due.length ? <button type="button" className="btn" onClick={() => (setQueue(shuffle(now.due).map((x) => x.id)), setI(0), setShown(false), setPhase('due'))}>Review {now.due.length === 1 ? 'the card that’s due' : `the ${now.due.length} cards that are due`}</button> : null;
-    const nextTime = now.next ? ` The next card comes back ${whenLabel(now.next)}.` : '';
+    const again = now.due.length ? <button type="button" className="btn" onClick={() => (setQueue(shuffle(now.due).map((x) => x.id)), setI(0), setShown(false), setPhase('due'))}>Review {now.due.length === 1 ? '1 card' : `${now.due.length} cards`} due today</button> : null;
+    const nextTime = now.next ? ` Your next review is ${whenLabel(now.next)}.` : '';
     const reviewed = new Set(queue).size;
-    if (!queue.length) return <Done title="Nothing to review now" actions={<>{startNew}</>}><p className="st-done-p">Cards come back here when they’re due.{nextTime}{fresh.length ? ' You can start new cards here, one at a time.' : ''}</p></Done>;
+    if (!queue.length) return <Done title="Nothing to review now" actions={<>{startNew}</>}><p className="st-done-p">Cards are here when it’s time to review them.{nextTime}{fresh.length ? ' You can also start new cards here, one at a time.' : ''}</p></Done>;
     return (
-      <Done title={phase === 'new' ? 'That’s the new cards done' : 'That’s today’s review done'} actions={<>{again}{startNew}</>}>
-        <p className="st-done-p">You {phase === 'new' ? 'studied' : 'reviewed'} {reviewed === 1 ? '1 card' : `${reviewed} cards`}. They’ll come back when they’re due.{now.due.length ? '' : nextTime}</p>
+      <Done title={phase === 'new' ? 'You’ve finished the new cards' : 'You’ve finished today’s review'} actions={<>{again}{startNew}</>}>
+        <p className="st-done-p">You {phase === 'new' ? 'studied' : 'reviewed'} {reviewed === 1 ? '1 card' : `${reviewed} cards`}. You’ll see them again on their next review day.{now.due.length ? '' : nextTime}</p>
       </Done>
     );
   }
@@ -908,7 +908,7 @@ export function WhoStudies({ set, total, learners }: { set: string; total: numbe
   if (!rows.length) return null;
   return (
     <section className="st-who" aria-labelledby="st-who-h">
-      <h3 id="st-who-h">Who’s studying this set</h3>
+      <h3 id="st-who-h">Learners studying this set</h3>
       <ul>
         {rows.map((r) => (
           <li key={r.id}>

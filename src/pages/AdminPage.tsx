@@ -104,7 +104,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
   if (!owner)
     return (
       <Frame>
-        <NotYours title="You’re not an admin of this organisation" text="The link may be old, or for somebody else. You can open your own organisation from here." to="/org-admin" go={`Open ${orgs[0].name}`} />
+        <NotYours title="You’re not an admin of this organisation" text="The link may be old, or meant for another organisation. You can open your own organisation from here." to="/org-admin" go={`Open ${orgs[0].name}`} />
       </Frame>
     );
   return <SuperArea orgs={orgs} tab={tab} params={params} go={go} mainRef={mainRef} />;

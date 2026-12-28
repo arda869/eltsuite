@@ -125,7 +125,7 @@ function CrossRefView({ node, editor, selected }: NodeViewProps) {
   const note = now.kind === 'footnote' || now.kind === 'endnote';
   return (
     <NodeViewWrapper as="span" className={'doc-xref' + (now.text === null ? ' is-gone' : '') + (selected ? ' on' : '')} contentEditable={false}
-      title={now.text === null ? `This pointed to ${a.last ? `“${a.last}”` : 'something'} that is no longer in the document. Click it to choose something else.` : a.show === 'page' && now.text === '–' ? 'The page number shows in Pages view and in print.' : undefined}>
+      title={now.text === null ? `${a.last ? `“${a.last}”` : 'The item for this link'} is no longer in the document. Click here to choose something else.` : a.show === 'page' && now.text === '–' ? 'The page number shows in Pages view and in print.' : undefined}>
       {now.text === null ? GONE : note && a.show === 'num' ? <sup>{now.text}</sup> : now.text}
     </NodeViewWrapper>
   );

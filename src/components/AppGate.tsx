@@ -59,7 +59,7 @@ function AppIsOff({ app, by, orgName }: { app: string; by: AppSwitch; orgName?: 
       <TopBar title={name} path={[]} />
       <PageFrame className="nf-page">
         <h1>{name} is off {forOrg ? `for ${orgName}` : by.from === 'teacher' ? 'for you' : 'for now'}</h1>
-        <p>{forOrg ? 'Your organisation’s admins choose its apps. If you need this one, ask one of them.' : by.from === 'teacher' ? 'If you need it, ask the person who runs your account.' : 'ELT Suite has turned it off for everyone.'} Your work is kept.</p>
+        <p>{forOrg ? 'Your organisation’s admins choose which apps you have. If you need this app, ask an admin.' : by.from === 'teacher' ? 'If you need this app, ask the person who runs your account.' : 'ELT Suite has turned this app off for everyone.'} Your work is safe.</p>
         <Link className="btn primary" to="/">Go to Home</Link>
       </PageFrame>
     </div>

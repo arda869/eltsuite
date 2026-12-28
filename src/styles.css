@@ -4905,7 +4905,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 .pic-tag:hover .pic-tag-x, .pic-tag:focus-within .pic-tag-x { opacity: 1; }
 .pic-tag-x:hover { background: var(--surface); color: var(--ink); }
 .pic-placing .pic { cursor: crosshair; box-shadow: 0 0 0 2px var(--accent); }
-.pic-placing .pic::after { content: 'Click where the label goes'; position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; padding: 5px 11px; border-radius: 99px; background: rgba(38, 36, 32, .82); color: #fff; font: 600 12px var(--sans); white-space: nowrap; pointer-events: none; line-height: 1.4; }
+.pic-placing .pic::after { content: 'Click the picture to place the label'; position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; padding: 5px 11px; border-radius: 99px; background: rgba(38, 36, 32, .82); color: #fff; font: 600 12px var(--sans); white-space: nowrap; pointer-events: none; line-height: 1.4; }
 
 /* Dialogue: A and B (or names), lined up; side by side puts each speaker in a column */
 .dialogue { margin: calc(8px * var(--dn-space, 1)) 0 calc(14px * var(--dn-space, 1)); }

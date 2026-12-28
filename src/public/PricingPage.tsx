@@ -8,11 +8,11 @@ import './pricing.css';
 // Pricing: three plans side by side, then everything compared. The owner set these on 23 December 2026.
 // Payments aren't built yet, and nothing here is enforced for one teacher yet: change both together.
 const PLANS: { name: string; price: string; per: string; line: string; gives: string[]; action: 'join' | 'later' | 'school'; main?: boolean }[] = [
-  { name: 'Free', price: '£0', per: 'for as long as you like', line: 'For trying ELT Suite with a small class.', action: 'join',
+  { name: 'Free', price: '£0', per: 'for as long as you like', line: 'Try ELT Suite with a small class.', action: 'join',
     gives: ['1 class, with up to 6 learners', '10 lessons', 'Teach live with your own video tool', 'Print lessons and worksheets'] },
   { name: 'Teacher', price: '£10', per: 'a month, VAT included', line: 'For teachers who use it every week.', action: 'later', main: true,
-    gives: ['As many classes, learners and lessons as you need', '100 AI credits every month', '5 hours a week of ELT Suite video (beta)', 'The full Resource Hub'] },
-  { name: 'Schools', price: 'Talk to us', per: 'and we’ll find what fits', line: 'For schools, training centres and teaching teams.', action: 'school',
+    gives: ['Unlimited classes, learners and lessons', '100 AI credits every month', '5 hours a week of ELT Suite video (beta)', 'The full Resource Hub'] },
+  { name: 'Schools', price: 'Talk to us', per: 'and we’ll suggest a plan', line: 'For schools, training centres and teaching teams.', action: 'school',
     gives: ['Your teachers together in one place', 'Admins choose the rules and the apps', 'Your logo on every page and worksheet', 'Data processing terms included'] },
 ];
 const ROWS: [string, string, string, string][] = [
@@ -23,7 +23,7 @@ const ROWS: [string, string, string, string][] = [
   ['Your own video tool, such as Zoom or Teams', 'Yes', 'Yes', 'Yes'],
   ['ELT Suite video (beta)', 'Not included', '5 hours a week', 'Agreed with you'],
   ['AI', 'Not included', '100 credits every month', 'Agreed with you'],
-  ['Resource Hub', 'Up to 10 activities, yours to keep', 'Everything', 'Everything'],
+  ['Resource Hub', 'Up to 10 activities to keep', 'Everything', 'Everything'],
 ];
 
 export function PricingPage() {
@@ -33,7 +33,7 @@ export function PricingPage() {
       <main id="public-main" className="pub-page pr">
         <header className="pr-intro">
           <h1>Pricing</h1>
-          <p>We made ELT Suite because we love English language teaching. Start free and take your time. Pay only if it helps you teach.</p>
+          <p>We made ELT Suite because we love English language teaching. Start with the free plan, and pay only if you need more.</p>
         </header>
         <ul className="pr-plans">
           {PLANS.map((p) => (
@@ -42,17 +42,17 @@ export function PricingPage() {
               <p className="pr-line">{p.line}</p>
               <p className="pr-price"><strong>{p.price}</strong> <span>{p.per}</span></p>
               {p.action === 'school' ? <EmailSchools className="pub-secondary">Email us</EmailSchools>
-                : p.action === 'later' ? <EmailLink className="pub-secondary" href={mail('Tell me when the Teacher plan opens')} title="Tell me when it opens" hint="Send us an email. We’ll write to you before the Teacher plan opens. Until then, everything you make on the Free plan is yours to keep.">Tell me when it opens</EmailLink>
+                : p.action === 'later' ? <EmailLink className="pub-secondary" href={mail('Tell me when the Teacher plan opens')} title="Tell me when it opens" hint="Send us an email, and we’ll write to you before the Teacher plan opens. Until then, everything you make on the Free plan stays yours.">Tell me when it opens</EmailLink>
                 : <MainButton />}
               <ul>{p.gives.map((g) => <li key={g}>{g}</li>)}</ul>
             </li>
           ))}
         </ul>
         <section className="pr-video" aria-labelledby="pr-v">
-          <h2 id="pr-v">Teach with the video tool you like</h2>
-          <p>If you already use Zoom or Teams, carry on. ELT Suite works beside it.</p>
-          <p>Our own video is new, so it’s in beta. It’s made for language lessons: the call sits next to the task, you can put learners in groups and listen in, and you can see who needs help.</p>
-          <p>If your 5 hours run out during a lesson, you get one more hour, so nobody is cut off. That hour comes off your next week.</p>
+          <h2 id="pr-v">Keep the video tool you like</h2>
+          <p>If you already use Zoom or Teams, carry on. They work alongside ELT Suite.</p>
+          <p>Our own video is new, so it’s still in beta. It’s made for language lessons: the call sits next to the task, and you can put learners in groups and listen to each one.</p>
+          <p>If your 5 hours run out during a lesson, you get one more hour, so nobody is cut off. We take that hour off your next week.</p>
         </section>
         <section aria-labelledby="pr-c">
           <h2 id="pr-c">Compare the plans</h2>
@@ -65,16 +65,16 @@ export function PricingPage() {
             </table>
           </div>
         </section>
-        <p className="pr-thirteen">Stay with us for 12 months and your 13th month is on us. You don’t need to do anything.</p>
+        <p className="pr-thirteen">After 12 paid months, your 13th month is free. We add it automatically.</p>
         <section className="pr-questions" aria-labelledby="pr-q">
           <h2 id="pr-q">Questions about pricing</h2>
           <Faq list={[
-            ['What is a credit?', 'Credits pay for things you make with AI, such as a task, a picture or a dialogue. The button shows the cost before you start.'],
+            ['What is a credit?', 'You use credits when you make something with AI, such as a task, a picture or a dialogue. The button shows the cost before you start.'],
             ['Is there a time limit on the free plan?', 'No. Use it for as long as you like.'],
-            ['Do I have to use ELT Suite video?', 'No. Use Zoom, Teams or any tool you like, on every plan. Lessons in the classroom don’t need video at all.'],
-            ['What happens to my work if I stop paying?', 'Your lessons stay yours. You go back to the free plan.'],
-            ['Can I cancel any time?', 'Yes. You pay month by month.'],
-            ['Is there a plan for schools?', <>Yes. <EmailSchools>Email us</EmailSchools> and tell us about your teachers and learners. We’ll work out a plan and a price with you.</>],
+            ['Do I have to use ELT Suite video?', 'No. You can use Zoom, Teams or another tool on every plan. Lessons in the classroom don’t need video at all.'],
+            ['What happens to my work if I stop paying?', 'Your lessons are still yours, and you go back to the free plan.'],
+            ['Can I cancel any time?', 'Yes. You pay monthly.'],
+            ['Is there a plan for schools?', <>Yes. <EmailSchools>Email us</EmailSchools> and tell us about your teachers and learners. We’ll suggest a plan and a price.</>],
           ]} />
           <p>Something else? <Link to="/contact">Contact us</Link>. We’re happy to help.</p>
         </section>

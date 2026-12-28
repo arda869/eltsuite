@@ -118,7 +118,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       existing.add(key);
       return false;
     });
-    if (dupes.length) return setError(`These names are already in the class or repeated in your list: ${[...new Set(dupes)].join(', ')}. Use a surname initial to tell them apart.`);
+    if (dupes.length) return setError(`These names are already in the class or are in your list twice: ${[...new Set(dupes)].join(', ')}. Add the first letter of the surname to tell them apart.`);
     if (!list.length) return;
     if (list.length > 40) return setError(tr('Add up to 40 learners at a time.'));
     setBusy('add');
@@ -151,8 +151,8 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       const done = new Set(added.map((a) => a.name)), left = names.split('\n').filter((n) => n.trim() && !done.has(n.trim().slice(0, LEARNER_NAME_MAX)));
       setNames(left.join('\n'));
       setPicked((p) => Object.fromEntries(Object.entries(p).filter(([uid]) => !added.some((a) => from[a.name] === uid))));
-      setError(err instanceof LimitError ? err.message + (added.length ? ' Learners added before that are in the list.' : '')
-        : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones still here. Check your connection and try again.`) : tr('We couldn’t add these learners just now. Check your connection and try again.'));
+      setError(err instanceof LimitError ? err.message + (added.length ? ' The learners added before the limit are in the list.' : '')
+        : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones listed here. Check your connection and try again.`) : tr('We couldn’t add these learners. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
@@ -243,7 +243,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       {learners.length === 0 ? (
         <section className="cw-topic lr-none">
           <UiIcon name="groups" size={24} />
-          <p><b>{tr('No learners yet.')}</b> {edits ? tr(HOW_LEARNERS_JOIN) : 'They appear here when the teacher adds them.'}</p>
+          <p><b>{tr('No learners yet.')}</b> {edits ? tr(HOW_LEARNERS_JOIN) : 'They’ll appear here when the teacher adds them.'}</p>
         </section>
       ) : (
         <ul className="cw-topic lr-list" aria-label={tr('Learners')}>
@@ -262,7 +262,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 {!manage && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
                 {!edits ? null : own[l.id] ? (
-                  <span className="lr-own" title={tr('Only the learner knows it. If they forget it, you can remove them and add them again, but that starts a new account without their work.')}>Own {own[l.id]}</span>
+                  <span className="lr-own" title={tr('Only the learner knows their password. If they forget it, you can remove them and add them again, but they’ll have a new account without their work.')}>Own {own[l.id]}</span>
                 ) : (
                   <button type="button" className={'lr-pin' + (shown[l.id] ? ' on' : '')} aria-label={shown[l.id] ? `Hide ${first}’s PIN, ${(pins[l.id] ?? '').split('').join(' ')}` : `Show ${first}’s PIN`} onClick={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))}>
                     {shown[l.id] ? <b>{pins[l.id] ?? '—'}</b> : 'Show PIN'}
@@ -288,7 +288,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 <span className="lr-face"><Avatar name={l.displayName} size={40} /></span>
                 <span className="lr-who">
                   <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>
-                  <span className="lr-when">Moved to {l.toName}. Their work here is kept.</span>
+                  <span className="lr-when">Moved to {l.toName}. Their work is still here.</span>
                 </span>
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
               </li>
@@ -340,7 +340,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 <textarea rows={org ? 3 : 8} value={names} onChange={(e) => (setError(''), setNames(e.target.value))} placeholder={'Sofia Rossi\nTariq Aziz'} />
               </label>
             )}
-            <span className="hint">{tr('Each learner gets a PIN. No email needed.')}</span>
+            <span className="hint">{tr('Each learner gets a PIN. They don’t need an email address.')}</span>
           </form>
         </Window>
       ))}
@@ -395,7 +395,7 @@ function LangChips({ classId, learner, all, edits }: { classId: string; learner:
               </button>
             ))}
           </span>
-          <span className="hint">{tr('Dictionary entries in this class can then have a translation in each language. Learners see their own.')}</span>
+          <span className="hint">{tr('Dictionary entries in this class can have a translation in each language. Learners see their own.')}</span>
         </span>
       )}
     </span>

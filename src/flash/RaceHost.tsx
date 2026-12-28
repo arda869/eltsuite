@@ -61,7 +61,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
       await startRace(classId, { id, deckKey: chosen.deckKey, itemId, title: chosen.title, who, ask: chosen.use.ask, teams: makeTeams(people.map((p) => p.id), teams), n: teams, qs, i: 0, phase: 'lobby', startedAt: now, seconds, at: now });
       onStarted();
     } catch {
-      setError('We couldn’t start the race just now. Check your connection and try again.');
+      setError('We couldn’t start the race. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -78,7 +78,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
           </>
         ) : (
           <>
-            <p className="hint">Teams race on the classroom screen. Each question goes to learners’ phones, and they choose the answer. Each learner’s answers go to their flashcard progress as race answers, apart from what they recall on their own.</p>
+            <p className="hint">Teams race on the classroom screen, and learners answer on their phones. Each learner’s answers go to their flashcard progress as race answers.</p>
             <fieldset className="race-field">
               <legend>Cards</legend>
               {decks.map((d) => (
@@ -94,7 +94,7 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
                 <button type="button" role="radio" aria-checked={who === 'own'} className={who === 'own' ? 'on' : ''} onClick={() => setWho('own')}>Each learner on their phone</button>
                 <button type="button" role="radio" aria-checked={who === 'team'} className={who === 'team' ? 'on' : ''} onClick={() => setWho('team')}>One device for each team</button>
               </span>
-              <span className="hint">{who === 'own' ? 'Each learner answers. A team scores the share of its members who are right.' : 'The team agrees and one person answers. Turns on a shared device aren’t added to any learner’s progress.'}</span>
+              <span className="hint">{who === 'own' ? 'Each learner answers. A team’s score is the percentage of its learners with the right answer.' : 'The team agrees and one person answers. Turns on a shared device aren’t added to any learner’s progress.'}</span>
             </fieldset>
             <div className="race-row">
               <label className="race-num">Teams
@@ -105,8 +105,8 @@ export function RaceSetup({ classId, itemId, decks, people, onClose, onStarted, 
               </label>
             </div>
             <p className="hint" role="status">
-              {usable < 1 ? 'These cards can’t make a race: each card needs words on both sides, and at least two different answers.'
-                : `${usable === 1 ? '1 question' : `${usable} questions`}, from ${chosen?.deck.cards.length ?? 0} cards. ${people.length ? `${people.length === 1 ? '1 learner' : `${people.length} learners`} in ${Math.min(teams, Math.max(1, people.length))} ${Math.min(teams, Math.max(1, people.length)) === 1 ? 'team' : 'teams'}.` : 'No learners have joined the lesson yet. They go into a team as they join.'}`}
+              {usable < 1 ? 'You can’t use these cards in a race. Each card needs words on both sides, and you need at least two different answers.'
+                : `${usable === 1 ? '1 question' : `${usable} questions`}, from ${chosen?.deck.cards.length ?? 0} cards. ${people.length ? `${people.length === 1 ? '1 learner' : `${people.length} learners`} in ${Math.min(teams, Math.max(1, people.length))} ${Math.min(teams, Math.max(1, people.length)) === 1 ? 'team' : 'teams'}.` : 'No learners have joined the lesson yet. They’re put in a team when they join.'}`}
             </p>
             {error && <p className="error" role="alert">{error}</p>}
             <WinActions>
@@ -159,7 +159,7 @@ export function RaceBoard({ classId, race, decks, people, everyone }: { classId:
   const next = () => (race.i + 1 < race.qs.length ? patchRace(classId, { i: race.i + 1, phase: 'question', startedAt: Date.now(), right: null, gained: null }) : patchRace(classId, { phase: 'end', right: null }));
   const remix = () => patchRace(classId, { teams: makeTeams(people.map((p) => p.id), race.n ?? Math.max(1, Object.keys(race.teams).length)) });
   async function close() {
-    if (race.phase !== 'end' && !(await ask('End the race? The scores go, and learners’ phones go back to the lesson. Answers already shown stay in their flashcard progress. You can’t undo this.', { ok: 'End the race' }))) return;
+    if (race.phase !== 'end' && !(await ask('End the race? You’ll lose the scores, and learners will go back to the lesson. Answers you’ve already shown stay in their flashcard progress. You can’t undo this.', { ok: 'End the race' }))) return;
     try { sessionStorage.removeItem(KEY(race.id)); } catch { /* fine */ }
     await endRace(classId);
   }
@@ -192,7 +192,7 @@ export function RaceBoard({ classId, race, decks, people, everyone }: { classId:
         {race.phase === 'lobby' && (
           <div className="race-card race-lobby">
             <p className="race-big">{empty ? 'Waiting for learners to join the lesson.' : 'Find your team on your phone.'}</p>
-            <p className="hint">{race.who === 'own' ? 'Everyone answers on their own phone. A team scores the share of its members who are right.' : 'One device for each team. Agree, then one of you answers.'}</p>
+            <p className="hint">{race.who === 'own' ? 'Everyone answers on their own phone. A team’s score is the percentage of its learners with the right answer.' : 'One device for each team. Agree, then one of you answers.'}</p>
             <div className="race-actions">
               <button type="button" className="btn" onClick={() => void remix()}>Mix the teams again</button>
               <button type="button" className="btn primary" disabled={empty} onClick={() => void ask1()}>Ask the first question</button>

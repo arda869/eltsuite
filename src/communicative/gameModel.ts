@@ -75,7 +75,7 @@ export function validateTeamGame(c: ActivityConfig, issue: (field: string, messa
     const keys = c.items.map(item => crosswordLetters(wordOf(item)));
     if (new Set(keys).size !== keys.length) issue('items', 'Use each word once.');
     const { slots } = crosswordOf(c.items);
-    if (c.items.length >= 2 && (!slots.some(s => s.dir === 'across') || !slots.some(s => s.dir === 'down'))) issue('items', 'Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.');
+    if (c.items.length >= 2 && (!slots.some(s => s.dir === 'across') || !slots.some(s => s.dir === 'down'))) issue('items', 'Add words that share some letters, so they cross each other. Learner A explains the across words and learner B the down words.');
   }
   if (c.kind === 'hangman') {
     if (c.items.length < 1 || c.items.length > 50) issue('items', 'Use between 1 and 50 words.');

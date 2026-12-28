@@ -42,7 +42,7 @@ async function ownedRun(db, auth, runId) {
   const uid = await teacher(db, auth);
   const ref = runRef(db, idOf(runId, 'session'));
   const snap = await ref.get();
-  if (!snap.exists || snap.get('owner') !== uid) fail('not-found', 'This lesson session is unavailable.');
+  if (!snap.exists || snap.get('owner') !== uid) fail('not-found', 'We couldn’t open this live lesson.');
   return { ref, run: snap.data(), uid };
 }
 
@@ -111,7 +111,7 @@ async function loadSource(db, uid, selected) {
   if (selected.kind === 'file') {
     const snapshot = await db.doc(`sharedDocs/${selected.id}`).get();
     const file = snapshot.data();
-    if (!file || file.kind !== 'lesson' || file.standaloneLesson !== true || file.deletedAt || file.purgeRequestedAt || file.purgingAt || file.sourceClassId || file.originClassId || file.classId) fail('not-found', 'This standalone lesson file is unavailable.');
+    if (!file || file.kind !== 'lesson' || file.standaloneLesson !== true || file.deletedAt || file.purgeRequestedAt || file.purgingAt || file.sourceClassId || file.originClassId || file.classId) fail('not-found', 'We couldn’t open this lesson file.');
     if (file.owner !== uid && file.members?.[uid]?.role !== 'edit') fail('permission-denied', 'You need editing access to teach this lesson file.');
     const rows = await db.collection(`sharedDocs/${selected.id}/tasks`).orderBy('order').get();
     return { sourceKind: 'file', resourceId: null, fileId: selected.id, edition: null, title: file.title, lessonStyle: styleOf(file.lessonStyle), sections: rows.docs.filter(row => row.get('kind') === 'task').map(row => ({ ...row.data(), id: row.id, audience: 'learner', kind: 'task' })) };
@@ -121,7 +121,7 @@ async function loadSource(db, uid, selected) {
   const edition = published.get('edition');
   if (!Number.isInteger(edition) || edition < 1) fail('failed-precondition', 'This lesson has no published edition.');
   const immutable = await db.doc(`resourceHubPublished/${selected.id}/editions/${edition}`).get();
-  if (!immutable.exists || immutable.get('resourceType') !== 'lesson') fail('failed-precondition', 'The published lesson edition is unavailable.');
+  if (!immutable.exists || immutable.get('resourceType') !== 'lesson') fail('failed-precondition', 'We couldn’t open the published lesson.');
   const source = immutable.data();
   return { sourceKind: 'resource', resourceId: selected.id, fileId: null, edition, title: source.title, lessonStyle: styleOf(source.lessonStyle), sections: source.sections ?? [] };
 }
@@ -134,7 +134,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
     const selected = sourceRequest(data);
     const source = await loadSource(db, uid, selected);
     const sections = (source.sections ?? []).filter(s => s?.audience === 'learner' && s.kind === 'task');
-    if (!sections.length || sections.length > 40 || sections.some(s => !ID.test(s.id) || s.content?.type !== 'doc')) fail('failed-precondition', 'This lesson needs learner tasks before it can go live.');
+    if (!sections.length || sections.length > 40 || sections.some(s => !ID.test(s.id) || s.content?.type !== 'doc')) fail('failed-precondition', 'Add a task for learners before you teach this lesson live.');
     // A communicative activity (a game with cards, a board…) needs a class's roster to deal and pair, so in
     // a lesson taught live with a code it stays sealed: learners see a short note and do the other tasks.
     const tasks = sections.map(s => {
@@ -161,7 +161,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
         if (error?.code !== 'already-exists') throw error;
       }
     }
-    if (!code) fail('resource-exhausted', 'Could not make a lesson code. Try again.');
+    if (!code) fail('resource-exhausted', 'We couldn’t make a lesson code. Try again.');
     return { runId: ref.id, code };
   }
 
@@ -179,7 +179,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
         const activeWindow = prior.exists && prior.get('windowStart') > now - JOIN_WINDOW_MS;
         const start = activeWindow ? prior.get('windowStart') : now;
         const count = activeWindow ? (prior.get('count') ?? 0) + 1 : 1;
-        if (count > MAX_JOINS_PER_IP) fail('resource-exhausted', 'Too many join attempts. Try again later.');
+        if (count > MAX_JOINS_PER_IP) fail('resource-exhausted', 'You’ve tried too many times. Try again later.');
         tx.set(limitRef, { windowStart: start, count, expiresAt: new Date(start + JOIN_WINDOW_MS) });
       });
     }
@@ -192,8 +192,8 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
     await db.runTransaction(async tx => {
       const runSnap = await tx.get(ref);
       const run = runSnap.data();
-      if (!run || run.code !== code || run.status === 'ended' || run.expiresAt <= now || run.codeExpiresAt <= now) fail('not-found', 'This lesson session has ended or expired.');
-      if ((run.participantCount ?? 0) >= MAX_SEATS) fail('resource-exhausted', 'This lesson session is full.');
+      if (!run || run.code !== code || run.status === 'ended' || run.expiresAt <= now || run.codeExpiresAt <= now) fail('not-found', 'This live lesson has ended, or its code has expired.');
+      if ((run.participantCount ?? 0) >= MAX_SEATS) fail('resource-exhausted', 'This live lesson is full.');
       title = run.title;
       tx.set(seatRef(ref, pid), { name: cleaned.name, tokenHash: hash(token), joinedAt: now, summaries: {} });
       tx.update(ref, { participantCount: (run.participantCount ?? 0) + 1 });
@@ -220,7 +220,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
 
   if (action === 'signal') {
     const { ref, run, pid } = await guestSeat(db, data);
-    if (run.status === 'ended' || run.expiresAt <= now) fail('failed-precondition', 'This lesson session has ended.');
+    if (run.status === 'ended' || run.expiresAt <= now) fail('failed-precondition', 'This live lesson has ended.');
     const kind = data.kind;
     if (kind !== 'hand' && kind !== 'stuck' && kind !== 'reaction') fail('invalid-argument', 'Choose a lesson signal.');
     const value = kind === 'reaction' ? data.value : data.value === true;
@@ -247,7 +247,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
       if (prior.exists && JSON.stringify(prior.get('responses')) === JSON.stringify(responses)) {
         return { ok: true, grading: prior.get('grading'), got: prior.get('got'), max: prior.get('max'), answered: prior.get('answered') };
       }
-      if (run.status !== 'running' || run.currentTaskId !== taskId || run.expiresAt <= now) fail('failed-precondition', 'This task has closed or the session has expired.');
+      if (run.status !== 'running' || run.currentTaskId !== taskId || run.expiresAt <= now) fail('failed-precondition', 'This task has closed, or the lesson has ended.');
       const task = taskSnap.data();
       const allowed = responseIds(task.content, responses);
       if (Object.keys(responses).some(id => !allowed.has(id))) fail('invalid-argument', 'An answer does not belong to this task.');
@@ -264,7 +264,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
     return db.runTransaction(async tx => {
       const snap = await tx.get(ref);
       const run = snap.data();
-      if (!run || run.status === 'ended' || run.expiresAt <= now) fail('failed-precondition', 'This lesson session has ended or expired.');
+      if (!run || run.status === 'ended' || run.expiresAt <= now) fail('failed-precondition', 'This live lesson has ended, or its code has expired.');
       if (!run.taskIds.includes(taskId)) fail('invalid-argument', 'Choose a task in this lesson.');
       tx.update(ref, { status: 'running', currentTaskId: taskId, updatedAt: now });
       return { ok: true, currentTaskId: taskId };
@@ -307,7 +307,7 @@ export async function resourceLessonLiveService(db, auth, data, now = Date.now()
 
 /** Lessons are taught live in the class screens now (session.js). A lesson already running here finishes here. */
 export function onlyRunningLessons(data) {
-  if (data?.action === 'start') fail('failed-precondition', 'Teaching live has moved. Refresh this page, then choose Teach live again. Your lesson is safe.');
+  if (data?.action === 'start') fail('failed-precondition', 'Teach live has moved. Refresh this page, then choose Teach live again. Your lesson is still here.');
   return data ?? {};
 }
 

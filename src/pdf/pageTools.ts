@@ -180,7 +180,7 @@ export function usePageHistory(editor: Editor | null, fileId: string, canEdit: b
       setBusy(true);
       line = line.then(async () => {
         for (let k = 0; ; k++) try { return await bringBack(fileId, now, left, was.sizes, sizes(), originalOf(shared)); } catch (e) { console.error('pdf version', e); if (k === 2) throw e; await new Promise((r) => setTimeout(r, 1500)); }
-      }).catch(() => tell('We couldn’t save the pages just now. Check your connection, then change a page or press Undo again. Nothing is lost.')).finally(() => setBusy(false));
+      }).catch(() => tell('We couldn’t save the pages. Check your connection, then change a page or press Undo again. Your work is still here.')).finally(() => setBusy(false));
     };
     shared.on('beforeTransaction', start);
     shared.on('afterTransaction', end);

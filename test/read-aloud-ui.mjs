@@ -34,7 +34,7 @@ await collabDoc(Number(process.env.READ_PORT || 5954), async ({ d, setDoc, shot,
   // The sound can't be had: it says so, and tries again from there.
   await d.evaluate(() => { localStorage.setItem('mockSpoken', 'down'); window.__spoken = []; });
   await editor((e) => { e.commands.setTextSelection({ from: 6, to: 40 }); });
-  await menuPick('Tools', 'Read aloud'); await bar.getByText('We couldn’t get the sound just now. Try again.').waitFor(); await shot('read-aloud-failed');
+  await menuPick('Tools', 'Read aloud'); await bar.getByText('We couldn’t get the sound. Try again.').waitFor(); await shot('read-aloud-failed');
   await d.setViewportSize({ width: 390, height: 780 }); await d.waitForTimeout(300); const b = await bar.boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= 390, JSON.stringify(b)); await d.setViewportSize({ width: 1440, height: 900 });
   await d.evaluate(() => localStorage.removeItem('mockSpoken')); await bar.getByRole('button', { name: 'Try again' }).click();
   await until(async () => (await said()).length === 1 || (await said()).join(' | '), 'read after trying again');

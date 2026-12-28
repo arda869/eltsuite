@@ -340,7 +340,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
     const last = [...list].reverse().find((s) => s.by === uid);
     if (last) remove(ref(rtdb, `${base}/strokes/${last.id}`)).catch(() => {});
   };
-  const clear = () => void ask('Clear the whole board for everyone? Everything on it goes. You can’t undo this.', { ok: 'Clear board' }).then((ok) => { if (ok) remove(ref(rtdb, `${base}/strokes`)).catch(() => {}); });
+  const clear = () => void ask('Clear the whole board for everyone? Everything on it will be deleted. You can’t undo this.', { ok: 'Clear board' }).then((ok) => { if (ok) remove(ref(rtdb, `${base}/strokes`)).catch(() => {}); });
   const commitText = () => {
     if (textAt) {
       const v = textVal.trim();
@@ -405,7 +405,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
           </>
         )}
         {teacher && (
-          <label className="wb-showcur" data-tip="Everyone sees where everyone’s cursor is on the board">
+          <label className="wb-showcur" data-tip="Everyone can see each other’s cursors on the board">
             <input type="checkbox" checked={showCur} onChange={(e) => set(ref(rtdb, `${base}/showCur`), e.target.checked || null).catch(() => {})} />
             Show everyone’s cursor
           </label>

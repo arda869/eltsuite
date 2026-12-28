@@ -303,6 +303,6 @@ export function previewOf(cfg: FlashConfig, card: Card, way: string, ask: Ask): 
   const s = promptOf(all, way === 'write' ? (ask === 'back' ? 'front' : 'back') : ask);
   const hear: Listen & { text?: string } = s.frontAudio ? { how: 'recording' } : s.front ? { how: 'voice', text: s.front } : { how: 'off' };
   const rule = withGap({ alts: alts(s.backField) }, s);
-  const skipped = !showsFront(s) ? 'This card has nothing to show on this side.' : !s.back ? (s.backIpa ? 'This side has only IPA, which is never the answer to write.' : 'This card has no answer on this side.') : undefined;
+  const skipped = !showsFront(s) ? 'This card has nothing to show on this side.' : !s.back ? (s.backIpa ? 'This side has only IPA, and learners never have to write IPA.' : 'This card has no answer on this side.') : undefined;
   return { prompt: s.front, promptDoc: s.frontDoc, ipa: s.frontIpa, cue: s.frontCue, pic: s.frontPic, hear, answer: s.back, also: rule.alts ?? [], ...(skipped ? { skipped } : {}) };
 }

@@ -54,7 +54,7 @@ try {
   const denied = ensureProfile(user);
   pending[2].reject(Object.assign(new Error('Denied'), { code: 'permission-denied' }));
   await assert.rejects(denied, (error) => error.code === 'permission-denied');
-  assert.match(profileLoadErrorMessage({ code: 'permission-denied' }), /account access/);
+  assert.match(profileLoadErrorMessage({ code: 'permission-denied' }), /confirm your account/);
   assert.doesNotMatch(profileLoadErrorMessage({ code: 'unavailable' }), /choice/i, 'profile load error does not imply a saved choice');
   const recovered = retryProfile(user);
   pending[3].resolve({ exists: () => true, data: () => ({ role: 'teacher', displayName: 'Recovered' }) });

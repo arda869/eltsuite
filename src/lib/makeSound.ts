@@ -54,7 +54,7 @@ export const backTo = (now: Person[], kept: Cast): Cast => ({ way: kept.way, peo
 export function readScript(text: string, people: Person[], voices: Voice[], id: () => string): { people: Person[]; lines: SpokenLine[] } | string {
   const rows = text.split('\n').map((t) => t.trim()).filter(Boolean);
   if (!rows.length) return 'Write or paste your script first, one line each.';
-  if (rows.length > MOST_LINES) return `That’s ${rows.length} lines. Use up to ${MOST_LINES}.`;
+  if (rows.length > MOST_LINES) return `You have ${rows.length} lines. Use up to ${MOST_LINES}.`;
   const cast = people.map((p) => ({ ...p })), named = new Set<string>();
   const lines = rows.map((row, i): SpokenLine => {
     const m = /^([^:\n]{1,40}):\s*(.+)$/.exec(row);
@@ -72,7 +72,7 @@ export function readScript(text: string, people: Person[], voices: Voice[], id: 
     return { id: id(), speaker: who.id, text: m ? m[2] : row, direction: '' };
   });
   const used = new Set(lines.map((l) => l.speaker)), left = cast.filter((p) => used.has(p.id));
-  if (left.length > MOST_PEOPLE) return `That’s ${left.length} people. Use up to ${MOST_PEOPLE}.`;
+  if (left.length > MOST_PEOPLE) return `You have ${left.length} people. Use up to ${MOST_PEOPLE}.`;
   if (lines.some((l) => l.text.length > MOST_LETTERS)) return 'One line is too long. Use up to 1,200 characters in a line.';
   return { people: left, lines };
 }

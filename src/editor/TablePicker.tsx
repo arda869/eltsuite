@@ -33,7 +33,7 @@ export function TablePicker({ onPick, action = 'Insert', what = 'table' }: { onP
         }}>
         {Array.from({ length: ROWS * COLS }, (_, i) => { const r = Math.floor(i / COLS) + 1, c = (i % COLS) + 1; return <button key={i} type="button" tabIndex={Math.min(ROWS, at[0] || 1) === r && Math.min(COLS, at[1] || 1) === c ? 0 : -1} data-sz={`${r} ${c}`} aria-label={`${c} × ${r}`} className={r <= at[0] && c <= at[1] ? 'on' : ''} onFocus={() => setAt([r, c])} />; })}
       </div>
-      <p className="tp-size" aria-live="polite">{at[0] && at[1] ? <><b>{at[1]} × {at[0]}</b> columns × rows</> : 'Point at the size you want'}</p>
+      <p className="tp-size" aria-live="polite">{at[0] && at[1] ? <><b>{at[1]} × {at[0]}</b> columns × rows</> : 'Point to the size you want'}</p>
       <form className="tp-exact" onSubmit={(e) => { e.preventDefault(); if (good) onPick(...exact); }}>
         <label>Columns<input type="number" min={1} max={MAX_COLS} value={cols} onChange={(e) => typed(rows, e.target.value)} /></label>
         <label>Rows<input type="number" min={1} max={MAX_ROWS} value={rows} onChange={(e) => typed(e.target.value, cols)} /></label>

@@ -36,8 +36,8 @@ export function SavedFiles({ kinds, title, onPick, onClose }: { kinds: Kinds; ti
   const line = (x: SharedDoc) => (x.kind === 'talk' ? talkOf(x.tool).scenario : x.kind === 'write' ? writeOf(x.tool).prompt : x.kind === 'say' ? sayIn(x.tool).text : TOOL[x.kind as ToolKind].thing.replace(/^./, (c) => c.toUpperCase()));
   return (
     <Window title={title} size="md" steady onClose={onClose} actions={<button type="button" className="btn primary" disabled={!d} onClick={() => d && onPick(d)}>Use this one</button>}>
-      {list === null ? <p className="xt-wait" role="status">One moment…</p> : list === 'error' ? <p className="xt-lack" role="alert">We couldn’t open your files just now. Check your connection and try again.</p>
-        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} yet. Make one in {kinds.map((k) => TOOL[k].name).join(' or ')}, under Extra tools, and it will be here.</p>
+      {list === null ? <p className="xt-wait" role="status">One moment…</p> : list === 'error' ? <p className="xt-lack" role="alert">We couldn’t open your files. Check your connection and try again.</p>
+        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} yet. Make one in {kinds.map((k) => TOOL[k].name).join(' or ')}, under Extra tools.</p>
         : <div className="xt-lessons xt-saved" role="radiogroup" aria-label={title}>{list.map((x) => {
             const lack = toolMissing(x.kind as ToolKind, x.tool) || ((x.kind === 'map' || x.kind === 'chart') && !x.tool?.figure ? 'Nothing on it yet' : '');
             return <button key={x.id} type="button" role="radio" aria-checked={chosen === x.id} disabled={!!lack} onClick={() => setChosen(x.id)}>

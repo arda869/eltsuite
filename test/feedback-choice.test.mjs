@@ -1,4 +1,4 @@
-// “What learners get back”: the choice, the guides, and what a conversation's feedback is allowed to say.
+// “Feedback for learners”: the choice, the guides, and what a conversation's feedback is allowed to say.
 // Run: node --test test/feedback-choice.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ test('general feedback is where everyone starts, and it asks for nothing else', 
 test('areas are one to three, each once, in a few words', () => {
   const f = cleanFeedback({ kind: 'areas', areas: [' Linking  words ', 'linking words', 'Articles', 'Past tenses', 'Paragraphs', 4], guide: ielts });
   assert.deepEqual(f, { kind: 'areas', areas: ['Linking words', 'Articles', 'Past tenses'], guide: null });
-  assert.match(feedbackMissing({ kind: 'areas', areas: [] }), /what to comment on/);
+  assert.match(feedbackMissing({ kind: 'areas', areas: [] }), /area for the feedback/);
 });
 test('a mark needs a guide, and the task keeps only names and what each is out of', () => {
   assert.match(feedbackMissing({ kind: 'mark', areas: [], guide: null }), /how you mark/);
@@ -122,5 +122,5 @@ test('an older conversation is saved exactly as before', () => {
   const old = { title: 'T', scenario: 'S', learnerRole: 'L', partnerRole: 'P', level: 'B1', seconds: 120, focus: 'Clarify', focusOptions: [], feedbackMode: 'task', lessonId: '' };
   assert.ok(!('feedback' in validateActivity(old)));
   assert.deepEqual(validateActivity({ ...old, feedback: newFeedback() }).feedback, newFeedback());
-  assert.throws(() => validateActivity({ ...old, feedback: { kind: 'areas', areas: [] } }), /what to comment on/);
+  assert.throws(() => validateActivity({ ...old, feedback: { kind: 'areas', areas: [] } }), /area for the feedback/);
 });

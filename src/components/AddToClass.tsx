@@ -31,7 +31,7 @@ export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null
 
 const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
 
-const FAILED = 'We couldn’t add this just now. Check your connection and try again. Your details are still here.';
+const FAILED = 'Something went wrong. Check your connection and try again. What you typed is still here.';
 
 export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }: { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void }) {
   const { what } = adding;
@@ -76,7 +76,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       steady={self}
       kicker={`Add to ${c.name}`}
       title={topic ? 'New topic' : self ? SELF_PRACTICE : MODE_LABEL[what]}
-      sub={topic ? 'Topics group your lessons, like the units of a coursebook.' : self ? 'Learners do it in their own time, and can try again.' : `${MODE_ABOUT[what]}. You can change this at any time, and your tasks stay as they are.`}
+      sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : self ? 'Learners work in their own time and can try again.' : `${MODE_ABOUT[what]}. You can change the type at any time, and your tasks stay the same.`}
       onClose={onClose}
       onSubmit={() => void add()}
       outsideCloses={!name.trim() && !deck}
@@ -87,7 +87,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
         <button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>
       </>}
     >
-      {self && phone && <p className="hint" style={{ margin: 0 }}>You write tasks on a computer or a tablet. On your phone you can add flashcards.</p>}
+      {self && phone && <p className="hint" style={{ margin: 0 }}>You need a computer or a tablet to write tasks. On your phone you can add flashcards.</p>}
       {self && !phone && (
         <div className="seg atc-seg" role="radiogroup" aria-label="What learners do">
           {([['Tasks', false], ['Flashcards', true]] as const).map(([label, v]) => (
@@ -102,7 +102,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       {!topic && (
         <div className="atc-two">
           <TopicChoice topics={topics} value={topicId} onChange={setTopicId} />
-          <DateTimeField label={self ? 'Due (if you want a date)' : 'Date (if you know it)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />
+          <DateTimeField label={self ? 'Due (optional)' : 'Date (optional)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />
         </div>
       )}
     </Window>

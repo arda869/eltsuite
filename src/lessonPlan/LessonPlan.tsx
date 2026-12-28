@@ -66,8 +66,8 @@ function Problems({ list, onChange, ro }: { list: Problem[]; onChange: (list: Pr
     <table className="lplan-table lplan-problems">
       <thead><tr><th scope="col">Problem</th><th scope="col">Solution</th></tr></thead>
       <tbody>{rows.map((r, i) => <tr key={i}>
-        <td data-label="Problem"><Words ro={ro} label={`Problem ${i + 1}`} value={r.p} placeholder={i ? 'Another problem' : 'What might go wrong, and for whom'} onChange={(p) => set(i, { p })} onBlur={tidy} /></td>
-        <td data-label="Solution"><Words ro={ro} label={`Solution ${i + 1}`} value={r.s} placeholder={i ? '' : 'What you’ll do about it'} onChange={(s) => set(i, { s })} onBlur={tidy} /></td>
+        <td data-label="Problem"><Words ro={ro} label={`Problem ${i + 1}`} value={r.p} placeholder={i ? 'Another problem' : 'Possible problem, and who may have it'} onChange={(p) => set(i, { p })} onBlur={tidy} /></td>
+        <td data-label="Solution"><Words ro={ro} label={`Solution ${i + 1}`} value={r.s} placeholder={i ? '' : 'What you’ll do to help'} onChange={(s) => set(i, { s })} onBlur={tidy} /></td>
       </tr>)}</tbody>
     </table>
   );
@@ -118,7 +118,7 @@ function Language({ item, no, ro, onChange, onRemove }: { item: LanguageItem; no
         <Words ro={ro} className="is-target" label="Language" value={item.target} placeholder="The language, for example: present perfect for experience" onChange={(target) => set({ target })} />
         {onRemove && !ro && <button type="button" className="icon-btn" aria-label={`Remove ${item.target || 'this language'}`} data-tip="Remove this language" onClick={onRemove}><UiIcon name="trash" size={16} /></button>}
       </div>
-      <div className="lplan-marker"><span>Model sentence</span><Words ro={ro} className="is-marker" label="Model sentence" value={item.sentence} placeholder="The sentence you’ll teach it from" onChange={(sentence) => set({ sentence })} /></div>
+      <div className="lplan-marker"><span>Model sentence</span><Words ro={ro} className="is-marker" label="Model sentence" value={item.sentence} placeholder="Example sentence you’ll use in class" onChange={(sentence) => set({ sentence })} /></div>
       <table className="lplan-table lplan-sides">
         <thead><tr><th scope="col">Analysis</th><th scope="col">Problem</th><th scope="col">Solution</th></tr></thead>
         <tbody>{SIDES.map(({ k, label }) => <tr key={k}>
@@ -184,7 +184,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
         const next = PATTERNS.map((p) => p.v).filter((x) => (x === v ? !now.includes(v) : now.includes(x)));
         change({ stages: { [row.id]: { interaction: next.length ? next : null } } });
       } })),
-      ...(own ? ['sep' as const, { label: 'As the task is set', onClick: () => change({ stages: { [row.id]: { interaction: null } } }) }] : []),
+      ...(own ? ['sep' as const, { label: 'As in the task', onClick: () => change({ stages: { [row.id]: { interaction: null } } }) }] : []),
     ]);
   };
 
@@ -194,7 +194,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
     catch (e) {
       if (wasStopped(e)) return;
       console.error(e);
-      const why = e instanceof Error && e.message && !/^internal$/i.test(e.message) ? e.message : 'We couldn’t fill in the plan just now. Try again.';
+      const why = e instanceof Error && e.message && !/^internal$/i.test(e.message) ? e.message : 'We couldn’t fill in the plan. Try again.';
       setSaid({ text: why, bad: true });
     }
   };
@@ -203,10 +203,10 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
     const before = latest.current.plan, after = fillEmpty(before, draft, latest.current.stages, () => 'l' + newId());
     const fresh = (Object.keys(after) as (keyof LessonPlan)[]).filter((k) => k !== 'stages' && JSON.stringify(after[k]) !== JSON.stringify(before[k]));
     const staged = Object.keys(after.stages).filter((id) => JSON.stringify(after.stages[id]) !== JSON.stringify(before.stages[id]));
-    if (!fresh.length && !staged.length) { setSaid({ text: 'AI had nothing to add this time. Your plan hasn’t changed.' }); return; }
+    if (!fresh.length && !staged.length) { setSaid({ text: 'AI had nothing to add this time. Your plan is as it was.' }); return; }
     change({ ...Object.fromEntries(fresh.map((k) => [k, after[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, after.stages[id]])) } : {}) });
     setSaid({ text: 'Check these before you teach. AI can be wrong.' });
-    showUndo('AI filled in what was missing from the plan.', () => {
+    showUndo('AI has filled in the empty parts of the plan.', () => {
       change({ ...Object.fromEntries(fresh.map((k) => [k, before[k]])), ...(staged.length ? { stages: Object.fromEntries(staged.map((id) => [id, { aim: before.stages[id]?.aim ?? '', minutes: before.stages[id]?.minutes ?? null }])) } : {}) });
       setSaid(null);
     });
@@ -218,9 +218,9 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
   const bar = <div className="sh-left-bar lplan-bar">
     <span className="sh-left-bar-l"><button type="button" className="btn small-btn" onClick={onBack}>Back to the task</button></span>
     <span className="lplan-bar-r">
-      {failed && <span className="load-error" role="alert">We couldn’t save that just now. Your words are still here. <button type="button" className="btn small-btn" onClick={() => void Promise.all([flush(), notes.flush()])}>Try again</button></span>}
+      {failed && <span className="load-error" role="alert">We couldn’t save your plan. Your words are still here. <button type="button" className="btn small-btn" onClick={() => void Promise.all([flush(), notes.flush()])}>Try again</button></span>}
       {!failed && said && !said.bad && <span className="hint" role="status">{said.text}</span>}
-      {!ro && !!stages.length && state === 'ready' && <AiButton type="button" className="btn small-btn" credits={1} working={filling} disabled={!ai || filling || !anyGap(gaps)} data-tip={!ai ? aiOff ?? 'AI needs to be switched on for your account.' : !anyGap(gaps) ? 'There’s nothing left to fill in.' : 'Suggests aims, times, problems and language for the empty places. What you wrote stays.'} onClick={() => void fill()}>{filling ? 'Filling in what’s missing…' : 'Fill in what’s missing with AI'}</AiButton>}
+      {!ro && !!stages.length && state === 'ready' && <AiButton type="button" className="btn small-btn" credits={1} working={filling} disabled={!ai || filling || !anyGap(gaps)} data-tip={!ai ? aiOff ?? 'AI isn’t switched on for your account yet.' : !anyGap(gaps) ? 'There’s nothing left to fill in.' : 'Suggests aims, times, problems and language for the empty parts. What you wrote stays.'} onClick={() => void fill()}>{filling ? 'Filling in what’s missing…' : 'Fill in the empty parts with AI'}</AiButton>}
       <button type="button" className="btn small-btn" disabled={state !== 'ready'} onClick={() => void Promise.all([flush(), notes.flush()]).then(onPrint)}><UiIcon name="print" size={15} /> Print…</button>
     </span>
   </div>;
@@ -272,13 +272,13 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
               <p className="lplan-lead">By the end of the lesson, learners will be better able to…</p>
               <Words ro={ro} label="Main aim" value={plan.aim} placeholder={aimIdea || 'ask and answer about things they have done, using the present perfect'} onChange={(aim) => change({ aim })} />
             </Field>
-            <Field label="Subsidiary aims"><Words ro={ro} label="Subsidiary aims" value={plan.subaims} placeholder="What else learners will practise" onChange={(subaims) => change({ subaims })} /></Field>
-            <Field label="Personal aim"><Words ro={ro} label="Personal aim" value={plan.personal} placeholder="What you’re working on in your own teaching" onChange={(personal) => change({ personal })} /></Field>
+            <Field label="Subsidiary aims"><Words ro={ro} label="Subsidiary aims" value={plan.subaims} placeholder="Secondary aims" onChange={(subaims) => change({ subaims })} /></Field>
+            <Field label="Personal aim"><Words ro={ro} label="Personal aim" value={plan.personal} placeholder="Goal for your own teaching" onChange={(personal) => change({ personal })} /></Field>
             <Field label="Materials">
               {page.materials.length > 0 && <ul className="lplan-mats" aria-label="From this lesson">{page.materials.map((m) => <li key={m}>{m}</li>)}</ul>}
               {(!ro || plan.materials || !page.materials.length) && <Words ro={ro} label="Other materials" value={plan.materials} placeholder={page.materials.length ? 'Anything else you’ll bring' : 'What you’ll bring or open'} onChange={(materials) => change({ materials })} />}
             </Field>
-            <Field label="Class profile"><Words ro={ro} label="Class profile" value={plan.profile} placeholder="Who they are, what they’re good at and what they need" onChange={(profile) => change({ profile })} /></Field>
+            <Field label="Class profile"><Words ro={ro} label="Class profile" value={plan.profile} placeholder="Their age, strengths and needs" onChange={(profile) => change({ profile })} /></Field>
             <Field label="Assumptions"><Words ro={ro} label="Assumptions" value={plan.assumptions} placeholder="What learners already know or can do" onChange={(assumptions) => change({ assumptions })} /></Field>
             <Field label="Anticipated problems"><Problems ro={ro} list={plan.problems} onChange={(problems) => change({ problems })} /></Field>
           </section>
@@ -291,7 +291,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
 
           <section className="lplan-part" aria-label="Procedure">
             <h2>Procedure</h2>
-            {!stages.length ? <p className="lplan-empty">No stages yet. Add tasks to the lesson and each one appears here as a stage.</p> : <>
+            {!stages.length ? <p className="lplan-empty">No stages yet. Add tasks to the lesson, and each one becomes a stage here.</p> : <>
               <table className="lplan-table lplan-steps">
                 <thead><tr><th scope="col" className="c-time">Time</th><th scope="col" className="c-stage">Stage</th><th scope="col" className="c-aim">Stage aim</th><th scope="col">Procedure</th><th scope="col" className="c-way">Interaction</th></tr></thead>
                 {stages.map((s) => {
@@ -302,7 +302,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
                       {s.section ? <b className="lplan-stage">{s.name}</b> : <button type="button" className="lplan-stage" data-tip="Open this task" onClick={() => onOpenTask(r.id)}>{s.name}</button>}
                       {many && total > 0 && <span className="hint">{total} min</span>}
                     </td>}
-                    {i === 0 && <td className="c-aim" data-label="Stage aim" rowSpan={s.rows.length}><Words ro={ro} label={`Aim of ${s.name}`} value={aimOf(plan, s)} placeholder="Why this stage is here" onChange={(aim) => change({ stages: { [s.id]: { aim } } })} /></td>}
+                    {i === 0 && <td className="c-aim" data-label="Stage aim" rowSpan={s.rows.length}><Words ro={ro} label={`Aim of ${s.name}`} value={aimOf(plan, s)} placeholder="Aim of this stage" onChange={(aim) => change({ stages: { [s.id]: { aim } } })} /></td>}
                     <td className="c-steps">{procedure(s, r)}</td>
                     <td className="c-way" data-label="Interaction">{interaction(r)}</td>
                   </tr>)}</tbody>;

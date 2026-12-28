@@ -12,7 +12,7 @@ export async function authorizeDeletion(db, auth, target, now = Date.now()) {
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   if (auth.token.proxyBy) throw new HttpsError('permission-denied', 'Leave the preview account before deleting an account.');
   const age = now / 1000 - Number(auth.token.auth_time || 0);
-  if (age < 0 || age > 300) throw new HttpsError('failed-precondition', 'Sign out and sign in again before deleting an account. Nothing has been deleted.');
+  if (age < 0 || age > 300) throw new HttpsError('failed-precondition', 'Sign out and sign in again before you delete an account. We haven’t deleted anything.');
   const email = lower(target.email);
   if (email === OWNER || (email && (await db.doc(`superAdmins/${email}`).get()).exists)) throw new HttpsError('failed-precondition', 'Remove super-admin access before deleting this account. The site owner cannot be deleted.');
   if (auth.uid !== target.uid) {
@@ -30,13 +30,13 @@ export async function requestDeletion(db, identities, auth, data) {
   if (profile.get('role') === 'learner') throw new HttpsError('failed-precondition', 'Remove learner accounts from their class roster.');
   if (data?.confirmation !== 'DELETE') throw new HttpsError('invalid-argument', 'Type DELETE to confirm.');
   const orgs = await db.collection('orgs').where('adminEmails', 'array-contains', lower(target.email)).get();
-  if (orgs.docs.some(o => (o.get('adminEmails') || []).length <= 1)) throw new HttpsError('failed-precondition', 'Assign another organisation admin before deleting this account. Nothing has been deleted.');
+  if (orgs.docs.some(o => (o.get('adminEmails') || []).length <= 1)) throw new HttpsError('failed-precondition', 'Choose another organisation admin before you delete this account. We haven’t deleted anything.');
   const job = db.doc(`accountDeletions/${uid}`);
   await db.runTransaction(async tx => {
     const current = await tx.get(job);
     if (current.exists && current.get('status') !== 'complete') return;
     const organisations = orgs.empty ? [] : await tx.getAll(...orgs.docs.map(o => o.ref));
-    if (organisations.some(o => o.exists && (o.get('adminEmails') || []).filter(e => e !== lower(target.email)).length === 0)) throw new HttpsError('failed-precondition', 'Assign another organisation admin first. Nothing has been deleted.');
+    if (organisations.some(o => o.exists && (o.get('adminEmails') || []).filter(e => e !== lower(target.email)).length === 0)) throw new HttpsError('failed-precondition', 'Choose another organisation admin first. We haven’t deleted anything.');
     for (const org of organisations) if (org.exists) tx.update(org.ref, { adminEmails: FieldValue.arrayRemove(lower(target.email)) });
     tx.set(job, { uid, email: target.email || '', requestedBy: auth.uid, requestedAt: FieldValue.serverTimestamp(), status: 'pending' });
     tx.set(db.doc(`accounts/${uid}`), { suspended: true, deletionRequested: true }, { merge: true });

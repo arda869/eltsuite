@@ -69,7 +69,7 @@ export async function ownMinigames(s, base, axe, found) {
   // A picture that can't be read: it says so, and nothing goes in. Then again, by keyboard alone.
   const was = (await inTask()).length;
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'sharedDocs/og-travel/media/', count: 9, code: 'unavailable' }])));
-  await card('Travel words').click(); await win.getByRole('alert').getByText('We couldn’t add “Travel words” just now.', { exact: false }).waitFor(); await axe(p, 'From My Files, not added', found); await pic('7-not-added');
+  await card('Travel words').click(); await win.getByRole('alert').getByText('We couldn’t add “Travel words”.', { exact: false }).waitFor(); await axe(p, 'From My Files, not added', found); await pic('7-not-added');
   await p.evaluate(() => sessionStorage.removeItem('mockfs-faults')); if ((await inTask()).length !== was) throw Error('A game went in without its picture.');
   await which.getByRole('button', { name: 'From My Files', exact: true }).focus(); await win.getByRole('button', { name: 'List', exact: true }).focus(); await p.keyboard.press('Tab'); await p.keyboard.press('End'); await p.waitForTimeout(100); await p.keyboard.press('Home'); await p.waitForTimeout(100);
   for (let i = 0; i < 8 && !(await p.evaluate(() => document.activeElement?.closest('[data-own="og-travel"]'))); i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100); }

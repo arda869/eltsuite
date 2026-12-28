@@ -19,7 +19,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
   const openWindow = async (p) => {
     await p.locator('.lesson-tools-row .tb-add').first().click();
     const gallery = p.getByRole('dialog', { name: 'Add to task' });
-    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill('picture');
+    await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('picture');
     await gallery.getByRole('option', { name: 'Add picture', exact: true }).first().click();
     const win = p.getByRole('dialog', { name: 'Add pictures' });
     await win.waitFor();
@@ -74,7 +74,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       // The lines for nothing found, a busy library and one that can't be reached.
       await box.fill('zzz'); await box.press('Enter');
       await win.getByText('No stock for “zzz”. Try another word.', { exact: true }).waitFor();
-      for (const [mode, line] of [['busy', 'Stock search is busy just now. Try again in a few minutes. Your own files are still here.'], ['down', 'We couldn’t reach the stock library just now. Check your connection and try again.']]) {
+      for (const [mode, line] of [['busy', 'Stock search is busy. Try again in a few minutes. Your own files are still here.'], ['down', 'We couldn’t reach the stock library. Check your connection and try again.']]) {
         await p.evaluate((m) => localStorage.setItem('mockStockSearch', m), mode);
         await box.press('Enter');
         await win.getByRole('alert').filter({ hasText: line }).waitFor();
@@ -86,7 +86,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await box.fill('rain'); await box.press('Enter');
       await tiles.nth(29).waitFor();
       // No room, then a picture that can't be fetched: the window stays, with its results, and says so.
-      for (const [mode, line] of [['space', 'We couldn’t add this. There may not be enough space left for it.'], ['down', 'We couldn’t add this picture. Try another one.']]) {
+      for (const [mode, line] of [['space', 'We couldn’t add this picture. You may not have enough space left.'], ['down', 'We couldn’t add this picture. Try another one.']]) {
         await p.evaluate((m) => localStorage.setItem('mockStockCopy', m), mode);
         await tiles.nth(1).click();
         await win.getByRole('alert').filter({ hasText: line }).waitFor();
@@ -203,7 +203,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       // No room: the reason shows, the window stays and nothing is added.
       await p.evaluate(() => localStorage.setItem('mockStockCopy', 'space'));
       await tiles.first().click();
-      await win.getByRole('alert').filter({ hasText: 'There may not be enough space' }).waitFor();
+      await win.getByRole('alert').filter({ hasText: 'You may not have enough space left' }).waitFor();
       await p.evaluate(() => localStorage.removeItem('mockStockCopy'));
       await tiles.first().click();
       await win.waitFor({ state: 'detached', timeout: 30000 }).catch(async () => {

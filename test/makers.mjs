@@ -4,7 +4,7 @@ export const maker = (p, name) => p.getByRole('dialog', { name, exact: true });
 export const main = (d, name) => d.getByRole('button', { name, exact: true });
 export const line = (d, n) => d.getByRole('textbox', { name: `Line ${n}`, exact: true });
 /** The button at the start of a line, with who says it: opens that line's settings. */
-export const lineSettings = (d, n) => d.getByRole('button', { name: new RegExp(`^Line ${n}, .*: its settings$`) });
+export const lineSettings = (d, n) => d.getByRole('button', { name: new RegExp(`^Settings for line ${n}, `) });
 /** Words of their own in place of a draft: straight to the second step. */
 export async function ownScript(d, text) {
   await d.getByRole('button', { name: 'I have my own script', exact: true }).click();

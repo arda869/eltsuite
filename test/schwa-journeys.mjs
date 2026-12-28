@@ -18,7 +18,7 @@ export async function follow(p, steps, title) {
     const at = await still(p), line = await say(p);
     if (!at) { if (!last && (await state(p)) === 'doze') return ''; return `pointed at nothing (${line || (await state(p))})`; }
     if (process.env.TALK > 1) console.log('   ', n, line, JSON.stringify(at));
-    if (/can’t find/.test(line)) return `lost: ${line}`;
+    if (/can’t show the next step/.test(line)) return `lost: ${line}`;
     const [, i, of] = line.match(/(\d+) of (\d+)/) ?? [0, 1, 1];
     if (i === of) {
       // The page may still be settling (a bar filling as a file opens): it has a few seconds to be right.
@@ -109,7 +109,7 @@ async function asks({ p }, BASE, { axe }) {
   await wait(p, async () => (await state(p)) === 'doze', 4000) ?? must(false, 'Escape did not end Show me');
   // Something that isn’t there is said, and nothing is pointed at.
   await start(p, ['@files', 'button:A button that is not here'], 'Nothing');
-  await wait(p, async () => /can’t find that here/.test(await say(p)), 20_000) ?? must(false, 'A missing button was not explained');
+  await wait(p, async () => /can’t show the next step here/.test(await say(p)), 20_000) ?? must(false, 'A missing button was not explained');
   must(!(await ring(p)), 'Schwa pointed at nothing');
   await p.keyboard.press('Escape');
 }
@@ -129,7 +129,7 @@ async function speaks({ p }, BASE, { axe }) {
   await axe(p, 'A tip from Schwa');
   const over = await p.evaluate(() => { const l = document.querySelector('.sw-line').getBoundingClientRect(); return [...document.querySelectorAll('header button, header a, header input')].filter((e) => !e.closest('.sw-spot')).some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }) || l.left < 0; });
   must(!over, 'The tip covered something in the bar');
-  await wait(p, async () => /You can move several at once/.test(await p.locator('[role=status]').allInnerTexts().then((t) => t.join(' '))), 3000) ?? must(false, 'The tip was not read out');
+  await wait(p, async () => /You can move several files at once/.test(await p.locator('[role=status]').allInnerTexts().then((t) => t.join(' '))), 3000) ?? must(false, 'The tip was not read out');
   await line(p).getByRole('button', { name: 'Show me' }).click();
   must(await still(p), 'Show me on a tip pointed at nothing');
   must(/1 of 3/.test(await say(p)), 'The tip’s steps were not counted');
@@ -248,7 +248,7 @@ async function slowPage({ p }, BASE) {
   await put(true); must(await still(p, 4000), 'Schwa did not point at what came late');
   // The page is open and it isn't there: said so, until it is.
   await put(false); await p.evaluate(async (spot) => (await import('/src/schwa/store.ts')).setSchwa({ spot }), spot);
-  must(await wait(p, async () => /can’t find/.test(await say(p)), 17_000), 'Schwa did not say that it could not find it');
+  must(await wait(p, async () => /can’t show the next step/.test(await say(p)), 17_000), 'Schwa did not say that it could not find it');
   await put(true); must(await still(p, 4000), 'Schwa did not point at it after giving up'); must((await say(p)) === 'Press this.', 'It still said that it could not find it');
   // Ended, then asked again at once: the window stays.
   await p.keyboard.press('Escape'); await p.evaluate(async () => (await import('/src/schwa/store.ts')).openSchwa()); await p.waitForTimeout(1800);

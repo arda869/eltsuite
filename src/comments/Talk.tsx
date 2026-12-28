@@ -64,7 +64,7 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
           <button type="button" className="cx-send" aria-label={sendLabel} data-tip={`${sendLabel} (Enter)`} disabled={!value.trim()} onMouseDown={(e) => e.preventDefault()} onClick={send}><UiIcon name="send" size={18} /></button>
         </span>
       </div>
-      {n > 0 && <ul className={'cx-offer' + (who.length ? '' : ' usual')} role="listbox" id={list} aria-label={who.length ? 'People' : 'Comments you write often'}>
+      {n > 0 && <ul className={'cx-offer' + (who.length ? '' : ' usual')} role="listbox" id={list} aria-label={who.length ? 'People' : 'Your saved comments'}>
         {!who.length && <li className="cx-offer-h" role="presentation">You often write</li>}
         {(who.length ? who : usual).map((x, i) => <li key={typeof x === 'string' ? x : x.id} id={`${list}-${i}`} role="option" aria-selected={i === at} className={i === at ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); take(i); }} onMouseEnter={() => setOn(i)}>
           {typeof x === 'string' ? <span>{x}</span> : <><PersonFace id={x.id} name={x.name} size={24} /><span>{x.name}</span></>}
@@ -105,7 +105,7 @@ function ReactButton({ s, place, note }: { s: Said; place: Place; note: string }
 
 function One({ s, place, note, open, first, acts }: { s: Said; place: Place; note: string; open: boolean; first: boolean; acts?: ReactNode }) {
   const [copied, setCopied] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(s.text), [menu, setMenu] = useState(false);
-  const copy = () => { const l = place.link!(note); void navigator.clipboard.writeText(l).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }, () => void tell('We couldn’t copy that just now. Allow clipboard access for this site and try again.')); };
+  const copy = () => { const l = place.link!(note); void navigator.clipboard.writeText(l).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }, () => void tell('We couldn’t copy the link. Allow clipboard access for this site and try again.')); };
   const items = (): MenuItem[] => [
     ...(first && place.link ? [{ label: 'Copy link to this comment', icon: 'link', onClick: copy }] : []),
     ...(place.edit && s.mayEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(s.text); setEditing(true); } }] : []),
@@ -141,7 +141,7 @@ export function Talk({ n, place, finishing, onDone, close }: { n: Note; place: P
     <div className="cx-talk is-change">
       <div className="cx-one">
         <span className="cx-face"><PersonFace id={head.id} name={head.name} size={32} /></span>
-        <div className="cx-by"><b>{head.name}</b><time>{n.change.out && n.change.put ? 'Suggests a change' : n.change.put ? 'Suggests adding' : 'Suggests taking out'}</time></div>
+        <div className="cx-by"><b>{head.name}</b><time>{n.change.out && n.change.put ? 'Suggests a change' : n.change.put ? 'Suggests adding' : 'Suggests deleting'}</time></div>
         <span className="cx-acts">{close}</span>
         <Swap change={n.change} />
       </div>

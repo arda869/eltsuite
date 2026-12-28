@@ -41,7 +41,7 @@ export function ResourcePrint({ activity, collection, density: shown = 'cozy', o
       if (w) { const url = URL.createObjectURL(file); w.location.href = url; window.setTimeout(() => URL.revokeObjectURL(url), 120_000); }
       else saveBlob(activity.title + '.pdf', file);
       recordResourceMetric(activity.id, 'download');
-    } catch (cause) { console.error('Resource Hub print failed', cause); w?.close(); setError('We couldn’t make the PDF just now. Try again.'); }
+    } catch (cause) { console.error('Resource Hub print failed', cause); w?.close(); setError('We couldn’t make the PDF. Try again.'); }
     finally { setBusy(''); }
   };
   return (
@@ -62,7 +62,7 @@ export function ResourcePrint({ activity, collection, density: shown = 'cozy', o
         </fieldset>
         {error && <span className="load-error" role="alert">{error}</span>}
       </div>
-      <PrintPreview draw={() => packSheetHtml(activity, collection, { learnerIds, teacherIds, colour, density })} on={nothing ? '' : JSON.stringify([learnerIds, teacherIds, colour, density])} none="Tick a page and it will appear here." />
+      <PrintPreview draw={() => packSheetHtml(activity, collection, { learnerIds, teacherIds, colour, density })} on={nothing ? '' : JSON.stringify([learnerIds, teacherIds, colour, density])} none="Tick a page to see it here." />
       <WinActions note={busy}>
         <button type="button" className="btn" disabled={nothing || !!busy} onClick={() => void make(false)}>Download PDF</button>
         <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={() => void make(true)}>Print</button>

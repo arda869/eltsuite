@@ -29,7 +29,7 @@ export function TrackSettings({ p, track, locked, setTrack, moveTrack }: {
   return (
     <>
       <label className="field"><span>Name</span><input aria-label="Track name" value={track.name} maxLength={80} disabled={locked} onChange={(e) => setTrack(track.id, { name: e.target.value }, 'name' + track.id)} /></label>
-      {track.kind !== 'audio' && <span className="hint">A track higher up shows in front.</span>}
+      {track.kind !== 'audio' && <span className="hint">Tracks higher in the list appear in front.</span>}
       <div className="sx-dos">
         <Do icon="moveUp" off={locked || at === 0} onClick={() => moveTrack(track.id, -1)}>Move up</Do>
         <Do icon="moveDown" off={locked || at === p.tracks.length - 1} onClick={() => moveTrack(track.id, 1)}>Move down</Do>
@@ -70,7 +70,7 @@ export function ClipSettings({ p, clip, clipTrack, asset, name, locked, setClip,
           </NSelect>
         </label>
       )}
-      {seen && !words && <Choice label="In the frame" names={['Show it all', 'Fill']} value={clip.fit === 'cover' ? 1 : 0} off={locked} onPick={(i) => setClip({ fit: i ? 'cover' : 'contain' })} />}
+      {seen && !words && <Choice label="In the frame" names={['Show the whole picture', 'Fill']} value={clip.fit === 'cover' ? 1 : 0} off={locked} onPick={(i) => setClip({ fit: i ? 'cover' : 'contain' })} />}
       <div>
         {seen && (
           <Fold id="place" title="Size and place" open={open} setOpen={setOpen}>

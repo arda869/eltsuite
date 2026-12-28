@@ -27,7 +27,7 @@ export function MsgSettings({ uid }: { uid: string }) {
           <label className="switch-row">
             <span>
               Sounds
-              <span className="hint">A soft chime when a message comes in</span>
+              <span className="hint">Play a soft sound for new messages</span>
             </span>
             <input type="checkbox" checked={sounds} onChange={(e) => (setSounds(e.target.checked), setS(e.target.checked), e.target.checked && chime('in'))} />
           </label>
@@ -39,21 +39,21 @@ export function MsgSettings({ uid }: { uid: string }) {
               <label className="switch-row">
                 <span>
                   Read receipts
-                  <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}</span>
+                  <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read their messages, and you don’t see when they’ve read yours'}</span>
                 </span>
                 <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
               </label>
               <label className="switch-row">
                 <span>
                   Email me about unread messages
-                  <span className="hint">A short summary of what’s waiting</span>
+                  <span className="hint">A short summary of unread messages</span>
                 </span>
                 <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { email: e.target.checked, after: prefs.after })} />
               </label>
               {prefs.email && (
                 <label className="field msg-after">
-                  When they stay unread for
-                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
+                  How long to wait before sending
+                  <NSelect aria-label="How long to wait before sending" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
                     {AFTER.map(([m, l]) => (
                       <option key={m} value={m}>
                         {l}
@@ -77,7 +77,7 @@ export function PrivateMessages() {
       <div className="msg-empty msg-private">
         <UiIcon name="lock" size={30} />
         <strong>Messages are private</strong>
-        <span className="hint">Learners’ messages are only for the people in each chat. Viewing as a learner doesn’t open them, and teachers can’t read them. When someone reports a message, the admins see a copy of that message and the two before it.</span>
+        <span className="hint">Learners’ messages are only for the people in each chat. You can’t read them by viewing as a learner, and teachers can’t read them either. When someone reports a message, the admins see a copy of that message and the two before it.</span>
         <Link className="btn" to="/">
           Back
         </Link>

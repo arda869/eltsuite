@@ -28,7 +28,7 @@ export function ReadySets({ game, onChange }: { game: MiniGame; onChange: (g: Mi
   return (
     <label className="field"><span>Ready-made sets</span>
       <NSelect aria-label="Ready-made sets" value="" onChange={(e) => take(e.target.value)}>
-        <option value="">Choose a set to start from</option>
+        <option value="">Choose a set to start</option>
         {all.map((s) => <option key={s.id} value={s.id}>{`${s.level} · ${s.name}`}</option>)}
       </NSelect>
     </label>
@@ -66,8 +66,8 @@ export function PictureOf({ item, game, side, k = 0, name, space, onChange }: { 
       title: `Picture of ${name}`, open: true,
       options: <div className="mini-about">
         {src && <span className="mini-about-now"><Thumb src={src} space={space} /><button type="button" className="btn small-btn" onClick={() => { onChange(withPicture(item, side, k, '')); close(); }}>Remove the picture</button></span>}
-        <label className="field"><span>What it shows</span><input type="text" value={next.alt ?? about.alt ?? ''} maxLength={200} placeholder={clue ? 'An animal asleep on a chair' : name} aria-describedby={id} onChange={(e) => say({ alt: e.target.value })} /></label>
-        <p className="hint" id={id}>{clue ? 'It is read out to learners who can’t see the picture. Leave the answer out.' : 'It is read out to learners who can’t see the picture.'}</p>
+        <label className="field"><span>Describe the picture</span><input type="text" value={next.alt ?? about.alt ?? ''} maxLength={200} placeholder={clue ? 'An animal asleep on a chair' : name} aria-describedby={id} onChange={(e) => say({ alt: e.target.value })} /></label>
+        <p className="hint" id={id}>{clue ? 'This description is read to learners who can’t see the picture. Don’t include the answer.' : 'This description is read to learners who can’t see the picture.'}</p>
         {!late && <label className="field"><span>Learners see</span><NSelect aria-label="Learners see" value={words ? '1' : '0'} onChange={(e) => say({ words: e.target.value === '1' })}><option value="1">The picture and the words</option><option value="0">The picture only</option></NSelect></label>}
       </div>,
       onPick: (got, from) => { const all: About = { ...said, ...next }; delete all.credit; if (from.credit) all.credit = from.credit; if (!all.alt && from.alt && !clue) all.alt = from.alt.slice(0, 200); if (!all.alt) delete all.alt; onChange(withPicture(item, side, k, got, all)); close(); },
@@ -97,37 +97,37 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   if (game.game === 'noughts') return <>
     {pick('Board', s.size === 4 ? (s.row === 4 ? 44 : 43) : 33, [[33, '3 by 3, three in a row'], [43, '4 by 4, three in a row'], [44, '4 by 4, four in a row']], (n) => set({ size: Math.floor(n / 10), row: n % 10 }))}
     {pick('Games', s.best ?? 1, [[1, 'One game'], [3, 'Best of three'], [5, 'Best of five']], (n) => set({ best: n }))}
-    <label className="switch-row"><span>A wrong answer gives the square away</span><input type="checkbox" role="switch" checked={!!s.give} aria-describedby={id + 'g'} onChange={(e) => set({ give: e.target.checked })} /></label>
+    <label className="switch-row"><span>A wrong answer loses the square</span><input type="checkbox" role="switch" checked={!!s.give} aria-describedby={id + 'g'} onChange={(e) => set({ give: e.target.checked })} /></label>
     <p className="hint" id={id + 'g'}>{s.give ? 'The other side gets the square.' : 'The square stays open, and it is the other side’s turn.'}</p>
-    {level('It plays when a learner is on their own.')}
+    {level('The computer plays when a learner is alone.')}
   </>;
   if (game.game === 'track') return <>
-    {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There is always time to read. It gets a little quicker after right answers.')}
-    {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'They come between the questions. Running into one costs stars, never a life.')}
-    {pick('Questions', s.rounds ?? 0, [[0, 'All of them'], ...[5, 8, 10, 12, 15, 20].map((n): [number, string] => [n, String(n)])], (n) => set({ rounds: n }), 'One that goes wrong comes back later.')}
+    {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There’s always time to read. The game gets a little faster after right answers.')}
+    {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'Obstacles come between the questions. If learners hit one, they lose stars but not a life.')}
+    {pick('Questions', s.rounds ?? 0, [[0, 'All'], ...[5, 8, 10, 12, 15, 20].map((n): [number, string] => [n, String(n)])], (n) => set({ rounds: n }), 'If a learner gets a question wrong, they see it again later.')}
   </>;
-  if (game.game === 'ladder') return <p className="hint">A go has up to ten questions. If you have more, the others come in the next go. Turn off shuffle to go from the first question to the last, so you can start easy and end hard.</p>;
+  if (game.game === 'ladder') return <p className="hint">Each game has up to ten questions. If you have more, learners get the others in the next game. Turn off shuffle to keep your order, so you can start easy and end hard.</p>;
   if (game.game === 'double') return <>
-    {pick('Questions', s.rounds || ROUNDS.usual, [5, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }), 'If you have more, the others come in the next go. One that goes wrong comes back later.')}
+    {pick('Questions', s.rounds || ROUNDS.usual, [5, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }), 'If you have more, learners get the others in the next game. If they get a question wrong, they see it again later.')}
     <label className="switch-row"><span>Learners can keep the money</span><input type="checkbox" role="switch" checked={s.keep !== false} aria-describedby={id + 'k'} onChange={(e) => set({ keep: e.target.checked })} /></label>
-    <p className="hint" id={id + 'k'}>{s.keep !== false ? 'They can put their coins away before a hard question, and start a new pile.' : 'A wrong answer always takes the whole pile. The biggest pile counts.'}</p>
+    <p className="hint" id={id + 'k'}>{s.keep !== false ? 'Learners can save their coins before a hard question and start a new pile.' : 'A wrong answer always loses the whole pile. The biggest pile counts.'}</p>
   </>;
   if (game.game === 'odd') return <>
-    {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'It gets a little shorter with each set.' : '')}
-    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say it'], [WHY.none, 'Don’t ask for one']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'The wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if it is a good reason.' : '')}
+    {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}
+    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say it'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
     <label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!s.computer} aria-describedby={id + 'c'} onChange={(e) => set({ computer: e.target.checked })} /></label>
     <p className="hint" id={id + 'c'}>For a learner on their own.</p>
     {s.computer && level('')}
   </>;
   const by = s.by ?? BY.choose, frame = s.frame ?? '';
   return <>
-    {pick('What changes', s.change ?? CHANGE.goes, [[CHANGE.goes, 'One thing goes'], [CHANGE.two, 'Two things go'], [CHANGE.moves, 'One thing moves'], [CHANGE.swapped, 'One thing is swapped'], [CHANGE.mix, 'A mix, harder each time']], (n) => set({ change: n }))}
-    {pick('Most things to look at', Math.min(TRAY.most, s.things ?? 10), Array.from({ length: TRAY.most - TRAY.min + 1 }, (_, i): [number, string] => [TRAY.min + i, String(TRAY.min + i)]), (n) => set({ things: n }), 'It starts with a few and adds more.')}
+    {pick('What changes', s.change ?? CHANGE.goes, [[CHANGE.goes, 'One thing disappears'], [CHANGE.two, 'Two things go'], [CHANGE.moves, 'One thing moves'], [CHANGE.swapped, 'One thing is swapped'], [CHANGE.mix, 'A mix, harder each time']], (n) => set({ change: n }))}
+    {pick('Maximum number of things', Math.min(TRAY.most, s.things ?? 10), Array.from({ length: TRAY.most - TRAY.min + 1 }, (_, i): [number, string] => [TRAY.min + i, String(TRAY.min + i)]), (n) => set({ things: n }), 'It starts with a few and adds more.')}
     {pick('Time to look', s.see ?? 0, SEE, (n) => set({ see: n }))}
     {pick('Rounds', roundsOf(s), [3, 4, 5, 6, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }))}
     {pick('Learners answer by', by, [[BY.choose, 'Choosing'], [BY.type, 'Typing'], [BY.say, 'Saying it']], (n) => set({ by: n }))}
     <div><label className="field"><span>Sentence</span><input type="text" aria-label="Sentence" value={frame} maxLength={90} placeholder="No sentence, just the word" aria-describedby={id + 'f'} onChange={(e) => set({ frame: e.target.value })} /></label>
-      <p className="hint" id={id + 'f'}>Learners answer inside it. Use … for the thing, and a second … for what was next to it. With “was/were” the right one is used.</p>
+      <p className="hint" id={id + 'f'}>Learners answer in this sentence. Write … for the thing and a second … for the thing next to it. If you write “was/were”, the right one is used.</p>
       <div className="mini-frames">{FRAMES.filter((f) => f !== frame).slice(0, 4).map((f) => <button key={f} type="button" className="btn small-btn" onClick={() => set({ frame: f })}>{f}</button>)}</div></div>
   </>;
 }

@@ -75,26 +75,26 @@ export function ScanLayer({ scan, pages }: { scan: ScanState; pages: PageSize[] 
     <span className="scan-layer" {...apart} style={{ left: `${p.pageLeft}%`, top: `${p.top}%`, width: `${p.pageW}%`, height: `${p.pageH}%` }}>
       <span className="scan-after" ref={ref} style={{ clipPath: `inset(0 0 0 ${at}%)` }} />
       {at > 14 && <span className="scan-tag now">Now</span>}{at < 78 && <span className="scan-tag">Cleaned up</span>}
-      <span className="scan-line" style={{ left: `${at}%` }}><button type="button" role="slider" aria-label="Where the cleaned page begins" aria-valuemin={0} aria-valuemax={100} aria-valuenow={at} aria-valuetext={`${at}% as it is now`} onPointerDown={drag} onKeyDown={(e) => { const d = { ArrowLeft: -5, ArrowRight: 5, Home: -100, End: 100 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); setAt((v) => Math.max(0, Math.min(100, v + d))); } }}><Ic n="prev" size={14} /><Ic n="next" size={14} /></button></span>
+      <span className="scan-line" style={{ left: `${at}%` }}><button type="button" role="slider" aria-label="Position of the cleaned page" aria-valuemin={0} aria-valuemax={100} aria-valuenow={at} aria-valuetext={`${at}% as it is now`} onPointerDown={drag} onKeyDown={(e) => { const d = { ArrowLeft: -5, ArrowRight: 5, Home: -100, End: 100 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); setAt((v) => Math.max(0, Math.min(100, v + d))); } }}><Ic n="prev" size={14} /><Ic n="next" size={14} /></button></span>
     </span>, stack);
 }
 export function ScanPanel({ scan, scanned, others, busy, clean, goScan, onClose }: { scan: ScanState; /** this page is a picture */ scanned: boolean; /** scanned pages in the PDF */ others: number[]; busy: boolean; clean: (pages: number[]) => void; goScan: () => void; onClose: () => void }) {
   const { found: f, what } = scan, set = (more: Partial<Clean>) => scan.setWhat({ ...what, ...more }), lean = f ? Math.abs(Math.round(f.lean)) : 0, none = !what.straighten && !what.light && !what.cut;
-  if (!scanned) return <Panel icon="scan" title="Clean up a scan" onClose={onClose}><p className="pds-lead">This page isn’t a scan, so the page is already clean and sharp.</p>{others.length > 0 && <button type="button" className="btn small-btn" onClick={goScan}>Go to page {others[0] + 1}, which is a scan</button>}</Panel>;
+  if (!scanned) return <Panel icon="scan" title="Clean up a scan" onClose={onClose}><p className="pds-lead">This page isn’t a scan, so it’s already clear and sharp.</p>{others.length > 0 && <button type="button" className="btn small-btn" onClick={goScan}>Go to page {others[0] + 1}, which is a scan</button>}</Panel>;
   return (
     <Panel icon="scan" title="Clean up a scan" onClose={onClose} foot={<>
       <button type="button" className="btn primary pds-big" disabled={busy || !scan.after || none} onClick={() => clean([scan.page])}>{busy ? 'Cleaning up…' : 'Clean up this page'}</button>
       {others.length > 1 && <button type="button" className="btn pds-big" disabled={busy || none} onClick={() => clean(others)}>Clean up all {others.length} scanned pages</button>}
       <button type="button" className="btn pds-big" disabled={busy} onClick={onClose}>Leave the page as it is</button>
     </>}>
-      <span className="scan-note"><b>This page is a photo</b><span>The words on this page are part of a picture. We can make the page clearer, and read the words for you.</span></span>
-      {scan.failed && <p className="error" role="alert">We couldn’t look at this page just now. Close Clean up a scan and try again. Your PDF is unchanged.</p>}
-      <h3>We’ll do these things</h3>
-      <Switch label="Straighten the page" hint={!f ? 'Looking at the page…' : lean ? `The page leans ${lean} ${lean === 1 ? 'degree' : 'degrees'} to the ${f.lean > 0 ? 'right' : 'left'}` : 'The page is almost straight'} on={what.straighten} set={(straighten) => set({ straighten })} />
-      <Switch label="Remove shadows and grey" hint="Prints clearly and saves ink" on={what.light} set={(light) => set({ light })} />
-      <Switch label="Cut off the edges" hint={f && !f.edges ? 'We found no desk behind the page' : 'The desk behind the page goes'} on={what.cut} set={(cut) => set({ cut })} />
+      <span className="scan-note"><b>This page is a photo</b><span>The words on this page are part of a picture. We can make the page clearer and read the words.</span></span>
+      {scan.failed && <p className="error" role="alert">We couldn’t check this page. Close Clean up a scan and try again. Your PDF is safe.</p>}
+      <h3>Changes to this page</h3>
+      <Switch label="Straighten the page" hint={!f ? 'Checking the page…' : lean ? `The page leans ${lean} ${lean === 1 ? 'degree' : 'degrees'} to the ${f.lean > 0 ? 'right' : 'left'}` : 'The page is almost straight'} on={what.straighten} set={(straighten) => set({ straighten })} />
+      <Switch label="Remove shadows and grey" hint="Prints clearly and uses less ink" on={what.light} set={(light) => set({ light })} />
+      <Switch label="Remove the edges" hint={f && !f.edges ? 'We didn’t find a desk behind the page' : 'Removes the desk behind the page'} on={what.cut} set={(cut) => set({ cut })} />
       <Switch label="Read the words" hint="So you can search, copy and hear the words" on={scan.read} set={scan.setRead} />
-      <p className="scan-safe"><Ic n="lock" size={16} /><span>The cleaning happens on your computer. The page isn’t sent anywhere, and Undo brings the photo back until you close the PDF.</span></p>
+      <p className="scan-safe"><Ic n="lock" size={16} /><span>The cleaning happens on your computer, and the page isn’t sent anywhere. You can undo the changes until you close the PDF.</span></p>
     </Panel>
   );
 }

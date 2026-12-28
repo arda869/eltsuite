@@ -17,8 +17,8 @@ export type Said = 'said' | 'stopped' | 'failed';
 type Why = 'wrong' | 'unavailable' | 'limit' | 'ask';
 type Got = { bytes: Uint8Array } | { why: Why };
 
-export const NO_SOUND = 'We couldn’t get the sound just now. Try again.';
-export const TODAY = 'That’s all the new sounds for today. Try again tomorrow.';
+export const NO_SOUND = 'We couldn’t get the sound. Try again.';
+export const TODAY = 'You’ve reached today’s limit for new sounds. Try again tomorrow.';
 export const NOT_AGREED = 'The AI voice says your words, so you need to agree to AI first. You can do that in Settings.';
 const whyNot = (why: Why) => (why === 'limit' ? TODAY : why === 'ask' ? NOT_AGREED : NO_SOUND);
 

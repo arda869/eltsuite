@@ -37,7 +37,7 @@ export function useExplain({ of, words, put, pageOp, empty, active }: { of: Copy
   };
   const onEnd = async (l: Word[]) => {
     const n = of!.pages.length, last = of!.pages[n - 1];
-    if (!fitsOnPage(l, words?.end != null ? of!.pages[words.end] : last)) return void tell('These words are too many for one page. Take some out, or make their meanings shorter.');
+    if (!fitsOnPage(l, words?.end != null ? of!.pages[words.end] : last)) return void tell('These words don’t fit on one page. Remove some, or make their meanings shorter.');
     if (words?.end != null) return put({ list: l, end: words.end, foot: {} });
     await pageOp({ kind: 'blank', after: n - 1, words: { list: l, end: n, foot: {} } }, 'Making the page…', 'The words are on a new page at the end.');
   };
@@ -54,11 +54,11 @@ export function useExplain({ of, words, put, pageOp, empty, active }: { of: Copy
       else {
         const { foot, none } = await atFoot(ready);
         if (!none.length) await leave({ list: ready, end: null, foot }, 'The words are at the foot of their pages.');
-        else if ((await askChoice(`There’s no room for the words at the foot of ${say(none)}. Put all the words on a new page at the end?`, { ok: 'Make a new page' })) === 'ok') await onEnd(ready);
+        else if ((await askChoice(`These words don’t fit at the foot of ${say(none)}. Put all the words on a new page at the end?`, { ok: 'Make a new page' })) === 'ok') await onEnd(ready);
       }
       // They are at the foot, often off the screen: show them.
       for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 100)); if (document.querySelector('.wds-layer > [data-words]')) { toView('.wds-layer > [data-words]'); break; } }
-    } catch (e) { console.error('explain', e); void tell('We couldn’t put the words on the page just now. Try again. Your words are still here.'); } finally { setBusy(false); }
+    } catch (e) { console.error('explain', e); void tell('We couldn’t put the words on the page. Try again. Your words are still here.'); } finally { setBusy(false); }
   };
   const clear = async () => { if (await ask(`Remove the words and their meanings from the ${words?.end != null ? 'page at the end' : 'foot of the page'}?`)) await leave(undefined, 'The words are off the page.'); };
   return { list, setList, how, setHow, ready, changed, add, save, clear, busy, fresh, setFresh, active, on: !!words };
@@ -105,12 +105,12 @@ export function ExplainPanel({ s, words, gaps, cur, many, onClose }: { s: Explai
   const sorted = pagesOf(s.list);
   return (
     <Panel icon="words" title="Explain words" onClose={onClose} foot={<>
-      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so the word stays' : `${missing} words have no meaning yet, so the words stay`} off the page.</p>}
+      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so it’s left' : `${missing} words have no meaning yet, so they’re left`} off the page.</p>}
       <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put the words on the page'}</button>
     </>}>
       <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see the meaning in every copy.</p>
-      <div className="pds-f"><span>Where the words go</span><Seg label="Where the words go" value={s.how} set={s.setHow} options={[{ k: 'foot', label: 'Foot of the page' }, { k: 'end', label: 'A page at the end' }]} /></div>
-      {lost.length > 0 && <p className="pte-warn" role="status">The words on {say(lost)} aren’t on the paper now, because the page was turned. Save the words again and we’ll find the room.</p>}
+      <div className="pds-f"><span>Place on the page</span><Seg label="Place on the page" value={s.how} set={s.setHow} options={[{ k: 'foot', label: 'Foot of the page' }, { k: 'end', label: 'A page at the end' }]} /></div>
+      {lost.length > 0 && <p className="pte-warn" role="status">The words on {say(lost)} aren’t on the page any more, because the page was turned. Save the words again and we’ll find room.</p>}
       <ul className="wds-list" ref={box}>
         {sorted.map((n) => s.list.filter((x) => x.page === n).map((x, i) => (
           <li key={x.id} data-word={x.id}>

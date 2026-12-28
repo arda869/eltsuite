@@ -7,7 +7,7 @@ import { say, saidWhy, stopSaying, TODAY, type Said, type ToSay } from './aiVoic
 /** Says it, and if it can't be had says so, with a way to try again. For small places with no room for a message. */
 export async function sayOrTell(what: ToSay, how: Parameters<typeof say>[1] = {}): Promise<Said> {
   const done = await say(what, how);
-  if (done === 'failed') { if (saidWhy() === TODAY) showDone(TODAY, 'Close', () => {}); else showDone('We couldn’t get the sound just now.', 'Try again', () => void sayOrTell(what, how)); }
+  if (done === 'failed') { if (saidWhy() === TODAY) showDone(TODAY, 'Close', () => {}); else showDone('We couldn’t get the sound.', 'Try again', () => void sayOrTell(what, how)); }
   return done;
 }
 

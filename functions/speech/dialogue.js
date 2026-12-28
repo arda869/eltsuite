@@ -43,5 +43,5 @@ export const recordingDialogue=onCall({region:'us-central1',secrets:[],maxInstan
   await reserveSpeech(req.auth, 'dialogue');
   showJob('teaching_dialogue',dialogueView(d.speakers),{read:[audience?.lessonTitle?`Fitting it to “${audience.lessonTitle.slice(0,60)}”.`:audience?.className?`Fitting it to ${audience.className.slice(0,60)}.`:'',`Writing for ${d.level} learners.`]});
   try {const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema,name:'teaching_dialogue',input:{situation:d.situation,focus:d.focus,level:d.level,turns:d.turns,speakers:d.speakers,...(audience?{audience}:{})},instructions:dialogueInstructions(way)+(way==='messy'?` The turns asked for don’t count listening noises: add up to ${Math.ceil(d.turns/2)} more lines for those.`:'')+(d.name===undefined?'':namingRules(d.speakers.filter(s=>unnamed.includes(s.id))))});if(value.lines.some(l=>!d.speakers.some(s=>s.id===l.speaker)))throw Error('Invalid speaker');return way==='messy'?{...value,lines:tidyMessy(value.lines)}:value;}
-  catch{throw new HttpsError('unavailable','We couldn’t write the script just now. The words you had are still here.',{charged:true});}
+  catch{throw new HttpsError('unavailable','We couldn’t write the script. Your words are still here.',{charged:true});}
 });

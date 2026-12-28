@@ -33,7 +33,7 @@ export async function prepareDefinitionPicture({db,job,policy,apiKey,result,gene
   const data=await generateImage(apiKey,result.illustration,result.picture.style);
   result={...result,picture:{...result.picture,status:'ready',data,error:''}};
  }catch(e){
-  result={...result,picture:{...result.picture,status:'failed',error:e?.code==='resource-exhausted'?e.message:'The picture could not be created. Your definition is ready; retry the picture or use the text.'}};
+  result={...result,picture:{...result.picture,status:'failed',error:e?.code==='resource-exhausted'?e.message:'We couldn’t make the picture. Your definition is ready. Try the picture again, or use only the text.'}};
  }
  await job.update({result});return result;
 }

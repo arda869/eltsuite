@@ -59,7 +59,7 @@ export function usePublishedHubResources(): { items: HubActivity[] | null; error
       // Only what is in one of the Hub's collections: anything filed elsewhere waits in Publishing.
       setItems(snapshot.docs.map(item => item.data() as HubResourceEdition).filter(edition => isHubCollection(edition.collectionId)).map(publishedResourceToActivity));
       setError(undefined);
-    }, cause => { setItems([]); setError(cause.message || 'Published activities could not be loaded.'); });
+    }, cause => { setItems([]); setError(cause.message || 'We couldn’t load the published activities.'); });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
   return { items, error };
 }

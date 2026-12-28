@@ -47,7 +47,7 @@ const TITLES: Record<Mode, string> = {
 const BESIDE: Record<Mode, [string, string]> = {
   signin: ['Welcome back.', 'Sign in to continue with your teaching.'],
   create: ['Make your account.', 'It’s free to start, and you don’t need a card.'],
-  reset: ['Reset your password.', 'We’ll email you a link, and you choose a new password there.'],
+  reset: ['Reset your password.', 'We’ll email you a link. Open it to choose a new password.'],
   link: ['Sign in without a password.', 'We’ll email you a link that signs you in.'],
   code: ['Use your invitation.', 'Type the code from your invitation, then make your account.'],
 };
@@ -131,14 +131,14 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     await run(async () => {
       const c = await readCode(text);
       if (!c) {
-        if (fromLink) return setOver({ title: 'We couldn’t find this invitation', body: 'Check the code and try again. It looks like ABCD-EF23. Or ask the person who sent it for a new one.' });
-        return setError('We couldn’t find that code. Check it and try again. It looks like ABCD-EF23.');
+        if (fromLink) return setOver({ title: 'We couldn’t find this invitation', body: 'Check the code and try again. Codes look like ABCD-EF23. If the code still doesn’t work, ask the person who sent it for a new one.' });
+        return setError('We couldn’t find that code. Check it and try again. Codes look like ABCD-EF23.');
       }
       const problem = codeProblem(c);
       if (problem && fromLink) {
         // Most often the teacher made their account with it and opened the email again.
         setMode('signin');
-        return setOver({ title: codeState(c) === 'used' ? 'This invitation has already been used' : codeState(c) === 'expired' ? 'This invitation has run out' : 'This invitation has been turned off', body: 'If you already have an account, sign in. If not, ask the person who sent it for a new one.' });
+        return setOver({ title: codeState(c) === 'used' ? 'This invitation has already been used' : codeState(c) === 'expired' ? 'This invitation has expired' : 'This invitation has been turned off', body: 'If you already have an account, sign in. If not, ask the person who sent it for a new one.' });
       }
       if (problem) return setError(problem + ' Ask whoever invited you for a new one.');
       keepCode(c.code);
@@ -206,15 +206,15 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       <form id="teacher-sign-in" className="card" onSubmit={submit}>
         {onPublicPage && mode === 'signin' ? <h2 className="sr-only">Sign in</h2> : onPublicPage ? <h2>{sent ? 'Check your email' : TITLES[mode]}</h2> : <h1>{sent ? 'Check your email' : TITLES[mode]}</h1>}
         {sent && <p className="hint" role="status">If there’s an account for {sent}, we’ve sent it a {mode === 'reset' ? 'reset link' : 'sign-in link'}. It can take a few minutes. Look in your spam folder too.</p>}
-        {mode === 'signin' && !onPublicPage && <p className="hint">Your lessons, materials and next teaching day are waiting.</p>}
+        {mode === 'signin' && !onPublicPage && <p className="hint">Your lessons and materials are ready when you are.</p>}
 
         {notInvited && !error && (
           <span className="error" role="alert">
             {notInvitedWhy
-              ? `${notInvited} couldn’t finish account setup. ${notInvitedWhy} Ask whoever invited you for a new one.`
+              ? `${notInvited} couldn’t finish setting up your account. ${notInvitedWhy} Ask the person who invited you for a new one.`
               : open
-              ? `${notInvited} couldn’t finish account setup just now. Try again in a moment.`
-              : `${notInvited} couldn’t finish account setup without a valid invitation. ELT Suite is invitation-only for now. If you have a code, choose “I have an invitation”.`}
+              ? `${notInvited} couldn’t finish setting up your account. Try again in a moment.`
+              : `${notInvited} couldn’t set up your account without a valid invitation. Teachers join by invitation for now. If you have a code, choose “I have an invitation”.`}
           </span>
         )}
         {mode === 'create' && code && (
@@ -226,12 +226,12 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
             </span>
           </span>
         )}
-        {mode === 'create' && !code && !open && <span className="hint">Teachers join by invitation for now. Use the email your invitation was sent to.</span>}
+        {mode === 'create' && !code && !open && <span className="hint">Teachers join by invitation for now. Use the email address on your invitation.</span>}
         {mode === 'code' && (
           <label className="field">
             Invitation code
             <input className="code-in" value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => cleanCode(t) || t)} placeholder="ABCD-EF23" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} autoFocus />
-            <span className="hint">The code from your invitation email, or from the person who invited you.</span>
+            <span className="hint">The code is in your invitation email. If you can’t find it, ask the person who invited you.</span>
           </label>
         )}
 
@@ -248,7 +248,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {mode === 'create' && (
           <label className="field">
             Your name
-            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="How learners will see you" />
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="The name your learners will see" />
           </label>
         )}
 

@@ -150,7 +150,7 @@ function HistoryView({ logs, ctx, now }: { logs: LogDoc[] | null; ctx: Ctx; now:
       ) : !shown.length ? (
         <section className="ttc-card ttc-hempty">
           <h2>{kind === 'all' ? 'No calls yet' : 'None of these yet'}</h2>
-          <p className="ttc-none">Every class, meeting and call you’re in is kept here: who came, when, and for how long.</p>
+          <p className="ttc-none">Every class, meeting and call you’re in is listed here, with who came, when they joined and how long they stayed.</p>
         </section>
       ) : (
         days.map((list) => (
@@ -187,8 +187,8 @@ function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name:
   if (l === null)
     return (
       <section className="ttc-card ttc-hempty">
-        <h2>This call’s record isn’t here</h2>
-        <p className="ttc-none">It may have been removed, or it isn’t one of your calls.</p>
+        <h2>We couldn’t find the record of this call</h2>
+        <p className="ttc-none">The record may have been removed, or the call may not be one of yours.</p>
       </section>
     );
   const cls = l.classId ? ctx.classes.find((c) => c.id === l.classId) : undefined;
@@ -235,7 +235,7 @@ function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name:
 
       <div className="ttc-stats">
         <Stat k={l.kind === 'class' && cls?.learnerCount ? 'Learners came' : 'People'} v={l.kind === 'class' && cls?.learnerCount ? `${learners.length} of ${cls.learnerCount}` : String(people.length)} />
-        <Stat k="Average time in" v={durText(avgIn)} />
+        <Stat k="Average time in the call" v={durText(avgIn)} />
         {l.media ? (
           <>
             <Stat k="Camera on" v={camAll == null ? 'None' : `${camAll}%`} sub="of the time in the call" />
@@ -303,7 +303,7 @@ function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name:
                 <th scope="col">Name</th>
                 <th scope="col">Joined</th>
                 <th scope="col">Left</th>
-                <th scope="col">Time in</th>
+                <th scope="col">Time in the call</th>
                 <th scope="col">Times joined</th>
                 {l.media && <th scope="col">Microphone on</th>}
                 {l.media && <th scope="col">Camera on</th>}
@@ -339,7 +339,7 @@ function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name:
             </span>
           </div>
         )}
-        {cutOff && <p className="ttc-note">Someone’s browser closed without saving at the end, so their time ends at the record’s last save, {timeText(l.savedAt)}.</p>}
+        {cutOff && <p className="ttc-note">Someone’s browser closed before the end time was saved, so we show the last save, {timeText(l.savedAt)}.</p>}
       </section>
     </div>
   );

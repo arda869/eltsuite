@@ -49,12 +49,12 @@ export function ColleaguePane({ m, st, known, org, uid, classes, safety, onGone,
   const profile = useTeacherProfile(asks ? m.id : undefined);
   const answers = answersOf(org, profile);
   const remove = async () => {
-    if (!(await ask(`Remove ${m.name} from your colleagues? What you’ve shared stays shared until you stop sharing it.`, { ok: 'Remove' }))) return;
+    if (!(await ask(`Remove ${m.name} from your colleagues? They can still open what you’ve shared until you stop sharing it.`, { ok: 'Remove' }))) return;
     try {
       await removeColleague(uid, m.id);
       onGone();
     } catch {
-      void tell(`We couldn’t remove ${m.first} just now. Check your connection and try again.`);
+      void tell(`We couldn’t remove ${m.first}. Check your connection and try again.`);
     }
   };
   return (
@@ -126,7 +126,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
           {loading ? (
             <p className="pp-none" role="status">One moment…</p>
           ) : answers.error ? (
-            <p className="pp-none" role="status">We couldn’t open {first}’s work just now. Try again in a moment.</p>
+            <p className="pp-none" role="status">We couldn’t open {first}’s work. Try again in a moment.</p>
           ) : work.length ? (
             <ul className="pp-things">
               {work.map(({ i, r }) => (
@@ -139,7 +139,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
               ))}
             </ul>
           ) : (
-            <p className="pp-none">{p.authUid ? `Nothing yet. Work ${first} starts or hands in shows here.` : `${first} hasn’t signed in yet. Their work shows here when they do.`}</p>
+            <p className="pp-none">{p.authUid ? `Nothing yet. You’ll see ${first}’s work here when they start it.` : `${first} hasn’t signed in yet. When they do, their work will be here.`}</p>
           )}
           <Link className="pp-link" to={`/class/${classId}?learner=${encodeURIComponent(p.key)}`}>Open {first} in {cls.name}</Link>
         </section>
@@ -157,8 +157,8 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
   const about = (k: string) => whoLine(dir, k, c.roles[k]).replace(/^(Teacher|Learner) · /, '');
   const remove = async (k: string) => {
     const name = c.names[k] ?? 'this person';
-    if (!(await ask(`Take ${name} out of “${chatTitle(c, me)}”? They stop getting its messages. What they wrote stays.`, { ok: 'Take out' }))) return;
-    await removeFromGroup(c, k).catch(() => tell(`We couldn’t take ${name} out just now. Check your connection and try again.`));
+    if (!(await ask(`Remove ${name} from “${chatTitle(c, me)}”? They won’t get any new messages. What they wrote stays.`, { ok: 'Remove' }))) return;
+    await removeFromGroup(c, k).catch(() => tell(`We couldn’t remove ${name}. Check your connection and try again.`));
   };
   const rename = <button type="button" className="pp-who-edit" aria-label="Rename the group" data-tip="Rename the group" onClick={() => void renameTheGroup(c)}><UiIcon name="edit" size={15} /></button>;
   return (
@@ -178,7 +178,7 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
                 <Face m={{ id: k, name: c.names[k] ?? '?' }} size={30} st={st[k]} />
                 <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{about(k)}</span></span>
               </button>
-              {manages && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Take out of the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
+              {manages && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Remove from the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
             </li>
           ))}
         </ul>

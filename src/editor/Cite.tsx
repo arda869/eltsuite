@@ -92,7 +92,7 @@ function RefListView({ editor, selected }: NodeViewProps) {
           </p>
         ))
       ) : (
-        <p className="hint">The sources you cite appear here, in order, as you write.</p>
+        <p className="hint">The sources you cite are listed here, in order, as you write.</p>
       )}
     </NodeViewWrapper>
   );
@@ -167,7 +167,7 @@ export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequ
       const src = await keepSource(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }, s);
       setAll((was) => [{ src, file: file ?? ({ id: '', title: 'Reading Journal' } as SharedDoc) }, ...(was ?? [])]);
       setPick(src.id); setQ(''); setAdding(false);
-    } catch { setErr('We couldn’t keep that source just now. Check your connection and try again.'); setAdding(false); }
+    } catch { setErr('We couldn’t keep that source. Check your connection and try again.'); setAdding(false); }
   };
   return (
     <span className="hl-tool" ref={ref}>
@@ -179,7 +179,7 @@ export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequ
         <div className="cite-win" role="dialog" aria-label="Cite a source" ref={pop} style={{ position: 'fixed', ...(pos ?? { left: 0, top: 0, visibility: 'hidden' }) }}>
           <header><h2>Cite a source</h2><button type="button" className="win-x" aria-label="Close" onClick={() => setOpen(false)}><WinCloseIcon /></button></header>
           {all && !all.length ? <div className="cite-none">
-            <p><b>No sources yet</b>Add the book, article or web page you want to cite. It’s kept in your Reading Journal, so you can cite it again.</p>
+            <p><b>No sources yet</b>Add the book, article or web page you want to cite. It’s saved in your Reading Journal, so you can cite it again.</p>
             {err && <p className="error" role="alert">{err}</p>}
             <button type="button" className="btn primary" onClick={() => setAdding(true)}>Add a source</button>
           </div> : <>
@@ -188,7 +188,7 @@ export function CiteTool({ editor, openRequest = 0 }: { editor: Editor; openRequ
               {all === null ? <p className="hint">One moment…</p> : found.length ? found.map((x) => (
                 <button key={x.file.id + x.src.id} type="button" role="option" aria-selected={pick === x.src.id} className={'cite-src' + (pick === x.src.id ? ' on' : '')} onClick={() => setPick(x.src.id)} onDoubleClick={() => cite(x.src)}>
                   <b>{shortName(x.src)}</b><span>{x.src.title}</span>
-                </button>)) : <p className="hint">Nothing matches. Try another word, or add the source.</p>}
+                </button>)) : <p className="hint">No sources match. Try another word, or add a source.</p>}
             </div>
             {err && <p className="error" role="alert">{err}</p>}
             <div className="cite-how">

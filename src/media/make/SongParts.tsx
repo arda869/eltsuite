@@ -27,8 +27,8 @@ export function Hearing({ s, mode, onMode }: { s: Song; mode: SongMode; onMode: 
   const st = s.stems, one = s.version?.asOne;
   return <div className="mks-hearing">
     <div className="seg mks-seg" role="group" aria-label="What to play">{MODES.map(([k, label]) => <button key={k} type="button" aria-pressed={mode === k} className={mode === k ? 'on' : ''} disabled={k !== 'full' && st?.status !== 'complete'} onClick={() => onMode(k)}>{label}</button>)}</div>
-    {st?.status === 'working' && <p className="mks-hint" role="status">Making the sing-along… {Math.round(st.progress * 100)}% <button type="button" className="mks-link" onClick={() => s.asOne(true)}>Go on without it</button></p>}
-    {st?.status === 'failed' && <p className="mks-hint" role="alert">{st.error} <button type="button" className="mks-link" onClick={s.again}>Try again</button> <button type="button" className="mks-link" onClick={() => s.asOne(true)}>Go on without it</button></p>}
+    {st?.status === 'working' && <p className="mks-hint" role="status">Making the sing-along… {Math.round(st.progress * 100)}% <button type="button" className="mks-link" onClick={() => s.asOne(true)}>Go on without the sing-along</button></p>}
+    {st?.status === 'failed' && <p className="mks-hint" role="alert">{st.error} <button type="button" className="mks-link" onClick={s.again}>Try again</button> <button type="button" className="mks-link" onClick={() => s.asOne(true)}>Go on without the sing-along</button></p>}
     {one && <p className="mks-hint">This song is one track, with no sing-along. <button type="button" className="mks-link" onClick={() => s.asOne(false)}>Make the sing-along</button></p>}
   </div>;
 }

@@ -91,7 +91,7 @@ export function ShareDialog({ set, title, onResults, onClose }: { set: string; t
       onClose();
       showDone(`Shared with ${said}.`, 'See the results', pick.length === 1 ? () => navigate(`/class/${pick[0]}/lesson/${itemId}`) : onResults);
     } catch {
-      setError('We couldn’t share the set just now. Check your connection and try again.');
+      setError('We couldn’t share the set. Check your connection and try again.');
       setBusy(false);
     }
   }
@@ -104,7 +104,7 @@ export function ShareDialog({ set, title, onResults, onClose }: { set: string; t
           <legend>Class</legend>
           {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : <ClassRows many label="Class" classes={live} picked={pick} onPick={toggle} />}
         </fieldset>
-        <DateTimeField label="Practise by (if you want a date)" time="23:59" value={due} onChange={setDue} />
+        <DateTimeField label="Practise by (optional)" time="23:59" value={due} onChange={setDue} />
         <div className="fsx-how">
           <button type="button" className="fsx-how-h" aria-expanded={how} onClick={(e) => { const at = e.currentTarget; setHow(!how); if (!how) requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><span>How it’s used{!how && <span>{useInWords(use)}</span>}</span><Chevron /></button>
           {how && <DeckUseSettings deck={null} use={use} onUse={setUse} />}

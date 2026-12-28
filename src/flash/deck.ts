@@ -20,19 +20,19 @@ export { DEFAULT_DONE, GOAL_MAX, type DoneRule } from './classReport';
 // The words match the communicative activities' “Play with” choice: the same thing, the same words.
 export const WHO: { k: DeckWho; label: string; about: string }[] = [
   { k: 'class', label: 'Whole class', about: 'You show the cards on the board and the class answers together.' },
-  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t in any learner’s progress.' },
-  { k: 'individual', label: 'Individual learners', about: 'Each learner studies on their own device. You see how each one is doing.' },
+  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t added to any learner’s progress.' },
+  { k: 'individual', label: 'Individual learners', about: 'Each learner studies on their own device, and you see how each one is doing.' },
 ];
 
 // The names are the ones learners see on the cards themselves (MODES in Modes.tsx).
 export const WAYS: { k: Mode; label: string; about: string }[] = [
   { k: 'flashcards', label: 'Flashcards', about: 'Turn each card over and sort it: I know it, or still learning.' },
   { k: 'learn', label: 'Learn', about: 'Short rounds: choose the meaning first, then write the word.' },
-  { k: 'write', label: 'Write', about: 'See the meaning and write the word. Wrong answers come back until each is right.' },
+  { k: 'write', label: 'Write', about: 'See the meaning and write the word. You see wrong answers again until you get each one right.' },
   { k: 'match', label: 'Match', about: 'Match the pairs against the clock.' },
   { k: 'test', label: 'Test', about: 'A short test: choice, true or false, matching and written questions.' },
   { k: 'spell', label: 'Spell', about: 'Hear the word and write it.' },
-  { k: 'review', label: 'Review', about: 'Each learner’s cards come back on their own days, just before they’d forget them.' },
+  { k: 'review', label: 'Review', about: 'Each learner sees a card again just before they’d forget it.' },
 ];
 // Review follows each learner's own days, so it is only for individual learners.
 export const forWho = (k: Mode, who: DeckWho) => k !== 'review' || who === 'individual';
@@ -110,22 +110,22 @@ export const deckDocId = (key: string, uid: string) => `${key}_${uid}`;
 export type InlineKind = { key: string; label: string; hint: string; about: string; use: DeckUse };
 const one = (k: Mode, who: DeckWho = 'individual'): DeckUse => ({ ways: [k], who, ask: 'back' });
 export const INLINE: InlineKind[] = [
-  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: NEW_USE,
-    about: 'Bring in one of your flashcard sets. Choose how learners use the cards (Flashcards, Learn, Write, Match, Test, Spell or Review) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.' },
+  { key: 'flashdeck', label: 'Flashcards', hint: 'Add a flashcard set and choose how learners use it', use: NEW_USE,
+    about: 'Add one of your flashcard sets. Choose how learners use the cards (Flashcards, Learn, Write, Match, Test, Spell or Review) and whether they work as a class, in pairs or groups, or on their own. You see each learner’s progress.' },
   { key: 'flash-flip', label: 'Turn the cards over', hint: 'Learners turn each card and say if they know it', use: one('flashcards'),
-    about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. What they say counts as Said they know, not as an answer.' },
+    about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. The result shows as Said they know, not as an answer.' },
   { key: 'flash-match', label: 'Match the cards', hint: 'Match words and meanings against the clock', use: one('match'),
-    about: 'Learners match each word to its meaning against the clock and try to beat their own time. Each pair is kept as a game answer, apart from what they recall.' },
+    about: 'Learners match each word to its meaning against the clock and try to beat their own time. Each pair counts as a game answer.' },
   { key: 'flash-learn', label: 'Choose, then write', hint: 'Choose the meaning first, then write the word', use: one('learn'),
-    about: 'Short rounds: learners choose the answer first, then write it. A card is known when it is right twice in a row.' },
+    about: 'Short rounds. Learners choose the answer first, then write it. A card counts as known when they get it right twice in a row.' },
   { key: 'flash-write', label: 'Write the word', hint: 'See the meaning and write the word', use: one('write'),
-    about: 'Learners see the meaning and write the word. Wrong answers come back until each one is right.' },
+    about: 'Learners see the meaning and write the word. They see wrong answers again until they get each one right.' },
   { key: 'flash-spell', label: 'Listen and write', hint: 'Hear the word and write it', use: one('spell'),
     about: 'Learners hear each word, from its recording or our AI voice, and write it.' },
   { key: 'flash-test', label: 'Flashcards test', hint: 'A short test on the cards', use: one('test'),
     about: 'A short test with choice, true or false and written questions. Learners see their score at the end.' },
   { key: 'flash-race', label: 'Flashcards race', hint: 'Teams race in Teach live, with questions on phones', use: { ways: ['flashcards', 'match'], who: 'class', ask: 'back', race: true },
-    about: 'The cards for a team race in Teach live: teams on the classroom screen, questions on learners’ phones. Start it from Activities while you teach. Each learner’s answers go to their flashcard progress as race answers.' },
+    about: 'Teams race in Teach live, with teams on the classroom screen and questions on learners’ phones. Start the race from Activities while you teach. Each learner’s answers go to their flashcard progress as race answers.' },
 ];
 export const inlineKind = (key: string) => INLINE.find((k) => k.key === key);
 // The name of an element in a lesson: the kind its ways match, else “Flashcards”.

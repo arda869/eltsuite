@@ -24,6 +24,6 @@ export const StretchActions = ({ a, b, off, onPlay, onKeep, onCut }: { a: number
       <Do icon="pick" off={off} onClick={onKeep}>Keep only this part</Do>
       <Do icon="trash" danger off={off} onClick={onCut}>Cut this part</Do>
     </div>
-    <span className="hint">Cutting takes it out of every track and closes the gap.</span>
+    <span className="hint">The part is cut from every track and the gap closes.</span>
   </>
 );

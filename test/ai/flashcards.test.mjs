@@ -97,7 +97,7 @@ test('Fill with AI: the teacher’s own words are kept, and a single word gets a
 });
 
 test('what is asked for is checked before anything is spent', async () => {
-  assert.throws(() => flashcardInput({ action: 'ask', request: ' ' }), /what the cards are for/);
+  assert.throws(() => flashcardInput({ action: 'ask', request: ' ' }), /Describe the cards you want/);
   assert.throws(() => flashcardInput({ action: 'fill', cards: [] }), /Add the words/);
   assert.throws(() => flashcardInput({ action: 'fill', cards: [{ id: 'a', expression: 'x' }], want: ['nothing'] }), /Choose what to suggest/);
   assert.equal(flashcardInput({ action: 'ask', request: 'Food', count: 500 }).count, MAX_CARDS);
@@ -106,7 +106,7 @@ test('what is asked for is checked before anything is spent', async () => {
   assert.equal(flashcardInput({ action: 'fill', cards: Array.from({ length: 80 }, (_, i) => ({ id: 'c' + i, expression: 'word ' + i })) }).cards.length, MAX_CARDS);
   assert.equal(flashcardInput({ action: 'ask', request: 'x'.repeat(900) }).request.length, 300);
   const db = fakeDb();
-  await assert.rejects(draftFlashcards({ auth, data: { action: 'ask', request: '' } }, { db, generateImpl: async () => { throw Error('never called'); } }), /what the cards are for/);
+  await assert.rejects(draftFlashcards({ auth, data: { action: 'ask', request: '' } }, { db, generateImpl: async () => { throw Error('never called'); } }), /Describe the cards you want/);
   assert.equal(Object.keys(db.store).some((k) => k.startsWith('aiFeatureUsage/')), false, 'a refused request uses no allowance');
 });
 

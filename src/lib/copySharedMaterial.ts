@@ -28,7 +28,7 @@ const orNoFile = async (id: string, fill: () => Promise<unknown>) => { try { awa
 export async function copySharedMaterial(share: Share, tasks: SharedTask[], owner: {uid:string;name:string}, at?: (part: number) => void): Promise<string> {
   if (share.kind === 'media') {await copyMediaToArchive(share,owner.uid);return '/archive';}
   if (share.kind === 'doc') {
-    if (!share.src.docKey) throw new Error('This document is unavailable.');
+    if (!share.src.docKey) throw new Error('We couldn’t open this document.');
     const id = await newSharedDoc(owner,'doc',share.title);
     const from = share.src.docKey;
     await orNoFile(id,async () => {

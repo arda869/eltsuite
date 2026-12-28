@@ -45,11 +45,11 @@ export const STOCK: PicSource = {
   },
   homes: HOMES,
   none: (q) => `No stock for “${q}”. Try another word.`,
-  failed: (e) => say(e, 'We couldn’t reach the stock library just now. Check your connection and try again.'),
+  failed: (e) => say(e, 'We couldn’t reach the stock library. Check your connection and try again.'),
   notAdded: (e) => say(e, 'We couldn’t add this picture. Try another one.'),
 };
 
 // For a video: videos first, then pictures. What is chosen goes straight into the teacher's video library, with its credit.
 export type StockAsset = { id: string; name: string; kind: 'video' | 'image'; duration: number; credit: string };
-export const STOCK_FOR_VIDEO: PicSource = { ...STOCK, label: 'Search stock videos and pictures', kinds: ['video', 'photo', 'drawing'], notAdded: (e) => say(e, 'We couldn’t add that just now. Try another one. Your video is still here.') };
+export const STOCK_FOR_VIDEO: PicSource = { ...STOCK, label: 'Search stock videos and pictures', kinds: ['video', 'photo', 'drawing'], notAdded: (e) => say(e, 'We couldn’t add this video or picture. Try another one. Your video is still here.') };
 export const stockForVideo = async (p: { copy?: { from: string; id: string } }) => (await call<{ asset: StockAsset }>('stockCopy', { ...p.copy, to: 'video' })).asset;

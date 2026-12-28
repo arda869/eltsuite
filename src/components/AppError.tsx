@@ -62,7 +62,7 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
         <main className="app-err">
           <Wordmark />
           <h1 role="alert">You’re offline, so we couldn’t open this page</h1>
-          <p>Check your connection. The page opens by itself when you’re back online. Your work is kept on this device.</p>
+          <p>Check your connection. The page will open by itself when you’re back online. Your work is saved on this device.</p>
           {window.history.length > 1 && <span className="app-err-acts"><button type="button" className="btn primary" onClick={() => window.history.back()}>Go back</button></span>}
         </main>
       );
@@ -70,10 +70,10 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
       <main className="app-err">
         <Wordmark />
         <h1 role="alert">We couldn’t open this page</h1>
-        <p>{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Reload it to try again. If it keeps happening, go back to the start.'}</p>
+        <p>{isChunkError(this.state.err) ? 'There’s a new version of ELT Suite. Reload the page to open it.' : 'Reload the page. If the problem continues, go back to the start page.'}</p>
         <span className="app-err-acts">
           <button type="button" className="btn primary" onClick={() => window.location.reload()}>Reload</button>
-          <a className="btn" href="/">Go to the start</a>
+          <a className="btn" href="/">Go to the start page</a>
         </span>
       </main>
     );

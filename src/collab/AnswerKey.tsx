@@ -26,7 +26,7 @@ export function AnswerKey({ editor }: { editor: Editor }) {
     <section className="cd-key" aria-label="Answer key">
       <header>
         <h2>Answer key</h2>
-        <span>Made from the questions above. It prints on its own page at the end.</span>
+        <span>Made from the questions above. The key prints on a separate page at the end.</span>
       </header>
       <ol>
         {rows.map((r, i) => (
