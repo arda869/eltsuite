@@ -15,6 +15,7 @@ import {generate} from '../ai/provider.js';
 import {canPlan} from '../ai/contract.js';
 import {reserveBudget,settleBudget} from '../ai/budget.js';
 import {usageContext,chargeFeature} from '../ai/feature-usage.js';
+import {saidYes} from '../ai/permission.js';
 import {activityInstructions} from '../ai/activities.js';
 import {contentReviewStandard} from '../ai/pedagogy.js';
 const model=defineString('ELT_AI_MODEL',{default:'gpt-6.1-sol'});
@@ -54,7 +55,9 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
   const pilot=await db.doc('aiPilot/'+job.teacherUid).get();
   let aiStatus=eligible.length?'unavailable':'not-needed';
   const [profile,account]=await Promise.all([db.doc('users/'+job.teacherUid).get(),db.doc('accounts/'+job.teacherUid).get()]);
-  if(eligible.length&&pilot.get('enabled')===true&&canPlan(job.teacherUid,profile.data(),account.data(),cls.data())){
+  // The evidence is ours and is always there. The advice on it sends learners' work to an AI company, so it needs the teacher's yes.
+  const agreed=!eligible.length||await saidYes(db,job.teacherUid);
+  if(eligible.length&&agreed&&pilot.get('enabled')===true&&canPlan(job.teacherUid,profile.data(),account.data(),cls.data())){
    const user=await resolveUser(job.teacherUid),context=await usageContext(db,{uid:user.uid,token:{email:user.email??'',email_verified:user.emailVerified}});
    const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
    for(let offset=0;offset<eligible.length;offset+=5){
@@ -67,7 +70,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
     await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.update(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reserved,[generated.usage]).balance});tx.update(ref,packReport(reports));});aiStatus=aiStatus==='partial'?'partial':'ready';
    }
   }
-  await ref.update({status:'completed',aiStatus,completedAt:Timestamp.now()});await watch.delete();
+  await ref.update({status:'completed',aiStatus,...(agreed||pilot.get('enabled')!==true?{}:{error:'There is no AI advice here, because you haven’t agreed to use AI. You can agree in Settings. Your recorded evidence is below.'}),completedAt:Timestamp.now()});await watch.delete();
  }catch(e){markCostFailure();await ref.update({status:'completed',aiStatus:'unavailable',error:'AI advice could not be completed. Any recorded evidence below is still available.',completedAt:Timestamp.now()});await watch.delete();}
 }
 const RTDB='https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';

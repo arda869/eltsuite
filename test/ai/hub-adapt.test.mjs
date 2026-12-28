@@ -79,7 +79,7 @@ test('the answer is checked against the activity, and changes apply to a copy on
 });
 
 function fakeDb(docs = {}) {
-  const store = { ...docs };
+  const store = { 'aiAgreements/t1': { answer: 'yes' }, ...docs };
   const read = path => store[path];
   const snap = path => ({ exists: path in store, get: field => field.split('.').reduce((o, k) => o?.[k], read(path)), data: () => read(path), ref: { path } });
   const ref = path => ({ path, get: async () => snap(path) });

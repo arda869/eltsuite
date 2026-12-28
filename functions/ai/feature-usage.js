@@ -3,6 +3,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { isGenerationAdmin } from './allowance.js';
 import { AI_FEATURES as ALL_AI_FEATURES, RETIRED_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
+import { needAiYes } from './permission.js';
 // Administrative checks have their own cap and never become teacher allowances.
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));
@@ -20,6 +21,8 @@ export function effectiveLimit(feature,limits,isAdmin=false) {
 }
 export async function usageContext(db,auth) {
  if(!auth||auth.token?.proxyBy)throw new HttpsError('unauthenticated','Sign in with your own account.');
+ // Before anything is counted, reserved or sent.
+ await needAiYes(db,auth.uid);
  return {uid:auth.uid,isAdmin:await isGenerationAdmin(db,auth),day:new Date().toISOString().slice(0,10)};
 }
 // Call after all other transaction reads and after idempotency checks, before any writes.

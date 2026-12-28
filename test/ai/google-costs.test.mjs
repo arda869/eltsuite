@@ -15,6 +15,7 @@ const chatUsage={prompt_tokens:1000,prompt_tokens_details:{cached_tokens:600},co
 // Exercise the real ledger and attribution path without a remote database.
 function memoryDb() {
  const data=new Map([
+  ['aiAgreements/learner',{answer:'yes'}],
   ['users/learner',{role:'learner',classId:'class1'}],
   ['classes/class1',{teacherId:'teacher'}],
   ['classes/class1/members/learner',{}],

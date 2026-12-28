@@ -10,7 +10,7 @@ import { JOB_MODEL, GATED_ACTIONS, PROVEN_MODELS, TEXT_ACTIONS } from '../../fun
 import { AI_FEATURES } from '../../functions/ai/features.js';
 
 function fakeDb(docs = {}) {
-  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, ...docs };
+  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, 'aiAgreements/t1': { answer: 'yes' }, ...docs };
   const snap = (path) => ({ exists: path in store, get: (f) => f.split('.').reduce((o, k) => o?.[k], store[path]), data: () => store[path] });
   const ref = (path) => ({ path, get: async () => snap(path) });
   return {

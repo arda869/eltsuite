@@ -6,6 +6,8 @@ import { onCall, withCosts } from '../costs/callable.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret } from '../ai/provider-secrets.js';
 import { transcribeAudio } from '../speech/transcribe.js';
+import { saidYes } from '../ai/permission.js';
+import { blankWords, patternNow } from '../safety/words.js';
 import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from './voice-words.js';
 
 // The words of a voice note in a chat. A browser only ever sends the sound; the words are written down here, once, and
@@ -13,7 +15,7 @@ import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from 
 //   writing   being written down now (a claim: nobody else starts)
 //   ready     w and t (voice-words.js)
 //   none      nobody spoke
-//   off       the sender's organisation keeps voices from the transcription service
+//   off       the sender's organisation keeps voices from the transcription service, or the sender hasn't agreed to use AI
 //   limit     the sender has reached a day's worth
 //   failed    it didn't work: anyone in the chat can ask again
 // The sound and its words are never logged.
@@ -34,11 +36,12 @@ async function soundOf(chat, mid, voice) {
   return { refs, bytes: async () => Buffer.concat((await chat.firestore.getAll(...refs.slice(1))).map((p) => Buffer.from(String(p.get('data') ?? ''), 'base64'))) };
 }
 
-/** Whether the sender's organisation lets words be written down. A learner's is their class's. */
+/** Whether the sender has agreed to use AI, and their organisation lets words be written down. A learner's is their class's. */
 async function wordsAllowed(db, chat, msg) {
   let org = null;
-  if (msg.role === 'learner') {
-    const who = await db.collection('users').where('learnerId', '==', msg.by).limit(1).get();
+  const who = msg.role === 'learner' ? await db.collection('users').where('learnerId', '==', msg.by).limit(1).get() : null;
+  if (!(await saidYes(db, who ? who.docs[0]?.id : msg.by))) return false;
+  if (who) {
     const classId = who.docs[0]?.get('classId') ?? chat.classId;
     org = okId(classId) ? (await db.doc(`classes/${classId}`).get()).get('org') : null;
   } else org = (await db.doc(`accounts/${msg.by}`).get()).get('org');
@@ -105,7 +108,10 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     use = { ref: useRef, day, secs };
     const said = await write(bytes, secs);
     use = null;
-    return await end(said.w.length ? 'ready' : 'none', { hash, ...said });
+    // In a chat with a learner, a word we don't allow is left out of what is written down. The sound stays as it was sent:
+    // somebody can report it.
+    const learners = Object.values(chat.roles ?? {}).includes('learner') && chat.members.length > 1;
+    return await end(said.w.length ? 'ready' : 'none', { hash, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
   } catch (e) {
     console.error('voice_note_words_failed', e?.code ?? e?.name ?? 'error');
     if (use) await db.runTransaction(async (tx) => { const u = await tx.get(use.ref); if (u.get('day') === use.day) tx.update(use.ref, { secs: Math.max(0, Number(u.get('secs')) - use.secs) }); }).catch(() => {});

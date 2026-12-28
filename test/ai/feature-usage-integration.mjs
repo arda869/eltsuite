@@ -14,7 +14,7 @@ process.env.VIDEO_AI_ENABLED='true';process.env.RUNWAYML_API_SECRET='test-only';
 const {videoStudio}=await import('../../functions/video/index.js');
 const person=(uid,email,verified=true)=>({uid,token:{email,email_verified:verified}});
 const owner=person('owner','ardanurioglu@gmail.com'),teacher=person('teacher','teacher@example.test'),learner=person('learner','learner@example.test'),superUser=person('super','super@example.test');
-for(const p of [owner,teacher,learner,superUser]){try{await auth.deleteUser(p.uid);}catch{}await auth.createUser({uid:p.uid,email:p.token.email,emailVerified:true});await db.doc('users/'+p.uid).set({role:p===learner?'learner':'teacher'});}
+for(const p of [owner,teacher,learner,superUser]){try{await auth.deleteUser(p.uid);}catch{}await auth.createUser({uid:p.uid,email:p.token.email,emailVerified:true});await db.doc('users/'+p.uid).set({role:p===learner?'learner':'teacher'});await db.doc('aiAgreements/'+p.uid).set({answer:'yes'});}
 await db.doc('superAdmins/super@example.test').set({name:'Super'});
 const day=new Date().toISOString().slice(0,10),call=(who,data)=>adminAiUsage.run({auth:who,data});
 await assert.rejects(call(teacher,{action:'get',uid:'teacher'}),{code:'permission-denied'});

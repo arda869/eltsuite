@@ -12,6 +12,7 @@ const { splitKey } = await import('../../functions/ai/import-question-core.js');
 const uid = 'file-ai-owner', fileId = 'file-ai-lesson';
 await db.doc(`users/${uid}`).set({ role: 'teacher' });
 await db.doc(`accounts/${uid}`).set({});
+await db.doc(`aiAgreements/${uid}`).set({ answer: 'yes' });
 await db.doc(`aiPilot/${uid}`).set({ enabled: true });
 await db.doc(`aiAllowances/${uid}`).set({ limits: { lessonActivities: 100 } });
 const file = db.doc(`sharedDocs/${fileId}`);

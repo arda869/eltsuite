@@ -11,7 +11,7 @@ function fixture({ teacher = 'teacher', coTeachers = {}, profile = { role: 'lear
   const db = { doc: path => ({ get: async () => {
     const data = docs.get(path);
     return { exists: !!data, data: () => data, get: field => data?.[field] };
-  }, delete: async () => { counts.push(path); } }), collection: path => { const find = (...is) => ({ where: (field, _is, value) => find(...is, [field, value]), get: async () => ({ docs: kept.filter(d => d.in === path && is.every(([f, v]) => d[f] === v)).map(d => ({ ref: { delete: async () => { gone.push(d.id); } } })) }) }); return find(); } };
+  }, delete: async () => { counts.push(path); } }), collection: path => { const find = (...is) => ({ where: (field, _is, value) => find(...is, [field, value]), doc: id => ({ collection: name => db.collection(`${path}/${id}/${name}`) }), get: async () => ({ docs: kept.filter(d => d.in === path && is.every(([f, v]) => d[f] === v)).map(d => ({ ref: { delete: async () => { gone.push(d.id); } } })) }) }); return find(); } };
   const deleted = [], gone = [], counts = [];
   const identities = { deleteUser: async uid => { deleted.push(uid); } };
   return { db, identities, deleted, gone, counts, request: { uid: 'teacher', token: {} }, data: { classId: 'class', learnerId: 'learner' } };
@@ -21,7 +21,7 @@ test('class teacher can delete the matching learner identity', async () => {
   const f = fixture();
   assert.deepEqual(await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data), { deleted: true });
   assert.deepEqual(f.deleted, ['learner-uid']);
-  assert.deepEqual(f.counts, ['spokenWordUse/learner-uid'], 'how many sounds they asked for today goes too');
+  assert.deepEqual(f.counts, ['writingStops/learner', 'reportUse/learner', 'spokenWordUse/learner-uid', 'aiAgreements/learner-uid'], 'how many sounds they asked for today, their answer about AI and the like go too');
 });
 
 test('their voice recordings and what was suggested about them go too, and nobody else’s', async () => {

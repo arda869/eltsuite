@@ -9,7 +9,7 @@ const require=createRequire(new URL('../../functions/package.json',import.meta.u
 const {initializeApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore');
 initializeApp({projectId:'demo-material-import'});process.env.ELT_AI_ENABLED='true';process.env.ELT_AI_MODEL='gpt-6.1-sol';process.env.OPENAI_API_KEY='test-only';
 const db=getFirestore(),uid='import-teacher',classId='import-class';
-await Promise.all([db.doc(`users/${uid}`).set({role:'teacher'}),db.doc(`accounts/${uid}`).set({}),db.doc(`classes/${classId}`).set({teacherId:uid}),db.doc(`aiPilot/${uid}`).set({enabled:true})]);
+await Promise.all([db.doc(`users/${uid}`).set({role:'teacher'}),db.doc(`accounts/${uid}`).set({}),db.doc(`aiAgreements/${uid}`).set({answer:'yes'}),db.doc(`classes/${classId}`).set({teacherId:uid}),db.doc(`aiPilot/${uid}`).set({enabled:true})]);
 const {lessonAssistant}=await import('../../functions/ai/assistant.js');
 const jpeg='data:image/jpeg;base64,'+readFileSync('test/fixtures/import-shapes.jpg').toString('base64');let imageCalls=0,imageChecks=0,tokenCounts=0;let calls=0,generations=0,modelOutput=rebuilt;const oldFetch=globalThis.fetch;
 globalThis.fetch=async(url,options)=>{
@@ -91,7 +91,7 @@ try{
  // A lesson file in My Files: the same import, for its owner alone. Its answers are in the task, its notes and pictures are the owner's.
  const fileId='import-file',file=db.doc('sharedDocs/'+fileId),callFile=(d,who=uid)=>lessonAssistant.run({auth:{uid:who,token:{}},data:{fileId,...d}});
  await Promise.all([file.set({kind:'lesson',owner:uid,title:'My lesson',members:{'file-editor':{role:'edit'}},memberIds:['file-editor']}),file.collection('tasks').doc('start').set({kind:'task',title:'Keep me too',order:3,content:{type:'doc',content:[]}}),
-  db.doc('users/file-editor').set({role:'teacher'}),db.doc('aiPilot/file-editor').set({enabled:true}),db.doc('sharedDocs/not-a-lesson').set({kind:'doc',owner:uid}),db.doc('sharedDocs/in-the-bin').set({kind:'lesson',owner:uid,deletedAt:5})]);
+  db.doc('users/file-editor').set({role:'teacher'}),db.doc('aiPilot/file-editor').set({enabled:true}),db.doc('aiAgreements/file-editor').set({answer:'yes'}),db.doc('sharedDocs/not-a-lesson').set({kind:'doc',owner:uid}),db.doc('sharedDocs/in-the-bin').set({kind:'lesson',owner:uid,deletedAt:5})]);
  const before=calls,fileImport={...base,requestId:'into_file',scope:'task',source:{...source,images:[jpeg]}};
  await assert.rejects(callFile(fileImport,'file-editor'),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'not-a-lesson'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'in-the-bin'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'missing'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'a/b'}));
  await assert.rejects(callFile({...fileImport,requestId:'whole_into_file',scope:'item'}),/one task at a time/);assert.equal(calls,before,'nothing is sent for a file the teacher may not use');
