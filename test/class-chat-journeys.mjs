@@ -34,7 +34,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     // An organisation's limits: only what it allows is offered, and it says who chose.
     await p.evaluate((C) => { const fs = JSON.parse(localStorage.mockfs), org = fs[C].org || 'o1'; fs[C].org = org; fs[C].messaging = { mode: 'free' }; fs[`orgs/${org}/shown/messages`] = { name: 'Harbour School', voiceNotes: false, messages: { who: 'groups', calls: 'off', no: ['gifs'] }, discussions: { on: false } }; localStorage.mockfs = JSON.stringify(fs); }, C);
     await p.goto(`${BASE}/class/${d.classId}`); box = await settings(p, 'Messages');
-    await box.getByText('Harbour School chooses which you can use').first().waitFor(); await box.getByText('Set by Harbour School').first().waitFor();
+    await box.getByText('Harbour School sets the limits for this.').waitFor(); await box.getByText('Set by Harbour School').first().waitFor();
     need(!await box.getByRole('button', { name: 'GIFs', exact: true }).count() && !await box.getByRole('button', { name: 'Voice notes', exact: true }).count(), 'What the organisation turned off is still offered.');
     await box.getByRole('tab', { name: 'Discussion', exact: true }).click(); need(await box.getByRole('checkbox', { name: /^Discussion in this class/ }).isDisabled(), 'A class can turn on what its organisation turned off.');
     return s;
@@ -52,10 +52,10 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     let c = await make('Tuesday club', 'Under 13'); need(c.ages === 'under13' && c.messaging.mode === 'teacher' && c.messaging.write === 'teachers' && c.messaging.no.includes('voice') && c.discussion.learnersStart === false, 'A class for under 13s starts differently: ' + JSON.stringify(c.messaging));
     // Another answer later changes nothing by itself; the starting settings are offered, with what they change.
     let box = await settings(p, 'Messages'); await pick(p, box, 'Learners’ ages', '13 to 17'); await box.getByText('Your settings haven’t changed.', { exact: false }).waitFor(); await box.getByText('Learners can message: teachers, and groups I make').waitFor();
-    await box.getByRole('button', { name: 'Use the starting settings for 13 to 17s' }).click(); await box.locator('.ca-offer').waitFor({ state: 'detached' }); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
+    await box.getByRole('button', { name: 'Use the starting settings for 13 to 17s' }).click(); await box.locator('.ages-offer').waitFor({ state: 'detached' }); await box.getByRole('button', { name: 'Save changes' }).click(); await box.waitFor({ state: 'detached' });
     c = await made('Tuesday club'); need(c.ages === 'teens' && c.messaging.mode === 'groups' && c.messaging.no.join() === 'files' && c.discussion.learnersStart === true, 'The starting settings weren’t used.');
     // An older class: no answer, and nothing about it changes.
-    await p.goto(`${BASE}/class/${d.classId}`); box = await settings(p, 'Messages'); await box.getByText('Not chosen').waitFor(); need(!await box.locator('.ca-offer').count(), 'An older class is asked for the ages.'); await p.keyboard.press('Escape');
+    await p.goto(`${BASE}/class/${d.classId}`); box = await settings(p, 'Messages'); await box.getByText('Not chosen').waitFor(); need(!await box.locator('.ages-offer').count(), 'An older class is asked for the ages.'); await p.keyboard.press('Escape');
     // The organisation's limit wins over the start.
     await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['orgs/rec-org'] = { name: 'Harbour School', plan: 'school', limitGb: 50, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } }, policy: { messages: { who: 'teacher', no: ['gifs'] } } }; fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'rec-org' }; localStorage.mockfs = JSON.stringify(fs); });
     c = await make('Grown-ups', 'Adults'); need(c.messaging.mode === 'teacher' && c.messaging.no.includes('gifs'), 'A class starts past what its organisation allows: ' + JSON.stringify(c.messaging));

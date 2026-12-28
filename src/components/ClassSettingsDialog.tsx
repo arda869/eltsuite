@@ -4,7 +4,7 @@ import { changedSettings } from '../lib/classSettings';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
 import { AgesRow } from './ClassAges';
-import { DiscussionFields, MessageFields } from './ClassTalk';
+import { limitsLine, DiscussionFields, MessageFields } from './ClassTalk';
 import { useOrgShown, type ClassDiscussion, type ClassMessaging } from '../lib/classRules';
 import './class-windows.css';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
@@ -311,7 +311,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="cs-row">
             <span>
               Names other learners see
-              <span className="hint">{orgNames ? (nameOk.length === 1 ? `Set by ${org?.name}` : `${org?.name} chooses which ways you can use`) : 'You always see full names'}</span>
+              <span className="hint">{orgNames ? (nameOk.length === 1 ? `Set by ${org?.name}` : limitsLine(org?.name)) : 'You always see full names'}</span>
             </span>
             <NSelect value={names} disabled={nameOk.length === 1} onChange={(e) => setNames(e.target.value as NameShow)}>
               {nameOk.includes('first') && <option value="first">First name only (Anna)</option>}
@@ -342,7 +342,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
               Email and Google sign-in
               <span className="hint">{tr('Learners can link a Google account to sign in, and add an email for message summaries')}</span>
             </span>
-            {orgEmail && <span className="hint cs-org">{emailOk.length === 1 ? `Set by ${org?.name}` : `${org?.name} chooses which you can use`}</span>}
+            {orgEmail && <span className="hint cs-org">{emailOk.length === 1 ? `Set by ${org?.name}` : limitsLine(org?.name)}</span>}
             <NSelect value={emailLink} disabled={emailOk.length === 1} onChange={(e) => setEmailLink(e.target.value as 'off' | 'optional' | 'required')}>
               {emailOk.includes('off') && <option value="off">Not for this class</option>}
               {emailOk.includes('optional') && <option value="optional">{tr('Learners can if they want')}</option>}

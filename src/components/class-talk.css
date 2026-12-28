@@ -23,3 +23,4 @@
   .cs-dialog .talk-row > .sel { max-width: none; }
   .talk-chip { height: 44px; }
 }
+.talk-limits { margin: 0 0 8px; }

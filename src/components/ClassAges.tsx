@@ -27,14 +27,14 @@ function startLine(ages: Ages, org: Limits | null | undefined, admin: boolean) {
 
 export function AgesField({ value, org, onChange, admin = false }: { value?: Ages; org?: { policy?: Limits | null } | null; onChange: (v: Ages) => void; admin?: boolean }) {
   return (
-    <div className="field ca">
-      <span id="ca-q">{admin ? 'How old are the learners?' : 'How old are your learners?'}</span>
-      <div className="ca-row" role="radiogroup" aria-labelledby="ca-q" aria-describedby="ca-says">
-        {AGES.map((a) => <button key={a} type="button" role="radio" aria-checked={value === a} className={'ca-o' + (value === a ? ' on' : '')} onClick={() => onChange(a)}>{AGE_NAMES[a]}</button>)}
+    <div className="field">
+      <span id="ages-q">{admin ? 'How old are the learners?' : 'How old are your learners?'}</span>
+      <div className="ages-row" role="radiogroup" aria-labelledby="ages-q" aria-describedby="ages-says">
+        {AGES.map((a) => <button key={a} type="button" role="radio" aria-checked={value === a} className={'ages-o' + (value === a ? ' on' : '')} onClick={() => onChange(a)}>{AGE_NAMES[a]}</button>)}
       </div>
       <span className="hint">If the ages are mixed, choose the youngest.</span>
       {/* Room for the longest line from the start, so nothing below moves when one is chosen. */}
-      <p className="hint ca-says" id="ca-says" aria-live="polite">{value ? `${startLine(value, org?.policy, admin)} ${admin ? 'The teacher' : 'You'} can change this in Class settings.` : 'Your answer sets how messages start in this class.'}</p>
+      <p className="hint ages-says" id="ages-says" aria-live="polite">{value ? `${startLine(value, org?.policy, admin)} ${admin ? 'The teacher' : 'You'} can change this in Class settings.` : 'Your answer sets how messages start in this class.'}</p>
     </div>
   );
 }
@@ -44,7 +44,7 @@ type Talk = { messaging: ClassMessaging; discussion: ClassDiscussion };
 function changes(now: Talk, ages: Ages, org: Limits | null) {
   const next = startFor(ages, org), after = { messaging: { ...now.messaging, ...next.messaging }, discussion: { ...now.discussion, ...next.discussion } };
   const say = (t: Talk): [string, string][] => {
-    const m = messageRules(t, org), d = discussionRules(t, org), list = (names: string[]) => names.join(', ') || 'only words and emoji', on = (v: boolean) => (v ? 'on' : 'off');
+    const m = messageRules(t, org), d = discussionRules(t, org), list = (names: string[]) => names.map((n) => (n === 'GIFs' ? n : n.toLowerCase())).join(', ') || 'only words and emoji', on = (v: boolean) => (v ? 'on' : 'off');
     return [['Messages', on(m.on)], ['Class chat', on(m.chat)], ['Who can write in the class chat', m.write === 'teachers' ? 'only teachers' : 'teachers and learners'], ['Chat while you teach online', m.lesson === 'off' ? 'off' : m.lesson === 'teachers' ? 'only teachers' : 'teachers and learners'],
       ['Learners can message', WHO_NAMES[m.who].toLowerCase().replace(' i ', ' I ')], ['Learners can call', CALL_NAMES[m.calls].toLowerCase()], ['Learners can send', list(KINDS.filter((k) => !m.no.includes(k)).map((k) => KIND_NAMES[k]))],
       ['Discussion', on(d.on)], ['Learners can start discussions', on(d.starts)], ['Learners can reply to each other', on(d.replies)], ['Learners can add to posts', list(POST_KINDS.filter((k) => !d.no.includes(k)).map((k) => POST_NAMES[k]))]];
@@ -62,7 +62,7 @@ export function AgesRow({ value, was, now, org, onChange, onStart }: { value?: A
         <Select label={tr('Learners’ ages')} value={value ?? ''} placeholder="Not chosen" options={AGES.map((v) => ({ v, label: AGE_NAMES[v] }))} onChange={(v) => onChange(v as Ages)} />
       </Row>
       {!!offer?.list.length && (
-        <div className="ca-offer" role="group" aria-label={`Starting settings for ${OF[value!]}`}>
+        <div className="ages-offer" role="group" aria-label={`Starting settings for ${OF[value!]}`}>
           <span>Your settings haven’t changed. The starting settings for {OF[value!]} would change:</span>
           <ul>{offer.list.map((x) => <li key={x}>{x}</li>)}</ul>
           <button type="button" className="btn small-btn" onClick={() => onStart(offer.next)}>Use the starting settings for {OF[value!]}</button>

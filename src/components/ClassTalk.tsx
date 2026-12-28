@@ -9,6 +9,7 @@ import './class-talk.css';
 // Discussion and, for the times and what learners send, the organisation's own rules. A choice the organisation
 // doesn't allow isn't offered, and one saved before that shows as the nearest that is allowed.
 
+export const limitsLine = (name?: string) => `${name ?? 'Your organisation'} sets the limits for this.`;
 export const WHO_NAMES: Record<Who, string> = { teacher: 'Only their teachers', groups: 'Teachers, and groups I make', free: 'Teachers and classmates' };
 export const CALL_NAMES: Record<Calls, string> = { off: 'Nobody', teachers: 'Only teachers', free: 'Anyone they can message' };
 export const KIND_NAMES: Record<Kind, string> = { pictures: 'Pictures', gifs: 'GIFs', voice: 'Voice notes', questions: 'Questions', files: 'Files', links: 'Links' };
@@ -56,16 +57,20 @@ export function HoursSelect({ value, most, label, onChange, className }: { value
     </span>
   );
 }
-const zoneName = (tz?: string) => (tz ? tz.split('/').at(-1)!.replaceAll('_', ' ') : '');
-const hoursAbout = (h: Hours | null | undefined, words: string) => (h ? `${tr(words)} The times are for ${zoneName(h.tz)}.` : undefined);
+// The place whose clock the times are in. A zone with no place in its name (UTC) is the reader's own.
+const place = (tz?: string) => (tz && /^(?!Etc\/).+\//.test(tz) ? `${tz.split('/').at(-1)!.replaceAll('_', ' ')} time. Learners elsewhere see their own time.` : 'your own time.');
+const hoursAbout = (h: Hours | null | undefined, words: string) => (h ? `${tr(words)} The times are ${place(h.tz)}` : undefined);
 
 export function MessageFields({ value, org, onChange }: { value: ClassMessaging; org: Shown | null; onChange: (patch: Partial<ClassMessaging>) => void }) {
-  const r = messageRules({ messaging: value }, org), o = org?.messages, from = `${org?.name ?? 'Your organisation'} chooses which you can use`, set = `Set by ${org?.name ?? 'your organisation'}`;
+  const r = messageRules({ messaging: value }, org), o = org?.messages, from = limitsLine(org?.name), set = `Set by ${org?.name ?? 'your organisation'}`;
   const who = WHO.slice(0, o?.who ? WHO.indexOf(o.who) + 1 : 3), calls = CALLS.slice(0, o?.calls ? CALLS.indexOf(o.calls) + 1 : 3);
   const cannot = (k: Kind) => !!o?.no?.includes(k) || (k === 'voice' && org?.voiceNotes === false), kinds = KINDS.filter((k) => !cannot(k));
-  const org1 = (left: number, all: number) => (left >= all ? undefined : left === 1 ? set : from);
+  // Said once at the top when it is so for several rows.
+  const cut = [who.length > 1 && who.length < 3, calls.length > 1 && calls.length < 3, kinds.length < KINDS.length, !!o?.hours].filter(Boolean).length, line = cut > 1 ? undefined : from;
+  const org1 = (left: number, all: number) => (left >= all ? undefined : left === 1 ? set : line);
   return (
     <>
+      {r.on && cut > 1 && <p className="hint cs-org talk-limits">{from}</p>}
       <OnOff title="Messages in this class" about={tr('When messages are off, learners can’t write to anyone. Older messages stay.')} org={o?.on === false ? set : undefined} disabled={o?.on === false} on={r.on}
         onChange={(v) => onChange(v ? { mode: value.was ?? 'free' } : { mode: 'off', was: r.who })} />
       {r.on && <>
@@ -78,9 +83,9 @@ export function MessageFields({ value, org, onChange }: { value: ClassMessaging;
         <h4 className="talk-sec">{tr('Learners')}</h4>
         <Row title={tr('Learners can message')} org={org1(who.length, 3)}><Select label={tr('Learners can message')} disabled={who.length === 1} value={r.who} options={who.map((v) => ({ v, label: tr(WHO_NAMES[v]) }))} onChange={(v) => onChange({ mode: v as Who })} /></Row>
         <Row title={tr('Learners can call')} org={org1(calls.length, 3)}><Select label={tr('Learners can call')} disabled={calls.length === 1} value={r.calls} options={calls.map((v) => ({ v, label: tr(CALL_NAMES[v]) }))} onChange={(v) => onChange({ calls: v as Calls })} /></Row>
-        <Chips title={tr('Learners can send')} about={tr('Learners can always send words and emoji.')} org={kinds.length < KINDS.length ? from : undefined} all={kinds} names={KIND_NAMES} no={r.no}
+        <Chips title={tr('Learners can send')} about={tr('Learners can always send words and emoji.')} org={kinds.length < KINDS.length ? line : undefined} all={kinds} names={KIND_NAMES} no={r.no}
           onChange={(no) => onChange({ no: [...no.filter((k) => !cannot(k)), ...(value.no ?? []).filter(cannot)], learnerElements: cannot('questions') ? value.learnerElements !== false : !no.includes('questions') })} />
-        <Row title={tr('When learners can write')} about={hoursAbout(value.hours ?? o?.hours, 'Learners can read messages at any time.')} org={o?.hours ? from : undefined}><HoursSelect label={tr('When learners can write')} value={value.hours} most={o?.hours} onChange={(hours) => onChange({ hours })} /></Row>
+        <Row title={tr('When learners can write')} about={hoursAbout(value.hours ?? o?.hours, 'Learners can read messages at any time.')} org={o?.hours ? line : undefined}><HoursSelect label={tr('When learners can write')} value={value.hours} most={o?.hours} onChange={(hours) => onChange({ hours })} /></Row>
       </>}
     </>
   );
