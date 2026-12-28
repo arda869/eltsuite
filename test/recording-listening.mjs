@@ -137,7 +137,8 @@ export async function learnerStops(s, base, axe, out) {
 }
 
 // ------------------------------------------------------------ taking files out
-const doc = (p) => p.evaluate(() => localStorage.getItem('mockfs'));
+// All that is stored, but not the log of the visit, which is written every few seconds whatever is done.
+const doc = (p) => p.evaluate(() => JSON.stringify(Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k !== '~wrote' && !k.startsWith('usage/'))));
 export async function downloads(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
