@@ -4,8 +4,8 @@ import { useAppOn } from '../lib/admin';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { canEdit } from '../lib/coteach';
-import { copyText } from '../lib/copyText';
 import { messageClass } from '../lib/messageClass';
+import { copyLink } from '../lib/shareLink';
 import { ClassSettingsDialog } from './ClassSettingsDialog';
 import { openMenu } from './ContextMenu';
 
@@ -22,7 +22,7 @@ export function useClassCardMenu(classes: ClassDoc[]): { card: (c: ClassDoc) => 
     onContextMenu: (e: MouseEvent) => openMenu(e, [
       { label: 'Open', icon: 'fullscreen', onClick: () => navigate(`/class/${k.id}`) },
       { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/class/${k.id}`, '_blank', 'noopener') },
-      { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${window.location.origin}/class/${k.id}`).catch(() => {}) },
+      { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${window.location.origin}/class/${k.id}`) },
       'sep',
       ...(canEdit(k, user?.uid) ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(k.id) }] : []),
       ...(user && appOn('messages') && k.learnerCount ? [{ label: 'Message the class', icon: 'message', onClick: () => void messageClass(user, k).then((to) => to && navigate(to)) }] : []),

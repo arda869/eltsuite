@@ -3,9 +3,10 @@ import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
+import { callLinkUrl, openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
 import { callMe, DOOR, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
+import { ShareOut } from '../components/ShareOut';
 import { usePreview } from '../components/JoinPreview';
 import { isVisitorCode } from '../lib/visitors';
 import { JoinBox, JoinForm, JoinPage, keepName, savedName } from './JoinPage';
@@ -124,6 +125,7 @@ function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { c
     <JoinPage p={p} name={name} kicker={link.sessionId ? 'Online meeting' : link.kind === 'video' ? 'Video call' : 'Audio call'} title={link.title} when={`${link.byName} invited you`} on={!soon}
       status={soon ? 'The meeting hasn’t started yet' : 'On now'} foot={`This ${what} keeps a record of who was there.`}
       act={waits && soon ? <JoinBox title="You’re ready" acts={<button type="button" className="btn" onClick={() => setWaits(false)}>Leave</button>}>Stay on this page. You’ll join when {first} starts the meeting.</JoinBox>
-        : <JoinForm name={name} setName={setName} fixed={signedIn} go={soon ? 'Join when the meeting starts' : 'Join'} onJoin={join} />} />
+        : <JoinForm name={name} setName={setName} fixed={signedIn} go={soon ? 'Join when the meeting starts' : 'Join'} onJoin={join} />}
+      after={<ShareOut link={callLinkUrl(code)} title={link.title} />} />
   );
 }

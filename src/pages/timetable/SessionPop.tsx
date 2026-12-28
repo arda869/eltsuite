@@ -2,6 +2,9 @@ import { onPhone } from '../../lib/useMedia';
 import { byTouch } from '../../lib/touch';
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/copyText';
+import { copyLink } from '../../lib/shareLink';
+import { usePhone } from '../../lib/useMedia';
+import { ShareOut } from '../../components/ShareOut';
 import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../lib/sessions';
 import { localZone } from '../../lib/tz';
 import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
@@ -96,7 +99,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   // The class’s name comes first; the session's own title, only when it says something else.
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
   const own = isClass && name && name !== c?.name && name !== item?.title ? name : '';
-  const link = joinUrl(s);
+  const link = joinUrl(s), phone = usePhone();
   const go = sessionGo(s, item, online);
   return (
     <div className="ttb-card">
@@ -125,6 +128,8 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
           <Line
             icon="video"
             title={videoLabel(s.video?.kind)}
+            act={link && phone ? 'Copy link' : undefined}
+            onAct={() => void copyLink(link!)}
             sub={
               link ? (
                 <a href={link} target="_blank" rel="noopener noreferrer">
@@ -204,6 +209,7 @@ function GuestInvite({ s, o, mine }: { s: Session; o: Occurrence; mine: boolean 
             <button type="button" className="btn small-btn" onClick={() => (void copyText(url), setCopied(true), window.setTimeout(() => setCopied(false), 1500))}>
               {copied ? 'Copied' : 'Copy the link'}
             </button>
+            <ShareOut link={url} title={s.title || 'Meeting'} className="btn small-btn" />
             <a className="btn small-btn" href={mail}>
               Invite by email
             </a>

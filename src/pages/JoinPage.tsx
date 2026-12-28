@@ -18,10 +18,11 @@ type Props = {
   on: boolean;
   add?: () => void; // Add to your calendar
   act: ReactNode; // the name and Join, or what is happening instead
+  after?: ReactNode; // under it
   notes?: JSONContent | null;
   foot?: string;
 };
-export function JoinPage({ p, name, kicker, title, when, status, on, add, act, notes, foot }: Props) {
+export function JoinPage({ p, name, kicker, title, when, status, on, add, act, after, notes, foot }: Props) {
   return (
     <div className="jp">
       <div className="jp-left">
@@ -38,6 +39,7 @@ export function JoinPage({ p, name, kicker, title, when, status, on, add, act, n
           {add && <button type="button" className="btn small-btn" onClick={add}>Add to your calendar</button>}
         </div>
         {act}
+        {after}
         {notes && <section className="jp-notes"><h2>Before you join</h2><NotesView doc={notes} text="" /></section>}
         {foot && <p className="jp-rec">{foot}</p>}
       </div>
