@@ -11,7 +11,9 @@ import { startRelay } from './relay.mjs';
 
 const port = process.env.OWN_CALLS_PORT || '6431', base = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
 const up = () => fetch(base + '/dev.html').then((r) => r.ok, () => false);
-const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+let server = null;
+// Started again if a busy computer ended it.
+const serve = async () => { if (await up()) return; server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 600 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500)); };
 const relay = await startRelay(), net = relay.net, calm = () => Object.assign(net, { cut: false, loss: 0, delay: 0, most: 0 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser, failed = 0; const errors = [];
@@ -26,9 +28,9 @@ const flows = async (p, k = 'sound') => { const end = Date.now() + 40000; while 
 const db = (p) => p.evaluate(() => ({ fs: JSON.parse(localStorage.mockfs), rt: JSON.parse(localStorage.mockrtdb || '{}') }));
 const put = (p, patch) => p.evaluate(async (patch) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); for (const [k, v] of Object.entries(patch)) await setDoc(doc({}, k), v, { merge: true }); }, patch);
 
-const part = async (name, f) => { if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
+const part = async (name, f) => { if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; await serve(); calm(); const t = Date.now(); try { await f(); } catch (e) { failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 900)); if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {}); return; } finally { for (const c of browser.contexts()) await c.close(); } console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); };
 try {
-  for (let i = 0; i < 600 && !(await up()); i++) await wait(500);
+  await serve();
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   // A new pair of people for each part: the teacher's page, and the learner's opened from it (one process, one database).
   const pair = async (setup = {}) => {

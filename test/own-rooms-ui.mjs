@@ -12,7 +12,9 @@ import { call, learner, lesson, put, teach } from './rooms-journeys.mjs';
 
 const port = process.env.OWN_ROOMS_PORT || '6432', BASE = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
 const up = () => fetch(BASE + '/dev.html').then((r) => r.ok, () => false);
-const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
+let server = null;
+// Started again if a busy computer ended it.
+const serve = async () => { if (await up()) return; server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); for (let i = 0; i < 600 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500)); };
 const relay = await startRelay(), net = relay.net, calm = () => Object.assign(net, { cut: false, loss: 0, delay: 0, most: 0 });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const OWNER = 'ardanurioglu@gmail.com';
@@ -57,9 +59,14 @@ async function classCall(names, { strict = [], chosen = true } = {}) {
   for (const n of names) await join1(n);
   return { ctx, p, s, d, l, join: join1, choose, names };
 }
-const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => till(q, 'Everyone is there with sound', (s) => s.status === 'joined' && s.tiles.length === n && s.tiles.every((t) => t.local || t.audio))));
+const everyone = (x, n) => Promise.all([x.p, ...Object.values(x.l)].map((q) => till(q, 'Everyone is there with sound', (s) => s.status === 'joined' && s.tiles.length === n && s.tiles.every((t) => t.local || t.audio)))).catch(async (e) => {
+  // Who is missing, as each page has it and as the server has it.
+  for (const [n, q] of [['Arda', x.p], ...Object.entries(x.l)]) { const s = await state(q); console.log(n, s.status, s.lost, s.mic, s.tiles.map((t) => `${t.name}${t.audio ? '+' : '-'}`).join(' ')); }
+  for (const [id, c] of Object.entries((await db(x.p)).rt.ownCalls ?? {})) console.log(id, JSON.stringify({ here: Object.fromEntries(Object.entries(c.here ?? {}).map(([k, h]) => [k, [h.sid, h.mic]])), on: c.on }), again.join(' '));
+  throw e;
+});
 const part = async (name, f) => {
-  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return; await serve();
   calm(); sfu.asked.length = again.length = 0; const t = Date.now();
   try { await f(); console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) {
     failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 1500), '\n', JSON.stringify(sfu.asked.filter((x) => x.error).slice(0, 6)));
@@ -67,7 +74,7 @@ const part = async (name, f) => {
   } finally { for (const c of browser.contexts()) await c.close(); }
 };
 try {
-  for (let i = 0; i < 600 && !(await up()); i++) await wait(500);
+  await serve();
   const args = ['--use-fake-device-for-media-stream=fps=8', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--auto-select-desktop-capture-source=Entire screen', '--disable-features=WebRtcHideLocalIpsWithMdns'], executablePath = process.env.SMOKE_BROWSER_PATH || undefined;
   [browser, other] = await Promise.all([chromium.launch({ executablePath, args }), chromium.launch({ executablePath, args })]);
   sfu = await startSfu(other);

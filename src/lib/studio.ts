@@ -139,10 +139,10 @@ export function connectAudio(id: string, me: string, others: () => string[], mic
     };
     pc.onicecandidate = (e) => e.candidate && void addDoc(collection(sig, 'ice_' + me), e.candidate.toJSON()).catch(() => {});
     // A way through can arrive before the offer or answer it belongs to, so each is tried again after one is set.
-    const ways: RTCIceCandidateInit[] = [];
+    const ways: RTCIceCandidateInit[] = [], seen = new Set<string>();
     const add = (w: RTCIceCandidateInit) => pc.remoteDescription && void pc.addIceCandidate(w).catch(() => {});
     const setTheirs = async (d: RTCSessionDescriptionInit) => { await pc.setRemoteDescription(d); ways.forEach(add); };
-    unsub.push(onSnapshot(collection(sig, 'ice_' + other), (s) => s.docChanges().forEach((c) => { if (c.type === 'added') { const w = c.doc.data() as RTCIceCandidateInit; ways.push(w); add(w); } })));
+    unsub.push(onSnapshot(collection(sig, 'ice_' + other), (s) => s.docs.forEach((d) => { if (seen.has(d.id)) return; seen.add(d.id); const w = d.data() as RTCIceCandidateInit; ways.push(w); add(w); })));
     unsub.push(
       onSnapshot(sig, async (s) => {
         const d = s.data() as { offer?: RTCSessionDescriptionInit; answer?: RTCSessionDescriptionInit; n?: number } | undefined;
