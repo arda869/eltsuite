@@ -40,7 +40,7 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
     {figure && kind !== 'write' && <button type="button" className="btn ghost xt-wide" onClick={() => void downloadFigure(figure, shown)}>Download</button>}
     <button type="button" className="btn ghost xt-wide" onClick={() => void printTool(d.id, kind, shown, tool, TOOL_COLOURS[TOOL[kind].app])}>Print</button>
     {small && <MoreButton label="More" items={() => [
-      ...(figure && kind !== 'write' ? [{ label: 'Download', icon: 'download', onClick: () => void downloadFigure(figure, shown) }] : []),
+      ...(figure && kind !== 'write' ? [{ label: 'Download', icon: 'import', onClick: () => void downloadFigure(figure, shown) }] : []),
       { label: 'Print', icon: 'print', onClick: () => void printTool(d.id, kind, shown, tool, TOOL_COLOURS[TOOL[kind].app]) },
       ...(mine ? ['sep' as const, { label: 'Messages', icon: 'message', onClick: () => navigate('/people') }] : []),
     ]} />}
