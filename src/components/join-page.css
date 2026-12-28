@@ -15,11 +15,11 @@
 .jp-now.on > i { background: #2f8f4e; }
 .jp-now > span { flex: 1; min-width: 0; }
 /* The name and Join, or what is happening instead: the same height, so nothing moves. */
-.jp-act { display: flex; flex-direction: column; justify-content: flex-end; min-height: 148px; }
+.jp-act { display: flex; flex-direction: column; justify-content: flex-end; min-height: 152px; }
 .jp-act .field { margin: 0 0 12px; }
 .jp-act .field input { height: 40px; }
 .jp-act .kp-go { height: 44px; margin: 0; border-radius: 12px; justify-content: center; }
-.jp-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 148px; padding: 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); font: 14px/1.45 var(--sans); }
+.jp-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 152px; padding: 16px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); font: 14px/1.45 var(--sans); }
 .jp-box b { font-size: 15.5px; }
 .jp-box p { margin: 0; color: var(--muted); }
 .jp-box > .jp-acts { margin-top: auto; padding-top: 8px; }

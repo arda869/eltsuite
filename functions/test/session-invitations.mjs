@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, setLogLevel, updateDoc, where } from 'firebase/firestore';
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('A disposable Firestore emulator is required.');
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { initializeApp } = require('firebase-admin/app');
@@ -14,6 +14,7 @@ const db = getFirestore(initializeApp({ projectId }, 'invitations'));
 const L = await import('../notifications/session-invitations-logic.js');
 const V = await import('../learning/visitors-core.js');
 
+setLogLevel('silent'); // every refusal below is asked for
 const rules = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') } });
 await rules.clearFirestore();
 const pass = (t) => console.log('ok  ' + t);
@@ -107,8 +108,8 @@ assert.equal(emptied().length, 0);
 pass('A refused email is tried again, and one that may have gone is never sent twice');
 
 const r = await save({ guests: ['sam@example.org', 'zoe@example.com'] });
-assert.deepEqual([r.sent, r.refused], [0, ['zoe@example.com']]);
-assert.ok(emptied().every((x) => to(x) !== 'zoe@example.com'));
+assert.deepEqual(r.refused, ['zoe@example.com']);
+assert.deepEqual(emptied().map((x) => [to(x), x.icalEvent.method]), [['no@example.org', 'CANCEL']], 'only the person taken off the list hears');
 await put('sessions/u1', { ...base, owner: 'unsure', kind: 'meeting', classId: null, online: false, place: 'Room 4', title: 'Tea', guests: [{ email: 'sam@example.org' }] });
 assert.equal((await deliver('u1')).why, 'verify');
 await put('sessions/m1', { ...base, kind: 'meeting', classId: null, online: false, place: 'Room 4', title: 'Tea <i>x</i>', guests: [{ email: 'old@example.org' }] });
@@ -208,9 +209,10 @@ for (const uid of ['arda', 'mia', 'kofi', null]) {
 pass('Only the class’s teachers read who was invited and who is waiting, and no browser writes any of it');
 
 // ---------------------------------------------------------------- cancelled, moved and tidied
+await db.doc('sessionMailDays/arda_2027-01-11').delete(); // the day's limit was used up above
 await put('sessions/s2', { ...base, from: 's1', start: start + 7 * DAY });
 assert.equal(await L.copyInvitations({ db, id: 's2' }), true); const copy = await get('sessionInvites/s2');
-assert.ok(copy.open && copy.code !== next.code); await deliver('s2'); emptied();
+assert.ok(copy.open && copy.code !== next.code); await deliver('s2'); assert.equal(emptied().length, 1);
 await db.doc('sessions/s2').delete(); await deliver('s2'); mails = emptied();
 assert.deepEqual(mails.map((x) => [to(x), x.icalEvent.method]), [['sam@example.org', 'CANCEL']]); assert.match(mails[0].subject, /^Cancelled/);
 assert.equal(await get('sessionInvites/s2'), undefined); assert.equal(await get(`visitorLinks/${copy.code}`), undefined);

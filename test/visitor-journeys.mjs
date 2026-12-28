@@ -57,7 +57,10 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     await v.getByText('You’re ready').waitFor(); await same('ready');
 
     await here(p, d, { Mia: {} });
-    await teach(p, s.at); await call(p);
+    await teach(p, s.at);
+    // The session is close enough that the lesson opens its video by itself.
+    const start = p.getByRole('button', { name: 'Start video', exact: true }), pane = p.locator('.rm-host .rm-pane');
+    await start.or(pane).first().waitFor(); if (await start.isVisible()) await call(p); await pane.waitFor();
     await p.getByText('Waiting to join · 1').waitFor({ timeout: 40000 });
     await v.getByText('Arda knows you’re here').waitFor({ timeout: 20000 }); await v.getByText(/^On now · \d+ (person is|people are) here$/).waitFor(); await same('waiting');
     need(!JSON.stringify(await v.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name))).includes('mock:/class'), 'The visitor has no room yet');
@@ -100,7 +103,7 @@ export const visitorJourneys = ({ session, axe, BASE, out }) => ({
     await notes.click(); await p.keyboard.press('Control+a'); await w.getByRole('button', { name: 'Bold' }).click();
     await w.getByRole('button', { name: 'Save', exact: true }).click(); await w.waitFor({ state: 'detached' });
     await p.waitForFunction(() => { const x = JSON.parse(localStorage.mockfs)['sessions/older']; return JSON.stringify(x.notesDoc || '').includes('bold') && x.notes === 'Bring dice\nand cards'; });
-    if (!(await card.count())) await row.click();
+    await p.getByText('Changed “').first().waitFor(); await p.waitForTimeout(800); await row.click(); // a click straight after saving is left out
     await card.locator('strong', { hasText: 'Bring dice' }).waitFor();
     need(!(await mails(p)).length, 'Nobody is invited, so nothing is sent');
     if (s.errors.length) throw Error(s.errors.join('; '));
