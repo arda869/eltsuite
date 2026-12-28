@@ -45,7 +45,7 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
  * `initial`; 'window' for the window itself), and focus goes back to where it was when the window closes. Returns the window's
  * onKeyDown.
  */
-export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
+export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true, back = onClose }: { initial?: string; enabled?: boolean; /** A window over another: a phone's Back goes to that one. */ back?: () => void } = {}) {
   const close = useRef(onClose);
   close.current = onClose;
   // What had focus before the window opened, read while it is first drawn (a field inside with
@@ -62,7 +62,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
   }
   shown.current = enabled;
   // A phone's Back closes the window, and a sheet goes down with the finger, as its Close does.
-  useBackCloses(enabled, onClose);
+  useBackCloses(enabled, back);
   usePullDown(box, onClose, enabled);
   useEffect(() => {
     const el = box.current;

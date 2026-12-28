@@ -195,6 +195,9 @@ async function layers(s, BASE) {
   // How a task is done, in a live lesson.
   await f.goto(`${BASE}${url}?teach=1`); const way = f.locator('.tp-pick[aria-haspopup]').first(), list = f.getByRole('listbox', { name: 'Interaction' }); await way.waitFor({ timeout: 60000 }); await f.waitForTimeout(600); await way.tap(); await list.waitFor(); await pic(f, 'live-way');
   await back(f); assert.equal(await list.count(), 0, 'Back closes the ways to do a task'); assert.equal(await f.getByText('Press Back again to leave').count(), 0); assert.equal(await where(f), url);
+  // A sheet opened from Tools goes back to Tools.
+  const tools = f.getByRole('dialog', { name: 'Tools', exact: true }); await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await tools.getByRole('button', { name: /^More/ }).tap(); const rest = f.getByRole('dialog', { name: 'More', exact: true }); await rest.waitFor(); assert.equal(await rest.getByText(/separate window/).count(), 0); await f.waitForTimeout(400);
+  await back(f); await tools.waitFor({ timeout: 3000 }); assert.equal(await rest.count(), 0); await back(f); assert.equal(await tools.count(), 0); await f.waitForTimeout(300);
   await back(f); await f.getByText(/Press Back again to leave/).first().waitFor({ timeout: 3000 });
   await f.context().close();
 }

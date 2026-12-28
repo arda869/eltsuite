@@ -36,7 +36,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   usePhoneBar(true);
   useLayoutEffect(() => { document.documentElement.setAttribute('data-phone-teach', ''); return () => document.documentElement.removeAttribute('data-phone-teach'); }, []);
   const [one, setOne] = useState(false), [writing, setWriting] = useState(false);
-  const strip = useRef<HTMLButtonElement>(null), close = () => setSheet(null);
+  const strip = useRef<HTMLButtonElement>(null), close = () => setSheet(null), toTools = () => setSheet('tools');
   useEffect(() => { setWriting(sheet === 'notes' && !notes?.first); }, [sheet, taskName]); // eslint-disable-line react-hooks/exhaustive-deps -- nothing written yet: straight to writing
   // The last one was helped: nobody is waiting.
   useEffect(() => { if (sheet === 'need' && !waiting.length) setSheet(null); }, [sheet, waiting.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,7 +87,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
       </PhoneSheet>
     )}
     {sheet === 'answers' && a && (
-      <PhoneSheet title="How to show answers" onClose={close} style={look} className="pt-sheet">
+      <PhoneSheet title="How to show answers" onClose={close} back={toTools} style={look} className="pt-sheet">
         <div role="radiogroup" aria-label="How to show answers">
           {([[false, 'All at once', ''], [true, 'One at a time', 'Starts with the first answer']] as const).map(([v, words, hint]) => (
             <button key={words} type="button" role="radio" aria-checked={one === v} className="pho-row" onClick={() => { setOne(v); close(); }}><i className="pt-radio" aria-hidden="true" /><span>{words}{hint && <small>{hint}</small>}</span></button>
@@ -96,8 +96,8 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         {step && a.some && <SheetRow icon="hideAnswers" label="Hide answers" hint={`${a.shown} of ${a.total} shown`} onClick={() => { a.onHide(); close(); }} />}
       </PhoneSheet>
     )}
-    {sheet === 'timer' && <PhoneSheet title="Timer" onClose={close} style={look} className="pt-sheet">{timer}</PhoneSheet>}
-    {sheet === 'poll' && <PhoneSheet title="Poll" onClose={close} style={look} className="pt-sheet">{poll}</PhoneSheet>}
-    {sheet === 'more' && <PhoneSheet title="More" onClose={close} style={look} className="pt-sheet"><div className="pt-more-list" onClick={(e) => { if ((e.target as Element).closest('button')) close(); }}>{more}</div></PhoneSheet>}
+    {sheet === 'timer' && <PhoneSheet title="Timer" onClose={close} back={toTools} style={look} className="pt-sheet">{timer}</PhoneSheet>}
+    {sheet === 'poll' && <PhoneSheet title="Poll" onClose={close} back={toTools} style={look} className="pt-sheet">{poll}</PhoneSheet>}
+    {sheet === 'more' && <PhoneSheet title="More" onClose={close} back={toTools} style={look} className="pt-sheet"><div className="pt-more-list" onClick={(e) => { if ((e.target as Element).closest('button')) close(); }}>{more}</div></PhoneSheet>}
   </>;
 }
