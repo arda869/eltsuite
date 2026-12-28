@@ -62,7 +62,9 @@ html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)):has(.cp-way)
 .pt-wait > .btn, .pt-notes > .btn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; }
 .pt-radio { flex: none; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 50%; } [aria-checked='true'] > .pt-radio { border: 7px solid var(--accent-strong); }
 .pt-sheet .btn { font: 600 14px/1.2 var(--sans); }
-.pt-notes { font: 17px/1.55 var(--serif); } .pt-notes > .btn { margin-top: 12px; }
+.pt-notes { font: 17px/1.55 var(--serif); } .pt-notes > .btn { display: flex; justify-content: center; width: 100%; margin-top: 12px; }
+/* Writing them on a phone: the field and Done, nothing to format. */
+.pt-notes .notes-tools { display: none; }
 .pt-notes .ProseMirror { min-height: 0; } .pt-notes .pn-editor { min-height: 120px; }
 .pt-more-list > button { display: block; box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; cursor: pointer; } .pt-more-list .hint { font-size: 14px; }
 .pt-more-list > .menu-label { display: block; padding: 16px 4px 4px; } .pt-more-list > .menu-sep { display: none; }
@@ -73,6 +75,18 @@ html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)):has(.cp-way)
 .pt-sheet .tm-unit { grid-template-columns: 44px 56px 44px; } .pt-sheet .tm-unit button { width: 44px; height: 44px; }
 .pt-sheet .poll-pane :is(textarea, input:not([type='checkbox'])) { min-height: 44px; font-size: 16px; } .pt-sheet .poll-pane > .btn.primary { height: 48px; }
 html[data-phone-teach] .live-panel .pseen { min-height: 44px; } html[data-phone-teach] .live-panel .lp-over .pop { width: 44px; height: 44px; }
+
+/* Your class: a handle at the top, whoever waits on a line of their own, and a learner's answers as one row to press. */
+html[data-phone-teach] .live-panel > .lp-over { padding-top: 16px; }
+html[data-phone-teach] .lp-people .session-people { overflow: visible; flex-wrap: wrap; }
+html[data-phone-teach] .lp-people .person:has(.pseen) { order: -1; box-sizing: border-box; flex: 1 1 100%; min-width: 0; max-width: 100%; min-height: 52px; padding: 3px 3px 3px 8px; }
+html[data-phone-teach] .lp-people .pname { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+html[data-phone-teach] .lgrid .lg-head { background: var(--paper); }
+/* As wide as a finger while there is room; a long task's questions stand closer. */
+html[data-phone-teach] .lgrid:not(:has(.is-mini)) { grid-template-columns: minmax(76px, 1fr) repeat(var(--cols), minmax(24px, 44px)); }
+html[data-phone-teach] .lgrid .lg-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; border-radius: 10px; cursor: pointer; }
+html[data-phone-teach] .lgrid .lg-row:active > * { background: var(--menu-hover); }
+html[data-phone-teach] .lgrid .lg-row:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 
 /* On its side: the rail, and one thin bar at the top. */
 @media (orientation: landscape) and (max-height: 500px) {

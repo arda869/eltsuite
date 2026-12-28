@@ -66,6 +66,8 @@ export async function startRecording({ db, api, uid, classId, id, now = Date.now
   if (!live?.teaching || now - beat > LIVE_MS || !item) throw new RecordingError('failed-precondition', 'Start teaching the lesson first. Then you can record it.');
   if ((item.type ?? 'lesson') !== 'lesson' || (item.mode ?? 'online') !== 'online') throw new RecordingError('failed-precondition', 'You can only record an online lesson.');
   const room = cls.video?.room; // the class's main room, never a group room
+  // On our own tool (functions/calls/classCall.js) nothing can be recorded: the class goes to its Daily room first.
+  if (cls.video?.own) throw new RecordingError('failed-precondition', 'The class is moving to the room that can be recorded. Try again in a moment.');
   if (!room || cls.video?.paused) throw new RecordingError('failed-precondition', 'The class’s video room isn’t open.');
 
   const doc = recordingRef(db, id);

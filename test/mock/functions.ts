@@ -357,7 +357,12 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
+    const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
+    if (own) return { data: own };
+    const mine = d.forWhats?.[0]?.startsWith('breakout:') ? await (await import('./own-calls')).startGroups(d.forWhats) : null;
+    if (mine) return { data: { rooms: mine } };
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
@@ -448,6 +453,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       tx.set(done, { surveyId: d.surveyId, uid, learnerId: member.data()?.learnerId ?? '', at: Date.now() });
       return { saved: true, alreadyDone: false };
     }) };
+  }
+  // A teacher who is a learner in another class: the real service, against the mock databases and sign-in accounts.
+  // `mockLearningDown` in sessionStorage: no answer from it.
+  if (name === 'learningClass') {
+    if (sessionStorage.getItem('mockLearningDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ learningClassService }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learning/learning-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();

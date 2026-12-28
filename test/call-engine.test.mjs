@@ -32,7 +32,7 @@ globalThis.window = globalThis;
 globalThis.localStorage = { m: { 'll.callNoise': '1', 'll.callBg': 'sage' }, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
 globalThis.location = { origin: 'https://example.test' };
 class Fake {
-  static live = null; static made = 0; static log = []; static bad = {};
+  static live = null; static made = 0; static log = []; static sizes = []; static others = {}; static bad = {};
   static getCallInstance() { return Fake.live ?? undefined; }
   static createCallObject() { if (Fake.live) throw Error('Duplicate DailyIframe instances are not allowed'); Fake.made++; return (Fake.live = new Fake()); }
   h = {}; room = ''; mic = false; cam = false;
@@ -47,9 +47,10 @@ class Fake {
   }
   async leave() { if (!this.room) return; Fake.log.push('leave ' + this.room); this.room = ''; this.emit('left-meeting'); }
   async destroy() { Fake.live = null; Fake.log.push('destroy'); }
-  participants() { return this.room ? { local: { session_id: 'me', user_name: 'Mia', local: true, owner: false, tracks: { audio: { state: this.mic ? 'playable' : 'off' }, video: { state: this.cam ? 'playable' : 'off' } } } } : {}; }
+  participants() { return this.room ? { local: { session_id: 'me', user_name: 'Mia', local: true, owner: false, tracks: { audio: { state: this.mic ? 'playable' : 'off' }, video: { state: this.cam ? 'playable' : 'off' } } }, ...Fake.others } : {}; }
   localAudio() { return this.mic; } localVideo() { return this.cam; }
   setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; }
+  async updateReceiveSettings(w) { Fake.sizes.push(w); }
   async updateInputSettings() { throw Error('unsupported'); }
   async enumerateDevices() { throw Error('unsupported'); }
 }
@@ -58,8 +59,8 @@ const out = await mkdtemp(join(tmpdir(), 'call-engine-'));
 await build({
   entryPoints: ['src/lib/callEngine.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'engine.mjs'), define: { __BUILD__: '"test"' },
   plugins: [{ name: 'stubs', setup(b) {
-    b.onResolve({ filter: /^(@daily-co\/daily-js|react|firebase\/firestore|\.\/firebase|\.\/admin)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
+    b.onResolve({ filter: /^(@daily-co\/daily-js|react|firebase\/firestore|\.\/firebase|\.\/admin|\.\/ownCall|\.\/ownRoom)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === './ownCall' ? 'export class OwnCall{}' : a.path === './ownRoom' ? 'export class OwnRoom{}' : a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
   } }],
 });
 const real = setTimeout;
@@ -124,4 +125,15 @@ test('a blocked microphone is told apart from a camera that isn’t there', asyn
   const e = await fresh();
   await e.startEngine(main); Fake.live.emit('camera-error', { errorMsg: { errorMsg: 'x' }, error: { type: 'not-found', missingMedia: ['video'], msg: 'x' } }); assert.ok(!e.engineState().micBlocked);
   Fake.live.emit('camera-error', { errorMsg: { errorMsg: 'x' }, error: { type: 'permissions', blockedBy: 'user', blockedMedia: ['audio'], msg: 'x' } }); assert.equal(e.engineState().micBlocked, true);
+});
+test('the call asks for each picture at the size it is drawn: small in a row, full when it is large, and only when that changes', async () => {
+  const e = await fresh(); let sized;
+  globalThis.ResizeObserver = class { constructor(f) { sized = f; } observe() { sized(); } disconnect() {} };
+  Fake.sizes = []; Fake.others = { a: { session_id: 'a', user_name: 'Leo', local: false, tracks: {} } };
+  await e.startEngine(main);
+  const el = { clientHeight: 90 }, stop = e.pictureAt('a', el);
+  await new Promise((r) => real(r, 450)); assert.deepEqual(Fake.sizes, [{ a: { video: { layer: 0 } } }]);
+  el.clientHeight = 700; sized(); await new Promise((r) => real(r, 450)); assert.deepEqual(Fake.sizes[1], { a: { video: { layer: 2 } } });
+  sized(); await new Promise((r) => real(r, 450)); assert.equal(Fake.sizes.length, 2);
+  stop(); Fake.others = {};
 });

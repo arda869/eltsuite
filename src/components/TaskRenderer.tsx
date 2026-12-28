@@ -76,6 +76,7 @@ import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
 import { cellBg, cellCss, reactCss, resolveTable, tableClass, tableCss, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import '../editor/table.css';
+import '../lessons/edges.css';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
 import { Board, type BoardAttrs, type BoardMe } from './Board';
@@ -116,6 +117,7 @@ import { AnswerTally } from '../messages/ask/tally';
 import '../messages/ask/tally.css';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
+import { openNearGap } from '../lib/nearGap';
 import '../collab/studioForms.css';
 const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
@@ -140,6 +142,7 @@ type Props = {
   revealedBeside?: boolean; // the teacher is in a learner's or a group's copy: revealed answers go beside what they wrote, as they see them, never over it
   flags?: string[]; // questions the learner flagged to come back to
   onToggleFlag?: (id: string) => void;
+  /** On a learner's phone a question's number opens its gap. What to look at again is chosen in the list of tasks. */ fingers?: boolean;
   // "Draw a card" played together: the class pile, and who is looking at it.
   shared?: Record<string, SharedPick>;
   /** Who plays a random pick: the task's own way of working. Whole class is one pile for the class; On their own
@@ -297,7 +300,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, fingers, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -436,7 +439,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const flagged = flags?.includes(id);
     // The only question of a task has no number, so nothing to tap: an unseen button above the writing box marked it.
     const alone = listed.has(id) && Object.keys(numbers).length === 1 && !flagged;
-    if (onToggleFlag && offset === 0 && !checkedId(id) && !alone)
+    if (fingers && onToggleFlag && offset === 0 && !checkedId(id) && (flagged || !listed.has(id)))
+      return (
+        <span className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}>
+          {!listed.has(id) && <span aria-hidden="true">{numbers[id]}</span>}
+          <span className="flag-icon">{FLAG}</span>{flagged && <span className="sr-only">Question {said(id)}, to look at again</span>}
+        </span>
+      );
+    if (onToggleFlag && !fingers && offset === 0 && !checkedId(id) && !alone)
       return (
         <button
           type="button"
@@ -1674,18 +1684,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

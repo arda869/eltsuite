@@ -46,6 +46,8 @@ import { useDemoClass } from '../lib/useDemoClass';
 import { OverPage } from '../components/AppError';
 import './home.css';
 
+const LearningOnHome = lazy(() => import('./LearningOnHome').then((m) => ({ default: m.LearningOnHome })));
+
 const ReadyToTeach = lazy(() => import('./ReadyToTeach').then((m) => ({ default: m.ReadyToTeach })));
 
 // The first screen of ELT Suite, a teacher's desk: the next lesson with its own printed pages, the files they
@@ -133,7 +135,14 @@ export function HomePage() {
   // and gone with the first one (a demo class being made keeps it until its own page opens).
   const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
   // The calendar too: the desk never shows one lesson and then another.
+  const [drawn, setDrawn] = useState(false);
   const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
+  // The classes they learn in are read once Home is on the screen and the browser has nothing else to do.
+  useEffect(() => {
+    if (!ready || drawn) return;
+    const idle = 'requestIdleCallback' in window, t = idle ? window.requestIdleCallback(() => setDrawn(true), { timeout: 2000 }) : setTimeout(() => setDrawn(true), 300);
+    return () => (idle ? window.cancelIdleCallback(t as number) : clearTimeout(t));
+  }, [ready, drawn]);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
@@ -322,6 +331,8 @@ export function HomePage() {
             {cardMenu.window}
           </section>
         )}
+
+        {drawn && withClasses && uid && <OverPage><Suspense fallback={null}><LearningOnHome uid={uid} /></Suspense></OverPage>}
 
         {/* The first Home already says the first step: the rest of them follow the first class. */}
         {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
