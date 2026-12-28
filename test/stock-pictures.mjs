@@ -5,6 +5,15 @@ const PUT = (p, path, value) => p.evaluate(async ([path, value]) => { const f = 
 const KEYED = { services: { pixabay: { set: true, last4: '7f2c', checkedAt: Date.UTC(2026, 11, 27) }, pexels: { set: false, last4: '', checkedAt: null } }, updatedAt: 1 };
 const guard = async (ctx, errors) => ctx.route(/^https?:\/\/([\w-]+\.)*(pixabay|pexels)\.com\//, (route) => { errors.push('A real stock service was asked: ' + route.request().url()); return route.abort(); });
 
+// Wikimedia Commons, answered here: four pictures for any words but “zzz” and “hills”.
+const COMMONS_PIC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#dfe7d8"/><path d="M0 330L190 150 330 300 450 210 640 340V480H0z" fill="#7d9a78"/></svg>');
+const commons = async (ctx) => ctx.route('https://commons.wikimedia.org/w/api.php**', async (route) => {
+  const words = new URL(route.request().url()).searchParams.get('gsrsearch');
+  if (commons.down) return route.abort();
+  const pages = /^(zzz|hills)/.test(words) ? {} : Object.fromEntries([1, 2, 3, 4].map((n) => [n, { pageid: 900 + n, index: n, title: `File:Old mill ${n}.jpg`, imageinfo: [{ url: COMMONS_PIC, thumburl: COMMONS_PIC, width: 640, height: 480, mime: 'image/jpeg', extmetadata: { Artist: { value: '<a>Ann Lee</a>' }, LicenseShortName: { value: 'CC BY 4.0' }, ObjectName: { value: `Old mill ${n}` } } }] }]));
+  return route.fulfill({ json: { query: { pages } }, headers: { 'access-control-allow-origin': '*' } });
+});
+
 // Pictures of the screens, twice the size, when SHOT_DIR is set.
 const shot = async (p, name) => {
   if (!process.env.SHOT_DIR) return;
@@ -34,21 +43,37 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await p.goto(lesson(s));
       await p.locator('.task-insert').last().waitFor();
       await blankTask(p);
-      // No library has a key: the window is as it was.
+      // No library has a key: Find a picture looks in Wikimedia Commons alone.
+      await commons(s.ctx); commons.down = false;
       let win = await openWindow(p);
-      await win.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).waitFor();
-      if (await win.getByRole('tab', { name: 'Stock pictures' }).count()) throw Error('Stock pictures show with no key');
-      // The moment one has, the tab is there, after Wikimedia Commons.
-      await PUT(p, 'admin/stock', KEYED);
-      const tab = win.getByRole('tab', { name: 'Stock pictures', exact: true });
-      await tab.waitFor();
-      const tabs = (await win.getByRole('tab').allInnerTexts()).map((x) => x.trim().split('\n')[0]);
-      if (tabs.at(-1) !== 'Stock pictures' || tabs.at(-2) !== 'Wikimedia Commons') throw Error('The order of the tabs: ' + tabs);
+      const tab = win.getByRole('tab', { name: 'Find a picture', exact: true });
       await tab.click();
-      const box = win.getByLabel('Search stock pictures');
+      const names = (await win.getByRole('tab').allInnerTexts()).map((x) => x.trim().split('\n')[0]);
+      if (names.at(-1) !== 'Find a picture' || names.some((x) => /Wikimedia|Stock/.test(x))) throw Error('One place to find a picture: ' + names);
+      await win.getByLabel('Search for pictures').fill('mill'); await win.getByLabel('Search for pictures').press('Enter');
+      await win.getByText('From Wikimedia Commons.', { exact: true }).waitFor();
+      if (await p.evaluate(() => window.__stockAsked?.length ?? 0)) throw Error('A stock library was asked with no key');
+      // The moment one has a key, the same words are looked for in both, and their pictures take turns.
+      await PUT(p, 'admin/stock', KEYED);
+      await win.getByText('From Pixabay and Wikimedia Commons. Pixabay’s safe search is on.', { exact: true }).waitFor();
+      const makers = await win.locator('.inline-image-list small').allInnerTexts();
+      if (makers.length !== 34 || makers.slice(0, 4).map((x) => x.replace(/.*From /, '')).join() !== 'Pixabay,Wikimedia Commons,Pixabay,Wikimedia Commons' || makers[1] !== 'By Ann Lee. From Wikimedia Commons') throw Error('The two lists must take turns: ' + makers.slice(0, 6));
+      await shot(p, 'stock-1b-both-1440');
+      // One can't be reached: the other's pictures still show, and a line says so.
+      commons.down = true;
+      await win.getByLabel('Search for pictures').fill('mills'); await win.getByLabel('Search for pictures').press('Enter');
+      await win.getByText('We couldn’t search Wikimedia Commons. Check your connection and try again.', { exact: true }).waitFor();
+      if (await win.locator('.inline-image-list button').count() !== 30) throw Error('Pixabay’s pictures must still show');
+      commons.down = false;
+      await p.evaluate(() => { window.__stockAsked = []; });
+      // From here Wikimedia Commons finds nothing, so that the pictures below are the stock library's.
+      await s.ctx.unroute('https://commons.wikimedia.org/w/api.php**');
+      await s.ctx.route('https://commons.wikimedia.org/w/api.php**', (route) => route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }));
+      const box = win.getByLabel('Search for pictures');
       const tiles = win.locator('.inline-image-list button');
       // A pause in the typing searches by itself, and the window says so where the pictures will be.
       await p.evaluate(() => localStorage.setItem('mockStockSearch', 'slow'));
+      await box.fill('');
       await box.pressSequentially('village', { delay: 40 });
       await win.getByText('Searching for “village”…', { exact: true }).waitFor();
       if (await win.locator('.ps-blank').count() !== 8) throw Error('Searching must show where the pictures will be');
@@ -84,11 +109,11 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       for (const a of asked) if (Object.keys(a).sort().join() !== 'kind,name,page,words') throw Error('The search sends more than it needs: ' + JSON.stringify(a));
       // The lines for nothing found, a busy library and one that can't be reached.
       await box.fill('zzz'); await box.press('Enter');
-      await win.getByText('No stock for “zzz”. Try another word.', { exact: true }).waitFor();
+      await win.getByText('No pictures for “zzz”. Try another word.', { exact: true }).waitFor();
       for (const [mode, line] of [['busy', 'Stock search is busy. Try again in a few minutes. Your own files are still here.'], ['down', 'We couldn’t reach the stock library. Check your connection and try again.']]) {
         await p.evaluate((m) => localStorage.setItem('mockStockSearch', m), mode);
         await box.press('Enter');
-        await win.getByRole('alert').filter({ hasText: line }).waitFor();
+        await win.getByRole('status').filter({ hasText: line }).waitFor();
       }
       await axe(p, 'Stock pictures, an error');
       await shot(p, 'stock-2-error-1440');
@@ -145,9 +170,10 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
       await d.getByRole('menuitem', { name: 'Picture…', exact: true }).click();
       const win = d.getByRole('dialog', { name: 'Add pictures' });
-      await win.getByRole('tab', { name: 'Stock pictures', exact: true }).click();
+      await commons(d.context()); commons.down = false;
+      await win.getByRole('tab', { name: 'Find a picture', exact: true }).click();
       await d.setViewportSize({ width: 390, height: 844 });
-      await win.getByLabel('Search stock pictures').fill('village');
+      await win.getByLabel('Search for pictures').fill('village');
       await win.getByRole('button', { name: 'Search', exact: true }).click();
       await win.locator('.inline-image-list button').nth(29).waitFor();
       const wide = await d.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth, body: (({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.aw-body')) }));
@@ -169,9 +195,12 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await p.goto(lesson(s));
       await p.locator('.task-insert').last().waitFor();
       const again = await openWindow(p);
-      await again.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).waitFor();
+      await commons(s.ctx);
+      await again.getByRole('tab', { name: 'Find a picture', exact: true }).click();
       await p.waitForTimeout(500);
-      if (await again.getByRole('tab', { name: 'Stock pictures' }).count()) throw Error('The organisation’s rule did not take stock away');
+      await again.getByLabel('Search for pictures').fill('mill'); await again.getByLabel('Search for pictures').press('Enter');
+      await again.getByText('From Wikimedia Commons.', { exact: true }).waitFor();
+      if (await p.evaluate(() => window.__stockAsked?.length ?? 0)) throw Error('The organisation’s rule did not take stock away');
       const ask = (pg) => pg.evaluate(async () => { const { httpsCallable } = await import('/test/mock/functions.ts'); try { await httpsCallable({}, 'stockSearch')({ words: 'rain', page: 1, kind: 'all' }); return 'answered'; } catch (e) { return e.code; } });
       if (await ask(p) !== 'functions/permission-denied') throw Error('The callable answered although the rule is off');
       const l = await session(b, { as: 'Mia' });
