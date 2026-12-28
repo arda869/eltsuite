@@ -95,7 +95,7 @@ export type Put = { ids: string[]; /** What stayed as it was typed. */ notes: No
 const named = (tasks: PastedTask[]) => (tasks.length === 1 ? (tasks[0].title ? `“${tasks[0].title}”` : 'the task') : `${tasks.length} tasks`);
 
 /** Adds tasks after one of the lesson’s tasks (or at the end), or in place of an empty one. */
-export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: Note[] }, { before, blank }: { before: string | null; blank?: Task | null }): Promise<Put> {
+export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: Note[] }, { before, blank }: Place): Promise<Put> {
   const notes = [...given.notes], made: ActivityIdentity[] = [], tasks = given.tasks.map((t) => ready(l, t, notes));
   if (!tasks.length) throw new Error('There is no task in this text. A task starts with # and its title.');
   // A title the teacher has already written on the empty task stays.
@@ -109,10 +109,20 @@ export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: N
     ...(t.layout ? { layout: t.layout as ImportedTask['layout'] } : {}), ...(empty(t.notes) ? {} : { notes: textOf(t.notes.flatMap((n) => [n, { type: 'hardBreak' }])).trim() || ' ', notesDoc: clean(docOf(t.notes)) }),
     ...(set.has(i) ? { family: set.get(i), variant: t.version } : {}), ...(identities[i] ? { identity: identities[i] } : blank?.identity && !i ? { identity: blank.identity } : {}), ...(t.anchor ? { anchor: t.anchor } : {}), ...(t.paper ? { print: t.paper } : {}),
   }));
+  const { ids, back } = await intoPlace(l, { before, blank }, named(tasks), async (order) => {
+    const made = await appendTasksFromImport(l.classId, l.itemId, list, order);
+    for (const [i, t] of tasks.entries()) if (Object.keys(flagsOf(t)).length) await setTaskFlags(l.classId, l.itemId, made[i], flagsOf(t));
+    return made;
+  });
+  return { ids, notes, back, said: `Pasted ${named(tasks)}.` };
+}
+
+export type Place = { /** The task they go before; null, at the end. */ before: string | null; /** An empty task they take the place of. */ blank?: Task | null };
+/** Tasks `append` adds at the end of the lesson (it gives their ids) go to their place, as one step that Undo takes back. */
+export async function intoPlace(l: Lesson, { before, blank }: Place, what: string, append: (order: number) => Promise<string[]>): Promise<Pick<Put, 'ids' | 'back'>> {
   const saved = (await getDocs(query(tasksCol(l.classId, l.itemId), orderBy('order')))).docs, was = new Map(saved.map((d) => [d.id, d.get('order') as number]));
   const kept = blank ? await readTask(l.classId, l.itemId, blank.id) : [];
-  const ids = await appendTasksFromImport(l.classId, l.itemId, list, saved.reduce((most, d) => Math.max(most, Number(d.get('order')) || 0), -1) + 1);
-  for (const [i, t] of tasks.entries()) if (Object.keys(flagsOf(t)).length) await setTaskFlags(l.classId, l.itemId, ids[i], flagsOf(t));
+  const ids = await append(saved.reduce((most, d) => Math.max(most, Number(d.get('order')) || 0), -1) + 1);
   // Into place, and the empty task goes: one write, so the list never shows both.
   const rows = saved.filter((d) => d.id !== blank?.id).map((d) => d.id), at = blank ? saved.findIndex((d) => d.id === blank.id) : before ? rows.indexOf(before) : -1;
   rows.splice(at < 0 ? rows.length : at, 0, ...ids);
@@ -120,14 +130,14 @@ export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: N
   rows.forEach((id, order) => place.update(taskRef(l.classId, l.itemId, id), { order }));
   await place.commit();
   if (blank) await deleteTask(l.classId, l.itemId, blank.id);
-  const back = taskStep(l.classId, l.itemId, `Take back ${named(tasks)}`, async () => {
+  const back = taskStep(l.classId, l.itemId, `Take back ${what}`, async () => {
     const b = writeBatch(db);
     for (const [ref, data] of kept) b.set(ref, data);
     for (const [id, order] of was) if (id !== blank?.id && (await getDoc(taskRef(l.classId, l.itemId, id)).catch(() => null))?.exists()) b.update(taskRef(l.classId, l.itemId, id), { order });
     await b.commit();
     for (const id of ids) await deleteTask(l.classId, l.itemId, id);
   });
-  return { ids, notes, back, said: `Pasted ${named(tasks)}.` };
+  return { ids, back };
 }
 
 /** What stayed the same keeps its place in the lesson: learners’ answers to it, its pictures and its settings. */

@@ -361,10 +361,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
-    const free = rooms.docs.find(room => room.data().state === 'free');
-    if (!uid || !free) throw Error('No call room is free right now.');
-    await updateDoc(free.ref, { state: 'used', by: uid, usedAt: Date.now(), for: d.forWhat });
-    return { data: { url: free.data().url, name: free.id } };
+    const whats: string[] = d.forWhats ?? [d.forWhat], free = rooms.docs.filter(room => room.data().state === 'free').slice(0, whats.length);
+    if (!uid || free.length < whats.length) throw Error('No call room is free right now.');
+    for (const [i, room] of free.entries()) await updateDoc(room.ref, { state: 'used', by: uid, usedAt: Date.now(), for: whats[i] });
+    const got = free.map(room => ({ url: room.data().url, name: room.id }));
+    return { data: d.forWhats ? { rooms: got } : got[0] };
   }
   if (name === 'endCallRoom') {
     const { getAuth } = await import('./auth');
@@ -500,6 +501,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       if (sessionStorage.getItem('mockMailLost') === 'after') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
+  // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
+  if (name === 'givePdfToClass') {
+    const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);
+    const readPdf = async (chunks: string[]) => { const parts = chunks.map((c) => fromBase64(c)), all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return readPdfWith(await pdf.pdfjs(), all); };
+    try { return { data: await givePdf({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d, readPdf } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
   }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);

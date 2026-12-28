@@ -43,6 +43,7 @@ import { DictCut } from '../editor/DictCut';
 import { TTNode } from '../training/Training';
 import { LessonLink } from '../editor/LessonLink';
 import { COMMANDS, type Cmd } from '../editor/TaskEditor';
+import { commandsFor } from '../things/paste';
 import { runAdd } from '../editor/fromWords';
 import { Choice, Gap, Mcq } from '../editor/nodes';
 import { DropGap, Match, Order, WordBank, Writing } from '../editor/blocks';
@@ -266,6 +267,8 @@ const DOC_ALL: (Cmd | null)[] = [
 // Adding while words or a whole part are selected uses the words, or puts the new part after them (fromWords.ts).
 return cachedCommands=DOC_ALL.filter((c): c is Cmd => !!c).map(c=>({...c,run:(e:Editor)=>runAdd(e,c.key,c.run)}));
 }
+
+commandsFor('document', docCommands);
 
 export const DOC_GROUPS: { k: Cmd['group']; label: string }[] = [
   { k: 'Basic', label: 'Basic' },

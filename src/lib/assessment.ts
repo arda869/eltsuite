@@ -3,7 +3,7 @@ import { app } from './firebase';
 import type { AnswerKey, Responses } from './questions';
 
 export function assessTask(classId: string, itemId: string, taskId: string, action: 'check' | 'reset' = 'check', all = false) {
-  const call = httpsCallable<{ classId: string; itemId: string; taskId: string; action: 'check' | 'reset'; all: boolean }, { key: AnswerKey | null; checked: boolean; responses?: Responses }>(getFunctions(app, 'us-central1'), 'assessTask');
+  const call = httpsCallable<{ classId: string; itemId: string; taskId: string; action: 'check' | 'reset'; all: boolean }, { key: AnswerKey | null; checked: boolean; responses?: Responses; /** A PDF given to a class: which answers are right, and never the answers. */ right?: Record<string, boolean | boolean[]> }>(getFunctions(app, 'us-central1'), 'assessTask');
   return call({ classId, itemId, taskId, action, all }).then(result => result.data);
 }
 export function resubmitCorrection(classId: string, taskId: string, questionId: string) {

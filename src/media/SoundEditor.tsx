@@ -48,11 +48,10 @@ import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
 import { KeepEditing, keptOrAsk, makeFiles as filesOf, storeNew, type Made } from './newRecording';
 import { lostTracks, parseProject, saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { mediaIn, type ArchiveItem, archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { type ArchiveItem, archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { useAppOn } from '../lib/admin';
 import { AddToLesson } from '../tools/AddToLesson';
-import type { LessonTask } from '../tools/toLesson';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
@@ -1993,10 +1992,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (item) setGiving({ to, item });
     else setNote('We couldn’t find this recording in My Files just now. Check your connection and try again.');
   };
-  const lessonTask = async (classId: string, title: string): Promise<LessonTask> => {
-    const item = giving!.item, media = await mediaIn(user!.uid, item, classId);
-    return { title, instructions: 'Listen to the recording.', nodeId: '', content: { type: 'doc', content: [{ type: 'media', attrs: { media, archiveId: item.id, kind: 'audio', title: item.name, scriptMode: 'karaoke', plays: 0 } }, { type: 'paragraph' }] } };
-  };
 
   // Its own file has gone, or has something newer in it: this one goes beside it, as a new recording.
   const asNew = async () => {
@@ -2272,7 +2267,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         if (box instanceof HTMLInputElement && ['checkbox', 'radio', 'range'].includes(box.type)) window.setTimeout(() => box.blur(), 0);
       }}>
       {giving?.to === 'share' && <Suspense fallback={null}><ShareMedia item={giving.item} onClose={() => setGiving(null)} /></Suspense>}
-      {giving?.to === 'lesson' && <AddToLesson d={{ id: '', kind: 'audio', title: giving.item.name }} make={lessonTask} onClose={() => setGiving(null)} />}
+      {giving?.to === 'lesson' && <AddToLesson media={giving.item} onClose={() => setGiving(null)} />}
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
         mark={{ kind: 'audio', where: place === 'My Files' ? undefined : place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {

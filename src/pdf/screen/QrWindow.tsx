@@ -1,7 +1,7 @@
 import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useState } from 'react';
 import { AddWindow } from '../../components/AddWindow';
-import { ArchivePicker } from '../../editor/Picture';
+import { ArchivePicker } from '../../editor/PictureDialog';
 import { mediaIn, type ArchiveItem } from '../../lib/archive';
 import { useTeacherClasses } from '../../lib/coteach';
 import { learnOrigin } from '../../lib/site';
@@ -28,20 +28,20 @@ export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code
   return (
     <AddWindow title="Add a sound or video as a QR code" source={from} onSource={(k) => { setFrom(k); setError(''); }} onClose={onClose} status={busy || error || undefined}
       sources={[{ k: 'files', label: 'My Files', icon: 'folder', about: 'Your recordings and videos.' }, { k: 'link', label: 'A link', icon: 'link', about: 'A page on the web: a video, a song or a recording.' }]}
-      options={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>Put it on the page</button></>}>
+      options={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>Add the code</button></>}>
       {from === 'files' && !item ? <ArchivePicker uid={uid} kind="sound" busy={!!busy} onPick={(l) => { if (l[0]) { setItem(l[0]); setTitle(l[0].name.replace(/\.\w{2,4}$/, '')); } }} /> : (
         <div className="qrw">
           <div className="qrw-f">
             {from === 'link' ? <>
               <label className="field"><span>Link</span><input className="input" type="url" inputMode="url" value={link} placeholder="https://" onChange={(e) => setLink(e.target.value)} />{link.trim() && !web && <small role="status">That doesn’t look like a web address yet.</small>}</label>
-              <div className="field"><span>What is it?</span><span className="seg" role="radiogroup" aria-label="What is it?">{([[false, 'Something to listen to'], [true, 'Something to watch']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
+              <div className="field"><span>What does the code open?</span><span className="seg" role="radiogroup" aria-label="What does the code open?">{([[false, 'Something to listen to'], [true, 'Something to watch']] as const).map(([v, t]) => <button key={t} type="button" role="radio" aria-checked={video === v} className={video === v ? 'on' : ''} onClick={() => setVideo(v)}>{t}</button>)}</span></div>
             </> : <>
               <p className="qrw-file"><b>{item!.name}</b><button type="button" className="btn small-btn" onClick={() => setItem(null)}>Choose another</button></p>
-              <div className="field"><span>Keep it with</span><ClassSelect label="Keep it with" value={cls} classes={open} onChange={setCls} /><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play it, without signing in. If you delete the class, the code stops working.'}</small></div>
+              <div className="field"><span>Keep the sound or video with</span><ClassSelect label="Keep the sound or video with" value={cls} classes={open} onChange={setCls} /><small>{classes && !open.length ? 'You have no classes yet. Make a class first, or use a link.' : 'Anyone with the code can play the recording, without signing in. If you delete the class, the code stops working.'}</small></div>
             </>}
             <label className="field"><span>Title</span><input className="input" value={title} maxLength={80} placeholder="Listening 1" onChange={(e) => setTitle(e.target.value)} /></label>
           </div>
-          <div className="qrw-see" aria-label="How it looks" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
+          <div className="qrw-see" aria-label="How the code looks" role="group"><ArtBody a={{ kind: 'qr', url: from === 'link' ? web || 'https://' : learnOrigin() + '/play', title: title.trim() || 'Title', video: from === 'link' ? video : item?.kind === 'video' }} /></div>
         </div>
       )}
     </AddWindow>

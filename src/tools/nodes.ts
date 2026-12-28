@@ -2,6 +2,8 @@ import type { JSONContent } from '@tiptap/react';
 import type { ChartFigure, Figure, MapFigure } from '../figures/figures';
 import { cloneFigure } from '../figures/figureTemplates';
 import type { FeedbackChoice } from '../../functions/ai/feedback-choice.js';
+import type { ArchiveItem } from '../lib/archive';
+import type { MiniGame } from '../minigames/model';
 import type { TalkContent, WriteContent } from './model';
 
 // What a file is inside a task: the items lessons already have, filled in. No app or database here, so it can be tested alone.
@@ -27,6 +29,10 @@ export const talkNode = (title: string, t: TalkContent): Made => ({ type: 'speak
   id: id(), title: title.slice(0, 120), scenario: t.scenario, learnerRole: t.learnerRole, partnerRole: t.partnerRole, level: t.level, seconds: t.seconds,
   feedbackMode: 'task', focus: talkFocus(t.feedback), feedback: t.feedback,
 } });
+
+/** A minigame, and a recording or a video, as the lesson editor makes them (MiniGameNode, MediaNode). */
+export const gameNode = (game: MiniGame): Made => ({ type: 'miniGame', attrs: { id: 'm' + id(), mini: game, board: false } });
+export const mediaNode = (item: Pick<ArchiveItem, 'id' | 'kind' | 'name'>, media: string): JSONContent => ({ type: 'media', attrs: { media, archiveId: item.id, kind: item.kind === 'video' ? 'video' : 'audio', title: item.name, scriptMode: 'karaoke', plays: 0 } });
 
 /** The letters on a map, in order: what learners can name. */
 export const lettersOn = (f: MapFigure) => [...new Set(f.items.filter((i) => i.kind === 'marker' && /^[A-Z]$/.test((i.label ?? '').trim())).map((i) => i.label!.trim()))].sort();

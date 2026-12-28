@@ -1,9 +1,10 @@
 import { BarIcon } from '../../components/barIcons';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // The small parts every PDF tool shares: its icon, its panel on the right, a switch and a choice of a few.
 
 export const ICON = {
+  ask: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.7 9.6a2.4 2.4 0 1 1 3.500 2.200c-.8.4-1.200.9-1.200 1.700v.4M12 16.800v.01', shapes: 'M4 4.500h8.500V13H4zM15.500 10a5 5 0 1 1-5 6',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   select: 'M4 4l6.5 15 2.2-6.3L19 10.5zM15.5 17.5v.01', mark: 'm9 15 3.5 1 7-7.5-4-4L8 12zM9 15l-1.5-3M9 15l-3 3h3.5M4 21h9', draw: 'M5 19l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L9 17.5zM14.5 6l3 3',
   text: 'M5 7V4.5h14V7M12 4.5v15M9 19.5h6', comment: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-8l-4 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9h8M8 12h5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',
@@ -13,6 +14,7 @@ export const ICON = {
   shape: 'M3.5 13.5h7v7h-7zM17 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM13.5 20.5l7-7', erase: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 19H8.5z', tick: 'M5 12.5l4.5 4.5L19 7.5', sound: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', left: 'M10 9.5h9v11h-9zM15 5.5h-4.5a5 5 0 0 0-5 5V13M8 10.7l-2.5 2.5L3 10.7', right: 'M5 9.5h9v11H5zM9 5.5h4.5a5 5 0 0 1 5 5V13M16 10.7l2.5 2.5 2.5-2.5',
   ab: 'M3.5 17.5 7.25 6.5 11 17.5M4.8 14h4.9M14 6.5h3.2a2.7 2.7 0 0 1 0 5.4H14zM14 11.9h3.8a2.8 2.8 0 0 1 0 5.6H14z', swap: 'M4 8h13M13.5 4.5 17 8l-3.5 3.5M20 16H7M10.5 12.5 7 16l3.5 3.5',
   picture: 'M3.5 5h17v14h-17zM4 17l5-4.5 4 3.5 3-2.5 4 3.5M9 10h.01',
+  sign: 'M3.5 19.5h17M4 15c2.5 0 6-9 4.5-10.500C6.5 3 5.5 15 8 15c1.800 0 2.500-5 4-5 1.200 0 0 4.500 1.500 4.500S15.500 11 17 11s.5 3 3.500 2.500', date: 'M4.500 6h15v14h-15zM4.500 10.500h15M8.500 3.500V7M15.500 3.500V7',
   words: 'M4 6.5h16M4 11h9M4 15.5h6M14 19l2.5-7 2.5 7M15 16.6h3',
   smaller: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5',
   larger: 'M3 18 8 6l5 12M4.7 14h6.6M15.5 18l2.75-6.5L21 18M16.4 16h3.7',
@@ -25,10 +27,20 @@ export type IconName = keyof typeof ICON;
 const BAR: Partial<Record<IconName, string>> = { select: 'select', mark: 'highlight', draw: 'draw', text: 'textBox', comment: 'comment', plus: 'add' };
 export const Ic = ({ n, size = 18, w = 1.8 }: { n: IconName; size?: number; w?: number }) => Object.hasOwn(BAR, n) ? <BarIcon icon={BAR[n]!} size={size} /> : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={n === 'more' ? 3 : w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[n]} /></svg>;
 
+// On a wide screen the pane's first tab carries the name of the tool in it, and the way to close it.
+export type Head = { title: string; close?: () => void } | null;
+export const PaneHead = createContext<((h: Head) => void) | null>(null);
+export function usePaneHead(title: string, onClose?: () => void) {
+  const up = useContext(PaneHead), close = useRef(onClose), can = !!onClose;
+  close.current = onClose;
+  useLayoutEffect(() => { up?.({ title, close: can ? () => close.current?.() : undefined }); return () => up?.(null); }, [up, title, can]);
+  return !!up;
+}
 export function Panel({ icon, title, onClose, foot, children, className = '' }: { icon: IconName; title: string; onClose?: () => void; foot?: ReactNode; children: ReactNode; className?: string }) {
+  const inTab = usePaneHead(title, onClose);
   return (
     <section className={'pds-panel ' + className} aria-label={title}>
-      <header><Ic n={icon} /><h2>{title}</h2>{onClose && <button type="button" className="pds-ib" aria-label={`Close ${title}`} data-tip="Close (Esc)" onClick={onClose}><Ic n="close" size={16} /></button>}</header>
+      {!inTab && <header><Ic n={icon} /><h2>{title}</h2>{onClose && <button type="button" className="pds-ib" aria-label={`Close ${title}`} data-tip="Close (Esc)" onClick={onClose}><Ic n="close" size={16} /></button>}</header>}
       <div className="pds-panel-b">{children}</div>
       {foot && <footer>{foot}</footer>}
     </section>

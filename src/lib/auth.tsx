@@ -7,6 +7,7 @@ import { auth, db } from './firebase';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
 import { draftsOf } from './drafts';
+import { clipPerson } from './clipUses';
 import { Wordmark } from '../components/Mark';
 export type { Profile, TextSize, Reading } from './teacherProfile';
 export { inviteFields } from './teacherProfile';
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => emojiForTeacher(profile?.role === 'teacher'), [profile?.role]);
+  useEffect(() => clipPerson(user?.uid, profile), [user?.uid, profile]);
   // The email of someone whose teacher profile could not be created with an invitation.
   const [notInvited, setNotInvited] = useState('');
   const [notInvitedWhy, setNotInvitedWhy] = useState('');

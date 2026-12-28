@@ -113,7 +113,8 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       await p.locator(width === 390 ? '.rm-strip.teacher' : '.rm-host .rm-pane').waitFor();
       await p.waitForFunction(() => { const r = [...document.querySelectorAll('.suite-topbar *')].map((e) => e.getBoundingClientRect()); return !r.some((x) => x.width && x.height && x.right > innerWidth + 1); }, null, { timeout: 5000 }).catch(() => { throw new Error(`The live bar runs off the screen at ${width} px`); });
       need(await p.getByRole('button', { name: 'End the lesson', exact: true }).count() === 1, `There should be one End the lesson at ${width} px`);
-      need(await p.locator('.live-chip').count() === 1, `There should be one Live chip at ${width} px`);
+      // A phone's teaching screen has End the lesson in its bar and no Live chip: the room is for the task.
+      need(await p.locator('.live-chip').count() === (width === 390 ? 0 : 1), `There should be ${width === 390 ? 'no' : 'one'} Live chip at ${width} px`);
       need(!(await p.locator('.suite-topbar').getByRole('button', { name: /video|camera|microphone|leave|record/i }).count()), `The call's controls are in the live bar at ${width} px`);
     }
     // Words being typed stay, and the call isn't joined again, when the video comes first and back.

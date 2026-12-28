@@ -1,4 +1,5 @@
 import { canDraw } from '../lib/canDraw';
+import { quietly } from '../lib/quietly';
 import { ctxOf, markOf, momentOf, type MiniPlay } from './rules';
 import type { Engine } from './three/engine';
 import type { MiniGame, MiniKind, MiniLook } from './model';
@@ -25,6 +26,9 @@ export const quick = (look: MiniLook) => {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 };
+
+/** Where no picture is drawn, the game's code is still fetched before Play is pressed. */
+export const fetchWorlds = () => { void loaded().then(quiet).then(() => quietly(() => import('./three/engine'))); };
 
 type Ask = { game: MiniGame; look: MiniLook; play: MiniPlay; room: Room; api: WorldApi; dress: () => Promise<WorldApi['dress']>; off: () => boolean };
 let line: Promise<unknown> = Promise.resolve();

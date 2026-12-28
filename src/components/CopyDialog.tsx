@@ -1,6 +1,7 @@
 import { classLine, type PickClass } from './ClassPick';
 import { DestinationPicker } from './WorkWindows';
 import { Window } from './Window';
+import { CopyLater } from '../things/CopyLater';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
@@ -67,6 +68,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, 
 
   return (
     <Window title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} size="md" steady className="wn-dest"
+      note={kind === 'task' && taskId ? <CopyLater thing={{ kind: 'task', name: title, from: { at: 'task', classId: fromClass, itemId, taskId } }} onCopied={onClose} /> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!toClass || (kind === 'task' && !toItem)} onClick={go}>Copy</button>

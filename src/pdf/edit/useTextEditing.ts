@@ -176,7 +176,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     written.current = false;
     const fit = await fitOf(c, d);
     if (now.current.chosen !== c) return;
-    if (!fit || fit < (d.fit ?? 1) * SMALLEST) return showToast('This text is too long for its place. Click it to make it shorter, or move it.');
+    if (!fit || fit < (d.fit ?? 1) * SMALLEST) return showToast('This text is too long for its place. Click the text to make the text shorter, or move the text.');
     now.current.draft = { ...d, fit };
     dirty.current = true;
     if (await settle(true)) showToast('We made the letters a little smaller, so the text fits its place.');
@@ -214,7 +214,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     try {
       const m = await import('./scanLook'), near = (now.current.pages[page]?.blocks ?? []).flatMap((x) => (x.scan ? [x.scan] : [])), { line, photo } = await m.lookAt(src, rev, b.scan!, near, size);
       if (mine !== looks.current) return null; // another line was clicked meanwhile
-      if (photo) return void tell('These words are on a photo or a pattern, so covering them would show. Put a text box on top instead.'), null;
+      if (photo) return void tell('These words are on a photo or a pattern, so covering the words would show. Put a text box on top instead.'), null;
       return lineBlock(line, size);
     } catch (e) {
       console.error(e);
@@ -284,7 +284,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       const c = now.current.chosen, d = now.current.draft;
       if (!c || !d) return;
       const fit = await fitOf(c, d);
-      if (!fit) return void tell(opened?.scan ? 'It’s too long to fit, even with smaller letters. Make it shorter or move it.' : 'It’s too long to fit, even with smaller letters. Make it shorter, widen it or move it.');
+      if (!fit) return void tell(opened?.scan ? 'The text is too long to fit, even with smaller letters. Make the text shorter, or move the text.' : 'The text is too long to fit, even with smaller letters. Make the text shorter or wider, or move the text.');
       put({ ...d, fit }, true);
     },
     // Delete the block, or put its old words back.
@@ -297,7 +297,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       catch (e) { console.error(e); void tell(e instanceof Error && e.message === 'large' ? 'That picture is too big. Try a smaller one.' : 'We couldn’t use that picture. Try a JPG or PNG. Your PDF is unchanged.'); }
     },
     revert: async () => {
-      const ok = await ask('Go back to the original? The words and pictures of the PDF you’ve changed go back to how they were when it was uploaded. Your boxes, highlights, drawings and comments stay.', { ok: 'Go back to the original' });
+      const ok = await ask('Go back to the original? The words and pictures of the PDF you’ve changed go back to how they were when you uploaded the PDF. Your boxes, highlights, drawings and comments stay.', { ok: 'Go back to the original' });
       if (!ok) return;
       window.clearTimeout(timer.current); turn.current++; dirty.current = false;
       await close();

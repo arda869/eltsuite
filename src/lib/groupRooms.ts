@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDocs, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { finishReservedRoom, takeRoom } from './calls';
+import { finishReservedRoom, takeRooms } from './calls';
 import { applyAccess, type Dist, type GroupSet } from './groups';
 import { setLive } from './live';
 import { taskRef, type Task } from './tasks';
@@ -101,14 +101,12 @@ async function writeRooms(l: Lesson, groups: PlanGroup[], urls: Record<string, s
 
 // Start groups: a room for each, everyone's own sheet, then everyone goes at once. If a room can't be
 // had, the ones already taken are given back and nobody has moved.
-export async function startGroups(l: Lesson, plan: Plan, progress: (n: number, of: number) => void) {
+export async function startGroups(l: Lesson, plan: Plan, opening: (rooms: number) => void) {
   const groups = startable(plan.groups, l.people);
   const urls: Record<string, string> = {};
   try {
-    for (const [i, g] of groups.entries()) {
-      progress(i + 1, groups.length);
-      urls[g.id] = (await takeRoom(`breakout:${l.classId}:${g.id}`)).url;
-    }
+    opening(groups.length);
+    (await takeRooms(groups.map((g) => `breakout:${l.classId}:${g.id}`))).forEach((r, i) => (urls[groups[i].id] = r.url));
     await giveSheets(l, groups, plan.from);
     await writeRooms(l, groups, urls, {});
   } catch (e) {

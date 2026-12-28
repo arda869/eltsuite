@@ -1,0 +1,8 @@
+/* PDFs from the teacher, on a learner's Home. */
+.gv-from ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gv-from li a { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; color: var(--ink); text-decoration: none; }
+.gv-from li a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.gv-from b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.gv-from small { font-size: 13px; color: var(--muted); }
+.gv-from small.late { color: var(--accent-text); font-weight: 700; }
+.gv-tile { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: #b3423a; color: #fff; font: 800 11px var(--sans); }

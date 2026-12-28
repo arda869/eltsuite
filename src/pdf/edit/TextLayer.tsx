@@ -12,11 +12,11 @@ import type { Draft, TextEditing } from './useTextEditing';
 
 export const LOCKED: Record<Exclude<Block['locked'], ''>, string> = {
   unreadable: 'This PDF doesn’t say which letters these are, so the words can’t be changed safely.',
-  vertical: 'These words run down the page. They can’t be changed here yet.',
+  vertical: 'These words run down the page. We can’t change words like these yet.',
   rtl: 'Words written from right to left can’t be changed here yet.',
   script: 'The letters of this script join up in ways we can’t redraw safely yet, so these words can’t be changed.',
   crooked: 'These words are too crooked to change here. Clean up a scan can straighten the page first.',
-  photo: 'These words are on a photo, so covering them would show. Put a text box on top instead.',
+  photo: 'These words are on a photo, so covering the words would show. Put a text box on top instead.',
 };
 const pct = (n: number) => `${n * 100}%`;
 const boxAt = (v: Block['view'], pad = 0) => ({ left: pct(v.x), top: pct(v.y), width: pct(v.w), height: pct(v.h), margin: -pad, padding: pad, boxSizing: 'content-box' as const, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: `${pad}px ${pad}px` } : {}) });
@@ -74,12 +74,12 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
     <>
       {pg.pictures.filter((p) => pg.kind !== 'scan' && !(p.view.w > 0.9 && p.view.h > 0.9)).map((p) =>
         te.chosen?.id === p.id ? <Picture key={p.id} te={te} p={p} page={pg.page} px={px} /> : (
-          <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture is part of the page in a way we can’t change' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned, or built into the page, so it can’t be changed here. You can still put a box on top of it.') : void te.choosePicture(pg.page, p))} />
+          <button key={p.id} type="button" className={'pte-block pic' + (p.locked ? ' locked' : '')} style={boxAt(p.view)} aria-label="Picture" data-tip={p.locked ? 'This picture is part of the page in a way we can’t change' : 'Click to move, resize or replace this picture'} onClick={() => (p.locked ? void tell('This picture is turned, or built into the page, so the picture can’t be changed here. You can still put a box on top of the picture.') : void te.choosePicture(pg.page, p))} />
         ))}
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], unsure = !!b.scan?.unsure && !b.scanEdit, crowded = (b.edit || b.scanEdit) && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put it right` : unsure ? 'We aren’t sure we read these words right. Click to check or change them' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again when they’ve finished.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to put the text right` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b))}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -102,7 +102,7 @@ function drag(e: React.PointerEvent, px: number, turn: number, move: (dx: number
 }
 
 // ---- the words, typed in place ------------------------------------------------------------------
-export const CLASH = { text: 'This now runs over the words near it.', picture: 'This now runs over a picture.', line: 'This now runs over a line on the page.', box: 'This no longer fits in its box.', page: 'This now runs off the page.' };
+export const CLASH = { text: 'The text now runs over the words beside it.', picture: 'The text now runs over a picture.', line: 'The text now runs over a line on the page.', box: 'The text no longer fits in its box.', page: 'The text now runs off the page.' };
 
 function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing; pg: PageBlocks; block: Block; draft: Draft; grow: TextEditing['made']; px: number; live?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -202,7 +202,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
           <button type="button" className="pte-move" aria-label="Move these words" data-tip="Drag to move, or use the arrow keys" onKeyDown={(e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); const s = e.shiftKey ? 10 : 1; te.shape({ moveX: d.moveX + m[0] * s, moveY: d.moveY + m[1] * s }); } }} onPointerDown={(e) => { const { moveX, moveY } = d; drag(e, px, turn, (x, y, done) => te.shape({ moveX: moveX + x, moveY: moveY - y }, !done)); }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
           </button>
-          {!b.scan && <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make it wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />}
+          {!b.scan && <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make the paragraph wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />}
         </>
       )}
     </div>

@@ -1,26 +1,16 @@
-import { useRef } from 'react';
 import type { SharedDoc } from '../../lib/sharedDocs';
 import { AddToLesson } from '../../tools/AddToLesson';
-import { saveClassPdf } from '../pdfData';
-import type { CopiesState } from './Copies';
+import type { Place } from '../../tools/toLesson';
+import { canGive, ownWords, putInLesson } from '../given/given';
 
-// Add to a lesson, for a PDF: learners get its learner’s copy, made from the PDF as it is now, with a box to write in on
-// each gap. The window is up at once, and Add waits for the copy.
-export function AddPdfToLesson({ d, copies, onClose }: { d: SharedDoc; copies: CopiesState; onClose: () => void }) {
-  const now = useRef(copies);
-  now.current = copies;
-  const learnersCopy = async () => {
-    if (now.current.error) now.current.retry();
-    for (let k = 0; k < 600; k++) {
-      await new Promise((ok) => window.setTimeout(ok, k ? 200 : 0));
-      if (now.current.out && !now.current.busy) return now.current.out.learner;
-      if (k > 2 && now.current.error) break;
-    }
-    throw new Error('The learner’s copy could not be made.');
+// Add to a lesson, for a PDF: learners get the learner’s copy, made from the PDF as it is now, with a box to write in on
+// each gap. It goes the way a PDF given to a class goes: the server takes the answers out and looks through the copy
+// before it is in the lesson. The window is up at once, and Add waits until the pages are read.
+export function AddPdfToLesson({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
+  const put = async (place: Place, title: string) => {
+    for (let k = 0; k < 300 && !canGive(d.id); k++) await new Promise((ok) => window.setTimeout(ok, 200));
+    try { return await putInLesson(d.id, place.classId, place.item?.id ?? '', title); }
+    catch (e) { throw Object.assign(e as Error, { said: ownWords(e) }); }
   };
-  const make = async (classId: string, title: string) => {
-    const copy = await learnersCopy(), places = await now.current.boxes(), src = 'media:' + (await saveClassPdf(classId, copy.bytes, copy.sizes, title));
-    return { title, instructions: '', nodeId: '', content: { type: 'doc', content: [{ type: 'pdfBlock', attrs: { src, pages: copy.sizes, title, inLesson: true }, ...(places.length ? { content: places } : {}) }, { type: 'paragraph' }] } };
-  };
-  return <AddToLesson d={{ ...d, title: d.title || 'PDF' }} named make={make} onClose={onClose} />;
+  return <AddToLesson d={{ ...d, title: d.title || 'PDF' }} named put={put} onClose={onClose} />;
 }

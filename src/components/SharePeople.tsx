@@ -16,7 +16,7 @@ import { UiIcon } from './UiIcon';
 
 const firsts = (people: { name: string }[]) => { const l = people.map((p) => p.name.split(' ')[0]); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? ''; };
 
-export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email }: {
+export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes }: {
   itemName?: string;
   ownerId?: string;
   ownerName: string;
@@ -43,6 +43,8 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   link?: string | (() => Promise<string>);
   linkNote?: string;
   email?: EmailThing;
+  /** A whole class, where the thing can be given to one: choosing it goes on to its own page. */
+  classes?: { list: { id: string; name: string }[]; onPick: (c: { id: string; name: string }) => void };
 }) {
   const dir = useDirectory();
   const messages = useAppOn()('messages');
@@ -114,11 +116,11 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       <button type="button" className="btn primary" disabled={!!busy} onClick={() => void go()}>{busy || (copying ? 'Send a copy' : telling ? 'Send' : 'Share')}</button>
     </> : undefined}>
       <AddPeople
-        placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues and learners'}
-        options={options}
+        placeholder={teachersOnly ? 'Add colleagues' : classes ? 'Add a class, learners or colleagues' : 'Add colleagues and learners'}
+        options={classes && !picked.length ? [...classes.list.map((c) => ({ key: 'class:' + c.id, name: c.name, sub: 'Your class · each learner answers a copy', face: <span className="s2-class"><UiIcon name="groups" size={18} /></span> })), ...options] : options}
         loading={!!dir?.loading}
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
-        onPick={(o) => { const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
+        onPick={(o) => { const k = classes?.list.find((c) => 'class:' + c.id === o.key); if (k) return classes!.onPick(k); const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
         roleSelect={noRoles || (roles.length === 1 && !canCopy) ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label="What they can do" />}
       />

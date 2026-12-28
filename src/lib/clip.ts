@@ -75,13 +75,15 @@ export function setClip(e: ClipboardEvent | React.ClipboardEvent, clip: Clip, te
   e.clipboardData?.setData('text/plain', text);
   e.preventDefault();
 }
-export async function writeClip(clip: Clip, text: string) {
+export const writeClip = (clip: Clip, text: string) => writeClipboard(clipHtml(clip, '', text), text);
+/** Puts something on the clipboard from a button. False: the browser wouldn't. */
+export async function writeClipboard(html: string, text: string) {
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([ownOut(clipHtml(clip, '', text))], { type: 'text/html' }), 'text/plain': new Blob([inWords(text)], { type: 'text/plain' }) })]);
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([ownOut(html)], { type: 'text/html' }), 'text/plain': new Blob([inWords(text)], { type: 'text/plain' }) })]);
     return true;
   } catch {
     // Older browsers: a copy event of our own.
-    const on = (e: ClipboardEvent) => setClip(e, clip, text);
+    const on = (e: ClipboardEvent) => { e.clipboardData?.setData('text/html', html); e.clipboardData?.setData('text/plain', text); e.preventDefault(); };
     document.addEventListener('copy', on, { once: true });
     const ok = document.execCommand('copy');
     document.removeEventListener('copy', on);

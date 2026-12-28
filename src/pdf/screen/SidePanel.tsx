@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Art } from '../Art';
 import { shortLink } from '../shortLink';
 import type { Editor } from '@tiptap/core';
@@ -17,16 +18,18 @@ import { Ic, Panel, Seg, Switch, type IconName } from './ui';
 
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
-export function Resting({ tab, setTab, pages, comments, onClose }: { tab: 'pages' | 'comments'; setTab: (t: 'pages' | 'comments') => void; pages: PagesProps; comments: CommentsProps; onClose?: () => void }) {
+export type SideTab = 'pages' | 'learners' | 'comments';
+export function Resting({ tab, setTab, pages, comments, learners, onClose }: { tab: SideTab; setTab: (t: SideTab) => void; pages: PagesProps; comments: CommentsProps; /** Once it is given to a class. */ learners?: ReactNode; onClose?: () => void }) {
   const open = comments.talk.list.filter((c) => !c.done && !c.parent).length;
   return (
     <section className="pds-panel rest" aria-label="Pages and comments">
       <header role="tablist" aria-label="Pages and comments">
         <button type="button" role="tab" id="pds-tp" aria-controls="pds-tabp" aria-selected={tab === 'pages'} className={tab === 'pages' ? 'on' : ''} onClick={() => setTab('pages')}>Pages</button>
+        {learners && <button type="button" role="tab" id="pds-tl" aria-controls="pds-tabp" aria-selected={tab === 'learners'} className={tab === 'learners' ? 'on' : ''} onClick={() => setTab('learners')}>Learners</button>}
         <button type="button" role="tab" id="pds-tc" aria-controls="pds-tabp" aria-selected={tab === 'comments'} className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments{open > 0 && <i>{open}</i>}</button>
         {onClose && <><span className="qb-grow" /><button type="button" className="pds-ib" aria-label="Close the panel" onClick={onClose}><Ic n="close" size={16} /></button></>}
       </header>
-      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'pages' ? 'pds-tp' : 'pds-tc'} tabIndex={0}>{tab === 'pages' ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
+      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'comments' ? 'pds-tc' : tab === 'learners' && learners ? 'pds-tl' : 'pds-tp'} tabIndex={0}>{tab === 'learners' && learners ? learners : tab !== 'comments' ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
     </section>
   );
 }
@@ -50,13 +53,13 @@ export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }:
   );
 }
 export type CommentsProps = { /** Comment is on: the next click on a page puts one there. */ placing?: boolean; talk: FileTalk; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void };
-function CommentsTab({ placing, talk, trail, rev, open, setOpen }: CommentsProps) {
+export function CommentsTab({ placing, talk, trail, rev, open, setOpen }: CommentsProps) {
   const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">
       {placing && <p className="pds-lead" role="status">Click on the page where the comment goes. Comment stays on until you choose Select.</p>}
       <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? 'No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.' : 'No comments yet.'} />
-      {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can view this file. To comment, ask its owner.</p>}
+      {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can view this PDF. To comment, ask the PDF’s owner.</p>}
     </div>
   );
 }
@@ -68,10 +71,10 @@ export function ToolPanel({ editor, colours = true, onClose }: { editor: Editor;
   return (
     <Panel icon={icon} title={st.pending ? st.pending.label : title} onClose={onClose}>
       <p className="pds-lead">{k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
-      {(k === 'mark' || k === 'text') && !st.pending && <p className="hint">With the keyboard: the arrows move over the page{k === 'mark' ? ', Shift takes more words' : ''}, and Enter {k === 'mark' ? 'highlights' : 'puts it there'}.</p>}
+      {(k === 'mark' || k === 'text') && !st.pending && <p className="hint">With the keyboard: the arrows move over the page{k === 'mark' ? ', Shift takes more words' : ''}, and Enter {k === 'mark' ? 'highlights' : 'puts the text box on the page'}.</p>}
       {(k === 'shape' || (colours && (k === 'mark' || k === 'draw'))) && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
       {k === 'draw' && <><h3>Thickness</h3><Seg label="Thickness" value={String(st.thick ?? 1)} set={(v) => { pdfStore(editor).thick = +v; setPdfTool(editor, 'draw'); }} options={THICK.map((t) => ({ ...t }))} />
-        <Switch label="Only the pen writes" hint="Your finger moves the page. This turns on by itself when you use a pen." on={penOnly()} set={setPenOnly} /></>}
+        <Switch label="Only the pen writes" hint="Your finger moves the page. This setting turns on by itself when you use a pen." on={penOnly()} set={setPenOnly} /></>}
       {(colours || k === 'shape') && (k === 'draw' || k === 'shape' || k === 'erase') && <button type="button" className={'btn small-btn pds-er' + (k === 'erase' ? ' on' : '')} aria-pressed={k === 'erase'} onClick={() => setPdfTool(editor, k === 'erase' ? 'draw' : 'erase')}><Ic n={k === 'erase' ? 'draw' : 'erase'} size={16} /> {k === 'erase' ? 'Back to drawing' : 'Eraser'}</button>}
     </Panel>
   );
@@ -89,7 +92,7 @@ export function Palette({ editor }: { editor: Editor }) {
   );
 }
 // The box being written in: its words, and how the box looks.
-export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.ReactNode; onClose: () => void }) {
+export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: React.ReactNode; sign: { again: () => void; forget: () => void }; onClose: () => void }) {
   const { $from } = editor.state.selection;
   let d = $from.depth;
   while (d > 0 && $from.node(d).type.name !== 'pdfBox') d--;
@@ -102,12 +105,19 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
   // With the whole box chosen, a change is for all of its words.
   const words = () => { const n = editor.state.doc.nodeAt(pos)!; return d ? editor.chain().focus() : editor.chain().focus().setTextSelection({ from: pos + 2, to: pos + n.nodeSize - 2 }); };
   return (
-    a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
-      <p className="hint">Drag it by its handle, or use the arrow keys.{a.art.kind === 'pic' ? ' Drag its corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
+    a.art?.kind === 'pic' && a.art.sign ? <Panel icon="sign" title="Signature" onClose={onClose}>
+      <p className="hint">Drag the handle or use the arrow keys to move the signature. Drag the corner to change the size.</p>
+      <Switch label="Part of the answer key" hint="Only teachers see this signature. Learners’ copies leave the signature out." on={!!a.key} set={(key) => set({ key })} />
+      <h3>Your saved signature</h3>
+      <button type="button" className="btn pds-big" onClick={sign.again}>Write a new signature</button>
+      <button type="button" className="btn pds-big" onClick={sign.forget}>Delete the saved signature</button>
+      <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Take the signature off this page</button>
+    </Panel> : a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
+      <p className="hint">Drag the handle or use the arrow keys to move the {a.art.kind === 'qr' ? 'code' : 'picture'}.{a.art.kind === 'pic' ? ' Drag the corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
       {a.art.kind === 'qr' ? <label className="pds-f"><span>Title</span><input className="input" defaultValue={a.art.title} key={a.art.url} maxLength={80} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== (a.art as { title: string }).title) set({ art: { ...a.art, title } as Art }); }} /></label>
-        : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="For people who can’t see it" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}
-      {a.art.kind === 'qr' && <p className="hint">It opens <a href={a.art.url} target="_blank" rel="noreferrer">{shortLink(a.art.url)}</a></p>}
-      <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />
+        : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="For people who can’t see the picture" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}
+      {a.art.kind === 'qr' && <p className="hint">The code opens <a href={a.art.url} target="_blank" rel="noreferrer">{shortLink(a.art.url)}</a></p>}
+      <Switch label="Part of the answer key" hint={`Only teachers see this ${a.art.kind === 'qr' ? 'code' : 'picture'}. Learners’ copies leave the ${a.art.kind === 'qr' ? 'code' : 'picture'} out.`} on={!!a.key} set={(key) => set({ key })} />
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>{a.art.kind === 'qr' ? 'Delete the code' : 'Delete the picture'}</button>
     </Panel> : <Panel icon="text" title="Text box" onClose={onClose}>
       <h3>The words</h3>
@@ -116,7 +126,7 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
       {fmt}
       <h3>The box</h3>
       <span className="seg pds-seg" role="radiogroup" aria-label="Look">{([['clear', 'No background'], ['paper', 'White'], ['note', 'Note']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={(a.tone || 'paper') === k} className={(a.tone || 'paper') === k ? 'on' : ''} onMouseDown={hold} onClick={() => set({ tone: k })}>{l}</button>)}</span>
-      <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />
+      <Switch label="Part of the answer key" hint="Only teachers see this box. Learners’ copies leave the box out." on={!!a.key} set={(key) => set({ key })} />
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Delete the box</button>
     </Panel>
   );

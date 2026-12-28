@@ -32,7 +32,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   if (!member.exists || !item.exists || !task.exists)
     throw new HttpsError('permission-denied', 'This task is not available to you.');
   const t = task.data(), i = item.data();
-  if (i.hidden || i.locked || t.locked || t.hidden || t.kind === 'section' || i.type === 'exam' || t.exam || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId'))))
+  if (i.hidden || i.locked || t.locked || t.hidden || t.givenPdf || t.kind === 'section' || i.type === 'exam' || t.exam || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId'))))
     throw new HttpsError('permission-denied', 'This task cannot be checked now.');
   if (!await topicLetsIn(root, item, now)) throw new HttpsError('permission-denied', 'This task cannot be checked now.');
   const content = t.restricted

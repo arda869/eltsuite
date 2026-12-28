@@ -128,7 +128,7 @@ export async function features(s, base, axe, out) {
   await p.waitForFunction(() => document.querySelectorAll('.sx-row')[2].querySelectorAll('.sx-clip').length === 1); assert(await clips(p).filter({ hasText: 'Market' }).first().evaluate((e) => parseFloat(e.style.left) < 1), 'the gap closed');
   // A right-click on a clip chooses it and has its own menu.
   await clips(p).filter({ hasText: 'Market' }).first().click({ button: 'right', position: { x: 20, y: 20 } });
-  assert.deepEqual(await p.locator('.ctx-menu .ctx-l').allInnerTexts(), ['Play from here', 'Split here', 'Duplicate', 'Cut', 'Copy', 'Detach the sound', 'Delete', 'Delete and close the gap']);
+  assert.deepEqual(await p.locator('.ctx-menu .ctx-l').allInnerTexts(), ['Cut', 'Copy', 'Play from here', 'Split here', 'Duplicate', 'Detach the sound', 'Delete', 'Delete and close the gap']);
   await p.getByRole('menuitem', { name: /^Duplicate/ }).click(); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+z'); assert.equal((await now())['Video 1'], 1);
   await pick('Market', 0); await p.keyboard.press('d'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+x'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+c'); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 3);

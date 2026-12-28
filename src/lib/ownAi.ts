@@ -1,7 +1,7 @@
 import { withFormatting } from './plain/html';
 import { hasTitles, readTasks, type PlainTask } from './plain/task';
 import type { Note } from './plain/types';
-import { isSuiteScript } from './suiteScript';
+import { isSuiteScript } from './suiteScriptHeader';
 
 // “Use your own AI”: what a teacher copies into the AI chat they already use, and how its answer is read when they
 // paste it back. Nothing here talks to an AI service. The chats are plain links.

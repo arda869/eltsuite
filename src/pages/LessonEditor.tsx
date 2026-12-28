@@ -16,7 +16,6 @@ import { TeacherVersionComparison } from '../communicative/VersionComparison';
 import { AiMark } from '../components/AiMark';
 import { TaskInsert, type InsertKind } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
-import { LessonToolDialog } from '../ai/LessonTools';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
 import { useAiPilot } from '../ai/pilot';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
@@ -32,9 +31,9 @@ import { isAnswered } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
 import { RecordButton } from '../components/LessonRecording';
-import { LessonRecordingsDialog, useHasRecordings } from '../components/Recordings';
-import { LessonCall, type Stage } from '../components/rooms/LessonCall';
-import { Safe } from '../components/rooms/parts';
+import { useHasRecordings } from '../components/Recordings';
+import type { Stage } from '../components/rooms/LessonCall';
+import { Safe } from '../components/rooms/Safe';
 import { useLessonScreen } from '../lib/roomsSwitch';
 import { useOpenCall } from '../lib/calls';
 import { clearReady, endGroups, useRooms } from '../lib/groupRooms';
@@ -73,7 +72,6 @@ import { mainOf, placeFor, placesAfterMove, placesFor, tasksAhead, type Keep, ty
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { ShareDialog } from '../components/ShareDialog';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
 import { joinClassVideo } from '../components/VideoCall';
 import {
@@ -108,22 +106,15 @@ import { ShowAnswers } from '../components/ShowAnswers';
 import { nextTurn } from '../lib/turns';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
-import { AnnounceDialog } from '../components/AnnounceDialog';
 import { claimClass, clearAllHands, clearSignal, useSignals } from '../lib/session';
 import { Icon } from '../editor/Icons';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
-import { CopyDialog } from '../components/CopyDialog';
-import { ImportTasksDialog } from '../components/ImportTasksDialog';
 import { LessonStart, hasItemIn, isBlankTask, useLessonStartHidden } from '../editor/LessonStart';
-import { HubPicker } from '../resourceHub/HubPicker';
 import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
 import type { ImportedTask } from '../lib/textformat';
-import { VersionsDialog } from '../components/VersionsDialog';
 import { roleIn } from '../lib/coteach';
 import { lessonWork, sameWork } from '../lib/lessonWork';
-import { WorksheetDialog } from '../components/WorksheetDialog';
-import { RecapDialog } from '../components/Recap';
 import { Chevron } from '../components/Chevron';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView, textToDoc } from '../editor/NotesEditor';
@@ -156,11 +147,10 @@ import { IdleToolRow, TaskEditor, type TaskEditorApi } from '../editor/TaskEdito
 import { ToolRowContext } from '../editor/toolRow';
 import { LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
-import { SpecialChars } from '../collab/docExtras';
-import { wordCount } from '../collab/export';
+import { wordCount } from '../collab/documentStats';
 import { INSTR_PICTURES } from '../editor/Picture';
-import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { showToast } from '../components/Window';
+import { useLessonPaste } from '../things/paste';
 import { EditingNow } from '../components/EditingNow';
 import { editingSaid, useEditingNow } from '../lib/editingNow';
 import { listenForRemarks } from '../lib/remarked';
@@ -189,18 +179,13 @@ import { wordBoxForGaps } from '../editor/gapQuick';
 import { SchwaSpot } from '../schwa/SchwaSpot';
 import { useSchwaLesson } from '../schwa/hooks';
 import { notice } from '../schwa/store';
-import { PaperPane } from '../lessons/PaperPane';
-import { LessonPlanView } from '../lessonPlan/LessonPlan';
-import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
 import { densityOf, saveDensity } from '../lib/density';
 import type { Density, PaperBreak } from '../lib/worksheet';
 import { useSheet } from '../lessons/useSheet';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
-import { LivePanel } from '../components/LivePanel';
 import { liveAnswersPlace, useLivePopout } from '../components/LivePopout';
 import { LIVE_POPOUT_SIZES, PopoutSizeSwitch } from '../components/PopoutSizeSwitch';
 import { useEngine } from '../lib/callEngine';
-import { JoinProjector } from '../components/JoinProjector';
 import { drawShared, useSharedPicks } from '../lib/picks';
 import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../lib/followWay';
 import { PickPlay } from '../components/PickPlay';
@@ -208,7 +193,6 @@ import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, newVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
-import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
 import { ElementPaneOpener } from '../editor/ElementTab';
@@ -221,11 +205,9 @@ import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
-import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
 import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
-import { PollPane } from '../components/Poll';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
 import { endRace, useRace } from '../flash/raceLive';
@@ -240,8 +222,31 @@ import { examScope, useRuns } from '../lib/exam';
 import { type InkMode } from '../components/PresentInk';
 import { openShortcuts } from '../components/Shortcuts';
 import { shortName } from '../lib/shortNames';
+import { fetchLessonWindows, fetchNextPage } from '../lib/fetchAhead';
 import { later } from '../components/later';
 const MaterialImport = later(() => import('../materials/MaterialImport').then((m) => m.MaterialImport));
+const LessonToolDialog = later(() => import('../ai/LessonTools').then((m) => m.LessonToolDialog));
+const ShareDialog = later(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
+const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
+const CopyDialog = later(() => import('../components/CopyDialog').then((m) => m.CopyDialog));
+const ImportTasksDialog = later(() => import('../components/ImportTasksDialog').then((m) => m.ImportTasksDialog));
+const HubPicker = later(() => import('../resourceHub/HubPicker').then((m) => m.HubPicker));
+const VersionsDialog = later(() => import('../components/VersionsDialog').then((m) => m.VersionsDialog));
+const WorksheetDialog = later(() => import('../components/WorksheetDialog').then((m) => m.WorksheetDialog));
+const RecapDialog = later(() => import('../components/Recap').then((m) => m.RecapDialog));
+const OwnAiWindow = later(() => import('../editor/OwnAiWindow').then((m) => m.OwnAiWindow));
+const LessonPlanDialog = later(() => import('../lessonPlan/LessonPlanDialog').then((m) => m.LessonPlanDialog));
+const GroupsDialog = later(() => import('../components/GroupsDialog').then((m) => m.GroupsDialog));
+const TaskVersionsDialog = later(() => import('../components/TaskDialogs').then((m) => m.TaskVersionsDialog));
+const WhoSeesDialog = later(() => import('../components/TaskDialogs').then((m) => m.WhoSeesDialog));
+const JoinProjector = later(() => import('../components/JoinProjector').then((m) => m.JoinProjector));
+const SpecialChars = later(() => import('../collab/docExtras').then((m) => m.SpecialChars));
+const PaperPane = later(() => import('../lessons/PaperPane').then((m) => m.PaperPane), true);
+const LessonPlanView = later(() => import('../lessonPlan/LessonPlan').then((m) => m.LessonPlanView), true);
+const LivePanel = later(() => import('../components/LivePanel').then((m) => m.LivePanel), true);
+const PollPane = later(() => import('../components/Poll').then((m) => m.PollPane), true);
+const LessonRecordingsDialog = later(() => import('../components/Recordings').then((m) => m.LessonRecordingsDialog));
+const LessonCall = lazy(() => import('../components/rooms/LessonCall').then((m) => ({ default: m.LessonCall }))); // not `later`: a call that can’t be shown here goes to its own window (Safe)
 
 const svg = (d: React.ReactNode) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -795,6 +800,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The Paper view, from the View menu: any lesson as it is, whatever its type, for this look only.
   const showPaper = (on: boolean) => { setPlanOpen(false); if (on && mode === 'preview') void changeMode('edit').then(() => setSheet(true)); else setSheet(on); };
   const [recapOpen, setRecapOpen] = useState(false);
+  const onPage = !!item;
+  useEffect(() => (onPage ? fetchNextPage(fetchLessonWindows) : undefined), [onPage]); // so the first Add, Print or Share opens at once
   const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [cardDrafts, setCardDrafts] = useState<{ heading: string; drafts: CardDraft[] } | null>(null);
   const navigate = useNavigate();
@@ -1559,16 +1566,24 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     let put: Put;
     if (send === 'task' && task) put = await changeTasks(l, read, read.tasks.some((t) => t.version) ? familyOf(tasks, task) : [task]);
     else if (send === 'lesson') put = await changeTasks(l, read, tasks);
-    else {
-      const blank = isBlankContent && draft ? { ...task!, title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc } : null;
-      const after = task ? Math.max(...familyOf(tasks, task).map((f) => tasks.indexOf(f))) : tasks.length;
-      put = await addTasks(l, read, { before: tasks.slice(after + 1).find((t) => !isVariant(t))?.id ?? null, blank });
-    }
+    else put = await addTasks(l, read, nextPlace());
+    tasksPut(put);
+    showPasteNotes(put.notes, (typed) => taskApiRef.current && finder(taskApiRef.current.editor)(typed));
+  };
+  // New tasks go after the open one, or in its place while there is nothing in it.
+  const nextPlace = () => {
+    const blank = isBlankContent && draft ? { ...task!, title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc } : null;
+    const after = task ? Math.max(...familyOf(tasks, task).map((f) => tasks.indexOf(f))) : tasks.length;
+    return { before: tasks.slice(after + 1).find((t) => !isVariant(t))?.id ?? null, blank };
+  };
+  const tasksPut = (put: Put) => {
     const open = put.ids.includes(selected) ? selected : put.ids[0], back = task?.id;
     if (open === selected) setTaskTry((n) => n + 1); else if (open) setSelected(open);
     showUndo(put.said, async () => { await put.back(); if (back) setSelected(back); setTaskTry((n) => n + 1); });
-    showPasteNotes(put.notes, (typed) => taskApiRef.current && finder(taskApiRef.current.editor)(typed));
   };
+  // Something copied with “Copy to paste later”, or a link to it, pasted anywhere in the lesson.
+  useLessonPaste(() => ({ can: canPutText, uid: user?.uid ?? '', lesson: lessonNow, done: tasksPut, open: () => task?.id ?? '',
+    place: async () => { if (!(await flush())) throw new Error('unsaved'); return nextPlace(); } }));
   // Pasted text with whole tasks in it: true when the lesson takes it.
   const takeTasks = (text: string, html: string, list = false): boolean => {
     if (!canPutText()) return false;
@@ -2116,7 +2131,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const saved = put(place), forget = changedWithUndo(classId, itemId, 'Move the activity back', place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was));
     void saved.catch(() => (forget(), setCopyMsg('We couldn’t save that just now. Check your connection and try again.')));
   };
-  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined }, sheet && mode === 'edit');
+  const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined }, sheet && mode === 'edit', () => { setSheetState(false); void tell('We couldn’t open the Paper view just now. Check your connection and try again. Your lesson is still here.'); });
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
   // next column, Ctrl+Enter on a new page (again to take the break away). In a task's text the keys
   // keep doing what they do there.
@@ -2644,7 +2659,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </div>, popout.target)}
       {(callHere || callEditing) && task && c && (
         <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. Your call is still on: it’s in its own window now.'); }}>
-          <LessonCall
+          <Suspense fallback={null}><LessonCall
             c={c} live={live} itemId={itemId} tasks={tasks} task={task} sets={groupSets} roster={classmates} presence={presence} signals={signals}
             avatars={classAvatars.byLearner} answers={livePanel} taskName={nb.open && canNotebook ? 'Page' : undefined} sharing={sharingScreen} own={callHere && !!popout} only={callEditing}
             pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
@@ -2654,7 +2669,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
             record={callOpen && <RecordButton call={callOpen} className="" />}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
-          />
+          /></Suspense>
         </Safe>
       )}
 
@@ -3014,7 +3029,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </span>}
                 </div>}
               </div></FixContext.Provider>
-            ) : sheet && sheetData ? (
+            ) : sheet && !sheetData ? <Loader label="Getting the page ready" /> : sheet && sheetData ? (
               <div className={'sh-split' + (sheetEdit ? '' : ' solo')} style={paperSplit.style}>
                   <PaperPane
                     parts={sheetData.parts}

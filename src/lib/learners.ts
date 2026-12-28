@@ -24,6 +24,7 @@ import { arrayRemove, arrayUnion, collection, doc, getDoc, increment, onSnapshot
 import { db } from './firebase';
 import { firebaseConfig } from './firebaseConfig';
 import type { ClassDoc } from './classes';
+import { inOrder } from './atOnce';
 import { LEARNER_NAME_MAX } from './joining';
 import { countOne, LimitError } from './limitError';
 
@@ -56,19 +57,21 @@ async function withSecondaryAuth<T>(fn: (auth: ReturnType<typeof getAuth>) => Pr
 
 // from: for a teacher training class, the sign-in id of the teacher each name belongs to.
 // added: given by the caller to know who is in the class already when one of the others fails.
+// The sign-in accounts are made a few at a time, and each learner is put in the class only once those before them in the
+// list are. So the class list keeps the teacher's order, and when one can't be added, nobody after them is either.
 export async function addLearners(c: ClassDoc, names: string[], from: Record<string, string> = {}, added: { name: string; pin: string; id: string }[] = []) {
-  for (const raw of names) {
-    const displayName = raw.trim().slice(0, LEARNER_NAME_MAX);
-    if (!displayName) continue;
-    // An organisation with a limit of learners: check before making the sign-in account.
-    let closed = false; // a co-teacher from another organisation can't see this one, or count in it
-    const orgSnap = c.org ? await getDoc(doc(db, 'orgs', c.org)).catch((e) => { closed = e?.code === 'permission-denied'; return null; }) : null;
-    const orgRef = orgSnap?.exists() && countOne(orgSnap.data(), 'learners') !== null ? orgSnap.ref : null;
-    const learnerId = newLearnerId();
-    const pin = newPin();
-    await withSecondaryAuth(async (auth) => {
+  const list = names.map((raw) => ({ raw, displayName: raw.trim().slice(0, LEARNER_NAME_MAX) })).filter((x) => x.displayName);
+  if (!list.length) return added;
+  // An organisation with a limit of learners: check before making the sign-in accounts.
+  let closed = false; // a co-teacher from another organisation can't see this one, or count in it
+  const orgSnap = c.org ? await getDoc(doc(db, 'orgs', c.org)).catch((e) => { closed = e?.code === 'permission-denied'; return null; }) : null;
+  const orgRef = orgSnap?.exists() && countOne(orgSnap.data(), 'learners') !== null ? orgSnap.ref : null;
+  await inOrder(list, ({ raw, displayName }, _, before) => {
+    const learnerId = newLearnerId(), pin = newPin();
+    return withSecondaryAuth(async (auth) => {
       const cred = await createUserWithEmailAndPassword(auth, learnerEmail(learnerId), learnerPassword(c.classCode, pin));
       try {
+        await before();
         // Keep the new sign-in session until every associated record is committed.
         await runTransaction(db, async (tx) => {
           const count = orgRef ? countOne((await tx.get(orgRef)).data(), 'learners') : null;
@@ -80,6 +83,7 @@ export async function addLearners(c: ClassDoc, names: string[], from: Record<str
           tx.update(doc(db, 'classes', c.id), { learnerCount: increment(1) });
           if (orgRef && count !== null) tx.update(orgRef, { 'usage.learners': count });
         });
+        added.push({ name: displayName, pin, id: learnerId });
       } catch (error) {
         // Authentication and Firestore cannot share a transaction. Undo the account
         // while this secondary sign-in is still available to us.
@@ -89,8 +93,7 @@ export async function addLearners(c: ClassDoc, names: string[], from: Record<str
         throw error;
       }
     });
-    added.push({ name: displayName, pin, id: learnerId });
-  }
+  }, 5, true);
   return added;
 }
 

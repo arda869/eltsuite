@@ -19,6 +19,7 @@ export { startChat } from './messaging/start.js';
 export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
+export { givePdfToClass } from './learning/give-pdf.js';
 export { answerKeyChanged } from './learning/remark.js';
 export { examMarksApart, examNotesApart } from './learning/exam-given-triggers.js';
 export { claimLiveClass, classTeachingAccessChanged } from './learning/class-access.js';

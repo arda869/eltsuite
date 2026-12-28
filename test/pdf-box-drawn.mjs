@@ -1,5 +1,6 @@
 // A text box on a PDF is drawn in the download where it stands on the page. Its words are also kept as
 // hidden text, so searching the file can't tell whether anyone can see them: this looks at the ink.
+import { tool } from './pdf-edit-journey.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
@@ -23,7 +24,7 @@ export async function boxDrawn(s, base) {
   const box = p.locator('.pdf-box', { hasText: 'Bring a pencil' }); await box.waitFor(); await p.keyboard.press('Escape');
   const b = await box.boundingBox(), g = await p.locator('.pdf-pagewrap').first().boundingBox();
   const at = { x: (b.x - g.x) / g.width, y: (b.y - g.y) / g.height, w: b.width / g.width, h: b.height / g.height };
-  const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: /Download PDF/ }).click()]);
+  const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), tool(p, 'Download PDF').click()]);
   const ink = await p.evaluate(async ({ b64, at }) => {
     const { openPdf } = await import('/src/pdf/pdfData.ts'), page = await (await openPdf(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))).getPage(1), v = page.getViewport({ scale: 3 }), c = document.createElement('canvas');
     c.width = v.width; c.height = v.height; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await page.render({ canvasContext: x, viewport: v }).promise;

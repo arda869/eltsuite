@@ -190,3 +190,10 @@ test('clean up a scan: each part can be left out, and a page without a desk keep
   const cut = S.cleaned(photo(2), S.look(photo(2)), { straighten: false, light: false, cut: true });
   assert.ok(share(cut, (r) => r > 55 && r < 65) < 0.01, 'no desk left');
 });
+
+test('a phone: a box is moved in on until its words are 16 px, and one as wide as the page only until it fills the screen', async () => {
+  const { closeUp } = await bundle('src/pdf/given/closeUp.ts');
+  const gap = closeUp(36, .17, 390, 1), page = closeUp(30, .84, 390, 1);
+  assert.ok(Math.abs(36 * 390 * gap.zoom / 1280 - 16) < .01 && !gap.grow); assert.ok(.84 * 390 * page.zoom <= 366.01 && page.zoom >= 1 && page.grow);
+  assert.equal(closeUp(36, .17, 390, 3).zoom, 3, 'larger already'); assert.equal(closeUp(60, .1, 390, 1).zoom, 1);
+});

@@ -61,6 +61,11 @@ const mapStrings = (value, map) => {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, mapStrings(child, map)]));
   return value;
 };
+/** f(0) to f(n - 1), four at a time: the parts of a file are large, so never all of them at once. */
+async function fewAtOnce(n, f, most = 4) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(most, n) }, async () => { while (next < n) await f(next++); }));
+}
 /** In pieces, so a long lesson never makes one write too large. */
 async function writeAll(db, writes, size = 100) {
   for (let i = 0; i < writes.length; i += size) {
@@ -128,11 +133,11 @@ async function copyMedia(db, from, to, id, nested = false) {
   const source = await db.doc(mediaPath(from, id)).get();
   if (!source.exists) return false;
   const { script, ...manifest } = source.data();
-  if (manifest.kind === 'audio' || manifest.kind === 'pdf') for (let n = 0; n < (manifest.parts ?? 0); n++) {
+  if (manifest.kind === 'audio' || manifest.kind === 'pdf') await fewAtOnce(manifest.parts ?? 0, async n => {
     const part = (Number(manifest.first) || 0) + n; // a replaced recording’s pieces don’t start at 0
     const piece = await db.doc(mediaPath(from, `${id}_p${part}`)).get();
     if (piece.exists) await db.doc(mediaPath(to, `${id}_p${part}`)).set(piece.data());
-  }
+  });
   if (!nested && manifest.stems) for (const key of ['vocals', 'instrumental']) if (ID.test(manifest.stems[key] ?? '')) await copyMedia(db, from, to, manifest.stems[key], true);
   const fromClass = !from.includes(':'), toClass = !to.includes(':');
   const kept = fromClass ? (await db.doc(scriptPath(from, id)).get()).data()?.script ?? script : script;
@@ -155,11 +160,14 @@ async function copyPdfFile(db, uid, fileId, classId) {
   if (!parts) return '';
   // New pages on their way in (src/pdf/versions.ts): the file is still the version kept before them.
   const rev = Number(info.get('rev')) || 0, kept = info.get('writing') && (await db.doc(`sharedDocs/${fileId}/pdf/v${rev}`).get()).exists;
-  for (let part = 0; part < parts; part++) {
+  let whole = true;
+  await fewAtOnce(parts, async part => {
+    if (!whole) return;
     const piece = await db.doc(`sharedDocs/${fileId}/pdf/${kept ? `v${rev}-${part}` : `p${part}`}`).get();
-    if (!piece.exists) return '';
+    if (!piece.exists) { whole = false; return; }
     await db.doc(mediaPath(classId, `${id}_p${part}`)).set({ ...piece.data(), part });
-  }
+  });
+  if (!whole) return '';
   await db.doc(mediaPath(classId, id)).set({ kind: 'pdf', title: String(file.get('title') ?? 'PDF').slice(0, 160), size: 0, parts, bytes: Number(info.get('bytes') ?? 0), pages: plain(info.get('pages') ?? []) });
   return id;
 }
@@ -167,7 +175,7 @@ async function copyPicture(db, from, to, assetId) {
   const source = await db.doc(`${from}/activityMedia/${assetId}`).get();
   const chunks = source.get('chunks');
   if (!source.exists || !Number.isInteger(chunks) || chunks < 1 || chunks > 4) return false;
-  for (let n = 0; n < chunks; n++) await db.doc(`${to}/activityMedia/${assetId}/chunks/${n}`).set((await db.doc(`${from}/activityMedia/${assetId}/chunks/${n}`).get()).data() ?? {});
+  await fewAtOnce(chunks, async n => db.doc(`${to}/activityMedia/${assetId}/chunks/${n}`).set((await db.doc(`${from}/activityMedia/${assetId}/chunks/${n}`).get()).data() ?? {}));
   await db.doc(`${to}/activityMedia/${assetId}`).set(source.data());
   return true;
 }
@@ -264,14 +272,15 @@ async function start(db, auth, data, now, context) {
   await Promise.all([...refs.media].map(async ([id, space]) => {
     if (await copyFirst(db, [...(await mine(space) ? [space] : []), ...spaces.filter(other => other !== space)], classId, id)) copied.push(id);
   }));
-  for (const id of refs.pdfs) {
-    const copy = await copyPdfFile(db, uid, id, classId);
+  const pdfs = [...refs.pdfs], pictures = [...refs.privatePictures];
+  await fewAtOnce(pdfs.length, async n => {
+    const id = pdfs[n], copy = await copyPdfFile(db, uid, id, classId);
     if (copy) { forward.set(`file:${id}`, `media:${copy}`); copied.push(copy); }
-  }
-  for (const address of refs.privatePictures) {
-    const home = pictureHome(address, `user~${file.owner}`);
+  }, 2);
+  await fewAtOnce(pictures.length, async n => {
+    const address = pictures[n], home = pictureHome(address, `user~${file.owner}`);
     if (home && await mine(home.space) && await copyPicture(db, home.root, `classes/${classId}`, home.assetId)) forward.set(address, `private-activity:${classId}:${home.assetId}`);
-  }
+  });
   // A document written together starts fresh in every live lesson, from its starting text.
   const documents = [];
   for (const [key, attrs] of refs.documents) {

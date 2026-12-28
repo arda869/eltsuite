@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { showDone } from '../components/UndoToast';
+import { CopyLater } from '../things/CopyLater';
+import type { Thing } from '../things/thing';
 import { UiIcon } from '../components/UiIcon';
 import { ClassSelect } from '../components/ClassPick';
 import { Window } from '../components/Window';
@@ -11,9 +13,11 @@ import { allTeacherClasses } from '../lib/coteach';
 import { db } from '../lib/firebase';
 import { kindLabel } from '../lib/itemKind';
 import { placeOf } from '../lib/openFile';
-import { isTool, mapOf, chartOf, shownName, toolMissing, type ToolContent } from './model';
+import type { SharedDoc } from '../lib/sharedDocs';
+import { isTool, mapOf, chartOf, shownName, toolMissing, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
-import { addToLesson, type ForLesson, type LessonKind, type LessonTask } from './toLesson';
+import { addToLesson, type Place } from './toLesson';
+import type { ArchiveItem } from '../lib/archive';
 import '../feedback/feedback.css';
 import './tools.css';
 
@@ -28,24 +32,26 @@ const day = (at: number) => {
 };
 type Rows = { items: Item[]; topics: Record<string, string>; when: Record<string, number> };
 
-const NOTE: Partial<Record<LessonKind, string>> = {
-  write: 'It goes in as a writing task. When learners hand in, their texts wait for you here and in the lesson.',
-  say: 'Your examples go in with it. When learners send their recordings, they wait for you here and in the lesson.',
-  flash: 'The lesson gets a copy of the cards. You choose how learners practise them there.',
+type Kind = ToolKind | 'flash' | 'minigame' | 'pdf' | 'recording' | 'video';
+const NOTE: Partial<Record<Kind, string>> = {
+  write: 'The lesson gets a writing task. When learners hand in, their texts wait for you here and in the lesson.',
+  say: 'The lesson gets the practice, with your examples. When learners send their recordings, the recordings wait for you here and in the lesson.',
+  flash: 'The lesson gets a copy of the cards. You choose in the lesson how learners practise the cards.',
   talk: 'Learners can start talking as soon as they can open the lesson.',
-  minigame: 'The lesson gets a copy of the game. When you change the game here later, the lesson stays as it was.',
-  pdf: 'Learners get the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
-  audio: 'Learners play the recording in the lesson. When you change the recording later, the lesson changes only when you choose Update lessons.',
+  minigame: 'The lesson gets a copy of the game, with the pictures and sounds. When you change the game here later, the lesson stays as it was.',
+  pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
+  recording: 'The lesson gets the recording, with the script. When you change the recording later, the lesson changes only when you choose Update lessons.',
+  video: 'The lesson gets the video, with the script.',
 };
 
-export function AddToLesson({ d: file, tool = 'tool' in file ? file.tool : undefined, lack: missing = '', named, make, onClose }: { d: ForLesson; /** What is on the page now, when it is open. */ tool?: ToolContent; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; make?: (classId: string, title: string) => Promise<LessonTask>; onClose: () => void }) {
+export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing = '', named, put, onClose }: { d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
   const { user } = useAuth();
+  const [taskName, setTaskName] = useState(file?.title ?? '');
+  const kind = (media ? (media.kind === 'video' ? 'video' : 'recording') : file!.kind) as Kind;
   // A file nobody has named goes in under its own title, not as “Untitled chart”.
-  const [taskName, setTaskName] = useState(file.title);
-  const d: ForLesson = named ? { ...file, title: taskName.trim() || file.title } : isTool(file.kind) ? { ...file, title: shownName(file.title, file.kind, tool) } as ForLesson : file;
+  const d = media ? { id: media.id, title: media.name } : named ? { ...file!, title: taskName.trim() || file!.title } : isTool(kind) ? { ...file!, title: shownName(file!.title, kind, tool) } : file!;
   // “Open the lesson” is chosen after this window has gone, so it goes there itself.
   const navigate = useNavigate(), here = placeOf(useLocation(), d.title);
-  const kind = d.kind as LessonKind;
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
   const [classId, setClassId] = useState('');
   const [rows, setRows] = useState<Rows | null>(null);
@@ -66,14 +72,14 @@ export function AddToLesson({ d: file, tool = 'tool' in file ? file.tool : undef
     setRows(null);
     void Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics')).catch(() => null)]).then(([items, topics]) => {
       if (!on) return;
-      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'flashcards');
+      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'flashcards' && !x.givenPdf);
       const when = Object.fromEntries(list.flatMap((x) => (x.schedule?.at ? [[x.id, x.schedule.at]] : [])));
       // The next lesson first, then the newest.
       const now = Date.now() - 12 * 3600_000, next = (x: Item) => (when[x.id] >= now ? when[x.id] : Infinity);
       list.sort((a, b) => next(a) - next(b) || (b.order ?? 0) - (a.order ?? 0));
       setRows({ items: list, topics: Object.fromEntries((topics?.docs ?? []).map((t) => [t.id, (t.data() as Topic).name ?? ''])), when });
       setTo(list[0]?.id ?? 'new');
-    }, () => { if (on) { setRows({ items: [], topics: {}, when: {} }); setTo('new'); setError('We couldn’t open this class’s lessons just now. You can still make a new one.'); } });
+    }, () => { if (on) { setRows({ items: [], topics: {}, when: {} }); setTo('new'); setError('We couldn’t open this class’s lessons just now. You can still make a new lesson.'); } });
     return () => void (on = false);
   }, [classId]);
 
@@ -81,32 +87,35 @@ export function AddToLesson({ d: file, tool = 'tool' in file ? file.tool : undef
   const letters = map ? lettersOn(map).length : 0, asks = chart ? chartQuestions(chart).length : 0;
   const ways: [Way, string, string, boolean][] = map || chart ? [
     ['look', 'On its own', `Learners look at the ${thing}`, true],
-    ['questions', 'With questions', map ? (letters ? 'Learners label the letters on the map' : 'Put letters on the map first') : asks ? 'Learners answer questions about it' : 'Add more figures first', map ? letters > 0 : asks > 0],
+    ['questions', 'With questions', map ? (letters ? 'Learners label the letters on the map' : 'Put letters on the map first') : asks ? `Learners answer questions about the ${thing}` : 'Add more figures first', map ? letters > 0 : asks > 0],
     ['write', 'With writing', `Learners describe the ${thing}`, true],
   ] : [];
   const lack = missing || (isTool(kind) ? toolMissing(kind, tool) : '');
   const picked = classes?.find((c) => c.id === classId);
-  const note = NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters go in as questions. Write the answers in the lesson, so they can be checked.' : 'We make the questions from your figures. You can change them in the lesson.') : '');
+  const note = NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters go in as questions. Write the answers in the lesson, so the answers can be checked.' : 'We make the questions from your figures. You can change the questions in the lesson.') : '');
   const go = async () => {
     if (!picked || !to || busy) return;
     setBusy(true); setError('');
     try {
       const item = rows?.items.find((x) => x.id === to);
-      const { itemId, ready } = await addToLesson(d, kind, tool, { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null }, way, make && ((c) => make(c, d.title)));
+      const place: Place = { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null };
+      const { itemId, ready } = put ? { ...await put(place, d.title), ready: true } : await addToLesson(media ? { media, uid: user!.uid } : { ...file!, title: d.title }, media ? 'media' : kind as ToolKind | 'flash' | 'minigame', tool, place, way);
       try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
       onClose();
       const name = item?.title ?? d.title;
       showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet: open the lesson and choose “Let learners start”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
     } catch (e) {
       console.error(e);
-      setError(`We couldn’t add “${d.title}” just now. Check your connection and try again. Your work here is safe.`);
+      setError((e as { said?: string }).said || `We couldn’t add “${d.title}” just now. Check your connection and try again. Your work here is safe.`);
       setBusy(false);
     }
   };
+  // A PDF can’t be pasted: only the server makes the learner’s copy.
+  const copied: Thing | null = kind === 'pdf' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
-    <Window title="Add to a lesson" sub={file.title === d.title || named ? file.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
-      note={error ? <span className="xt-err" role="alert">{error}</span> : undefined}
+    <Window title="Add to a lesson" sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
+      note={lack ? undefined : copied ? <CopyLater thing={copied} disabled={busy} error={error} onCopied={onClose} /> : error ? <span className="xt-err" role="alert">{error}</span> : undefined}
       actions={<button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>
       {lack ? <p className="xt-lack">{lack}</p> : classes && !classes.length && !error ? <p className="xt-lack">No classes yet. Make a class in Classes, then add “{d.title}” to one of its lessons.</p> : <>
         {named && <label className="field"><span>Task title</span><input value={taskName} maxLength={120} disabled={busy} onChange={(e) => setTaskName(e.target.value)} /></label>}
@@ -116,7 +125,7 @@ export function AddToLesson({ d: file, tool = 'tool' in file ? file.tool : undef
         <div className="field"><span id="xt-lessons">Lesson</span>
           <div className="xt-lessons" role="radiogroup" aria-labelledby="xt-lessons" tabIndex={-1}>
             {!rows ? <p className="xt-wait" role="status">One moment…</p> : <>
-              <button type="button" role="radio" aria-checked={to === 'new'} disabled={busy} onClick={() => setTo('new')}><span><b>New lesson</b><small>Hidden from learners until you show it</small></span><UiIcon name={to === 'new' ? 'check' : 'plus'} size={18} /></button>
+              <button type="button" role="radio" aria-checked={to === 'new'} disabled={busy} onClick={() => setTo('new')}><span><b>New lesson</b><small>Hidden from learners until you show the lesson</small></span><UiIcon name={to === 'new' ? 'check' : 'plus'} size={18} /></button>
               {rows.items.map((x) => <button key={x.id} type="button" role="radio" aria-checked={to === x.id} disabled={busy} onClick={() => setTo(x.id)}><span><b>{x.title}</b><small>{line(x)}</small></span>{to === x.id && <UiIcon name="check" size={18} />}</button>)}
             </>}
           </div>

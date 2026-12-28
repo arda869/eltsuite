@@ -1,6 +1,7 @@
 // What a lesson's slides need from this browser: its pictures, sounds, the class's cover, the logo, and drawings
 // of the pieces that can't be text. Everything is read from the lesson and drawn here: nothing is sent anywhere.
 import { coverMarkup } from '../components/Covers';
+import { atOnce } from '../lib/atOnce';
 import { loadTeacherManifest, soundUrl } from '../lib/archive';
 import { brandMark } from '../lib/brand';
 import { auth } from '../lib/firebase';
@@ -77,14 +78,21 @@ export async function gather(at: Place, items: WsItem[], look: CardLook, style: 
 
   const sounds: Record<string, Sound> = {};
   let room: number = MOST.all;
-  // One at a time, in the lesson's order, so the first ones are inside when there isn't room for all.
-  for (const { id } of list) {
+  // Fetched several at a time, then put in in the lesson's order, so the first ones are inside when there isn't room for all.
+  const found = await atOnce(list, async ({ id }) => {
+    if (!info[id]) return null;
+    try {
+      // What is on another site stays a link: only our own sounds go inside.
+      const m = await loadTeacherManifest(at.space, id), url = !m ? '' : m.kind !== 'link' ? await soundUrl(at.space, id, m) : m.url?.startsWith('data:') ? m.url : '', blob = url ? await (await fetch(url)).blob() : null;
+      return { m, url, blob };
+    } catch { return null; } // it stays a link
+  }, 4);
+  for (const [i, { id }] of list.entries()) {
     const s = info[id];
     if (!s) continue;
     const made: Sound = { title: s.title, label: labelOf(numbers[id], s.video), video: s.video, script: s.script, ...(s.url ? { url: s.url, qr: s.png } : {}) };
     try {
-      // What is on another site stays a link: only our own sounds go inside.
-      const m = await loadTeacherManifest(at.space, id), url = !m ? '' : m.kind !== 'link' ? await soundUrl(at.space, id, m) : m.url?.startsWith('data:') ? m.url : '', blob = url ? await (await fetch(url)).blob() : null;
+      const { m = null, url = '', blob = null } = found[i] ?? {};
       const ext = blob && PLAYS[(blob.type || m?.type || '').split(';')[0]];
       if (blob?.size && ext && blob.size <= (s.video ? MOST.video : MOST.audio) && blob.size <= room) {
         room -= blob.size;

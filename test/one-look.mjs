@@ -150,7 +150,9 @@ async function intoALesson({ p, demo }, BASE, axe) {
   // Into a new lesson of Marta’s class, then the task as it is kept there.
   const put = async (title) => {
     await p.locator('.dp-add, .sx-tools .primary').click(); const w = add(p), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
-    await w.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, `Add to a lesson: ${title}`); await pic(p, `add-${title.toLowerCase().replace(/\W+/g, '-')}`);
+    await w.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, `Add to a lesson: ${title}`);
+    // What can be pasted can be copied for later here. A PDF can’t: the server makes the learner’s copy.
+    assert.equal(await w.getByRole('button', { name: 'Copy to paste later' }).count(), title === 'PDF' ? 0 : 1, title); await pic(p, `add-${title.toLowerCase().replace(/\W+/g, '-')}`);
     await w.getByRole('button', { name: 'Add to lesson', exact: true }).click(); await w.waitFor({ state: 'detached', timeout: 60000 }); await p.getByText(/^Added to “/).waitFor();
     return p.evaluate(() => { const all = JSON.parse(localStorage.mockfs), t = Object.entries(all).filter(([k]) => /^classes\/fit-marta\/items\/[^/]+\/tasks\/[^/]+$/.test(k)).pop(); return { task: t[1], node: t[1].content.content[0], media: Object.keys(all).filter((k) => k.startsWith('classes/fit-marta/media/')).map((k) => k.split('/').pop()) }; });
   };
@@ -159,6 +161,7 @@ async function intoALesson({ p, demo }, BASE, axe) {
   assert.equal(game.node.type, 'miniGame'); assert.ok(game.node.attrs.mini.items.length, 'the game went with its words'); assert.equal(game.task.instructions, 'Play the game.');
   await open.pdf(); await ready(); const pdf = await put('PDF');
   assert.equal(pdf.node.type, 'pdfBlock'); assert.equal(pdf.node.attrs.inLesson, true); assert.equal(pdf.task.title, 'Writing page'); assert.ok(pdf.media.includes(pdf.node.attrs.src.slice(6)), 'the PDF is in the class');
+  assert.match(pdf.node.attrs.src, /^media:pdf-/, 'the server put the PDF there'); assert.ok(!pdf.task.givenPdf, 'a task like any other');
   await open.recording(); await ready(); const sound = await put('Recording');
   assert.equal(sound.node.type, 'media'); assert.equal(sound.node.attrs.kind, 'audio'); assert.match(sound.task.title, /^Recording, /); assert.ok(sound.media.includes(sound.node.attrs.media), 'the sound is in the class');
   await p.locator('.sx-tools').getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share “Recording, / }).waitFor(); await axe(p, 'Share a recording'); await pic(p, 'share-recording'); await p.keyboard.press('Escape');
