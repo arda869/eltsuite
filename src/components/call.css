@@ -69,6 +69,15 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-solo, .ks-pair { position: absolute; inset: 0; }
 .ks-solo .ks-tile, .ks-pair > .ks-tile { position: absolute; inset: 0; }
 .ks-alone { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); font-size: 12.5px; color: var(--ks-soft); white-space: nowrap; }
+/* A voice call between two people */
+.ks-voice { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; border-radius: 14px; background: var(--ks-tile); text-align: center; }
+.ks-voice-face { display: grid; margin-bottom: 12px; border-radius: 50%; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.05); transition: box-shadow 0.2s; }
+.ks-voice.speaking .ks-voice-face { box-shadow: 0 0 0 4px var(--accent); }
+.ks-voice-face :is(img, svg) { border-radius: 50%; }
+.ks-voice-face .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
+.ks-voice b { font: 500 24px/1.25 var(--serif); overflow-wrap: anywhere; }
+.ks-voice > span[role] { font-size: 15px; color: var(--ks-soft); font-variant-numeric: tabular-nums; }
+.ks-voice-note { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px; color: var(--ks-text); }
 .ks-pip { position: absolute; right: 12px; bottom: 12px; width: min(30%, 220px); aspect-ratio: 16 / 10; z-index: 2; border-radius: 12px; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6); }
 .ks-pip .ks-tile { position: absolute; inset: 0; }
 .ks-pip .ks-face .avatar-fallback, .ks-pip .ks-face svg, .ks-pip .ks-face img { transform: scale(0.65); }
