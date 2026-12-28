@@ -1030,6 +1030,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const phoneView = useRef(false);
   useEffect(() => {
     if (phone && !preview && !(teachingHere && !editWhileTeaching)) (phoneView.current = true, setEditWhileTeaching(false), setPreview(true));
+    // Opening a lesson that is on now goes back to teaching, once the class says so. As a learner, chosen while teaching, stays.
+    if (phone && teachingHere && preview && phoneView.current && !viewer) { phoneView.current = false; setPreview(false); return; }
     if (!phone && phoneView.current) { phoneView.current = false; if (!viewer) setPreview(false); }
   }, [phone, preview, teachingHere, editWhileTeaching, viewer]);
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
