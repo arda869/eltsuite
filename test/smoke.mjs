@@ -69,6 +69,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { videoUseSeed } from './video-use-seed.mjs';
 import { pointingLive } from './pointing-live.mjs';
 import { miniJourneys } from './minigame-play.mjs';
 import { keysJourneys, keysTableJourneys } from './keys-live.mjs';
@@ -10610,6 +10611,47 @@ const J = {
     if (mobile.width > mobile.viewport + 2) throw Error('Routing overflows a phone screen: ' + JSON.stringify(mobile));
     await axe(p, 'AI routing on phone', A11Y_FOUND);
     await p.screenshot({ path: 'outputs/ai-routing-lab/phone.png', fullPage: true });
+    return s;
+  },
+  'Super Admin Use of video: each teacher’s hours, learner hours and costs, the last week against 30, no learners’ names, and the CSV': async (b) => {
+    const s = await session(b), p = s.p;
+    // In the first hours of a month its calls are at midday on the 1st, so this month always has some.
+    const seeded = videoUseSeed({ 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() } }, Math.max(Date.now(), Date.parse(new Date().toISOString().slice(0, 7) + '-01T12:00:00Z')));
+    await p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), seeded);
+    await p.goto(`${BASE}/admin`);
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('learner hours');
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
+    await see(p, 'h1:has-text("Use of video")', 'the Use of video page');
+    const rows = p.locator('.vu-table tbody tr');
+    await rows.first().waitFor();
+    const maya = rows.filter({ hasText: 'Maya Lindqvist' });
+    const month = new Date().toISOString().slice(0, 7), mine = Object.entries(seeded).filter(([k, v]) => /^callLogs\/video-0-/.test(k) && new Date(v.startedAt).toISOString().startsWith(month)).length;
+    const cells = async (row) => (await row.locator('td').allInnerTexts()).map((x) => x.trim());
+    const [, taught, calls, people] = await cells(maya);
+    if (taught !== String(mine) || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, calls, people]}, for ${mine} calls`);
+    const text = await p.locator('.vu').innerText();
+    if (/Secret/.test(text)) throw Error('A learner’s name is on the page');
+    for (const t of ['All teachers', 'Average teacher', 'Middle teacher', 'Cost on Daily', 'Cost on our own tool']) if (!text.includes(t)) throw Error('The page has no ' + t);
+    // Marked with words, not only the bar.
+    if (new Date().getUTCDate() > 7) {
+      if (!/Past 30/.test((await cells(maya))[5])) throw Error('A teacher past 30 learner hours isn’t marked');
+      if (/Past/.test((await cells(rows.filter({ hasText: 'Hannah Whitlock' })))[5])) throw Error('A teacher under 30 learner hours is marked');
+    }
+    await p.locator('.vu summary').click();
+    await p.getByText('1 other call had no teacher or no learner.').waitFor();
+    await axe(p, 'Super Admin: use of video', A11Y_FOUND);
+    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as CSV' }).click()]);
+    const csv = readFileSync(await file.path(), 'utf8');
+    if (!file.suggestedFilename().endsWith('.csv') || !csv.includes('"Maya Lindqvist","maya@example.com"') || csv.trim().split('\r\n').length !== 1 + await rows.count() || /Secret/.test(csv)) throw Error('The CSV is wrong: ' + csv.slice(0, 300));
+    await p.setViewportSize({ width: 390, height: 844 });
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Use of video is wider than a phone');
+    await axe(p, 'Super Admin: use of video on a phone', A11Y_FOUND);
+    // A month with nothing in it, and the server not answering, both say what to do.
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k of Object.keys(fs)) if (/^(callLogs|videoRoomUse)\//.test(k)) delete fs[k]; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await p.reload(); await p.getByText('No video lessons in').waitFor();
+    await p.evaluate(() => localStorage.setItem('mockVideoUseDown', 'yes')); await p.reload(); await p.getByText('We couldn’t load the use of video').waitFor();
+    await p.evaluate(() => localStorage.removeItem('mockVideoUseDown')); await p.getByRole('button', { name: 'Try again' }).click(); await p.getByText('No video lessons in').waitFor();
     return s;
   },
   'Super Admin Stock keys: check and save, change, remove, and only for super admins': async (b) => {

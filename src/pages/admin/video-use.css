@@ -1,0 +1,23 @@
+/* Use of video: three rows that sum up the month, then a row for each teacher. */
+.vu-sums { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.vu-sums :is(th, td) { padding: 10px 0; text-align: right; border: 0; border-top: 1px solid var(--hair); background: none; }
+.vu-sums thead :is(th, td) { padding-top: 4px; border-top: 0; color: var(--muted); font: 600 13px var(--sans); letter-spacing: normal; text-transform: none; }
+.vu-sums tbody th { text-align: left; font: 600 14.5px var(--sans); letter-spacing: normal; text-transform: none; color: var(--ink); }
+.vu-sums tbody tr:first-child td { font-weight: 700; }
+.vu-week { margin: 0; font: 600 15px var(--sans); }
+.vu .vu-table .hq-table th { width: auto; white-space: normal; vertical-align: bottom; }
+.vu .vu-table .hq-table th.hq-n { text-align: right; }
+.vu .vu-table .hq-table th:first-child { width: 24%; }
+.vu .vu-table .hq-table th:nth-child(6) { width: 17%; }
+.vu .vu-table .hq-table .hq-who b { font-weight: 600; }
+.vu-w .hq-meter { display: block; margin-bottom: 6px; }
+.vu-over { font-weight: 700; }
+@media (max-width: 640px) {
+  .vu-sums thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vu-sums tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--hair); }
+  .vu-sums tbody :is(th, td) { padding: 0; border: 0; text-align: left; }
+  .vu-sums tbody th { grid-column: 1 / -1; }
+  .vu-sums td::before { content: attr(data-label); display: block; color: var(--muted); font: 400 13px var(--sans); }
+  .vu .vu-table.hq-table-wrap .hq-table tbody tr td.hq-n { text-align: left; }
+  .vu .vu-table .vu-w .hq-meter { display: none; }
+}

@@ -116,6 +116,22 @@ try {
   assert.equal((await db.doc('ownCallUse/' + core.monthOf(Date.now())).get()).data().kinds.together.bytes, 5e5);
   ok('Record together: the relay for its own people only, as before without it, and its data is counted');
 
+  // Super Admin → Use of video: only a super admin asks, no browser reads the counts, and no learner is named.
+  const { videoUseFor } = await import('../functions/calls/use.js'), { keepGroupCounts, tidyGroupCounts } = await import('../functions/calls/use-core.js');
+  const day = Date.parse('2027-03-10T10:00:00Z'), hour = 3600e3, boss = { uid: 'boss', token: { email: 'boss@example.com', email_verified: true } };
+  await db.doc('superAdmins/boss@example.com').set({ name: 'Boss' });
+  await db.doc('callLogs/v1').set({ kind: 'class', room: 'c-v', startedAt: day, endedAt: day + hour, savedAt: day + hour, readers: ['tea'], people: { tea: { name: 'Tea', role: 'teacher', spans: [{ in: day, out: day + hour }] }, mia: { name: 'Mia', role: 'learner', spans: [{ in: day, out: day + hour }] } } });
+  await keepGroupCounts(db, [{ room: 'r-g', by: 'tom', at: day, to: day + hour, minutes: 120 }]); await keepGroupCounts(db, [{ room: 'r-h', by: 'tom', at: day, to: day + hour, minutes: 60 }]);
+  const seen = await videoUseFor(db, boss, { month: '2027-03' }, day + 2 * hour);
+  assert.deepEqual(Object.fromEntries(seen.teachers.map((t) => [t.uid, t.learnerHours])), { tea: 1, tom: 3 }); assert.equal(seen.week.tea, 1); assert.ok(!/mia/i.test(JSON.stringify(seen)));
+  await no(videoUseFor(db, { uid: 'tea', token: { email: 'tea@example.com', email_verified: true } }, { month: '2027-03' }), 'permission-denied');
+  await no(videoUseFor(db, { ...boss, token: { ...boss.token, email_verified: false } }, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, null, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, boss, { month: 'x' }), 'invalid-argument');
+  const bossFs = env.authenticatedContext('boss', { email: 'boss@example.com', email_verified: true }).firestore();
+  for (const f of [who('tea').fs, bossFs]) { await assertFails(getDoc(doc(f, 'videoRoomUse', '2027-03'))); await assertFails(setDoc(doc(f, 'videoRoomUse', '2027-03'), { rooms: {} })); }
+  await assertFails(getDoc(doc(bossFs, 'callLogs', 'v1')));
+  await tidyGroupCounts(db, day + 500 * 24 * hour); assert.equal((await db.doc('videoRoomUse/2027-03').get()).exists, false);
+  ok('use of video: only a super admin gets it, with numbers and no learners, and no browser reads the counts');
+
   // ---- a class
   const K = await import('../functions/calls/classCall.js');
   for (const [k, v] of Object.entries({

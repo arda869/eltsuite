@@ -357,6 +357,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'adminVideoUse') {
+    if (localStorage.getItem('mockVideoUseDown')) throw Error('internal');
+    // @ts-expect-error the server's own file, without types
+    return { data: await (await import('../../functions/calls/use-core.js')).videoUseReport((await import('./quiz-admin')).adminDb, d.month) };
+  }
   if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
     const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));

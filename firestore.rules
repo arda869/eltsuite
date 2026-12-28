@@ -1156,6 +1156,8 @@ service cloud.firestore {
     match /ownRooms/{classId} { allow read, write: if false; }
     match /relayPasses/{id} { allow read, write: if false; }
     match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
+    // How long group rooms were used and by how many, without names: server only (functions/calls/use-core.js).
+    match /videoRoomUse/{month} { allow read, write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).
     match /aiCaptures/{id=**} { allow read, write: if false; }
     // A callable controls release of After listening scripts. The session is never

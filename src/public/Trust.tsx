@@ -59,6 +59,7 @@ export const TRUST: TrustDoc[] = [
         <li>Your organisation’s admins can see its teachers, its classes with their class lists, and usage, as set in Organisation admin. They can add learners to those classes, and see, change and print their PINs.</li>
         <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to. To help with a problem, a super admin can open ELT Suite as a teacher or learner sees it. We keep a record each time.</li>
         <li>Only ELT Suite’s super admins can see the record of your visits. Your organisation’s admins and your colleagues can’t.</li>
+        <li>From the records of calls, we work out how many hours each teacher taught by video each month, how many people were in the calls and what the calls cost us. Only ELT Suite’s super admins can see this. Learners are counted, never named.</li>
         <li>The services we use to run ELT Suite process information for us. They’re listed on <Link to="/services-we-use">Services we use</Link>.</li>
       </ul> },
       { id: 'ai', h: 'AI tools', body: <>
@@ -89,6 +90,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'keep', h: 'How long we keep it', body: <ul>
         <li>Your account and work: for as long as you have an account. When you delete your account, your classes, lessons, files and learners’ work are removed from the service.</li>
         <li>What stays after you delete your account: messages you sent to other people, work you added to other people’s files and classes, and records of calls. Ask us if you want these removed too.</li>
+        <li>A group’s room in an online lesson: we keep when the room was used, which teacher opened it and how many minutes everyone spent there together, to work out what calls cost us. This count has no learners’ names, and we delete it after 13 months.</li>
         <li>A call on our own call tool: we note who was in it, when, and how much data it used, and delete that note after 30 days. The sound and pictures are never kept. The record of the call that its teachers see stays, as for every call.</li>
         <li>A voice note: the sound and its words stay as long as the message. When you delete the message, both are deleted a minute or two later, so you have time to undo it. If someone forwarded it to another chat, that copy stays there.</li>
         <li>A class: until the teacher deletes it. A deleted class waits in Recently deleted for 30 days, then it’s deleted for good.</li>

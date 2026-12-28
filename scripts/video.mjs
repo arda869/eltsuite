@@ -4,6 +4,7 @@
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { tidyRecordings } from '../functions/learning/recording-core.js';
+import { groupCount, keepGroupCounts, tidyGroupCounts } from '../functions/calls/use-core.js';
 
 const KEY = process.env.DAILY_API_KEY;
 if (!KEY) {
@@ -79,6 +80,7 @@ try {
   const accounts = new Map((await db.collection('accounts').get()).docs.map((d) => [d.id, d.data()]));
   const orgs = new Map((await db.collection('orgs').get()).docs.map((d) => [d.id, d]));
   const roomOrg = new Map();
+  const groupBy = new Map(), groupCounts = []; // a group's room → its teacher
   const classRooms = new Map(); // org → [class doc]
   for (const c of classes.docs) {
     const d = c.data();
@@ -91,11 +93,16 @@ try {
     const x = r.data();
     const org = x.by ? accounts.get(x.by)?.org : null;
     // Finished rooms too: groups in a lesson are often over between two runs of this job.
-    if ((x.state === 'used' || x.state === 'finished') && org) await db.collection('callUse').doc(r.id).set({ org, by: x.by, at: x.usedAt ?? Date.now() }, { merge: true });
+    // A room for a group in a lesson is remembered without an organisation too: Super Admin's Use of video counts it.
+    const group = !!x.by && String(x.for ?? '').startsWith('breakout:');
+    if ((x.state === 'used' || x.state === 'finished') && (org || group)) await db.collection('callUse').doc(r.id).set({ org: org ?? null, by: x.by, at: x.usedAt ?? Date.now(), ...(group ? { group } : {}) }, { merge: true });
   }
   for (const u of (await db.collection('callUse').get()).docs) {
     if (Date.now() - (u.data().at ?? 0) > 40 * DAY) await u.ref.delete();
-    else roomOrg.set(u.id, u.data().org);
+    else {
+      roomOrg.set(u.id, u.data().org);
+      if (u.data().group) groupBy.set(u.id, u.data().by);
+    }
   }
   const now = new Date();
   const month = now.toISOString().slice(0, 7);
@@ -107,6 +114,7 @@ try {
     const r = await api(`/meetings?timeframe_start=${start}&limit=100${after ? `&starting_after=${after}` : ''}`);
     const list = r.ok ? r.j.data ?? [] : [];
     for (const m of list) {
+      if (groupBy.has(m.room) && !m.ongoing) groupCounts.push(groupCount(m, groupBy.get(m.room)));
       const org = roomOrg.get(m.room);
       if (!org) continue;
       const secs = m.ongoing ? Math.max(Number(m.duration) || 0, Date.now() / 1000 - Number(m.start_time || 0)) : Number(m.duration) || 0;
@@ -115,6 +123,8 @@ try {
     if (list.length < 100) break;
     after = list[list.length - 1].id;
   }
+  // One part that fails never stops the limits below.
+  await keepGroupCounts(db, groupCounts).then(() => tidyGroupCounts(db)).catch((e) => console.error('Group rooms could not be counted', e?.message));
   // Calls on our own tool, counted as they end (functions/calls/own-core.js).
   const ours = (await db.doc(`ownCallUse/${month}`).get()).data()?.orgs ?? {};
   for (const [id, od] of orgs) {
