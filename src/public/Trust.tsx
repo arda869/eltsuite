@@ -10,7 +10,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '27 December 2026';
+export const TRUST_UPDATED = '28 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -234,7 +234,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Lesson code sign-in</td><td>When you join a live lesson with its code: your name, the lesson and its code, so you can follow your teacher. It stays in that one tab.</td><td>Until you leave the lesson or close the tab</td></tr>
         <tr><td>Your place in a lesson</td><td>For learners: the task you’re in, so you’re still there if the page reloads</td><td>In a live lesson, until it ends or for six hours. On your own, until you close the tab</td></tr>
         <tr><td>A minigame from a link</td><td>Your nickname, so your score has a name. It’s only on that page. We don’t keep it in your browser.</td><td>Until you close the page</td></tr>
-        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, whether a recording counts you in, that you’ve read the note about dictation, your keyboard shortcuts and which notes about them you’ve seen, the sounds you added last, the emoji you used last and their skin tone, and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, whether a recording counts you in, whether your phone vibrates, that you’ve read the note about dictation, your keyboard shortcuts and which notes about them you’ve seen, the sounds you added last, the emoji you used last and their skin tone, and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>
@@ -260,7 +260,8 @@ export const TRUST: TrustDoc[] = [
     short: ['We aim to meet WCAG 2.2 at level AA.', 'We test main screens with automated checks and by keyboard.', 'Some editors still need a computer and a mouse or trackpad.', 'Tell us about any barrier and we’ll work on it.'],
     sections: [
       { id: 'can', h: 'What you can do', body: <ul>
-        <li>Use ELT Suite with a keyboard, a screen reader or your browser’s zoom.</li>
+        <li>Use ELT Suite with a keyboard or a screen reader, and with your browser’s zoom on a computer or a tablet.</li>
+        <li>Zoom pictures, PDFs and documents with two fingers on a phone.</li>
         <li>Choose light or dark appearance, or follow your device.</li>
         <li>Use a clearer typeface (Atkinson Hyperlegible) for printed worksheets.</li>
         <li>Turn on captions for videos and recordings that have a script.</li>
@@ -269,6 +270,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
         <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
+        <li>On a phone, the app’s own screens can’t be zoomed with two fingers. You can make the text of a lesson larger under Text size and reading, but menus and lists don’t get larger yet.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
         <li>Drawing in a class notebook needs a pointer. A screen reader says what kind of drawing it is and its colour, but not what it shows. Notes, pictures, files and drawings can be moved and deleted by keyboard.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs are read with OCR when someone who can change them opens them on a computer, which adds a text layer. It works best in English and can get words wrong.</li>

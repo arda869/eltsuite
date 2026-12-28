@@ -6,6 +6,7 @@ import { encodeMp3 } from '../../lib/audioEncode';
 import { toRate, wavOf } from '../../../functions/pronunciation/measure.js';
 import { VOICE_LONGEST } from '../../../functions/messaging/voice-words.js';
 import { pause as quiet } from './player';
+import { buzz } from '../../lib/buzz';
 
 // Recording a voice note. Each stretch between Record and Pause is a recording of its own, and they are joined as plain
 // samples, so a note can be heard and carried on with. While it is being made it is kept in this browser every two
@@ -43,6 +44,7 @@ export function useRecording(chatId: string, me: string, name: string) {
     if (!l) return null;
     live.current = null;
     window.clearInterval(l.timer);
+    if (alive.current) buzz('done');
     if (l.rec.state !== 'inactive') l.rec.stop();
     letGo(l.stream);
     void l.ctx.close().catch(() => {});
@@ -99,6 +101,7 @@ export function useRecording(chatId: string, me: string, name: string) {
       // Unplugged, or taken away: what was said stays.
       stream.getAudioTracks()[0].onended = () => void pause('The microphone stopped. What you said is still here.');
       live.current = { stream, rec, parts, ctx, timer, from, stopped };
+      buzz('done');
       rec.start(250);
       setState('on');
     } catch (e) { letGo(stream); console.error(e); setError('This browser can’t record. Try the newest version of it, or another one.'); if (id.current && !length()) clear(); else setState(back); }
