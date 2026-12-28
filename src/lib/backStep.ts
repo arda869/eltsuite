@@ -12,7 +12,8 @@ import { byTouch } from './touch';
 //
 // Only on a screen worked with a finger. A computer's Back stays what it was.
 
-type State = { win?: number; idx?: number } | null;
+// `before` is the address of the page before, for the arrow at the top left (phoneWay.ts).
+type State = { win?: number; idx?: number; before?: string } | null;
 const depthOf = (s: State) => s?.win ?? 0;
 
 export type Move = { close: number[]; on: boolean };
@@ -40,9 +41,9 @@ function steps() {
 
 if (put) {
   note();
-  history.pushState = (data, unused, url) => { put.push(data, unused, url); note(); if (layers.length) window.setTimeout(steps, 0); };
+  history.pushState = (data, unused, url) => { put.push(data && typeof data === 'object' ? { ...data, before: location.pathname + location.search } : data, unused, url); note(); if (layers.length) window.setTimeout(steps, 0); };
   // A page that only changes its address stays on the step it is on.
-  history.replaceState = (data, unused, url) => { const win = depthOf(history.state); put.replace(win && data && typeof data === 'object' && !('win' in data) ? { ...data, win } : data, unused, url); note(); };
+  history.replaceState = (data, unused, url) => { const { win, before } = (history.state ?? {}) as NonNullable<State>; put.replace(data && typeof data === 'object' ? { ...(win ? { win } : {}), ...(before ? { before } : {}), ...data } : data, unused, url); note(); };
   window.addEventListener('popstate', (e) => {
     const was = now, to = e.state as State;
     if (!to || !was.state || to.idx !== was.state.idx || depthOf(to) === depthOf(was.state)) return note(); // another page, or not our step
@@ -59,6 +60,11 @@ if (put) {
     if (asked.length) window.setTimeout(steps, Math.max(300, ...asked.map((l) => l.wait)));
   });
 }
+
+/** The address of the page before this one, when it is one of the app's. */
+export const pageBefore = () => (history.state as State)?.before;
+/** To the page before, past the steps of what is open here. */
+export const leaveTo = () => history.go(-1 - depthOf(history.state));
 
 /** Something is open: Back runs `close` until it is taken away again (what this gives back). */
 export function over(close: () => void, wait = 0) {

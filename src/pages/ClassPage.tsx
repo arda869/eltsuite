@@ -34,6 +34,7 @@ import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard } from '../components/Discussion';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
+import { rememberPlace } from '../lib/phoneWay';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';

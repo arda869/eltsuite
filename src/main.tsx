@@ -23,6 +23,7 @@ import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
+import { KeptScroll } from './lib/phoneWay';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
@@ -367,6 +368,7 @@ createRoot(document.getElementById('root')!).render(
     <FirestoreRecovery />
     <AuthProvider>
       <BrowserRouter>
+        <KeptScroll />
         <SpellingAssistant />
         <SiteGate />
         <PageAhead />
