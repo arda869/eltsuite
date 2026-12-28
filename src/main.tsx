@@ -32,6 +32,9 @@ import { AuthProvider, leftDone, leftHere, useAuth } from './lib/auth';
 import { SignIn } from './pages/SignIn';
 import { ProxyGate } from './components/ProxyGate';
 import { isProxyTab } from './lib/proxy';
+import { isLearningTab } from './lib/learningTab';
+import { backToMyClasses } from './lib/learning';
+import { codeKind, codeWords, readCode } from './pages/JoinParts';
 import { TooltipLayer } from './components/Tooltip';
 import { EscapeToClose } from './components/EscapeToClose';
 import { PopupGuard } from './components/PopupGuard';
@@ -82,6 +85,7 @@ const QuizHostPage = lazy(() => import('./quiz/HostPage').then((m) => ({ default
 const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ default: m.ResultsPage })));
 const LearnerNotebookPage = lazy(() => import('./notebook/LearnerNotebookPage').then((m) => ({ default: m.LearnerNotebookPage })));
 const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
+const LearningPage = lazy(() => import('./pages/LearningPage').then((m) => ({ default: m.LearningPage })));
 const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
 const SchwaHost = lazy(() => import('./schwa/SchwaHost').then((m) => ({ default: m.SchwaHost })));
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
@@ -203,9 +207,10 @@ function NoAccess() {
       <div className="card">
         <h1>You’re signed out of this class</h1>
         <span className="hint">Your teacher may have removed you from the class or reset your PIN.</span>
-        <button className="btn primary tall block" onClick={signOutNow}>
+        {isLearningTab() ? <button className="btn primary tall block" onClick={() => void backToMyClasses()}>Back to my classes</button>
+          : <button className="btn primary tall block" onClick={signOutNow}>
           Back to sign in
-        </button>
+        </button>}
       </div>
     </main>
   );
@@ -228,7 +233,7 @@ function Home() {
   // Teachers preview learners in a separate tab on eltsuite.com. Keep that tab in
   // the learner home after the preview signs in; ordinary learner sessions still
   // use learn.eltsuite.com.
-  if (!onLearnSite() && isLearnerEmail(user.email) && live() && !isProxyTab()) return <SignIn />;
+  if (!onLearnSite() && isLearnerEmail(user.email) && live() && !isProxyTab() && !isLearningTab()) return <SignIn />;
   if (isLearnerEmail(user.email)) {
     return profile?.role === 'learner' ? <LearnerHome classId={profile.classId} name={profile.displayName} /> : <NoAccess />;
   }
@@ -255,6 +260,8 @@ function SiteGate() {
     // Visiting the teacher homepage never redirects because of a saved learner session.
     // Cross-domain navigation follows an explicit learner URL only.
     if (!learnSite && isLearnerPath(pathname)) {
+      // A teacher with a class's link joins it from their own Classes page (Join, below).
+      if (pathname === '/join' && classLink() && (!ready || (user && !isLearnerEmail(user.email)))) return;
       if (!learnReady()) return void probeLearn(() => setTick((n) => n + 1));
       // A learner's page opened while signed out is waiting behind /join: that is the address to open there.
       const asked = keptAddress();
@@ -263,6 +270,12 @@ function SiteGate() {
     else if (learnSite && ready && user && !isLearnerEmail(user.email) && !isSharedPath(pathname)) goTo(mainOrigin());
   }, [user, ready, pathname, tick]);
   return null;
+}
+
+/** The class code of a join link, “KTR-482”. */
+function classLink() {
+  const raw = readCode(new URLSearchParams(window.location.search).get('code') ?? '');
+  return codeKind(raw) === 'class' ? codeWords(raw) : '';
 }
 
 function Join() {
@@ -279,6 +292,7 @@ function Join() {
   const code = params.get('code');
   if (user && profile?.role === 'learner' && code) return <OtherClass classId={profile.classId} code={code} />;
   if (user && profile?.role === 'learner' && classId && profile.classId !== classId) return <LearnerJoin />;
+  if (user && profile?.role === 'teacher' && classLink()) return <Navigate to={`/classes?join=${classLink()}`} replace />;
   return user ? <Navigate to="/" replace /> : <LearnerJoin />;
 }
 
@@ -391,6 +405,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/development" element={<Gone says="Development isn’t part of ELT Suite any more." />} />
           <Route path="/coach" element={<Gone says="Coach isn’t part of ELT Suite any more." />} />
           <Route path="/classes" element={<TeacherOnly><AppGate app="classes"><TeacherHome /></AppGate></TeacherOnly>} />
+          <Route path="/learning/:classId" element={<TeacherOnly><LearningPage /></TeacherOnly>} />
           <Route path="/timetable" element={<TeacherOnly><AppGate app="timetable"><TimetablePage /></AppGate></TeacherOnly>} />
           <Route path="/rooms/*" element={<RoomsRedirect />} />
           <Route path="/tour" element={<TourPage />} />

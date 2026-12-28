@@ -22,6 +22,12 @@
 .ch-card-foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; pointer-events: none; } .ch-card-foot > * { pointer-events: auto; }
 .ch-card-foot .cw-note { min-height: 30px; padding: 0 12px; } .ch-card-foot .btn { height: 30px; border-radius: 9px; }
 
+/* The classes a teacher is a learner in, under a heading of their own. */
+.ch-part { margin: 8px 0 -8px; font: 600 19px/1.3 var(--serif); color: var(--ink); }
+.ch-learner { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; background: var(--paper); box-shadow: 0 1px 4px rgba(38, 36, 32, .2); color: var(--ink); font: 600 12.5px/1 var(--sans); pointer-events: none; }
+.ch-card-more { position: absolute; z-index: 1; right: 8px; top: 8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); cursor: pointer; opacity: 0; } .ch-card:hover > .ch-card-more, .ch-card-more:focus-visible, .ch-card-more[aria-expanded='true'] { opacity: 1; } .ch-card-more:hover { background: var(--paper); }
+@media (hover: none) { .ch-card-more { opacity: 1; } }
+
 /* What learners are doing, beside the classes. */
 .ch .attention { flex: 0 0 304px; max-width: 304px; padding: 0; border: 0; background: none; }
 .ch-act { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 16px 8px 8px; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
@@ -37,5 +43,6 @@
 @media (max-width: 1100px) { .ch.home { flex-wrap: wrap; } .ch .attention { flex: 1 1 100%; max-width: none; } }
 @media (max-width: 640px) {
   .ch > main { gap: 16px; }
-  .ch .ch-acts .btn { height: 44px; }
+  .ch-part { margin-bottom: -4px; }
+  .ch .ch-acts .btn { height: 44px; padding: 0 12px; }
 }
