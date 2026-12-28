@@ -382,7 +382,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (!sel || locked) return;
     edit(cutStretch(p, sel.a, sel.b));
     engine.current?.seek(sel.a);
-    say(`Cut ${short(sel.a)} – ${short(sel.b)} from every track. Press ${keyLabel("Mod+Z")} to undo this.`);
+    say(`Cut ${short(sel.a)} – ${short(sel.b)} from every track. Press ${keyLabel("Mod+Z")} to undo the cut.`);
     setSel(null);
   };
   const keepPart = () => {

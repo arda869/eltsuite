@@ -177,7 +177,7 @@ try {
   await setup.getByRole('radio', { name: 'Pageless', exact: true }).check();
   // Every part opens on a pageless document too, and says that pages turn on when something in it changes.
   await parts.nth(1).click();
-  await setup.getByText(/pages turn on/i).first().waitFor();
+  await setup.getByText(/turn pages on/i).first().waitFor();
   await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   await tabStaysInside(p, 12);
@@ -193,7 +193,7 @@ try {
   await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find a name');
   await shot(p, '5.03-add-a-person');
   await p.keyboard.type('zz');
-  await person.getByText(/No one found for “zz”/).waitFor();
+  await person.getByText(/We couldn’t find “zz”/).waitFor();
   await p.keyboard.press('Escape');
   assert.equal(await person.isVisible(), true, 'Escape clears the search first');
   await p.keyboard.press('Escape');

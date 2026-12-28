@@ -53,7 +53,7 @@ async function closedExam(s, BASE) {
   const menu = async (name) => { await row.getByRole('button', { name: 'More for Unit test', exact: true }).click(); await T.getByRole('menuitem', { name, exact: true }).click(); };
   const item = async () => (await store(T, `${C}/items/paper`))[`${C}/items/paper`], box = T.locator('[role=alertdialog], [role=dialog]').last();
   await menu(/^Lock/); await box.getByText(/is writing the exam “Unit test” now/).waitFor();
-  assert.match((await box.innerText()).replace(/\s+/g, ' '), /^Mia[^.]* is writing the exam “Unit test” now\. Lock it anyway\? They can’t go on while it’s closed\. What they wrote is saved\. Their time keeps running, and when it ends the exam is handed in\./);
+  assert.match((await box.innerText()).replace(/\s+/g, ' '), /^Mia[^.]* is writing the exam “Unit test” now\. Lock it anyway\? They can’t continue while it’s closed\. Their answers are saved\. Their time keeps running\. When it ends, their exam is handed in\./);
   if (process.env.SMOKE_SHOT) await T.screenshot({ path: process.env.SMOKE_SHOT });
   await box.getByRole('button', { name: 'Cancel', exact: true }).click(); assert.equal((await item()).locked, false); assert.ok(await gap.isVisible());
   await menu('Hide from learners'); await box.getByRole('button', { name: 'Hide it', exact: true }).waitFor(); await box.getByRole('button', { name: 'Cancel', exact: true }).click();
