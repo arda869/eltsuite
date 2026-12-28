@@ -129,7 +129,7 @@ const journeys = {
   },
   async 'A draft that fails says so, with nothing to use'() {
     const { context, page } = await open({ mode: 'fail', speed: 12 }), dialog = await makeTask(page);
-    await dialog.getByText('Your lesson is unchanged', { exact: false }).first().waitFor();
+    await dialog.getByText('Your lesson hasn’t changed', { exact: false }).first().waitFor();
     assert.equal(await page.locator('.ai-live').count(), 0);
     assert.equal(await dialog.getByRole('button', { name: /Add it to the lesson/ }).count(), 0);
     await context.close();

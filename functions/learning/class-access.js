@@ -11,7 +11,7 @@ const validId = id => typeof id === 'string' && id.length > 0 && id.length < 150
 export async function syncClassAccess(db, realtime, classId, requester) {
   if (!validId(classId)) throw new HttpsError('invalid-argument', 'Choose a class.');
   const snap = await db.doc(`classes/${classId}`).get();
-  if (!snap.exists) throw new HttpsError('not-found', 'This class no longer exists.');
+  if (!snap.exists) throw new HttpsError('not-found', 'We couldn’t find this class. It may have been deleted.');
   const c = snap.data();
   const teachers = Object.fromEntries(Object.entries(c.coTeachers ?? {})
     .filter(([, entry]) => entry?.role === 'co').map(([uid]) => [uid, true]));

@@ -6,6 +6,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import { chatGames } from './chat-games.mjs';
+import { gameShare } from './game-share.mjs';
 import { peoplePanes } from './people-panes.mjs';
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -58,6 +59,7 @@ import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
+import { teamsJourneys } from './teams-journeys.mjs';
 import { gridJourneys } from './grid-journeys.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
 // app with stand-ins for Firebase (test/vite.config.ts). Run with: npm run smoke
@@ -9713,6 +9715,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'Minigames: Share gives a colleague the file and a learner only the game': async (b) => { const s = await session(b); await gameShare(s, BASE, axe, A11Y_FOUND); return s; },
   'Messages: a minigame is sent, played over the chat, and its score comes back': async (b) => { const s = await session(b); await chatGames(s, BASE, axe, A11Y_FOUND); return s; },
   'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },
   'People: a group someone has left': async (b) => {
@@ -12190,7 +12193,7 @@ const J = {
     await phone.reload();
     await phone.getByText('Your teacher hasn’t opened this yet.').first().waitFor();
     const after = await rows.allInnerTexts();
-    if (after.length !== 4 || !/^Game 1\s*Your teacher hasn’t opened this yet\.$/.test(after[3].trim()) || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim()) || await rows.getByRole('button').count()) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
+    if (after.length !== 4 || !/^Game 1\s*Your teacher hasn’t opened this yet\.$/.test(after[3].trim()) || !/^Listening 1[\s\S]*We couldn’t find this\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim()) || await rows.getByRole('button').count()) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
     // With one thing to play there is no list: its player opens, and waits for Play.
     const alone = await p.evaluate(async (from) => {
       const { doc, getDoc, setDoc, updateDoc } = await import('/test/mock/firestore.ts');
@@ -12204,7 +12207,7 @@ const J = {
     await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
     if (await phone.locator('.pl-list, .pl-back').count()) throw Error('One recording should open its player, with no list.');
     await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
-    await phone.getByRole('heading', { name: 'This page isn’t here any more' }).waitFor();
+    await phone.getByRole('heading', { name: 'We couldn’t find this page' }).waitFor();
     return s;
   },
   'A class with nothing in it: make a lesson without a topic, and it opens': async (b) => {
@@ -12253,6 +12256,7 @@ const J = {
   ...chatJourneys({ session, BASE }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
+  ...teamsJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
     const s = await session(b);

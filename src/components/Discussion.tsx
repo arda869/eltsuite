@@ -374,7 +374,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleWithTeacher = useMemo(() => people, [people]);
-  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">This discussion isn’t here any more.</p>;
+  if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">We couldn’t find this discussion. It may have been deleted.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const runs = me.teacher && !me.look; // a colleague who can only look has none of the teacher's tools
   const canReply = canPost(c, me) && (!t.locked || me.teacher);

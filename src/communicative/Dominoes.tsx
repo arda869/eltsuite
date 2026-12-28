@@ -17,7 +17,7 @@ const G = 8; // the gap between tiles (px)
 export const tileSize = (width: number) => (width < 480 ? { L: 168, T: 78 } : { L: 196, T: 86 });
 
 /** Where each place on the table is: a start slot, the tiles, and an end slot, along a snake. */
-export function snake(count: number, width: number, L = 196, T = 86): { slots: Slot[]; height: number } {
+export function snake(count: number, width: number, L = 196, T = 86): { slots: Slot[]; height: number; wide: number } {
   const per = Math.max(1, Math.floor((width - T - 2 * G) / (L + G)));
   const slots: Slot[] = [];
   let x = 0, y = 0, dir = 1, inRow = 0;
@@ -35,7 +35,19 @@ export function snake(count: number, width: number, L = 196, T = 86): { slots: S
   const minX = Math.min(0, ...slots.map((s) => s.x));
   slots.forEach((s) => { s.x -= minX; });
   const height = slots.reduce((h, s) => Math.max(h, s.y + (s.v ? L : T)), T);
-  return { slots, height };
+  return { slots, height, wide: slots.reduce((w, s) => Math.max(w, s.x + (s.v ? T : L)), 0) };
+}
+
+/** The line for a table this wide, with tiles `k` times their size. A line long enough to turn at both sides needs a corner
+ *  at the left too: the tiles are made a little smaller until it is all on the table. */
+export function layLine(count: number, width: number, k = 1) {
+  const base = tileSize(width);
+  let L = Math.round(base.L * k), T = Math.round(base.T * k), laid = snake(count, Math.max(L + T + 2 * G, width), L, T);
+  for (let n = 0; n < 12 && laid.wide > width; n++) {
+    const less = Math.min(0.97, width / laid.wide); L = Math.floor(L * less); T = Math.floor(T * less);
+    laid = snake(count, Math.max(L + T + 2 * G, width), L, T);
+  }
+  return { L, T, ...laid };
 }
 
 function Tile({ face, v = false, flip = false, className = '', ...rest }: { face: DominoFace; v?: boolean; flip?: boolean; className?: string } & React.HTMLAttributes<HTMLDivElement>) {
@@ -66,7 +78,7 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
     return () => ro.disconnect();
   }, []);
   // In a short room the tiles are made smaller (down to two thirds; on a narrow table, where they are small already, to four fifths) before the table is too tall for it.
-  const laid = (k: number) => { const base = tileSize(width), L = Math.round(base.L * k), T = Math.round(base.T * k); return { L, T, ...snake(line.length + 2, Math.max(L + T + 2 * G, width), L, T) }; };
+  const laid = (k: number) => layLine(line.length + 2, width, k);
   const tall = (t: { L: number; T: number; height: number }) => 35 + t.height + 32 + 14 + 38 + Math.max(1, Math.ceil((hand.length * (t.L + 14)) / Math.max(1, width))) * (t.T + 12) + 44;
   let fitted = laid(1);
   if (room) for (const k of width < 480 ? [0.9, 0.8] : [0.9, 0.8, 0.72, 0.65]) { if (tall(fitted) <= room) break; fitted = laid(k); }

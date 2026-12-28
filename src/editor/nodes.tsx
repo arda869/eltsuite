@@ -240,7 +240,7 @@ function GapView(p: NodeViewProps) {
   const leave = () => {
     const pos = p.getPos();
     if (typeof pos !== 'number') return;
-    p.editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
+    p.editor.commands.setTextSelection(pos + node.nodeSize); p.editor.view.focus(); // at once: a focus in the next frame lost the first letters typed
   };
   const preview = node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? answers.join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer';
   return (

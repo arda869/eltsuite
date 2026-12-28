@@ -22,6 +22,14 @@ export async function startPagesLook(s, base, axe, found) {
       await p.evaluate((t) => localStorage.setItem('ll.theme', t), theme);
       for (const [path, name, title, blank] of APPS) {
         await p.goto(base + path);
+        // On a phone the files come first, and + Make opens the ways to start in a sheet. Minigames keeps its games on the page.
+        if (width === 390 && path !== '/minigames') {
+          const make = p.getByRole('button', { name: 'Make', exact: true }); await make.waitFor();
+          const e = await edges(p); if (e.left !== 16 || e.right !== 16 || e.wide || e.cards) throw Error(`${name} on a phone should have 16 px at both sides and no row of templates: ${JSON.stringify(e)}`);
+          await axe(p, `${name} start page, ${width} px, ${theme}`, found);
+          await make.click(); const sheet = p.getByRole('dialog', { name: title, exact: true }); await sheet.locator('.mks-first', { hasText: blank }).waitFor(); await p.waitForTimeout(400);
+          await axe(p, `${name}, ${title}, ${width} px, ${theme}`, found); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); continue;
+        }
         await p.getByRole('heading', { name: title, exact: true }).waitFor();
         await p.locator('.mk-cards').getByRole('button', { name: new RegExp('^' + blank) }).waitFor();
         const e = await edges(p), space = width === 390 ? 16 : 32;

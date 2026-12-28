@@ -151,7 +151,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (d.action === 'load' || d.action === 'delete') {
     if (!id(d.draftId)) fail('Choose a saved plan.');
     const ref = drafts.doc(d.draftId), snap = await ref.get();
-    if (!snap.exists || snap.get('classId') !== d.classId) throw new HttpsError('not-found', 'That plan isn’t here any more.');
+    if (!snap.exists || snap.get('classId') !== d.classId) throw new HttpsError('not-found', 'We couldn’t find that plan. It may have been deleted.');
     if (d.action === 'delete') { await ref.delete(); return { deleted: true }; }
     return { draft: snap.data() };
   }
@@ -354,7 +354,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     } catch { warn('lessonAssistant failure status could not be saved'); }
     let review=null;
     if(resumable)try{review=JSON.parse((await job.get()).get('checkpointJson')).pendingReview??null;}catch{}
-    const message=resumable?'Your generated draft is saved. Its quality review could not finish. Retry this step to continue reviewing the saved draft; your approved work is unchanged. ['+failure.phase+':'+failure.reason+']':failure.message;
+    const message=resumable?'We couldn’t finish checking your draft. The draft is saved, and nothing you approved has changed. Try this step again to carry on. ['+failure.phase+':'+failure.reason+']':failure.message;
     throw new HttpsError('unavailable',message,{reason:failure.reason,phase:failure.phase,resumable,review});
   }
 });

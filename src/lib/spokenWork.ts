@@ -18,6 +18,7 @@ type Room = { config: ActivityConfig; state: ActivityState };
  *  only what somebody did counts, or having been in the lesson (`here`) when the teacher ended it. */
 export function spokenIn({ itemId, taskId }: { itemId: string; taskId: string }, { config, state }: Room, here: (uid: string) => boolean): Spoken[] {
   return (state?.people ?? []).flatMap((p) => {
+    if (p.letter) return []; // a whole team, played by the teacher on the board: no learner did it
     const { status } = activityResult(config, state, p.id), ended = state.phase === 'ended' && here(p.id);
     return status === 'notStarted' && !ended ? [] : [{ uid: p.id, ...(p.learnerId ? { learnerId: p.learnerId } : {}), itemId, taskId, done: status === 'finished' || ended }];
   });

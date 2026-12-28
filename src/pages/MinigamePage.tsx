@@ -15,7 +15,7 @@ import './minigame-page.css';
 // One player at one device. The nickname is only in this page: nothing is kept in the browser.
 
 const codeOf = (e: unknown) => String((e as { code?: string })?.code ?? '');
-const GONE = 'This game isn’t here any more. Ask your teacher.';
+const GONE = 'We couldn’t find this game. Ask your teacher for a new link.';
 
 export function MinigamePage() {
   const { code = '' } = useParams();

@@ -160,10 +160,10 @@ export async function checkFileTaskStructure({ generate, args, mode, scope, minu
 export function fileTaskFailure(error) {
   const safe = new GenerationError(error instanceof GenerationError ? error.reason : 'unknown');
   const message = safe.reason === 'editorial'
-    ? 'The draft did not pass its completeness check. Your lesson is unchanged. Please generate a new draft.'
+    ? 'The draft wasn’t complete, so we didn’t use it. Your lesson hasn’t changed. Make a new draft.'
     : safe.reason === 'unknown'
-      ? 'This draft could not finish. Your lesson is unchanged. Please try again.'
-      : safe.message + ' Your lesson is unchanged.';
+      ? 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.'
+      : safe.message + ' Your lesson hasn’t changed.';
   return { failureCode: safe.reason, error: message + ` [${safe.reason}]` };
 }
 
@@ -184,7 +184,7 @@ export function existingFileTaskReply(record, { fileId, fingerprint, executionTo
   if (record.status === 'completed') return { status: 'completed', result: readGenerationResult(record), requestId };
   if (record.status === 'running') return { status: 'running', requestId };
   if (record.status === 'failed') return { status: 'failed', error: record.error ?? '', failureCode: record.failureCode ?? '' };
-  fail('This draft isn’t here any more. Start a new one.');
+  fail('We couldn’t find this draft. Start a new one.');
 }
 
 export function fileTaskHasExpired(record, now = Date.now()) {
@@ -230,10 +230,10 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   const job = db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
   if (!isDraft) {
     let record = (await job.get()).data();
-    if (!record || record.action !== 'fileTaskAiDraft' || record.fileId !== d.fileId) fail('This draft isn’t here any more.');
+    if (!record || record.action !== 'fileTaskAiDraft' || record.fileId !== d.fileId) fail('We couldn’t find this draft. Start a new one.');
     if (fileTaskHasExpired(record)) record = await db.runTransaction(async tx => {
       const current = (await tx.get(job)).data();
-      if (!current || current.action !== 'fileTaskAiDraft' || current.fileId !== d.fileId) fail('This draft isn’t here any more.');
+      if (!current || current.action !== 'fileTaskAiDraft' || current.fileId !== d.fileId) fail('We couldn’t find this draft. Start a new one.');
       return fileTaskHasExpired(current) ? expireFileTask(tx, job, current) : current;
     });
     if (record.status !== 'completed') return { status: record.status, error: record.error ?? '', failureCode: record.failureCode ?? '' };

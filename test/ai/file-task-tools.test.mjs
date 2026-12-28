@@ -133,7 +133,7 @@ test('standalone failures show actionable safe reasons rather than hiding every 
     assert.equal(failed.failureCode, reason);
     assert.ok(failed.error.endsWith(`[${reason}]`));
     if (reason !== 'editorial') assert.ok(failed.error.includes(expected));
-    assert.match(failed.error, /lesson is unchanged/);
+    assert.match(failed.error, /lesson hasn’t changed/);
     assert.doesNotMatch(failed.error, /PRIVATE-CANARY/);
   }
 });
@@ -143,7 +143,7 @@ test('unknown and forged failure reasons never disclose arbitrary exception text
   for (const original of [new Error('PRIVATE-CANARY'), { reason: 'credentials', message: 'PRIVATE-CANARY' }, tampered, null]) {
     assert.deepEqual(fileTaskFailure(original), {
       failureCode: 'unknown',
-      error: 'This draft could not finish. Your lesson is unchanged. Please try again. [unknown]',
+      error: 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again. [unknown]',
     });
   }
 });

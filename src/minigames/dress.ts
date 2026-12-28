@@ -243,6 +243,8 @@ export const clueOf = (game: MiniKind, it: MiniItem): Dress | undefined => { if 
 export function askedOf(game: MiniKind, it: MiniItem, text: string, look: Wardrobe | null): Dress | undefined {
   const t = keyOf(text); if (!t && !it.w) return undefined;
   if (CLUED.includes(game) && t === keyOf(it.c)) return (t ? dressed(game, 'c', it).find((x) => x.d.nodes || x.d.pic)?.d : undefined) ?? (t ? undefined : clueOf(game, it));
+  // A picture alone as the question, where the game has words of its own to say what to do (Sentence train): both are shown.
+  if (game === 'train' && !it.c.trim()) { const d = clueOf(game, it); if (d) return { pic: d.pic, alt: d.alt }; }
   if (['sort', 'potato', 'noughts'].includes(game) && t === keyOf(it.w)) { const d = dressed(game, 'w', it)[0]?.d; if (d?.nodes || d?.pic) return d; }
   return look?.any(text);
 }

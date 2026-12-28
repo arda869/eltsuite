@@ -26,7 +26,7 @@ export const MOST_SOUNDS = 4000;
 const MOST_SOUND_BYTES = 900 * 1024;
 
 const fail = (code, message) => { throw new HttpsError(code, message); };
-const gone = () => new HttpsError('not-found', 'This game isn’t here any more. Ask your teacher.');
+const gone = () => new HttpsError('not-found', 'We couldn’t find this game. Ask your teacher for a new link.');
 const hash = text => createHash('sha256').update(text).digest('hex');
 
 // ------------------------------------------------------------------ where a game is

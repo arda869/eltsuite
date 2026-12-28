@@ -82,7 +82,7 @@ export type ActivityAction =
   | { type: 'moveTile'; tileId: string; to: number }
   | { type: 'turnTile'; tileId: string }
   | { type: 'snapTurn' }
-  | { type: 'snap'; at: number }
+  | { type: 'snap'; at: number; /** The teacher calls for a team. */ who?: string }
   | { type: 'counterPropose'; counter: string; to: string }
   | { type: 'counterVote'; moveId: number; accept: boolean }
   | { type: 'counterCancel' | 'counterPass' }
@@ -423,7 +423,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'turnOrder': {
       // The teacher changes who plays after whom while the game runs. The learner whose turn it is keeps it.
       teacherOnly();
-      if (!['board', 'memory', 'taboo'].includes(c.kind)) throw new Error('Nobody takes turns in this activity.');
+      if (!['board', 'memory', 'taboo'].includes(c.kind) && !c.settings.playTeams) throw new Error('Nobody takes turns in this activity.');
       if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map(p => p.id))) throw new Error('The learners in this game have changed. Try again.');
       const now_ = currentPerson(s)?.id;
       s.people = a.ids.map(id => s.people.find(p => p.id === id)!);
@@ -469,9 +469,9 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running(); if (c.kind !== 'snap') throw new Error('Use the controls for this activity.');
       ownTurn(); turnSnapCard(s); advance(); break;
     case 'snap': {
-      running(); if (c.kind !== 'snap' || actor.teacher || !member) throw new Error('Only players can call Snap.');
-      const who = state.people.find(p => p.id === actor.id)!;
-      callSnap(c, s, actor.id, who.teamId ?? actor.id, a.at, id => s.people.find(p => p.id === id)?.name ?? 'Someone');
+      running(); const who = actor.teacher ? state.people.find(p => p.letter && p.id === a.who) : state.people.find(p => p.id === actor.id);
+      if (c.kind !== 'snap' || !who) throw new Error('Only players can call Snap.');
+      callSnap(c, s, who.id, who.teamId ?? who.id, a.at, id => s.people.find(p => p.id === id)?.name ?? 'Someone');
       break;
     }
     case 'counterPropose': {

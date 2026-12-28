@@ -89,7 +89,7 @@ export async function giveFeedback(db,{classId,activityId,uid,give}) {
   for(const g of list) {
     const ref=activity.collection('sessions').doc(g.sessionId),held=checks.doc('talk_'+g.sessionId);
     const [s,h]=await Promise.all([ref.get(),held.get()]);
-    if(!s.exists||!h.exists||h.get('taskKey')!==`talk_${activityId}`)throw new HttpsError('not-found','That feedback isn’t here any more.');
+    if(!s.exists||!h.exists||h.get('taskKey')!==`talk_${activityId}`)throw new HttpsError('not-found','We couldn’t find that feedback. It may have been deleted.');
     let feedback;try{feedback=givenFeedback(h.get('draft'),g.edit??h.get('edit'));}catch(e){throw new HttpsError('invalid-argument',e.message);}
     const marks=feedback.crit?Object.fromEntries(Object.entries(feedback.crit).filter(([,m])=>typeof m==='number')):{},now=Date.now(),batch=db.batch();
     batch.update(ref,{feedback,...(feedback.crit?{teacherCrit:marks}:{}),feedbackState:'complete',status:'complete',checkedBy:uid,checkedAt:now,updatedAt:now});

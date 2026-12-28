@@ -63,9 +63,9 @@ export const openSharedDocumentLink = onCall({ region: 'us-central1', maxInstanc
   const db = getFirestore(), ref = db.doc(`sharedDocs/${id}`);
   await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
-    if (!snap.exists || snap.get('kind') !== 'doc' || snap.get('deletedAt')) throw new HttpsError('not-found', 'This document link is no longer available.');
+    if (!snap.exists || snap.get('kind') !== 'doc' || snap.get('deletedAt')) throw new HttpsError('not-found', 'This link doesn’t work any more. Ask the document’s owner for a new one.');
     const data = snap.data(), link = data.link;
-    if (!link || !sameToken(link.token, supplied) || !['org', 'anyone'].includes(link.mode)) throw new HttpsError('permission-denied', 'This document link is no longer available.');
+    if (!link || !sameToken(link.token, supplied) || !['org', 'anyone'].includes(link.mode)) throw new HttpsError('permission-denied', 'This link doesn’t work any more. Ask the document’s owner for a new one.');
     const ownerAccount = await tx.get(db.doc(`accounts/${data.owner}`));
     const ownerOrgId = ownerAccount.get('org') || null;
     if ((link.orgId || null) !== ownerOrgId) throw new HttpsError('permission-denied', 'The document’s owner needs to update this link.');

@@ -1,3 +1,5 @@
+import { gameInFile } from '../minigames/fromFile';
+import { miniNeeds } from '../minigames/needs';
 import { sureOfSamples } from '../minigames/samples';
 import { CantOpen } from '../components/CantOpen';
 import { Opening } from '../components/Opening';
@@ -246,7 +248,7 @@ export function DocPage() {
           {d && teacher && (
             <button type="button" className={'btn dp-share' + (adds ? '' : ' primary')} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share the file once the upload has finished' : undefined} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
               kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
-              { label: 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
+              { label: kind === 'minigame' ? 'Share with colleagues or learners…' : 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
               ...(kind === 'minigame' ? ['sep' as const, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) }] : []),
             ]) : setSharing(true))}>
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
@@ -309,7 +311,9 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
       classes={gives ? { list: (mine ?? []).filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name })), onPick: setCls } : undefined}
       more={said && <p className="s2-msg" role="status">{said} Open Learners, beside the PDF, to see who has handed in.</p>}
       roles={rolesFor(live.kind)}
-      teachersOnly={!['doc', 'pdf', 'file'].includes(live.kind)}
+      teachersOnly={!['doc', 'pdf', 'file', 'minigame'].includes(live.kind)}
+      plays={live.kind === 'minigame'}
+      before={live.kind === 'minigame' ? async (people) => (people.some((p) => p.role === 'learner') && miniNeeds(gameInFile(live))) || true : undefined}
       itemName={live.title}
       ownerId={live.owner}
       ownerName={live.ownerName}
@@ -325,6 +329,8 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
         open: live.kind === 'doc' && live.link?.token ? live.link.mode : null,
         link: async (people) => { check(people); await shareToRead(live, people); return { type: 'doc', id: live.id }; },
         copies: copiesOfDoc(live), copyOf: { type: 'doc', id: live.id },
+        // An email leads to the file, which is for colleagues.
+        teachersOnly: live.kind === 'minigame',
       }}
       onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do. Check your connection and try again.`))}
       onRemove={(k) => {

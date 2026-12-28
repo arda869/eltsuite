@@ -3,8 +3,8 @@ import { ACTIVITY_LABELS, hasActivityKey, type ActivityConfig } from './model';
 import { currentPerson, type ActivityState } from './state';
 import { fishMover } from './goFish';
 import { moverOf, speakerOf } from './gridgame/game';
-import { activityResult, type ActivityResult } from './results';
-import { PlayerPiece, firstName, playerColours } from './players';
+import { activityResult, teamProgress, type ActivityResult } from './results';
+import { PlayerPiece, callName, playerColours } from './players';
 import './livePane.css';
 
 // The teacher's side of a running activity, in the live teaching pane: the activity's name and its
@@ -27,6 +27,8 @@ export type PaneExtras = {
   detail?: (personId: string) => ReactNode;
   /** After the list: learners without a place, what the groups decided. */
   after?: ReactNode;
+  /** The first thing in the pane: “Play in teams”. */
+  top?: ReactNode;
 };
 
 const DOTS = <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /><circle cx="19" cy="12" r="1.8" fill="currentColor" /></svg>;
@@ -64,18 +66,21 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
   const [open, setOpen] = useState('');
   const colours = playerColours(s.people);
   // In Go fish the one to move can be a whole team, or a computer player who is in nobody’s row.
-  const turn = s.phase !== 'running' ? undefined : c.kind === 'goFish' ? fishMover(s.fish)?.who[0] : s.grid ? gridTurn(s.grid) : TURN_KINDS.includes(c.kind) ? currentPerson(s)?.id : undefined;
+  const turn = s.phase !== 'running' ? undefined : c.kind === 'goFish' ? fishMover(s.fish)?.who[0] : s.grid ? gridTurn(s.grid) : c.settings.playTeams && c.kind === 'backToBoard' ? s.board?.done ? undefined : s.board?.guesser : TURN_KINDS.includes(c.kind) || c.settings.playTeams ? currentPerson(s)?.id : undefined;
   const people = s.people.map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
-  const share = (r: ActivityResult) => Math.max(0, Math.min(1, r.total ? r.done / r.total : 0));
+  // Teams: how far each one is by the score of this game, never by what a learner did on their own.
+  const teams = !!c.settings.playTeams, race = Object.fromEntries(teams ? s.people.map(p => [p.id, teamProgress(c, s, p.id)]) : []);
+  const share = (p: { id: string; result: ActivityResult }) => race[p.id]?.share ?? Math.max(0, Math.min(1, p.result.total ? p.result.done / p.result.total : 0));
   // A race: whoever is furthest is first. People level with each other keep the order they play in.
-  const ranked = [...people].sort((a, b) => share(b.result) - share(a.result) || a.n - b.n);
+  const ranked = [...people].sort((a, b) => share(b) - share(a) || a.n - b.n);
   const count = (k: ActivityResult['status']) => people.filter(p => p.result.status === k).length;
-  const finished = count('finished'), waiting = count('notStarted'), playing = people.length - finished - waiting;
+  const finished = count('finished'), waiting = teams ? 0 : count('notStarted'), playing = people.length - finished - waiting;
   const parts = [playing || (!finished && !waiting) ? `${playing} playing` : '', finished ? `${finished} finished` : '', waiting && (playing || finished) ? `${waiting} not started` : waiting ? `${waiting} not started yet` : ''].filter(Boolean);
-  const overall = people.length ? people.reduce((sum, p) => sum + share(p.result), 0) / people.length : 0;
-  const value = (r: ActivityResult) => (c.kind === 'board' ? String(r.done + 1) : r.total > 1 ? `${r.done}/${r.total}` : r.status === 'finished' ? 'Done' : '');
+  const overall = teams && finished === people.length ? 1 : people.length ? people.reduce((sum, p) => sum + share(p), 0) / people.length : 0;
+  const value = (id: string, r: ActivityResult) => (race[id] ? race[id].value : c.kind === 'board' ? String(r.done + 1) : r.total > 1 ? `${r.done}/${r.total}` : r.status === 'finished' ? 'Done' : '');
   const press = (id: string) => { onSelect(id); setOpen(open === id ? '' : id); };
-  return <section className="lr ca-live-progress" aria-label="Learner progress">
+  return <section className="lr ca-live-progress" aria-label={teams ? 'Team progress' : 'Learner progress'}>
+    {extras.top}
     <header className="lr-head">
       <i className={`lr-dot ${s.phase === 'running' ? 'live' : ''}`} aria-hidden="true" />
       <h3>{ACTIVITY_LABELS[c.kind]}<span className="sr-only">: {stateWord(s)}</span></h3>
@@ -92,20 +97,20 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
         <span className="lr-bar" aria-hidden="true"><i style={{ width: `${g.progress}%` }} /></span>{g.done && <span className="sr-only">Finished</span>}
       </button></li>)}</ul>}
     {people.length === 0 ? <p className="hint lr-none">No learners yet. They’ll appear here when they join the activity.</p> :
-    <ol className="lr-list" aria-label="Learners">{ranked.map(p => {
+    <ol className="lr-list" aria-label={teams ? 'Teams' : 'Learners'}>{ranked.map(p => {
       const isOpen = open === p.id, now = p.id === turn;
       return <li key={p.id} className={`${now ? 'now' : ''} ${isOpen ? 'open' : ''} st-${p.result.status}`}>
         <button type="button" className={'lr-row' + (p.id === selected ? ' selected' : '')} aria-expanded={isOpen} onClick={() => press(p.id)} title={p.name}>
           <PlayerPiece player={p} colour={colours[p.id]} size={28} />
-          <b>{firstName(p.name)}</b>
+          <b>{callName(p)}</b>
           {now && <span className="lr-now-mark" title="Playing now">{c.kind === 'board' ? DIE : PLAY}<span className="sr-only">Playing now</span></span>}
           {p.result.correct !== null && <span className={`lr-mark ${p.result.correct ? 'correct' : 'wrong'}`}>{p.result.correct ? '✓' : 'Review'}</span>}
-          <span className="lr-value">{c.kind === 'board' && <span className="sr-only">Square </span>}{value(p.result)}</span>
-          <span className="lr-bar" aria-hidden="true"><i style={{ width: `${share(p.result) * 100}%`, background: `var(--pp-${(colours[p.id] ?? 0) + 1})` }} /></span>
+          <span className="lr-value">{c.kind === 'board' && <span className="sr-only">Square </span>}{value(p.id, p.result)}</span>
+          <span className="lr-bar" aria-hidden="true"><i style={{ width: `${share(p) * 100}%`, background: `var(--pp-${(colours[p.id] ?? 0) + 1})` }} /></span>
         </button>
-        {isOpen && <div className="lr-detail" role="region" aria-label={`${p.name}’s response`}>
-          <small className="lr-detail-state">{p.result.status === 'finished' ? 'Finished' : p.result.status === 'playing' ? 'Playing' : 'Not started'}{hasActivityKey(c) ? '' : ' · no right or wrong answer'}</small>
-          {p.result.details.length ? <dl>{p.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">No answers yet. They’ll appear here when this learner plays.</p>}
+        {isOpen && <div className="lr-detail" role="region" aria-label={teams ? p.name : `${p.name}’s response`}>
+          <small className="lr-detail-state">{p.result.status === 'finished' ? 'Finished' : p.result.status === 'playing' ? 'Playing' : 'Not started'}{teams || hasActivityKey(c) ? '' : ' · no right or wrong answer'}</small>
+          {p.result.details.length ? <dl>{p.result.details.map((d, n) => <div key={n} className={d.correct === true ? 'correct' : d.correct === false ? 'wrong' : ''}><dt>{d.label}</dt><dd>{d.value}{d.correct !== undefined && <span className="sr-only">{d.correct ? ' Correct' : ' Check this answer'}</span>}</dd></div>)}</dl> : <p className="hint">{teams ? 'Nothing yet. This team’s answers will appear here when it plays.' : 'No answers yet. They’ll appear here when this learner plays.'}</p>}
           {extras.detail?.(p.id)}
         </div>}
       </li>;

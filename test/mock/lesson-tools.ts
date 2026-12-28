@@ -20,7 +20,7 @@ export async function mockLessonTools(d:any) {
  }
  // For screenshots of the progress card: a wait, or a failure, set in the browser.
  const wait=Number(localStorage.getItem('mockLessonToolDelayMs')||0);if(wait>0)await new Promise(resolve=>setTimeout(resolve,Math.min(wait,20000)));
- if(localStorage.getItem('mockLessonToolFail'))return {data:{status:'failed',error:'We couldn’t finish this draft just now. Try again in a moment. Your lesson is unchanged.'}};
+ if(localStorage.getItem('mockLessonToolFail'))return {data:{status:'failed',error:'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.'}};
  let result:any;
  if(d.step==='ideas')result={ideas:d.mode==='differentiate'?[{title:'Add choices',reason:'Recognise the form before recalling it.',direction:'Turn each gap into a choice.',kind:'support'},{title:'Recall independently',reason:'Remove the word bank.',direction:'Keep open gaps without a word bank.',kind:'challenge'}]:[{title:'Plan a weekend',reason:'Use the language to agree on a plan.',direction:'Create a decision task.',kind:'next'},{title:'Compare two plans',reason:'Read for a purpose.',direction:'Create a short reading comparison.',kind:'next'}]};
  else if(d.mode==='edit'&&localStorage.getItem('mockLessonToolEdit')){const e=JSON.parse(localStorage.getItem('mockLessonToolEdit')!);result={edited:true,scripted:true,activity:{title:e.title,instructions:e.instructions},native:{content:e.content,key:e.key??{},notes:e.notes??''},issues:e.note?[e.note]:[]};} // a scripted reply, for the public screenshots

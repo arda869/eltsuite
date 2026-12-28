@@ -64,7 +64,7 @@ export async function saveTogether(classId: string, itemId: string, taskId: stri
   let wrote: Stored | null = null;
   const out = await runTransaction(db, async (tx): Promise<SavedTogether> => {
     const now = await read(classId, itemId, taskId, (ref) => tx.get(ref));
-    if (!now) throw Object.assign(new Error('This task isn’t here any more.'), { code: 'not-found' });
+    if (!now) throw Object.assign(new Error('We couldn’t find this task. It may have been deleted.'), { code: 'not-found' });
     const print = printStored(now), brought = print !== known.print;
     let words = mine, there = known.words;
     if (brought) {

@@ -67,7 +67,7 @@ export async function chatGames(s, base, axe, out) {
 
   // ---- the teacher sees it; the same game shared from its page goes to a colleague as a card
   await as('teacher'); await p.goto(`${base}/people?c=${demo.miaChat}`); await main.locator('.gamecard-plays li', { hasText: 'Mia' }).waitFor(); await shot('8-teacher-results');
-  await p.goto(`${base}/doc/mg-one`); await p.getByRole('button', { name: 'Share', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share with colleagues…', exact: true }).click(); const share = p.getByRole('dialog', { name: /^Share “/ });
+  await p.goto(`${base}/doc/mg-one`); await p.getByRole('button', { name: 'Share', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share with colleagues or learners…', exact: true }).click(); const share = p.getByRole('dialog', { name: /^Share “/ });
   await share.getByRole('combobox').first().click(); await share.getByRole('combobox').first().fill('Lena'); await p.getByRole('option', { name: /Lena/ }).first().click(); await share.getByRole('button', { name: 'Send', exact: true }).click();
   await p.waitForFunction((id) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, m]) => k.startsWith(`chats/${id}/msgs/`) && JSON.stringify(m.content ?? '').includes('miniGame') && m.file?.id === 'mg-one'), demo.lenaChat);
   // A colleague's game: a copy of their own, and into a lesson.

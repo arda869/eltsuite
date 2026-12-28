@@ -5,7 +5,7 @@ import { topicLetsIn } from '../learning/assessment.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes, TEAM_KINDS, cleanTeams, configForTeams, teamPlayer } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
@@ -32,11 +32,13 @@ async function access(db, auth, data) {
   return { root, taskRef, teacher, canOpenTask, itemType: item.get('type'), context:{classId,itemId,taskId,activityId}, run: root.collection('activities').doc(`${taskId}_${activityId}`), uid: auth.uid };
 }
 
-function writeViews(tx, run, roomId, room, context) {
+// Playing in teams (playTeams.ts): nobody in the room has a device. `watchers` are the learners who opened the lesson: each
+// gets the board as someone who isn't playing sees it.
+function writeViews(tx, run, roomId, room, context, watchers = []) {
   // The canonical room is teacher-only. Each learner has a separate document;
   // no peer card or unrevealed opinion is present in its network payload.
-  for (const p of room.state.people) tx.set(run.collection('views').doc(p.id), clone({
-    roomId, roomName: room.name, config: projectPictures(configForLearner(room.config, room.state, p.id),context), state: stateForLearner(room.config, room.state, p.id),
+  for (const id of room.config.settings.playTeams ? watchers : room.state.people.map(p => p.id)) tx.set(run.collection('views').doc(id), clone({
+    roomId, roomName: room.name, config: projectPictures(configForLearner(room.config, room.state, id),context), state: stateForLearner(room.config, room.state, id),
     pending: false,
   }));
 }
@@ -50,11 +52,11 @@ async function readSealed(tx, run, rooms) {
   const snaps = await tx.getAll(...wanted.map(r => sealedRef(run, r.id)));
   wanted.forEach((r, n) => { r.data.state = unsealRoomState(r.data.config, r.data.state, snaps[n].data()); });
 }
-function writeRoom(tx, ref, run, roomId, room, context) {
+function writeRoom(tx, ref, run, roomId, room, context, watchers) {
   const { state, sealed } = sealRoomState(room.config, room.state);
   tx.set(ref, clone({ ...room, state }));
   if (sealed) tx.set(sealedRef(run, roomId), clone(sealed));
-  writeViews(tx, run, roomId, room, context);
+  writeViews(tx, run, roomId, room, context, watchers);
 }
 
 const millis = at => typeof at === 'number' ? at : typeof at?.toMillis === 'function' ? at.toMillis() : typeof at?.seconds === 'number' ? at.seconds * 1000 : 0;
@@ -93,10 +95,8 @@ async function pairsOnTheSpot(a, people, now, size = 2) {
 // them the run no longer matches, and it is regrouped (at once if nobody has played yet).
 const basisOf = (way, set, versions) => JSON.stringify([way, set?.id ?? null, (set?.groups ?? []).map(g => [g.id, [...(g.members ?? [])].sort()]), versions ?? null]);
 
-const OWN_WORK_KINDS = ['languageMaze', 'logicGrid', 'formFill'];
-// Starts the run: works out the way from the task, makes the rooms and gives every learner their view.
-// With `only: 'basis'` nothing is written: it answers what a run started now would be built from.
-async function startRun(db, a, data, now, replace, only) {
+// The activity as it is saved in its task, checked and ready to start.
+async function savedActivity(db, a, data) {
   const [source, task] = await Promise.all([a.taskRef.collection('private').doc('activities').get(), a.taskRef.get()]);
   const node = source.get('nodes')?.[data.activityId];
   if (!node) throw new HttpsError('failed-precondition', 'Save the activity before starting.');
@@ -104,6 +104,14 @@ async function startRun(db, a, data, now, replace, only) {
   const config = await rehomePictures(db,a,configFromNode(node, task.get('interaction'))), issues = validateActivity(config);
   if (issues.length) throw new HttpsError('failed-precondition', issues[0].message, { issues });
   if (new TextEncoder().encode(JSON.stringify(config)).length > 650000) throw new HttpsError('failed-precondition', 'The activity is too large to play live. Use uploaded pictures instead of pasted picture data.');
+  return { task, config };
+}
+
+const OWN_WORK_KINDS = ['languageMaze', 'logicGrid', 'formFill'];
+// Starts the run: works out the way from the task, makes the rooms and gives every learner their view.
+// With `only: 'basis'` nothing is written: it answers what a run started now would be built from.
+async function startRun(db, a, data, now, replace, only) {
+  const { task, config } = await savedActivity(db, a, data);
   const [roster, live] = await Promise.all([a.root.collection('learners').get(), a.root.collection('live').doc('state').get()]);
   let people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
   if (!people.length) throw new HttpsError('failed-precondition', 'No learners here yet. Share the code so they can join, then start the activity.');
@@ -141,7 +149,7 @@ async function startRun(db, a, data, now, replace, only) {
     if (existing.exists && !replace) throw new HttpsError('already-exists', 'This activity has already started. Open its current run.');
     const oldRooms = existing.get('roomIds') ?? [];
     const oldSnapshots = oldRooms.length ? await tx.getAll(...oldRooms.map(id => a.run.collection('rooms').doc(id))) : [];
-    for (const uid of new Set([...oldSnapshots.flatMap(s => (s.get('state.people') ?? []).map(p => p.id)), ...(existing.get('unassigned') ?? []).map(p => p.id)])) if (!people.some(p => p.id === uid)) tx.delete(a.run.collection('views').doc(uid));
+    for (const uid of new Set([...oldSnapshots.flatMap(s => (s.get('state.people') ?? []).map(p => p.id)), ...(existing.get('unassigned') ?? []).map(p => p.id), ...(existing.get('watchers') ?? [])])) if (!people.some(p => p.id === uid)) tx.delete(a.run.collection('views').doc(uid));
     for (const roomId of oldRooms) if (!rooms.some(r => r.id === roomId)) { tx.delete(a.run.collection('rooms').doc(roomId)); tx.delete(sealedRef(a.run, roomId)); }
     for (const room of rooms) {
       let state = initialActivity(config, room.people);
@@ -159,12 +167,99 @@ async function startRun(db, a, data, now, replace, only) {
   });
 }
 
+// ---- Playing in teams: a class with no phones, and the teacher plays for each team on the class board. The run keeps its
+// `teams` and one room whose players are the teams. Only a teacher of the class gets here, and nothing is kept with a learner.
+const TEAMS_WAIT = { pending: true, teams: true, message: 'Your teacher will start the game. Watch it here or on the class board.' };
+const moved = (meta, rooms) => rooms.some(r => r.exists && r.get('state.seq') !== meta.get('startSeqs')?.[r.id]);
+const teamsWrong = () => new HttpsError('invalid-argument', 'You can have two to six teams.');
+
+// The teams, for the next team game of this live lesson: with their names and their order (lib/live.ts, `teams`).
+const keepTeams = (tx, a, data, teams) => tx.set(a.root.collection('live').doc('state'), { teams: { itemId: data.itemId, list: teams.map(t => ({ id: t.id, name: t.name })) } }, { merge: true });
+
+// Turns teams on (`teams`: the list) or off (null), and changes them: any way before the start; while playing, a new name
+// or one more team. A game somebody has played is only given up when the teacher has said so (`replace`).
+async function changeTeams(db, a, data, now) {
+  const teams = data.teams === null ? null : cleanTeams(data.teams);
+  if (data.teams !== null && !teams) throw teamsWrong();
+  if (teams) {
+    const source = await a.taskRef.collection('private').doc('activities').get(), node = source.get('nodes')?.[data.activityId];
+    if (!node) throw new HttpsError('failed-precondition', 'Save the activity before starting.');
+    if (!TEAM_KINDS.includes(node.attrs?.kind)) throw new HttpsError('failed-precondition', 'This activity can’t be played in teams.');
+  }
+  const done = await db.runTransaction(async tx => {
+    const meta = await tx.get(a.run), ids = meta.get('roomIds') ?? [], was = meta.get('teams') ?? null;
+    const rooms = ids.length ? await tx.getAll(...ids.map(id => a.run.collection('rooms').doc(id))) : [];
+    if (!teams && !was) return { teams: false };
+    if (teams && was && data.replace !== true) {
+      if (JSON.stringify(teams) === JSON.stringify(was)) return { teams: true };
+      if (rooms.length) {
+        if (was.some(t => !teams.some(x => x.id === t.id))) throw new HttpsError('failed-precondition', 'You can only remove a team before the game starts.');
+        const room = rooms[0].data(), untouched = !moved(meta, rooms);
+        for (const t of teams) {
+          const player = room.state.people.find(p => p.id === t.id);
+          if (player) { player.name = t.name; continue; }
+          room.state.people.push(teamPlayer(t)); room.state.positions[t.id] = 0;
+          joinDominoes(room.config, room.state, t.id); pairJoin(room.config, room.state, teamPlayer(t));
+        }
+        room.state.seq++;
+        writeRoom(tx, rooms[0].ref, a.run, rooms[0].id, room, a.context, meta.get('watchers'));
+        keepTeams(tx, a, data, teams);
+        tx.update(a.run, { teams, ...(untouched ? { [`startSeqs.${rooms[0].id}`]: room.state.seq } : {}), updatedAt: FieldValue.serverTimestamp() });
+        return { teams: true };
+      }
+      keepTeams(tx, a, data, teams);
+      tx.update(a.run, { teams, updatedAt: FieldValue.serverTimestamp() });
+      return { teams: true };
+    }
+    if (data.replace !== true && moved(meta, rooms)) return { played: true };
+    const learners = [...new Set([...(was ? meta.get('watchers') ?? [] : rooms.flatMap(r => (r.get('state.people') ?? []).map(p => p.id))), ...(meta.get('unassigned') ?? []).map(p => p.id)])];
+    for (const r of rooms) { tx.delete(r.ref); tx.delete(sealedRef(a.run, r.id)); }
+    for (const uid of learners) if (teams) tx.set(a.run.collection('views').doc(uid), TEAMS_WAIT); else tx.delete(a.run.collection('views').doc(uid));
+    if (!teams) { tx.delete(a.run); return { teams: false, off: true }; }
+    keepTeams(tx, a, data, teams);
+    tx.set(a.run, { itemId: data.itemId, taskId: data.taskId, activityId: data.activityId, teams, watchers: learners, roomIds: [], startSeqs: {}, updatedAt: FieldValue.serverTimestamp() });
+    return { teams: true };
+  });
+  // Without teams a class lesson goes back to what it does: the activity starts for the learners, if there are any.
+  if (done.off && a.itemType === 'lesson') {
+    try { await startRun(db, a, data, now, false); done.started = true; }
+    catch (e) { if (e?.code === 'already-exists') done.started = true; else if (e?.code !== 'failed-precondition') throw e; }
+  }
+  return done;
+}
+
+async function startTeams(db, a, data, now, replace) {
+  const { config: saved } = await savedActivity(db, a, data), config = configForTeams(saved);
+  await db.runTransaction(async tx => {
+    const meta = await tx.get(a.run), teams = data.teams === undefined ? meta.get('teams') : cleanTeams(data.teams);
+    if (!meta.get('teams')) throw changed();
+    if (!teams || !TEAM_KINDS.includes(config.kind)) throw teamsWrong();
+    if ((meta.get('roomIds') ?? []).length && !replace) throw new HttpsError('already-exists', 'This activity has already started. Open its current run.');
+    const state = transition(config, initialActivity(config, teams.map(teamPlayer)), { type: 'start' }, { id: a.uid, teacher: true }, now);
+    writeRoom(tx, a.run.collection('rooms').doc('class'), a.run, 'class', { name: 'Teams', config, state }, a.context, meta.get('watchers'));
+    keepTeams(tx, a, data, teams);
+    tx.update(a.run, { teams, roomIds: ['class'], startSeqs: { class: state.seq }, updatedAt: FieldValue.serverTimestamp() });
+  });
+}
+
+// A learner who opens the lesson while teams play has no place in the game: they see the board and whose turn it is.
+async function watchTeams(db, a) {
+  await db.runTransaction(async tx => {
+    const meta = await tx.get(a.run), id = meta.get('roomIds')?.[0];
+    if (!meta.get('teams')) return;
+    const room = id ? (await tx.get(a.run.collection('rooms').doc(id))).data() : null, watchers = [...new Set([...(meta.get('watchers') ?? []), a.uid])];
+    if (room) writeViews(tx, a.run, id, room, a.context, [a.uid]); else tx.set(a.run.collection('views').doc(a.uid), TEAMS_WAIT);
+    tx.update(a.run, { watchers });
+  });
+}
+
 // A learner who opens a running activity and has no room yet (they joined the class or the lesson after it
 // started) is put where they belong: their own room, the class's room, or their group's. In pairs made on the
 // spot they join a pair as an odd learner does at the start, or open a new one (lateRoom). With the teacher's own grouping and no group, they wait for the teacher.
 async function joinOnOpen(db, a, now) {
   const view = await a.run.collection('views').doc(a.uid).get();
   if (view.exists && view.get('pending') !== true) return;
+  if ((await a.run.get()).get('teams')) return watchTeams(db, a);
   try { await joinRun(db, a, a.uid, undefined, now, true); }
   catch (e) { if (!['failed-precondition', 'permission-denied'].includes(e?.code)) throw e; }
 }
@@ -176,7 +271,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
   if (!person.exists) throw deny();
   await db.runTransaction(async tx => {
     const meta = await tx.get(a.run);
-    if (!meta.exists) throw deny();
+    if (!meta.exists || meta.get('teams')) throw deny();
     const roomIds = meta.get('roomIds') ?? [];
     const refs = roomIds.map(id => a.run.collection('rooms').doc(id));
     const snapshots = await tx.getAll(...refs);
@@ -275,8 +370,13 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
   if (op === 'prepare') {
     // The teacher's own start: Restart, and the Start button where an activity does not start by itself.
     if (!a.teacher) throw deny();
-    await startRun(db, a, data, now, data.replace === true);
+    if ((await a.run.get()).get('teams')) await startTeams(db, a, data, now, data.replace === true);
+    else await startRun(db, a, data, now, data.replace === true);
     return { started: true };
+  }
+  if (op === 'teams') {
+    if (!a.teacher) throw deny();
+    return changeTeams(db, a, data, now);
   }
   if (op === 'regroup') {
     // The teacher changed the Interaction, the groups or the versions. If nobody has made a move the activity is
@@ -286,6 +386,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     if (!meta.exists) return { regrouped: false };
     // A run started before runs kept what they were made from has no basis to compare with. Nothing is known to
     // have changed, so it carries on untouched: no notice, no offer to restart, learners' answers stay.
+    // Nor do groups and versions change a game between teams.
     if (meta.get('basis') === undefined) return { regrouped: false, same: true };
     const basis = await startRun(db, a, data, now, true, 'basis');
     if (basis !== null && basis === meta.get('basis')) return { regrouped: false, same: true };
@@ -319,7 +420,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     const roster = op === 'pairOpinions' ? await a.root.collection('learners').get() : null;
     return db.runTransaction(async tx => {
       const meta = await tx.get(a.run);
-      if (!meta.exists) throw deny();
+      if (!meta.exists || meta.get('teams')) throw deny();
       const snapshots = await tx.getAll(...(meta.get('roomIds') ?? []).map(id => a.run.collection('rooms').doc(id)));
       if (op === 'pairOpinions') {
         if (snapshots.some(s => s.get('config.kind') !== 'opinion')) throw deny();
@@ -371,7 +472,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     const [meta, snap] = await Promise.all([tx.get(a.run), tx.get(a.run.collection('rooms').doc(data.roomId))]);
     if (!meta.exists || !snap.exists || !(meta.get('roomIds') ?? []).includes(data.roomId)) throw deny();
     const room = snap.data();
-    if (!a.teacher && !room.state.people.some(p => p.id === a.uid)) throw deny();
+    if (!a.teacher && (meta.get('teams') || !room.state.people.some(p => p.id === a.uid))) throw deny(); // nobody but the teacher plays for a team
     await readSealed(tx, a.run, [{ id: data.roomId, data: room }]);
     const personal = !a.teacher && personalCommands.has(data.command.type);
     const actorRevision = room.state.actorRevisions?.[a.uid] ?? 0;
@@ -396,8 +497,11 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     catch (e) { throw new HttpsError('failed-precondition', e.message || 'Try the next step.'); }
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
     if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');
-    writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context);
-    tx.update(a.run, { updatedAt: FieldValue.serverTimestamp() });
+    writeRoom(tx, snap.ref, a.run, data.roomId, room, a.context, meta.get('watchers'));
+    // A new turn order is the order of the teams from now on, here and in the next team game.
+    const order = meta.get('teams') && command.type === 'turnOrder' ? room.state.people.map(p => ({ id: p.id, name: p.name })) : null;
+    if (order) keepTeams(tx, a, data, order);
+    tx.update(a.run, { ...(order ? { teams: order } : {}), updatedAt: FieldValue.serverTimestamp() });
     return { seq: room.state.seq };
   });
 }

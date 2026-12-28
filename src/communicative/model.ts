@@ -62,7 +62,7 @@ export type ActivitySettings = {
   dominoPlay?: 'chain' | 'hands' | 'team' | 'solo'; // dominoes: order the whole line, take turns from your own tiles, place your own tiles as a team (no turns), or build the whole line on your own
   // mode (how the rooms are laid out) and way (how the task is done) are worked out from the task's Interaction
   // (way.ts). Older activities saved a mode of their own; it is read only when the task has no Interaction.
-  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; turnOrderIds?: string[]; boardStyle?: string; /* a BoardStyle, or the name of a shape no longer offered: always read it with boardStyleOf */ turnOrder?: 'fixed' | 'random';
+  mode: 'class' | 'groups' | 'individual'; way?: Interaction; teamScoring?: boolean; teamNames?: Record<string,string>; /* set by the server: the players are teams the teacher plays for (playTeams.ts) */ playTeams?: boolean; turnOrderIds?: string[]; boardStyle?: string; /* a BoardStyle, or the name of a shape no longer offered: always read it with boardStyleOf */ turnOrder?: 'fixed' | 'random';
   gridSize?: 3 | 4 | 5; freeCentre?: boolean; winRule?: 'line' | 'twoLines' | 'full'; showCalls?: boolean;
   learnerCalls?: 'none' | 'current' | 'list';
   seconds?: number; timerDirection?: 'down' | 'up'; timerFor?: 'class' | 'individual' | 'group'; timerSize?: 'large' | 'inline'; pinsVisible?: 'reveal' | 'after' | 'always'; pinMove?: boolean; colours?: ActivityColours; scoring?: boolean; useful?: string; listenerTask?: string;
@@ -93,7 +93,7 @@ export type ActivitySettings = {
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set
 } & GridSettings & PairSettings;
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
-export type Participant = { id: string; name: string; learnerId?: string; teamId?: string };
+export type Participant = { id: string; name: string; learnerId?: string; teamId?: string; /** A whole team playing as one (playTeams.ts): its letter. */ letter?: string };
 export type ActivityIssue = { field: string; message: string };
 
 export function validateActivity(c: ActivityConfig): ActivityIssue[] {

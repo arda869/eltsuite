@@ -31,7 +31,7 @@ export function InvitePage() {
   if (!inv)
     return (
       <Frame>
-        <h1>This invitation is no longer available</h1>
+        <h1>We couldn’t find this invitation</h1>
         <p className="hint">The admin may have cancelled the invitation. Ask them for a new one.</p>
         <Link className="btn" to="/">
           Go to ELT Suite

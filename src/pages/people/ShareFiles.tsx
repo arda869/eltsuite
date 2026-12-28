@@ -40,8 +40,10 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
   const first = c.kind === 'dm' ? (c.names[others[0]] ?? 'They').split(' ')[0] : 'Everyone here';
 
   const sendFile = async (d: SharedDoc) => {
-    await shareToRead(d, people);
-    if (d.kind === 'minigame' && gameReady(d)) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
+    // A game that learners get is played in the chat: they aren't given the file.
+    const plays = d.kind === 'minigame' && gameReady(d);
+    if (!plays || !learners) await shareToRead(d, people);
+    if (plays) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
     await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}.`));
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {

@@ -166,7 +166,7 @@ try {
     const w = p.locator('.s2'); await w.waitFor();
     await w.getByPlaceholder(/Add colleagues/).fill(mate.name.split(' ')[0]);
     await p.getByRole('option', { name: new RegExp(mate.name) }).first().click();
-    await w.getByText(/You all work in the same file/).waitFor();
+    await w.getByText(/They work in the same file as you/).waitFor();
     await w.getByRole('button', { name: 'What they can do' }).click();
     await p.getByRole('option', { name: 'Get a copy' }).click();
     await w.getByText('They each get their own copy to change. Yours stays the same.').waitFor();

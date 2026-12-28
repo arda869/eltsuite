@@ -126,7 +126,7 @@ export async function shareSends(s, base, axe, out) {
   // ---- one address refused by the mail server: only that one is tried again
   await btn('Send an email').click(); await pick('Lena', 'Lena', email); await pick('Kofi', 'Kofi', email);
   await p.evaluate(() => sessionStorage.setItem('mockMailFail', 'EENVELOPE lena@'));
-  await btn('Send', email).click(); await said(email, /We couldn’t send it to Lena Park/);
+  await btn('Send', email).click(); await said(email, /We couldn’t send the email to Lena Park/);
   await p.evaluate(() => sessionStorage.removeItem('mockMailFail'));
   await btn('Send again', email).click(); await said(dialog, /on its way to Lena Park and Kofi Mensah/);
   assert.deepEqual((await mail()).slice(3).map((m) => m.to.address), ['kofi@harbour.example', 'lena@harbour.example']);

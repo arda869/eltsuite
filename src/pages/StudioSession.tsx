@@ -329,7 +329,7 @@ export function StudioSession() {
         <header className="studio-bar">
           <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor' }}><b className="ed-title">Recording session</b></EditorMark>
         </header>
-        <main className="dp-msg"><h1>This session isn’t here any more</h1><p>It has ended, or you’re not invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link>
+        <main className="dp-msg"><h1>We couldn’t find this session</h1><p>It may have ended, or you may not be invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link>
           <KeptTakes list={voices.list} say={() => 'The session ended before we could send your voice. Download the recording to keep it.'} drop={(t) => void voices.drop(t)} /></main>
       </div>
     );

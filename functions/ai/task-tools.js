@@ -76,7 +76,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  const job=db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`);
  const old=(await job.get()).data();
  if(['taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) {
-  if(old?.action!=='taskTools'||old.classId!==d.classId||old.itemId!==d.itemId)fail('This draft isn’t here any more.');
+  if(old?.action!=='taskTools'||old.classId!==d.classId||old.itemId!==d.itemId)fail('We couldn’t find this draft. Start a new one.');
   if(d.action==='taskToolsUndo') {
    if(old.mode!=='edit'||!old.appliedTaskId||!old.appliedEdit)fail('You can’t undo this change here. Open the activity’s saved versions.');
    await db.runTransaction(async tx=>{
@@ -254,8 +254,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   });
   if(stopped)return {status:'failed',...stoppedFailure};
   const reason=e instanceof GenerationError?e.reason:'unknown';
-  const messages={billing:'AI generation is unavailable because the API account has no credit. Your administrator needs to restore API credit before you retry. Your lesson is saved and unchanged.',rate_limit:'The AI service is busy. Please wait a moment, then try again. Your lesson is saved and unchanged.',timeout:'The AI service took too long. Please try again. Your lesson is saved and unchanged.',connection:'The connection to the AI service was interrupted. Please try again. Your lesson is saved and unchanged.',output_limit:'This draft was too long to finish. Try one activity at a time. Your lesson is saved and unchanged.'};
-  const error=messages[reason]??'This draft could not finish. Please try again. Your lesson is saved and unchanged.';
+  const messages={billing:'AI isn’t working at the moment, because our account with the AI service has run out. Contact us so we can fix it. Your lesson hasn’t changed.',rate_limit:'The AI service is busy. Your lesson hasn’t changed. Wait a few minutes, then try again.',timeout:'The AI service took too long, so we stopped. Your lesson hasn’t changed. Try again.',connection:'We lost our connection to the AI service. Your lesson hasn’t changed. Try again.',output_limit:'This draft was too long to finish. Your lesson hasn’t changed. Try one activity at a time.'};
+  const error=messages[reason]??'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.';
   console.warn('lesson-tool-failed',{mode:d.mode,step:d.step,reason});
   if(['rate_limit','billing'].includes(reason)&&!repairStarted)await db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);const reserved=j.get('reserved')??0;if(!j.get('reservationReleased')&&b.get('committedMicroUsd')>=reserved){tx.update(budget,{committedMicroUsd:b.get('committedMicroUsd')-reserved});tx.update(job,{reservationReleased:true});}});
   await job.update({status:'failed',error,reason});

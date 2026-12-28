@@ -5,7 +5,7 @@ import { readingNotes, reviewNotes } from '../../functions/ai/live-notes.js';
 scene('lessonAssistant:fileTaskAiDraft', async (live, d, signal) => {
   if (!['next', 'differentiate'].includes(d.mode)) return undefined;
   const result = await taskScene(live, signal);
-  const error = localStorage.getItem('mockLive') === 'fail' ? 'This draft could not finish. Your lesson is unchanged. Please try again.' : undefined;
+  const error = localStorage.getItem('mockLive') === 'fail' ? 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.' : undefined;
   localStorage.setItem('fileAi.fixture', JSON.stringify({ result, error }));
   await pause(50, signal);
   return undefined; // the ordinary answer follows, from the fixture just written

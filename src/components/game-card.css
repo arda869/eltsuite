@@ -18,6 +18,8 @@ html:root .gamecard > img { display: block; width: 100%; height: auto; aspect-ra
 .hint.gamecard-note { display: block; margin-top: 8px; font: 13px/1.4 var(--sans); }
 /* The message is as wide as the card, not as wide as a task. */
 .bub-doc.has-blocks:has(.gamecard) { min-width: 0; }
+/* Words over it don't touch it. */
+.bub-doc :not(:first-child) > .gamecard { margin-top: 8px; }
 /* Where a message is written it is one low row, clear of the buttons under it. */
 .chat-editor .gamecard { flex-direction: row; align-items: center; width: 340px; }
 html:root .chat-editor .gamecard > img { flex: 0 0 116px; width: 116px; }

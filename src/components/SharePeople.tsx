@@ -16,7 +16,10 @@ import { UiIcon } from './UiIcon';
 
 const firsts = (people: { name: string }[]) => { const l = people.map((p) => p.name.split(' ')[0]); return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] ?? ''; };
 
-export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes }: {
+// With learners chosen too, it says who “they” are.
+const whatFor = (mixed: boolean, said: string) => (mixed ? said.replace(/^They /, 'Colleagues ') : said);
+
+export function SharePeople({ itemName, ownerId, ownerName, members, extra = [], accessPanel, more, about, allowedTeacherIds, onShare, onTell, onSendCopy, onRole, onRemove, onClose, teachersOnly, noRoles, roles = ROLES, link, linkNote, email, classes, plays, before }: {
   itemName?: string;
   ownerId?: string;
   ownerName: string;
@@ -30,6 +33,10 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   allowedTeacherIds?: Set<string>;
   teachersOnly?: boolean;
   noRoles?: boolean;
+  /** A minigame: learners get it to play in their chat with the teacher, and never the file. */
+  plays?: boolean;
+  /** Asked before anything is given. Words that come back say why not; false stops without a word. */
+  before?: (p: Person[]) => Promise<string | boolean>;
   roles?: typeof ROLES;
   /** Gives access, and nothing else. */
   onShare: (p: Person[], role: DocRole) => Promise<unknown>;
@@ -50,11 +57,13 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   const messages = useAppOn()('messages');
   const [picked, setPicked] = useState<Person[]>([]);
   const [role, setRole] = useState<DocRole | 'copy'>(roles.some((r) => r.k === 'edit') ? 'edit' : roles[0].k);
+  // The learners who only play. What is chosen for the file is about the others.
+  const players = plays ? picked.filter((p) => p.role === 'learner') : [], fileFor = plays ? picked.filter((p) => p.role === 'teacher') : picked;
   // A copy of their own is for colleagues: learners have no files to keep it in.
-  const canCopy = !!onSendCopy && picked.every((p) => p.role === 'teacher');
+  const canCopy = !!onSendCopy && fileFor.length > 0 && fileFor.every((p) => p.role === 'teacher');
   const copying = role === 'copy' && canCopy;
   const [tell, setTell] = useState(true);
-  const telling = messages && (tell || copying);
+  const telling = messages && (tell || copying || players.length > 0);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
@@ -62,49 +71,60 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   const [emailing, setEmailing] = useState(false);
   // People who have access, whose message didn't go. Sending again goes to them only.
   const [again, setAgain] = useState<{ people: Person[]; note: string; copy: boolean } | null>(null);
+  // With no messages there is nowhere for a learner to play it.
+  const onlyTeachers = teachersOnly || (plays && !messages);
   const people = useMemo(() => {
     const all = new Map<string, Person & { where: string }>();
-    for (const g of dir?.groups ?? []) for (const p of g.people) if (p.key !== dir?.me.key && !all.has(p.key) && (!teachersOnly || p.role === 'teacher') && (p.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(p.authUid || p.key))) all.set(p.key, { ...p, where: g.label });
+    for (const g of dir?.groups ?? []) for (const p of g.people) if (p.key !== dir?.me.key && !all.has(p.key) && (!onlyTeachers || p.role === 'teacher') && (p.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(p.authUid || p.key))) all.set(p.key, { ...p, where: g.label });
     return [...all.values()];
-  }, [dir, teachersOnly, allowedTeacherIds]);
+  }, [dir, onlyTeachers, allowedTeacherIds]);
   const faceId = (memberId: string) => people.find((p) => p.authUid === memberId || p.key === memberId)?.key ?? memberId;
 
-  const send = async (to: Person[], words: string, copy: boolean, first: string) => {
+  const send = async (to: Person[], words: string, copy: boolean, verb: 'Shared with' | 'Sent to') => {
     const told = dir ? await onTell(to, words, dir.me, copy).catch((e): Told => (console.error(e), { sent: [], notAllowed: [], failed: to })) : { sent: [], notAllowed: [], failed: to };
-    const off = told.notAllowed.filter((p) => p.quiet), shut = told.notAllowed.filter((p) => !p.quiet), many = (l: Person[]) => l.length > 1;
+    const many = (l: Person[]) => l.length > 1;
+    const off = told.notAllowed.filter((p) => p.quiet), shut = told.notAllowed.filter((p) => !p.quiet);
+    // A learner who plays has only what was sent; a colleague also has the file.
+    const playing = (p: Person) => plays && p.role === 'learner', sentCopy = told.sent.filter((p) => !playing(p)), given = verb === 'Sent to' ? sentCopy : to.filter((p) => !playing(p)), sentGame = told.sent.filter(playing), cant = told.failed.filter(playing), noWord = told.failed.filter((p) => !playing(p));
+    const noFile = told.notAllowed.filter(playing), noLink = told.notAllowed.filter((p) => !playing(p));
     setDone([
-      told.sent.length && copy ? `Sent to ${firsts(told.sent)}. They get a copy of their own, and yours stays the same.` : first,
+      sentCopy.length && copy ? `Sent to ${firsts(sentCopy)}. They have their own copy. Yours stays the same.` : given.length ? `${verb} ${firsts(given)}.` : '',
+      sentGame.length ? `${firsts(sentGame)} can play the game now, in ${many(sentGame) ? 'their own chats' : 'the chat'} with you.` : '',
       off.length ? `${firsts(off)} ${many(off) ? 'haven’t' : 'hasn’t'} been told, because messages are off in ${many(off) ? 'their' : 'the'} class.` : '',
       shut.length ? `${firsts(shut)} ${many(shut) ? 'haven’t' : 'hasn’t'} been told: you can’t send ${many(shut) ? 'them' : 'this person'} messages.` : '',
-      told.notAllowed.length ? 'Copy the link and give it to them yourself.' : '',
-      told.failed.length ? `${firsts(told.failed)} can open it, but we couldn’t send ${many(told.failed) ? 'them' : 'this person'} the message.` : '',
+      noLink.length ? 'Copy the link and give it to them yourself.' : '',
+      noFile.length ? `Give ${firsts(noFile)} a link to play instead: open the game, choose Share, then “Share a link to play…”.` : '',
+      noWord.length ? `${firsts(noWord)} can open it, but we couldn’t send ${many(noWord) ? 'them' : 'this person'} the message.` : '',
+      cant.length ? `We couldn’t send the game to ${firsts(cant)}.` : '',
     ].filter(Boolean).join(' '));
     setAgain(told.failed.length ? { people: told.failed, note: words, copy } : null);
   };
   const go = async () => {
     if (!picked.length || busy) return;
     setBusy(copying || telling ? 'Sending…' : 'Sharing…'); setFailed('');
-    const to = picked, words = note, copy = copying;
+    const to = picked, words = note, copy = copying, files = fileFor;
     try {
-      if (copy) await onSendCopy!(to); else await onShare(to, role === 'copy' ? 'view' : role);
+      const why = await before?.(to);
+      if (why === false || typeof why === 'string') { if (why) setFailed(why); return setBusy(''); }
+      if (!files.length) { /* Only learners who play: nobody gets the file. */ } else if (copy) await onSendCopy!(files); else await onShare(files, role === 'copy' ? 'view' : role);
     } catch (e) {
       console.error(e);
       setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share the file. Check your connection and try again.');
       return setBusy('');
     }
-    if (telling) await send(to, words, copy, `Shared with ${firsts(to)}.`);
+    if (telling) await send(to, words, copy, 'Shared with');
     else setDone(`Shared with ${firsts(to)}. ${to.length > 1 ? 'They haven’t' : 'This person hasn’t'} been sent a message.`), setAgain(null);
     setPicked([]); setNote(''); setTell(true); setBusy('');
   };
   const retry = async () => {
     if (!again || busy) return;
     setBusy('Sending…');
-    await send(again.people, again.note, again.copy, `Sent to ${firsts(again.people)}.`);
+    await send(again.people, again.note, again.copy, 'Sent to');
     setBusy('');
   };
   const list = Object.entries(members ?? {});
   const me = auth.currentUser?.uid;
-  const options = people.filter((p) => !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
+  const options = people.filter((p) => (plays && p.role === 'learner') || !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
   const name = itemName || 'this file';
   if (emailing && email && dir) return (
     <EmailMaterial name={name} thing={email} start={picked} startNote={note} me={dir.me} allowedTeacherIds={allowedTeacherIds} people={people} loading={!!dir.loading}
@@ -116,20 +136,21 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
       <button type="button" className="btn primary" disabled={!!busy} onClick={() => void go()}>{busy || (copying ? 'Send a copy' : telling ? 'Send' : 'Share')}</button>
     </> : undefined}>
       <AddPeople
-        placeholder={teachersOnly ? 'Add colleagues' : classes ? 'Add a class, learners or colleagues' : 'Add colleagues and learners'}
+        placeholder={onlyTeachers ? 'Add colleagues' : classes ? 'Add a class, learners or colleagues' : 'Add colleagues and learners'}
         options={classes && !picked.length ? [...classes.list.map((c) => ({ key: 'class:' + c.id, name: c.name, sub: 'Your class · each learner answers a copy', face: <span className="s2-class"><UiIcon name="groups" size={18} /></span> })), ...options] : options}
         loading={!!dir?.loading}
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
         onPick={(o) => { const k = classes?.list.find((c) => 'class:' + c.id === o.key); if (k) return classes!.onPick(k); const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        roleSelect={noRoles || (roles.length === 1 && !canCopy) ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label="What they can do" />}
+        roleSelect={noRoles || !fileFor.length || (roles.length === 1 && !canCopy) ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label={players.length ? 'What colleagues can do' : 'What they can do'} />}
       />
       {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
       {picked.length > 0 ? (
         <div className="s2-send">
-          {about ? <p className="s2-what">{about}</p> : !noRoles && <p className="s2-what" role="status">{copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `You all work in the same file, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.'}</p>}
+          {players.length > 0 && <p className="s2-what" role="status">{firsts(players)} {players.length > 1 ? 'get' : 'gets'} the game to play, in {players.length > 1 ? 'their own chats' : 'the chat'} with you. You’ll see the best scores there. Learners can’t open or change this file.</p>}
+          {about ? <p className="s2-what">{about}</p> : !noRoles && fileFor.length > 0 && <p className="s2-what" role="status">{whatFor(players.length > 0, copying ? 'They each get their own copy to change. Yours stays the same.' : role === 'edit' ? `They work in the same file as you, so you see each other’s changes.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They can read, comment and suggest changes. You accept or reject the suggestions.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.')}</p>}
           {!messages ? <p className="s2-msg">Messages are off for you, so they won’t be told. {link ? 'Copy the link and send it to them.' : 'Let them know yourself.'}</p>
-            : !copying && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
+            : !copying && !players.length && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />Send in Messages{picked.length > 1 && <span className="s2-msg">in your own chat with each of them</span>}</label>}
           {telling && <textarea className="s2-note" aria-label="Add a message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a message" />}
           {failed && <p className="s2-msg err" role="alert">{failed}</p>}
         </div>

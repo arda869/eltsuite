@@ -293,7 +293,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const file = s?.docId && await at('sharedDocs', s.docId), cls = s?.classId && await at('classes', s.classId);
     const task = s?.taskId && await (cls ? at('classes', s.classId, 'items', s.itemId, 'tasks', s.taskId) : at('sharedDocs', s.docId, 'tasks', s.taskId));
     const mini: any = task ? gameIn(task.content, s.gameId) : file?.deletedAt ? null : file?.mini;
-    if (!mini) throw refuse('not-found', 'This game isn’t here any more. Ask your teacher.');
+    if (!mini) throw refuse('not-found', 'We couldn’t find this game. Ask your teacher for a new link.');
     if (d.action === 'open') return { data: forGuest(mini, mini.title || task?.title || file?.title, cls ? (cls.lessonStyle === 'young' ? 'young' : 'adult') : undefined) };
     if (d.action === 'sound') return { data: { data: (await at(...(cls ? ['classes', s.classId] : s.taskId ? ['users', s.owner] : ['sharedDocs', s.docId]), 'media', d.id))?.data } };
     if (d.action === 'finish') await setDoc(doc(db, 'miniPlays', `${share.id}_${d.play}`), { share: share.id, owner: s.owner, name: d.name, ...d.result, at: Date.now(), deleteAt: Date.now() + 30 * 864e5 });
@@ -339,7 +339,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       await updateDoc(ref, { members, memberIds, link });
       return { data: { link } };
     }
-    if (!item.link || item.link.token !== d.token) throw Error('This document link is no longer available.');
+    if (!item.link || item.link.token !== d.token) throw Error('This link doesn’t work any more. Ask the document’s owner for a new one.');
     if (item.link.mode === 'anyone' && audience === 'org') throw Error('This organisation limits who can use its document links.');
     if (item.link.mode === 'org') {
       const visitorAccount = (await getDoc(doc(db, 'accounts', uid))).data();

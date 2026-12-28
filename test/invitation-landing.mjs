@@ -44,7 +44,7 @@ try {
       assert.equal(await page.getByRole('button',{name:'Sign in',exact:true}).count(),1);
     }
     await page.goto(base+'/invite/missing');
-    await page.getByText('This invitation is no longer available').waitFor();
+    await page.getByText('We couldn’t find this invitation').waitFor();
     await page.goto(base);
     await page.locator('.pub-design-home').waitFor();
     assert.deepEqual(errors,[]);
