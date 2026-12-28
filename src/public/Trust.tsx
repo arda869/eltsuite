@@ -10,7 +10,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '27 December 2026';
+export const TRUST_UPDATED = '28 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -260,7 +260,8 @@ export const TRUST: TrustDoc[] = [
     short: ['We aim to meet WCAG 2.2 at level AA.', 'We test main screens with automated checks and by keyboard.', 'Some editors still need a computer and a mouse or trackpad.', 'Tell us about any barrier and we’ll work on it.'],
     sections: [
       { id: 'can', h: 'What you can do', body: <ul>
-        <li>Use ELT Suite with a keyboard, a screen reader or your browser’s zoom.</li>
+        <li>Use ELT Suite with a keyboard or a screen reader, and with your browser’s zoom on a computer or a tablet.</li>
+        <li>Zoom pictures, PDFs and documents with two fingers on a phone.</li>
         <li>Choose light or dark appearance, or follow your device.</li>
         <li>Use a clearer typeface (Atkinson Hyperlegible) for printed worksheets.</li>
         <li>Turn on captions for videos and recordings that have a script.</li>
@@ -269,6 +270,7 @@ export const TRUST: TrustDoc[] = [
       { id: 'test', h: 'How we test', body: <p>Every change runs through journeys that use the main screens as teachers and learners do. They check accessibility with axe in light and dark appearance. We also check new screens by keyboard.</p> },
       { id: 'known', h: 'What we know isn’t fully accessible yet', body: <ul>
         <li>Media Editor, Record together and the task editor need a computer. They work best with a mouse or trackpad.</li>
+        <li>On a phone, the app’s own screens can’t be zoomed with two fingers. You can make the text of a lesson larger under Text size and reading, but menus and lists don’t get larger yet.</li>
         <li>Drawing and placing things freely on PDFs and maps needs a pointer.</li>
         <li>Drawing in a class notebook needs a pointer. A screen reader says what kind of drawing it is and its colour, but not what it shows. Notes, pictures, files and drawings can be moved and deleted by keyboard.</li>
         <li>Some older uploaded PDFs and pictures don’t have text descriptions. Scanned PDFs are read with OCR when someone who can change them opens them on a computer, which adds a text layer. It works best in English and can get words wrong.</li>

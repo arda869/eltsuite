@@ -4074,8 +4074,8 @@ const J = {
       await p.route('https://upload.wikimedia.org/test/500px-test-market.png', (route) => route.fulfill({ body: png, contentType: 'image/png' }));
     };
     const choose = async (p) => {
-      await p.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).click();
-      await p.getByLabel('Search Wikimedia Commons').fill('market');
+      await p.getByRole('tab', { name: 'Find a picture', exact: true }).click();
+      await p.getByLabel('Search for pictures').fill('market');
       await p.getByRole('button', { name: 'Search', exact: true }).click();
       await p.locator('.inline-image-list button').filter({ hasText: 'Market' }).click();
       await p.getByRole('dialog', { name: 'Add pictures' }).waitFor({ state: 'detached' });
