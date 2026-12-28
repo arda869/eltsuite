@@ -1,6 +1,6 @@
 import { onValue } from 'firebase/database';
 import { ask, line, OwnCall, type Here, type Sig } from './ownCall';
-import { heldOff, LOST_AFTER, quality, retryAfter, SCREEN_BITS, sendFor, VOICE_BITS } from './ownCallPlan';
+import { classSizes, heldOff, isTalking, LOST_AFTER, quality, quietWhenSilent, retryAfter, SCREEN_BITS, VOICE_BITS } from './ownCallPlan';
 
 // A class's call on our own tool: many people, with Cloudflare's SFU in the middle (functions/calls/classCall.js).
 // Being in it, the microphone, the camera and every word to the others are as in a call between two people
@@ -70,7 +70,8 @@ const gathered = (pc: RTCPeerConnection) => new Promise<void>((yes) => {
   const t = window.setTimeout(yes, 700);
   pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); yes(); } });
 });
-const SIZES: RTCRtpEncodingParameters[] = (['q', 'h', 'f'] as const).map((rid, i) => ({ rid, scaleResolutionDownBy: 4 >> i, maxBitrate: sendFor(i).bits, maxFramerate: sendFor(i).fps }));
+const RIDS = ['q', 'h', 'f'];
+const shortSide = (t: MediaStreamTrack) => { const s = t.getSettings(); return Math.min(s.width || 1280, s.height || 720); };
 
 export class OwnRoom extends OwnCall {
   private send = new Wire(this);
@@ -82,6 +83,9 @@ export class OwnRoom extends OwnCall {
   private layers: Record<string, number> = {}; // how large each person is drawn here; -1: not at all
   private hidden: Record<string, number> = {}; // since when
   private levels: Record<string, number> = {};
+  private needs: Record<string, number> = {}; // the size each of the others' pages wants of our picture
+  private spoke = 0; // when we last did
+  private talking = false;
   private nets: Record<string, 'good' | 'warning' | 'bad'> = {};
   private was: Record<string, { lost: number; packets: number }> = {};
   private total = 0;
@@ -113,8 +117,8 @@ export class OwnRoom extends OwnCall {
     for (const [kind, t] of want) {
       const x = this.out.get(kind);
       if (x && !t && kind !== 'audio') { stop.push(kind); this.out.delete(kind); x.tr.stop(); }
-      else if (x && t && x.tr.sender.track !== t) await x.tr.sender.replaceTrack(t);
-      else if (!x && t) add.push({ kind, tr: pc.addTransceiver(t, { direction: 'sendonly', sendEncodings: kind === 'video' ? SIZES.map((e) => ({ ...e })) : [{ maxBitrate: kind === 'screen' ? SCREEN_BITS : VOICE_BITS, ...(kind === 'audio' ? { priority: 'high', networkPriority: 'high' } : {}) } as RTCRtpEncodingParameters] }) });
+      else if (x && t && x.tr.sender.track !== t) { await x.tr.sender.replaceTrack(t); if (kind === 'video') await this.fit(); }
+      else if (!x && t) add.push({ kind, tr: pc.addTransceiver(t, { direction: 'sendonly', sendEncodings: kind === 'video' ? classSizes({ talking: this.talking, most: this.most(), short: shortSide(t) }).map((e, i) => ({ rid: RIDS[i], ...e })) : [{ maxBitrate: kind === 'screen' ? SCREEN_BITS : VOICE_BITS, ...(kind === 'audio' ? { priority: 'high', networkPriority: 'high' } : {}) } as RTCRtpEncodingParameters] }) });
     }
     if (stop.length) await ask({ do: 'stop', call: this.id, kinds: stop });
     if (!add.length) return;
@@ -123,17 +127,32 @@ export class OwnRoom extends OwnCall {
     if (fresh) await gathered(pc);
     const got = await ask<{ answer: string; on: Record<Kind, string> }>({ do: 'send', call: this.id, sid: this.sid, fresh, offer: pc.localDescription!.sdp, tracks: add.map((x) => ({ kind: x.kind, mid: x.tr.mid })) });
     if (pc !== w.pc) return;
-    await pc.setRemoteDescription({ type: 'answer', sdp: got.answer });
+    const mic = add.find((x) => x.kind === 'audio')?.tr ?? this.out.get('audio')?.tr;
+    await pc.setRemoteDescription({ type: 'answer', sdp: mic?.mid ? quietWhenSilent(got.answer, mic.mid) : got.answer });
     for (const x of add) if (got.on[x.kind]) this.out.set(x.kind, { tr: x.tr, v: got.on[x.kind] });
+  }
+
+  private most() { return Math.max(0, ...[...this.people.values()].map((p) => this.needs[p.here.sid] ?? 0)); }
+  private fitSoon() { void this.send.step(() => this.fit()); }
+  /** Our camera, no larger than anybody asks for, and calm while we are quiet. The connection stays as it is. */
+  private async fit() {
+    const s = this.out.get('video')?.tr.sender, p = s?.getParameters();
+    if (!s?.track || p?.encodings?.length !== 3) return;
+    const want = classSizes({ talking: this.talking, most: this.most(), short: shortSide(s.track) });
+    p.encodings.forEach((e, i) => Object.assign(e, want[i]));
+    await s.setParameters(p).catch(() => {});
   }
 
   // ---- what we are sent
   private fetch(ms = 60) { if (!this.soon) this.soon = window.setTimeout(() => { this.soon = 0; void this.take.step(() => this.taking()); }, ms); }
   // Nobody's picture is asked for before the screen has said how large it is, or while it isn't on the screen.
+  private slept = 0;
+  /** Nobody looks at this page: a shared screen isn't sent to it either. Voices always are. */
+  asleep(yes: boolean) { if (yes === !!this.slept) return; this.slept = yes ? Date.now() : 0; this.fetch(yes ? HIDDEN + 500 : 60); }
   private isDrawn(uid: string) { return (this.layers[uid] ?? -1) >= 0 || Date.now() - (this.hidden[uid] ?? 0) < HIDDEN; }
   private wanted() {
     const all = new Map<string, Omit<Line, 'mid'>>();
-    for (const p of this.people.values()) for (const [kind, v] of Object.entries(this.sends[p.uid] ?? {}) as [Kind, string][]) if (kind !== 'video' || this.isDrawn(p.uid)) all.set(`${p.uid}/${kind}`, { uid: p.uid, kind, v });
+    for (const p of this.people.values()) for (const [kind, v] of Object.entries(this.sends[p.uid] ?? {}) as [Kind, string][]) if (kind === 'video' ? this.isDrawn(p.uid) : kind !== 'screen' || !this.slept || Date.now() - this.slept < HIDDEN) all.set(`${p.uid}/${kind}`, { uid: p.uid, kind, v });
     return all;
   }
   private async taking() {
@@ -180,7 +199,7 @@ export class OwnRoom extends OwnCall {
       const p = this.people.get(uid);
       if (p && p.here.sid !== here.sid) this.letGo(uid);
       const x = this.people.get(uid);
-      if (!x) { this.people.set(uid, { uid, here, beat: here.beat, heard: now }); changed = true; this.emit('participant-joined'); }
+      if (!x) { this.people.set(uid, { uid, here, beat: here.beat, heard: now }); changed = true; this.emit('participant-joined'); this.askSize(uid); }
       else { if (x.beat !== here.beat) { x.beat = here.beat; x.heard = now; } if (JSON.stringify(x.here) !== JSON.stringify(here)) changed = true; x.here = here; }
     }
     for (const p of [...this.people.values()]) {
@@ -195,13 +214,23 @@ export class OwnRoom extends OwnCall {
     if (!p) return;
     this.people.delete(uid);
     delete this.levels[uid];
+    if (this.needs[p.here.sid]) { delete this.needs[p.here.sid]; this.fitSoon(); }
     this.emit('participant-left', { participant: { session_id: p.here.sid } });
   }
   tell(uid: string, m: Omit<Sig, 'from'>) { super.tell(uid, m); }
+  // A larger picture is only made while somebody has it on their screen, so its owner is told.
+  private told: Record<string, number> = {};
+  private askSize(uid: string) {
+    const p = this.people.get(uid), size = Math.max(0, this.layers[uid] ?? 0);
+    if (!p || (this.told[p.here.sid] ?? 0) === size) return;
+    this.told[p.here.sid] = size;
+    this.tell(uid, { s: this.sid, to: p.here.sid, n: 0, k: 'size', d: String(size) });
+  }
   private toAll(k: Sig['k'], d: unknown) { for (const p of this.people.values()) this.tell(p.uid, { s: this.sid, to: p.here.sid, n: 0, k, d: JSON.stringify(d) }); }
   protected hear(m: Sig) {
     if (this.people.get(m.from)?.here.sid !== m.s) { if (m.k !== 'bye') window.setTimeout(() => { if (this.people.get(m.from)?.here.sid === m.s) this.hear(m); }, 600); return; }
     if (m.k === 'bye') { this.gone.add(m.s); this.meet(); }
+    if (m.k === 'size') { this.needs[m.s] = Math.max(0, Math.min(2, Number(m.d) || 0)); this.fitSoon(); }
     if (m.k === 'say') this.emit('app-message', { data: JSON.parse(m.d) as unknown, fromId: m.s });
   }
   protected wave() { this.toAll('bye', 0); }
@@ -253,6 +282,10 @@ export class OwnRoom extends OwnCall {
   private ours(all: Stat[]) {
     const r = all.filter((x) => x.type === 'remote-inbound-rtp'), net = quality(Math.max(0, ...r.map((x) => Number(x.fractionLost) || 0)), Math.max(0, ...r.map((x) => (Number(x.roundTripTime) || 0) * 1000)));
     if (net !== this.net) { this.net = net; this.emit('network-quality-change'); }
+    const now = Date.now(), mine = this.localAudio() ? Math.max(0, ...all.filter((x) => x.type === 'media-source' && x.kind === 'audio' && x.trackIdentifier === this.mine.mic?.id).map((x) => Number(x.audioLevel) || 0)) : 0;
+    const talks = isTalking({ mine, others: Object.values(this.levels), lastAt: this.spoke, now });
+    if (talks && mine > 0.02) this.spoke = now;
+    if (talks !== this.talking) { this.talking = talks; this.fitSoon(); }
   }
   private theirs(all: Stat[]) {
     const by = new Map([...this.lines.values()].map((x) => [x.mid, x])), sum: Record<string, { lost: number; packets: number }> = {}, seen: Record<string, number> = {};
@@ -314,6 +347,7 @@ export class OwnRoom extends OwnCall {
       if (!uid) continue;
       const was = this.layers[uid] ?? -1, now = x.video.layer;
       this.layers[uid] = now;
+      this.askSize(uid);
       if (now < 0) { if (was >= 0) { this.hidden[uid] = Date.now(); window.setTimeout(() => this.fetch(), HIDDEN + 500); } continue; }
       delete this.hidden[uid];
       if (was < 0) this.fetch();
