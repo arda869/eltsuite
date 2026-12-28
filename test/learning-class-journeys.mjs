@@ -167,6 +167,11 @@ export const learningClassJourneys = ({ session, BASE, axe, FOUND }) => {
       await p.goto(`${BASE}/timetable`); await p.getByRole('radio', { name: 'Schedule' }).click(); const ev = p.locator('.ttb-srow').filter({ hasText: 'At the market' }); await ev.getByText('Learning', { exact: false }).waitFor();
       assert.equal(await p.getByText('Elif’s own note').count(), 0); await ev.click({ button: 'right' }); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), ['Open the class']); await p.keyboard.press('Escape');
       await ev.click(); await bar(p).waitFor(); await p.getByText('Hello, Arda').waitFor(); await bar(p).getByRole('button').click(); await p.waitForURL('**/classes');
+      // Home shows a class with work due soon, on the same card, and nothing while neither has anything soon.
+      const home = p.locator('.hm-learning'), due = (id, days) => p.evaluate(([id, days]) => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`classes/${id}/items/`) && fs[k].due) fs[k].due = Date.now() + days * 864e5; localStorage.mockfs = JSON.stringify(fs); }, [id, days]);
+      await p.goto(`${BASE}/`); await p.locator('.hm-cards').first().waitFor(); await p.waitForTimeout(3000); assert.equal(await home.count(), 0, 'nothing due soon: nothing on Home');
+      await due('stories', 1); await p.reload(); await home.locator('.ch-card').waitFor(); assert.equal(await home.locator('.ch-card').count(), 1); await home.getByText('You’re a learner').waitFor(); await home.getByText('2 lessons to do').waitFor(); await axe(p, 'Home with a Learning class', FOUND);
+      await home.getByRole('link', { name: 'Teaching with stories' }).click(); await bar(p).waitFor(); assert.equal(await whose(p), made.stories.uid); await bar(p).getByRole('button').click(); await p.waitForURL('**/classes');
       // Search finds it under Classes, marked.
       await card(p, 'Teaching with stories').waitFor(); await p.keyboard.press('Control+k'); await p.getByRole('combobox').last().fill('Turkish'); const hit = p.getByRole('option').filter({ hasText: 'Turkish for beginners' }).filter({ hasText: 'Learning' }); await hit.first().waitFor(); await hit.first().click(); await bar(p).waitFor();
       return s;

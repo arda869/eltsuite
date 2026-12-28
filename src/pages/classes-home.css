@@ -17,7 +17,7 @@
 .ch-card h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 20px; }
 .ch-card h2 a:focus-visible { outline: none; } .ch-card h2 a:focus-visible::after { outline: 2px solid var(--accent-text); outline-offset: -3px; }
 .ch-card h2 span { flex: none; color: var(--soft); font: 600 13px/1.3 var(--sans); }
-.ch-card p { margin: 4px 0 0; color: var(--muted); font: 13.5px/1.45 var(--sans); }
+.ch-card .ch-card-text p { margin: 4px 0 0; color: var(--muted); font: 13.5px/1.45 var(--sans); }
 .ch-card-next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ch-card-next b { color: var(--accent-text); font-weight: 600; }
 .ch-card-foot { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px; pointer-events: none; } .ch-card-foot > * { pointer-events: auto; }
 .ch-card-foot .cw-note { min-height: 30px; padding: 0 12px; } .ch-card-foot .btn { height: 30px; border-radius: 9px; }

@@ -4,7 +4,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { isLate } from '../../functions/learning/late.js';
 import { ask, tell } from './ask';
 import { countWords } from './classList';
-import { dayName, dayAndTime } from './days';
+import { dayDiff, dayName, dayAndTime } from './days';
 import { app, db } from './firebase';
 import { learnerEmail, learnerPassword, learnerProof } from './learners';
 import { beforeLeaving, goIn, handBack, learningNow, ownPage } from './learningTab';
@@ -133,6 +133,13 @@ export function nextInClass(c: LearningClass, now = Date.now()): { when: string;
   }
   if (next) return { when: next.at <= now ? 'On now' : dayAndTime(next.at, now), what: next.item?.title ?? '' };
   return { when: '', what: countWords(c.items).replace(', none planned', '') };
+}
+
+/** Something to show on Home: a lesson today, or work due by the day after tomorrow (or since yesterday). */
+export function soonInClass(c: LearningClass, now = Date.now()): boolean {
+  if (c.state !== 'ok') return false;
+  const next = comingUp(c.sessions, { [c.id]: c.items as Item[] }, now)[0];
+  return (!!next && dayDiff(now, next.at) <= 0) || c.items.some((i) => i.todo && !!i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5);
 }
 
 /** Asks first. The learner, the answers and the class stay as they are. */
