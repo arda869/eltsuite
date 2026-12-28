@@ -60,7 +60,11 @@ export class StandInCall {
   private sid = Math.random().toString(36).slice(2, 10);
   private known = new Set<string>();
   private listen = (e: StorageEvent) => {
-    if (e.key === KEY && this.room) this.look();
+    if (e.key === KEY && this.room) {
+      // Taken out by a host: Daily leaves the room for us.
+      if (this.known.has(this.sid) && !read()[this.room]?.[this.sid]) { this.room = ''; this.known.clear(); this.emit('left-meeting'); return; }
+      this.look();
+    }
     if (e.key === 'mockcallsay' && e.newValue && this.room) {
       const m = JSON.parse(e.newValue) as { room: string; from: string; data: unknown };
       if (m.room === this.room && m.from !== this.sid) this.emit('app-message', { data: m.data, fromId: m.from });
@@ -183,7 +187,15 @@ export class StandInCall {
     write(all);
     this.look();
   }
-  updateParticipant() { /* not needed here */ }
+  updateParticipant(id: string, p: { eject?: boolean }) {
+    if (!p.eject) return;
+    const all = read();
+    if (all[this.room]) delete all[this.room][id];
+    write(all);
+    this.look();
+  }
+  // Somebody talking quietly, for the microphone check. sessionStorage “mocklevel” sets it.
+  level() { return Number(sessionStorage.getItem('mocklevel') ?? 0.6); }
   // localStorage “mockdevices”: the devices to list, for a test or a picture.
   async enumerateDevices() { return { devices: JSON.parse(localStorage.getItem('mockdevices') || '[]') as { deviceId: string; label: string; kind: string }[] }; }
   async updateInputSettings() { /* no real picture or sound */ }

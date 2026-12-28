@@ -2,10 +2,10 @@
 // groups, listening, comparing, and what happens when a part of it fails. Calls are the stand-in in
 // src/lib/callStandIn.ts, which the real engine drives as it drives Daily.
 const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lee', 'Ken Ho', 'Ana Silva', 'Tom Baker', 'Yuki Mori'];
-const need = (ok, what) => { if (!ok) throw new Error(what); };
+export const need = (ok, what) => { if (!ok) throw new Error(what); };
 
 // An online lesson with a task in two private versions, seven learners and the class's own groups.
-async function lesson(s, BASE) {
+export async function lesson(s, BASE) {
   const { p } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   s.d = await p.evaluate((names) => {
@@ -34,11 +34,11 @@ async function lesson(s, BASE) {
   s.at = `${BASE}/class/${s.d.classId}/lesson/${s.d.itemId}?task=meet-a`;
   return s.d;
 }
-const put = (q, patch) => q.evaluate(async (patch) => {
+export const put = (q, patch) => q.evaluate(async (patch) => {
   const { doc, setDoc, deleteDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts');
   for (const [k, v] of Object.entries(patch)) { if (v === null) { await deleteDoc(doc(db, k)); continue; } const x = { ...v }; for (const f of ['at', 'updatedAt']) if (typeof x[f] === 'number') x[f] = { __ts: x[f] }; await setDoc(doc(db, k), x, { merge: true }); }
 }, patch);
-const read = (q) => q.evaluate(() => JSON.parse(localStorage.mockfs));
+export const read = (q) => q.evaluate(() => JSON.parse(localStorage.mockfs));
 const stats = (q) => q.evaluate(() => window.__callStats);
 const seat = (q, d, room, people) => q.evaluate(([ids, room, people]) => {
   const m = JSON.parse(localStorage.mockcalls || '{}'); m[room] ??= {};
@@ -46,13 +46,13 @@ const seat = (q, d, room, people) => q.evaluate(([ids, room, people]) => {
   localStorage.setItem('mockcalls', JSON.stringify(m)); window.dispatchEvent(new StorageEvent('storage', { key: 'mockcalls', newValue: localStorage.mockcalls }));
 }, [d.ids, room, people]);
 // Learners who are in the lesson and in the call.
-async function here(q, d, who) {
+export async function here(q, d, who) {
   await put(q, Object.fromEntries(Object.entries(who).flatMap(([n, r]) => [
     [`${d.C}/presence/u-${n}`, { name: n, learnerId: d.ids[n], itemId: d.itemId, taskId: 'meet-a', at: Date.now() + 600000 }],
     [`${d.C}/ready/u-${n}`, { learnerId: d.ids[n], voice: 'ok', mic: false, net: 'good', inCall: true, away: [], at: Date.now(), ...r }]])));
   await seat(q, d, 'mock:/class', Object.fromEntries(Object.keys(who).map((n) => [n, {}])));
 }
-async function teach(p, at) {
+export async function teach(p, at) {
   await p.goto(at);
   await p.locator('.task-list .task-row').first().waitFor();
   await p.locator('.mode-btn').click();
@@ -60,11 +60,11 @@ async function teach(p, at) {
   if (await live.count()) await live.click();
   await p.locator('.live-panel').waitFor();
 }
-async function call(p) {
+export async function call(p) {
   await p.getByRole('button', { name: 'Start video', exact: true }).click();
   await p.locator('.rm-host .rm-pane').waitFor();
 }
-async function learner(s, BASE, name, phone = true) {
+export async function learner(s, BASE, name, phone = true) {
   // Opened from the teacher's tab, so both share one process: the stand-in database saves all of itself
   // at once, and two processes doing that at the same moment lose each other's changes. Firestore doesn't.
   const [l] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate(() => void window.open('about:blank'))]);

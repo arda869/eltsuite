@@ -11,6 +11,7 @@ import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
+import { DoorList } from './DoorList';
 import './call.css';
 
 // Calls: our own call screen. A window you can move and size anywhere, a small strip in the
@@ -382,6 +383,7 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
           </span>
         </div>
       )}
+      {teacher && call.classId && !call.group && <DoorList classId={call.classId} dark />}
       <ul>
         {list.map((t) => (
           <li key={t.id}>
@@ -569,7 +571,7 @@ function useCalling(call: OpenCall | null, s: EngineState, now: number): { waiti
 }
 
 // The whole call screen. In the app it floats; on its own page (mode 'page') it fills the page.
-export function CallScreen({ page }: { page?: boolean }) {
+export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's page: the server says whether the lesson is being recorded. */ recorded?: boolean }) {
   const call = useOpenCall();
   const s = useEngine();
   const teacher = callMe().role === 'teacher';
@@ -644,7 +646,7 @@ export function CallScreen({ page }: { page?: boolean }) {
   const ui = (
     <div className={'ks ks-' + m + (people && m !== 'mini' ? ' with-people' : '')} style={style} role="dialog" aria-label={`Call: ${call.title}`}>
       <Voices tiles={s.tiles} />
-      <RecordingNotice call={call} />
+      <RecordingNotice call={call} recorded={recorded} />
       {m === 'mini' ? (
         <div className="ks-minibar" onDoubleClick={() => setMode('float')}>
           <span className="ks-live" aria-hidden="true" />

@@ -4,13 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
-import { callMe, setCallMe } from '../lib/callEngine';
+import { callMe, DOOR, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
-import { PreviewPicture, usePreview } from '../components/JoinPreview';
+import { usePreview } from '../components/JoinPreview';
+import { isVisitorCode } from '../lib/visitors';
+import { JoinBox, JoinForm, JoinPage, keepName, savedName } from './JoinPage';
+import { VisitorCall } from './VisitorCall';
 import { Mark, SuiteMark } from '../components/Wordmark';
 
 // A call on a page of its own: eltsuite.com/call/<code> for anyone with the link (people without
-// an account give their name first), and /call/here for a call moved over from another tab.
+// an account give their name first), and /call/here for a call moved over from another tab. A class's link has a longer
+// code, and its visitors wait to be let in (VisitorCall). The page before joining is the same for all (JoinPage).
 
 const ENDED_AFTER = 9 * 3600e3;
 export function CallPage() {
@@ -25,6 +29,7 @@ export function CallPage() {
   useEffect(() => {
     const h = takeHandoff();
     if (h && (code === 'here' || h.code === code || params.get('go'))) openCall(h);
+    if (isVisitorCode(code)) return;
     if (code !== 'here') void readCallLink(code).then(setLink, () => setLink(null));
     else setLink(null);
   }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -33,9 +38,10 @@ export function CallPage() {
     else if (was.current) setLeft(was.current);
   }, [open]);
   useEffect(() => {
+    if (isVisitorCode(code)) return;
     document.title = open ? `${open.title} · ELT Suite` : 'Call · ELT Suite';
-  }, [open]);
-  if (open) return <div className="kp kp-in"><CallScreen page /></div>;
+  }, [open, code]);
+  if (open && !isVisitorCode(code)) return <div className="kp kp-in"><CallScreen page /></div>;
   const shell = (body: React.ReactNode) => (
     <div className="kp">
       <header className="kp-top">
@@ -53,6 +59,8 @@ export function CallPage() {
       <main className="kp-main">{body}</main>
     </div>
   );
+  const known = user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || user.email?.split('@')[0] || '' : '';
+  if (isVisitorCode(code)) return ready ? <VisitorCall key={code} code={code} known={known} shell={shell} /> : shell(<div className="kp-card"><p className="hint">One moment…</p></div>);
   if (left)
     return shell(
       <div className="kp-card">
@@ -71,10 +79,9 @@ export function CallPage() {
       </div>,
     );
   if (link === undefined || !ready) return shell(<div className="kp-card"><p className="hint">Opening the call…</p></div>);
-  // A meeting's invitation, before the meeting has started: this page lets them in when it does.
-  if (link && link.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3)
-    return shell(<Waiting code={code} title={link.title} by={link.byName} onReady={setLink} />);
-  if (!link || Date.now() - link.at > ENDED_AFTER)
+  // A meeting's invitation, before the meeting has started: the same page lets them in when it does.
+  const soon = !!link?.sessionId && (!link.url || Date.now() - link.at > ENDED_AFTER) && Date.now() - link.at < 120 * 86400e3;
+  if (!link || (!soon && Date.now() - link.at > ENDED_AFTER))
     return (
       <CantOpen title={link ? 'This call has ended' : 'This link doesn’t open a call'} actions={user && <Link className="btn primary" to="/">Go to Home</Link>}>
         {link ? 'Ask the person who sent it for a new link.' : 'Check that you have the whole link, or ask for it again.'}
@@ -82,8 +89,11 @@ export function CallPage() {
     );
   return shell(
     <Lobby
+      code={code}
       link={link}
-      name={user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || user.email?.split('@')[0] || '' : ''}
+      soon={soon}
+      onReady={setLink}
+      name={known}
       signedIn={!!user}
       onJoin={(name, mic, cam) => {
         if (!user) setCallMe({ name, role: 'guest' });
@@ -94,65 +104,26 @@ export function CallPage() {
   );
 }
 
-// Waiting for a meeting to start: the link is checked every few seconds.
-function Waiting({ code, title, by, onReady }: { code: string; title: string; by: string; onReady: (l: CallLink) => void }) {
-  useEffect(() => {
-    const t = window.setInterval(() => {
-      void readCallLink(code).then((l) => {
-        if (l?.url && Date.now() - l.at < ENDED_AFTER) onReady(l);
-      }, () => {});
-    }, 8000);
-    return () => window.clearInterval(t);
-  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="kp-card">
-      <h1>{title}</h1>
-      <p>The meeting hasn’t started yet.</p>
-      <p className="hint">Keep this page open. You’ll join when {by.split(' ')[0] || 'the organiser'} starts the meeting. You don’t need an ELT Suite account.</p>
-    </div>
-  );
-}
-
-// Before joining: your camera and microphone, and your name.
-function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
-  const [name, setName] = useState(() => {
-    try {
-      return known || localStorage.getItem('ll.guestName') || '';
-    } catch {
-      return known;
-    }
-  });
-  const p = usePreview({ url: link.url, title: link.title, kind: link.kind });
+// Before joining: your camera and microphone, and your name. A meeting that hasn't started is asked about every few seconds.
+function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { code: string; link: CallLink; soon: boolean; onReady: (l: CallLink) => void; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
+  const [name, setName] = useState(() => known || savedName());
+  const [waits, setWaits] = useState(false);
+  const p = usePreview({ url: DOOR, title: link.title, kind: link.kind });
   const join = () => {
-    try {
-      if (!signedIn) localStorage.setItem('ll.guestName', name.trim());
-    } catch {
-      /* fine */
-    }
+    if (!signedIn) keepName(name.trim());
+    if (soon) return setWaits(true);
     onJoin(name.trim(), p.mic, p.cam);
   };
+  useEffect(() => {
+    if (!soon) return void (waits && join());
+    const t = window.setInterval(() => void readCallLink(code).then((l) => { if (l?.url && Date.now() - l.at < ENDED_AFTER) onReady(l); }, () => {}), 8000);
+    return () => window.clearInterval(t);
+  }, [code, soon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = link.byName.split(' ')[0] || 'the organiser', what = link.sessionId ? 'meeting' : 'call';
   return (
-    <div className={'kp-lobby' + (link.kind === 'video' ? '' : ' is-sound')}>
-      <PreviewPicture p={p} name={name} />
-      <form className="kp-join" onSubmit={(e) => (e.preventDefault(), name.trim() && join())}>
-        <span className="kp-k">{link.kind === 'video' ? 'Video call' : 'Audio call'}</span>
-        <h1>{link.title}</h1>
-        <p className="hint">{link.byName} invited you</p>
-        {signedIn ? (
-          <p className="kp-as">
-            You join as <b>{name}</b>
-          </p>
-        ) : (
-          <label className="field">
-            <span>Your name</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="The name others will see" autoComplete="name" />
-          </label>
-        )}
-        <button type="submit" className="btn primary kp-go" disabled={!name.trim()}>
-          Join the call
-        </button>
-        <p className="kp-rec">This call keeps a record of who was there.</p>
-      </form>
-    </div>
+    <JoinPage p={p} name={name} kicker={link.sessionId ? 'Online meeting' : link.kind === 'video' ? 'Video call' : 'Audio call'} title={link.title} when={`${link.byName} invited you`} on={!soon}
+      status={soon ? 'The meeting hasn’t started yet' : 'On now'} foot={`This ${what} keeps a record of who was there.`}
+      act={waits && soon ? <JoinBox title="You’re ready" acts={<button type="button" className="btn" onClick={() => setWaits(false)}>Leave</button>}>Stay on this page. You’ll join when {first} starts the meeting.</JoinBox>
+        : <JoinForm name={name} setName={setName} fixed={signedIn} go={soon ? 'Join when the meeting starts' : 'Join'} onJoin={join} />} />
   );
 }

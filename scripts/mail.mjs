@@ -1,5 +1,6 @@
 import { inWords } from '../functions/emoji/teaching.js';
 import { frame as brandedFrame, pad, h1 } from './email-layout.mjs';
+import { block } from '../functions/notifications/rich-text.js';
 import { deliverPendingInvitations } from '../functions/notifications/invitation-delivery-logic.js';
 import { processReplyMailbox, postEmailReply } from './mail-replies.mjs';
 // Email for classes (runs every 15 minutes with the other notifications):
@@ -32,85 +33,6 @@ const mail = nodemailer.createTransport(SMTP);
 const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const now = Date.now();
 
-// ------------------------------------------------------------------ the email body from the editor
-
-function inline(nodes = []) {
-  return nodes
-    .map((n) => {
-      if (n.type === 'text') {
-        let t = esc(n.text);
-        for (const m of n.marks ?? []) {
-          if (m.type === 'bold') t = `<b>${t}</b>`;
-          else if (m.type === 'italic') t = `<i>${t}</i>`;
-          else if (m.type === 'underline') t = `<u>${t}</u>`;
-          else if (m.type === 'strike') t = `<s>${t}</s>`;
-          else if (m.type === 'highlight') t = `<span style="background:${esc(m.attrs?.color || '#fff3a8')}">${t}</span>`;
-          else if (m.type === 'textStyle' && m.attrs?.color) t = `<span style="color:${esc(m.attrs.color)}">${t}</span>`;
-          else if (m.type === 'link' && /^https?:/.test(m.attrs?.href ?? '')) t = `<a href="${esc(m.attrs.href)}" style="color:#b8744e">${t}</a>`;
-          // Pronunciation marks, as near as email allows.
-          else if (m.type === 'sstress') t = m.attrs?.l === 'weak' ? `<span style="font-size:.85em;opacity:.7">${t}</span>` : m.attrs?.l === 'main' ? `<b style="font-size:1.25em;text-transform:uppercase;color:#b8744e">${t}</b>` : `<b style="text-transform:uppercase">${t}</b>`;
-          else if (m.type === 'inton') t = `${t}<sup style="color:#b8744e">${{ rise: '↗', fall: '↘', fallrise: '↘↗', risefall: '↗↘', level: '→' }[m.attrs?.t] ?? ''}</sup>`;
-          else if (m.type === 'speechSound') t = m.attrs?.k === 'drop' ? `<s style="opacity:.6">${t}</s>` : m.attrs?.k === 'schwa' ? `${t}<sup style="color:#b8744e">ə</sup>` : `<s>${t}</s><sup style="color:#b8744e">/${esc(m.attrs?.to ?? '')}/</sup>`;
-          else if (m.type === 'glabel') t = `<span style="background:#f6ece5;border-radius:3px;padding:0 2px">${t}</span><sup style="color:#b8744e;font-weight:700"> ${esc(m.attrs?.text ?? '')}</sup>`;
-        }
-        return t;
-      }
-      const a = n.attrs ?? {};
-      if (n.type === 'hardBreak') return '<br>';
-      if (n.type === 'ipa') return `<span style="font-family:'Doulos SIL','Charis SIL','Lucida Sans Unicode',Arial,sans-serif;color:#6b5a4e">${a.showAccent ? `<small>${a.accent === 'GA' ? 'US' : 'UK'}</small> ` : ''}/${esc(a.text)}/</span>`;
-      if (n.type === 'stress') {
-        const syl = Array.isArray(a.syllables) ? a.syllables : [];
-        return syl
-          .map((s, i) => (i === Number(a.stressed) ? (a.style === 'bold' ? `<b>${esc(s)}</b>` : a.style === 'big' ? `<b style="font-size:1.2em">${esc(s.toUpperCase())}</b>` : `<span style="border:1.5px solid #2b2a28;border-radius:3px;padding:0 2px">${esc(s)}</span>`) : esc(s)))
-          .join(a.style === 'box' ? '' : '·');
-      }
-      if (n.type === 'phonChart') return '<i style="color:#8a847d">[the phonemic chart, in ELT Suite]</i>';
-      if (n.type === 'phonCard') return '<i style="color:#8a847d">[a sound card, in ELT Suite]</i>';
-      if (n.type === 'plink') return `<span style="color:#b8744e">${a.k === 'pause' ? ' | ' : a.k === 'stop' ? ' || ' : ['j', 'w', 'r'].includes(a.k) ? `‿/${a.k}/‿` : '‿'}</span>`;
-      if (n.type === 'subst') return `<span style="display:inline-block;vertical-align:middle;border-left:2px solid #b8744e;border-right:2px solid #b8744e;padding:0 8px;line-height:1.3">${(a.options ?? []).map(esc).join('<br>')}</span>`;
-      if (n.type === 'mention') return `<b>@${esc(a.label ?? a.id ?? '')}</b>`;
-      if (n.type === 'icon' || n.type === 'sym') return esc(a.text ?? '');
-      return inline(n.content);
-    })
-    .join('');
-}
-function block(n) {
-  const kids = (n.content ?? []).map(block).join('');
-  switch (n.type) {
-    case 'doc':
-      return kids;
-    case 'boxLine':
-    case 'paragraph':
-      return `<p style="margin:0 0 12px;font:15px/1.6 Georgia,serif;color:#2b2a28">${inline(n.content) || '&nbsp;'}</p>`;
-    case 'heading':
-      return `<h3 style="margin:18px 0 8px;font:600 18px Georgia,serif;color:#2b2a28">${inline(n.content)}</h3>`;
-    case 'bulletList':
-      return `<ul style="margin:0 0 12px;padding-left:22px">${kids}</ul>`;
-    case 'orderedList':
-      return `<ol style="margin:0 0 12px;padding-left:22px">${kids}</ol>`;
-    case 'listItem':
-      return `<li style="font:15px/1.6 Georgia,serif;color:#2b2a28">${(n.content ?? []).map((c) => (c.type === 'paragraph' ? inline(c.content) : block(c))).join('')}</li>`;
-    case 'blockquote':
-      return `<blockquote style="margin:0 0 12px;padding:2px 14px;border-left:3px solid #d9b59f;color:#5d5852">${kids}</blockquote>`;
-    case 'textBox':
-      return `<div style="margin:0 0 12px;padding:12px 16px;border-radius:10px;background:#f4efe9">${kids}</div>`;
-    case 'table':
-      return `<table style="border-collapse:collapse;margin:0 0 12px">${kids}</table>`;
-    case 'tableRow':
-      return `<tr>${kids}</tr>`;
-    case 'tableCell':
-    case 'tableHeader':
-      return `<td style="border:1px solid #ddd5cc;padding:6px 10px;font:14px Arial,sans-serif">${(n.content ?? []).map((c) => (c.type === 'paragraph' ? inline(c.content) : block(c))).join('')}</td>`;
-    case 'dialogue':
-      return `<div style="margin:0 0 12px">${kids}</div>`;
-    case 'dialogueLine':
-      return `<p style="margin:0 0 6px;font:15px/1.6 Georgia,serif"><b style="font-family:Arial,sans-serif">${esc(n.attrs?.who ?? '')}</b> ${inline(n.content)}</p>`;
-    case 'horizontalRule':
-      return '<hr style="border:0;border-top:1px solid #e5ded6;margin:16px 0">';
-    default:
-      return kids;
-  }
-}
 const frame = (title, inner, foot) => brandedFrame({ title, body: pad((title ? h1(title) : '') + inner), footer: foot });
 
 // A thread token in the reply address (and the subject), so a reply finds its way back.
@@ -250,111 +172,8 @@ if (asked.length) {
   }
 }
 
-// ------------------------------------------------------------------ meeting invitations for guests
-// A meeting's guests from outside get an email with the link and a calendar invitation, and again
-// (as an update, or a cancellation) when it changes. guests[].h is what the last one said.
-// repeat.mjs is src/lib/repeat.ts, built for this job by the workflow.
-let R = null;
-try {
-  R = await import('./repeat.mjs');
-} catch {
-  console.log('No repeat.mjs: meeting invitations wait for the next run.');
-}
-if (R) {
-  const { ics } = await import('./ics.mjs');
-  const L = await import('./email-layout.mjs');
-  const fromAddr = (FROM.match(/<([^>]+)>/)?.[1] ?? FROM).trim();
-  const hash = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 12);
-  const zoneOk = (tz) => {
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone: tz });
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const list = await db.collection('sessions').where('hasGuests', '==', true).get();
-  for (const doc of list.docs) {
-    const s = { ...doc.data(), id: doc.id };
-    try {
-      const tz = s.tz && zoneOk(s.tz) ? s.tz : 'UTC';
-      const rule = R.rrule(s, tz);
-      const exdates = rule ? (s.skip ?? []).map((w) => R.timeAt(s, tz, w)).filter((t) => t !== null) : [];
-      const last = R.lastStart(s, tz);
-      const joinUrl = !s.online ? '' : s.video?.url ? s.video.url : s.guest ? `${SITE}/call/${s.guest}` : '';
-      // An ELT Suite room needs its guest link first (made when the meeting is saved).
-      if (s.online && !joinUrl && !s.cancelled) continue;
-      const fp = hash([s.title, s.start, s.mins, tz, s.repeat ?? null, s.weeks ?? 1, s.skip ?? [], s.online, s.place ?? '', joinUrl, s.notes ?? '']);
-      const ended = last !== null && last + s.mins * 60000 < now;
-      let seq = s.icsSeq ?? 0;
-      const changed = s.icsFp && s.icsFp !== fp;
-      if (changed) seq++;
-      const owner = s.ownerName || 'A teacher';
-      const when = (t) => new Date(t).toLocaleString('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-      const endClock = new Date(s.start + s.mins * 60000).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
-      const zoneName = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'long' }).formatToParts(new Date(s.start)).find((x) => x.type === 'timeZoneName')?.value ?? tz;
-      const repeats = R.isSeries(s) ? R.repeatText(s, tz) : '';
-      const where = s.online ? (joinUrl.includes('/call/') ? 'Online, in ELT Suite (no account needed)' : 'Online') : s.place || 'In person';
-      const description = [`${owner} invited you.`, repeats, s.online && joinUrl ? `Join: ${joinUrl}` : '', s.notes ?? ''].filter(Boolean).join('\n');
-      const send = async (g, method) => {
-        const cancel = method === 'CANCEL';
-        const kind = cancel ? 'Cancelled' : g.h ? 'Updated' : 'Invitation';
-        const subject = `${kind}: ${s.title || 'Meeting'}, ${new Date(s.start).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`;
-        const facts = [`<b>When:</b> ${L.esc(when(s.start))}–${L.esc(endClock)} (${L.esc(zoneName)})`, repeats ? `<b>Repeats:</b> ${L.esc(repeats)}` : '', `<b>Where:</b> ${L.esc(where)}`].filter(Boolean);
-        const body = L.pad(
-          L.kicker(cancel ? 'Cancelled' : g.h ? 'Changed' : 'You’re invited') +
-            L.h1(s.title || 'Meeting') +
-            L.p(cancel ? `${L.esc(owner)} has cancelled this meeting${repeats ? ', including every repeat' : ''}. Open the attachment to remove it from your calendar.` : g.h ? `${L.esc(owner)} has changed this meeting. The new details are below. Open the attachment to update your calendar.` : `${L.esc(owner)} has invited you to a meeting.`) +
-            L.callout(facts.join('<br>')) +
-            (!cancel && s.online && joinUrl ? L.button(joinUrl, 'Join the meeting') + L.small(`Or open this link: ${L.esc(joinUrl)}`) : '') +
-            (!cancel && s.notes ? L.p(L.esc(s.notes).replace(/\n/g, '<br>')) : '') +
-            L.small(cancel ? 'There’s nothing else you need to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.'),
-        );
-        await mail.sendMail({
-          from: FROM,
-          to: g.email,
-          subject: inWords(subject),
-          html: L.frame({ title: subject, preview: cancel ? 'This meeting is cancelled.' : `${owner} · ${when(s.start)} (${zoneName})`, body, footer: `You get this because ${L.esc(owner)} added ${L.esc(g.email)} to a meeting in ELT Suite.` }),
-          icalEvent: {
-            method,
-            filename: cancel ? 'cancel.ics' : 'invite.ics',
-            content: inWords(ics({ uid: `${s.id}@eltsuite.com`, seq: cancel ? seq + 1 : seq, method, title: s.title || 'Meeting', description, location: s.online ? joinUrl : s.place ?? '', url: joinUrl, start: s.start, mins: s.mins, tz, rrule: rule, exdates, last: last ?? s.start + 365 * 864e5, organizer: { name: owner, email: fromAddr }, attendee: g })),
-          },
-        });
-      };
-      // Taken out: tell everyone who was told, then it goes.
-      if (s.cancelled) {
-        for (const g of [...(s.guests ?? []), ...(s.gone ?? [])]) if (g.h && !ended) await send(g, 'CANCEL').catch((e) => console.error('Cancellation failed', e?.message));
-        await doc.ref.delete();
-        console.log('Meeting cancelled for its guests:', s.id);
-        continue;
-      }
-      // Taken off the list: a cancellation for them.
-      for (const g of s.gone ?? []) if (g.h && !ended) await send(g, 'CANCEL').catch((e) => console.error('Cancellation failed', e?.message));
-      if (ended) {
-        await doc.ref.update({ gone: [], hasGuests: false });
-        continue;
-      }
-      let sent = 0;
-      const guests = [];
-      for (const g of s.guests ?? []) {
-        if (g.h === fp) {
-          guests.push(g);
-          continue;
-        }
-        try {
-          await send(g, 'REQUEST');
-          guests.push({ ...g, h: fp, sent: now });
-          sent++;
-        } catch (e) {
-          console.error('Invitation failed', e?.message);
-          guests.push(g);
-        }
-      }
-      await doc.ref.update({ guests, gone: [], icsSeq: seq, icsFp: fp, hasGuests: guests.length > 0 });
-      if (sent) console.log(`Meeting ${s.id}: ${sent} invitation${sent === 1 ? '' : 's'} sent.`);
-    } catch (e) {
-      console.error('Meeting invitations failed', s.id, e?.message);
-    }
-  }
-}
+// ------------------------------------------------------------------ calendar invitations, the fallback
+// The server sends these when a class or a meeting is saved (functions/notifications/session-invitations.js). What is
+// still waiting goes from here; each email is claimed in Firestore first, so it is never sent twice.
+const { deliverWaiting } = await import('../functions/notifications/session-invitations-logic.js');
+console.log('Calendar invitations, the fallback:', await deliverWaiting({ db, auth: getAuth(), from: FROM, send: (message) => mail.sendMail({ ...message, disableUrlAccess: true, disableFileAccess: true }) }));
