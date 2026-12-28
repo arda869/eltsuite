@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Runs the checks a release makes before it deploys, read from deploy.yml itself, so none is forgotten.
+"""Runs the checks a release makes before it deploys, listed in .github/release-checks.yml.
 
   python3 scripts/release-checks.py 1/4       a quarter of them (GitHub runs four at once)
   python3 scripts/release-checks.py 1/1       all of them
   python3 scripts/release-checks.py --names   only their names
 
-A check that fails doesn't stop the ones after it. Steps that need a key are never run here: it stops before them."""
+A check that fails doesn't stop the ones after it. None of them has a key."""
 import os, subprocess, sys, tempfile, time
 import yaml
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FIRST, KEY = 'Lesson AI checks', 'Check deploy key'
 EVERY = ('Build', 'Install the test browser')  # others need what these leave behind
-steps = [s for s in yaml.safe_load(open(f'{HERE}/.github/workflows/deploy.yml'))['jobs']['deploy']['steps'] if 'run' in s]
-names = [s.get('name', '') for s in steps]
-checks = steps[names.index(FIRST):names.index(KEY)]
+checks = yaml.safe_load(open(f'{HERE}/.github/release-checks.yml'))['steps']
 assert not any('secrets.' in str(s) for s in checks), 'A check here needs a key'
 if sys.argv[1:] == ['--names']:
     print('\n'.join(s['name'] for s in checks)); sys.exit()
