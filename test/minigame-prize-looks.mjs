@@ -98,7 +98,7 @@ checks['Word bridge: the lowest letters are whole on a laptop'] = async () => {
   for (const look of ['young']) await open({ game: 'bridge', look, fill: false, items: [['unfortunately', 'A word for bad news.'], ...ROOMS] }, async (p) => {
     await go(p, 1); await p.waitForTimeout(500); const m = await box(p, '.mini'), last = await p.locator('.mini-hit').evaluateAll((l) => { const all = l.map((e) => e.getBoundingClientRect()), low = Math.max(...all.map((r) => r.top)); return all.filter((r) => r.top > low - 9).map((r) => [r.left, r.width]); });
     // Where a letter ends, its colour ends too: under it is cloud, sky, stone or water, never the letter's own side.
-    for (const [x, w] of last) { const at = { x: x + w * 0.3, width: w * 0.4, height: 3 }, side = await share(p, { ...at, y: m.b - 4 }, 'Math.max(r,g,b)-Math.min(r,g,b)>120'); assert.ok(side < 0.3, `${look}: a letter at ${Math.round(x)} goes on past the edge (${side.toFixed(2)})`); }
+    for (const [x, w] of last) { const at = { x: x + w * 0.3, width: w * 0.4, height: 3 }, side = await share(p, { ...at, y: m.b - 9 }, 'Math.max(r,g,b)-Math.min(r,g,b)>120'); assert.ok(side < 0.3, `${look}: a letter at ${Math.round(x)} goes on past the edge (${side.toFixed(2)})`); }
   });
 };
 checks['Pop-ups, Noughts and crosses: the number to press is on every word from the start'] = async () => {
@@ -113,11 +113,12 @@ checks['Noughts and crosses: the result stands beside the board'] = async () => 
   });
 };
 checks['Track dash, Adult: no lamp passes in front of an answer'] = async () => {
-  await open({ game: 'track', look: 'adult', size: 'phone', items: SHORT }, async (p) => {
+  await open({ game: 'track', look: 'adult', size: 'phone', items: [['at | on | in', 'The film starts ___ eight.'], ['is | am | be', 'She ___ late.']] }, async (p) => {
+    // Between a sign's edge and its short word there is nothing dark, unless something is in front of it.
     await p.locator('.mini').press('ArrowLeft'); for (let i = 0; i < 60 && !(await p.locator('.mini-hit').count()); i++) { await go(p, 0.4); await p.waitForTimeout(120); if (i < 3) await p.locator('.mini').press('ArrowLeft'); }
     await go(p, 0.6); await p.waitForTimeout(400); const dark = [];
-    for (let i = 0; i < 16; i++) { const b = await box(p, '.mini-hit'); dark.push(await share(p, { x: Math.max(0, b.x + b.w * 0.08), y: b.y + b.h * 0.14, width: b.w * 0.84, height: b.h * 0.72 }, 'r+g+b<400')); await go(p, 0.1); await p.waitForTimeout(100); if (!(await p.locator('.mini-hit').count())) break; }
-    assert.ok(dark.length > 6 && Math.max(...dark) - Math.min(...dark) < 0.035, `something dark crosses the answer: ${dark.map((d) => d.toFixed(2)).join(' ')}`);
+    for (let i = 0; i < 34; i++) { const b = await box(p, '.mini-hit'); dark.push(await share(p, { x: Math.max(0, b.x + b.w * 0.09), y: b.y + b.h * 0.55, width: b.w * 0.17, height: b.h * 0.32 }, 'r+g+b<430')); await go(p, 0.1); await p.waitForTimeout(100); if (!(await p.locator('.mini-hit').count())) break; }
+    assert.ok(dark.length > 6 && Math.max(...dark) < 0.04, `something dark crosses the answer: ${dark.map((d) => d.toFixed(2)).join(' ')}`);
   });
 };
 
