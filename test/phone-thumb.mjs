@@ -84,8 +84,33 @@ async function marks(s, BASE) {
   await next.tap(); await until(f, 'One further', async () => (await where()) === 3); await f.context().close();
 }
 
+async function make(s, BASE) {
+  const { demo: d } = s, C = `classes/${d.classId}`, docs = {};
+  for (let i = 0; i < 14; i++) { docs[`${C}/items/thumb${i}`] = { type: 'lesson', title: `Lesson with a name ${i + 1}`, topicId: null, order: 800 + i, hidden: false, mode: 'online', taskCount: 1, createdAt: Date.now() - i * 1e6 }; docs[`sharedDocs/thumb${i}`] = { ownerUid: 'teacher1', kind: 'doc', title: `A document ${i + 1}`, members: ['teacher1'], createdAt: Date.now() - i * 1e6, updatedAt: Date.now() - i * 1e6 }; }
+  await put(s.p, docs); let stepped = 0;
+  for (const width of [390, 320, 430]) {
+    const f = await device(s, width, width === 320 ? 568 : 844), b = f.locator('.pho-main');
+    for (const path of [`/class/${d.classId}`, '/my-files?show=files', '/my-files?show=recent', '/']) {
+      await f.goto(BASE + path); await b.waitFor(); await f.waitForTimeout(900);
+      for (let y = 0, last = -1, n = 0; n < 14; n++, y += 53) {
+        const got = await f.evaluate((y) => { const e = [...document.querySelectorAll('.page-frame, .page, body *')].find((x) => x.scrollHeight > x.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(x).overflowY)) ?? document.scrollingElement; e.scrollTop = y; return e.scrollTop; }, y);
+        if (got === last) break; last = got; await f.waitForTimeout(430);
+        const under = await b.evaluate((el) => { const a = el.getBoundingClientRect(); return [...document.querySelectorAll('button, a[href], input, select, [role=button]')].filter((e) => { if (e === el || e.closest('.pho-bar, .suite-topbar') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.width <= 140 && Math.min(a.right, r.right) - Math.max(a.left, r.left) > 1 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 1; }).map((e) => (e.getAttribute('aria-label') || e.innerText).slice(0, 40)); });
+        assert.deepEqual(under, [], `${path} at ${width} px, ${got} px down: the round button covers it`);
+        const r = await b.boundingBox(); assert.ok(r.x >= 8 && r.x + r.width <= width, 'the round button is on the screen'); if (r.x + r.width < width - 40) { if (!stepped++) await pic(f, `make-aside-${width}`); }
+      }
+      // At the end of the page there is room under the last row: the round button is in its corner, over nothing.
+      const end = await f.evaluate(async () => { const b = document.querySelector('.pho-main'), e = [...document.querySelectorAll('.page-frame, .lib-shell')].find((x) => /auto|scroll/.test(getComputedStyle(x).overflowY)); e.scrollTop = 1e6; await new Promise((r) => setTimeout(r, 700)); const top = b.getBoundingClientRect(), low = Math.max(...[...e.querySelectorAll('button, a, p, li, h2, h3')].map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => r.bottom)); return [Math.round(low) <= Math.round(top.top), Math.round(innerWidth - top.right)]; });
+      assert.deepEqual(end, [true, 16], `${path} at ${width} px: the last row is under the round button`);
+    }
+    await f.context().close();
+  }
+  assert.ok(stepped, 'the round button never had to step aside: this checks nothing');
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
   'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
+  'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
 };
