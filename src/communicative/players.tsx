@@ -3,6 +3,7 @@ import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { zoomOf } from '../lib/zoom';
+import { TEAM_COLOURS } from './playTeams';
 import './players.css';
 import './fitKinds.css';
 
@@ -10,11 +11,15 @@ import './fitKinds.css';
 // their piece (their profile picture in their own colour), the row of players, the card in the
 // middle of the activity, the one main action, and the room an activity has to fit in.
 
-export type Player = { id: string; name: string; learnerId?: string };
+export type Player = { id: string; name: string; learnerId?: string; /** A whole team: its letter (playTeams.ts). */ letter?: string };
 export const PLAYER_COLOURS = 8;
 const keyOf = (p: Player) => p.learnerId ?? p.id;
 const hash = (s: string) => { let h = 7; for (let n = 0; n < s.length; n++) h = (h * 31 + s.charCodeAt(n)) >>> 0; return h; };
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+/** What a player is called in the game: a learner's first name, a team's whole name. */
+export const callName = (p: Player) => (p.letter ? p.name : firstName(p.name));
+/** The letters on a small piece: a learner's initials, a team's letter. */
+export const pieceLetters = (p: Player) => p.letter ?? p.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
 
 /**
  * Each player's colour number. A learner keeps their own colour from one activity to the next; two
@@ -24,6 +29,7 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 export function playerColours(people: Player[]): Record<string, number> {
   const out: Record<string, number> = {}, taken = new Set<number>();
   for (const p of [...people].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : 0))) {
+    if (p.letter) { out[p.id] = TEAM_COLOURS[p.letter] ?? 0; continue; }
     let n = hash(keyOf(p)) % PLAYER_COLOURS;
     if (taken.size < PLAYER_COLOURS) while (taken.has(n)) n = (n + 1) % PLAYER_COLOURS;
     taken.add(n); out[p.id] = n;
@@ -43,7 +49,7 @@ export function PlayerPiece({ player, colour, size = 32, token = false, now = fa
   const key = avatars.byLearner[keyOf(player)];
   const rim = token ? Math.max(3, Math.round(size * 0.1)) : size <= 32 ? 2 : 3;
   return <span className={`plp ${token ? 'token' : 'flat'} ${now ? 'now' : ''} ${className}`} style={{ ['--pc' as string]: playerColour(colour), ['--ps' as string]: `${size}px`, ['--pr' as string]: `${rim}px` } as CSSProperties} title={label ?? player.name}>
-    <span className="plp-face">{key ? <Avatar k={key} name={player.name} size={size - rim * 2} /> : <b className="plp-initial" aria-hidden="true">{(firstName(player.name)[0] ?? '?').toUpperCase()}</b>}</span>
+    <span className="plp-face">{key ? <Avatar k={key} name={player.name} size={size - rim * 2} /> : <b className="plp-initial" aria-hidden="true">{player.letter ?? (firstName(player.name)[0] ?? '?').toUpperCase()}</b>}</span>
   </span>;
 }
 
@@ -54,7 +60,7 @@ export function PlayerPiece({ player, colour, size = 32, token = false, now = fa
 export function PlayersRow({ people, colours, activeId, selfId, max = 7, label = 'Players' }: { people: Player[]; colours: Record<string, number>; activeId?: string; selfId?: string; max?: number; label?: string }) {
   const active = people.find(p => p.id === activeId);
   const others = people.filter(p => p.id !== activeId), shown = others.length > max ? others.slice(0, max - 1) : others;
-  const name = (p: Player) => (p.id === selfId ? 'You' : firstName(p.name));
+  const name = (p: Player) => (p.id === selfId ? 'You' : callName(p));
   return <ul className="pl-row" aria-label={label}>
     {active && <li className="pl-now"><PlayerPiece player={active} colour={colours[active.id]} size={44} /><b>{name(active)}</b><span className="sr-only"> is playing now</span></li>}
     {shown.map(p => <li key={p.id}><PlayerPiece player={p} colour={colours[p.id]} size={28} label={p.id === selfId ? `${p.name} (you)` : p.name} /><span className="sr-only">{name(p)}</span></li>)}
@@ -141,7 +147,7 @@ function TurnStrip({ who, colour, self, action }: { who?: Player; colour?: numbe
     board.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   return <div className="as-strip" ref={strip} role="group" aria-label="Whose turn it is" onClickCapture={show}>
-    {who && <><PlayerPiece player={who} colour={colour} size={36} /><b className="as-strip-turn">{self ? 'Your turn' : `${firstName(who.name)}’s turn`}</b></>}
+    {who && <><PlayerPiece player={who} colour={colour} size={36} /><b className="as-strip-turn">{self ? 'Your turn' : `${callName(who)}’s turn`}</b></>}
     {action}
   </div>;
 }

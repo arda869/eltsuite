@@ -101,6 +101,14 @@ export function startCounters(c: ActivityConfig, people: Participant[]): Pick<Ac
   return { counters: counterPlaces(c, { people, counters: {} }), counterMove: null, counterLast: null, counterWinner: null };
 }
 
+/** How much of the way from Start to Finish a player's counters have come (0 to 1), by the shortest way along the lines. */
+export function counterWay(c: ActivityConfig, s: Pick<ActivityState, 'people' | 'counters'>, playerId: string): number {
+  const far: Record<string, number> = Object.fromEntries(finishSpaces(c).map(id => [id, 0])), todo = Object.keys(far);
+  while (todo.length) { const at = todo.shift()!; for (const next of linkedTo(c, at)) if (far[next] === undefined) { far[next] = far[at] + 1; todo.push(next); } }
+  const places = counterPlaces(c, s), from = far[startFor(c, s, playerId)] ?? 0, ways = countersOf(c, playerId).map(id => (from ? Math.max(0, 1 - (far[places[id]] ?? from) / from) : 0));
+  return counterWin(c) === 'all' ? ways.reduce((a, b) => a + b, 0) / ways.length : Math.max(...ways);
+}
+
 /** The spaces this counter can move to now, under the teacher's rules. */
 export function counterTargets(c: ActivityConfig, s: ActivityState, counter: string): string[] {
   const places = counterPlaces(c, s), at = places[counter], owner = ownerOf(counter);

@@ -259,7 +259,8 @@ export function gameConfigForLearner(c: ActivityConfig, s: ActivityState, learne
     if (b?.done) return;
     // The guesser gets no word at all. Everyone else gets only the word on the board now, once it is showing.
     const now = c.items[b?.at ?? 0]?.id;
-    out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter(item => item.id === now);
+    // Teams on the class board: the team that is guessing may have a phone among them, so none of them holds the word.
+    out.items = !b || !boardShowing(b) || b.guesser === learnerId || c.settings.playTeams ? [] : out.items.filter(item => item.id === now);
   }
   if (c.kind === 'pairedCrossword') {
     const cw = s.crossword, role = cw?.roles[learnerId];

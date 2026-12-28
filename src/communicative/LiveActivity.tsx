@@ -20,10 +20,13 @@ import { PAIR_PERSONAL_COMMANDS, pairShareBlocked } from './pairActivities';
 import { PairRoomsSummary } from './PairStage';
 import { wayOfSettings, type Interaction } from './way';
 import { isOnline, usePresence } from '../lib/presence';
+import { ask } from '../lib/ask';
+import { AddTeam, StartPane, TeamName, TeamsList, TeamsSwitch } from './TeamsPane';
+import { cleanTeams, firstTeams, takeTurns, TEAM_KINDS, type PlayTeam } from './playTeams';
 import { VisitedRoom } from '../lib/teachCopies';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
-type LearnerView = { pending?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
+type LearnerView = { pending?: boolean; /** Waiting for a game between teams. */ teams?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
 const call = httpsCallable<Record<string, unknown>, { seq?: number }>(getFunctions(app, 'us-central1'), 'communicativeActivity');
 /** Nobody has joined: the same words as the service (functions/communicative/service.js). */
 const NO_LEARNERS = 'There are no learners here yet. Share the code so they can join, then start the activity.';
@@ -38,7 +41,7 @@ const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark',
 
 export function LiveActivity({ node, classId, itemId, taskId, teacher, renderItem }: { node: JSONContent; classId?: string; itemId?: string; taskId?: string; teacher?: boolean; renderItem?: (item: ActivityItem) => ReactNode }) {
   const { user } = useAuth();
-  const [meta, setMeta] = useState<{ unassigned?: { id: string; name: string }[] } | null>(null);
+  const [meta, setMeta] = useState<{ unassigned?: { id: string; name: string }[]; teams?: PlayTeam[] } | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [view, setView] = useState<LearnerView | null>(null);
   const [selected, setSelected] = useState('');
@@ -69,6 +72,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [auto, setAuto] = useState<boolean | null>(null);
   const [asked, setAsked] = useState('');
   const [tries, setTries] = useState(0);
+  // Play in teams: the switch and the teams as the teacher has just set them, until the run says the same.
+  const [asTeams, setAsTeams] = useState<{ on: boolean; teams?: PlayTeam[] } | null>(null), teamsBack = useRef(false), teamsSaving = useRef<Promise<unknown>>(Promise.resolve());
   const sets = useGroupSets(classId ?? '');
   const here = usePresence(classId ?? '', !!teacher && groupsOpen).filter(p => isOnline(p) && p.itemId === itemId).map(p => p.learnerId);
   const activityId = String(node.attrs?.id ?? ''), base = { classId, itemId, taskId, activityId };
@@ -127,9 +132,26 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const wait = window.setTimeout(() => void call({ classId, itemId, taskId, activityId, op: 'regroup' }).then(r => setRegroup((r.data as { played?: boolean }).played === true), () => {}), first ? 0 : 400);
     return () => window.clearTimeout(wait);
   }, [basis, classId, itemId, taskId, activityId]);
+  const saidTeams = JSON.stringify(meta?.teams ?? null);
+  useEffect(() => { setAsTeams(v => (v && (v.on ? JSON.stringify(v.teams) === saidTeams : saidTeams === 'null') ? null : v)); }, [saidTeams, asTeams]);
+  const teams = asTeams ? (asTeams.on ? asTeams.teams : undefined) : meta?.teams;
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
   const room = rooms.find(r => r.id === selected) ?? rooms[0];
   const opening = useOpening(teacher ? ((loaded & 3) === 3 ? !meta || !room : null) : (loaded & 4 ? !view?.state || !view.config : null));
+  // One change after the other, so a new name never arrives after the team that was added next.
+  function saveTeams(next: PlayTeam[] | null, replace = false): Promise<void> {
+    const list = next && cleanTeams(next); if (next && !list) return Promise.resolve();
+    setAsTeams({ on: !!list, teams: list ?? undefined }); setError('');
+    const job = teamsSaving.current.then(async () => {
+      const answer = (await call({ ...base, op: 'teams', teams: list, ...(replace ? { replace } : {}) })).data as { played?: boolean; off?: boolean; started?: boolean };
+      if (answer.off) { setAuto(!!answer.started); setRegroup(false); }
+      if (!answer.played) return;
+      const yes = await ask(list ? 'Play in teams? The game learners have started goes, with their answers in it. You can’t undo this.' : 'Stop playing in teams? The teams’ game goes, with its score. You can’t undo this.', { ok: list ? 'Play in teams' : 'Stop playing in teams' });
+      if (yes) void saveTeams(list, true); else setAsTeams(null);
+    }).catch(e => { setAsTeams(null); setError(whyNot(e) || 'We couldn’t change the teams. Check your connection and try again.'); });
+    teamsSaving.current = job;
+    return job;
+  }
   async function request(data: Record<string, unknown>) {
     if (saving.current) return;
     saving.current = true; setBusy(true); setError('');
@@ -165,10 +187,13 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const shareable = ['ranking', 'survey', 'strips', 'dominoes'].includes(config.kind);
     const stop = () => void setLive(classId, { spotlight: null });
     const privateKind = !!room && ['cue', 'spot', 'taboo', 'goFish', 'ships', 'secretPicture'].includes(config.kind) && room.state.phase !== 'revealed';
+    const teamed = !!room?.config.settings.playTeams;
+    const canTeam = TEAM_KINDS.includes(config.kind), teamSwitch = canTeam && <TeamsSwitch on={!!teams} set={on => void saveTeams(on ? firstTeams() : null)} back={teamsBack} />;
     const restart = () => { setRegroup(false); void request({ op: 'prepare', replace: true }); };
     const everyone = rooms.flatMap(r => r.state.people);
     const extras: PaneExtras | undefined = room && {
-      menu: [
+      top: teamSwitch,
+      menu: teamed ? [{ title: 'Teams', items: [{ label: 'Change the teams', note: 'Takes you back to the start. The score so far goes.', disabled: busy, onClick: () => { if (teams) void saveTeams(teams, true); } }] }] : [
         ...(many ? [{ title: 'All groups', items: (['reveal', 'end', 'reset'] as const).map(type => ({ label: type === 'reveal' ? 'Compare all' : type === 'end' ? 'End all' : 'Reset all', disabled: busy, onClick: () => void request({ op: 'allRooms', command: { type }, revisions: Object.fromEntries(rooms.map(r => [r.id, r.state.seq])) }) })) }] : []),
         { title: 'Groups', items: [
           ...(shareable ? [{ label: many ? `Show ${room.name} to the class` : 'Show to the class', disabled: busy, onClick: () => void request({ op: 'spotlight', roomId: room.id }) }] : []),
@@ -184,6 +209,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       groups: many && !solo ? rooms.map(r => ({ id: r.id, name: r.name, people: r.state.people, progress: progress(r), done: r.state.phase === 'ended' || r.state.submitted })) : undefined,
       groupId: room.id, onGroup: setSelected,
       detail: id => {
+        const team = teams?.find(t => t.id === id);
+        if (teamed) return team && teams ? <TeamName team={team} set={name => void saveTeams(teams.map(t => (t.id === id ? { ...t, name } : t)))} /> : null;
         // A shared screen reaches every device, so a screen with something still private can't be shared yet.
         const blocked = pairShareBlocked(room.config, room.state, id) ?? (config.kind === 'opinion' && room.state.phase !== 'revealed' ? 'Reveal the positions before you show this screen.' : null);
         if (shown?.who === id) return <button type="button" className="btn small-btn" onClick={stop}>Stop showing</button>;
@@ -192,27 +219,28 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       },
       after: <>
         {many && solo && <label className="lr-late">See<NSelect aria-label="Learner to see" value={room.id} onChange={e => setSelected(e.target.value)}>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>}
-        {late.length > 0 && <div className="lr-after" role="group" aria-label="Late learners"><h4>{solo ? 'Not started yet' : 'Without a group'}</h4>{late.map(p => solo
+        {teamed && teams && room.state.phase === 'running' && <AddTeam teams={teams} set={next => void saveTeams(next)} disabled={busy} />}
+        {!teamed && late.length > 0 && <div className="lr-after" role="group" aria-label="Late learners"><h4>{solo ? 'Not started yet' : 'Without a group'}</h4>{late.map(p => solo
           ? <div className="lr-late" key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id })} aria-label={`Start for ${p.name}`}>Start</button></div>
           : many ? <label className="lr-late" key={p.id}><span>{p.name}</span><NSelect aria-label={`Group for ${p.name}`} defaultValue="" disabled={busy} onChange={e => { if (e.target.value) void request({ op: 'join', learnerUid: p.id, roomId: e.target.value }); }}><option value="">Choose a group</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>
           : <div className="lr-late" key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id, roomId: room.id })} aria-label={`Add ${p.name} to the game`}>Add</button></div>)}</div>}
-        {['board', 'memory', 'taboo'].includes(room.config.kind) && room.state.people.length > 1 && room.state.phase === 'running' && <details className="lr-fold lr-after"><summary>Change the turn order<Chevron /></summary><ol className="lr-order">{room.state.people.map((p, n, all) => { const move = (step: number) => { const ids = all.map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; send({ type: 'turnOrder', ids }); }; return <li key={p.id}><span>{p.name}</span><button type="button" aria-label={`Move ${p.name} earlier`} disabled={busy || n === 0} onClick={() => move(-1)}><Chevron className="is-up" /></button><button type="button" aria-label={`Move ${p.name} later`} disabled={busy || n === all.length - 1} onClick={() => move(1)}><Chevron /></button></li>; })}</ol></details>}
+        {(['board', 'memory', 'taboo'].includes(room.config.kind) || teamed) && room.state.people.length > 1 && room.state.phase === 'running' && <details className="lr-fold lr-after"><summary>Change the turn order<Chevron /></summary><ol className="lr-order">{room.state.people.map((p, n, all) => { const move = (step: number) => { const ids = all.map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; send({ type: 'turnOrder', ids }); }; return <li key={p.id}><span>{p.name}</span><button type="button" aria-label={`Move ${p.name} earlier`} disabled={busy || n === 0} onClick={() => move(-1)}><Chevron className="is-up" /></button><button type="button" aria-label={`Move ${p.name} later`} disabled={busy || n === all.length - 1} onClick={() => move(1)}><Chevron /></button></li>; })}</ol></details>}
         {many && <details className="lr-fold lr-after"><summary>What each group has<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
       </>,
     };
     // Before it starts, the reason it can't is said beside the button. Once a learner is in, having none no longer applies.
     const unstarted = !meta || !room, noneYet = rosterIn && !roster.some(p => p.uid);
-    const reason = noneYet ? NO_LEARNERS : error === NO_LEARNERS ? '' : error, beside = unstarted && auto === false && !connectionFailed;
+    const reason = teams ? error : noneYet ? NO_LEARNERS : error === NO_LEARNERS ? '' : error, canStart = auto === false || !!teams, beside = unstarted && canStart && !connectionFailed;
     return <div className="ca-live-host">
       {error && !beside && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
       {groupsOpen && <GroupsDialog classId={classId} roster={roster} here={here} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
-      {unstarted ? <div className="ca ca-start">{auto === false
-        ? <GameBox config={config} note="Starts for everyone in the class."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
-        : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
+      {unstarted ? <><div className="ca ca-start">{canStart
+        ? <GameBox config={config} note={teams ? takeTurns(teams) : 'Starts for everyone in the class.'}><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare', ...(teams ? { teams } : {}) })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
+        : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div>{canTeam && canStart && <StartPane>{teamSwitch}{teams && <TeamsList teams={teams} set={next => void saveTeams(next)} />}</StartPane>}</> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
         <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />
       </div>}
     </div>;
   }
-  if (!view?.state || !view.config) return <div className="ca ca-start"><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
+  if (!view?.state || !view.config) return <div className="ca ca-start"><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending && view.teams ? 'Waiting for your teacher to start' : view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
   return <div data-point-room={pointRoom(view.config, view.roomId)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} fit /></div>;
 }
