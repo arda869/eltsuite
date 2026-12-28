@@ -42,8 +42,8 @@ checks['a long question to look at again stays on the end card'] = async () => {
 checks['the end card keeps its buttons whole, with room under them'] = async () => {
   // Out of time with nothing answered: as much to look at again as the card ever has. Then the same with a long question.
   for (const size of Object.keys(SIZES)) for (const look of LOOKS) for (const items of [SHORT, [LONG, ...SHORT]]) await open({ game: 'double', look, size, items }, async (p) => {
-    if (game === 'noughts') saved = (await playNoughts(p, false)) ?? saved; else for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 610); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700);
-    const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 6 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
+    for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 610); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700);
+    const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 10 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
   });
 };
 checks['Keep looks like a button on the card it stands on'] = async () => {
