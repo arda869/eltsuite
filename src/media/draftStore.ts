@@ -1,6 +1,7 @@
 import type { Project } from '../lib/mix';
 import type { TrackRef } from './trackStore';
 import type { Way } from '../lib/listeningWays';
+import type { Away } from './away';
 
 // An unsaved recording, kept in this browser until it is saved, discarded or started again, or for 30 days.
 // It has a database of its own beside the search one (src/search/kv.ts). Nothing here is sent anywhere.
@@ -10,7 +11,7 @@ import type { Way } from '../lib/listeningWays';
 // of its own, and an open editor holds a lock on it: a draft that is being worked on is never offered.
 // Each raw sound is written once, beside the draft, as 16-bit samples.
 
-export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number; going?: Going };
+export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number; going?: Going; /** Its editor was closed: it goes to My Files by itself. */ away?: Away };
 // A finished recording on its way up (rec “going”, id its media id): where it goes, so it goes up next time if the tab closes.
 // make: the listening or song it came from, which is done with once it is up.
 export type Going = { classId: string; folder: string; archiveId: string; way?: Way; make?: { kind: string; id: string } };
@@ -20,7 +21,7 @@ export type KeptTake = { id: string; uid: string; where: string; at: number; nam
 // it each sound that was paid for, written once under what it was made from.
 export type KeptMake = { id: string; uid: string; kind: string; at: number; title: string; state: unknown };
 export type KeptSound = Blob | { samples: Float32Array; rate: number; transcript: string };
-export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate' | 'going'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
+export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate' | 'going' | 'away'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
 
 // Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
 export type DraftBox = {
@@ -96,7 +97,7 @@ export function draftStore(box: DraftBox) {
         await box.put(k, to16(w.sources[s]));
         written.add(k);
       }
-      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, ...(w.going ? { going: w.going } : {}), sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
+      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, ...(w.going ? { going: w.going } : {}), ...(w.away ? { away: w.away } : {}), sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
       await box.put(draftKey(d.uid, d.rec, d.id), out);
     },
     // This teacher's drafts of this recording, newest first.
@@ -114,6 +115,13 @@ export function draftStore(box: DraftBox) {
       return { sources, names };
     },
     remove,
+    // It can’t go by itself after all: opening its recording offers it.
+    stay: ({ away: _, ...d }: Draft) => box.put(draftKey(d.uid, d.rec, d.id), d),
+    // Whatever this teacher left to go by itself.
+    async away(uid: string): Promise<Draft[]> {
+      const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(D + part(uid) + '|')).map((k) => box.get(k)));
+      return (found.filter(Boolean) as Draft[]).filter((d) => d.away);
+    },
     keepTake: (t: KeptTake) => box.put(takeKey(t), t),
     dropTake: (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => box.del([takeKey(t)]),
     // This teacher's voices for one session or video, oldest first.
@@ -206,8 +214,8 @@ function hold(name: string): () => void {
   if (navigator.locks) void navigator.locks.request(name, () => freed ? undefined : new Promise<void>((ok) => { free = ok; })).catch(() => {});
   return () => { freed = true; free(); };
 }
-export async function freeDrafts(uid: string, rec: string): Promise<Draft[]> {
-  const all = await drafts.list(uid, rec);
+export const freeDrafts = async (uid: string, rec: string) => onlyFree(await drafts.list(uid, rec));
+export async function onlyFree(all: Draft[]): Promise<Draft[]> {
   if (!all.length || !navigator.locks) return all;
   const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
   return all.filter((d) => !held.has(lockName(d)));
