@@ -1,0 +1,6 @@
+- [`study-books.jpg`](study-books.jpg) — **Study** — Generated with OpenAI Image Generation from a prompt for a wooden bookcase with unmarked books and a small plant. Exported as an sRGB JPEG with ImageMagick.
+- [`bright-classroom.jpg`](bright-classroom.jpg) — **Bright classroom** — Generated with OpenAI Image Generation from a prompt for an empty adult classroom with a side window and blank whiteboard. Exported as an sRGB JPEG with ImageMagick.
+- [`quiet-library.jpg`](quiet-library.jpg) — **Quiet library** — Generated with OpenAI Image Generation from a prompt for a library aisle with a green reading lamp. Exported as an sRGB JPEG with ImageMagick.
+- [`sunny-kitchen.jpg`](sunny-kitchen.jpg) — **Sunny kitchen** — Generated with OpenAI Image Generation from a prompt for a kitchen with pale cupboards and cups in soft morning light. Exported as an sRGB JPEG with ImageMagick.
+- [`living-room.jpg`](living-room.jpg) — **Living room** — Generated with OpenAI Image Generation from a prompt for a green sofa, a floor lamp and a framed abstract print. Exported as an sRGB JPEG with ImageMagick.
+- [`garden-room.jpg`](garden-room.jpg) — **Garden room** — Generated with OpenAI Image Generation from a prompt for houseplants beside large windows overlooking a garden. Exported as an sRGB JPEG with ImageMagick.
