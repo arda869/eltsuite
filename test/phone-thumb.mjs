@@ -124,10 +124,25 @@ async function chat(s, BASE) {
   }
 }
 
+async function account(s, BASE) {
+  const look = async (f, who) => {
+    const sheet = f.getByRole('dialog', { name: 'Account', exact: true }); await f.getByRole('button', { name: /^(Account|You)/ }).first().tap(); await sheet.waitFor(); await f.waitForTimeout(450); await pic(f, `account-${who}`);
+    const bad = await sheet.evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.abs(r.bottom - innerHeight) > 1 && 'not at the foot', r.top < 0 && 'over the top', ...[...e.querySelectorAll('.menu-link')].filter((x) => x.getBoundingClientRect().height < 47.5).map((x) => x.innerText + ' is low'), ...[...e.querySelectorAll('button, a')].filter((x) => { const b = x.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth || x.scrollWidth > x.clientWidth + 1); }).map((x) => (x.innerText || x.ariaLabel) + ' is cut')].filter(Boolean); });
+    assert.deepEqual(bad, [], `${who}: the account sheet`);
+    for (let i = 0; i < 4; i++) { await room(f, PRESS('.account-sheet'), `${who}: Account`); if (!(await sheet.evaluate((e) => { const was = e.scrollTop; e.scrollTop += 300; return e.scrollTop > was + 4; }))) break; await f.waitForTimeout(120); }
+    await f.evaluate(() => history.back()); await sheet.waitFor({ state: 'detached' });
+  };
+  for (const width of [390, 320]) {
+    const f = await device(s, width, width === 320 ? 568 : 844); await f.goto(`${BASE}/`); await f.locator('.suite-topbar .avatar').waitFor(); await look(f, `teacher-${width}`); assert.equal(new URL(f.url()).pathname, '/'); await f.context().close();
+    const x = await learner(s, BASE, { width, height: width === 320 ? 568 : 844 }); await x.f.goto(`${BASE}/`); await x.f.waitForTimeout(900); const later = x.f.getByRole('button', { name: 'Later', exact: true }); await later.waitFor({ timeout: 6000 }).then(() => later.tap(), () => {}); await later.waitFor({ state: 'detached' }); await look(x.f, `learner-${width}`); await x.ctx.close();
+  }
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
   'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
   'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
+  'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
 };

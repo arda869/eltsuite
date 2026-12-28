@@ -1306,7 +1306,7 @@ const J = {
     const phoneApps=s.p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:'Apps',exact:true}),appsSheet=s.p.getByRole('dialog',{name:'Apps',exact:true});
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[phoneApps,'.pho-sheet']]){
+      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-sheet'],[phoneApps,'.pho-sheet']]){
         await open.click();
         const menu=s.p.locator(where);
         await menu.waitFor();
