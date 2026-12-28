@@ -30,7 +30,7 @@ const words = (p, config, cell) => p.evaluate(async ({ config, cell }) => { cons
 const cellsOf = (p, config, fleet) => p.evaluate(async ({ config, fleet }) => { const { fleetOf, shipCells } = await import('/src/communicative/gridgame/ships.ts'), all = fleetOf(config); return fleet.flatMap(x => shipCells(x, all.find(k => k.id === x.id).long)); }, { config, fleet });
 const ready = p => p.locator('.gg[data-ready]').waitFor({ timeout: 120000 });
 const square = async (p, cell) => { await p.bringToFront(); const b = p.locator(`.gg-grid [data-cell="${cell}"]`); await b.waitFor(); const r = await b.boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
-const type = async (p, label, text) => { await p.bringToFront(); await p.getByLabel(label).fill(text); await press(p, 'button', 'Say it', p.locator('.gg-type')); };
+const type = async (p, label, text) => { await p.bringToFront(); await p.getByLabel(label).fill(text); await press(p, 'button', 'Send', p.locator('.gg-type')); };
 /** Nothing in the game reaches past its frame or lies over something else that is pressed, and the page stays put. */
 async function fits(p, name) {
   // The boards are laid out for the size the game has now: a slow machine takes a moment after the screen changes.
@@ -64,8 +64,8 @@ async function ships(s, BASE, axe) {
   const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT], { width: 390, height: 844 }) };
   await s.p.bringToFront(); await teach(s.p); await until(s.p, 'the game is on', g => g.step === 'place');
   await ready(P.Mia); await ready(P.Leo); assert.equal(await P.Leo.locator('.gg canvas').count(), 0, 'a device with no 3D has the plain boards'); assert.equal(await P.Mia.locator('.gg canvas').count(), 1);
-  // On a phone the long headings are read down the side. Only the picture has turned: both devices mean the same square.
-  assert.equal(await P.Mia.locator('.gg-side span').first().innerText(), 'I'); assert.equal(await P.Leo.locator('.gg-side span').first().innerText(), 'play tennis'); assert.equal(await P.Leo.locator('.gg-top span').first().innerText(), 'I');
+  // The long headings are read down the side, on every screen. Only the picture has turned: both devices mean the same square.
+  for (const p of [P.Mia, P.Leo]) { assert.equal(await p.locator('.gg-side span').first().innerText(), 'play tennis'); assert.equal(await p.locator('.gg-top span').first().innerText(), 'I'); }
   const said = p => p.locator('.gg-grid [data-cell="1:3"]').getAttribute('aria-label').then(x => x.split(', ').slice(0, 2).join(', ')); assert.equal(await said(P.Leo), await said(P.Mia));
   // Placing: a tap turns a ship, a drag moves it, and it can't lie on another.
   await fits(P.Mia, 'placing on a computer'); await fits(P.Leo, 'placing on a phone'); await axe(P.Mia, 'Battleships: placing the ships');
@@ -141,17 +141,17 @@ async function secret(s, BASE, axe) {
   }
   // A wrong guess costs a turn.
   const { state: { grid: g } } = await roomOf(s.p), me = P.Leo, side = g.sides.a.who.includes(d.uids.Leo) ? 'a' : 'b', them = side === 'a' ? 'b' : 'a';
-  await press(me, 'button', 'I know what it is'); await fits(me, 'guessing'); await type(me, 'Is it a…?', 'Is it a dinosaur?'); await until(s.p, 'the wrong guess', x => x.secret.guess && !x.secret.guess.right);
+  await press(me, 'button', 'Name the picture'); await fits(me, 'guessing'); await type(me, 'Is it a…?', 'Is it a dinosaur?'); await until(s.p, 'the wrong guess', x => x.secret.guess && !x.secret.guess.right);
   return { d, P, me, them, pane };
 }
 /** The same game to its end: a right guess wins, and then both pictures are there to look at. */
 async function secretWhole(s, BASE, axe) {
   const { d, P, me, them, pane } = await secret(s, BASE, axe), nameOf = Object.fromEntries(Object.entries(d.uids).map(([x, uid]) => [uid, x]));
   for (let n = 0; n < 6; n++) {
-    const { state: { grid: g } } = await roomOf(s.p); if (await me.getByRole('button', { name: 'I know what it is' }).count()) break;
+    const { state: { grid: g } } = await roomOf(s.p); if (await me.getByRole('button', { name: 'Name the picture' }).count()) break;
     const other = g.turn === 'a' ? 'b' : 'a', ear = P[nameOf[g.sides[other].who[0]]]; await square(ear, g.secret.pictures[g.turn].cells[g.secret.marks[g.turn].length]); await until(s.p, 'the next point', x => x.n > g.n);
   }
-  const { state: { grid: g } } = await roomOf(s.p); await press(me, 'button', 'I know what it is'); await type(me, 'Is it a…?', `Is it ${g.secret.pictures[them].name}?`);
+  const { state: { grid: g } } = await roomOf(s.p); await press(me, 'button', 'Name the picture'); await type(me, 'Is it a…?', `Is it ${g.secret.pictures[them].name}?`);
   const end = (await until(s.p, 'the guess wins', x => x.step === 'won')).state.grid; assert.ok(end.secret.guess.right); for (const q of [P.Mia, P.Leo]) { await q.bringToFront(); await q.getByRole('dialog', { name: 'The end of the game' }).waitFor(); }
   await press(P.Mia, 'button', 'Look at the pictures'); await axe(P.Mia, 'Secret picture: both pictures'); await fits(P.Mia, 'both pictures'); await s.p.bringToFront(); await pane.waitFor();
   return s;
