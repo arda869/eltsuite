@@ -116,10 +116,10 @@ try {
     await p.getByRole('button', { name: /^(Copy|Add) to (a )?class/ }).first().click();
     const w = p.locator('.rh-copy'); await w.waitFor();
     if (await w.locator('.cls-row').count()) await w.locator('.cls-row').first().click();
-    await w.getByLabel(/teach it.*: day$/).fill('2099-05-04'); // the day is enough
+    await w.getByLabel(/^Teaching date and time.*: day$/).fill('2099-05-04'); // the day is enough
     await shot('hub');
     await w.locator('.btn.primary').click();
-    const done = p.locator('.fj li[data-state="done"]'); await done.getByText('It’s in ').waitFor();
+    const done = p.locator('.fj li[data-state="done"]'); await done.getByText('The activity is in ').waitFor();
     assert.match(await done.innerText(), /for Mon,? 4 May/);
     const at = await p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).filter((d) => d?.schedule?.at).map((d) => new Date(d.schedule.at).getFullYear()));
     assert.ok(at.includes(2099), `no lesson is set for that day: ${at}`);
@@ -172,7 +172,7 @@ try {
     await w.getByText('They each get their own copy to change. Yours stays the same.').waitFor();
     await shot('send-copy');
     await w.getByRole('button', { name: 'Send a copy' }).click();
-    await w.getByText(/Sent to .* yours stays the same/).waitFor();
+    await w.getByText(/Sent to .* Yours stays the same/).waitFor();
     const sent = await p.evaluate(() => { const all = JSON.parse(localStorage.mockfs); return { role: Object.values(all['sharedDocs/easelesson'].members)[0], card: Object.values(all).find((d) => d?.file?.id === 'easelesson')?.file }; });
     assert.equal(sent.role.role, 'view'); assert.equal(sent.card?.copy, true, 'the message carries the lesson, to take a copy of');
     await p.evaluate((m) => { const a = JSON.parse(localStorage.mockauth); a[m.uid] ??= { uid: m.uid, email: `${m.uid}@example.com`, displayName: m.name, password: 'x' }; localStorage.mockauth = JSON.stringify(a); sessionStorage.setItem('mockuid', m.uid); }, mate);
