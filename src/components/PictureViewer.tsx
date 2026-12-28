@@ -20,6 +20,10 @@ type Props = {
   /** What the dialog is called for screen readers. */
   label: string;
   onClose: () => void;
+  /** How large it opens. A page already as wide as the screen opens larger, at its top left. */
+  start?: number;
+  /** Opened larger, it shows its middle: a chart or a picture. */
+  middle?: boolean;
   /** What is shown: a lesson's picture with its labels, or an <img> (dark). */
   children: ReactNode;
   /** In a lesson with several pictures, with a finger: which this is, and the ones beside it. */
@@ -44,8 +48,8 @@ type Props = {
   };
 };
 
-export function PictureViewer({ name, label, onClose, children, dark, others }: Props) {
-  const [zoom, setZoom] = useState(1);
+export function PictureViewer({ name, label, onClose, children, dark, others, start = 1, middle }: Props) {
+  const [zoom, setZoom] = useState(start);
   const [finger] = useState(byTouch);
   useBackCloses(finger, onClose);
   const beside = dark ?? others;
@@ -165,6 +169,12 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
     if (!isDark) watch.observe(pic);
     return () => watch.disconnect();
   }, [isDark]);
+  // Its size is known only now.
+  const placed = !!room.w && shape;
+  useLayoutEffect(() => {
+    const area = stage.current;
+    if (middle && placed && area) area.scrollTo((area.scrollWidth - area.clientWidth) / 2, (area.scrollHeight - area.clientHeight) / 2);
+  }, [middle, placed]);
   const own = dark?.size;
   // A small picture grows too, up to three times its size: past that it only blurs.
   const fit = own && room.w ? Math.min(room.w / own.w, room.h / own.h, 3) : 0;

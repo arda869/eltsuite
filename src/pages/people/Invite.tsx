@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShareOut } from '../../components/ShareOut';
 import { UiIcon } from '../../components/UiIcon';
 import type { Org } from '../../lib/admin';
 import { ask } from '../../lib/ask';
@@ -68,6 +69,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
           <button type="button" className="btn primary" onClick={() => copy(fresh.id)}>
             {copied === fresh.id ? 'Copied' : 'Copy link'}
           </button>
+          <ShareOut link={colleagueLink(fresh.id, me.name)} title="ELT Suite" />
           <button type="button" className="btn" onClick={() => void end(fresh.id)} data-tip="The link expires">
             End link
           </button>

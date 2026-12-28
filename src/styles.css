@@ -9312,7 +9312,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .ctx-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
 .ctx-menu.ctx-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto; min-width: 0; max-width: none; max-height: 72dvh; padding: 8px; border-radius: 16px; font-size: 16px; transform-origin: bottom; animation: ctx-rise var(--t-show) var(--e-out); }
 .ctx-sheet .ctx-item { min-height: 48px; padding: 0 12px; gap: 12px; border-radius: 12px; }
-.ctx-sheet .ctx-hint { display: none; }
+.ctx-sheet .ctx-hint:not(.is-why) { display: none; }
 .ctx-sheet .ctx-cancel { margin-top: 8px; justify-content: center; border-top: 1px solid var(--hair); border-radius: 0 0 12px 12px; font-weight: 700; }
 /* Keep the bottom action inside the safe area throughout the entrance. */
 @keyframes ctx-rise { from { transform: scaleY(.96); opacity: 0; } }

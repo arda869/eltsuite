@@ -1,3 +1,4 @@
+import { fileLinkRows } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
@@ -772,6 +773,7 @@ export function MediaArchive() {
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
+        ...fileLinkRows(en.doc),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
