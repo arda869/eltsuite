@@ -409,7 +409,7 @@ document history | doc-history
 download document pdf | doc-word
 open word file in collab | doc-import
 google docs import | doc-import
-read aloud | doc-read; menu:View/Read aloud
+read aloud | doc-read
 voice typing | doc-dictate
 mail merge | doc-merge
 certificates | certificate
