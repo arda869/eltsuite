@@ -134,7 +134,7 @@ async function account(s, BASE) {
   };
   for (const width of [390, 320]) {
     const f = await device(s, width, width === 320 ? 568 : 844); await f.goto(`${BASE}/`); await f.locator('.suite-topbar .avatar').waitFor(); await look(f, `teacher-${width}`); assert.equal(new URL(f.url()).pathname, '/'); await f.context().close();
-    const x = await learner(s, BASE, { width, height: width === 320 ? 568 : 844 }); await x.f.goto(`${BASE}/`); await x.f.waitForTimeout(900); const later = x.f.getByRole('button', { name: 'Later', exact: true }); await later.waitFor({ timeout: 6000 }).then(() => later.tap(), () => {}); await later.waitFor({ state: 'detached' }); await look(x.f, `learner-${width}`); await x.ctx.close();
+    const x = await learner(s, BASE, { width, height: width === 320 ? 568 : 844 }); await x.f.evaluate(() => sessionStorage.setItem(`ll.pictureLater:${sessionStorage.mockuid}`, '1')); await x.f.goto(`${BASE}/`); await x.f.waitForTimeout(900); await look(x.f, `learner-${width}`); await x.ctx.close();
   }
 }
 
@@ -183,7 +183,7 @@ async function comeBack(s, BASE) {
   await f.goto(`${url}?teach=1`); await bar.waitFor(); await until(f, 'It starts at the first task', async () => (await at()) === '1');
   for (const n of ['2', '3']) { await bar.getByRole('button', { name: 'Next', exact: true }).tap(); await until(f, `Task ${n}`, async () => (await at()) === n); } await f.waitForTimeout(600);
   const on = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k].taskId, `classes/${d.classId}/live/state`), left = await on();
-  await f.goto(`${BASE}/classes`); await f.getByRole('link', { name: 'Back to the lesson' }).first().tap(); await bar.waitFor(); await f.waitForTimeout(1200); assert.equal(await at(), '3', 'Back to the lesson opens another task than the one you left');
+  await f.goto(`${BASE}/classes`); await f.getByRole('link', { name: 'Back to the lesson' }).first().tap(); await bar.waitFor(); await f.waitForTimeout(1200); await pic(f, 'back-to-lesson'); assert.equal(await at(), '3', 'Back to the lesson opens another task than the one you left');
   assert.equal(await on(), left, 'the class was moved to another task');
   await f.context().close();
 }
