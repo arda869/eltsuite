@@ -134,6 +134,8 @@ test('Google TTS registry choices are check-gated recorded speech only', () => {
     assert.equal(MEDIA_MODELS[id].api, 'google-speech'); assert.equal(MEDIA_MODELS[id].region, 'global');
     assert.equal(MEDIA_MODELS[id].requiresCheck, true); assert.equal(MEDIA_MODELS[id].requiredKey, undefined);
     assert.equal(action.models.includes(id), true);
-    for (const other of MEDIA_ACTIONS.filter(action => action.id !== 'recording_speech')) assert.equal(other.models.includes(id), false);
+    for (const other of MEDIA_ACTIONS.filter(action => !['recording_speech', 'spoken_words'].includes(action.id))) assert.equal(other.models.includes(id), false);
+    // The AI voice for words reads out, so it can use them too.
+    assert.equal(MEDIA_ACTIONS.find(action => action.id === 'spoken_words').models.includes(id), true);
   }
 });

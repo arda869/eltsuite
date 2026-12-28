@@ -1,4 +1,6 @@
 import { PHONE } from '../lib/useMedia';
+import { usePullDown, byTouch } from '../lib/touch';
+import { pasteThingFrom } from '../things/listen';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -12,6 +14,9 @@ import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { menuSize, placeAtPointer } from './placeMenu';
 
+import { ClipRow } from './ClipRow';
+import { CLIP_ORDER, splitClip } from '../lib/clipCount';
+import { clipUsed } from '../lib/clipUses';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
@@ -97,6 +102,7 @@ export function MenuHost() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
   useEffect(() => {
     const done = open?.onClose;
@@ -121,12 +127,13 @@ export function MenuHost() {
         items.push(
           { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
           { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
           'sep',
           { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
-      if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
+      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)
@@ -193,13 +200,17 @@ export function MenuHost() {
     return () => window.removeEventListener('keydown', key, true);
   }, [open]);
   if (!open) return null;
+  // A right-click menu, not the list of a button.
+  const byPointer = open.anchorTop === undefined;
+  const { clip, rest } = byPointer ? splitClip(open.items) : { clip: [], rest: open.items };
   return createPortal(
     <>
     {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
     <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '') + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+      {clip.length > 0 && <ClipRow cells={clip.map((c) => ({ label: c.label, hint: c.hint, disabled: c.disabled, run: () => { setOpen(null); c.onClick(); } }))} />}
       {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
       {open.title && <span className="ctx-group" role="presentation">{open.title}</span>}
-      {open.items.map((it, i) =>
+      {rest.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
         ) : (
@@ -217,6 +228,7 @@ export function MenuHost() {
             onClick={() => {
               last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
               setOpen(null);
+              if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
               it.onClick();
             }}
           >

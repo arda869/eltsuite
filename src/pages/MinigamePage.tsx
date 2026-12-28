@@ -2,7 +2,8 @@ import { CantOpen } from '../components/CantOpen';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
-import { miniNeeds } from '../minigames/MiniFields';
+import { askThrough } from '../lib/aiVoice';
+import { miniNeeds } from '../minigames/needs';
 import { MiniPlayer } from '../minigames/MiniPlayer';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
 import { checkNickname, guestSounds, openGuest, sendResult } from '../minigames/share';
@@ -22,6 +23,7 @@ export function MinigamePage() {
   const [typed, setTyped] = useState(''), [name, setName] = useState(''), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false);
   useEffect(() => {
     let off = false;
+    askThrough(code); // the server gives a player this game's words, and no others
     setProblem(''); setGame(null); setName('');
     openGuest(code).then((g) => {
       if (off) return;
@@ -34,7 +36,7 @@ export function MinigamePage() {
       setAgain(!c.includes('not-found'));
       setProblem(c.includes('not-found') ? GONE : /failed-precondition|resource-exhausted/.test(c) ? (e as Error).message : 'We couldn’t open this game just now. Check your connection and try again.');
     });
-    return () => void (off = true);
+    return () => { off = true; askThrough(''); };
   }, [code, attempt]);
 
   const enter = async (e: FormEvent) => {

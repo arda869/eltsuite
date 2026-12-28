@@ -11,7 +11,7 @@ import type { Person } from './chat';
 // Who I can write to, in groups: my colleagues and the learners and teachers of each class
 // (for a teacher); my classmates and teachers (for a learner).
 
-export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; nameFor?: (key: string, name: string) => string };
+export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; /** For a learner: the organisation their class belongs to. */ orgId?: string; nameFor?: (key: string, name: string) => string };
 
 // Keep the most recent completed list while navigating between apps and share dialogs.
 // Every opening still refreshes it, so changes to a class or colleague are picked up.
@@ -40,6 +40,7 @@ export function useDirectory(): Directory | null {
             me,
             learnerElements: cd?.messaging?.learnerElements !== false,
             mode,
+            ...(cd?.org ? { orgId: cd.org } : {}),
             nameFor: (k, n) => shownName(n, k, cd),
             groups:
               mode === 'off'

@@ -1,29 +1,23 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLeaving } from '../../lib/leaving';
-import { glide, swipe } from '../../lib/touch';
 import { UiIcon } from '../UiIcon';
 import { useWindowKeys, WinCloseIcon } from '../Window';
 import './phone.css';
 
-// A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it.
+// A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
+// (useWindowKeys has the last two, as for every window).
 export function PhoneSheet({ title, sub, onClose, children, className = '', style, clear }: {
-  title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
+  title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
   /** The page behind stays as bright as it was (choosing how the words on it look). */ clear?: boolean;
 }) {
-  const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), now = useRef(onClose), id = useId();
-  now.current = onClose;
+  const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), id = useId();
   const keys = useWindowKeys(box, onClose, { initial: 'window' });
   useLeaving(all, true);
   useEffect(() => {
-    const el = box.current!, was = document.body.style.overflow;
+    const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const off = swipe(el, {
-      axis: 'y', can: (way) => way > 0 && el.scrollTop <= 0,
-      move: (d) => { el.style.translate = `0 ${Math.max(0, d)}px`; },
-      end: (way, d) => { el.style.translate = ''; glide(el, { from: { translate: `0 ${Math.max(0, d)}px` }, to: { translate: `0 ${way > 0 ? el.offsetHeight : 0}px` } }, () => { if (way > 0) now.current(); }); },
-    });
-    return () => { off(); document.body.style.overflow = was; };
+    return () => { document.body.style.overflow = was; };
   }, []);
   return createPortal(
     <div ref={all} className={'pho-over' + (clear ? ' is-clear' : '')} style={style} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>

@@ -32,7 +32,7 @@ export async function openDoc(p, base, id) {
 // is not about these journeys, and was so before Edit text; every other error still counts.
 export const known = (s) => { const keep = s.errors.filter((e) => !/flushSync was called from inside a lifecycle method/.test(e)); s.errors.splice(0, s.errors.length, ...keep); return s; };
 export const blockWith = (p, words) => p.locator('.pte-block', { has: p.locator(`xpath=self::*[contains(@aria-label, ${JSON.stringify(words)})]`) }).first();
-export const editTool = (p) => p.getByRole('button', { name: 'Edit text', exact: true });
+export const editTool = (p) => p.getByRole('radio', { name: 'Edit text', exact: true });
 export const records = (p, id) => p.evaluate((id) => { const d = JSON.parse(localStorage.getItem('mockfs'))[`sharedDocs/${id}/pdf/edits`]; return d ? JSON.parse(d.edits) : []; }, id);
 export async function openBlock(p, words) {
   await blockWith(p, words).click({ timeout: 60000 });
@@ -40,7 +40,7 @@ export async function openBlock(p, words) {
   await p.locator('.pte-open:not(.early) .pte-box').waitFor({ timeout: 20000 });
 }
 export async function download(p) {
-  const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('button', { name: 'Download PDF' }).click()]);
+  const [f] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), tool(p, 'Download PDF').click()]);
   return new Uint8Array(await readFile(await f.path()));
 }
 const waitRecords = async (p, id, n) => { for (let i = 0; i < 60; i++) { if ((await records(p, id)).length === n) return; await p.waitForTimeout(250); } assert.equal((await records(p, id)).length, n, 'changes kept with the file'); };
@@ -60,7 +60,7 @@ export async function editWords(s, base, axe, found) {
   const id = await seedPdf(p, 'worksheet', 'Daily routines');
   await openDoc(p, base, id);
   await editTool(p).click();
-  assert.equal(await editTool(p).getAttribute('aria-pressed'), 'true', 'Edit text is chosen');
+  assert.equal(await editTool(p).getAttribute('aria-checked'), 'true', 'Edit text is chosen');
   await p.locator('.pte-panel').getByText('Don’t use Edit text to hide private details.').waitFor();
   await openBlock(p, 'Maria gets up');
   await p.keyboard.press('Control+End');
@@ -93,7 +93,7 @@ export async function editWords(s, base, axe, found) {
   await openBlock(p, 'I always eat fruit');
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' '.concat('I like apples and pears and plums and grapes. '.repeat(4)));
-  await p.getByRole('button', { name: 'Make it fit' }).waitFor({ timeout: 20000 });
+  await p.getByRole('button', { name: 'Make the text fit' }).waitFor({ timeout: 20000 });
   await shot(p, 'edit-too-long');
   await p.getByRole('button', { name: 'Put the old words back' }).click();
   await p.locator('.pte-open').waitFor({ state: 'detached' });
@@ -244,7 +244,27 @@ export async function editRefused(s, base, axe, found) {
 
 // The teacher's tools: gaps with their key, the two copies, a header, and an exercise on the board. The
 // page stays where it is whatever tool is chosen, and a learner's copy never holds an answer.
-export const tool = (p, n) => p.getByRole('button', { name: n, exact: true });
+// The tools of the pane are one list, and what is chosen stands in its place: back to the list first. The ways to print are
+// in Print or download.
+const PANE = ['Header and footer', 'Clean up a scan', 'Make gaps', 'Explain words', 'Make a lesson task', 'Show in class', 'Print or download', 'Copies for learners', 'Learner A and B'], WAYS = ['Download PDF', 'Save paper and ink', 'Larger print', 'Smaller file'];
+export async function toTools(p) {
+  const list = p.locator('.pds-tools'), side = p.locator('.pds-side');
+  for (let i = 0; i < 4 && !(await list.isVisible()); i++) {
+    const first = side.getByRole('tab').first(), shut = side.getByRole('button', { name: /^Close / }).first(), done = p.getByRole('button', { name: 'Done', exact: true });
+    if (await done.isVisible()) await done.click();
+    else if (await first.isVisible() && await first.getAttribute('aria-selected') !== 'true') await first.click();
+    else if (await shut.isVisible()) await shut.click();
+    else await p.keyboard.press('Escape');
+    await p.waitForTimeout(250);
+  }
+  await list.waitFor();
+}
+export const tool = (p, n) => {
+  if (n === 'Edit text') return editTool(p);
+  const way = WAYS.includes(n), at = way || PANE.includes(n) ? p.locator('.pds-side').getByRole('button', { name: n, exact: true }) : p.getByRole('button', { name: n, exact: true });
+  if (way || PANE.includes(n)) { const click = at.click.bind(at); at.click = async (o) => { if (!(await at.isVisible())) { await toTools(p); if (way) await tool(p, 'Print or download').click(); } await click(o); }; }
+  return at;
+};
 export async function teacherTools(s, base, axe, found) {
   const { p } = s;
   await p.setViewportSize({ width: 1440, height: 900 });

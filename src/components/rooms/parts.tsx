@@ -1,5 +1,5 @@
 import { tipOf } from '../../lib/shortcuts';
-import { Component, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Avatar } from '../avatars';
 import { I, MoreMenu, Video } from '../CallScreen';
@@ -109,22 +109,6 @@ export function CallControls({ s, call, onLeave, small, plain, record, more, can
       {!small && <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={onLeave}><Ic n="leave" s={z} /></button>}
     </div>
   );
-}
-
-// If part of the call's screen inside a lesson stops, only that part goes: the call itself lives
-// outside the page (lib/callEngine), and its own window takes over.
-export class Safe extends Component<{ children: ReactNode; onFail: () => void }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(e: unknown) {
-    console.error('The call inside the lesson stopped', e);
-    this.props.onFail();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
 
 // Answers ------------------------------------------------------------------------

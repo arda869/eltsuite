@@ -25,13 +25,6 @@ html:root .wn.fsx-share { --wn-w: 560px; --wn-h: min(600px, calc(100dvh - 64px))
 .fsx-share .fsx-body { display: flex; flex-direction: column; gap: 24px; }
 .fsx-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .fsx-rows > legend { padding: 0; margin-bottom: 8px; font: 600 14px/20px var(--sans); color: var(--ink); }
-.fsx-row { display: flex; align-items: center; gap: 12px; min-height: 56px; box-sizing: border-box; padding: 8px 12px 8px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.fsx-row:hover { background: var(--menu-hover); }
-.fsx-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fsx-row.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
-.fsx-row-c { flex: none; display: flex; } .fsx-row-c > .cover { width: 64px; height: 40px; border-radius: 8px; overflow: hidden; }
-.fsx-row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fsx-row-t b { font: 600 15px/20px var(--sans); } .fsx-row-t span { font: 13px/18px var(--sans); color: var(--muted); }
-.fsx-row > svg { flex: none; color: var(--accent-text); }
 .fsx-how { display: flex; flex-direction: column; gap: 16px; }
 .fsx-how-h { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; margin: 0 -12px; box-sizing: content-box; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .fsx-how-h:hover { background: var(--menu-hover); } .fsx-how-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

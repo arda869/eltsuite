@@ -213,12 +213,16 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
-  let changed: string[] = [];
+  let changed: string[] = [], spoken: string[] = [];
   mutate(KEY, (s) => {
     const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
     ops.forEach((o) => o(all));
     changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
+    // A voice note nobody has written down yet (voice.ts).
+    spoken = Object.keys(all).filter((k) => /^chats\/[^/]+\/msgs\//.test(k) && all[k].voice && !all[k.replace('/msgs/', '/voice/')]);
   });
+  const voice = '/test/mock/voice.ts';
+  if (spoken.length) void import(/* @vite-ignore */ voice).then((m) => spoken.forEach(m.noteSent), () => {});
   // The server hears that an answer key has changed (functions/learning/remark.js).
   const remark = '/test/mock/remark.ts'; // by address, so that unit tests that bundle this file leave the server's code out
   if (changed.length) void import(/* @vite-ignore */ remark).then((m) => changed.forEach(m.keyWritten), () => {});

@@ -36,7 +36,7 @@ export const CountIn = ({ words, left, note }: { words: string; left: number; no
 // ------------------------------------------------------------ the microphone
 export type Mic = { device: string; noise: boolean; echo: boolean; auto: boolean };
 export const openMic = (m: Mic) => navigator.mediaDevices.getUserMedia({ audio: { ...(m.device ? { deviceId: { exact: m.device } } : {}), noiseSuppression: m.noise, echoCancellation: m.echo, autoGainControl: m.auto, channelCount: 1 } });
-export const micError = (e: unknown) => ((e as Error).name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the address bar, then try again.' : 'We couldn’t find a microphone.');
+export const micError = (e: unknown) => ((e as Error).name === 'NotAllowedError' ? 'The microphone is blocked. Allow it in the address bar, then try again.' : (e as Error).name === 'NotReadableError' ? 'Something else is using the microphone. Close it, then try again.' : 'We couldn’t find a microphone.');
 export const letGo = (s: MediaStream | null | undefined) => s?.getTracks().forEach((t) => t.stop());
 
 export type Level = '' | 'Good level' | 'Too quiet' | 'Too loud';

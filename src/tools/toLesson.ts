@@ -11,7 +11,10 @@ import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { NEW_USE, takeDeck } from '../flash/deck';
-import { figureNode, figureTask, talkNode, writingNode, type Way } from './nodes';
+import { gameForLesson } from '../minigames/fromFile';
+import { mediaIn, type ArchiveItem } from '../lib/archive';
+import { miniName } from '../minigames/model';
+import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
 
@@ -67,12 +70,26 @@ export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent 
   return out(made.instructions, made.content, made.nodeId);
 }
 
+/** A minigame's task: a copy of the game as it is now, with its pictures and sounds. */
+export async function gameTask(d: SharedDoc, space: string) {
+  const game = await gameForLesson(d, space), node = gameNode(game);
+  return { title: d.title || game.title || miniName(game.game), instructions: 'Play the game.', content: { type: 'doc', content: [node, { type: 'paragraph' }] } as JSONContent, nodeId: node.attrs.id };
+}
+
+/** A recording's or a video's task: the player lessons already have, with the sound where the lesson keeps its own. */
+export async function mediaTask(item: ArchiveItem, uid: string, space: string) {
+  const id = await mediaIn(uid, item, space), video = item.kind === 'video';
+  return { title: item.name, instructions: video ? 'Watch the video.' : 'Listen to the recording.', nodeId: id,
+    content: { type: 'doc', content: [mediaNode(item, id), { type: 'paragraph' }] } as JSONContent };
+}
+
 export type Place = { classId: string; className: string; item: { id: string; title: string } | null };
 /** Puts a copy in a lesson, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
-export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
+export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: string }, kind: ToolKind | 'flash' | 'minigame' | 'media', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
-  const { nodeId, ...task } = kind === 'flash' ? await cardsTask(d) : await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
+  const d = 'media' in from ? null : from, title = 'media' in from ? from.media.name : from.title;
+  const { nodeId, ...task } = 'media' in from ? await mediaTask(from.media, from.uid, classId) : kind === 'minigame' ? await gameTask(from, classId) : kind === 'flash' ? await cardsTask(from) : await taskFrom(kind as ToolKind, from.title, tool, way, (src) => pictureInto(classId, 'doc:' + d!.id, src), (s) => soundsInto(classId, 'doc:' + d!.id, s));
   let itemId = place.item?.id ?? '';
   let taskId = '';
   if (itemId) {
@@ -80,7 +97,7 @@ export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: 
     const order = there.docs.reduce((m, t) => Math.max(m, (t.data().order as number) ?? 0), -1) + 1;
     taskId = await addTask(classId, itemId, order, 'task', task);
   } else {
-    itemId = await createLessonFromImport(classId, null, d.title, [{ kind: 'task', ...task }] as Parameters<typeof createLessonFromImport>[3]);
+    itemId = await createLessonFromImport(classId, null, title, [{ kind: 'task', ...task }] as Parameters<typeof createLessonFromImport>[3]);
     taskId = (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs[0]?.id ?? '';
   }
   let ready = true;
@@ -88,8 +105,8 @@ export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: 
     const node = task.content.content!.find((n) => n.type === 'speakingPractice')!;
     ready = await speakingCall({ action: 'configure', classId, activityId: nodeId, config: { ...node.attrs, lessonId: itemId }, enabled: true }).then(() => true, () => false);
   }
-  const use: UsedIn = { classId, className: place.className, itemId, lesson: place.item?.title ?? d.title, taskId, nodeId, at: Date.now() };
+  const use: UsedIn = { classId, className: place.className, itemId, lesson: place.item?.title ?? title, taskId, nodeId, at: Date.now() };
   // The copy is in the lesson whether or not this is noted.
-  await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${taskId}`]: use }).catch(() => {});
+  if (d && kind !== 'minigame') await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${taskId}`]: use }).catch(() => {});
   return { itemId, taskId, ready };
 }

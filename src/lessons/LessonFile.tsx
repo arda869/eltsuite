@@ -1,3 +1,4 @@
+import { ClassRows } from '../components/ClassPick';
 import { copying, setJob } from '../lib/fileJobs';
 import { showDone } from '../components/UndoToast';
 import type { ActionTile } from '../ai/ActionsPanel';
@@ -14,7 +15,6 @@ import { type SharedDoc } from '../lib/sharedDocs';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
-import { theme } from '../lib/themes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -95,20 +95,10 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
       </section>
       <section className="lf-add__col" aria-labelledby="lf-add-class">
         <div className="lf-add__head"><h3 id="lf-add-class">Class</h3></div>
-        <div className="lf-classes" role="radiogroup" aria-labelledby="lf-add-class">
-          {classes === null ? (
-            <span className="hint">Opening your classes…</span>
-          ) : classes.length ? (
-            classes.map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={c.id === target} className={'lf-class' + (c.id === target ? ' on' : '')} style={{ ['--cc' as string]: theme(c.themeColor).accent }} onClick={() => setTarget(c.id)}>
-                <i />
-                <b>{c.name}</b>
-                <span className="hint">{c.level}</span>
-              </button>
-            ))
-          ) : (
-            <span className="hint">No classes yet. Make a class in Classes, then add the lesson to it.</span>
-          )}
+        <div className="lf-classes">
+          {classes === null ? <span className="hint">Opening your classes…</span>
+            : classes.length ? <ClassRows label="Class" classes={classes} picked={[target]} onPick={setTarget} />
+            : <span className="hint">No classes yet. Make a class in Classes, then add the lesson to it.</span>}
         </div>
       </section>
     </Window>

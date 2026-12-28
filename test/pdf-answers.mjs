@@ -148,11 +148,12 @@ export async function gapsToLesson(s, base) {
   await tool(p, 'Make a gap: station').first().click({ timeout: 60000 });
   await until(async () => (await records(p, id)).some((e) => e.gaps?.length), 'the gap is saved');
   await tool(p, 'Copies for learners').click(); await p.locator('.cps canvas[data-drawn]').nth(1).waitFor({ timeout: 60000 });
-  await p.getByRole('button', { name: 'Add to a lesson' }).click();
-  const win = p.getByRole('dialog', { name: /Add the learner’s copy/ });
-  for (const [box, name] of [['Class', 'Demo class'], ['Lesson', 'Present perfect: experiences']]) { await win.getByRole('button', { name: box, exact: true }).click(); await p.getByRole('option', { name, exact: true }).click(); }
-  await win.getByRole('button', { name: /^Add/ }).click();
-  const task = new URL(await p.getByRole('link', { name: 'Open the task' }).getAttribute('href'), base).searchParams.get('task');
+  await p.locator('.pds-side').getByRole('button', { name: 'Add to a lesson' }).click();
+  const win = p.getByRole('dialog', { name: 'Add to a lesson' }); assert.equal(await win.getByLabel('Task title').inputValue(), 'My worksheet');
+  await win.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Demo class' }).click();
+  await win.getByRole('radio', { name: /^Present perfect: experiences/ }).click(); await win.getByRole('button', { name: 'Add to lesson', exact: true }).click();
+  await p.getByText('Added to “Present perfect: experiences”.').waitFor({ timeout: 60000 });
+  const task = await p.evaluate(({ classId }) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => k.startsWith(`classes/${classId}/items/`) && k.includes('/tasks/') && v.title === 'My worksheet')[0].split('/').pop(), demo);
   await openTask(p, base, demo, task);
   const boxes = await editorBoxes(p); assert.equal(boxes.length, 1); assert.deepEqual(boxes[0].content[0].content[0].attrs.answers, ['station']); assert.ok(boxes[0].attrs.h > 0);
   assert.doesNotMatch(JSON.stringify((await stored(p, demo, task)).task), /station/);

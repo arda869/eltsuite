@@ -1,4 +1,5 @@
 import { FixSpot } from './FixSpot';
+import { later } from './later';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
 import { readEquation } from '../collab/math/equationCss';
@@ -16,6 +17,7 @@ import { cellWideGaps, gapLength } from '../lib/gapLength';
 import { gapKeys, gapHint } from '../lib/gapKeys';
 import { carry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
+import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
@@ -33,6 +35,7 @@ import type { SpeakingConfig } from '../speaking/types';
 import { useCiteStyle } from '../lib/citeContext';
 import { inText, orderFor, reference, refsTitle, type Source } from '../lib/cite';
 import { PdfStack, toStack } from '../pdf/PdfStack';
+import { OnPdf } from '../pdf/given/onPdf';
 import { InkSvg, MARK_COLORS, ShapeSvg, answerSize, boxClass, boxStyle } from '../pdf/PdfNodes';
 import { AnswerField } from '../pdf/AnswerField';
 import { answerIn, hasAnswers } from '../pdf/answerBox';
@@ -90,7 +93,7 @@ import { MediaPlayer } from '../media/Player';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { SayActivity } from '../pronunciation/SayActivity';
 import type { SayAnswer } from '../pronunciation/model';
-import { CollabTask, type CollabAttrs } from '../collab/CollabTask';
+import type { CollabAttrs } from '../collab/CollabTask';
 import { LinkCardView } from '../editor/LinkCard';
 import { IpaText } from '../editor/Ipa';
 import { ReflectBlock } from './ReflectBlock';
@@ -111,6 +114,7 @@ import { PickStage, type PickLook } from './PickStage';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
+const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true); // it brings the whole document editor
 
 const LETTERS = 'abcdefghijklmnop';
 
@@ -303,7 +307,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
-  const onThisScreen = useContext(OfflineAnswers);
+  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   const steady = useSteadyKeys(content);
@@ -346,6 +350,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   // Sub-tasks opened so far (by their id), and every sub-task of this task in order.
   const openSubs = useOpenSubs();
   const subs = useMemo(() => subTasksOf(content), [content]);
+  const onPdf = useContext(OnPdf);
   // Covered pictures: boxes opened here. On the teaching screen the teacher's boxes open for the
   // whole class; learners then see what the teacher has opened.
   const [covers, setCovers] = useState<Record<string, number[]>>({});
@@ -1181,6 +1186,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   );
                 })}
               </div>
+              {onPdf?.(pages)}
             </PdfStack>
             {notes}
             {said2.map((q) => <Fragment key={q.attrs!.id}>{writing(q, `${key}-said-${q.attrs!.id}`)}</Fragment>)}
@@ -1454,6 +1460,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       // A minigame: played, or what was answered in it. It never counts towards marks.
       case 'miniGame': {
         const id = String(node.attrs?.id ?? key);
+        if (chatGame) return <div key={key} className="task-mini">{chatGame(node.attrs)}</div>;
         if (onThisScreen) return <div key={key} data-bk={key} className="task-mini"><MiniTask attrs={node.attrs} value={onThisScreen.responses[id]} onChange={(v) => onThisScreen.write(id, v as Response)} /></div>;
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">

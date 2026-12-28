@@ -2,7 +2,7 @@
 // what the small pictures show, and doing it all from the keyboard. smoke.mjs runs these.
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { blockWith, editTool, known, openBlock, openDoc, seedPdf, shot, textOf } from './pdf-edit-journey.mjs';
+import { blockWith, editTool, known, openBlock, openDoc, seedPdf, shot, textOf, toTools } from './pdf-edit-journey.mjs';
 import { MIA, withMia } from './pdf-questions.mjs';
 
 const tool = (p, name) => p.locator('.pds-quick').getByRole('radio', { name, exact: true });
@@ -38,7 +38,7 @@ export async function wordsOnPage(s, base) {
   const page = await p.locator('.pdf-pagewrap').first().boundingBox();
   await p.mouse.click(page.x + page.width * 0.97, page.y + 30); await p.waitForTimeout(300);
   assert.equal(await p.locator('.pdf-mark.on, .pdf-box.on, .pdf-ink-node.on').count(), 0); assert.equal(await chosen(p), '');
-  assert.equal(await p.getByRole('tab', { name: 'Pages' }).count(), 1, 'the pane shows the pages again');
+  assert.ok(await p.locator('.pds-tools').isVisible(), 'the pane shows the tools again');
   // Twice for a word, three times for its line; a highlight is no obstacle.
   await p.mouse.dblclick(a.x, a.y); assert.equal(await chosen(p), 'row2');
   await p.waitForTimeout(600); await p.mouse.click(a.x, a.y, { clickCount: 3 }); assert.match(await chosen(p), /^Sheet1 row2 .*aloud$/);
@@ -145,7 +145,7 @@ export async function toolsStayOn(s, base) {
   for (const [i, t] of ['First', 'Second'].entries()) { await p.mouse.click(h.x + h.width * 0.4, h.y + 200 + i * 160); await p.locator('.cx-pop textarea').fill(t); const [pop, words] = [await p.locator('.cx-pop').boundingBox(), await word(p, 0, 'aloud')]; assert.ok(pop.x > words.r, 'the comment is beside the words, not on them'); await p.keyboard.press('Enter'); await until(async () => (await p.locator('.cx-dot').count()) === i + 1, t); }
   assert.equal(await tool(p, 'Comment on the page').getAttribute('aria-checked'), 'true');
   await shot(p, 'pdf-comment-beside');
-  for (const name of ['Arrange pages', 'Copies for learners']) { await p.locator('.pds-tools').getByRole('button', { name }).click(); await until(async () => (await p.locator('.cx-dot').count()) === 0, `${name} has no comment marks over it`); }
+  for (const name of ['Arrange pages', 'Copies for learners']) { if (name === 'Copies for learners') await toTools(p); await p.getByRole('button', { name, exact: true }).click(); await until(async () => (await p.locator('.cx-dot').count()) === 0, `${name} has no comment marks over it`); }
   return known(s);
 }
 
@@ -183,7 +183,7 @@ export async function takenOutStaysOut(s, base) {
   await q.addInitScript((u) => { sessionStorage.setItem('mockuid', u); window.__seen = false; new MutationObserver(() => { if (/Maria gets up/.test([...document.querySelectorAll('.textLayer')].map((t) => t.textContent).join(' '))) window.__seen = true; }).observe(document, { childList: true, subtree: true, characterData: true }); }, MIA);
   await openDoc(q, base, id); await q.waitForTimeout(2000);
   assert.equal(await q.evaluate(() => window.__seen), false, 'the old words were never on the page');
-  await q.getByRole('button', { name: 'Edit text', exact: true }).click(); await openBlock(q, 'Write your own');
+  await editTool(q).click(); await openBlock(q, 'Write your own');
   assert.equal(await q.getByText('Put the old words back').count() + await q.getByText('You changed').count() + await q.getByText('Go back to the original').count(), 0, 'nor offered to a learner');
   await q.close(); void textOf; void blockWith;
   return known(s);
@@ -223,7 +223,7 @@ export async function halfUpload(s, base) {
   assert.equal(await p.getByRole('menuitem', { name: /Share|Download/ }).count(), 0, 'it can’t be sent from My Files'); await p.keyboard.press('Escape');
   await p.goto(`${base}/doc/${id}`);
   await p.getByRole('alert').getByText('The upload of this PDF didn’t finish').waitFor({ timeout: 60000 });
-  assert.equal(await p.locator('.dp-share').isDisabled(), true); assert.equal(await p.locator('.pds-tool').count(), 0, 'no tools for pages that aren’t there');
+  assert.equal(await p.locator('.dp-share').isDisabled(), true); assert.equal(await p.locator('.pds-tools button').count(), 0, 'no tools for pages that aren’t there');
   await shot(p, 'pdf-half-upload');
   await p.getByLabel('Choose the PDF').setInputFiles({ name: 'w.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pagesPdf(2)) });
   await p.locator('.pdf-pagewrap').nth(1).waitFor({ timeout: 60000 });

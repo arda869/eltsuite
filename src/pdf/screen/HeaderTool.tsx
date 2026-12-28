@@ -1,8 +1,8 @@
+import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useAuth } from '../../lib/auth';
-import { NSelect } from '../../components/Select';
 import type { Stamp } from '../edit/types';
 import type { PageSize } from '../pdfData';
 import { toStack, useSpread } from '../PdfStack';
@@ -42,11 +42,11 @@ export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { heade
   const gone = whyNot(noRoom(header, pages, edges), pages.length);
   return (
     <Panel icon="header" title="Header and footer" onClose={onClose} foot={hasHeader(header) && <button type="button" className="btn small-btn" onClick={() => set(undefined)}>Remove the header and footer</button>}>
-      <p className="pds-lead">What you choose shows on the pages as you choose it. The PDF underneath isn’t changed.</p>
+      <p className="pds-lead">The pages show your choices straight away. The PDF underneath doesn’t change.</p>
       <h3>At the top</h3>
       <Switch label="A line for the name" on={!!header.name} set={(name) => put({ name })} />
       <label className="pds-f"><span>Class</span><input value={cls} maxLength={60} placeholder="B1 Evening" onChange={(e) => setCls(e.target.value)} onBlur={() => cls !== (header.cls ?? '') && put({ cls })} onKeyDown={(e) => e.key === 'Enter' && put({ cls })} /></label>
-      {!!classes?.length && <NSelect aria-label="Use the name of one of your classes" value="" onChange={(e) => { const c = classes.find((x) => x.id === e.target.value); if (c) put({ cls: c.name }); }}><option value="">Use one of your classes…</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>}
+      {!!classes?.length && <ClassSelect label="Use the name of one of your classes" value="" placeholder="Use one of your classes…" classes={classes} onChange={(id) => { const c = classes.find((x) => x.id === id); if (c) put({ cls: c.name }); }} />}
       <h3>At the foot</h3>
       <label className="pds-f"><span>Unit</span><input value={unit} maxLength={80} placeholder="Unit 6 · Things we keep" onChange={(e) => setUnit(e.target.value)} onBlur={() => unit !== (header.unit ?? '') && put({ unit })} onKeyDown={(e) => e.key === 'Enter' && put({ unit })} /></label>
       <Switch label="Page number" on={!!header.number} set={(number) => put({ number })} />
@@ -54,7 +54,7 @@ export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { heade
       <Switch label="All pages" on={!some} set={(v) => { setSome(!v); if (v) { setWhich(''); put({ pages: null }); } }} />
       {some && <label className="pds-f"><span>Pages, for example 1-3, 5</span><input value={which} inputMode="numeric" onChange={(e) => { setWhich(e.target.value); const l = parsePages(e.target.value, pages.length); if (l.length) put({ pages: l }); }} /></label>}
       {gone.length > 0 && !header.over && gone.map((t) => <p key={t} className="pte-warn" role="status">{t}</p>)}
-      {(gone.length > 0 || header.over) && <Switch label="Put ours there too" hint="It may print over the page’s own words" on={!!header.over} set={(over) => put({ over })} />}
+      {(gone.length > 0 || header.over) && <Switch label="Put ours there too" hint="The header or footer may print over the page’s own words" on={!!header.over} set={(over) => put({ over })} />}
     </Panel>
   );
 }

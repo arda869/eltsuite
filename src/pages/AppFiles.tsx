@@ -162,6 +162,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
   const [placing, setPlacing] = useState<SharedDoc | null>(null);
+  const [placingMedia, setPlacingMedia] = useState<ArchiveItem | null>(null);
   const toolNews = useToolNews(tool ? mine : null, tool && tool.kind !== 'flash' ? tool.kind : undefined);
   const starter = useMake();
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
@@ -335,6 +336,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
+        ...(m.item && withClasses ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
@@ -346,7 +348,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && tool ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (tool || d?.kind === 'minigame') ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacing(d) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
@@ -509,6 +511,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
       {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}
+      {placingMedia && <AddToLesson media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}

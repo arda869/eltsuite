@@ -32,4 +32,10 @@ const LARGE = ['src/editor/TaskEditor.tsx', 'src/components/TaskRenderer.tsx', '
 
 test('the way is found where there is one', () => assert.match(way('src/pages/LessonEditor.tsx', 'src/editor/TaskEditor.tsx'), /TaskEditor/));
 for (const page of PAGES) test(`${path.basename(page, '.tsx')} opens without the large editors`, () => assert.deepEqual(LARGE.map((part) => way(page, part)).filter(Boolean), []));
-test('a lesson opens without the recording editor and the import window', () => assert.deepEqual(['src/media/SoundEditor.tsx', 'src/materials/MaterialImport.tsx'].map((part) => way('src/pages/LessonEditor.tsx', part)).filter(Boolean), []));
+// What a lesson and a document leave for the moment it is wanted. Each of these brings a lot with it.
+const WINDOWS = ['src/media/SoundEditor.tsx', 'src/materials/MaterialImport.tsx', 'src/editor/InsertGallery.tsx', 'src/editor/PictureDialog.tsx', 'src/editor/OwnAiWindow.tsx', 'src/media/MediaDialog.tsx', 'src/lib/worksheetHtml.ts', 'src/collab/export.ts',
+  'src/figures/MapEditor.tsx', 'src/figures/ChartEditor.tsx', 'src/minigames/MiniFields.tsx', 'src/communicative/ActivityPanel.tsx', 'src/lib/suiteScript.ts', 'src/pdf/PdfFile.tsx', 'src/flash/FlashSet.tsx'];
+const missing = (list) => list.filter((f) => !existsSync(path.join(root, f)));
+test('the parts named here are still files', () => assert.deepEqual(missing([...PAGES, ...LARGE, ...WINDOWS]), []));
+for (const page of ['LessonEditor', 'DocPage']) test(`${page} opens without its windows and seldom used editors`, () => assert.deepEqual(WINDOWS.map((part) => way(`src/pages/${page}.tsx`, part)).filter(Boolean), []));
+test('a lesson opens without the document editor, the call screen and the teaching panel', () => assert.deepEqual(['src/collab/CollabDoc.tsx', 'src/components/rooms/LessonCall.tsx', 'src/components/LivePanel.tsx', 'src/components/WorksheetDialog.tsx', 'src/components/ShareDialog.tsx'].map((part) => way('src/pages/LessonEditor.tsx', part)).filter(Boolean), []));

@@ -1,10 +1,9 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { useBackCloses, usePullDown } from '../lib/touch';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
 import { useLeaving } from '../lib/leaving';
-import { useBackCloses } from '../lib/touch';
-import { usePhone } from '../lib/useMedia';
 
 // ELT Suite's windows (board 08). Every window is one of six patterns, built once here:
 //   Picker window   – AddWindow.tsx: where it comes from on the left, what you choose on the right.
@@ -49,8 +48,6 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
 export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
   const close = useRef(onClose);
   close.current = onClose;
-  // A phone's Back closes the window, as its Close does.
-  useBackCloses(usePhone() && enabled, onClose);
   // What had focus before the window opened, read while it is first drawn (a field inside with
   // autoFocus takes focus before effects run).
   const before = useRef<HTMLElement | null>(null);
@@ -64,6 +61,9 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     caret.current = sel?.rangeCount && before.current!.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
   }
   shown.current = enabled;
+  // A phone's Back closes the window, and a sheet goes down with the finger, as its Close does.
+  useBackCloses(enabled, onClose);
+  usePullDown(box, onClose, enabled);
   useEffect(() => {
     const el = box.current;
     if (!enabled || !el) return;
@@ -630,7 +630,7 @@ export function ProgressMarkIcon({ mark }: { mark: ProgressMark }) {
 
 // ------------------------------------------------------------------ toast
 
-type ToastMsg = { id: number; text: string };
+type ToastMsg = { id: number; text: string; note?: boolean };
 let pushToast: ((t: ToastMsg) => void) | null = null;
 let toastId = 1;
 /** Long enough to read: 2.5 seconds, more for a longer message. */
@@ -639,15 +639,16 @@ const toastTime = (text: string) => Math.max(2500, text.length * 65);
  * It never takes focus; screen readers hear it. */
 /** Whether a notice shown now would be seen: its place on the page is there. */
 export const canToast = () => !!pushToast;
-export function showToast(text: string) {
-  if (pushToast) pushToast({ id: toastId++, text });
+/** note: nothing was done, and this says why, so there is no tick. */
+export function showToast(text: string, note = false) {
+  if (pushToast) pushToast({ id: toastId++, text, note });
   else console.info(text);
 }
 
-function ToastBody({ text }: { text: string }) {
+function ToastBody({ text, note }: { text: string; note?: boolean }) {
   return (
-    <div className="wn-toast" style={{ ['--toast-time' as string]: `${toastTime(text)}ms` }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.5L16 9.5" /></svg>
+    <div className={'wn-toast' + (note ? ' is-note' : '')} style={{ ['--toast-time' as string]: `${toastTime(text)}ms` }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d={note ? 'M12 11.5V16M12 8v.1' : 'm8 12.5 2.6 2.5L16 9.5'} /></svg>
       <span>{text}</span>
     </div>
   );
@@ -666,7 +667,7 @@ export function ToastHost() {
     const timer = window.setTimeout(() => setT(null), toastTime(t.text));
     return () => window.clearTimeout(timer);
   }, [t]);
-  return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} />}</div>, document.body);
+  return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} note={t.note} />}</div>, document.body);
 }
 
 /** The toast as a component, for screens that show it from their own state. It goes to the app's

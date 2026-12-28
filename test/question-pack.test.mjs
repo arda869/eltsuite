@@ -225,3 +225,18 @@ test('which words in a bank are extra isn’t in the learners’ copy', () => {
   // A copy saved before this still says which are extra.
   assert.deepEqual(m.mergeKey({ type: 'doc', content: [{ type: 'wordbank', attrs: { words: ['b', 'a'], extras: ['b'] } }] }, {}).content[0].attrs.extras, ['b']);
 });
+
+test('a sound that couldn’t be had isn’t marked, in the browser or on the server', () => {
+  const d = split('dictation', { sentence: 'She left early.' }), p = split('pairs', { items: [{ say: 'ship', options: ['ship', 'sheep'] }, { say: 'bed', options: ['bad', 'bed'] }] });
+  for (const score of [(k, r) => m.scorePack(k, r), (k, r) => server.scoreQuestion(k, r)]) {
+    assert.deepEqual(score(d.key, { noSound: true }), { got: 0, max: 0 });
+    assert.equal(score(d.key, '').max > 0, true, 'left empty still counts');
+    assert.deepEqual(score(p.key, [m.NO_SOUND, p.key.k.map[1]]), { got: 1, max: 1 });
+    assert.deepEqual(score(p.key, [-1, p.key.k.map[1]]), { got: 1, max: 2 });
+  }
+  // Skipped counts as done with, so nobody is told it is empty.
+  assert.ok(m.isAnswered({ noSound: true }) && m.isAnswered([m.NO_SOUND, m.NO_SOUND]));
+  assert.ok(m.packAnswered('dictation', { noSound: true }));
+  assert.equal(m.packLabel('dictation', d.pub, { noSound: true }), 'No sound');
+  assert.match(m.packLabel('pairs', p.pub, [m.NO_SOUND, -1]), /^no sound, \?$/);
+});

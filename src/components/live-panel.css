@@ -1,3 +1,58 @@
+.lp-popout-control { display: flex; flex-direction: column; align-items: start; gap: 6px; }
+.live-popout-placeholder { justify-content: start; align-items: start; }
+.live-popout-shell { min-height: 100vh; padding: 16px; box-sizing: border-box; }
+.live-popout-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
+.live-popout-head span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.live-popout-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-popout-head small { opacity: .7; }
+.live-popout-shell .task-side.live-panel { display: flex; position: static; width: 100%; max-width: none; height: auto; overflow: visible; border-left: 0; padding: 0; box-shadow: none; flex-basis: auto; }
+
+/* ---- Monday wishes: Live answers in its own window, and easier to scan anywhere ---- */
+.lp-popout-btn { display: inline-flex; align-items: center; gap: 7px; }
+/* The separate window: the same header as every ELT Suite window, then the live answers filling it. */
+html:root .live-popout-shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; padding: 0; overflow: hidden; background: var(--paper); }
+html:root .live-popout-head { flex: none; display: block; margin: 0; padding: 14px 18px 12px; border-bottom: 1px solid var(--hair); background: var(--card, #fff); }
+html:root .live-popout-head .win-head h2 { margin: 0; font: 600 19px/1.2 var(--serif); }
+html:root .live-popout-shell .task-side.live-panel { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 18px; gap: 12px; }
+
+.live-popout-placeholder { gap: 10px; }
+.live-popout-note { color: var(--muted); font: 500 13px/1.5 var(--sans); }
+.live-popout-note b { display: block; color: var(--ink); }
+/* Who has handed in, who is working, who hasn't started: three counts that also filter. */
+.lp-status { display: grid; grid-template-columns: repeat(3, minmax(min-content, 1fr)); gap: 6px; }
+.lp-stat { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card, #fff); color: var(--ink); text-align: left; cursor: pointer; }
+.lp-stat b { font: 700 20px/1.1 var(--sans); font-variant-numeric: tabular-nums; }
+/* The label sits under the number and may take two lines; its dot is in the corner, so nothing runs out of the box. */
+.lp-stat span { display: block; max-width: 100%; color: var(--muted); font: 600 12px/1.25 var(--sans); overflow-wrap: break-word; }
+.lp-stat i { position: absolute; top: 12px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--hair-strong); }
+.lp-stat.s-answered i { background: var(--right, #3f8a5c); }
+.lp-stat.s-working i { background: #d39a2c; }
+.lp-stat.s-waiting i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--soft, #9a958d); }
+.lp-stat:hover { border-color: var(--hair-strong); }
+.lp-stat.on { border-color: var(--accent); background: var(--tint); box-shadow: inset 0 0 0 1px var(--accent); }
+.lp-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp-status-note { margin-top: -4px; }
+/* Each response opens in place. */
+button.lg-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lp-response { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--card, #fff); box-shadow: 0 8px 24px #302e2814; }
+.lp-response header { display: flex; align-items: center; gap: 10px; }
+.lp-response header > span:has(> b) { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lp-response header b { font: 700 14px var(--sans); }
+.lp-response header small { color: var(--muted); font: 500 12px var(--sans); }
+.lp-response-x { width: 28px; height: 28px; }
+.lp-response-text { margin: 0; padding: 10px 12px; border-radius: 9px; background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
+.lp-response-text.right { box-shadow: inset 3px 0 0 var(--right); }
+.lp-response-text.wrong { box-shadow: inset 3px 0 0 var(--wrong); }
+.lp-response-mark { justify-self: start; padding: 2px 9px; border-radius: 99px; font: 700 12px var(--sans); }
+.lp-response-mark.right { background: color-mix(in srgb, var(--right) 14%, transparent); color: var(--right); }
+.lp-response-mark.wrong { background: color-mix(in srgb, var(--wrong) 14%, transparent); color: var(--wrong); }
+.lp-response-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lp-response-nav { display: inline-flex; gap: 4px; margin-left: auto; }
+.lp-none { margin: 0; }
+html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:root .live-popout-head .win-icon { display: grid; }
+
+.live-panel > .lgrid { flex-shrink: 0; }
+
 /* Live answers while teaching (LivePanel.tsx): one row a learner, one small mark a question. Right and wrong are a tick
    and a cross as well as a colour. */
 .lgrid { grid-template-columns: minmax(76px, 1fr) repeat(var(--cols), min-content); column-gap: 2px; }
@@ -23,6 +78,8 @@
 .lg-done { position: absolute; left: 12px; top: 19px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); background: var(--right); color: #fff; }
 .lg-done svg { width: 8px; height: 8px; stroke-width: 2.6; }
 :root[data-theme='dark'] .lg-done { color: #17201a; }
+/* By touch the whole row opens that learner's answers (LivePanel.tsx): a mark on its own is too small for a finger. */
+@media (pointer: coarse) { .lgrid .lg-name { min-height: 44px; } }
 /* Under the learner's name, so the name keeps its place in a narrow pane. */
 .lgrid .lg-name:has(.lg-tomark) { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 4px 0; }
 .lgrid .lg-name:has(.lg-tomark) .lg-first { flex: 1 1 0; min-width: 0; }

@@ -1,8 +1,10 @@
+import { allUnheard } from '../lib/pack';
 import { isMarked } from '../lib/needs';
 import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
+import { GivenPdfLearner } from '../pdf/given/LearnerPdf';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
@@ -18,7 +20,7 @@ import '../lessons/density.css';
 import { densityOf } from '../lib/density';
 import { LearnerLiveVideo } from '../components/LiveVideo';
 import { LearnerCall } from '../components/rooms/LearnerCall';
-import { Safe } from '../components/rooms/parts';
+import { Safe } from '../components/rooms/Safe';
 import { joinClassVideo } from '../components/VideoCall';
 import { openCallNow } from '../lib/calls';
 import { useLessonScreen } from '../lib/roomsSwitch';
@@ -750,7 +752,7 @@ export function LearnerLesson() {
   const theyHave = qs.filter((q) => (isMarkedByHand(q) || q.type === 'reflect') && isAnswered(responses[q.id])), result = { ...scored, hasWriting: theyHave.length > 0 };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && !allUnheard(responses[q.id]) && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');
@@ -954,6 +956,7 @@ export function LearnerLesson() {
     if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' } }));
   }, [current]);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
+  if (item?.givenPdf) return <GivenPdfLearner key={item.id} c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
     if (!before.list.some((a) => a.itemId === itemId)) {

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { usePhone } from '../../lib/useMedia';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
@@ -8,7 +9,7 @@ import { addDays, addMonths, clockRange, isToday, monthStart, sameDay, startOfDa
 export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: number; to: number; evs: GridEv[]; picked: string | null; dir: number; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void }) {
   const byDay = new Map<number, GridEv[]>();
   [...evs].sort((a, b) => a.o.start - b.o.start).forEach((e) => byDay.set(startOfDay(e.o.start), [...(byDay.get(startOfDay(e.o.start)) ?? []), e]));
-  const today = startOfDay(Date.now());
+  const today = startOfDay(Date.now()), phone = usePhone();
   if (today >= from && today < to && !byDay.has(today)) byDay.set(today, []);
   const days = [...byDay.keys()].sort((a, b) => a - b);
   return (
@@ -18,7 +19,7 @@ export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: 
           <div className="ttb-empty">
             <UiIcon name="calendar" size={28} />
             <b>Nothing in these four weeks</b>
-            <span className="hint">Drag across the hours in the Day or Week view to add a class.</span>
+            <span className="hint">{phone ? 'Add a class or a meeting with + Add.' : 'Drag across the hours in the Day or Week view to add a class.'}</span>
           </div>
         )}
         {days.map((d, i) => {
@@ -32,8 +33,7 @@ export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: 
                   <i>{new Date(d).getDate()}</i>
                   <span>
                     {new Date(d).toLocaleDateString('en-GB', { weekday: 'short' })}
-                    <br />
-                    {new Date(d).toLocaleDateString('en-GB', { month: 'short' })}
+                    <span className="ttb-sday-mo"><br />{new Date(d).toLocaleDateString('en-GB', { month: 'short' })}</span>
                   </span>
                 </button>
                 <div className="ttb-sday-l">

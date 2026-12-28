@@ -1,5 +1,6 @@
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
+import { drawCode } from './drawCode';
 import { learnOrigin } from './site';
 import { mediaNumbers, type LessonCode, type WsItem } from './worksheet';
 
@@ -18,14 +19,6 @@ export async function makeLessonCode({ classId, itemId, title, accent, items }: 
 
 /** Only a class's sounds and videos open without signing in: a lesson in My Files has no code. */
 export const hasLessonCode = (space: string) => !!space && !space.includes(':');
-
-export async function drawCode(url: string): Promise<LessonCode> {
-  const QR = await import('qrcode');
-  // Plain and black, so any phone reads it, also from a poor copy.
-  const look = { margin: 0, errorCorrectionLevel: 'M' as const, color: { dark: '#000000', light: '#ffffff' } };
-  const [svg, png] = await Promise.all([QR.toString(url, { ...look, type: 'svg' }), QR.toDataURL(url, { ...look, margin: 1, width: 400 })]);
-  return { url, svg, png };
-}
 
 // Where the code goes, drawn in the Paper view. It is not a code: a real one is made only when the lesson prints.
 const corner = (x: number, y: number) => `<path d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5z" fill-rule="evenodd"/><path d="M${x + 2} ${y + 2}h3v3h-3z"/>`;

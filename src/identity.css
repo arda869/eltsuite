@@ -75,6 +75,24 @@ html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--s
 html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px); }
 html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
 html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
+html:root .dp-bar .dp-acts > .dp-slot:empty { display: none; }
+/* A narrower window: the name gives way first, then Comments and Share are their icons, so Add to a lesson is always whole. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  html:root .dp:is(.k-tool, .k-minigame) > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
+  html:root .dp:is(.k-tool, .k-minigame) > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; }
+  html:root .dp:is(.k-tool, .k-flash) > .dp-bar .fcm-toggle .tbar-label { display: none; }
+  html:root .dp.k-flash > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+}
+/* Add to a lesson, the main button of every app that makes something. On a phone a set and a PDF have it in their menu,
+   and a minigame shows it as a plus. */
+html:root .dp-bar .dp-add > svg { display: none; }
+html:root[data-phone] .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+@media (max-width: 640px) {
+  html:root .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+  html:root .dp.k-minigame > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
+  html:root .dp.k-minigame > .dp-bar .dp-add > svg { display: block; }
+  html:root .dp.k-minigame > .dp-bar .dp-add > span { display: none; }
+}
 
 /* A lesson file: Saved, Actions, ••• in that order */
 html:root .dp.k-lesson .lf-header-controls > .save-state { order: 0; }
@@ -141,6 +159,8 @@ html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='men
 html:root .topbar.suite-topbar.is-start { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; column-gap: 16px; align-items: center; }
 /* A small tablet, or a phone on its side: Search gives way before the app's name does. */
 @media (max-width: 960px) { html:root .topbar.suite-topbar.is-start { grid-template-columns: auto minmax(0, 560px) auto; justify-content: space-between; } }
+/* A phone on its side keeps the class's name, as it does upright. */
+@media (max-height: 500px) and (min-width: 701px) { html:root .classes-shell .suite-topbar.is-start .suite-mark > .suite-names { display: flex; } }
 html:root .suite-topbar.is-start > .bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
 html:root .suite-topbar.is-start > .bar-search { display: flex; justify-content: center; min-width: 0; }
 html:root .suite-topbar.is-start > .right { justify-self: end; margin-left: 0; gap: 8px; }
@@ -172,16 +192,15 @@ html:root .menu-apps-list.is-tiles.is-tools > .menu-app { min-height: 88px; padd
 @media (max-width: 720px) { html:root .apps-grid-anchor > .apps-grid-menu { position: fixed; top: 64px; left: 8px; right: 8px; min-width: 0; max-width: none; max-height: calc(100dvh - 80px); } }
 @media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
-/* Start pages: the main button in the deep shade, and the open item in a side list filled with it */
-html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: 18px; background: var(--app-deep); color: #fff; }
+/* Start pages: the main button in the deep shade, and “you are here” (--row-on) for the open item in a side list or a row
+   of tabs: the app’s pale tint, with its words in ink. */
+html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary) { height: 36px; min-height: 36px; box-sizing: border-box; padding: 0 16px; border: 1px solid var(--app-deep); border-radius: var(--control-r); background: var(--app-deep); color: #fff; }
 html:root[data-app-bar] :is(.classes-shell .th-head .btn.primary, .af-shell .af-head .btn.primary, .lib-shell :is(.ma-add, .ff-acts, .fd-acts) .btn.primary, .msg-side-top .btn.primary):hover { filter: brightness(.94); }
-html:root[data-app-bar] .lib-shell .ma-nav button.on { background: var(--app-deep); color: #fff; }
-html:root[data-app-bar] .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: #fff; }
+html:root .lib-shell .ma-nav button.on { background: var(--row-on); color: var(--ink); }
+html:root .lib-shell .ma-nav button.on :is(.ui-icon, b) { color: var(--ink); }
 html:root[data-app-bar] .af-shell .af-tabs { align-items: center; }
-html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: 18px; padding: 0 16px; }
-html:root[data-app-bar] .af-shell .af-tabs button.on { background: var(--app-deep); color: #fff; }
+html:root[data-app-bar] .af-shell .af-tabs button { height: 36px; border-radius: var(--control-r); padding: 0 16px; }
 html:root[data-app-bar] .af-shell .af-tabs button.on::after { display: none; }
-html:root[data-app-bar] .af-shell .af-tabs button.on .af-n { background: rgba(0, 0, 0, .22); color: #fff; }
 
 @media (max-width: 700px) {
   /* A phone: Search becomes a round button; the place's name gives way before anything wraps */
@@ -395,3 +414,16 @@ html:root .sp-results { padding-inline: 4px; }
 html[data-phone] .suite-up { display: block; overflow: hidden; color: var(--muted); font: 500 13px/16px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
 html:root[data-phone] .suite-mark:has(> .pho-back) { gap: 4px; }
 html:root[data-phone] .topbar.suite-topbar .suite-mark > .pho-back { margin-left: -4px; }
+
+/* A phone's start pages and places: Search, Schwa and you, 44 px each to press. The other places are along the bottom
+   (src/components/phone/TeacherPlaces.tsx). */
+html:root[data-phone] .topbar.suite-topbar.is-start { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; }
+html:root[data-phone] .suite-topbar.is-start :is(.sp-pill-label, .sp-pill > kbd) { display: none; }
+html:root[data-phone] .suite-topbar.is-start > .right { gap: 0; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill > .ui-icon { width: 20px; height: 20px; color: var(--ink); }
+html:root[data-phone] .suite-topbar.is-start :is(.sw-spot, .sw-btn) { width: 44px; height: 44px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar { margin: 4px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar::before { content: ''; position: absolute; inset: -4px; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon { position: relative; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon::before { content: ''; position: absolute; inset: -8px; }

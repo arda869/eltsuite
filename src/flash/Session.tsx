@@ -6,11 +6,12 @@ import type { Attempt } from './evidence';
 import { FlashCard } from './FlashCard';
 import { useCardSwipe } from './swipeCard';
 import { Full } from './Full';
-import { StarButton, useAttempts, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
+import { usePrepare } from '../lib/aiVoice';
+import { StarButton, useAttempts, useHeard, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
 import { QuestionCard, RoundEnd } from './QuestionCard';
 import { NEW_PER_SESSION, reviewPlan, whenLabel } from './review';
 import { askable, GAP } from './sides';
-import { check, choices, known, learning, listenOf, normalise, play, promptOf, rolesOf, ruleFor, shuffle, sidesOf, targetFirst, useVoice, withGap, type Sides, type Study, type Verdict } from './study';
+import { check, choices, known, learning, listenOf, normalise, promptOf, readSide, saidOn, rolesOf, ruleFor, shuffle, sidesOf, targetFirst, withGap, type Sides, type Study, type Verdict } from './study';
 
 // Practise: one button, one screen and a few minutes. Each word is met, chosen, heard and written in
 // turn, mixed with the others; a word answered wrong comes back before the end. Every answer is saved
@@ -51,7 +52,6 @@ export function planSession(cards: Card[], study: Pick<Study, 'progress'>, can: 
 export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onClose, standalone }: { cfg: FlashConfig; cards: Card[]; all: Card[]; study: Study; opts: Opts; ways: Mode[]; title?: string; onClose: () => void; standalone?: boolean }) {
   useShortcutPlace(['flashcards']);
   usePracticeTime(study, !!standalone);
-  const voice = useVoice();
   const onFront = !cfg.back.includes(rolesOf(cfg).target ?? '') || cfg.front.includes(rolesOf(cfg).target ?? '');
   // Writing asks for the word itself; where the teacher only gave Learn, for the side they chose.
   const writeAs: Mode = ways.includes('write') ? 'write' : 'learn';
@@ -61,7 +61,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const can = (c: Card, k: Kind): boolean => {
     if (k === 'flip') return ways.includes('flashcards');
     if (k === 'choose') { const s = promptOf(sidesOf(cfg, c), opts.ask); return ways.includes('learn') && !!s.back && choices(cfg, c, all, opts.ask).length > 2; }
-    if (k === 'listen') return ways.includes('spell') && listenOf(targetFirst(cfg, sidesOf(cfg, c)), voice).how !== 'off' && !!targetFirst(cfg, sidesOf(cfg, c)).front;
+    if (k === 'listen') return ways.includes('spell') && listenOf(targetFirst(cfg, sidesOf(cfg, c))).how !== 'off' && !!targetFirst(cfg, sidesOf(cfg, c)).front;
     if (!ways.includes('write') && !ways.includes('learn')) return false;
     const s = written(c);
     if (k === 'gap') return !!s.back && !!s.frontCue?.gap && s.frontCue.text.includes(GAP);
@@ -88,7 +88,10 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const s: Sides | null = !card ? null : kind === 'write' || kind === 'gap' ? written(card) : kind === 'listen' ? targetFirst(cfg, sidesOf(cfg, card)) : promptOf(sidesOf(cfg, card), opts.ask);
   const answer = !s ? '' : kind === 'listen' ? s.front : s.back;
   const options = useMemo(() => (card && kind === 'choose' ? choices(cfg, card, all, opts.ask) : []), [turn, card?.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hear = (rate = 1) => s && play(kind === 'listen' ? { text: voice ? s.front : '', audio: s.frontAudio } : { text: s.front, audio: s.frontAudio }, opts.accent, rate);
+  const heard = useHeard(kind === 'listen' ? s : null, opts.accent);
+  const hear = (rate = 1) => { if (kind === 'listen') void heard.hear(rate); else if (s) void readSide(s, 'front', opts.accent); };
+  // This word and the next few, so each is there when its turn comes.
+  usePrepare(saidOn(cfg, [...new Set(queue.slice(0, 8).map((x) => x.card))].map((id) => cards.find((c) => c.id === id)!).filter(Boolean), opts.accent));
 
   useEffect(() => { if (kind) study.opened(kind === 'flip' ? 'flashcards' : kind === 'choose' ? 'learn' : kind === 'listen' ? 'spell' : writeAs); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -210,7 +213,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
           {left}
         </div>
       ) : (
-        <QuestionCard key={turn} kind={kind} s={s} answer={answer} options={options} accent={opts.accent} fb={fb} onHear={hear} onPick={pickOne} onWrite={answerWith} onNext={() => next(fb?.verdict !== 'right')} onOverride={fb?.a ? override : undefined}>{left}</QuestionCard>
+        <QuestionCard key={turn} kind={kind} s={s} answer={answer} options={options} accent={opts.accent} fb={fb} onHear={hear} sound={heard.now} onSkip={() => next(false)} onPick={pickOne} onWrite={answerWith} onNext={() => next(fb?.verdict !== 'right')} onOverride={fb?.a ? override : undefined}>{left}</QuestionCard>
       )}
       </MarksOf>
     </Full>

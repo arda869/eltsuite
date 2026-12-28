@@ -1,3 +1,4 @@
+import { ClassSelect } from '../components/ClassPick';
 import { Window } from '../components/Window';
 import { markStep } from '../start/steps';
 import { scrollPageTo } from '../lib/pageScroll';
@@ -266,7 +267,7 @@ export function ResourceHubPage() {
     <Select className="ma-tool wide" label="Order" value={sort} onChange={next => change({ sort: next })} options={orders} />
     <ViewSwitch views={['cards', 'list']} value={view === 'grid' ? 'cards' : 'list'} onPick={next => setView(next === 'cards' ? 'grid' : 'list')} />
   </div>;
-  const classPicker = classes.length > 0 && pickedClass && <span className="fh-filters hb-for"><button type="button" className="ma-tool wide" aria-haspopup="menu" aria-label={`For ${pickedClass.name}. Change class`} onClick={event => openMenuAt(event.currentTarget, classes.map(row => ({ label: row.name, hint: row.level || undefined, icon: row.id === pickedClassId ? 'check' : undefined, onClick: () => setPickedClassId(row.id) })))}><UiIcon name="classes" size={15} />For {pickedClass.name}<svg className="sel-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg></button></span>;
+  const classPicker = classes.length > 0 && pickedClass && <span className="fh-filters hb-for"><ClassSelect className="ma-tool wide" label={`For ${pickedClass.name}. Change class`} caption={<><UiIcon name="classes" size={15} />For {pickedClass.name}</>} classes={classes} value={pickedClassId} onChange={setPickedClassId} /></span>;
 
   // Results for a search, the filters, Saved, In my classes, Recently opened, a list or a collection.
   const results = (empty: ReactNode) => {

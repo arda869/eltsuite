@@ -23,13 +23,12 @@ window.__eltFile = (id) => fileAt(ASSET + id);
 // The letters of the 3D signs are the page's own: their file is read from its styles.
 window.__eltLetters = () => { for (const s of document.styleSheets) for (const r of s.cssRules) if (r instanceof CSSFontFaceRule && r.style.getPropertyValue('font-family').includes('Lilita')) return /url\("?([^")]+)/.exec(r.style.getPropertyValue('src'))?.[1] ?? ''; return ''; };
 
-// Some of a device's voices send their words to the company that makes them, and so does listening to a learner in some
-// browsers. Only voices on the device speak here, and learners type instead of speaking.
+// What it says aloud is in the file too. Listening to a learner sends their words to a company in some browsers, so here
+// learners type instead of speaking.
+window.__eltVoice = (key) => { const at = data.voices?.[key]; return at ? fileAt(at) : ''; };
 try {
-  const synth = window.speechSynthesis, all = synth?.getVoices.bind(synth);
-  if (synth && all) synth.getVoices = () => all().filter((v) => v.localService);
   for (const name of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, name, { value: undefined, configurable: true });
-} catch { /* it goes on without a voice */ }
+} catch { /* it goes on */ }
 
 /** Something kept on this device for this file. A browser may not let a file keep anything: then it lasts until the page closes. */
 export const keep = {

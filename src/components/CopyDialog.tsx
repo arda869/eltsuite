@@ -1,5 +1,7 @@
+import { classLine, type PickClass } from './ClassPick';
 import { DestinationPicker } from './WorkWindows';
 import { Window } from './Window';
+import { CopyLater } from '../things/CopyLater';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
@@ -12,12 +14,12 @@ import { CollabChoice } from './CollabChoice';
 import { copying, NOT_COPIED, setJob } from '../lib/fileJobs';
 import { notice } from '../schwa/store';
 
-type Opt = { id: string; detail?: string; name: string };
+type Opt = { id: string; name: string };
 
 // "Copy to…": a lesson to a class, or a task to a lesson in any of the teacher's classes.
 export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, onClose, onDone }: { tasks?: number; kind: 'lesson' | 'task'; fromClass: string; itemId: string; taskId?: string; title: string; onClose: () => void; onDone?: (msg: string) => void }) {
   const { user } = useAuth(), navigate = useNavigate();
-  const [classes, setClasses] = useState<Opt[]>([]);
+  const [classes, setClasses] = useState<PickClass[]>([]);
   const [toClass, setToClass] = useState(kind === 'task' ? fromClass : ''); // a lesson usually goes to another class: the teacher says which
   const [stage,setStage] = useState<'class'|'lesson'>('class');
   const [lessons, setLessons] = useState<Opt[]>([]);
@@ -33,7 +35,7 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, 
   useEffect(() => {
     if (!user) return;
     allTeacherClasses(user.uid).then((all) => {
-      const list = all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid) && (kind === 'task' || c.id !== fromClass)).map((c) => ({ id: c.id, name: c.name, detail: [c.level, c.learnerCount ? `${c.learnerCount} ${c.learnerCount === 1 ? 'learner' : 'learners'}` : ''].filter(Boolean).join(' · ') }));
+      const list = all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid) && (kind === 'task' || c.id !== fromClass));
       setClasses(list);
       if (kind === 'lesson' && list.length === 1) setToClass((cur) => cur || list[0].id); // only one place it can go
     });
@@ -66,11 +68,12 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, 
 
   return (
     <Window title={<>Copy “{title}”</>} label="Copy to" onClose={onClose} size="md" steady className="wn-dest"
+      note={kind === 'task' && taskId ? <CopyLater thing={{ kind: 'task', name: title, from: { at: 'task', classId: fromClass, itemId, taskId } }} onCopied={onClose} /> : undefined}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!toClass || (kind === 'task' && !toItem)} onClick={go}>Copy</button>
       </>}>
-        <DestinationPicker opens={stage === 'class' && kind === 'task'} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? 'This class' : undefined,icon:'groups'})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'You have no other classes to copy to yet.' : 'This class has no lessons yet.'}/>
+        <DestinationPicker opens={stage === 'class' && kind === 'task'} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(c => ({id:c.id,label:c.name,detail:c.id === fromClass ? `${classLine(c)} · this class` : classLine(c),cls:c})) : lessons.map(lesson => ({id:lesson.id,label:lesson.name,detail:lesson.id === itemId && toClass === fromClass ? 'This lesson' : classes.find(c => c.id === toClass)?.name,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(kind === 'task')setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : <>Your classes / {classes.find(c => c.id === toClass)?.name}</>} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'You have no other classes to copy to yet.' : 'This class has no lessons yet.'}/>
         <div className="destination-summary"><strong>{toClass ? `Copy to ${classes.find(c => c.id === toClass)?.name || 'a class'}` : 'Choose a class'}{kind === 'task' && toItem ? ` / ${lessons.find(lesson => lesson.id === toItem)?.name || 'lesson'}` : ''}</strong><br/>{kind === 'lesson' ? 'The copied lesson starts hidden from learners until you show it.' : 'The task is added at the end of the lesson.'}</div>
         {hasDocs && <CollabChoice value={collab} onChange={setCollab} />}
     </Window>

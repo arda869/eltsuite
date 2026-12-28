@@ -61,7 +61,7 @@ export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick:
   const upload = async (file: File) => {
     if (busy) return;
     setError('');
-    if (file.size > MAX_PDF) return setError('That PDF is over 30 MB. Save it with smaller pictures and try again.');
+    if (file.size > MAX_PDF) return setError('That PDF is over 30 MB. Save the PDF with smaller pictures and try again.');
     if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) return setError('Choose a PDF file.');
     setBusy('Opening the PDF…');
     try {

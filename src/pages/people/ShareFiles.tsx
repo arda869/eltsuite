@@ -7,6 +7,7 @@ import { Window } from '../../components/Window';
 import { useArchive } from '../../lib/archive';
 import { useAuth } from '../../lib/auth';
 import { sendMsg, type Chat, type Person } from '../../lib/chat';
+import { gameMessage, gameReady } from '../../lib/chatGames';
 import { ago } from '../../lib/activity';
 import { KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
 import { fileCard, shareCard } from '../../lib/sendMaterial';
@@ -40,6 +41,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
 
   const sendFile = async (d: SharedDoc) => {
     await shareToRead(d, people);
+    if (d.kind === 'minigame' && gameReady(d)) return sendMsg(c, me, await gameMessage(d, me, c.id, '', !learners));
     await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}.`));
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {

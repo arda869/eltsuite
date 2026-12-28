@@ -91,46 +91,48 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
   if (!itemSnap.exists()) throw new Error('missing');
   const item = strip(itemSnap.data());
   const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
-  const tasks: LessonBundle['tasks'] = [];
   const media: LessonBundle['media'] = {};
-  for (const d of snap.docs) {
+  const tasks: LessonBundle['tasks'] = await atOnce(snap.docs, async (d) => {
     const [parts, n] = await Promise.all([readTaskParts(classId, itemId, d.id, strip(d.data())), getDoc(notesRef(classId, itemId, d.id))]);
     const { data, key } = await packActivityPictures(parts, classId, (id, picture) => { media[id] = picture; });
-    tasks.push({ id: d.id, data: forAnyone(data), key, ...(n.exists() ? { notes: strip(n.data()) } : {}) });
-  }
+    return { id: d.id, data: forAnyone(data), key, ...(n.exists() ? { notes: strip(n.data()) } : {}) };
+  }, 6);
   const boards: LessonBundle['boards'] = {};
   const pages = pagesOf({ id: itemId, ...item } as Item);
   item.boardPages = pages; // explicit, so the board ids can be mapped on import
-  for (const p of pages) {
+  await atOnce(pages, async (p) => {
     const s = await get(ref(rtdb, `sessions/${classId}/board/${p.id}/strokes`)).catch(() => null);
     const v = s?.val();
     if (v) boards[p.id] = v;
-  }
+  });
   const ids = new Set<string>();
   mediaIds(tasks, ids);
   mediaIds(boards, ids);
-  for (const id of ids) {
-    if (travels(id)) continue;
+  // A song brings its two tracks, which are read after it.
+  const more: string[] = [];
+  const bring = async (id: string) => {
+    if (travels(id)) return;
     const m = await getDoc(doc(db, 'classes', classId, 'media', id)).catch(() => null);
-    if (!m?.exists()) continue;
+    if (!m?.exists()) return;
     const d = (await loadTeacherManifestStrict(classId,id)) ?? m.data();
-    if(d.stems){ids.add(d.stems.vocals);ids.add(d.stems.instrumental);}
+    if (d.stems) more.push(d.stems.vocals, d.stems.instrumental);
     if (d.kind === 'audio' || d.kind === 'link') {
       media[id] = strip(d);
-      for (const piece of pieceIds(id, d)) {
+      await atOnce(pieceIds(id, d), async (piece) => {
         const p = await getDoc(doc(db, 'classes', classId, 'media', piece)).catch(() => null);
         if (p?.exists()) media[piece] = p.data();
-      }
+      }, 4);
     } else media[id] = { data: m.data()?.data, type: m.data()?.type, size: d.size };
-  }
+  };
+  await atOnce([...ids], bring, 6);
+  await atOnce(more.filter((id, i) => !ids.has(id) && more.indexOf(id) === i), bring, 6);
   const plan = await loadPlan(classId, itemId);
   return { format: 'lessonlit-lesson', version: 1, exportedAt: new Date().toISOString(), item, tasks, ...(plan ? { plan: strip(plan) } : {}), boards, media };
 }
 
 export async function classBundle(classId: string, name: string): Promise<ClassBundle> {
   const [items, topics] = await Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics')).catch(() => null)]);
-  const lessons: LessonBundle[] = [];
-  for (const it of items.docs.sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0))) lessons.push(await lessonBundle(classId, it.id));
+  const lessons = await atOnce(items.docs.sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0)), (it) => lessonBundle(classId, it.id), 2);
   return { format: 'lessonlit-class', version: 1, exportedAt: new Date().toISOString(), name, topics: (topics?.docs ?? []).map((t) => ({ id: t.id, title: t.data().name ?? '' })), lessons };
 }
 
@@ -148,22 +150,22 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   // media first, so ids can be rewritten
   const mediaMap: Record<string, string> = {};
   const all = b.media ?? {};
-  for (const [id, m] of Object.entries(all)) {
-    if (travels(id)) continue; // an activity's picture, put back with its activity
-    if (/_p\d+$/.test(id) && all[id.replace(/_p\d+$/, '')]) continue; // a part of a sound, copied with it
+  await atOnce(Object.entries(all), async ([id, m]) => {
+    if (travels(id)) return; // an activity's picture, put back with its activity
+    if (/_p\d+$/.test(id) && all[id.replace(/_p\d+$/, '')]) return; // a part of a sound, copied with it
     if (m.kind === 'audio' || m.kind === 'link') {
       const r = doc(collection(db, 'classes', classId, 'media'));
       const into = pieceIds(r.id, m);
-      for (const [k, piece] of pieceIds(id, m).entries()) if (all[piece]) await setDoc(doc(db, 'classes', classId, 'media', into[k]), all[piece]);
+      await atOnce(pieceIds(id, m), async (piece, k) => { if (all[piece]) await setDoc(doc(db, 'classes', classId, 'media', into[k]), all[piece]); }, 4);
       const {script,...publicManifest}=m;
       await setDoc(r, publicManifest);
       if(Array.isArray(script))await setManifestScript(classId,r.id,script);
       mediaMap[id] = r.id;
-      continue;
+      return;
     }
     const r = await addDoc(collection(db, 'classes', classId, 'media'), { ...m, createdAt: serverTimestamp() });
     mediaMap[id] = r.id;
-  }
+  }, 4);
   for(const [old,m] of Object.entries(all))if(m.stems&&mediaMap[old]){
     const vocals=mediaMap[m.stems.vocals],instrumental=mediaMap[m.stems.instrumental];
     if(!vocals||!instrumental)throw Error('The song’s separate tracks are missing from this lesson file.');
@@ -196,8 +198,7 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   await b0.commit();
   const contents = await ownDocuments(b.tasks.map((t) => t.data.content));
   const linked = versionsIn(b.tasks.map((t, i) => ({ id: t.id, data: forAnyone(t.data.content ? { ...t.data, content: contents[i] } : t.data) })), taskMap, 'another class');
-  for (let i = 0; i < b.tasks.length; i++) {
-    const t = b.tasks[i];
+  await atOnce(b.tasks, async (t, i) => {
     const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(linked[i], mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));
     const data = parts.data;
     // References from other tasks find this one by its anchor, which stays the same in the copy.
@@ -205,13 +206,13 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     const batch = writeBatch(db);
     writeTaskParts(batch, classId, itemRef.id, taskRefs[i].id, { data: { ...data, createdAt: serverTimestamp() }, key: parts.key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await batch.commit();
-  }
+  }, 6);
   await placePlan(b.plan, classId, itemRef.id, taskMap, 'other');
-  for (const [oldId, strokes] of Object.entries(b.boards ?? {})) {
+  await atOnce(Object.entries(b.boards ?? {}), async ([oldId, strokes]) => {
     const newId = boardMap[oldId];
-    if (!newId) continue;
+    if (!newId) return;
     await set(ref(rtdb, `sessions/${classId}/board/${newId}/strokes`), remap(strokes, mediaMap)).catch(() => {});
-  }
+  });
   return itemRef.id;
 }
 

@@ -3,7 +3,7 @@ import { markCostFailure } from '../costs/context.js';
 import { wavPCM } from './audio.js';
 import { resolveProviderKey } from '../ai/provider-secrets.js';
 import { GenerationError, httpFailure } from '../ai/errors.js';
-import { prepareSpeechScript, speechInstructions, transcriptReadsDirection } from './contract.js';
+import { prepareSpeechScript, speechInstructions, transcriptReadsDirection, SPEECH_ACTIONS } from './contract.js';
 
 // The active recorded-audio model uses Chat Completions. The older /audio/speech
 // models retire on 6 January 2027 and are deliberately not new routing choices.
@@ -16,7 +16,7 @@ export { wavPCM as openAIWavPCM } from './audio.js';
 
 async function performOpenAISpeech(key, request, { model = 'gpt-audio-1.5', action = 'recording_speech', fetchImpl = trackedFetch, timeout = 70000, openaiSecretProvider } = {}) {
   if (!OPENAI_AUDIO_MODELS.includes(model)) throw new GenerationError('model_access');
-  if (!['recording_speech', 'lesson_speech'].includes(action)) throw new GenerationError('request');
+  if (!SPEECH_ACTIONS.includes(action)) throw new GenerationError('request');
   if (!OPENAI_AUDIO_VOICES.includes(request.voice)) throw Error('The voice provider has changed. Choose a compatible OpenAI voice before creating this take.');
   if (typeof request.text !== 'string' || !request.text.trim() || request.text.length > 1200
     || typeof request.accent !== 'string' || request.accent.length > 100 || typeof request.direction !== 'string' || request.direction.length > 600) throw new GenerationError('input_limit');

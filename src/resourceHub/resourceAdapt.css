@@ -4,7 +4,7 @@
 .rh-adapt-body { display:grid; grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr); grid-auto-rows:max-content; gap:24px; }
 .rh-adapt-setup { min-width:0; }
 .rh-adapt-setup h3:not(:first-child) { margin-top:24px; }
-.rh-adapt-classes { display:flex; flex-direction:column; gap:7px; max-height:175px; overflow:auto; }
+.rh-adapt-classes { display:flex; flex-direction:column; max-height:240px; overflow:auto; }
 .rh-adapt-chips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .rh-adapt-chips button { padding:11px; border:1px solid #dedbd2; border-radius:10px; background:#fff; color:#38352e; text-align:left; cursor:pointer; }
 .rh-adapt-chips b,.rh-adapt-chips small { display:block; }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ask } from '../lib/ask';
-import { drawCode } from '../lib/lessonCode';
+import { drawCode } from '../lib/drawCode';
 import { miniName, type MiniKind } from './model';
 import { clearScores, linkOff, linkOn, miniAddress, miniPaperBlock, miniTime, mostMissed, useMiniLink, type MiniPlace } from './share';
 

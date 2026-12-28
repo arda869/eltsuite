@@ -224,6 +224,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 /* Toast: a small green message at the bottom centre. It never takes focus. */
 .wn-toast-wrap { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 6000; transform: translateX(-50%); pointer-events: none; }
 .wn-toast { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 8px 16px; border-radius: 12px; background: #2f5e3e; color: #fff; font: 600 14px/1.3 var(--sans); box-shadow: 0 10px 28px -10px rgba(20, 40, 28, .55); animation: wn-toast var(--t-move) var(--e-out) backwards, suite-leave var(--t-leave) ease-out calc(var(--toast-time, 2.5s) - var(--t-leave)) forwards; white-space: nowrap; }
+.wn-toast.is-note { background: #262420; }
 @keyframes wn-toast { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .wn-toast { animation: none; } }
 

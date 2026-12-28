@@ -1,0 +1,181 @@
+import './voice.css';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { showUndo } from '../../components/UndoToast';
+import { UiIcon } from '../../components/UiIcon';
+import { drafts, flagDrafts, whenKept } from '../../media/draftStore';
+import { Wave } from '../../media/Player';
+import type { Chat, Msg, Person } from '../../lib/chat';
+import { chime } from '../../lib/chat';
+import { tell } from '../../lib/ask';
+import { fmtTime, peaks } from '../../lib/sound';
+import { lessMotion } from '../../lib/motion';
+import { wavOf } from '../../../functions/pronunciation/measure.js';
+import { SHORTEST, placeOf, useRecording, type Recorder } from './recorder';
+import { sendVoice } from './voice';
+
+// The microphone in a chat's writing box, and the bar that stands in the box while a voice note is being made. With a
+// finger it can also be held: letting go sends, left throws it away, up leaves it recording. A tap does the same as a press.
+
+const TAP = 450, AWAY = 90, LOCK = 70;
+type Hold = { x: number; y: number };
+
+export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], after: () => void) {
+  const r = useRecording(c.id, me.key, 'Voice note');
+  const [held, setHeld] = useState<Hold | null>(null), handled = useRef(0);
+  const send = async () => {
+    const done = await r.make();
+    if (!done) return;
+    const { made, take } = done;
+    try {
+      const replyTo = reply();
+      await sendVoice(c, me, made, replyTo ? { replyTo } : {}, (e) => {
+        // Sent without a connection and refused once it was back: it is offered here again.
+        console.error(e);
+        void drafts.keepTake({ id: take, uid: me.key, where: placeOf(c.id), at: Date.now(), name: 'Voice note', blob: made.blob, duration: made.secs }).then(() => { flagDrafts(true); window.dispatchEvent(new Event('elt:kept-voice')); }).catch(() => {});
+        void tell('We couldn’t send your voice note. It’s back in the chat, above the writing box.');
+      });
+      chime('out');
+      r.sent(take);
+      after();
+    } catch (e) { console.error(e); r.failed(); }
+  };
+  const cancel = async () => { const back = await r.cancel(); if (back) showUndo('Voice note deleted.', back); };
+  const now = useRef({ r, send, cancel });
+  now.current = { r, send, cancel };
+
+  const down = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== 'touch' || !e.isPrimary || r.state !== 'idle') return;
+    const from = { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId };
+    handled.current = performance.now();
+    setHeld({ x: 0, y: 0 });
+    void r.start();
+    const over = () => { setHeld(null); handled.current = performance.now(); for (const [k, f] of list) window.removeEventListener(k, f as EventListener); };
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== from.id) return;
+      const x = Math.min(0, m.clientX - from.x), y = Math.min(0, m.clientY - from.y);
+      if (x < -AWAY && -x > -y) { over(); void now.current.cancel(); }
+      else if (y < -LOCK && -y > -x) over(); // it goes on by itself
+      else setHeld({ x, y });
+    };
+    const up = (u: PointerEvent) => {
+      if (u.pointerId !== from.id) return;
+      over();
+      // A tap leaves it recording. So does a finger that went to the browser's question about the microphone.
+      if (u.timeStamp - from.t > TAP && now.current.r.state === 'on' && now.current.r.secs >= SHORTEST) void now.current.send();
+    };
+    const lost = (u: PointerEvent) => { if (u.pointerId === from.id) over(); };
+    const list = [['pointermove', move], ['pointerup', up], ['pointercancel', lost]] as const;
+    for (const [k, f] of list) window.addEventListener(k, f as EventListener);
+  };
+  const press = () => { if (performance.now() - handled.current < 700) return; if (r.state === 'idle') void r.start(); };
+  // Send comes up where the finger was: the tap that started a note isn't a press on it.
+  // (It also stops the click that follows a finger's own press, below, from sending twice or reaching the microphone.)
+  const pressSend = (finger = false) => { if (performance.now() - handled.current < 700) return; if (finger) handled.current = performance.now(); void send(); };
+  return { ...r, held, send: pressSend, cancel, down, press, open: r.open, busy: r.state !== 'idle' };
+}
+export type VoiceNoteMaker = ReturnType<typeof useVoiceNote>;
+
+/** Where Send is, while there is nothing to send. */
+export const MicButton = ({ v }: { v: VoiceNoteMaker }) => (
+  <button type="button" className="chat-send vn-mic" onPointerDown={v.down} onClick={v.press} onContextMenu={(e) => e.preventDefault()} aria-label="Record a voice note" data-tip="Record a voice note"><UiIcon name="mic" size={17} /></button>
+);
+
+/** Said above the writing box: what went wrong, and a note that was made here and never sent. */
+export function VoiceAbove({ v }: { v: VoiceNoteMaker }) {
+  const t = v.kept[0];
+  return (
+    <>
+      {v.error && <span className="error" role="alert">{v.error}</span>}
+      {t && !v.busy && (
+        <span className="chat-replying vn-kept">
+          <span><b><UiIcon name="mic" size={13} /> You have a voice note you haven’t sent</b><span className="hint"> {whenKept(t.at)}</span></span>
+          <button type="button" className="btn link small" onClick={() => void v.open(t)}>Open</button>
+          <button type="button" className="btn link small" onClick={() => v.discard(t)}>Delete</button>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The levels as they come, newest at the right. */
+function LiveLine({ ears }: { ears: Recorder['ears'] }) {
+  const at = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const list: number[] = [];
+    let n = 0, top = 0;
+    const hear = (level: number) => {
+      top = Math.max(top, level);
+      if (++n % (lessMotion() ? 5 : 2)) return;
+      list.push(top); top = 0;
+      const c = at.current, w = c?.clientWidth ?? 0, h = c?.clientHeight ?? 0;
+      if (!c || !w) return;
+      const dpr = window.devicePixelRatio || 1, g = c.getContext('2d')!, many = Math.ceil(w / 4);
+      if (list.length > many) list.splice(0, list.length - many);
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      g.scale(dpr, dpr);
+      g.fillStyle = getComputedStyle(c).color;
+      list.forEach((v, i) => { const x = w - (list.length - i) * 4, tall = Math.max(2, v * h); g.beginPath(); g.roundRect(x, (h - tall) / 2, 2.5, tall, 1.25); g.fill(); });
+    };
+    ears.add(hear);
+    return () => void ears.delete(hear);
+  }, [ears]);
+  return <canvas ref={at} className="vn-live" aria-hidden="true" />;
+}
+
+/** Before it is sent: hear it, and go to any place in it. */
+function Listen({ sound, rate }: { sound: Float32Array; rate: number }) {
+  const [on, setOn] = useState(false), [time, setTime] = useState(0), el = useRef<HTMLAudioElement | null>(null);
+  const wave = useMemo(() => { const p = peaks(sound, 160), top = Math.max(0.05, ...p); return p.map((x) => x / top); }, [sound]), secs = sound.length / rate;
+  useEffect(() => {
+    const url = URL.createObjectURL(new Blob([wavOf(sound, rate)], { type: 'audio/wav' })), a = new Audio(url);
+    let frame = 0;
+    const tick = () => { setTime(a.currentTime); frame = requestAnimationFrame(tick); };
+    a.onplay = () => { window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'draft' })); setOn(true); frame = requestAnimationFrame(tick); };
+    a.onpause = () => { cancelAnimationFrame(frame); setOn(false); };
+    a.onended = () => { a.currentTime = 0; setTime(0); };
+    const other = (e: Event) => { if ((e as CustomEvent).detail !== 'draft') a.pause(); };
+    window.addEventListener('elt:sound', other);
+    el.current = a; setTime(0);
+    return () => { a.pause(); cancelAnimationFrame(frame); window.removeEventListener('elt:sound', other); URL.revokeObjectURL(url); };
+  }, [sound, rate]);
+  return (
+    <>
+      <button type="button" className="icon-btn" onClick={() => (on ? el.current?.pause() : void el.current?.play().catch(() => {}))} aria-label={on ? 'Pause' : 'Listen'} data-tip={on ? 'Pause' : 'Listen'}><UiIcon name={on ? 'pause' : 'play'} size={18} /></button>
+      <span className="vn-wave"><Wave wave={wave} duration={secs} time={time} height={26} onSeek={(t) => { if (el.current) el.current.currentTime = t; setTime(t); }} /></span>
+      <span className="vn-time">{fmtTime(on || time ? time : secs)}</span>
+    </>
+  );
+}
+
+export function VoiceBar({ v }: { v: VoiceNoteMaker }) {
+  const bar = useRef<HTMLDivElement>(null), held = !!v.held, off = v.held?.x ?? 0;
+  // The keyboard is here now, not in the writing box behind it. Not on Send: a key still held would press it.
+  useEffect(() => { bar.current?.focus({ preventScroll: true }); }, []);
+  const on = v.state === 'on', paused = v.state === 'paused';
+  return (
+    <div ref={bar} className={'vn-bar' + (held ? ' held' : '')} tabIndex={-1} role="group" aria-label="Your voice note" onKeyDown={(e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); void v.cancel(); }}>
+      {held ? <span className={'vn-drop' + (off < -AWAY / 2 ? ' near' : '')} aria-hidden="true"><UiIcon name="trash" size={18} /></span>
+        : <button type="button" className="icon-btn vn-bin" onClick={() => void v.cancel()} disabled={v.state === 'working'} aria-label="Delete this voice note" data-tip="Delete (Esc)"><UiIcon name="trash" size={18} /></button>}
+      {paused && v.sound ? <Listen sound={v.sound} rate={v.rate} /> : (
+        <>
+          <i className={'vn-dot' + (on ? ' on' : '')} aria-hidden="true" />
+          <span className="vn-time">{fmtTime(v.secs)}</span>
+          {held ? <span className="vn-slide" style={{ transform: `translateX(${off / 2}px)`, opacity: 1 + off / (AWAY * 1.4) }}><UiIcon name="prev" size={14} /> Slide to cancel</span>
+            : v.state === 'asking' ? <span className="vn-say">Allow the microphone…</span> : v.state === 'working' ? <span className="vn-say">One moment…</span> : <LiveLine ears={v.ears} />}
+          {v.left > 0 && !held && <span className="vn-left">{v.left} seconds left</span>}
+        </>
+      )}
+      {on && !held && <button type="button" className="icon-btn" onClick={() => void v.pause()} aria-label="Pause" data-tip="Pause"><UiIcon name="pause" size={18} /></button>}
+      {paused && !v.full && <button type="button" className="icon-btn vn-more" onClick={() => { bar.current?.focus(); void v.start(); }} aria-label="Carry on recording" data-tip="Carry on recording"><UiIcon name="mic" size={18} /></button>}
+      {held ? (
+        <>
+          <span className="vn-lock" style={{ transform: `translateY(${(v.held?.y ?? 0) / 3}px)` }} aria-hidden="true"><UiIcon name="lock" size={16} /><UiIcon name="prev" size={14} /></span>
+          <span className="vn-thumb" style={{ transform: `translate(${off}px, ${v.held?.y ?? 0}px)` }} aria-hidden="true"><UiIcon name="mic" size={22} /></span>
+        </>
+      ) : <button type="button" className="chat-send" disabled={!on && !paused} /* Right after a finger was held, the browser now and then makes no click of a tap: the finger itself counts. */ onPointerUp={(e) => { if (e.pointerType === 'touch') v.send(true); }} onClick={() => v.send()} aria-label="Send" data-tip="Send"><UiIcon name="send" size={17} /></button>}
+      {/* The time isn't read out as it runs, only what changes. */}
+      <span className="vn-sr" role="status">{on ? 'Recording' : paused ? 'Paused' : ''}{v.left > 0 && v.left % 10 === 0 ? `. ${v.left} seconds left` : ''}</span>
+      {v.note && <span className="vn-note">{v.note}</span>}
+    </div>
+  );
+}

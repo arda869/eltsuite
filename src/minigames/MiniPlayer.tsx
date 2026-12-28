@@ -11,13 +11,15 @@ import { Coin, QuizCard } from './QuizCard';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, tidy, timeLeft, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
 import { beforePlay, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { musicWanted, Sounds, wantMusic, type Sound } from './sound';
-import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
+import { saysOf } from '../../functions/minigames/play.js';
+import { usePrepare } from '../lib/aiVoice';
+import { loadFrom, MiniVoice, saidByVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
 import { keyed, MINI_WHOLE } from './together';
 import { ARROWS, choiceOf, notForGame, pressesIt, stepTo, WASD } from '../lib/gameKeys';
 import { Dressed, MiniCloset, pictureFrom, Worn, WornClue, type Closet } from './Worn';
 import { canDraw } from '../lib/canDraw';
-import { coverKey, coverOf, keptCover, quick } from './cover';
+import { coverKey, coverOf, fetchWorlds, keptCover, quick } from './cover';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
@@ -48,7 +50,7 @@ export type MiniPlayerProps = {
   /** The server's time, where several people play together. */
   clock?: () => number;
   /** Where the recordings of its words are kept: a class's id, "user:…", "share:…" or "doc:…" (media.ts). Or `load`, which
-   * gets one of them, for somebody who can't read that place. With neither, the device's own voice says them. */
+   * gets one of them, for somebody who can't read that place. A word with none is said by the AI voice. */
   space?: string; load?: Load;
   /** As high as what it stands in, instead of its own height. */
   fill?: boolean;
@@ -101,7 +103,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const [byKey, setByKey] = useState(false);
   const outer = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), safe = useRef<HTMLSpanElement>(null), layer = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null), world = useRef<World | null>(null), sounds = useRef<Sounds>(), voice = useRef<MiniVoice | null>(null);
-  // For somebody who can't hear, and for a device that has no voice: the word is shown for a moment instead of said.
+  // For somebody who can't hear, and for when the sound can't be had: the word is shown for a moment instead of said.
   const [reading, setReading] = useState(false), [flash, setFlash] = useState(''), flashing = useRef(0), asking = useRef(0), [waiting, setWaiting] = useState(false);
   const faces = useRef(new Map<string, { img: HTMLImageElement | null }>());
   // Stars picked up on the way, not yet in the score.
@@ -197,10 +199,12 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       steer: (v: unknown) => { const c = word(); if (c) commit(steered(c.p, v, g(), now.current.me)); },
     };
   }, [commit]);
-  // What it says aloud: its recordings, or the device's own voice (voice.ts). Made in the press that starts the game.
+  // Fetched as the game opens, so its first word is there when somebody presses Play.
+  usePrepare(saidByVoice(game), { on: loud });
+  // What it says aloud: its recordings, or the AI voice (voice.ts). Made in the press that starts the game.
   const voiceNow = useCallback(() => {
     const { game: q, space: where, load: get } = now.current;
-    return voice.current ??= new MiniVoice(q.sounds, get ?? (where ? loadFrom(where) : async () => ''));
+    return voice.current ??= new MiniVoice(q.sounds, get ?? (where ? loadFrom(where) : async () => ''), true, saysOf(q));
   }, []);
   /** Said, with everything else quieter until it has been. */
   const aloud = useCallback(async (v: MiniVoice, text: string) => { const n = ++speaking.current; sounds.current!.hush(true); try { return await v.play(text); } finally { if (n === speaking.current) sounds.current?.hush(false); } }, []);
@@ -333,7 +337,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (kept) { setCover({ of: sight, url: kept }); return; }
     let off = false;
     const wait = window.setTimeout(() => {
-      if (!quick(look)) return;
+      if (!quick(look)) { if (canDraw(flat)) fetchWorlds(); return; }
       const dress = async () => (closet.look ? (await import('./dressDraw')).dressFor(game, look, closet.picture) : null);
       void coverOf(key, { game, look, play: p, room: before, api: api(p), dress, off: () => off }).then((url) => { if (url && !off) setCover({ of: sight, url }); });
     }, cover ? 700 : 0);

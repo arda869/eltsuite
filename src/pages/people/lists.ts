@@ -29,7 +29,7 @@ export function useMessagesFound(q: string, chats: Chat[] | null, me?: string) {
   const words = useMemo(() => q.trim().toLowerCase().split(/\s+/).filter(Boolean), [q]);
   const on = q.trim().length > 1;
   const [rows, setRows] = useState<Found[] | null>(null);
-  const key = on ? (chats ?? []).map((c) => `${c.id}:${c.lastAt}:${c.searchRev ?? 0}`).join() : '';
+  const key = on ? (chats ?? []).map((c) => `${c.id}:${c.lastAt}:${c.voiceAt ?? 0}:${c.searchRev ?? 0}`).join() : '';
   const got = useRef('');
   useEffect(() => {
     if (!on || !me || !chats || got.current === key) return;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, increment, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
+import { atOnce } from './atOnce';
 import { db } from './firebase';
 import { shownName, type ClassDoc } from './classes';
 
@@ -228,11 +229,11 @@ export async function participation(classId: string) {
     counts[learnerId] = counts[learnerId] ?? { threads: 0, replies: 0, name };
     counts[learnerId][k]++;
   };
-  for (const t of ts.docs) {
+  const replies = await atOnce(ts.docs, (t) => getDocs(posts(classId, t.id)));
+  for (const [i, t] of ts.docs.entries()) {
     const d = t.data() as Thread;
     if (!d.teacher) bump(d.learnerId, d.byName, 'threads');
-    const ps = await getDocs(posts(classId, t.id));
-    ps.docs.forEach((p) => {
+    replies[i].docs.forEach((p) => {
       const pd = p.data() as Post;
       if (!pd.teacher) bump(pd.learnerId, pd.byName, 'replies');
     });

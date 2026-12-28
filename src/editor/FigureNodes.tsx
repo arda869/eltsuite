@@ -6,14 +6,15 @@ import { newId } from '../lib/tasks';
 import { FigureCanvas } from '../figures/FigureCanvas';
 import { type ChartFigure, type Figure, type MapFigure } from '../figures/figures';
 import { blankChart, blankMap, CHART_PRESETS, cloneFigure, MAP_PRESETS } from '../figures/figureTemplates';
-import { ChartEditor } from '../figures/ChartEditor';
-import MapEditor from '../figures/MapEditor';
+import { later } from '../components/later';
 import '../figures/figures.css';
 import './figure-nodes.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
-import { SavedFigures } from '../tools/SavedFiles';
 import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
+
+const ChartEditor = later(() => import('../figures/ChartEditor').then((m) => m.ChartEditor)), MapEditor = later(() => import('../figures/MapEditor').then((m) => m.default));
+const SavedFigures = later(() => import('../tools/SavedFiles').then((m) => m.SavedFigures));
 
 // Charts and maps as their own elements in a task, a lesson, a Collab document or a Resource Hub
 // resource. They are drawn by src/figures, so they are sharp on screen and on paper.

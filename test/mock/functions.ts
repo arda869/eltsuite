@@ -32,6 +32,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     keeper ??= suggestionKeeper(suggestStore());
     return { data: { status: await keeper(uid, d) } };
   }
+  if (name === 'voiceNoteWords') return { data: { state: await (await import('./voice')).writeWords(`chats/${d.chatId}/msgs/${d.msgId}`) } };
   // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.
   if (name === 'deletedComment') {
     const { getAuth } = await import('./auth');
@@ -360,10 +361,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
-    const free = rooms.docs.find(room => room.data().state === 'free');
-    if (!uid || !free) throw Error('No call room is free right now.');
-    await updateDoc(free.ref, { state: 'used', by: uid, usedAt: Date.now(), for: d.forWhat });
-    return { data: { url: free.data().url, name: free.id } };
+    const whats: string[] = d.forWhats ?? [d.forWhat], free = rooms.docs.filter(room => room.data().state === 'free').slice(0, whats.length);
+    if (!uid || free.length < whats.length) throw Error('No call room is free right now.');
+    for (const [i, room] of free.entries()) await updateDoc(room.ref, { state: 'used', by: uid, usedAt: Date.now(), for: whats[i] });
+    const got = free.map(room => ({ url: room.data().url, name: room.id }));
+    return { data: d.forWhats ? { rooms: got } : got[0] };
   }
   if (name === 'endCallRoom') {
     const { getAuth } = await import('./auth');
@@ -499,6 +501,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       if (sessionStorage.getItem('mockMailLost') === 'after') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
+  // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
+  if (name === 'givePdfToClass') {
+    const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);
+    const readPdf = async (chunks: string[]) => { const parts = chunks.map((c) => fromBase64(c)), all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return readPdfWith(await pdf.pdfjs(), all); };
+    try { return { data: await givePdf({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d, readPdf } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
   }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
@@ -682,6 +691,28 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     }
     const current=(await getDoc(ref)).data()??{};
     return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1'}};
+  }
+  // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
+  // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
+  // sound takes. window.__spokenWords lists what was asked for.
+  if (name === 'spokenWords') {
+    const how = localStorage.getItem('mockSpoken') ?? '';
+    ((window as any).__spokenWords ??= []).push(...d.items.map((i: any) => ({ ...i, action: d.action, ...(d.code ? { code: d.code } : {}) })));
+    if (d.action === 'look' && how) return { data: { sounds: d.items.map(() => ({})) } };
+    if (/^\d+$/.test(how)) await new Promise((r) => setTimeout(r, Number(how)));
+    if (how === 'down') return { data: { sounds: d.items.map(() => ({ why: 'unavailable' })) } };
+    // A quarter of a second, a little longer for each new thing said: its length says which one it is (test/heard.mjs).
+    const saidBy: any[] = ((window as any).__saidBy ??= []);
+    const tone = (item: any) => {
+      const key = JSON.stringify(item); let at = saidBy.findIndex((x) => x && JSON.stringify(x) === key);
+      if (at < 0) { at = Math.max(1000, saidBy.length); saidBy[at] = item; }
+      const n = at * 4, wav = new DataView(new ArrayBuffer(44 + n * 2)), word = (p: number, w: string) => [...w].forEach((c, i) => wav.setUint8(p + i, c.charCodeAt(0)));
+      word(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); word(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 16000, true); wav.setUint32(28, 32000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); word(36, 'data'); wav.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) wav.setInt16(44 + i * 2, Math.sin(i / 6) * 3000, true);
+      let bytes = ''; for (const b of new Uint8Array(wav.buffer)) bytes += String.fromCharCode(b);
+      return btoa(bytes);
+    };
+    return { data: { sounds: d.items.map((i: any) => ({ sound: tone(i) })) } };
   }
   if (name === 'recordingVoiceOptions') {
     if (localStorage.getItem('mockVoiceOptionsError')) throw Error('Voice catalogue temporarily unavailable.');

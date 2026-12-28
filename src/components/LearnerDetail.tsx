@@ -19,6 +19,10 @@ import type { Report } from '../lib/reportFiles';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { LearnerPortfolioPage } from './Portfolio';
+import { theme } from '../lib/themes';
+import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
+import { ReportSheet } from './ReportDownload';
+import { PhoneLearner, useInside, type Inside } from './PhoneClass';
 
 // Everything one learner has done: whether they are here now, how they are doing, and a
 // timeline of their work, live lessons, discussion posts and files.
@@ -38,7 +42,7 @@ const dayOf = (at: number) => {
 };
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
-export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
+export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack, from = '', onInside, work, onMessage }: { /** On a phone (LearnersTab): the tab they were opened from, what the bar says, a lesson's answers, and a message. */ from?: string; onInside?: (x: Inside | null) => void; work?: (item: Item) => (() => void) | undefined; onMessage?: () => void; c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
   const { user } = useAuth();
   const presence = usePresence(c.id).find((p) => p.id === uid);
@@ -92,6 +96,34 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     ],
   });
 
+  const [sheet, setSheet] = useState<'' | 'more' | 'report'>('');
+  useInside(onInside, !onInside ? null : portfolio ? { title: 'Portfolio', under: learner.displayName, close: () => onPortfolio?.(false) } : { title: learner.displayName, under: from, close: onBack, more: () => setSheet('more') });
+  const lost = missing.length > 0 && (
+    <span role="alert" className="ld-lost">
+      We couldn’t load {first}’s {missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]} just now.
+      <button type="button" className="btn small-btn" onClick={again}>Try again</button>
+    </span>
+  );
+  const asThem = () => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.');
+  if (onInside) {
+    if (portfolio) return <LearnerPortfolioPage c={c} learner={learner} items={items} />;
+    const mayAct = movedTo === undefined, close = () => setSheet('');
+    return <>
+      <PhoneLearner classId={c.id} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
+        now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : undefined}
+        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise']]}
+        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
+          tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
+      {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
+        <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
+        {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
+        <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
+        {onMessage && <SheetRow icon="message" label={`Message ${first}`} onClick={() => { close(); onMessage(); }} />}
+      </PhoneSheet>}
+      {sheet === 'report' && <ReportSheet make={report} accent={theme(c.themeColor).accent} onClose={close} />}
+    </>;
+  }
+
   return (
     <div className="ld">
       <button type="button" className="btn link ld-back" onClick={onBack}>
@@ -121,7 +153,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
         </span>
         <span className="ld-acts">
           <ReportDownload make={report} disabled={!timeline} label="Report" small />
-          {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
+          {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={asThem}>
             As {first}
           </button>}
         </span>
@@ -192,12 +224,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
               ))}
             </span>
           </span>
-          {missing.length > 0 && (
-            <span role="alert" className="ld-lost">
-              We couldn’t load {first}’s {missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0]} just now.
-              <button type="button" className="btn small-btn" onClick={again}>Try again</button>
-            </span>
-          )}
+          {lost}
           {timeline === null && <span className="hint">Gathering {first}’s activity…</span>}
           {timeline && !shown.length && !missing.length && <span className="hint">{filter === 'All' ? `${first} hasn’t done anything here yet.` : 'Nothing of this kind yet.'}</span>}
           {days.map(([d, list]) => (

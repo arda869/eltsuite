@@ -197,6 +197,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false }: { 
   // Lift the element the window is for: a block, or one in a line of text (a gap, a drop-down).
   useLayoutEffect(() => {
     if (editor.isDestroyed) return;
+    if (editor.isDestroyed) return;
     editor.registerPlugin(liftPlugin());
     return () => { if (!editor.isDestroyed) editor.unregisterPlugin(LIFT); };
   }, [editor]);

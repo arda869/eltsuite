@@ -52,6 +52,9 @@ type Props = {
   only?: boolean; // the teacher is editing: the class video alone, over the settings' tabs
   center: HTMLElement | null;
   strip: HTMLElement | null; // on a phone, over the task
+  classOpen: boolean; // on a phone, the pane under the strip: Your class in the bar opens it too
+  onClass: () => void;
+  see?: { id: string } | null; // a learner whose work to open (LivePanel)
   stage: Stage;
   setStage: (s: Stage) => void;
   onNext: (taskId: string) => void;
@@ -89,6 +92,7 @@ export function LessonCall(p: Props) {
   const [folded, setFolded] = useVideoFolded();
   const videoHost = useVideoHost(p.own);
   const [shownTab, setTab] = useState<PaneTab>('people');
+  useEffect(() => { if (p.see) setTab('task'); }, [p.see]);
   const tab = shownTab === 'tools' && !p.tools ? 'people' : shownTab;
   const [now, setNow] = useState(serverNow());
   useEffect(() => {
@@ -201,7 +205,7 @@ export function LessonCall(p: Props) {
   };
   const start = () =>
     guard('Opening the rooms…', async () => {
-      await startGroups(lesson, plan, (n, of) => setBusy(`Opening room ${n} of ${of}…`));
+      await startGroups(lesson, plan, (n) => setBusy(n === 1 ? 'Opening the room…' : `Opening ${n} rooms…`));
       setLeft([]);
       setMic(false);
       setStage('board');
@@ -757,7 +761,7 @@ export function LessonCall(p: Props) {
       <Voices tiles={s.tiles} />
       {showVideo && createPortal(classVideo, videoHost)}
       {p.pane && createPortal(p.only ? <div className="rm-pane">{!p.own && <RecordingNotice call={open} />}<VideoSlot host={videoHost} /></div> : pane, p.pane)}
-      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : visited ? 'You’re with this group' : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : `${hereList.length} here`} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? s.tiles[0]} s={s} label={tileName} controls={(extra) => controls(true, extra)}>{pane}</PhoneStrip>, p.strip)}
+      {p.strip && createPortal(<PhoneStrip notice={<RecordingNotice call={open} />} title={visited ? `Group ${numberOf(groups, visited.id)}` : c.name} line={hands.length ? `${nameList(hands.map(([, h]) => firstName(h.name)))} ${hands.length === 1 ? 'has a hand up' : 'have hands up'}` : visited ? 'You’re with this group' : running ? `Groups working${live?.timer && !live.timer.up ? ` · ${clockText(live.timer.endsAt - now)}` : ''}` : `${hereList.length} here`} tile={s.tiles.find((t) => t.id === s.speaker) ?? s.tiles.find((t) => !t.local) ?? s.tiles[0]} s={s} label={tileName} controls={(extra) => controls(true, extra)} open={p.classOpen} onOpen={p.onClass}>{pane}</PhoneStrip>, p.strip)}
       {p.center && stageNode && createPortal(stageNode, p.center)}
     </>
   );
@@ -837,8 +841,7 @@ export function CompareCards({ compare, onWho }: { compare: NonNullable<LiveStat
 }
 
 // On a phone the call is a narrow strip over the task; the pane opens under it.
-function PhoneStrip({ notice, title, line, tile, s, label, controls, children }: { notice: ReactNode; title: string; line: string; tile?: Tile; s: ReturnType<typeof useEngine>; label: (t: Tile) => string; controls: (extra: ReactNode) => ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function PhoneStrip({ open, onOpen, notice, title, line, tile, s, label, controls, children }: { open: boolean; onOpen: () => void; notice: ReactNode; title: string; line: string; tile?: Tile; s: ReturnType<typeof useEngine>; label: (t: Tile) => string; controls: (extra: ReactNode) => ReactNode; children: ReactNode }) {
   return (
     <div className="rm-strip teacher">
       {notice}
@@ -847,7 +850,7 @@ function PhoneStrip({ notice, title, line, tile, s, label, controls, children }:
         <div className="rm-st">
           <span><b>{title}</b></span>
           <span className="rm-soft">{line}</span>
-          {controls(<button type="button" className={open ? 'on' : ''} aria-expanded={open} aria-label="People, groups and answers" onClick={() => setOpen((o) => !o)}><Ic n="groups" s={17} /></button>)}
+          {controls(<button type="button" className={open ? 'on' : ''} aria-expanded={open} aria-label="People, groups and answers" onClick={onOpen}><Ic n="groups" s={17} /></button>)}
         </div>
       </div>
       {open && <div className="rm-sheet-under">{children}</div>}

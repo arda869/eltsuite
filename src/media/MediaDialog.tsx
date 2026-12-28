@@ -5,7 +5,7 @@ import { archiveAdd, mediaIn, resourceFolderForClass, saveLink, youTubeId, type 
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { decodeSound } from '../lib/sound';
-import { ArchivePicker } from '../editor/Picture';
+import { ArchivePicker } from '../editor/PictureDialog';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import type { SoundSource } from './SoundEditor';

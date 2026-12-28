@@ -1,5 +1,6 @@
 // Part of a scanned PDF page as a task: OCR, drag a region, choose a lesson, open the task.
 // Needs the dev server on 5197, as the other browser tests.
+import { tool } from './pdf-edit-journey.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -41,7 +42,7 @@ await p.getByRole('button', { name: 'Make a lesson task', exact: true }).click()
 await p.mouse.move(pgbox.x + pgbox.width * 0.07, pgbox.y + pgbox.height * 0.16); await p.mouse.down(); await p.mouse.move(pgbox.x + pgbox.width * 0.80, pgbox.y + pgbox.height * 0.27, { steps: 8 }); await p.mouse.up();
 await p.waitForSelector('.rtt-pic img', { timeout: 20000 }); await p.waitForTimeout(800);
 const d0 = JSON.parse(await p.evaluate(() => localStorage.getItem('mockdemo')));
-await p.getByLabel('Class', { exact: true }).selectOption({ index: 1 }).catch(async () => { await p.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').nth(1).click(); });
+await p.getByLabel('Class', { exact: true }).selectOption({ index: 1 }).catch(async () => { await p.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').first().click(); });
 await p.waitForTimeout(800);
 await p.getByLabel('Lesson', { exact: true }).selectOption({ index: 1 }).catch(async () => { await p.getByRole('button', { name: 'Lesson', exact: true }).click(); await p.getByRole('option').nth(1).click(); });
 await p.screenshot({ path: out.replace('.png', '-rtt.png') });
@@ -53,6 +54,6 @@ await p.evaluate(u => { history.pushState({}, '', u); dispatchEvent(new PopState
 console.log('task text:', (await p.locator('.frame-inner').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200));
 await p.screenshot({ path: out.replace('.png', '-task.png') });
 await b.close(); process.exit(0);
-const dl = p.waitForEvent('download'); await p.getByRole('button', { name: /Download PDF/ }).click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
+const dl = p.waitForEvent('download'); await tool(p, 'Download PDF').click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
 console.log('pdf bytes', fs.statSync(path).size);
 await b.close();

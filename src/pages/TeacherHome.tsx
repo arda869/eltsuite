@@ -303,7 +303,7 @@ export function TeacherHome() {
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
-                        <Link key={w.kind} to={`/class/${c.id}?tab=reports&view=mark`} className="cw-note wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
+                        <Link key={w.kind} to={`/class/${c.id}${w.kind === 'exams' ? '' : '?tab=reports&view=mark'}`} className="cw-note wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
                           {w.n} {w.label}
                         </Link>
                       ))}

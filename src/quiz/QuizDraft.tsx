@@ -1,3 +1,4 @@
+import { ClassSelect, type PickClass } from '../components/ClassPick';
 import { teacherPanel } from '../ai/teacherPanel';
 // Questions for a live quiz, drafted by AI from a short description and, if you like, a class and a lesson.
 import { useEffect, useState } from 'react';
@@ -27,11 +28,11 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [description, setDescription] = useState(''), [classId, setClassId] = useState(''), [lessonId, setLessonId] = useState('');
-  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]), [lessons, setLessons] = useState<{ id: string; name: string }[]>([]);
+  const [classes, setClasses] = useState<PickClass[]>([]), [lessons, setLessons] = useState<{ id: string; name: string }[]>([]);
   const [made, setDraft] = useState<GameRound[] | null>(null), [working, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState('');
   const live = useLiveAi(), busy = working || live.showing, draft = live.showing ? null : made;
   useAiActivity({ active: busy, title: 'Game questions', detail: 'Writing your questions…', error });
-  useEffect(() => { if (!user || !open) return; void getDocs(query(collection(db, 'classes'), where('teacherId', '==', user.uid))).then(s => setClasses(s.docs.filter(d => notSession(d.data())).map(d => ({ id: d.id, name: d.data().name || 'Class' })))).catch(() => {}); }, [user, open]);
+  useEffect(() => { if (!user || !open) return; void getDocs(query(collection(db, 'classes'), where('teacherId', '==', user.uid))).then(s => setClasses(s.docs.filter(d => notSession(d.data())).map(d => ({ ...(d.data() as PickClass), id: d.id, name: d.data().name || 'Class' })))).catch(() => {}); }, [user, open]);
   useEffect(() => { setLessonId(''); setLessons([]); if (classId) void getDocs(collection(db, 'classes', classId, 'items')).then(s => setLessons(s.docs.filter(d => d.data().kind !== 'topic').map(d => ({ id: d.id, name: d.data().title || 'Lesson' })))).catch(() => {}); }, [classId]);
 
   const create = async () => {
@@ -71,7 +72,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       <AiMore summary={classId ? `Context: ${className || 'a class'}${lessonName ? ' · ' + lessonName : ''}` : 'Use a class or lesson for context'}>
         <div className="aik-field-row">
           <AiField label="Class" optional hint="Level and age come from the class.">
-            <NSelect aria-label="Class" value={classId} disabled={busy} onChange={e => setClassId(e.target.value)}><option value="">No class</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>
+            <ClassSelect value={classId} disabled={busy} classes={classes} first="No class" onChange={setClassId} />
           </AiField>
           {classId && <AiField label="Lesson" optional hint="Questions follow the lesson’s language.">
             <NSelect aria-label="Lesson" value={lessonId} disabled={busy} onChange={e => setLessonId(e.target.value)}><option value="">No lesson</option>{lessons.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>

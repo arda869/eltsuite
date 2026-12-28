@@ -37,15 +37,16 @@ export const Highlight = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ['mark', mergeAttributes(HTMLAttributes, { class: 'hl' }), 0],
 });
 
+/** compact: two rows of the right-click menu, where each colour is one of the menu’s own items. */
 export function Swatches({ editor, onDone, compact, mixed }: { editor: Editor; onDone?: () => void; compact?: boolean; /** The selection has several: none is marked. */ mixed?: boolean }) {
   const cur = !mixed && editor.isActive('highlight') ? (editor.getAttributes('highlight').color as string) : '';
   return (
-    <span className="hl-swatches" role="radiogroup" aria-label="Highlight colour">
+    <span className="hl-swatches" role={compact ? 'none' : 'radiogroup'} aria-label={compact ? undefined : 'Highlight colour'}>
       {(compact ? HIGHLIGHTS.filter((h) => QUICK_HIGHLIGHTS.includes(h.key)) : HIGHLIGHTS).map((h) => (
         <button
           key={h.key}
           type="button"
-          role="radio"
+          role={compact ? 'menuitemradio' : 'radio'}
           aria-checked={cur === h.key}
           title={h.label}
           className={'hl-sw' + (cur === h.key ? ' on' : '')}
@@ -60,6 +61,7 @@ export function Swatches({ editor, onDone, compact, mixed }: { editor: Editor; o
       {!compact && <label className="custom-colour" title="Custom colour">Custom<input type="color" aria-label="Custom highlight colour" value={/^#[0-9a-f]{6}$/i.test(cur) ? cur : '#fbefa0'} onChange={(e) => editor.chain().focus().setMark('highlight', { color: e.target.value }).run()} /></label>}
       <button
         type="button"
+        role={compact ? 'menuitem' : undefined}
         className="hl-none"
         title="Remove highlight"
         onMouseDown={(e) => e.preventDefault()}

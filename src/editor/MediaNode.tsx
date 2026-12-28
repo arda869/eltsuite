@@ -1,4 +1,5 @@
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
+import { later } from '../components/later';
 import { NSelect } from '../components/Select';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { useEffect, useState } from 'react';
@@ -10,13 +11,14 @@ import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '.
 import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { MediaPlayer, SCRIPT_MODES, type ScriptMode } from '../media/Player';
-import { MediaDialog, type MediaTab } from '../media/MediaDialog';
+import type { MediaTab } from '../media/MediaDialog';
 import { useMaker } from '../media/make/maker';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { showToast } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
+const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is
@@ -60,7 +62,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     window.addEventListener(MEDIA_ACT, on);
     return () => window.removeEventListener(MEDIA_ACT, on);
   }, [getPos]);
-  const make = useMaker({ classId: space, lessonId, into: 'lesson', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
+  const make = useMaker({ classId: space, lessonId, into: 'task', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
   const label = a.kind === 'video' ? 'Video' : 'Recording';
   if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 

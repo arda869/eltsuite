@@ -1,9 +1,12 @@
-import { tell } from '../lib/ask';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import { cellWords, docxTable } from '../lib/tableDocx';
 import { wordFont } from './pageFonts';
+import { isCredit, wordCount } from './documentStats';
+import { EXPORT_DEFAULT, notPrinted, printWindow, type ExportOpts } from './exportOptions';
+export { documentStats, wordCount } from './documentStats';
+export * from './exportOptions';
 import { COLLAB_ACCENT, TIMELINE_CSS, paperFontsCss } from '../lib/paperPieces';
 import { numberFootnotes } from './wordFeatures';
 import { flowAttrs } from './paragraphFlow';
@@ -42,15 +45,6 @@ import { inText, orderFor, piecesText, reference, refsTitle, type CiteStyle, typ
 // are shown as if accepted and comments are left out, unless a Word download keeps them (`review`). Citations and the reference list are written
 // in the document's citation style, so an assignment can go straight to a tutor.
 
-export type ExportOpts = { style: CiteStyle; font: string; size: number; spacing: number; title: boolean; pageNumbers: boolean; wordCount: boolean; answerKey?: boolean; layout?: Layout;
-  // For headers and footers: whose document it is, and where its pictures are kept.
-  author?: string; space?: string;
-  // In a Word document: the comments and suggestions to keep, for someone who may see them. Without it the file is a
-  // clean copy, with suggestions as if accepted and no comments.
-  review?: { threads: Record<string, Thread> } };
-export const EXPORT_DEFAULT: ExportOpts = { style: 'apa', font: 'Arial', size: 12, spacing: 1.5, title: false, pageNumbers: true, wordCount: false, answerKey: true };
-export const FONTS = ['Arial', 'Calibri', 'Times New Roman', 'Georgia', 'Verdana'];
-
 // A date chip as written text: Tue, 24 November 2026.
 const chipDate = (iso: string) => { const d = new Date(iso + 'T12:00:00'); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }); };
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -60,9 +54,6 @@ const layoutOptions = (o: ExportOpts): ExportOpts => o.layout ? { ...o, font: o.
 const wordFonts = (o: ExportOpts): ExportOpts => ({ ...o, font: wordFont(o.font), ...(o.layout ? { layout: { ...o.layout, font: wordFont(o.layout.font), ...(o.layout.styles ? { styles: Object.fromEntries(Object.entries(o.layout.styles).map(([k, s]) => [k, s?.family ? { ...s, family: wordFont(s.family) } : s])) } : {}) } } : {}) });
 const worksheetNodes = new WeakMap<JSONContent, string>();
 const answerKeyRows = new WeakMap<JSONContent, { n: string; text: string }[]>();
-// A shared document can allow learner downloads without exposing its answer key.
-// Comments and suggestions go only to people who can comment (mayReview): someone who can only read gets a clean copy.
-export const exportForRole = (options: ExportOpts, teacher: boolean, mayReview = teacher): ExportOpts => ({ ...options, ...(teacher ? {} : { answerKey: false }), review: mayReview ? options.review : undefined });
 // The pieces of a document the print engine draws (questions, tables for tasks, timelines…), each as
 // a task of its own, in order.
 export async function printableTasks(json: JSONContent): Promise<[JSONContent, WsTask][]> {
@@ -80,7 +71,6 @@ export async function printableTasks(json: JSONContent): Promise<[JSONContent, W
   walk(json);
   return printable;
 }
-const isCredit = (n: JSONContent) => !!n.attrs?.pictureCredit;
 /** Who made the pictures: the last lines of the text, in small print, in every copy of a document. */
 export function endWithCredits(json: JSONContent) {
   if (json.content?.some(isCredit)) return;
@@ -133,24 +123,6 @@ const hex = (c?: string) => {
   return v.startsWith('#') ? v : c === 'accent' ? '#b8744e' : '';
 };
 
-// Words in the document, without the reference list (as assignments count them).
-export function documentStats(json: JSONContent) {
-  let paragraphs = 0;
-  const textOf = (n: JSONContent): string => {
-    if (n.type === 'refList' || isCredit(n) || n.marks?.some((m) => m.type === 'suggestDel')) return '';
-    if (n.type === 'text') return n.text ?? '';
-    if (n.type === 'cite') return ' citation reference ';
-    if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Video'))}]</span>`;
-  if (n.type === 'hardBreak') return '\n';
-    const text = (n.content ?? []).map(textOf).join('');
-    if (n.type === 'paragraph' || n.type === 'heading') { if (text.trim()) paragraphs++; return text + '\n'; }
-    return text;
-  };
-  const text = textOf(json).trim();
-  const words = (text.match(/[\p{L}\p{N}]+(?:['’_-][\p{L}\p{N}]+)*/gu) ?? []).length;
-  return { words, characters: Array.from(text).length, charactersNoSpaces: Array.from(text.replace(/\s/g, '')).length, paragraphs, readingMinutes: Math.ceil(words / 200) };
-}
-export const wordCount = (json: JSONContent): number => documentStats(json).words;
 function cited(json: JSONContent, style: CiteStyle): Source[] {
   const m = new Map<string, Source>();
   const walk = (x: JSONContent) => {
@@ -318,21 +290,13 @@ const appStyles = () =>
     .map((x) => x.outerHTML)
     .join('');
 
-export async function printDoc(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, liveRoot?: Element | null) {
-  // Open synchronously so browser popup blocking does not consume the user's click.
-  const w = window.open('', '_blank');
-  if (!w) return void tell('Your browser stopped the page to print from opening. Allow pop-ups for ELT Suite, then print again.');
-  // A long document takes a while to lay out: the new page says so instead of staying empty.
-  if (w.document.body) {
-    w.document.title = 'Getting it ready to print…';
-    w.document.body.innerHTML = '<p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting it ready to print…</p>';
-  }
+export async function printDoc(json: JSONContent, title: string, o: ExportOpts = EXPORT_DEFAULT, liveRoot?: Element | null, w = printWindow()) {
+  if (!w) return;
   // The words are on the page before the work starts.
   await new Promise((r) => setTimeout(r, 30));
   try { await writePages(w, json, title, o, liveRoot); } catch (e) {
     console.error(e);
-    w.close();
-    return void tell('We couldn’t get it ready to print just now. Try again. Your document is still here.');
+    return notPrinted(w);
   }
   if (!w.closed && w.document?.documentElement?.id === 'laid') w.setTimeout(() => w.print(), 50);
 }

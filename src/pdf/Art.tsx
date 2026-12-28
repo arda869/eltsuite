@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
-import { drawCode } from '../lib/lessonCode';
+import { drawCode } from '../lib/drawCode';
 import { pdfStore, setPdfTool } from './PdfNodes';
 import type { PageSize } from './pdfData';
 import { shortLink } from './shortLink';
@@ -9,7 +9,7 @@ import { toView } from './screen/ui';
 
 // A picture, or a sound or video as a QR code, on a PDF page. Both live in a box (`art` on pdfBox), so they
 // move, copy, undo and download as every other box does.
-export type Art = { kind: 'pic'; src: string; alt: string; credit?: string; ar: number } | { kind: 'qr'; url: string; title: string; video: boolean };
+export type Art = { kind: 'pic'; src: string; alt: string; credit?: string; ar: number; /** Somebody's signature. */ sign?: true } | { kind: 'qr'; url: string; title: string; video: boolean };
 
 export function ArtBody({ a, move, remove }: { a: Art; move?: (dx: number, dy: number) => void; remove?: () => void }) {
   const [svg, setSvg] = useState('');
@@ -52,14 +52,21 @@ function freeSpot(page: number, w: number, h: number, mid: number): { x: number;
   return best ?? plain;
 }
 /** Puts it in an empty place near the middle of the screen, chosen and ready to drag. */
-export function placeArt(editor: Editor, art: Art, page: number, pages: PageSize[]) {
+export const placeArt = (editor: Editor, art: Art, page: number, pages: PageSize[]) => {
+  const size = pages[page];
+  if (!size) return;
+  // A code is 20 mm with its words beside it; a picture starts at a third of the page, a signature at a quarter.
+  const most = art.kind === 'pic' && art.sign ? 0.24 : 0.4, w = art.kind === 'qr' ? Math.min(0.9, 200 / size.w) : Math.min(most, ((most * art.ar * size.h) / size.w) * (most < 0.4 ? 0.3 : 1)), h = art.kind === 'qr' ? 60 / size.h : (w * size.w) / art.ar / size.h;
+  placeBox(editor, { art }, [w, h], page, pages);
+};
+/** Words in a text box of their own, such as today's date. */
+export const placeWords = (editor: Editor, words: string, page: number, pages: PageSize[]) => { const size = pages[page]; if (size) placeBox(editor, { fs: 12 }, [Math.min(0.9, (words.length * 8 + 24) / size.w), 20 / size.h], page, pages, words); };
+function placeBox(editor: Editor, attrs: { art?: Art; fs?: number }, [w, h]: [number, number], page: number, pages: PageSize[], words = '') {
   const block = editor.state.doc.firstChild, size = pages[page];
   if (!block || !size) return;
   const wrap = document.querySelectorAll('.pdf-stack .pdf-page')[page]?.getBoundingClientRect(), view = document.querySelector('.pdff-page')?.getBoundingClientRect();
-  // A code is 20 mm with its words beside it; a picture starts at a third of the page.
-  const w = art.kind === 'qr' ? Math.min(0.9, 200 / size.w) : Math.min(0.4, (0.4 * art.ar * size.h) / size.w), h = art.kind === 'qr' ? 60 / size.h : (w * size.w) / art.ar / size.h;
   const mid = wrap && view && wrap.height ? ((Math.max(wrap.top, view.top) + Math.min(wrap.bottom, view.bottom)) / 2 - wrap.top) / wrap.height : 0.5, at0 = freeSpot(page, w, h, mid);
-  const { schema } = editor.state, at = 1 + block.content.size, box = schema.nodes.pdfBox.create({ page, x: at0.x, y: at0.y, w, tone: 'clear', art }, schema.nodes.paragraph.create()), tr = editor.state.tr.insert(at, box);
+  const { schema } = editor.state, at = 1 + block.content.size, box = schema.nodes.pdfBox.create({ page, x: at0.x, y: at0.y, w, tone: 'clear', ...attrs }, schema.nodes.paragraph.create(null, words ? schema.text(words) : undefined)), tr = editor.state.tr.insert(at, box);
   tr.setSelection(NodeSelection.create(tr.doc, at));
   editor.view.dispatch(tr);
   if (pdfStore(editor).tool !== 'select') setPdfTool(editor, 'select');

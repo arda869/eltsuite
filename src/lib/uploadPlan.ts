@@ -1,4 +1,4 @@
-// Several files added to My Files at once. Each is saved on its own (pictures three at a time, the rest one after another), so one that can't
+// Several files added to My Files at once. Each is saved on its own (three at a time), so one that can't
 // be taken never stops the others, and the teacher is told about every file that was left out, and why.
 
 type Named = { name: string; type: string };

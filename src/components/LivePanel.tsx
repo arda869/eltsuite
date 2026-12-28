@@ -1,3 +1,4 @@
+import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
@@ -83,6 +84,9 @@ type Props = {
   onNotes?: (v: string) => void;
   signals?: Record<string, Signal>;
   onSpotlight?: (qid: string, text: string) => void;
+  /** A learner whose work to open now (Learners who need you, on a phone). */
+  show?: { id: string } | null;
+  onShown?: () => void;
   codes?: Code[];
   annotations?: Annotation[];
   /** Taught live: the copies of this task, and the one the teacher has open. */
@@ -157,7 +161,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ show, onShown, classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   // The task as it is shown, and below every answer in the places shown (lib/keptPlaces.ts).
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
   const placeKey = `${classId}:${taskId}`;
@@ -225,6 +229,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
   }, [classId, taskId]);
 
   const ids = new Set(roster.map((l) => l.id));
+  useEffect(() => { const l = show && allRoster.find((x) => x.id === show.id); if (l) { setDetail(l); onShown?.(); } }, [show, allRoster.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const uidOf = Object.fromEntries(allRoster.map((l) => [l.id, l.authUid]));
   // What learners have written so far is in their copy; what is saved with them is a moment behind it.
   const written = useMemo(() => {
@@ -293,6 +298,8 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
     view.addEventListener('keydown', key);
     return () => view.removeEventListener('keydown', key);
   }, [open?.learnerId, open?.qid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  usePullDown(panel, () => pane?.onClose?.(), !!pane?.onClose);
 
   return (
     <aside ref={panel} className="task-side live-panel" aria-label="Live answers" data-tab={tabs ? pane?.tab : undefined} onScroll={(e) => { const element = e.currentTarget, top = element.scrollTop, saved = PLACES.get(placeKey) ?? place; if (restoredPlace.current !== placeKey || element.ownerDocument.visibilityState === 'hidden' || closing.current) return; const available = Math.max(0, element.scrollHeight - element.clientHeight); if (saved.scroll > available && Math.abs(top - available) < 2) return; PLACES.set(placeKey, { ...saved, scroll: top }); }}>      <ActivitySideSlot />
@@ -399,7 +406,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
             const openAll = () => (g ? copies?.open(g.id) : setDetail(l));
             return (
               <div key={l.id} className={'lg-row st-' + statusOf(l.id) + (visited ? ' is-visited' : '')} role="group" aria-label={l.displayName}>
-                <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · click to open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · click to see all answers'}>
+                <span role="button" tabIndex={0} onClick={openAll} onKeyDown={(e) => e.key === 'Enter' && openAll()} className={'lg-name clickable' + (g || onlineIds.has(l.id) ? ' online' : '')} title={g ? `${g.people.map((p) => p.name).join(', ')} · open their copy` : (onlineIds.has(l.id) ? (here.has(l.id) ? 'On this task' : 'Online') : 'Offline') + ' · see all their answers'}>
                   {g ? <Faces size={20} max={3} people={g.people.map((p) => ({ id: p.id, name: p.name, avatar: avatars.byLearner[p.id] }))} /> : <><span className="lg-dot" aria-hidden="true" /><Avatar k={avatars.byLearner[l.id]} name={l.displayName} size={20} /></>}
                   <span className="lg-first">{g ? l.displayName : shortName(l.displayName, everyone)}</span>
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
@@ -415,7 +422,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
                   const s = !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(r) && k && k.kind !== 'writing' ? scoreQuestion(k, r) : null;
                   const state = !isAnswered(r) ? 'empty' : !s ? 'neutral' : s.got === s.max ? 'right' : 'wrong';
                   return (
-                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. Open the response`} onClick={() => setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
+                    <button key={q.id} type="button" className={'lg-cell ' + state + (q.type === 'miniGame' && isAnswered(r) ? ' is-mini' : '') + (focus === q.id ? ' focus' : '') + (open?.learnerId === l.id && open?.qid === q.id ? ' open' : '')} title={text || (isAnswered(r) ? 'Answered' : 'No answer yet')} aria-label={`${l.displayName}, ${names[q.id].long.toLowerCase()}: ${text || (isAnswered(r) ? 'answered' : 'no answer yet')}${state === 'right' ? ', correct' : state === 'wrong' ? ', not correct yet' : ''}. ${byTouch() ? 'Open all their answers' : 'Open the response'}`} onClick={() => byTouch() ? openAll() : setPlace({ open: open?.learnerId === l.id && open?.qid === q.id ? null : { learnerId: l.id, qid: q.id } })}>
                       {q.type === 'miniGame' && isAnswered(r) ? <><MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /><small>{text}</small></> : <><i className="lg-m" aria-hidden="true">{state === 'right' ? <Tick /> : state === 'wrong' ? <Cross /> : q.type === 'writing' && isAnswered(r) ? <UiIcon name="edit" size={13} /> : null}</i><span className="lg-t">{text || (isAnswered(r) ? 'Answered' : '')}</span></>}
                     </button>
                   );
@@ -489,7 +496,7 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
 }
 
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
-export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions, pages }: { /** Work before and after this one, a swipe away. */ pages?: { can: (to: 1 | -1) => boolean; go: (to: 1 | -1) => void }; about?: string; task?: string; note?: React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
   const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
   // While a learner changes writing or files, what they handed in is the version to mark.
@@ -521,6 +528,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t keep the mark you were writing. Check your connection, then open the work and write it again.'); });
   };
   useEffect(() => () => { if (timer.current) keepNow.current(); }, []);
+  // On a phone what the task asked can fill the screen, so marking starts at what the learner wrote. The task is above it.
+  const markBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (about && byTouch()) markBox.current?.querySelector('.mark-paper')?.scrollIntoView({ block: 'start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!lead) return;
     let on = true;
@@ -558,9 +568,10 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
   return (
-    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions?.(send)}
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={byTouch() ? 'window' : undefined} onClose={onClose} contained note={note} actions={actions?.(send)}
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
+      {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
@@ -583,7 +594,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
           </div>
         )}
         {writing.length > 0 && answer && (
-          <div className="mark-box">
+          <div className="mark-box" ref={markBox}>
             {writing.map((q) => {
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);

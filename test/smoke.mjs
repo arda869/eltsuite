@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { chatGames } from './chat-games.mjs';
 import { peoplePanes } from './people-panes.mjs';
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -16,6 +17,7 @@ import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
@@ -24,6 +26,7 @@ import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
+import { lessonOpens } from './lesson-opens-ui.mjs';
 import { makingThings } from './making.mjs';
 import { copyGoesOn } from './copy-goes-on.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
@@ -31,6 +34,8 @@ import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStaysOut, toolsStayOn, wordsOnPage } from './pdf-pages-journey.mjs';
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
+import { layoutAndSignature } from './pdf-layout-journey.mjs';
+import { givenToClass } from './pdf-class-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
@@ -75,11 +80,16 @@ import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { stockJourneys } from './stock-pictures.mjs';
+import { clipRowJourneys } from './clip-row-ui.mjs';
+import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
+import { oneLookJourneys } from './one-look.mjs';
+import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
+import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
 import { phoneStartJourneys } from './phone-start.mjs';
 import { phoneRecordJourneys } from './phone-record.mjs';
@@ -312,6 +322,8 @@ const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -1624,7 +1636,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -2125,6 +2137,8 @@ const J = {
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
+  'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
   'PDF pages: words are chosen, copied, highlighted, commented on and changed from one menu': async b => { const s = await session(b); return wordsOnPage(s, BASE); },
@@ -3082,7 +3096,8 @@ const J = {
     await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
     const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await f.waitForTimeout(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
-    await f.goto(`${BASE}/timetable`); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
+    // A phone starts on the schedule: the hours are one press away.
+    await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
     same(await hold(r.x + 40, r.y + 16), ['Start teaching', 'Edit', 'Take out', 'Cancel'], 'A long press on a session');
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
@@ -4146,7 +4161,7 @@ const J = {
     await pick('Two'); await p.locator('.pic-credits li').nth(1).waitFor();
     return s;
   },
-  'Printed pages: picture credits take a page of their own only when they don’t fit, and the Paper view has the pages that print': async (b) => {
+  'Printed pages: picture credits and the QR code take a page of their own only when they don’t fit, and the Paper view has the pages that print': async (b) => {
     const s = await session(b), p = s.p, { classId, itemId } = s.demo;
     const maze = await p.evaluate(async () => {
       const { makeMaze, mazeSettingsOf } = await import('/src/communicative/maze.ts');
@@ -4154,59 +4169,67 @@ const J = {
       const layout = makeMaze({ kind: 'words', rows: 4, cols: 5, path: keys.slice(0, 7), wrong: keys.slice(7), label: (k) => label[k] }, 7);
       return { type: 'communicativeActivity', attrs: { id: 'maze', kind: 'languageMaze', instruction: 'Find the way out.', settings: { mode: 'class', ...mazeSettingsOf(layout) } }, content: layout.cells.filter(Boolean).map((k) => ({ type: 'pickCard', attrs: { activityItemId: k, title: label[k] }, content: [{ type: 'paragraph' }] })) };
     });
-    const lesson = (n, last) => {
+    // A sound in the lesson: its one QR code closes it, before the credits.
+    const sound = { type: 'media', attrs: { media: 'pagesSound', title: 'Weekend plans', kind: 'audio', scriptMode: 'button' } };
+    const lesson = (n, last, code) => {
       const say = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }), src = '/test/fixtures/import-shapes.jpg';
       const pic = { type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Harbour', size: 's', credit: '“Harbour” by Ann Lee, CC BY 4.0, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=1' } }] };
-      return [['one', [pic, ...Array.from({ length: n }, (_, i) => say(`Line ${i + 1} of the text.`))]], ...(last === 'wide' ? [['two', [maze]]] : [['two', [say('The last line.')]]])]
+      return [['one', [...(code ? [sound] : []), pic, ...Array.from({ length: n }, (_, i) => say(`Line ${i + 1} of the text.`))]], ...(last === 'wide' ? [['two', [maze]]] : [['two', [say('The last line.')]]])]
         .map(([id, content]) => ({ id, title: id, instructions: 'Look.', content: { type: 'doc', content } }));
     };
     // The real print, laid out in a page of its own: its pages, and what is on each.
     const sheet = await s.ctx.newPage(); await sheet.setViewportSize({ width: 900, height: 1200 });
     await sheet.route('**/a-sheet', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })); await sheet.goto(`${BASE}/a-sheet`); // our own address, so our fonts load
-    const print = async (tasks, density, credits) => {
-      const html = await p.evaluate(async ({ tasks, density, credits }) => {
-        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
-        return worksheetHtml('Pages', tasks.map((t) => { const task = flattenTask(t); if (!credits) delete task.credits; return { kind: 'task', task }; }), { header: true, key: false, notes: false, density, columns: density === 'dense' ? 2 : 1, origin: location.origin });
-      }, { tasks, density, credits });
+    const print = async (tasks, density, closed) => {
+      const html = await p.evaluate(async ({ tasks, density, closed }) => {
+        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts'), { CODE_DRAWING } = await import('/src/lib/lessonCode.ts');
+        return worksheetHtml('Pages', tasks.map((t) => { const task = flattenTask(t); if (!closed) delete task.credits; return { kind: 'task', task }; }), { header: true, key: false, notes: false, density, columns: density === 'dense' ? 2 : 1, origin: location.origin, code: closed ? CODE_DRAWING : null });
+      }, { tasks, density, closed });
       await sheet.setContent(html, { waitUntil: 'domcontentloaded' }); await sheet.waitForFunction(() => window.__laidOut);
       return sheet.evaluate(() => {
-        const pages = [...document.querySelectorAll('.page')], groups = [...pages.at(-1).querySelectorAll('.cols')], cols = [...groups.at(-1).querySelectorAll('.col')], unit = document.querySelector('.ws-credit');
-        const free = (c) => c.getBoundingClientRect().top + c.clientHeight - (c.lastElementChild?.getBoundingClientRect().bottom ?? c.getBoundingClientRect().top);
-        return { units: pages.map((x) => x.querySelectorAll('.unit').length), alone: !!unit && [...pages.at(-1).querySelectorAll('.unit')].every((u) => u === unit), high: unit?.getBoundingClientRect().height ?? 0, free: Math.max(...cols.map(free)), wide: !!pages.at(-1).querySelector('.unit[data-wide]') };
+        const pages = [...document.querySelectorAll('.page')], groups = [...pages.at(-1).querySelectorAll('.cols')], cols = [...groups.at(-1).querySelectorAll('.col')], ends = [...document.querySelectorAll('.page :is(.code-end, .ws-credit)')];
+        const free = (c) => c.getBoundingClientRect().top + c.clientHeight - (c.lastElementChild?.getBoundingClientRect().bottom ?? c.getBoundingClientRect().top), on = [...pages.at(-1).querySelectorAll('.unit')];
+        // first: the first of what closes the lesson, when the last page has nothing but that.
+        return { units: pages.map((x) => x.querySelectorAll('.unit').length), ends: ends.map((e) => (e.matches('.code-end') ? 'code' : 'credits')).join(), first: on.every((u) => ends.includes(u)) && on.length === ends.length ? ends[0].getBoundingClientRect().height : 0, high: ends.reduce((sum, e) => sum + e.getBoundingClientRect().height, 0), free: Math.max(...cols.map(free)) };
       });
     };
     const MM = 96 / 25.4, app = [];
-    for (const density of ['cozy', 'dense']) for (const last of ['text', 'wide']) {
-      // Longer and longer, a line at a time near the foot of a page, until the credits have had to go on to a new one.
+    for (const density of ['cozy', 'dense']) for (const last of ['text', 'wide']) for (const code of [false, true]) {
+      // Longer and longer, a line at a time near the foot of a page, until what closes it has had to go on to a new one.
+      // The space under the last task isn’t in “free”, so text is allowed it. After a full-width task the lines close up first.
+      const slack = (last === 'wide' ? 1 : 6) * MM;
       let crossed = 0, tight = null, step = 4;
       for (let n = 0; n <= 260 && !crossed; n += step) {
-        const tasks = lesson(n, last), bare = await print(tasks, density, false), full = await print(tasks, density, true), at = `${density}, ${last}, ${n} lines`;
+        const tasks = lesson(n, last, code), bare = await print(tasks, density, false), full = await print(tasks, density, true), at = `${density}, ${last}${code ? ', QR code' : ''}, ${n} lines`;
+        if (full.ends !== (code ? 'code,credits' : 'credits') || bare.ends) throw Error(`${at}: the lesson should close with ${code ? 'its QR code and then ' : ''}the credits, not “${full.ends}”`);
         if (full.units.some((u) => !u) || bare.units.some((u) => !u)) throw Error(`${at}: a page prints with nothing on it (${full.units.join(', ')})`);
-        step = bare.free < 50 * MM ? 1 : 4;
-        if (full.units.length === bare.units.length + 1) { crossed++; if (full.alone && bare.free > full.high + 6 * MM) throw Error(`${at}: the credits (${Math.round(full.high / MM)} mm) have a page of their own with ${Math.round(bare.free / MM)} mm free before them`); }
-        else if (full.units.length !== bare.units.length) throw Error(`${at}: ${bare.units.length} pages without credits, ${full.units.length} with them`);
-        if (full.units.length === bare.units.length && bare.free - full.high < 10 * MM) tight = { density, last, tasks, pages: full.units.length };
+        step = bare.free < full.high + 40 * MM ? 1 : 4;
+        if (full.units.length === bare.units.length + 1) { crossed++; if (full.first && bare.free > full.first + slack) throw Error(`${at}: the ${code ? 'QR code' : 'credits'} (${Math.round(full.first / MM)} mm) start a page with ${Math.round(bare.free / MM)} mm free before them`); }
+        else if (full.units.length !== bare.units.length) throw Error(`${at}: ${bare.units.length} pages without them, ${full.units.length} with them`);
+        if (full.units.length === bare.units.length && bare.free - full.high < 10 * MM) tight = { density, last: last + (code ? ' and QR code' : ''), code, tasks, pages: full.units.length };
       }
       if (tight) app.push(tight);
-      if (process.env.PAGES_LOG) console.log(density, last, 'crossed', crossed, 'tight', !!tight);
+      if (process.env.PAGES_LOG) console.log(density, last, code, 'crossed', crossed, 'tight', !!tight);
     }
-    if (app.length < 4) throw Error(`Too few lessons ended close to the foot of a page to check (${app.length} of 4)`);
+    if (app.length < 8) throw Error(`Too few lessons ended close to the foot of a page to check (${app.length} of 8)`);
     // The Paper view has the same pages. “Add a task” is under the last one when there is no room on it, in sight and in reach.
-    for (const { density, last, tasks, pages } of app) {
+    for (const { density, last, code, tasks, pages } of app) {
       await p.evaluate(({ classId, itemId, density, tasks }) => {
         const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}`;
         for (const k of Object.keys(fs)) if (k.startsWith(root + '/tasks/')) delete fs[k];
         tasks.forEach(({ id, ...t }, order) => (fs[`${root}/tasks/${id}`] = { kind: 'task', ...t, order, hidden: false, locked: false }));
-        fs[root] = { ...fs[root], density }; localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.sheetView', '1');
+        fs[root] = { ...fs[root], density }; fs[`classes/${classId}/media/pagesSound`] = { kind: 'link', url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=', title: 'Weekend plans', size: 0, public: true, video: false, duration: 4 };
+        localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.sheetView', '1');
       }, { classId, itemId, density, tasks });
       await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`); await p.locator('.task-list').first().waitFor();
       await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
       await p.waitForFunction(() => [...document.querySelectorAll('.sh-block')].some((e) => [...e.querySelectorAll('*')].some((x) => x.shadowRoot?.querySelector('.ws-credit'))));
       await p.waitForTimeout(1200);
-      const seen = await p.evaluate(() => { const add = document.querySelector('.sh-after').getBoundingClientRect(), sheet = [...document.querySelectorAll('.sh-sheet')].at(-1).getBoundingClientRect(), paper = document.querySelector('.sh-paper').getBoundingClientRect(); return { pages: document.querySelectorAll('.sh-sheet').length, off: add.top >= sheet.bottom - 1, inside: add.bottom <= sheet.bottom, held: add.bottom <= paper.bottom + 1 }; });
+      const seen = await p.evaluate(() => { const add = document.querySelector('.sh-after').getBoundingClientRect(), sheet = [...document.querySelectorAll('.sh-sheet')].at(-1).getBoundingClientRect(), paper = document.querySelector('.sh-paper').getBoundingClientRect(); const code = [...document.querySelectorAll('.sh-block *')].filter((x) => x.shadowRoot?.querySelector('.code-end')).length; return { code, pages: document.querySelectorAll('.sh-sheet').length, off: add.top >= sheet.bottom - 1, inside: add.bottom <= sheet.bottom, held: add.bottom <= paper.bottom + 1 }; });
       if (seen.pages !== pages) throw Error(`${density}, ${last}: the Paper view has ${seen.pages} pages and ${pages} print`);
+      if (seen.code !== (code ? 1 : 0)) throw Error(`${density}, ${last}: the Paper view shows ${seen.code} QR codes`);
       if (!seen.held || (!seen.off && !seen.inside)) throw Error(`${density}, ${last}: “Add a task” is cut off (${JSON.stringify(seen)})`);
-      if (process.env.PAGES_LOG) { console.log(density, last, JSON.stringify(seen)); await p.locator('.sh-after').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.PAGES_LOG}/6-add-a-task-${density}-${last}.png` }); }
+      if (process.env.PAGES_LOG) { console.log(density, last, JSON.stringify(seen)); await p.locator('.sh-after').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.PAGES_LOG}/6-add-a-task-${density}-${last.replace(/ /g, '-')}.png` }); }
     }
     await p.evaluate(() => localStorage.setItem('ll.sheetView', ''));
     return s;
@@ -5981,9 +6004,10 @@ const J = {
     await see(p, 'text=8 not started', 'the cards for a learner', 15000);
     await p.goto(BASE + '/flashcards?as=teacher');
     await see(p, '.af-row:has-text("Demo class"), .af-card:has-text("In the kitchen")', 'where the set is used');
+    // On a phone the apps are in the bar along the bottom.
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.locator('.apps-grid-btn').click();
-    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Apps', exact: true }).click();
+    await p.getByRole('navigation', { name: 'Extra tools' }).getByRole('link', { name: 'Flashcards', exact: true }).waitFor();
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Flashcards is wider than a phone');
     await shot('6-phone');
     return s;
@@ -6286,6 +6310,7 @@ const J = {
   },
   'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
+  'A lesson can be written in before its windows have come, and one that can’t come says so': async (b) => { const s = await session(b); await lessonOpens(s, BASE); return s; },
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
   'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
@@ -6459,11 +6484,12 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     const row = p.locator(`#item-${itemId}`);
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon on the lesson, on a phone');
-    // The bar has room for the class's name and its ⋯, which holds Invite learners and Search.
+    // The bar has room for the class's name its ⋯, which holds Invite learners, and Search.
     const places = await p.evaluate(() => ['.cw-bar-more button'].map((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width); const r = e?.getBoundingClientRect(); return r ? { q, left: r.left, right: r.right, on: e.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2)) } : { q }; }));
     if (places[0].left === undefined || places[0].left < 0 || places[0].right > 390 || !places[0].on) throw new Error('On a phone the class’s ⋯ is not in the bar: ' + JSON.stringify(places));
     await p.getByRole('button', { name: 'Class actions', exact: true }).click();
-    for (const name of ['Invite learners', 'Search', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    for (const name of ['Invite learners', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    if (!(await p.locator('.suite-topbar .bar-search button').first().isVisible())) throw new Error('On a phone Search is not in the class’s bar');
     await p.keyboard.press('Escape');
     await row.getByRole('button', { name: /^More for / }).click();
     await p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
@@ -6885,15 +6911,16 @@ const J = {
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
       for (const name of ['Follow me', 'End the lesson']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
-    // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
+    // On a phone they are along the bottom, and nothing, the place name included, hangs off the screen.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(150);
     const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
     if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
-    for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
-    await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
-    const phoneTools = p.locator('.ct-pop');
+    await p.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).click();
+    const phoneTools = p.getByRole('dialog', { name: 'Tools', exact: true });
+    await phoneTools.getByRole('switch', { name: /^Follow me/ }).waitFor();
     for (const name of ['Timer', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    await phoneTools.evaluate((m) => Promise.all(m.getAnimations().map((x) => x.finished)));
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -6964,15 +6991,15 @@ const J = {
     await tools.getByRole('button', { name: /^Edit the lesson/ }).click();
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
-    // A phone keeps one bar too, with icons.
+    // A phone keeps one bar at the top too, and the tools are along the bottom.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await p.locator('.mode-btn').click();
     await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
-    const phoneOff = await p.evaluate(() => { const a = document.querySelector('.suite-topbar .avatar')?.getBoundingClientRect(); return a ? Math.round(a.right - innerWidth) : 99; });
-    if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
+    const phoneOff = await bar.getByRole('button', { name: 'End the lesson', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().right - innerWidth));
+    if (phoneOff > 0) throw Error(`End is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
   'Teach live: full screen keeps Follow me and the class’s tools over the task, and they go back to their places after (SOW-002, 1.20)': async (b) => {
@@ -9371,11 +9398,11 @@ const J = {
       if (new Set(dots).size !== 1) throw new Error('Each colour line should keep its swatches on one line.');
     }
     if (process.env.SHOT) await d.screenshot({ path: process.env.SHOT });
-    await hl.getByRole('radio', { name: 'Blue' }).click();
+    await hl.getByRole('menuitemradio', { name: 'Blue' }).click();
     if (!await d.locator('.ProseMirror mark').count()) throw new Error('Picking a highlight should mark the text.');
     await d.locator('.ProseMirror p').first().click({ button: 'right' }); await menu.waitFor();
-    if (await tc.getByRole('radio').count() > 6) throw new Error('The right-click menu should keep to a few text colours.');
-    await tc.getByRole('radio', { name: 'Green' }).click();
+    if (await tc.getByRole('menuitemradio').count() > 6) throw new Error('The right-click menu should keep to a few text colours.');
+    await tc.getByRole('menuitemradio', { name: 'Green' }).click();
     return s;
   },
   'Dark mode: no light patches, readable text and dark hover states': async (b) => {
@@ -9676,6 +9703,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'Messages: a minigame is sent, played over the chat, and its score comes back': async (b) => { const s = await session(b); await chatGames(s, BASE, axe, A11Y_FOUND); return s; },
   'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
@@ -10038,7 +10066,7 @@ const J = {
     await s.p.getByRole('menuitem', { name: 'Copy to a class…' }).click();
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
-    await addWin.getByRole('radio', { name: /Demo/ }).click();
+    await addWin.getByRole('button', { name: /^Demo/ }).click();
     await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
     // The library stays where it was: a notice says where the lesson went and opens it.
     await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
@@ -12213,6 +12241,7 @@ const J = {
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
   ...chatJourneys({ session, BASE }),
+  ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {

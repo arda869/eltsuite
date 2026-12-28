@@ -152,11 +152,14 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: '600px' });
+    // On a phone the page is zoomed with two fingers: it is drawn again when they rest, and only what is near the screen.
+    let near = false, timer = 0;
+    const measure = () => { window.clearTimeout(timer); if (ref.current?.dataset.drawn !== '1' || !document.documentElement.hasAttribute('data-phone')) return setW(el.clientWidth); timer = window.setTimeout(() => near && setW(el.clientWidth), 160); };
+    const io = new IntersectionObserver((es) => { near = es[es.length - 1].isIntersecting; if (near) { setSeen(true); measure(); } }, { rootMargin: '600px' });
     io.observe(el);
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => (io.disconnect(), ro.disconnect());
+    return () => (window.clearTimeout(timer), io.disconnect(), ro.disconnect());
   }, []);
   useEffect(() => {
     if (!seen || !w || wait || !ref.current) return;

@@ -244,9 +244,9 @@ export async function filesSure(s, base) {
   // Uploading: a line for each file. One is cancelled, one fails and is tried again, and the list goes with them to another page.
   const jobs = p.getByRole('region', { name: 'Uploads and downloads' }), line = (n) => jobs.getByRole('listitem').filter({ hasText: n });
   const file = (name, size = 1200000) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.alloc(size, 7) });
-  await slow(600, undefined, 'set'); await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('One.zip'), file('Two.zip'), file('Three.zip')]);
-  await jobs.getByText('Uploading 3 files').waitFor(); await line('Two.zip').getByRole('button', { name: 'Cancel Two.zip' }).click(); await line('Two.zip').getByText('Cancelled').waitFor();
-  await line('One.zip').getByText('Added').waitFor({ timeout: 15000 }); await slow(0, 'unavailable', 'set'); await line('Three.zip').getByText(/didn’t finish/).waitFor({ timeout: 15000 });
+  await slow(600, undefined, 'set'); await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('One.zip'), file('Two.zip')]);
+  await jobs.getByText('Uploading 2 files').waitFor(); await line('Two.zip').getByRole('button', { name: 'Cancel Two.zip' }).click(); await line('Two.zip').getByText('Cancelled').waitFor();
+  await line('One.zip').getByText('Added').waitFor({ timeout: 15000 }); await slow(0, 'unavailable', 'set'); await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('Three.zip')]); await line('Three.zip').getByText(/didn’t finish/).waitFor({ timeout: 15000 });
   await p.goto(base + '/my-files?show=files').catch(() => {}); // a reload ends the list, so the rest starts again
   await slow(0, 'unavailable', 'set'); await item('One.zip').waitFor(); assert.equal(await item('Two.zip').count(), 0);
   await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles([file('Four.zip')]); await jobs.getByText('1 file couldn’t be added').waitFor({ timeout: 15000 }); await slow(0);

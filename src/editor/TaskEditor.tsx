@@ -1,4 +1,5 @@
 import { AddIcon } from './AddIcon';
+import { later } from '../components/later';
 import { Toast } from '../components/Window';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -16,7 +17,6 @@ import { useAuth } from '../lib/auth';
 import type { SuiteScriptTypes } from '../lib/suiteScript';
 import { isOldScript, readOldScript } from '../lib/oldScript';
 import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
-import { OwnAiWindow } from './OwnAiWindow';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
@@ -79,7 +79,7 @@ import { SubTask, newSubTask } from './SubTask';
 import { RemovedStoryboard } from './RemovedNode';
 import { LinkCard } from './LinkCard';
 import { ADD_MEDIA, askForMedia, MediaBlock, InlineMedia, newInlineMedia, newMedia } from './MediaNode';
-import { MediaDialog, type MediaTab, type Picked } from '../media/MediaDialog';
+import type { MediaTab, Picked } from '../media/MediaDialog';
 import { useMaker } from '../media/make/maker';
 import { UploadBlock, newUpload } from './UploadNode';
 import { CollabBlock, newCollab } from './CollabNode';
@@ -119,7 +119,6 @@ import { PickCard, RandomPick, newRandomPick } from './RandomPick';
 import { boxForLesson, READ_NAMES, READ_STYLES, TextBox, newTextBox, readingBox } from './TextBox';
 import { BoxLine, TextBoxPart } from './ReadingPart';
 import { ColumnBreak, DropGap, Match, Order, WordBank, Writing, newColumnBreak, newDropGap, newMatch, newOrder, newWordBank, newWriting } from './blocks';
-import { InsertGallery } from './InsertGallery';
 import { addLine, addName, cardOfKey, everyday, isStartAs, suggestFor, type AddGroupId, type AddHost } from './addCatalogue';
 import { searchAdds } from './addSearch';
 import { PDF_NODES, setPdfQuestions } from '../pdf/PdfNodes';
@@ -131,10 +130,14 @@ import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, NO_WORD, qu
 import { openElementSettings } from './elementKinds';
 import { elementTab } from './elementTab';
 import { showToast } from '../components/Window';
+import { commandsFor, usePasteThings } from '../things/paste';
 import { presetMaker } from './startAs';
 import { upgradeOldChoices } from './oldChoice';
 import { QuestionNumbering } from './questionNumbering';
 import { useQuickUnmount } from './quickUnmount';
+const InsertGallery = later(() => import('./InsertGallery').then((m) => m.InsertGallery));
+const OwnAiWindow = later(() => import('./OwnAiWindow').then((m) => m.OwnAiWindow));
+const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
 
 // A way to start an element (src/editor/startAs.ts): the one builder for it.
 const preset = (key: string) => presetMaker(key)!();
@@ -372,6 +375,7 @@ const ALL_COMMANDS: Cmd[] = [
 const NOT_OFFERED = new Set(['cuecards']);
 export const COMMANDS: Cmd[] = ALL_COMMANDS.map((c) => ({ ...c, run: (e: Editor) => runAdd(e, c.key, c.run) }));
 // The names come from the same registry as the teacher's insertion menu.
+commandsFor('lesson', () => COMMANDS);
 const suiteCommandLabel = (key: string) => COMMANDS.find(command => command.key === key)?.label;
 export const SUITE_TYPES: SuiteScriptTypes = Object.fromEntries([
   ['gap', 'gap'], ['gap:letters', 'lettergap'], ['gap:stem', 'wordform'],
@@ -554,7 +558,7 @@ function blockedHere(editor: Editor, key: string): string | null {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'pronunciation', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
+export const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'pronunciation', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   leaveSelectedNode(e);
   if (INLINE_KEYS.includes(c.key) || (canUseWords(c.key) && selectedWords(e))) return;
@@ -1027,7 +1031,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // Sound or video, as with pictures and PDFs: choose it first, then the player goes in.
   const [mediaOpen, setMediaOpen] = useState<MediaTab | null>(null);
   // One made with AI (Make a listening, Make a song) can take a while: it goes where the cursor is when it is added.
-  const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'lesson';
+  const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'task';
   const putMedia = (p: Picked) => {
     const editor = editorRef.current; // the one there is now: a listening can take minutes to make
     if (!editor || editor.isDestroyed) return;
@@ -1056,6 +1060,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // A custom predicate filters the supplied catalogue, so retain the standard commands too.
   const addHost: AddHost = classId.startsWith('chat:') ? 'message' : 'lesson';
   const [gallery, setGallery] = useState<null | { start?: AddGroupId; query?: string }>(null);
+  // Something copied with “Copy to paste later”, or a link to it (things/paste.ts).
+  const uid = auth.currentUser?.uid ?? '';
+  usePasteThings(editor, () => (teacherRef.current && !textOnly && classId && uid ? { host: addHost, space: classId, uid, topOnly: (k) => TOP_ONLY.includes(k), task: lessonId ? { classId, itemId: lessonId } : undefined } : null));
   // “Question…” in a message's + menu opens the Add window at its questions.
   useEffect(() => {
     const open = (e: Event) => { const d = (e as CustomEvent<{ editor: Editor; start: AddGroupId }>).detail; if (d.editor === editorRef.current) setGallery({ start: d.start }); };

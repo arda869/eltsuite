@@ -71,14 +71,14 @@ jobs:
 
   # Every journey before a release starts, the same way the release runs them (deploy.yml), so a fault doesn't stop it.
   screens:
-    name: Screens (${{ matrix.lane }} of 4)
+    name: Screens (${{ matrix.lane }} of 6)
     if: ${{ inputs.screens }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        lane: [1, 2, 3, 4]
+        lane: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -94,13 +94,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Smoke and accessibility tests
         env:
-          SMOKE_LANE: ${{ matrix.lane }}/4
+          SMOKE_LANE: ${{ matrix.lane }}/6
         run: npm run a11y
       - name: Every game played with only the keyboard (Firebase simulated)
         if: always()
         timeout-minutes: 20
         run: |
-          case ${{ matrix.lane }} in 1) only=choose,move,type;; 2) only=tap,table,page,plain;; 3) only=lesson,adult;; 4) only=young;; esac
+          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap,table;; 3) only=lesson,adult;; 4) only=young;; 5) only=move,type;; 6) only=page,plain;; esac
           ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   verify:
@@ -137,7 +137,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Emailing a lesson or a file, with nothing really sent
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs && node test/chat-games-rules.mjs"
       - name: Account deletion permission and cleanup checks
         run: |
           node --test functions/accounts/security.test.mjs
@@ -168,7 +168,7 @@ jobs:
       - name: Assessment, roster, invitation and call security boundaries
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security 'node test/security-phase2-firestore.mjs && node test/deck-access.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs' && npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings 'node test/lesson-recording.mjs'
       - name: Class recording script privacy, QR access and migration
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs'
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy 'node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs'
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline 'node functions/test/learner-discussion-timeline.mjs'
       - name: Communicative activity contracts and server boundaries
@@ -209,7 +209,7 @@ jobs:
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Private messages, unsent words and repeating sessions
-        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs test/due-late.test.mjs
+        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/drafts.test.mjs test/clip-count.test.mjs test/things.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs test/due-late.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1
         run: node --test test/app-colours.test.mjs
       - name: Searchable PDF text keeps every word findable
@@ -356,6 +356,8 @@ jobs:
         run: node test/offline-lesson-ui.mjs
       - name: Downloaded offline game, played to the end with no network (Firebase simulated)
         run: node test/offline-game-ui.mjs
+      - name: The AI voice in lessons, and Read aloud
+        run: node test/ai-voice-ui.mjs && node test/read-aloud-ui.mjs
       - name: A saved recording opens again with every track (Firebase simulated)
         run: node test/recording-tracks.mjs
       - name: Audio script visibility journey (Firebase simulated)

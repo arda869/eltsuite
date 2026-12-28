@@ -22,6 +22,25 @@ export function liveAnswersPlace({ present, popped, sharing }: { present: boolea
 const storedSize = (key?: string): PopoutSize | null => { try { const value = key ? localStorage.getItem(`elt.popoutSize.${key}`) : null; return value === 'compact' || value === 'standard' || value === 'wide' ? value : null; } catch { return null; } };
 
 // The portal keeps the original React state, live callbacks and permissions.
+const SHEETS = 'link[rel="stylesheet"], style';
+/** Gives the other window this page's styles, and the ones that come later: a part fetched when it is first needed brings its own. */
+function dress(doc: Document) {
+  const copies = new Map<Element, Node>();
+  const add = () => {
+    let next: Node | null = null;
+    // From the last to the first, so each goes in before the one it comes before here.
+    for (const sheet of [...document.head.querySelectorAll(SHEETS)].reverse()) {
+      let copy = copies.get(sheet);
+      if (!copy) { copy = doc.importNode(sheet, true); copies.set(sheet, copy); doc.head.insertBefore(copy, next); }
+      next = copy;
+    }
+  };
+  add();
+  const more = new MutationObserver(add);
+  more.observe(document.head, { childList: true });
+  return () => more.disconnect();
+}
+
 // Document Picture-in-Picture supplies always-on-top where the browser supports
 // it. Other browsers keep the same content in a movable, resizable window.
 export function useLivePopout(sessionKey: string, { title = 'Live teaching controls · ELT Suite', width = 520, height = 760, className = '', sizes, sizeKey, defaultSize = 'standard' }: PopoutOptions = {}) {
@@ -32,6 +51,7 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
   const [blocked, setBlocked] = useState(false);
   const current = useRef<Window | null>(null);
   const opening = useRef(false);
+  const undress = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
   const dock = useCallback(() => {
     const other = current.current;
@@ -61,7 +81,7 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
       doc.body.replaceChildren();
       const meta = doc.createElement('meta'); meta.name = 'viewport'; meta.content = 'width=device-width, initial-scale=1'; doc.head.appendChild(meta);
       const base = doc.createElement('base'); base.href = document.baseURI; doc.head.appendChild(base);
-      document.head.querySelectorAll('link[rel="stylesheet"], style').forEach(style => doc.head.appendChild(style.cloneNode(true)));
+      undress.current?.(); undress.current = dress(doc);
       emojiIn(doc);
       doc.title = title;
       doc.documentElement.lang = document.documentElement.lang || 'en-GB';
@@ -96,7 +116,7 @@ export function useLivePopout(sessionKey: string, { title = 'Live teaching contr
     const measure = () => { const next = popoutLayout(other.innerWidth, other.innerHeight); setLayout(next); other.document.body.dataset.size = next; };
     measure();
     other.addEventListener('resize', measure);
-    return () => { other.removeEventListener('pagehide', closed); other.removeEventListener('beforeunload', closed); other.removeEventListener('resize', measure); window.clearInterval(poll); };
+    return () => { other.removeEventListener('pagehide', closed); other.removeEventListener('beforeunload', closed); other.removeEventListener('resize', measure); window.clearInterval(poll); undress.current?.(); undress.current = null; };
   }, [popout]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (current.current && !current.current.closed) current.current.close(); }; }, []);
   return { popout, popOut, dock, blocked, size, layout, resize };

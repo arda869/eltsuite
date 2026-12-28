@@ -57,7 +57,7 @@ test('justified lines reach both edges, except the last; centred ones sit in the
   assert.equal(Wr.wrap(cells('abc'), 9, { align: 'center' })[0].x, 3);
   assert.deepEqual(shown('one two three', 8, { align: 'left', indent: 3 }), ['one', 'two', 'three'].length && ['one', 'two', 'three']);
 });
-test('Make it fit takes the biggest size that fits, and gives up below 60%', () => {
+test('Make the text fit takes the biggest size that fits, and gives up below 60%', () => {
   assert.equal(Wr.fitScale((s) => s <= 0.85), 0.84);
   assert.equal(Wr.fitScale(() => false), null);
 });
@@ -209,7 +209,7 @@ test('gaps: a paragraph too full for them says so, and its gaps can still be wri
   const made = await ed.setGaps(0, b.id, gaps, 90, 0);
   assert.equal(made.edit.long, true, 'it is said'); assert.ok(made.edit.runs.filter((r) => r.gw).every((r) => r.gw >= MM15 - 0.01)); assert.equal((await ed.listWords(0, [made.edit])).blocks.find((x) => x.id === b.id).long, made.edit.long);
 });
-test('too long: it says what it touches, and Make it fit ends that', async () => {
+test('too long: it says what it touches, and Make the text fit ends that', async () => {
   const ed = await open(await fixture('worksheet')), b = (await ed.listBlocks(0)).blocks.find((x) => x.text.startsWith('Maria'));
   const ch = { runs: [...b.runs, { t: ' She also likes to visit her grandmother at the weekend, when the two of them bake bread and talk for hours about the old days.', s: b.runs[0].s }] };
   const r = await ed.makeEdit(0, b.id, ch, 0);

@@ -1,5 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { E, T, lessMotion } from './motion';
+export { useBackCloses } from './backStep';
+export { usePullDown } from './pullDown';
+export { useRowSwipe } from './rowSwipe';
+export { usePageSwipe, PageSwipe } from './pageSwipe';
 
 /* Fingers on the page, one way everywhere. Mouse and keyboard are left alone: each of these only adds to a button.
 
@@ -9,7 +13,10 @@ import { E, T, lessMotion } from './motion';
      carry(e, …)       from onPointerDown: a thing is picked up, goes with the finger and is put down on a place.
                        With `hold` it is picked up after that long (a line of a list), so a quick move still scrolls
      glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
-     useBackCloses()   the phone's Back closes what is open over the page, not the page
+     useBackCloses()   the phone's Back closes what is open over the page, the newest first, not the page (backStep.ts)
+     usePullDown()     a sheet at the foot of the screen goes down with the finger and closes (pullDown.ts)
+     useRowSwipe()     a row of a list to the left does one thing of its menu (rowSwipe.ts)
+     usePageSwipe()    sideways is the next or the one before: a day, a task, a learner's work (pageSwipe.tsx)
 
    The first four give back a function that takes them away. In React: useEffect(() => swipe(ref.current!, {…}), []).
    What swipe leaves alone: the screen's edges (Back is the phone's), an up and down scroll, a page made larger, words
@@ -250,51 +257,6 @@ export function glide(el: HTMLElement, { from, to, time = T.move }: { from: Keyf
   const end = () => { if (done) return; done = true; then?.(); run.cancel(); };
   run.onfinish = end;
   window.setTimeout(end, time + 120);
-}
-
-/** Back closes what is open (a window, a picture, a sheet) and leaves the page where it is. What was opened last closes
-    first: a sheet over a text being written, then the writing. Closed another way, its step in the browser's history goes
-    too, and one step serves one after another (the next picture). What Back asked to close and is still there (a window
-    that can't close yet, or asks first) has its step again. */
-export function useBackCloses(open: boolean, close: () => void) {
-  const now = useRef(close);
-  now.current = close;
-  useEffect(() => {
-    if (!open) return;
-    const me = { close: () => now.current(), open: true };
-    if (!overs.length && !going) window.addEventListener('popstate', wentBack);
-    overs.push(me);
-    settle();
-    return () => {
-      me.open = false;
-      const i = overs.indexOf(me);
-      if (i < 0) return; // Back closed it
-      overs.splice(i, 1);
-      window.setTimeout(settle, 0);
-    };
-  }, [open]);
-}
-const overs: { close: () => void; open: boolean }[] = [];
-const steps = () => Number(history.state?.over) || 0;
-/** We asked the browser to go back and it hasn't yet: its history still says the old place, so nothing is worked out from it. */
-let going = false;
-/** As many steps in the history as things open. */
-function settle() {
-  if (going) return;
-  const spare = steps() - overs.length;
-  if (spare > 0) { going = true; history.go(-spare); return; }
-  while (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: steps() + 1 }, '');
-  if (!overs.length) window.removeEventListener('popstate', wentBack);
-}
-function wentBack() {
-  if (going) { going = false; return settle(); }
-  for (const n = steps(); overs.length > n;) {
-    const at = overs.length - 1, o = overs.pop()!;
-    o.close();
-    // Asked to close and still there (it asks first, or can't close yet): it has its step again, under what it asked with.
-    window.setTimeout(() => { if (!o.open || overs.includes(o)) return; window.addEventListener('popstate', wentBack); overs.splice(Math.min(at, overs.length), 0, o); settle(); }, 80);
-  }
-  if (!overs.length) window.removeEventListener('popstate', wentBack);
 }
 
 /** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */

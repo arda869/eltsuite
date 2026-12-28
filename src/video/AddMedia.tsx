@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { AddWindow, type AddSource } from "../components/AddWindow";
 import { UiIcon } from "../components/UiIcon";
-import { ArchivePicker } from "../editor/Picture";
+import { ArchivePicker } from "../editor/PictureDialog";
 import type { ArchiveItem } from "../lib/archive";
 import { ClipFilm } from "./ClipFilm";
 import { PictureSearch } from "../editor/PictureSearch";

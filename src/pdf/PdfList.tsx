@@ -43,7 +43,7 @@ export function usePdfMaking(starter: ReturnType<typeof useMake>) {
   const menu: MenuItem[] = [{ label: 'Upload a PDF', drawn: <Ic n="upload" />, onClick: () => up.current?.click() }, { label: 'Make one from photos', drawn: <Ic n="photo" />, onClick: () => photo.current?.click() }, { label: 'Join PDFs', drawn: <Ic n="copy" />, onClick: joinPick }, 'sep', ...paper('page')];
   // Four ways to start, then pages ready to write on.
   const cards: MakeCard[] = [
-    { id: 'new', name: 'Upload a PDF', about: byTouch() ? 'From this device' : 'Or drop it anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
+    { id: 'new', name: 'Upload a PDF', about: byTouch() ? 'From this device' : 'Or drop the PDF anywhere here', art: <UploadPage />, onPick: () => up.current?.click() },
     { id: 'photos', name: 'Make one from photos', about: 'Worksheets, the board, learners’ work', art: <Art n="photo" />, onPick: () => photo.current?.click() },
     { id: 'join', name: 'Join PDFs', about: 'Put two or more together', art: <Art n="copy" />, onPick: joinPick },
     { id: 'blank', name: 'Blank page', about: 'Plain, lined, squared or dotted', art: <BlankPage />, menu: true, onPick: (el) => openMenuAt(el, paper()) },
@@ -65,7 +65,7 @@ export function PdfDrop({ onDrop }: { onDrop: (l: File[]) => void }) {
     window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave); window.addEventListener('dragover', over); window.addEventListener('drop', drop);
     return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('dragover', over); window.removeEventListener('drop', drop); };
   }, []);
-  return on ? <div className="pl-drop" role="status"><span><Ic n="file" size={24} /> Drop a PDF or photos to open them here</span></div> : null;
+  return on ? <div className="pl-drop" role="status"><span><Ic n="file" size={24} /> Drop a PDF or photos here</span></div> : null;
 }
 function Small({ file }: { file: File }) {
   const [url, setUrl] = useState('');
@@ -80,10 +80,10 @@ export function JoinPdfs({ making, photos, onClose }: { making: Making; photos: 
   return (
     <Window steady title={photos ? 'Make a PDF from photos' : 'Join PDFs'} size="sm" onClose={onClose} closeDisabled={busy} outsideCloses={!files.length}
       actions={<><button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={few || busy} onClick={() => void go()}>{photos ? (busy ? 'Making…' : 'Make the PDF') : busy ? 'Joining…' : files.length > 1 ? `Join ${files.length} PDFs` : 'Join'}</button></>}>
-      <p>{photos ? 'Each photo becomes a page, in this order.' : 'They go one after the other, in this order. The files you choose aren’t changed.'}</p>
+      <p>{photos ? 'Each photo becomes a page, in this order.' : 'The PDFs go one after the other, in this order. The files you choose aren’t changed.'}</p>
       {files.length > 0 && <ol className="pl-join">{files.map((f, i) => <li key={f.name + i}><b>{i + 1}</b>{photos && <Small file={f} />}<span>{f.name}</span><button type="button" className="pds-ib up" aria-label={`Move ${f.name} up`} disabled={!i} onClick={() => move(i, -1)}><Ic n="next" size={16} /></button><button type="button" className="pds-ib down" aria-label={`Move ${f.name} down`} disabled={i === files.length - 1} onClick={() => move(i, 1)}><Ic n="next" size={16} /></button><button type="button" className="pds-ib" aria-label={`Leave out ${f.name}`} onClick={() => setFiles((l) => l.filter((_, k) => k !== i))}><Ic n="close" size={16} /></button></li>)}</ol>}
       <button type="button" className="btn" onClick={() => pick.current?.click()}>{files.length ? 'Add more' : 'Choose'} {one}s</button>
-      {photos && <label className="pds-switch"><span>Clean them up<small>Straightens each page, and takes away the desk and the shadows. It happens on your computer.</small></span><input type="checkbox" className="switch" checked={clean} onChange={(e) => setClean(e.target.checked)} /></label>}
+      {photos && <label className="pds-switch"><span>Clean the photos up<small>Straightens each page, and takes away the desk and the shadows. The cleaning happens on your computer.</small></span><input type="checkbox" className="switch" checked={clean} onChange={(e) => setClean(e.target.checked)} /></label>}
       {!few && <label className="field"><span>Name</span><input value={title} maxLength={120} placeholder={plain} onChange={(e) => setTitle(e.target.value)} /></label>}
       <input ref={pick} type="file" accept={photos ? 'image/*' : 'application/pdf,.pdf'} multiple hidden aria-label={`Choose ${one}s`} onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; setFiles((o) => [...o, ...l]); }} />
     </Window>

@@ -1,4 +1,5 @@
 import { useLeaving } from '../lib/leaving';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState } from 'react';
 import { loadPins, openAsLearner } from '../lib/proxy';
 import { UiIcon } from './UiIcon';
@@ -12,6 +13,7 @@ export function ViewAsLearner({ classId, classCode, roster, path, inMenu, list }
   const [msg, setMsg] = useState('');
   const ref = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null);
   useLeaving(menu, open);
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     if ((!open && !list) || pins) return;
     loadPins(classId, roster.map((r) => r.id)).then(setPins, () => setPins({}));

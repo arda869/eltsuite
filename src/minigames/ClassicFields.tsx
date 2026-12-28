@@ -13,7 +13,7 @@ import { loadFrom } from './voice';
 // What a teacher sets for a classroom game, beside what every game has (MiniFields.tsx): a ready-made set to start from,
 // which of a set is the odd one, pictures for the things, and how the game goes.
 
-const PictureDialog = lazy(() => import('../editor/Picture').then((m) => ({ default: m.PictureDialog })));
+const PictureDialog = lazy(() => import('../editor/PictureDialog').then((m) => ({ default: m.PictureDialog })));
 
 /** Ready-made sets of this game, by level. Taking one puts its lines and its name in, and what was there can come back. */
 export function ReadySets({ game, onChange }: { game: MiniGame; onChange: (g: MiniGame) => void }) {

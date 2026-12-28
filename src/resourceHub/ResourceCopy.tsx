@@ -1,3 +1,4 @@
+import { ClassPic, ClassRows, classLine } from '../components/ClassPick';
 import { DateTimeField } from '../components/DateTimeField';
 import { useEffect, useMemo, useState } from 'react';
 import { WinActions, Window } from '../components/Window';
@@ -9,6 +10,7 @@ import { tasksCol } from '../lib/tasks';
 import { updateItem, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { allTaught, nextLesson, topicForNew } from '../lib/classList';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount, withOwnDocuments } from '../lib/transfer';
+import { CopyLater } from '../things/CopyLater';
 import { Select } from '../components/Select';
 import { TopicChoice } from '../components/TopicChoice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,8 +21,6 @@ import { recordResourceMetric } from './usageMetrics';
 import { recordAddedToClass } from './hub-state';
 
 type ClassLesson = Pick<Item, 'id' | 'title' | 'type' | 'hidden' | 'taskCount'>;
-
-const learnersOf = (c: ClassDoc) => (c.learnerCount === 1 ? '1 learner' : `${c.learnerCount ?? 0} learners`);
 
 export function ResourceCopy({ activity, onClose, preferredClassId }: { activity: HubActivity; onClose: () => void; preferredClassId?: string }) {
   const { user } = useAuth(), navigate = useNavigate();
@@ -108,12 +108,8 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
     <Window steady className="rh-dialog rh-copy" size="lg" title={`Add to ${selectedClass?.name ?? 'a class'}`} sub="You get your own copy to change. The original stays as it is." onClose={onClose}>
           <div className="rh-copy-body">
             <div className="rh-copy-main">
-              {compactClass ? <div className="rh-copy-class-summary"><span className="rh-class-avatar">{selectedClass.name.slice(0, 1).toUpperCase()}</span><span><b>{selectedClass.name}</b><small>{selectedClass.level || 'Class'} · {learnersOf(selectedClass)}</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1 · Which class?</h3>}
-              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to add this activity.</p> : <div className="rh-class-list" role="group" aria-label="Which class?">
-                {classes.map(c => <button type="button" key={c.id} className={`rh-class-card ${classId === c.id ? 'selected' : ''}`} onClick={() => { setClassId(c.id); setDestination('new'); setError(''); setShowClassPicker(false); }} aria-pressed={classId === c.id}>
-                  <span className="rh-class-avatar">{c.name.slice(0, 1).toUpperCase()}</span><span><b>{c.name}</b><small>{c.level || 'Class'} · {learnersOf(c)}</small></span><span className="rh-radio" aria-hidden="true" />
-                </button>)}
-              </div>)}
+              {compactClass ? <div className="rh-copy-class-summary"><ClassPic c={selectedClass} /><span><b>{selectedClass.name}</b><small>{classLine(selectedClass)}</small></span><button type="button" className="rh-secondary" onClick={() => setShowClassPicker(true)}>Change</button></div> : <h3>1 · Which class?</h3>}
+              {!compactClass && (classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to add this activity.</p> : <ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => { setClassId(id); setDestination('new'); setError(''); setShowClassPicker(false); }} />)}
               <h3>{compactClass ? '1' : '2'} · Where should it go?</h3>
               <div className="rh-field"><span>Lesson</span>
                 <Select value={destination} options={destinationOptions} onChange={setDestination} label="Lesson" disabled={!classId || lessons === null} />
@@ -130,7 +126,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
               {availableParts.map(part => <label key={part.id} className="rh-part-row"><input type="checkbox" checked={parts.has(part.id)} onChange={() => setParts(current => { const next = new Set(current); next.has(part.id) ? next.delete(part.id) : next.add(part.id); return next; })} /><span><b>{part.title}</b>{part.detail && <small>{part.detail}</small>}</span></label>)}
             </div>
           </div>
-          <WinActions note={<span className="rh-form-error" role="alert">{error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')}</span>}>
+          <WinActions note={<CopyLater thing={{ kind: 'activity', name: activity.title, from: { at: 'hub', id: activity.id, ...(selectedCount < availableParts.length ? { parts: [...parts] } : {}) } }} disabled={!selectedCount} onCopied={onClose} error={error || (!classId ? 'Choose a class to continue.' : !selectedCount ? 'Choose at least one task.' : '')} />}>
             <button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!classId || !selectedCount || lessons === null} onClick={copy}>{`Add to ${into}`}</button>
           </WinActions>
     </Window>

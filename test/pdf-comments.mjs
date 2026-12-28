@@ -1,5 +1,6 @@
 // Comments pinned to a spot on a PDF page: place, reply, mark as done, see in the panel.
 // Needs the dev server on 5197, as the other browser tests, or BASE_URL.
+import { tool } from './pdf-edit-journey.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -65,6 +66,6 @@ await p.locator('.cx-pop').getByRole('button', { name: 'More options' }).first()
 const said = p.locator('.undo-toast', { hasText: 'Deleted the comment.' }); await said.waitFor(); assert.equal(await p.locator('.cx-dot').count(), 0, 'a deleted comment leaves the page');
 await said.getByRole('button', { name: 'Undo' }).click(); await p.locator('.cx-dot').waitFor(); await p.locator('.cx-pop .cx-one').nth(1).waitFor(); assert.equal(await p.locator('.cx-pop .cx-one').count(), 2, 'Undo brings the comment and its reply back, open as it was');
 await p.keyboard.press('Escape');
-const dl = p.waitForEvent('download'); await p.getByRole('button', { name: /Download PDF/ }).click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
+const dl = p.waitForEvent('download'); await tool(p, 'Download PDF').click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
 console.log('PASS comments pinned to a PDF page');
 await b.close();

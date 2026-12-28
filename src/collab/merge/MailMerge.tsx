@@ -1,3 +1,4 @@
+import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { JSONContent } from '@tiptap/core';
@@ -6,7 +7,6 @@ import * as Y from 'yjs';
 import { db } from '../../lib/firebase';
 import { nameChoicesOf, type OrgPolicy } from '../../lib/admin';
 import { useTeacherClasses } from '../../lib/coteach';
-import { Select } from '../../components/Select';
 import { WinCloseIcon } from '../../components/Window';
 import { Chevron } from '../../components/Chevron';
 import { fieldsIn, fillAll } from './fill';
@@ -91,7 +91,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
           <span className="seg small-seg mm-source"><button type="button" className={source === 'class' ? 'on' : ''} aria-pressed={source === 'class'} onClick={() => swap('class')}>A class</button><button type="button" className={source === 'table' ? 'on' : ''} aria-pressed={source === 'table'} onClick={() => swap('table')}>A table</button></span>
           {source === 'class' && (error && !classes ? <p className="mm-note">{error} <button type="button" className="btn small" onClick={retry}>Try again</button></p>
             : mine && !mine.length ? <p className="mm-note">No classes yet. Make one in Classes and its learners will be here, or use a table.</p>
-            : <Select value={cls} label="Class" placeholder={mine ? 'Choose a class' : 'One moment…'} disabled={!mine} options={(mine ?? []).map((c) => ({ v: c.id, label: c.name, hint: c.level }))} onChange={(v) => void pickClass(v)} />)}
+            : <ClassSelect value={cls} placeholder={mine ? 'Choose a class' : 'One moment…'} disabled={!mine} classes={mine ?? []} onChange={(v) => void pickClass(v)} />)}
           {source === 'table' && !people && <>
             <textarea data-emoji="off" className="mm-paste" rows={5} aria-label="Table" value={pasted} spellCheck={false} placeholder={'First name, Course, Hours\nAna, B1 Evening, 40'} onChange={(e) => setPasted(e.target.value)} onPaste={(e) => { if (pasted) return; const t = e.clipboardData.getData('text/plain'); if (/\n./.test(t)) { e.preventDefault(); useTable(t); } }} />
             <div className="mm-row"><button type="button" className="btn small" disabled={!pasted.trim()} onClick={() => useTable(pasted)}>Use this table</button><button type="button" className="btn small" onClick={() => file.current?.click()}>Choose a CSV file</button></div>

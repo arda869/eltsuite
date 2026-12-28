@@ -69,9 +69,10 @@ export const firstHomeJourneys = {
       // How far down its page the picture starts, and that the page fills the card's width.
       return card(title).locator('.hb-pic').evaluate((pic) => { const box = pic.getBoundingClientRect(), page = pic.querySelector('.front').getBoundingClientRect(); return { start: (box.top - page.top) / page.height, full: page.left <= box.left && page.right >= box.right && page.bottom >= box.bottom }; });
     };
-    // The header band ends a tenth of the way down. The board of Snakes and ladders is under two tasks of words.
-    for (const [title, from, to] of [['What would you do?', .1, .14], ['When can we meet?', .15, .19], ['Have you ever? Snakes and ladders', .36, .42]]) {
+    // The header band ends a tenth of the way down. The board of Snakes and ladders is under the words before it, and above the table after it.
+    for (const [title, from, to] of [['What would you do?', .1, .14], ['When can we meet?', .15, .19], ['Have you ever? Snakes and ladders', .29, .34]]) {
       const { start, full } = await begins(title);
+      if (process.env.HUB_CARD_PICS) await card(title).screenshot({ path: `${process.env.HUB_CARD_PICS}/${title.replace(/\W+/g, '-')}.png` });
       assert.ok(start >= from && start <= to && full, `${title} starts at ${start}`);
     }
     assert.equal(await heights(), before, 'cards changed size as their pictures came');

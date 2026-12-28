@@ -38,14 +38,14 @@
 .hq-nav-h { padding: 16px 8px 4px; font: 700 12px var(--sans); letter-spacing: .04em; color: var(--muted); }
 .hq-nav-i { gap: 12px; min-height: 36px; padding: 4px 8px 4px 4px; border-radius: 12px; font-size: 14px;  }
 .hq-nav-i:hover { background: var(--surface); }
-/* The open item, as on every start page: the app's deeper shade. */
-.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); box-shadow: none; color: #fff; }
+/* The open item, as on every start page: the app's pale tint. */
+.hq-nav-i.on, .hq-nav-i.on:hover { background: var(--row-on); box-shadow: none; color: var(--ink); }
 .hq-nav-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); color: var(--muted);  }
 .hq-nav-i:hover .hq-nav-ic { background: var(--cc-tile); color: var(--accent-text); }
-.hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { background: rgba(255, 255, 255, .22); color: #fff; }
+.hq-nav-i.on .hq-nav-ic, .hq-nav-i.on:hover .hq-nav-ic { color: var(--ink); }
 .hq-nav-i .hq-nav-ic .ui-icon { color: inherit; }
 .hq-nav-n { padding: 0 8px; min-width: 24px; height: 20px; display: grid; place-items: center; border-radius: 10px; background: var(--surface); font-size: 12px; }
-.hq-nav-i.on .hq-nav-n { background: rgba(0, 0, 0, .24); color: #fff; }
+.hq-nav-i.on .hq-nav-n { color: var(--ink); }
 .hq-nav-b { background: var(--accent-text); color: #fff; }
 
 /* ------------------------------------------------------------------ the top of every page: a calm hero */
@@ -148,7 +148,8 @@
 .set-group-t b { font: 600 14.5px var(--sans); }
 .set-group-t span { color: var(--muted); font: 12.5px/1.35 var(--sans); }
 .set-group-h.on .set-group-t span { color: rgba(255, 255, 255, .85); }
-:root[data-theme='dark'] :is(.hq-nav-i.on, .set-rail .set-nav a.set-group-h.on) { box-shadow: inset 0 0 0 1px var(--hair-strong); }
+:root[data-theme='dark'] .hq-nav-i.on { background: var(--selected); }
+:root[data-theme='dark'] .set-rail .set-nav a.set-group-h.on { box-shadow: inset 0 0 0 1px var(--hair-strong); }
 /* Main buttons in both admin apps and Settings: the same shade. */
 :root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled) { background: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); border-color: var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000)); }
 :root:not([data-theme='dark']) :is(.hq, .set-layout) .btn.primary:not(:disabled):hover { filter: brightness(.94); }

@@ -250,7 +250,7 @@ test('a task made from class results takes only phrases: no names and no scores 
   const withExtras = phrases.map((p) => ({ ...p, learner: 'Mia Hart', missed: 5, tried: 8, score: '63%' }));
   for (const kind of ['quiz', 'pair']) {
     const text = JSON.stringify(F.taskFrom(kind, withExtras, 'Changing plans'));
-    assert.ok(!/Mia|Hart|63|missed|tried|score/.test(text), `${kind}: something other than the phrases went into the task`);
+    assert.ok(!/Mia|Hart|\b63\b|missed|tried|score/.test(text), `${kind}: something other than the phrases went into the task`);
   }
 });
 

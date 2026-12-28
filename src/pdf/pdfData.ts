@@ -50,11 +50,12 @@ export async function pageSizes(pdf: PDFDocumentProxy): Promise<PageSize[]> {
 
 // A PDF in Files: its parts live in the file.
 const filePart = (id: string, k: number) => doc(db, 'sharedDocs', id, 'pdf', 'p' + k);
-export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0, at?: (part: number) => void) {
+export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize[], rev = 0, at?: (part: number) => void, /** Waited for before it is in the lists. */ turn?: () => Promise<unknown>) {
   const parts = partsOf(bytes);
   let done = 0;
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) }).then(() => at?.(++done / parts.length))));
   await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev, at: Date.now() }); // and no `writing`: it is whole again
+  await turn?.();
   // Last of all: only now is it a PDF in the lists, that can be shared.
   await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), uploadStatus: 'ready', updatedAt: serverTimestamp() });
 }

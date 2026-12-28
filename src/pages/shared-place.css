@@ -34,4 +34,4 @@ html:root input.fd-rename { field-sizing: content; min-width: 6ch; max-width: 10
 .ff-people > span { display: flex; align-items: center; gap: 8px; }
 .ff-people small { margin-left: auto; font-size: 13px; color: var(--soft); }
 .ff dd .btn.link { font-size: 15px; }
-.lib-shell :is(.ff-acts, .fd-acts) .btn { height: 36px; border-radius: 18px; }
+.lib-shell :is(.ff-acts, .fd-acts) .btn { height: 36px; }

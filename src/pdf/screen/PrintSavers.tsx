@@ -37,7 +37,7 @@ export function SaversPanel({ s, title, scanned, onClose }: { s: SaversState; ti
       <div className="pds-f"><span>Paper</span><Seg label="Paper" value={s.paper} set={s.setPaper} options={[{ k: 'a4', label: 'A4' }, { k: 'a3', label: 'A3' }]} /></div>
       <Switch label="Print on both sides" hint={s.how === 'booklet' ? 'A booklet always uses both sides' : undefined} on={s.both} disabled={s.how === 'booklet'} set={s.setBoth} />
       <Switch label="Black and white" hint="Grey and tinted backgrounds are left out, and words print darker" on={s.plain} set={s.setPlain} />
-      {s.both && <p className="hint">In the print window, choose both sides and “Flip on {turn} edge”.{s.how === 'booklet' ? ' Then put the sheets together and fold them in the middle.' : ''}</p>}
+      {s.both && <p className="hint">In the print window, choose both sides and “Flip on {turn} edge”.{s.how === 'booklet' ? ' Then put the sheets together and fold the sheets in the middle.' : ''}</p>}
       {s.plain && scanned && <p className="pte-warn" role="status">This PDF has scanned pages. Clean up a scan first, so the grey of the photo doesn’t print.</p>}
     </Panel>
   );

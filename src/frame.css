@@ -33,6 +33,15 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
   .lesson-layout.learner > .center-col:has(> .live-float):not(:has(> .live-float .picked-banner)) .frame-foot { padding-block: 6px; padding-left: calc(var(--live-w, 208px) / var(--ts, 1) + 4px); }
   .lesson-layout.learner > .center-col > .live-float:not(:has(.picked-banner)) { position: sticky; inset: auto auto var(--conn-h, 0px) 0; z-index: 6; width: max-content; margin-top: -56px; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); background: none; }
 }
+/* Teaching with the phone on its side: the title scrolls away with the task, and the arrows and the answers stay at the
+   foot of the card. */
+@media screen and (max-height: 500px) {
+  .shell.wide:has(> .lesson-layout .frame-body.teach-view) { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .lesson-layout:not(.learner) .center-col:has(.frame-body.teach-view) { gap: 4px; }
+  .frame-inner:has(> .frame-body.teach-view) { overflow-y: auto; overscroll-behavior: contain; }
+  .frame-inner > .frame-body.teach-view { flex: 1 0 auto; overflow: visible; }
+  .frame-inner:has(> .frame-body.teach-view) > .frame-foot { flex: none; position: sticky; z-index: 5; bottom: 0; padding-block: 6px; background: var(--paper); }
+}
 @media print {
   html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: auto; overflow: visible; }
   .shell:not(.wide), .dp { height: auto !important; overflow: visible !important; }

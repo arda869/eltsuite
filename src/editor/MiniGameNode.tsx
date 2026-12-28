@@ -1,43 +1,26 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
-import { MiniLink } from '../minigames/MiniLink';
-import { MiniSoundFields } from '../minigames/MiniSoundFields';
+import { later } from '../components/later';
+import { miniNeeds } from '../minigames/needs';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
-import { miniName, miniSection, newMini, type MiniGame, type MiniKind } from '../minigames/model';
-import { OfflineGame } from '../offline/OfflineGame';
-import { PField, PSection } from './ElementPanel';
+import { miniName, newMini, type MiniGame, type MiniKind } from '../minigames/model';
+import { GamePicture } from '../components/GameCard';
 import { useEditorClass } from './context';
-import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
+import { BAR_EDITORS, registerElement } from './elementKinds';
 import { withRest } from './AtRest';
 
 // A minigame in a task. Away from it and chosen, it shows the game as learners first see it; its words and how it
 // is played are in its settings on the right (src/minigames/MiniFields.tsx, the same as in a minigame's own file).
 
-function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
-  const { classId, games, taskTitle } = useEditorClass(), game = miniOf(node.attrs), change = (mini: MiniGame) => update({ mini });
-  const needs = miniNeeds(game);
-  return <>
-    <PSection title={miniSection(game.game)}>
-      <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} space={classId} />
-      <MiniSoundFields game={game} onChange={change} space={classId} />
-      {/* Under the boxes: it comes and goes while somebody types, and would move them. */}
-      {needs && <p className="hint">{needs}</p>}
-    </PSection>
-    <PSection title="Game">
-      <MiniOptions game={game} onChange={change} first={<PField label="Title" value={game.title} placeholder={miniName(game.game)} set={(title) => change({ ...game, title })} />} />
-    </PSection>
-    {games && node.attrs.id && <PSection title="Link to play"><MiniLink place={games.place(node.attrs.id)} uid={games.uid} title={game.title} game={game.game} needs={needs} before={games.save} /></PSection>}
-    <PSection title="Offline game"><OfflineGame game={() => ({ title: game.title || taskTitle || '', space: classId, mini: game })} /></PSection>
-  </>;
-}
+const Setup = later(() => import('./MiniGameSetup').then((m) => m.Setup), true);
 
 function MiniGameView({ node, editor, updateAttributes, selected }: NodeViewProps) {
   const { classId } = useEditorClass();
   return (
     <NodeViewWrapper className={'block-node mini-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      {BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} space={classId} value={null} still /> : <Setup node={node} update={updateAttributes} />}
+      {/* In a message it is sent as it is: its words are changed in its own file. */}
+      {classId.startsWith('chat:') ? <GamePicture game={miniOf(node.attrs)} /> : BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} space={classId} value={null} still /> : <Setup node={node} update={updateAttributes} />}
     </NodeViewWrapper>
   );
 }

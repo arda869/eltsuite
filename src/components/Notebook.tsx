@@ -3,7 +3,8 @@ import { ask, askText } from '../lib/ask';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { CEFR, CORE, DefField, GROUPS, POS, TRANSLATION, type DefData } from '../editor/Definition';
-import { speak } from '../lib/media';
+import { entrySays } from '../lib/sayWhat';
+import { SayButton } from './SayButton';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { changedSettings } from '../lib/classSettings';
 import {
@@ -48,12 +49,6 @@ export type Me = { uid: string; name: string; learnerId?: string; teacher: boole
 export type Prefill = { type: 'vocab' | 'note'; word?: string; example?: string; text?: string; itemId?: string | null; taskId?: string | null; mine?: boolean };
 type Tab = 'class' | 'mine' | 'grammar' | 'vocab' | 'pending' | 'settings' | 'practise';
 
-const SPEAK = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 9v6h4l5 4V5L8 9H4z" />
-    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-  </svg>
-);
 const when = (t?: { toMillis: () => number }) => (t ? new Date(t.toMillis()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 
 // ---------------------------------------------------------------- forms
@@ -154,9 +149,7 @@ export function VocabBody({ data, translation, space }: { data: EntryData; trans
     <div className="nb-vocab">
       <span className="nb-vocab-head">
         <strong className="nb-word-big">{data.word}</strong>
-        <button type="button" className="dc-say" onClick={() => speak(data.word ?? '')} aria-label={`Hear “${data.word}”`} title="Listen">
-          {SPEAK}
-        </button>
+        <SayButton className="dc-say" what={entrySays(data)} aria-label={`Hear “${data.word}”`} title="Listen" />
         {d.pos && <em className="nb-pos">{d.pos}</em>}
         {d.ipa && <span className="dc-ipa">{d.ipa}</span>}
         {d.stress && <span className="dc-stress">{d.stress}</span>}

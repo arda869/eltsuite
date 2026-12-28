@@ -1,4 +1,6 @@
 import { PictureCredits } from '../components/PictureCredits';
+import { fetchDocumentWindows, fetchNextPage } from '../lib/fetchAhead';
+import { later } from '../components/later';
 import { WritingCredits } from './WritingCredits';
 import { useWaiting } from '../components/Opening';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -74,20 +76,21 @@ import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect
 import { useCorrections } from './writing/settings';
 import { useThesaurus } from './thesaurus/Thesaurus';
 import { useMailMerge } from './merge/MailMerge';
+import { partsToRead, ReadBar } from './ReadAloud';
+import { wakeVoice } from '../lib/aiVoice';
 import { DictationBar } from './dictation/DictationBar';
 import { CorrectionsWindow } from './writing/CorrectionsWindow';
 import { docCommands, DOC_GROUPS, DOC_NODES, PRON_KEYS, PIC_EVENT, addPictures, pickPictures } from './docKit';
 import { PictureDialog } from '../editor/Picture';
-import { SlashMenu, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { SlashMenu, TOP_ONLY, useSlash, SUITE_TYPES } from '../editor/TaskEditor';
+import { usePasteThings } from '../things/paste';
 import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isOldScript } from '../lib/oldScript';
 import { asText, pasteAnswer, pastePlain } from '../editor/plainPaste';
-import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { SHAPES } from './objects/shapeDraw';
 import { insertEquation } from './math/Equation';
 import { insertShape } from './objects/Shape';
-import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
@@ -121,7 +124,8 @@ import { CompareWindow } from './word/CompareWindow';
 import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/DownloadWindow';
 import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
-import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
+import { documentStats, wordCount } from './documentStats';
+import { exportForRole, EXPORT_DEFAULT, FONTS, notPrinted, printWindow, type ExportOpts } from './exportOptions';
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
 import { useCollabSession, useCollabSaveStatus, type CollabSession } from './session';
@@ -145,7 +149,7 @@ import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';
-import { changeCase, downloadText, isReading, readAloud, stepTextSize } from './wordFeatures';
+import { changeCase, downloadText, stepTextSize } from './wordFeatures';
 import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
 import { placeNow, relOf, underBar, writesIn } from './heldPlace';
 import { placeOf, takeUpAgain, type TabPlace } from './tabPlaces';
@@ -155,6 +159,8 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { pageOf, pdfJob, savePdf } from '../lib/pdfJob';
 import { splitKey, type Responses } from '../lib/questions';
+const InsertGallery = later(() => import('../editor/InsertGallery').then((m) => m.InsertGallery));
+const OwnAiWindow = later(() => import('../editor/OwnAiWindow').then((m) => m.OwnAiWindow));
 
 // Comment on the selection: the key the document runs itself.
 // Lists keep a document's own tools.
@@ -417,7 +423,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener(PIC_EVENT, f);
   }, []);
 
-  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [dictating, setDictating] = useState(false);
+  const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [aloud, setAloud] = useState<string[] | null>(null), [dictating, setDictating] = useState(false);
   // What the comments’ lights need to know (commentPlaces.ts).
   const places = useRef<{ tab: string; threads: Record<string, Thread & { spot?: Spot }> | null }>({ tab: tabId, threads: null });
   places.current = { tab: tabId, threads: threadsIn.current ? threads : null };
@@ -538,6 +544,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor, teacher, eff]);
   edRef.current = barRef.current = editor;
+  // Something copied with “Copy to paste later”, or a link to it (things/paste.ts).
+  usePasteThings(editor, () => { const { teacher: mine, eff: now, space } = pasteRef.current; return mine && space && ['edit', 'suggest'].includes(now) ? { host: 'document', space, uid: me.uid, topOnly: (k) => TOP_ONLY.includes(k), step: () => undoOf(editor!)?.stopCapturing() } : null; });
   // Its new editor is on the page: the cursor, Undo and the place on the page as they were in this tab.
   useEffect(() => {
     const next = tabNext.current;
@@ -580,6 +588,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, [editor, tabKey]);
   // The "/" menu: the lesson editor's elements, without learner tasks.
   const docCmds = useMemo(() => [...docCommands(), ...BUILDING_BLOCKS.map((b) => ({ key: 'block-' + b.key, label: b.label, hint: b.about, group: 'Training' as const, run: (e: Editor) => insertBlock(e, b.key) }))].filter((c) => profileTeacher || !c.key.startsWith('block-')).filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
+  const written = !!editor;
+  useEffect(() => (written ? fetchNextPage(fetchDocumentWindows) : undefined), [written]);
   const slash = useSlash(editor, docCmds, false, true, () => true, (query) => setGallery({ query }), 'document');
   // ⌘K: a link on the selected words; Alt+↑/↓ moves a paragraph, as in lessons.
   useEditorKeys(editor, () => {
@@ -730,7 +740,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const wholeDoc = () => allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
   // This tab on its own, called after the document and the tab’s name when it has one.
   const tabTitle = tabs.find((t) => t.id === tabId)?.title ?? '', tabName = !tabTitle || unnamedTab(tabTitle) ? title : `${title} – ${tabTitle}`;
-  const print = (json: JSONContent, name = title) => void printDoc(json, name, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom);
+  const print = (json: JSONContent, name = title) => {
+    const w = printWindow();
+    if (w) import('./export').then((m) => m.printDoc(json, name, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom, w), () => notPrinted(w));
+  };
   printAll.current = () => print(wholeDoc());
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
@@ -771,7 +784,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
   const mayReview = allowed.some((m) => m !== 'view');
   const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
-  const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
+  const wordFile = async (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => (await import('./export')).downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
   const wordNow = (...a: Parameters<typeof wordFile>) => void download((a[1] || 'Document') + '.docx', () => wordFile(...a), 'We couldn’t make the file just now. Your document is still here.');
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else wordNow(json, name, false); };
   const startComment = () => {
@@ -875,7 +888,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (tab && tab !== tabId) openTab(tab);
   };
   const wordCountRow: DocumentMenuItem = { label: 'Word count', icon: 'wordCount', keys: ['how many words', 'characters', 'details', 'reading time'], run: () => setWcOpen(true) };
-  const readRow: DocumentMenuItem = { label: isReading() ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => { if (!readAloud(editor)) void tell('Select some text, or put the cursor where reading should start.'); } };
+  const readRow: DocumentMenuItem = { label: aloud ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => {
+    if (aloud) return setAloud(null);
+    const parts = partsToRead(editor);
+    if (!parts.length) return void tell('Select some text, or put the cursor where reading should start.');
+    wakeVoice(); setAloud(parts);
+  } };
   // While you only comment, Edit has what can be done without changing the text. While you only look there is no Edit:
   // the page is a clean copy, and the browser finds and copies its words.
   const watching: DocumentMenus = viewing ? [] : [{ label: 'Edit', items: [
@@ -1379,6 +1397,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <style>{stylesCss(layout.styles, `[data-doc-styles="${styleScope}"] .ProseMirror`, (c) => textColor(c) ?? c, { strong: true, muted: 'var(--doc-muted)' })}{numberingCss('.cd')}{viewing && stylesCss(layout.styles, `[data-doc-styles="${styleScope}"].cd-view`, (c) => textColor(c) ?? c, { strong: true, view: true, muted: 'var(--doc-muted)' })}</style>
       {charsOpen && <SpecialChars onPick={(c) => { writingIn.chain().focus().insertContent(c).run(); }} onClose={() => setCharsOpen(false)} />}
       {correctionsOpen && <CorrectionsWindow uid={me.uid} teacher={!!profileTeacher} value={corrections.value} save={corrections.save} onClose={() => setCorrectionsOpen(false)} />}
+      {aloud && !dictating && <ReadBar parts={aloud} onClose={() => setAloud(null)} />}
       {dictating && !viewing && <DictationBar editor={writingIn} onClose={() => { setDictating(false); writingIn.commands.focus(); }} />}
       {ownAi && editor && <OwnAiWindow
         title={title}
@@ -1410,7 +1429,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {writing && handheld && textOpen && <PhoneSheet title="Text" clear onClose={() => { setTextOpen(false); writingIn.commands.focus(); }}>
         <TextChoices editor={writingIn} style={styles.now()} onStyle={styles.use} styles={PHONE_STYLES} font={<PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />} />
       </PhoneSheet>}
-      {reading && !past && synced && <PhoneMain icon="edit" label={eff === 'suggest' ? 'Suggest' : 'Edit'} onClick={takePen} />}
+      {reading && !past && synced && !aloud && <PhoneMain icon="edit" label={eff === 'suggest' ? 'Suggest' : 'Edit'} onClick={takePen} />}
       {page && history.bar}
       {writing && !page && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">

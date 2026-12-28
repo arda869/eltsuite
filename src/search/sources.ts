@@ -129,7 +129,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const work = (k: string, on: boolean) => setBusy((b) => (on ? [...new Set([...b, k])] : b.filter((x) => x !== k)));
 
   // Messages: every chat's words.
-  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0)).join();
+  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.voiceAt ?? 0) + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0)).join();
   const lastChats = useRef('');
   useEffect(() => {
     if (!active || !me || !chats || lastChats.current === chatKey) return;

@@ -1,3 +1,4 @@
+import { ClassSelect } from './ClassPick';
 import { useMemo, useState, type FormEvent } from 'react';
 import { looseName } from '../../functions/learning/learner-name.js';
 import type { ClassDoc } from '../lib/classes';
@@ -5,7 +6,6 @@ import { canEdit, useTeacherClasses } from '../lib/coteach';
 import { changeProblem, moveLearner, renameLearner, type Learner } from '../lib/learners';
 import { LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
-import { Select } from './Select';
 import { Window } from './Window';
 
 // Two small windows from a learner's menu: a new name, and a place in another of the teacher's classes.
@@ -79,7 +79,7 @@ export function MoveLearner({ c, learner, uid, onClose, onMoved }: { c: ClassDoc
         <div className="lr-form">
           <div className="field">
             <span>Class</span>
-            <Select value={to?.id ?? ''} options={(others ?? []).map((x) => ({ v: x.id, label: x.name }))} onChange={(v) => (setError(''), setChosen(v))} label="Class" placeholder={others ? 'Choose a class' : 'One moment…'} disabled={busy} />
+            <ClassSelect value={to?.id ?? ''} classes={others ?? []} onChange={(v) => (setError(''), setChosen(v))} placeholder={others ? 'Choose a class' : 'One moment…'} disabled={busy} />
           </div>
           <span className="hint">Their work so far stays in {c.name}, where you can still see it.</span>
           <span className="hint">They can’t sign in to {c.name} any more. They get a new class code and a new PIN, which you see next.</span>

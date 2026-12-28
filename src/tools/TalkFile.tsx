@@ -8,7 +8,7 @@ import { SpeakingActivity, TalkFeedback } from '../speaking/SpeakingActivity';
 import type { ChoiceFeedback } from '../speaking/types';
 import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, talkOf, type TalkContent, type ToolContent } from './model';
 import { talkNode } from './nodes';
-import { TwoHalves } from './TwoHalves';
+import { ToolPage } from './ToolPage';
 
 // AI conversation: what happens, who they are, and what learners get back.
 
@@ -45,9 +45,9 @@ export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRe
     <FeedbackChoice kind="talk" areas={AREAS.talk} value={t.feedback} onChange={(feedback) => { set({ feedback }); setBack(true); }} />
   </>;
   return (
-    <TwoHalves title="What happens" form={form} modes={['They talk', 'They get back']} back={back} setBack={setBack}>
+    <ToolPage app="talk" label="Conversation settings" title="What happens" form={form} modes={['They talk', 'They get back']} back={back} setBack={setBack}>
       {back ? <article className="xt-task"><h3>{title}</h3><p>{t.scenario}</p><TalkFeedback value={sample(t)} example /></article>
         : <LocalActivityMode.Provider value={true}><SpeakingActivity teacher classId="" config={{ ...talkNode(title, t).attrs, id: '' } as never} /></LocalActivityMode.Provider>}
-    </TwoHalves>
+    </ToolPage>
   );
 }
