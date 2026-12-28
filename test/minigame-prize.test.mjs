@@ -111,12 +111,18 @@ test('the score in a table of results: how many were right, points where a game 
 });
 test('a wrong answer says what is lost and what is still kept', () => {
   const g = mini('double', lines(5)), said = (does) => m.noteOf(run(g, does).ctx());
-  assert.match(said(['R', 'W']), /^The answer is “right\d”\. Your coins are gone\. Start again with 100\.$/);
-  assert.match(said(['R', 'R', 'keep', 'R', 'W']), /^The answer is “right\d”\. This pile is gone\. You still have the 400 coins you kept\. Start again with 100\.$/);
+  assert.match(said(['R', 'W']), /^The answer is “right\d”\. You lost this pile\.$/);
+  assert.match(said(['R', 'R', 'keep', 'R', 'W']), /^The answer is “right\d”\. You lost this pile\. You still have the 400 coins you kept\.$/);
 });
-test('the jars of the Simple look stay under the bunting, whatever is in them', async () => {
-  const o = await build({ stdin: { contents: "export { SHELF } from './src/minigames/prizeScene.ts'", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' }), { SHELF } = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].text).toString('base64'));
-  // A jar is 1.3 times as high as it is wide, with 18 more for its lid.
-  for (const [, w] of SHELF.J) assert.ok(SHELF.LINE - w * 1.3 - 18 >= SHELF.BUNTING + 12, `a jar ${w} wide touches it`);
-  SHELF.J.forEach(([x, w], i) => i && assert.ok(x - w / 2 > SHELF.J[i - 1][0] + SHELF.J[i - 1][1] / 2 + 8, 'two jars touch'));
+test('Top prize and Double or nothing: at every size the question, the answers, the helps and the scene have places of their own, inside the screen', async () => {
+  const o = await build({ stdin: { contents: "export { prizeShape } from './src/minigames/prizePlan.ts'", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' }), { prizeShape } = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].text).toString('base64'));
+  const NONE = { top: 0, right: 0, bottom: 0, left: 0 }, NOTCH = { top: 47, right: 0, bottom: 34, left: 0 }, SIDE = { top: 0, right: 47, bottom: 21, left: 47 };
+  for (const [w, h, safe] of [[720, 540, NONE], [1060, 620, NONE], [1400, 620, NONE], [1920, 1080, NONE], [640, 440, NONE], [390, 844, NOTCH], [360, 640, NONE], [320, 568, NONE], [844, 390, SIDE], [667, 375, NONE]]) for (const coins of [false, true]) for (const pic of [false, true]) for (const long of [false, true]) for (const pics of [false, true]) {
+    const { spots: s, frame } = prizeShape(w, h, safe, { coins, open: false, rise: false, pic, long, pics }), what = `${w} by ${h}${coins ? ', coins' : ''}${pic ? ', picture' : ''}${long ? ', long' : ''}${pics ? ', pictures' : ''}`;
+    const parts = { ask: s.ask, answers: s.answers, climb: s.climb, ...(coins ? { pips: s.pips } : { helps: s.helps }) };
+    for (const [name, b] of Object.entries(parts)) assert.ok(b.w > 0 && b.h > 0 && b.x >= safe.left - 1 && b.y >= safe.top - 1 && b.x + b.w <= w - safe.right + 1 && b.y + b.h <= h - safe.bottom + 1, `${what}: ${name} is outside: ${JSON.stringify(b)}`);
+    const all = Object.entries(parts); all.forEach(([n, a], i) => all.slice(i + 1).forEach(([m, b]) => assert.ok(Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) <= 1 || Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) <= 1, `${what}: ${n} and ${m} overlap`)));
+    if (coins) assert.ok(s.keep.x + s.keep.w <= s.stand.x + 1 && s.keep.y >= s.climb.y && s.keep.y + s.keep.h <= s.climb.y + s.climb.h, `${what}: the button is not beside the coins`);
+    assert.ok(s.ask.h * s.ask.w + s.answers.h * s.answers.w > s.climb.w * s.climb.h * 1.5, `${what}: the scene is larger than the question and its answers`); assert.ok(s.ctl >= 38 && s.small >= 14 && frame.w > 0);
+  }
 });

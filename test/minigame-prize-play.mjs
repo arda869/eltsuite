@@ -36,7 +36,7 @@ export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   assert.match(await M.locator('.mini-how').innerText(), /press A, B, C, D or 1, 2, 3, 4/);
   await M.locator('.mini-go').focus(); await M.keyboard.press('Enter');
   let q = await question(M); await fits(M, 'the question'); await axe(M, 'Top prize while playing');
-  await M.keyboard.press('Control+' + 'abcd'[q.at]); await M.waitForTimeout(200); assert.equal(await card(M).getAttribute('class'), 'mini-quiz', 'a key with Ctrl answers');
+  const before = await card(M).getAttribute('class'); await M.keyboard.press('Control+' + 'abcd'[q.at]); await M.waitForTimeout(200); assert.equal(await card(M).getAttribute('class'), before, 'a key with Ctrl answers');
   await M.keyboard.press('abcd'[q.at]); await answered(M); assert.match(await note(M), /Right\. You have 200 coins/); assert.equal(await M.locator('.mini-quiz-answers .is-right').getAttribute('aria-label'), `${'ABCD'[q.at]}. ${q.right}. This is the right answer`);
   await until(T, 'the money does not reach the teacher', async () => /1 of 5 right · 200 coins/.test(await pane(T)));
   // The 50:50 with Tab and Enter: two answers go, and are said.
@@ -57,17 +57,17 @@ export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await until(M, 'Play again has no focus', async () => (await focused(M)).words.includes('Play again'));
   const said = await heard(M); for (const w of [/We gap to the beach|We … to the beach|We ___ to the beach/, /Right\. You have 200 coins/, /Not “/, /It (starts|has)/, /The answer is/, /You won/]) assert.equal(said.filter((x) => w.test(x)).length, 1, `${w} is not said once: ${said.join(' | ')}`);
   await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 5 right/.test(await pane(T)));
-  await M.keyboard.press('Enter'); q = await question(M); assert.match(await money(M), /1 \/ 5/); assert.equal(await M.locator('.mini-quiz-helps .is-used').count(), 0, 'the helps are not back');
+  await M.keyboard.press('Enter'); q = await question(M); assert.match(await money(M), /Question 1 of 5/); assert.equal(await M.locator('.mini-quiz-helps .is-used').count(), 0, 'the helps are not back');
 }
 /** A whole go of Double or nothing without a mouse: it doubles, it is kept, it is lost, and what went wrong comes back. */
 export async function doubleUp({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await lesson(T, d, BASE, [{ id: 'dp', title: 'Double or nothing', game: 'double', way: 'own', words: ASK.slice(0, 4) }]);
   const M = await learner(ctx, BASE, d, 'Mia', 'dp', desk); await listen(M); await M.locator('.mini-go').focus(); await M.keyboard.press(' ');
   let q = await question(M); assert.equal(await M.locator('[data-point=keep]').count(), 0, 'there is nothing to keep yet'); await axe(M, 'Double or nothing while playing');
-  await M.keyboard.press('abcd'[q.at].toUpperCase()); await answered(M); q = await question(M); await M.keyboard.press(String(q.at + 1)); await answered(M); assert.match(await note(M), /You have 400 coins/);
+  await M.keyboard.press('abcd'[q.at].toUpperCase()); await answered(M); q = await question(M); await M.keyboard.press(String(q.at + 1)); await answered(M); assert.match(await note(M), /Your pile is now 400 coins/);
   await question(M); await tabTo(M, 'keep'); assert.ok((await focused(M)).ring); await M.keyboard.press('Enter'); await until(M, 'the coins are not kept', async () => /Kept 400/.test(await money(M))); assert.equal((await focused(M)).point, 'a0');
   if (shots) await M.screenshot({ path: `${shots}/double-kept.png` });
-  q = await question(M); const missed = q.ask; await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”\\. This pile is gone\\. You still have the 400 coins you kept\\. Start again with 100`));
+  q = await question(M); const missed = q.ask; await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”\\. You lost this pile\\. You still have the 400 coins you kept`));
   q = await question(M); await M.keyboard.press('abcd'[q.at]); await answered(M); q = await question(M); assert.equal(q.ask, missed, 'the wrong one does not come back'); await M.keyboard.press('abcd'[q.at]); await answered(M);
   const end = M.getByRole('dialog', { name: 'Your result' }); await end.waitFor(); assert.match(await end.innerText(), /You kept 800 coins/); assert.match(await end.innerText(), /Biggest pile 400/); await axe(M, 'the end of Double or nothing');
   await until(M, 'Play again has no focus', async () => (await focused(M)).words.includes('Play again')); assert.equal((await heard(M)).filter((x) => /You kept 800/.test(x)).length, 1);
