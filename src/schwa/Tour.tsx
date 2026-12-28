@@ -14,6 +14,8 @@ import { rest, schwa, setSchwa, useSchwa, type About } from './store';
 type Leg = Step & { there?: () => boolean };
 const LOST = 'I can’t find that here. It may be switched off, or it may need a wider window.';
 const SIZE = 44;
+/** How long a page may take to open before Schwa says it can’t find something. A slow computer needs a while. */
+const OPENING = 60_000;
 
 export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: About; title: string; onEnd: (whole: boolean) => void }) {
   const navigate = useNavigate(), { spot } = useSchwa();
@@ -22,9 +24,10 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   const [lost, setLost] = useState('');
   const phone = usePhone(), [low, setLow] = useState(false); // on a phone the line is at the foot of the screen, or at the top when the button is there
   const layer = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), me = useRef<Moving>();
-  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, rect: '', el: null as HTMLElement | null, keys: false, place: null as null | { name: string; ready: boolean } });
+  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, opening: 0, rect: '', el: null as HTMLElement | null, keys: false, place: null as null | { name: string; ready: boolean } });
 
-  // Home, and back to sleep.
+  // Home, and back to sleep: unless Schwa was asked something else on the way.
+  const mine = useRef(schwa().now), sleep = () => { if (schwa().now === mine.current) rest(); };
   const end = useRef((whole: boolean) => { void whole; });
   end.current = (whole) => {
     const a = at.current;
@@ -33,9 +36,9 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
     onEnd(whole);
     if (ring.current) ring.current.hidden = true;
     const home = schwa().spot?.getBoundingClientRect(), s = me.current;
-    if (!s || !home || lessMotion()) return rest();
+    if (!s || !home || lessMotion()) return sleep();
     if (whole) s.to('happy');
-    window.setTimeout(() => { s.go(home.left + home.width / 2, home.bottom, { size: 34, then: 'rest' }); window.setTimeout(rest, 800); }, whole ? 700 : 0);
+    window.setTimeout(() => { s.go(home.left + home.width / 2, home.bottom, { size: 34, then: 'rest' }); window.setTimeout(sleep, 800); }, whole ? 700 : 0);
   };
   // The place first: where to go, and what of the teacher's own to open there.
   useEffect(() => {
@@ -64,13 +67,13 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       // Nothing of theirs there yet: how to make one. Lists take a moment, so wait before saying so.
       if (Date.now() - a.moved < 3500) return null;
       const make = find(readStep(none), about);
-      if (make && a.place) leg.say = a.place.name;
+      if (make && a.place && leg.say !== a.place.name) { leg.say = a.place.name; setLegs([...a.legs]); }
       return make;
     };
-    const next = (to: number) => { a.i = to; a.moved = Date.now(); a.missing = 0; a.rect = ''; a.el = null; if (to >= a.legs.length) return end.current(true); setI(to); };
+    const next = (to: number) => { a.i = to; a.moved = Date.now(); a.missing = a.opening = 0; a.rect = ''; a.el = null; if (to >= a.legs.length) return end.current(true); setI(to); };
     const done = (leg: Leg) => (leg.there ? leg.there() : leg.done === 'one' ? pickedCount() >= 1 : leg.done === 'more' ? pickedCount() >= 2 : false);
     const tick = () => {
-      if (a.over || a.lost) return;
+      if (a.over) return;
       if (!a.legs.length) { if (Date.now() - a.moved > 1200) end.current(true); return; }
       const leg = a.legs[a.i], after = a.legs[a.i + 1];
       if (done(leg)) return next(a.i + 1);
@@ -81,6 +84,9 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
         if (ring.current) ring.current.hidden = true;
         a.rect = '';
         a.missing ||= Date.now();
+        if (a.lost) return;
+        // The page is still opening (its bar isn’t there yet): nothing on it is missing, only late.
+        if (!schwa().spot && Date.now() - (a.opening ||= Date.now()) < OPENING) { a.moved = Date.now(); a.missing = 0; return; }
         const gone = Date.now() - a.missing;
         // The menu was closed: back to where it is opened.
         if (gone > 900) for (let j = a.i - 1; j >= 0; j--) if (!a.legs[j].there && look(a.legs[j])) return next(j);
@@ -88,6 +94,8 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
         return;
       }
       a.missing = 0;
+      // It came after all.
+      if (a.lost) { a.lost = false; setLost(''); }
       a.el = target;
       const r = target.getBoundingClientRect();
       if (r.top < 0 || r.bottom > innerHeight) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }

@@ -456,7 +456,7 @@ try {
   await shot(p, '5.03-add-a-task');
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
-  const importSteps = importTask.getByRole('tab');
+  const importSteps = importTask.getByRole('tab'); await importSteps.first().waitFor();
   assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Review task and key']);
   assert.equal(await importSteps.nth(1).isDisabled(), true, 'Mark the part waits for a source');
   const importHeights = [Math.round((await importTask.boundingBox()).height)];
