@@ -34,11 +34,11 @@ export function AiYesHost() {
   };
   const voice = open === 'voice';
   return (
-    <Window size="sm" className="ay" onClose={() => void answer(false)} outsideCloses={false}
+    <Window size="sm" className="ay" initial="window" onClose={() => void answer(false)} outsideCloses={false}
       title={voice ? 'Write down your voice notes?' : learner ? 'Can AI help you here?' : 'Before you use AI'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={() => void answer(false)}>Not now</button>
-        <button type="button" className="btn primary" data-autofocus disabled={busy} onClick={() => void answer(true)}>Agree</button>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void answer(true)}>Agree</button>
       </>}>
       {voice
         ? <p>AI can write down what you say, so people can read your voice note too. To do this, we send the sound to an AI company.</p>

@@ -457,7 +457,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
         {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
-        {msgs && msgs.length === 0 && <span className="hint chat-start">Say hello. You can tag people with @, and add questions, vocabulary boxes and more with +.</span>}
+        {msgs && msgs.length === 0 && !shut && !stopped && <span className="hint chat-start">Say hello. You can tag people with @, and add questions, vocabulary boxes and more with +.</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             <span className="chat-day-h">{d}</span>

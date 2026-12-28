@@ -379,13 +379,13 @@ function People() {
   ) : (
     <LearnerPane key={person!.key} p={person!} cls={cls} safety={withChats ? safety(person!, dms.get(person!.key)?.id) : []} onClose={closePane} />
   );
-  const more = (c: Chat): MenuItem[] => [
+  const more = (c: Chat): MenuItem[] => ([
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
     ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
     ...dmSafety(c),
     'sep',
     dropItem(c),
-  ];
+  ] as MenuItem[]).filter((x, i) => i || x !== 'sep');
   const paneButton = hasPane && !wide ? { label: paneName, open: pane, toggle: () => setPane((x) => !x) } : undefined;
 
   const name = user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Teacher';
