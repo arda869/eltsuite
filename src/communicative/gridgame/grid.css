@@ -6,7 +6,7 @@
 .gg .mini-back { background: linear-gradient(#8adcf0, #3fbfcf); } .gg[data-look='adult'] .mini-back { background: radial-gradient(circle at 45% 50%, #453022, #17131a 75%); } .gg[data-game='secretPicture'][data-look='young'] .mini-back { background: linear-gradient(#0d0f3a, #3a3080); } .gg[data-game='secretPicture'][data-look='adult'] .mini-back { background: radial-gradient(circle at 40% 45%, #42525a, #171d20 80%); }
 .gg-tools { position: absolute; z-index: 2; display: flex; gap: 8px; }
 .gg-plate { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 10px; pointer-events: none; }
-.gg .gg-plate .mini-plate { position: static; transform: none; width: auto; max-width: 100%; min-height: 0; padding: 7px 22px 9px; box-sizing: border-box; font-size: 24px; line-height: 1.15; }
+.gg .gg-plate .mini-plate { position: static; transform: none !important; /* simple.css moves it to the middle, and may come later. */ width: auto; max-width: 100%; min-height: 0; padding: 7px 22px 9px; box-sizing: border-box; font-size: 24px; line-height: 1.15; }
 .gg.is-tall .gg-plate .mini-plate { font-size: 19px; padding: 6px 14px 8px; } .gg.is-low .gg-plate .mini-plate { font-size: 17px; padding: 5px 12px 7px; }
 .gg .mini-plate i { font-style: normal; opacity: .55; } .gg-pair { text-wrap: balance; }
 .gg-clock { flex: none; padding: 6px 12px; border-radius: 16px; font: 800 16px/1 Karla, sans-serif; font-variant-numeric: tabular-nums; color: #fff; background: #1c1b4ac7; }

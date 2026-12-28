@@ -206,3 +206,10 @@ test('ready-made sets: eight or more for each game, each one playable, over the 
     }
   }
 });
+test('Noughts and crosses: at the end the board and the result stand apart, on any screen', async () => {
+  const { besideResult, shapeOf } = await import('../src/minigames/shape.ts');
+  for (const [w, h, cw, ch] of [[1920, 1080, 460, 330], [1060, 470, 420, 260], [390, 844, 366, 300], [844, 390, 460, 300], [700, 420, 400, 260]]) {
+    const s = shapeOf(w, h, 44), f = besideResult(s, { w: cw, h: ch }), board = { x: f.x + f.w * 0.21, r: f.x + f.w * 0.79, y: f.y, b: f.y + f.h };
+    assert.ok(board.x >= 0 && board.y >= 0 && board.b <= h && (board.r <= w - cw || board.b <= h - ch), `${w} by ${h}`); assert.ok(f.w * 0.58 > 130);
+  }
+});

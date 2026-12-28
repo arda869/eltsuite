@@ -239,7 +239,7 @@ export async function fromTask(s, base, axe, out) {
   await words.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Listen to this. ');
   ed = await open(); if (await button(p, 'Start again').count()) assert.fail('nothing was left unsaved');
   await ed.locator('input[type=file]').setInputFiles({ name: 'Bus.wav', mimeType: 'audio/wav', buffer: wav(2) }); await ed.locator('.sx-tl').waitFor();
-  await ed.getByRole('button', { name: 'Add to the lesson', exact: true }).click(); await ed.waitFor({ state: 'detached', timeout: 60000 });
+  await ed.getByRole('button', { name: 'Add to the task', exact: true }).click(); await ed.waitFor({ state: 'detached', timeout: 60000 });
   const bus = (await until(p, (l) => l.some((x) => x.row.name === 'Bus'), 'Bus')).filter((x) => x.row.name === 'Bus'); assert.equal(bus.length, 1); assert(bus[0].row.usedAt > 0);
   for (let k = 0; k < 40 && !(await inTask()).includes(bus[0].row.home.mediaId); k++) await p.waitForTimeout(250);
   assert((await inTask()).includes(bus[0].row.home.mediaId), 'it is in the task');

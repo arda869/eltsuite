@@ -125,7 +125,7 @@ export async function uploadKept(s, base) {
   const data = await p.evaluateHandle((bytes) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(bytes)], 'Bus stop.wav', { type: 'audio/wav' })); return d; }, [...wav(4)]);
   for (const type of ['dragenter', 'dragover', 'drop']) await p.locator('.ma-main, main').first().dispatchEvent(type, { dataTransfer: data });
   await editor(p); const box = p.getByRole('dialog', { name: 'Recording editor' });
-  assert.equal(await clips(p) > 0, true); assert.equal(await p.locator('.sx-tools button').count(), 0, 'My Files has nothing more to add it to');
+  assert.equal(await clips(p) > 0, true); assert.deepEqual(await p.locator('.sx-tools button').evaluateAll((l) => l.map((b) => b.getAttribute('aria-label') || b.textContent.trim())), ['Share', 'Add to a lesson'], 'My Files is where it is: only Share and Add to a lesson are offered');
   await p.locator('.ed-mark .suite-icon').last().click(); await box.waitFor({ state: 'detached', timeout: 60000 }); assert.equal(await askBox(p).count(), 0);
   await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/teacher1/archive/') && v.name === 'Bus stop'));
 }

@@ -36,7 +36,10 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 /* With a keyboard in use, each answer shows the number that chooses it. */
 .mini[data-keys] .mini-hit[data-key]::before { content: attr(data-key) / ''; position: absolute; top: 0; left: 0; }
 /* The holes of Pop up have their numbers painted beside them. */
-.mini[data-keys][data-game='popup']:not([data-look='simple']) .mini-hit::before { content: none; }
+/* These two say “press its number” before anybody has pressed a key, so with a keyboard to hand the numbers are there from the start. In Pop-ups they stand on the word, which covers the number of its own hole. */
+@media (hover: hover) and (pointer: fine) { .mini:is([data-game='popup'], [data-game='noughts']) .mini-hit[data-key]::before { content: attr(data-key) / ''; position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #17334a; color: #fff; border: 2px solid #fff; font: 700 13px/1 Karla, sans-serif; pointer-events: none; } }
+.mini[data-game='popup'] .mini-hit[data-key]::before { top: 36%; }
+.mini[data-game='popup'][data-look='simple'] .mini-hit[data-key]::before { top: 46%; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) { counter-reset: answer; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) button { counter-increment: answer; position: relative; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) button::before { content: counter(answer) / ''; position: absolute; top: -8px; left: -8px; }

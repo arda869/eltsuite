@@ -60,7 +60,8 @@ export function riverTrack(stage: Stage): World {
     // The wall over the water, with its piers and lamps.
     g.add(mesh(box(0.42, 0.95, LONG), wall, -4.6, 0.42, -LONG / 2), mesh(box(0.6, 0.12, LONG), coping, -4.6, 0.95, -LONG / 2), mesh(box(0.5, 4, LONG), wall, -4.7, -2, -LONG / 2));
     for (let k = 0; k < 4; k++) { const z = -(k + 0.5) * (LONG / 4); g.add(mesh(box(0.68, 1.1, 0.68), wall, -4.6, 0.52, z), mesh(box(0.8, 0.12, 0.8), coping, -4.6, 1.08, z)); }
-    for (let k = 0; k < 2; k++) g.add(street(-4.6, -(k * 2 + 0.5) * (LONG / 4)));
+    // Each lamp stands out over the water, on a pier of its own, so none ever passes in front of an answer.
+    for (let k = 0; k < 2; k++) { const z = -(k * 2 + 0.5) * (LONG / 4); g.add(street(-5.95, z), mesh(box(1.9, 1.1, 0.68), wall, -5.35, 0.52, z), mesh(box(2.0, 0.12, 0.8), coping, -5.35, 1.08, z)); }
     // The other side: trees in their beds, a bench, a street and its houses.
     g.add(mesh(box(2.6, 0.2, LONG), soil, 5.75, -0.12, -LONG / 2), mesh(box(0.18, 0.22, LONG), coping, 4.42, -0.02, -LONG / 2), mesh(box(6, 0.1, LONG), kit.mat('#3c3e4c', { rough: 0.7, coat: 0.3 }), 9.6, -0.15, -LONG / 2));
     g.add(tree(6.1, -5 - (n % 2) * 1.5, 0.95 + (n % 3) * 0.08), tree(6.2, -18, 1.08 - (n % 2) * 0.1), bench(5.1, -11.6));
