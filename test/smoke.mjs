@@ -4552,7 +4552,7 @@ const J = {
     const qs=p.locator('#questions');
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
-    await qs.getByText('The Teacher plan is £5 a month').waitFor();
+    await qs.getByText('The Teacher plan is £10 a month').waitFor();
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('Two questions are open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
     if(await qs.locator('p:visible').count())throw Error('A question does not close');
@@ -5276,42 +5276,6 @@ const J = {
     if(errors.length)throw Error(errors.join('; '));
     return s;
   },
-  'Pricing: four plans and schools, what is open today, no way to pay, and the comparison on a computer and a phone': async (b) => {
-    const ctx=await b.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
-    const same=(a,b,what)=>{if(String(a)!==String(b))throw Error(`${what}: ${a}, not ${b}`);};
-    await p.goto(BASE+'/pricing');await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    const plans=p.locator('.pr-plans > li');
-    same(await plans.locator('h2').allTextContents(),['Free','Teacher','Teacher with AI','Teacher with video'],'The plans');
-    same(await plans.locator('.pr-price strong').allTextContents(),['£0','£5','£8','£12'],'The prices');
-    same(await plans.locator('.pr-state').allTextContents(),['Open today','Not open yet','Not open yet','Coming soon'],'What is open');
-    same(await plans.getByText('a month, VAT included').count(),3,'Prices with VAT');
-    same(await p.locator('.pr-table thead th').evaluateAll(l=>l.map(h=>h.firstChild.textContent)),['Free','Teacher','Teacher with AI','Teacher with video','Schools'],'The comparison');
-    for(const words of ['Only the free plan is open today.','AI to help you make lessons','That’s 30 one-to-one lessons of an hour, 5 hours with 6 learners, or 2½ hours with 12.','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
-    if(/£10|credit|allowance/i.test(await p.locator('main').innerText()))throw Error('Pricing still has an old price or credits');
-    // The plans line up: names, prices, buttons and lists start at the same height.
-    for(const part of ['h2','.pr-price','a, .pub-main-button','.pr-gives'])same(new Set(await plans.evaluateAll((l,q)=>l.map(x=>Math.round(x.querySelector(q).getBoundingClientRect().top)),part)).size,1,'Rows across the plans, '+part);
-    // Nothing takes a payment: a plan that isn't open sends an email, about that plan.
-    if(await p.locator('a[href*="checkout"],a[href*="subscribe"],main input').count())throw Error('Pricing has a way to pay before payments open');
-    for(const name of ['Teacher','Teacher with AI','Teacher with video']){
-      const link=plans.filter({has:p.getByRole('heading',{name,exact:true})}).getByRole('link',{name:'Tell me when this plan opens'});
-      if(!decodeURIComponent(await link.getAttribute('href')).endsWith(`subject=Tell me when the ${name} plan opens`))throw Error(name+' does not email us about itself');
-    }
-    await plans.nth(3).getByRole('link').press('Enter');const ask=p.getByRole('dialog',{name:'When Teacher with video opens'});await ask.getByText('everything you make on the free plan stays yours').waitFor();await p.keyboard.press('Escape');await ask.waitFor({state:'detached'});
-    await axe(p,'Public pricing desktop, four plans',A11Y_FOUND);
-    // While the video beta is open to every teacher, the comparison says the same as the words above it.
-    same(await p.locator('.pr-table tbody tr').last().locator('td').allTextContents(),[...Array(3).fill('In beta for now, up to 5 hours a week'),'30 learner hours every week, coming soon','Agreed with you'],'Video in the comparison');
-    // On a phone the comparison shows one plan at a time, chosen by its price.
-    await p.setViewportSize({width:390,height:844});
-    const pick=p.getByRole('group',{name:'Plan to show'}),seen=()=>p.locator('.pr-table tbody tr').nth(6).locator('td:visible').allTextContents();
-    same(await seen(),'Not included','AI in the free plan');
-    await pick.getByRole('button',{name:'£8, Teacher with AI'}).press('Enter');
-    same(await seen(),'Included','AI in Teacher with AI');await p.locator('.pr-shown',{hasText:'Teacher with AI'}).waitFor();
-    if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a phone');
-    await axe(p,'Public pricing phone, four plans',A11Y_FOUND);
-    for(const width of [320,820,1100]){await p.setViewportSize({width,height:900});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a window of '+width);}
-    if(errors.length)throw Error(errors.join('; '));
-    return {ctx,p,errors};
-  },
   'Public homepage: new pages, navigation, images and mobile access': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:1000}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
@@ -5351,10 +5315,14 @@ const J = {
       // What src/lib/usage.ts records about a visit is on the page that says what we keep, with who can see it and for how long.
       if(path==='/privacy')for(const says of ['A record of your visits','Only ELT Suite’s super admins can see the record of your visits','each visit is deleted after 90 days'])await p.getByText(says).first().waitFor();
     }
-    // Pricing has a journey of its own (“Pricing: four plans…”).
+    // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
     await p.goto(BASE+'/pricing');
     await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    if(!String(await p.locator('.pr-schools').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
+    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').evaluateAll(l=>l.map(h=>h.firstChild.textContent))],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
+    await p.locator('.pr-plans').getByText('a month, VAT included').waitFor();
+    await p.getByText('After 12 paid months, your 13th month is free. We add it automatically.').waitFor();
+    if(await p.locator('.pr-questions h3').count()!==6)throw Error('Pricing needs its six questions');
+    if(!String(await p.locator('.pr-plans').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
     await p.locator('.pr-plans .pub-main-button').first().click();await p.getByRole('dialog',{name:'Ask for an invitation',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
     await axe(p,'Public pricing desktop',A11Y_FOUND);

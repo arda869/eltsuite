@@ -31,7 +31,7 @@ export function ContactPage() {
           <Faq list={[
             ['How do I get a teacher account?', open ? <>Choose “Sign up free” at the top of the page and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. <AskForInvitation />, and we’ll email you when there’s a place.</>],
             ['I’m a learner and I can’t get in. What do I do?', <>Ask your teacher first. They can check your name, your class code and your PIN. Then go to <a href={LEARN_URL}>learn.eltsuite.com</a> to join your class.</>],
-            ['What does ELT Suite cost?', <>You can start free, for as long as you like. The Teacher plan is £5 a month, or £8 with AI. Paid plans aren’t open yet. <Link to="/pricing">See what’s in each plan</Link>.</>],
+            ['What does ELT Suite cost?', <>You can start free, for as long as you like. The Teacher plan is £10 a month. <Link to="/pricing">See what’s in each plan</Link>.</>],
             ['Do I have to use AI?', <>No. You can plan, write and teach every lesson yourself. If you use AI, you choose when, and you check what it makes. <Link to="/ai-and-your-teaching">Read about AI and your teaching</Link>.</>],
             ['Can I keep using Zoom or Teams?', <>Yes. Add your meeting link to the lesson and teach the way you always do. ELT Suite has its own video calls too.</>],
             ['Can I print my lessons?', <>Yes. Print a lesson or save it as a PDF, with or without an answer key. Your learners don’t need to sign in.</>],
