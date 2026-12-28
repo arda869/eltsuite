@@ -57,6 +57,7 @@ import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
 import { readyIn } from '../minigames/kinds';
+import { sureOfSamples } from '../minigames/samples';
 import { miniGroup, miniGroups, miniName, type MiniGroup } from '../minigames/model';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
@@ -343,7 +344,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
-        { label: 'Share…', icon: 'person', onClick: () => setSharing(d) },
+        { label: 'Share…', icon: 'person', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),

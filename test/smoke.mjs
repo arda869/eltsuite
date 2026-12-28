@@ -6,6 +6,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
 import { chatGames } from './chat-games.mjs';
+import { gameShare } from './game-share.mjs';
 import { peoplePanes } from './people-panes.mjs';
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
@@ -9713,6 +9714,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'Minigames: Share gives a colleague the file and a learner only the game': async (b) => { const s = await session(b); await gameShare(s, BASE, axe, A11Y_FOUND); return s; },
   'Messages: a minigame is sent, played over the chat, and its score comes back': async (b) => { const s = await session(b); await chatGames(s, BASE, axe, A11Y_FOUND); return s; },
   'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },
   'People: a group someone has left': async (b) => {
