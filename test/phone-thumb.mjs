@@ -108,9 +108,26 @@ async function make(s, BASE) {
   assert.ok(stepped, 'the round button never had to step aside: this checks nothing');
 }
 
+async function chat(s, BASE) {
+  const d = await seedPeople(s.p, BASE), { p } = s, at = Date.now(), id = `chats/${d.miaChat}`, mia = await p.evaluate((k) => JSON.parse(localStorage.mockfs)[k].members.find((m) => m !== 'teacher1'), id), msg = (by, role, text, ago) => ({ by, name: by === mia ? 'Mia Chan' : 'Arda', role, text, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, at: at - ago });
+  await put(p, { [id]: { lastAt: at, last: msg(mia, 'learner', 'Is the lesson at six?', 0) }, [`${id}/msgs/a`]: msg(mia, 'learner', 'Hello.', 9e5), [`${id}/msgs/b`]: msg(mia, 'learner', 'Is the lesson at six?', 6e4) });
+  for (const width of [390, 320]) {
+    const f = await device(s, width, width === 320 ? 568 : 844), bub = f.locator('.bub').filter({ hasText: 'Is the lesson at six?' }).last(), sheet = f.getByRole('dialog', { name: 'Message from Mia' });
+    await f.goto(`${BASE}/people?c=${d.miaChat}`); await bub.waitFor(); await f.waitForTimeout(500); await room(f, PRESS('.chat-head') + ', ' + PRESS('.chat-compose'), `A chat at ${width} px`); await pic(f, `chat-${width}`);
+    const top = f.locator('.chat-head'); assert.ok(await top.evaluate((e) => e.scrollWidth <= e.clientWidth && getComputedStyle(e.querySelector('.pho-back')).color === getComputedStyle(document.body).color), 'the arrow is the usual one');
+    assert.equal(await top.getByRole('button', { name: /^About/ }).count(), 0, 'About is not there twice'); await top.getByRole('button', { name: /^Mia Chan/ }).tap(); await f.locator('.pp-pan').waitFor(); await f.waitForTimeout(400); await pic(f, `chat-about-${width}`); await f.locator('.pp-pan').getByRole('button', { name: /^(Close|Back)/ }).first().tap(); await f.locator('.pp-pan').waitFor({ state: 'detached' });
+    await hold(f, bub.locator('.bub-box')); await sheet.waitFor(); await f.waitForTimeout(400); await room(f, PRESS('.bub-sheet'), 'What can be done with a message'); await pic(f, `chat-sheet-${width}`);
+    assert.ok(await sheet.evaluate((e) => e.getBoundingClientRect().bottom >= innerHeight - 1 && e.scrollWidth <= e.clientWidth), 'it comes from below, all of it on the screen');
+    await sheet.getByRole('button', { name: 'Reply', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); await f.locator('.chat-replying').waitFor();
+    await bub.locator('.bub-box').tap(); await sheet.locator('.bub-emo button').first().tap(); await sheet.waitFor({ state: 'detached' }); await until(f, 'The message has it', async () => (await bub.locator('.bub-react').count()) === 1);
+    await f.locator('.chat-head .pho-back').tap(); await f.locator('.pp-search').waitFor(); await f.waitForTimeout(300); await room(f, PRESS('.pp-side'), `People at ${width} px`); await pic(f, `people-${width}`); await f.context().close();
+  }
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
   'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
   'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
+  'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
 };
