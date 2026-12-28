@@ -124,7 +124,7 @@ function Lobby({ code, link, name: known, signedIn, onJoin }: { code: string; li
       return known;
     }
   });
-  const p = usePreview({ url: link.url, title: link.title, kind: link.kind });
+  const p = usePreview({ url: link.url, title: link.title, kind: link.kind, code });
   const join = () => {
     try {
       if (!signedIn) localStorage.setItem('ll.guestName', name.trim());

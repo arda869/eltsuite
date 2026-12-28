@@ -1,0 +1,93 @@
+/* What stands where in Battleships and Secret picture (layout.ts): its bar, what to say, the headings, and the column beside the board. */
+.gg[data-levels] .gg-tools { align-items: center; }
+.gg[data-levels] .gg-tools button { width: var(--ctl) !important; min-width: 0; height: var(--ctl); border-radius: calc(var(--ctl) * 0.32); }
+.gg[data-levels] .gg-tools svg { width: calc(var(--ctl) * 0.5); height: calc(var(--ctl) * 0.5); }
+.gg-turn { position: absolute; z-index: 1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; pointer-events: none; }
+.gg[data-levels] .gg-turn .mini-pill { height: var(--ctl); padding: 0 calc(var(--ctl) * 0.36); border-radius: calc(var(--ctl) * 0.32); font: 800 calc(var(--small) * 1.12)/1 Karla, sans-serif; letter-spacing: 0; text-shadow: none; white-space: nowrap; }
+.gg[data-levels]:not([data-look='simple']) :is(.gg-tools button, .gg-turn .mini-pill) { background: #17334af2; box-shadow: 0 2px 6px #0b1f2e40; }
+.gg[data-levels][data-look='adult'] :is(.gg-tools button, .gg-turn .mini-pill) { background: #14161ff2; border: 1px solid #ffffff30; }
+.gg[data-levels] .gg-turn .mini-pill.mini-turn { background: #b3430f; }
+.gg[data-levels][data-look='adult'] .gg-turn .mini-pill.mini-turn { color: #241f1c; background: #f0c27c; }
+.gg[data-levels][data-look='simple'] .gg-turn .mini-pill.mini-turn { color: #262420; background: #f4bf4f; }
+
+/* What to say: a light card across the top. */
+.gg[data-levels] .gg-plate { align-items: stretch; }
+.gg[data-levels] .gg-plate .mini-plate { display: flex; align-items: center; justify-content: center; width: 100%; padding: 2px calc(var(--u) * 3) 4px; border-radius: calc(var(--u) * 3); line-height: 1.15; text-align: center; text-wrap: balance; }
+.gg[data-levels]:is(.is-tall, .is-low) .gg-plate .mini-plate { padding: 2px 12px 4px; border-radius: 16px; }
+.gg[data-levels][data-look='simple'] .gg-plate .mini-plate { border-radius: 14px; }
+.gg[data-levels][data-look='adult'] .gg-plate .mini-plate { color: #241f1c; background: #f7f0e2; border: 0; box-shadow: inset 0 0 0 1px #fff, 0 6px 20px #0006; font-family: Fraunces, serif; font-weight: 600; text-shadow: none; }
+
+/* The headings: level, one size on each side of the board, on two or three levels where they need the room. */
+.gg[data-levels] :is(.gg-side, .gg-top) b { border-radius: calc(var(--fs) * 0.5); padding: calc(var(--fs) * 0.14) calc(var(--fs) * 0.4) calc(var(--fs) * 0.2); }
+.gg[data-levels] :is(.gg-side, .gg-top) > span { padding: 0; line-height: 1.08; }
+.gg[data-levels] :is(.gg-side, .gg-top).is-short b { min-width: 1.35em; padding: 1px 4px 3px; box-sizing: border-box; text-align: center; }
+.gg[data-levels] .gg-side > span { padding-right: 3px; }
+.gg[data-levels] .gg-top b { position: relative; z-index: 1; }
+.gg[data-levels]:not([data-levels='1']) .gg-top > span::before { content: ''; position: absolute; left: calc(var(--in) - 1px); width: 2px; height: var(--to); background: #1d2b5266; }
+.gg[data-levels][data-game='secretPicture'] .gg-top > span::before { bottom: 100%; }
+.gg[data-levels][data-game='ships'] .gg-top > span::before { top: 100%; }
+.gg[data-levels] .gg-top > span[data-on]::before { width: 3px !important; background: #c2255c !important; }
+.gg[data-levels][data-look='adult'] :is(.gg-side, .gg-top) > span { color: #241f1c; }
+.gg[data-levels][data-look='adult'] :is(.gg-side, .gg-top) b { background: #f3e9d4; box-shadow: 0 2px 5px #0005; border-radius: 6px; }
+.gg[data-levels][data-look='adult'] [data-on] b { color: #1c1408; background: #f2b64c; }
+.gg[data-levels][data-look='adult'] .gg-top > span::before { background: #f3e9d480; } .gg[data-levels][data-look='adult'] .gg-top > span[data-on]::before { background: #f2b64c !important; }
+.gg[data-levels][data-game='secretPicture'][data-look='young'] :is(.gg-side, .gg-top) > span { color: #1d2b52; }
+.gg[data-levels][data-game='secretPicture'][data-look='young'] :is(.gg-side, .gg-top) b { background: #fffdf5; box-shadow: 0 2px 0 #1d2b5238; }
+.gg[data-levels][data-game='secretPicture'][data-look='young'] [data-on] b { color: #2b1d52; background: #ffd23e; }
+.gg[data-levels][data-game='secretPicture'][data-look='young'] .gg-top > span::before { background: #ffffff80; } .gg[data-levels][data-look='young'][data-game='secretPicture'] .gg-top > span[data-on]::before { background: #ffd23e !important; }
+.gg[data-levels][data-look='simple'] .gg-top > span[data-on]::before { background: #d9940f !important; }
+.gg[data-levels] .gg-beam { background: #ffe07a4d; box-shadow: none; }
+.gg[data-levels][data-look='simple'] .gg-beam { background: #f4bf4f59; }
+
+/* Whose boards they are. */
+.gg[data-levels] :is(.gg-swap span, .gg-owner) { font-size: max(14px, calc(var(--u) * 2.7)); border-radius: 9px; padding: 3px 9px 4px; background: #17334af2; }
+.gg[data-levels].is-wide .gg-owner { font-size: max(14px, calc(var(--u) * 2.5)) !important; white-space: nowrap; }
+.gg[data-levels][data-look='simple'] :is(.gg-swap span, .gg-owner) { background: #3f4a55; }
+
+/* The note and the buttons, in the same column. */
+.gg[data-levels] .gg-acts { gap: calc(var(--u) * 1.6); }
+.gg[data-levels].is-wide .gg-tell { font-size: calc(var(--u) * 2.9); padding: calc(var(--u) * 1.3) calc(var(--u) * 1.6); border-radius: calc(var(--u) * 2); }
+.gg[data-levels].is-wide .gg-tell small { font-size: max(14px, calc(var(--u) * 2.5)); }
+.gg[data-levels].is-wide .gg-said p { font-size: calc(var(--u) * 3.3); } .gg[data-levels].is-wide .gg-said small { font-size: calc(var(--u) * 2.6); }
+.gg[data-levels].is-wide .talk-btn, .gg[data-levels].is-wide .gg-acts :is(.mini-go, .mini-other) { min-height: calc(var(--u) * 10); font-size: calc(var(--u) * 3.8); line-height: 1.05; border-radius: calc(var(--u) * 3); padding: 4px 8px; white-space: normal; gap: calc(var(--u) * 1.3); }
+.gg[data-levels].is-wide .talk-mic { width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); } .gg[data-levels].is-wide .talk-mic svg { width: 58%; height: 58%; }
+.gg[data-levels].is-wide .gg-link { font-size: calc(var(--u) * 2.6); min-height: max(34px, calc(var(--u) * 6.4)); padding-inline: 4px; white-space: nowrap; }
+.gg[data-levels] .gg-link { align-self: stretch; min-height: 44px; margin: 0; color: #1d2b52; background: #fffdf5; border-radius: 14px; text-shadow: none; text-decoration: none; }
+.gg[data-levels][data-look='adult'] .gg-link { color: #241f1c; background: #e9dfca; border-radius: 10px; } .gg[data-levels][data-look='simple'] .gg-link { border-radius: 10px; }
+.gg[data-levels] .gg-say { gap: calc(var(--u) * 1.6); }
+.gg[data-levels].is-tall .gg-acts { justify-content: flex-end; } .gg[data-levels]:is(.is-tall, .is-low) .gg-acts { gap: 8px; } .gg[data-levels]:is(.is-tall, .is-low) .gg-say { gap: 8px; }
+.gg[data-levels].is-tall .talk-btn { min-height: 60px; font-size: 22px; border-radius: 18px; } .gg[data-levels].is-tall .gg-tell { font-size: 16px; }
+.gg[data-levels].is-low .gg-acts > :first-child { margin-left: calc(var(--sm) + 12px); }
+.gg[data-levels].is-low .gg-acts > :first-child { margin-bottom: auto; }
+.gg[data-levels].is-low .talk-btn { min-height: 52px; font-size: 21px; border-radius: 16px; } .gg[data-levels].is-low .gg-link { min-height: 38px; }
+
+/* A blue evening, not a dark purple night. */
+.gg[data-levels][data-game='secretPicture'][data-look='young'], .gg[data-levels][data-game='secretPicture'][data-look='young'] .mini-back { background: #3f8fc9; }
+.gg[data-levels][data-game='secretPicture'][data-look='adult'], .gg[data-levels][data-game='secretPicture'][data-look='adult'] .mini-back { background: #6f807e; }
+
+.gg[data-levels].is-low .gg-say { grid-template-columns: 1.35fr 1fr; align-items: stretch; } .gg[data-levels].is-low .gg-link { min-height: 40px; }
+.gg[data-levels].is-low .gg-acts > :first-child { min-height: calc(var(--smh) + 28px); display: grid; align-content: center; box-sizing: border-box; }
+.gg[data-levels]:is(.is-tall, .is-low) .gg-swap span { left: 0; transform: none; font-size: 14px; padding: 2px 6px 3px; }
+.gg[data-levels] .gg-side.is-short b { padding: 0 4px 1px; }
+.gg[data-levels] .gg-top b { white-space: normal; }
+/* The words on the button name what to say, on two lines where the column is narrow. */
+.gg[data-levels] .talk-btn { white-space: normal !important; line-height: 1.05; text-align: left; font-size: calc(var(--u) * 3.6) !important; }
+.gg[data-levels].is-tall .talk-btn { font-size: 19px !important; } .gg[data-levels].is-low .talk-btn { font-size: 18px !important; }
+/* A tablet held upright: the phone's places, written larger. */
+.gg[data-levels].is-tall .talk-btn { min-height: calc(var(--k) * 60px); font-size: calc(var(--k) * 19px) !important; } .gg[data-levels].is-tall .gg-tell { font-size: calc(var(--k) * 16px); }
+.gg[data-levels].is-tall .gg-link { min-height: calc(var(--k) * 44px); font-size: calc(var(--k) * 16px); } .gg[data-levels].is-tall :is(.gg-swap span, .gg-owner:not(.is-foot)) { font-size: calc(var(--k) * 14px); }
+/* A class board has room beside the board: the note and the buttons are read from the back of the room. */
+.gg[data-levels].is-wide.is-roomy .gg-tell { font-size: calc(var(--u) * 4.2); } .gg[data-levels].is-wide.is-roomy .gg-tell small { font-size: calc(var(--u) * 3.4); }
+.gg[data-levels].is-wide.is-roomy .gg-said p { font-size: calc(var(--u) * 4.2); } .gg[data-levels].is-wide.is-roomy .gg-said small { font-size: calc(var(--u) * 3.4); }
+.gg[data-levels].is-wide.is-roomy .talk-btn { font-size: calc(var(--u) * 4.8) !important; } .gg[data-levels].is-wide.is-roomy .gg-link { font-size: calc(var(--u) * 3.8); min-height: calc(var(--u) * 7.4); }
+.gg[data-levels].is-wide.is-roomy .gg-owner { font-size: calc(var(--u) * 3.2) !important; }
+
+/* What the partner has just said is in the line at the top, with a button to hear it again. */
+.gg-heard { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); } .gg-heard small { display: block; font: 700 max(14px, 0.45em)/1.2 Karla, sans-serif; letter-spacing: 0; opacity: 0.75; }
+.gg-heard .gg-hear { width: max(44px, calc(var(--u) * 8.5)); height: max(44px, calc(var(--u) * 8.5)); pointer-events: auto; } .gg-heard .gg-hear svg { width: 52%; height: 52%; }
+/* Nothing in the column is ever squeezed, and what the buttons already say gives way to the last answer. */
+.gg[data-levels] .gg-acts > * { flex: none; } .gg[data-levels] .gg-said + .gg-tell:not(.is-slip):has(+ .gg-say) { display: none; }
+.gg[data-levels]:not(.is-wide) .gg-tell small { font-size: 14px; }
+/* The end of Secret picture: both pictures in the middle, and what they were under them, or beside them on a phone on its side. */
+.gg[data-levels][data-even].is-wide .gg-acts { flex-direction: row; align-items: center; justify-content: center; } .gg[data-levels][data-even].is-wide .gg-said > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 calc(var(--u) * 5); }
+.gg[data-levels][data-even].is-low .gg-acts > :first-child { min-height: 0; margin: 0 0 auto; }

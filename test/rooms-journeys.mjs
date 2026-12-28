@@ -6,7 +6,7 @@ const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lee', 'Ken Ho', 'Ana Silva', 'Tom B
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 
 // An online lesson with a task in two private versions, seven learners and the class's own groups.
-async function lesson(s, BASE) {
+export async function lesson(s, BASE) {
   const { p } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   s.d = await p.evaluate((names) => {
@@ -35,7 +35,7 @@ async function lesson(s, BASE) {
   s.at = `${BASE}/class/${s.d.classId}/lesson/${s.d.itemId}?task=meet-a`;
   return s.d;
 }
-const put = (q, patch) => q.evaluate(async (patch) => {
+export const put = (q, patch) => q.evaluate(async (patch) => {
   const { doc, setDoc, deleteDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts');
   for (const [k, v] of Object.entries(patch)) { if (v === null) { await deleteDoc(doc(db, k)); continue; } const x = { ...v }; for (const f of ['at', 'updatedAt']) if (typeof x[f] === 'number') x[f] = { __ts: x[f] }; await setDoc(doc(db, k), x, { merge: true }); }
 }, patch);
@@ -54,7 +54,7 @@ async function here(q, d, who) {
   await seat(q, d, 'mock:/class', Object.fromEntries(Object.keys(who).map((n) => [n, {}])));
 }
 // An online lesson shows the teacher themselves first. how: the button they press there; null when there is no such window.
-async function teach(p, at, how = 'Start without video') {
+export async function teach(p, at, how = 'Start without video') {
   await p.goto(at);
   await p.locator('.task-list .task-row').first().waitFor();
   await p.locator('.mode-btn').click();
@@ -63,11 +63,11 @@ async function teach(p, at, how = 'Start without video') {
   if (how) await p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: how, exact: true }).click();
   await p.locator('.live-panel').waitFor();
 }
-async function call(p) {
+export async function call(p) {
   await p.getByRole('button', { name: 'Start video', exact: true }).click();
   await p.locator('.rm-host .rm-pane').waitFor();
 }
-async function learner(s, BASE, name, phone = true) {
+export async function learner(s, BASE, name, phone = true) {
   // Opened from the teacher's tab, so both share one process: the stand-in database saves all of itself
   // at once, and two processes doing that at the same moment lose each other's changes. Firestore doesn't.
   const [l] = await Promise.all([s.ctx.waitForEvent('page'), s.p.evaluate(() => void window.open('about:blank'))]);
@@ -83,9 +83,11 @@ async function leaveVideo(p) {
   await p.getByRole('dialog').getByRole('button', { name: 'Leave the video' }).click();
 }
 // A learner sees themselves first, then joins.
-async function joinVideo(l) {
+export async function joinVideo(l, { cam = true } = {}) {
   await l.getByRole('button', { name: 'Join the video' }).click();
-  await l.getByRole('dialog', { name: 'Join the video' }).getByRole('button', { name: 'Join', exact: true }).click();
+  const w = l.getByRole('dialog', { name: 'Join the video' });
+  if (!cam) await w.getByRole('button', { name: 'Turn off your camera' }).click();
+  await w.getByRole('button', { name: 'Join', exact: true }).click();
 }
 // This person's own seat, wherever it is: the room, the microphone and the camera.
 const seatOf = (q, name) => q.evaluate((name) => Object.entries(JSON.parse(localStorage.mockcalls || '{}')).flatMap(([room, x]) => Object.entries(x).filter(([id, y]) => !id.startsWith('s-') && String(y.name).startsWith(name)).map(([, y]) => ({ room, mic: !!y.audio, cam: !!y.video })))[0] ?? null, name);

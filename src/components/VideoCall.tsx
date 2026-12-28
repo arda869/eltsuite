@@ -6,6 +6,10 @@ import type { ClassDoc } from '../lib/classes';
 import { openCall, openCallNow, useOpenCall, wasInVideo, type OpenCall } from '../lib/calls';
 import { isLive, liveRef, micsStartOff, type LiveState } from '../lib/live';
 
+// Where the class meets now: our own tool while a super admin has chosen it for this class, and its Daily room
+// otherwise. The server sets it (functions/calls/classCall.js), so everyone is in the same one.
+export const classRoomUrl = (c: Pick<ClassDoc, 'video'>) => c.video?.own || c.video?.url || '';
+
 // The class's own video room (made by scripts/video.mjs). Teachers join as hosts: mute, remove,
 // share the screen. It opens in the Rooms call window, beside the lesson or the whole screen.
 export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}) {
@@ -13,7 +17,7 @@ export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>,
 }
 async function classCall(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}): Promise<OpenCall> {
   const token = teacher && !room ? ((await getDoc(doc(db, 'classes', c.id, 'video', 'host')).catch(() => null))?.data()?.token as string | undefined) : undefined;
-  return { url: room?.url ?? c.video!.url, title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id, ...(room?.group ? { group: room.group } : {}), ...start };
+  return { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id, ...(room?.group ? { group: room.group } : {}), ...start };
 }
 
 // People see and set their camera and microphone first (JoinVideo, shown by CallHost over any page), and start
@@ -29,7 +33,7 @@ export async function previewClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video
   if (!room && !c.video?.url) return;
   const live = start ? null : ((await getDoc(liveRef(c.id)).catch(() => null))?.data() as LiveState | undefined);
   const quiet = start?.quiet ?? (isLive(live) && micsStartOff(live, c.learnerCount));
-  askToJoin({ ...more, quiet, call: { url: room?.url ?? c.video!.url, title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', classId: c.id, micOff: quiet } });
+  askToJoin({ ...more, quiet, call: { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', classId: c.id, micOff: quiet } });
 }
 
 // Online, a lesson and its video start and end together (LessonEditor's startTeaching and toggleTeaching).

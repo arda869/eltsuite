@@ -1,6 +1,6 @@
 import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { onEngineEnded, startEngine, stopEngine } from './callEngine';
+import { engineState, isOwn, isOwnClass, onEngineEnded, onEngineMoved, startEngine, stopEngine } from './callEngine';
 import { setActivity } from './status';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { app, auth, db } from './firebase';
@@ -16,6 +16,8 @@ export type ChatCall = { url: string; room: string; kind: CallKind; by: string; 
 export const RING_MS = 45_000;
 export const CALL_MAX_MS = 8 * 3600e3;
 export const finishReservedRoom = (url: string) => {
+  // On our own tool the server looks whether anyone is still in it, and counts it if not.
+  if (isOwn(url)) return void (auth.currentUser && httpsCallable(getFunctions(app, 'us-central1'), 'ownCall')({ do: 'left', call: url.slice(4), sid: engineState().tiles.find((t) => t.local)?.id }).catch(() => {}));
   const room = url.split('/').filter(Boolean).pop() ?? '';
   if (!room.startsWith('r-') || !auth.currentUser) return;
   void httpsCallable<{ room: string }, { finished: boolean }>(getFunctions(app, 'us-central1'), 'endCallRoom')({ room }).catch(() => {});
@@ -126,6 +128,23 @@ onEngineEnded(() => {
   keepLast();
   say({ t: 'gone' });
 });
+// The same call, in another room: nobody has to do anything.
+const goOn = (url: string) => {
+  if (!current) return;
+  const s = engineState(), was = s.status === 'joined' ? { micOff: !s.mic, camOff: !s.cam } : {}; // as this person had them
+  set({ ...current, ...was, url });
+  void startEngine(current);
+};
+onEngineMoved(goOn);
+/** A class on our own tool goes to its Daily room, everyone in it together, for the rest of the lesson. Returns when this page is in it. */
+export async function moveToSpareRoom() {
+  const c = current;
+  if (!c || !isOwnClass(c.url)) return;
+  const { url } = (await httpsCallable<unknown, { url: string }>(getFunctions(app, 'us-central1'), 'ownCall')({ do: 'spare', call: c.url.slice(4) })).data;
+  if (current && current.url !== url) goOn(url);
+  for (let i = 0; i < 100 && !(engineState().call?.url === url && engineState().status !== 'joining'); i++) await new Promise((r) => setTimeout(r, 250));
+  if (engineState().status !== 'joined') throw Error('The other room did not open');
+}
 export const openCallNow = () => current;
 // The class video this person was in, kept on the device until they leave it: after a reload or a closed tab,
 // the lesson offers the way back.

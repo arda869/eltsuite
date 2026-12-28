@@ -5,10 +5,11 @@ import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';
 import { createPortal } from 'react-dom';
-import { callLinkUrl, leaveCall, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
+import { ask, tell } from '../lib/ask';
+import { callLinkUrl, leaveCall, moveToSpareRoom, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { BACKGROUNDS, callMe, clearAsk, clearError, host, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
+import { BACKGROUNDS, callMe, clearAsk, clearError, host, isOwn, isOwnClass, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
@@ -85,6 +86,12 @@ export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTra
   }, [track]);
   return <video ref={ref} className={'ks-v' + (mirror ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
 }
+// Where someone's tile is, so the call sends their picture in the size it is drawn here, or not at all when it isn't.
+export function useSeen<T extends HTMLElement>(t: Tile) {
+  const ref = useRef<T>(null);
+  useEffect(() => (!t.local && ref.current ? pictureAt(t.id, ref.current) : undefined), [t.id, t.local]);
+  return ref;
+}
 // The others' voices: a call object leaves playing them to us.
 export function Voices({ tiles }: { tiles: Tile[] }) {
   return (
@@ -110,10 +117,11 @@ function Voice({ track }: { track: MediaStreamTrack }) {
 function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?: boolean; teacher: boolean; small?: boolean }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useDismiss<HTMLSpanElement>(menu, () => setMenu(false));
+  const box = useSeen<HTMLDivElement>(t);
   const hand = !!s.hands[t.id];
   const speaking = s.speaker === t.id && t.audio && !t.local;
   return (
-    <div className={'ks-tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '') + (t.video ? '' : ' novideo')}>
+    <div ref={box} className={'ks-tile' + (speaking ? ' speaking' : '') + (big ? ' big' : '') + (t.video ? '' : ' novideo')}>
       {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <Face t={t} big={big} />}
       <span className="ks-name">
         {!t.audio && (
@@ -406,6 +414,11 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
 }
 
 // Devices, noise, backgrounds and the call's link: the same menu in the call window and inside a lesson.
+// The teacher's way out when the class's call on our own tool is bad: its Daily room is always ready beside it.
+async function moveClass() {
+  if (!(await ask('Move everyone to the class’s other video room? The call stops for a moment and starts again by itself. Your lesson and its answers stay open. The class uses the other room for the rest of this lesson.', { ok: 'Move the class' }))) return;
+  await moveToSpareRoom().catch(() => tell('We couldn’t move the class just now. Check your connection and try again. Your lesson is safe.'));
+}
 export function MoreMenu({ s, call, close, children }: { s: EngineState; call: OpenCall; close: () => void; children?: ReactNode }) {
   const ownRef = useRef<HTMLInputElement>(null);
   const mics = s.devices.filter((d) => d.kind === 'audioinput');
@@ -432,6 +445,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
         Reduce background noise
       </button>
+      {!isOwn(call.url) && <>
       <span className="ks-k">Background</span>
       <div className="ks-bgs" role="group" aria-label="Background">
         <button type="button" role="menuitemradio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
@@ -459,6 +473,16 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         />
       </div>
       {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
+      </>}
+      {isOwnClass(call.url) && !call.group && s.tiles.some((t) => t.local && t.owner) && (
+        <>
+          <span className="ks-k">If the call isn’t working well</span>
+          <button role="menuitem" onClick={() => (close(), void moveClass())}>
+            <span className="ks-tick" />
+            Move the class to its other room
+          </button>
+        </>
+      )}
       {call.code && (
         <>
           <span className="ks-k">Link</span>
