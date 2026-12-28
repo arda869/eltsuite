@@ -309,6 +309,21 @@ the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`
 (`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
 session is online and its lesson, if it has one, is an online lesson.
 
+## What runs calls: Daily or our own tool
+
+Daily runs every call unless a super admin turns on our own tool for a kind of call (Super Admin → Apps → What runs calls,
+`admin/calls`: `oneToOne`, `together`). `startCallRoom` decides when a call starts, so a call that is on keeps its tool; its
+address then is `own:<id>`, not a Daily one. `src/lib/callEngine.ts` is the seam: every screen uses it, and Daily, our own
+(`src/lib/ownCall.ts`) and the test stand-in have the same methods and events. Keep a screen from asking which one it is.
+Our own calls are for two people in a chat: browser to browser, through Cloudflare's relay (TURN) whenever a learner is in
+the call, so neither device learns the other's address. The server (`functions/calls/own-core.js`) says who may be in, gives
+each a pass, turns off, removes, counts (`ownCallUse/{month}`, `scripts/own-calls.mjs`) and moves the call to a Daily room
+when a third person comes or the relay says no. The browsers find each other through `ownCalls/{id}` in the Realtime
+Database; its rules keep each to their own part. The key is two Firebase secrets, `CLOUDFLARE_TURN_KEY_ID` and
+`CLOUDFLARE_TURN_KEY_TOKEN`; without them the function is live, the switch says what is missing and Daily carries on
+(`functions/calls/preflight.mjs`). Check with `test/own-calls-access.mjs` and `test/own-calls-ui.mjs`: real calls between two
+pages through a small relay of our own (`test/relay.mjs`), with the network cut, slow and lossy.
+
 ## Recording an online lesson
 
 Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no
