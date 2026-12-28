@@ -211,7 +211,7 @@ export async function editRefused(s, base, axe, found) {
   await openBlock(p, 'Plain Windows');
   await p.keyboard.press('Control+End');
   await p.keyboard.type(' Çiğdem agrees.');
-  await p.getByText(/doesn’t have .* in its font. We’ve used a close match, Liberation Serif/).waitFor({ timeout: 20000 });
+  await p.getByText(/This PDF’s font doesn’t have the letters? .*\. We’ve used a similar font, Liberation Serif/).waitFor({ timeout: 20000 });
   await shot(p, 'edit-font-note');
   // Everything chosen and typed over: only this block's words, never the page or its boxes.
   await p.keyboard.press('Control+a');

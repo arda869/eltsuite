@@ -222,7 +222,7 @@ export async function explainWords(s, base, axe, found) {
   await word('station').click({ timeout: 60000 }); await p.getByLabel('Meaning of station').fill('the place where trains stop');
   await word('expensive').click(); await p.getByLabel('Meaning of expensive').fill('it costs a lot of money');
   await word('breakfast').click(); // no meaning yet, so not on the page
-  await p.getByText('One word has no meaning yet, so the word stays off the page.').waitFor();
+  await p.getByText('One word has no meaning yet, so the word is left off the page.').waitFor();
   if (axe) await axe(p, 'PDF: Explain words', found);
   assert.equal(await p.locator('[data-words]').count(), 0, 'nothing goes on the page by itself');
   await put.click(); await p.locator('[data-words="0"]').waitFor({ timeout: 60000 });

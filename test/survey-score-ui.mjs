@@ -90,7 +90,7 @@ try {
   await t.getByRole('button', { name: 'Edit task', exact: true }).click();
   // It shows as learners see it; clicking it chooses it, and its form is in its settings (from the small bar's
   // “Settings” where the pane is closed).
-  await t.getByRole('button', { name: 'Survey. Click to choose it', exact: true }).first().click();
+  await t.getByRole('button', { name: 'Questionnaire. Click to choose it', exact: true }).first().click();
   { const win = t.locator('.el-win'), button = t.locator('.el-quick').getByRole('button', { name: 'Settings', exact: true }); await win.or(button).first().waitFor(); if (!await win.count()) await button.click(); await win.first().waitFor(); }
   const node = t.locator('.sv-node').first();
   await node.waitFor();
@@ -104,7 +104,7 @@ try {
   assert.equal(await ranges.locator('.sv-range').count(), 3);
   assert.equal(await node.locator('.sv-range-issues').count(), 0, 'three ranges cover every total, with no overlap');
   // The open answer says it has no points.
-  await node.getByText('An open answer has no points. It doesn’t change the score.', { exact: true }).waitFor();
+  await node.getByText('An open answer has no points.', { exact: true }).waitFor();
   // Give the third choice of the first question 4 points: the highest total becomes 12, which no range holds yet.
   await node.getByRole('spinbutton', { name: 'Points for option 3' }).first().fill('4');
   await ranges.getByText('Scores run from 3 to 12.', { exact: true }).waitFor();

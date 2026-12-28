@@ -38,7 +38,7 @@ const shot = async (target, name) => {
 };
 const KINDS = [
   { kind: 'findSomeone', label: 'Find someone who', task: 'Weekend mingle', slug: 'find-someone', chips: ['10 prompts', 'Whole class', 'List', 'Extra detail'], first: 'went to the cinema', more: 'and 2 more', useful: 'Did you…? · Yes, I did. · No, I didn’t.', grid: 'Prompts', ready: 'Learners need 6 to 16 prompts. You have 10.' },
-  { kind: 'survey', label: 'Class survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'Whole class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have at least two answers to choose from.' },
+  { kind: 'survey', label: 'Class survey', task: 'After class survey', slug: 'survey', chips: ['3 questions', 'Whole class'], first: 'How do you get to class?', more: '', useful: 'Most of us… · Some people… · Nobody…', grid: 'Questions', ready: 'All 3 questions have two answers or more.' },
   { kind: 'cue', label: 'Cue cards', task: 'Phone shop role play', slug: 'cue-cards', chips: ['3 cards', 'Whole class'], first: 'You are a customer in a shop', more: '', useful: 'Could I…? · I’m afraid… · Would you like…?', grid: 'Cards', ready: '3 cards to share out. Each learner only sees their own.' },
 ];
 
@@ -85,6 +85,7 @@ try {
     await node.locator('.ca-part').first().click();
     await win.waitFor();
     assert.equal(await win.getAttribute('aria-label'), `${k.label} settings`);
+    await win.locator('.el-sec').first().waitFor();
     const sections = await win.locator('.el-sec').evaluateAll(list => list.map(sec => sec.getAttribute('aria-label') ?? sec.querySelector('.el-more-toggle')?.textContent?.trim() ?? ''));
     // The chosen part first, then the whole activity, More settings, and everything as a list.
     assert.match(sections[0], /^This /); assert.equal(sections[1], 'The whole activity'); assert.equal(sections[2], 'More settings');
