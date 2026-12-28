@@ -491,6 +491,14 @@ export function LessonCall(p: Props) {
     );
   };
   const can = startable(plan.groups, people).length > 0;
+  // Under the groups while something needs a look first, so the groups keep their room; else over the button.
+  const timeRow = (
+    <div className="rm-row">
+      <Ic n="clock" s={16} />
+      <span className="g">{minutesText(plan.minutes)}</span>
+      <Menu size="sm" up name="Change the time" label="Change" chevron={false} className="end" items={[3, 5, 8, 10, 15, 20, 0].map((m) => ({ k: String(m), label: minutesText(m), on: plan.minutes === m, go: () => setPlan({ ...plan, minutes: m }) }))} />
+    </div>
+  );
   const planPane = (
     <>
       <div className="rm-row">
@@ -512,15 +520,12 @@ export function LessonCall(p: Props) {
           </div>
         )}
       </div>
+      {checks.length > 0 && timeRow}
     </>
   );
   const planFoot = (
     <div className="rm-foot rm-start">
-      <div className="rm-row">
-        <Ic n="clock" s={16} />
-        <span className="g">{minutesText(plan.minutes)}</span>
-        <Menu size="sm" up name="Change the time" label="Change" chevron={false} className="end" items={[3, 5, 8, 10, 15, 20, 0].map((m) => ({ k: String(m), label: minutesText(m), on: plan.minutes === m, go: () => setPlan({ ...plan, minutes: m }) }))} />
-      </div>
+      {!checks.length && timeRow}
       {checks.length > 0 && checkNote(checks[0])}
       {checks.length > 1 && <span className="rm-soft c">And {checks.length - 1} more {checks.length > 2 ? 'groups' : 'group'} to look at</span>}
       <Btn primary size="big" disabled={!!busy || !can} onClick={() => void start()}>{busy || 'Start groups'}</Btn>
@@ -753,7 +758,7 @@ export function LessonCall(p: Props) {
         </div>
       )}
       {!seats && s.tiles.length > 11 && <span className="rm-soft cv-more">And {s.tiles.length - 11} more, listed in People</span>}
-      {!seats && !running && !p.strip && !p.only && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
+      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
     </ClassVideo>
   );
 

@@ -266,10 +266,10 @@ function Stage({ s, teacher, compact, waiting, voice }: { s: EngineState; teache
     );
   }
   // A voice call between two people: the other person, quietly, until somebody turns a camera on.
-  const them = tiles.find((t) => !t.local);
+  const them = tiles.find((t) => !t.local), face = size.h < 320 ? 80 : 128;
   if (voice && tiles.length <= 2 && !tiles.some((t) => t.video || t.screenTrack)) body = (
     <div className={'ks-voice' + (them && s.speaker === them.id ? ' speaking' : '')}>
-      <span className="ks-voice-face">{them?.photo && !them.avatar ? <img src={them.photo} alt="" referrerPolicy="no-referrer" width={128} height={128} /> : <Avatar k={them?.avatar} name={them?.name ?? voice.name} size={128} />}</span>
+      <span className="ks-voice-face">{them?.photo && !them.avatar ? <img src={them.photo} alt="" referrerPolicy="no-referrer" width={face} height={face} /> : <Avatar k={them?.avatar} name={them?.name ?? voice.name} size={face} />}</span>
       <b>{them?.name ?? voice.name}</b>
       <span role="status">{voice.line}</span>
       {them && !them.audio && <span className="ks-voice-note"><I n="micOff" s={15} />{them.name.split(' ')[0]}’s microphone is off</span>}
