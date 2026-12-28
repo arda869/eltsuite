@@ -39,7 +39,7 @@ export function JoinPage({ p, name, kicker, title, when, status, on, add, act, a
           {add && <button type="button" className="btn small-btn" onClick={add}>Add to your calendar</button>}
         </div>
         {act}
-        {after}
+        {after && <div className="jp-after">{after}</div>}
         {notes && <section className="jp-notes"><h2>Before you join</h2><NotesView doc={notes} text="" /></section>}
         {foot && <p className="jp-rec">{foot}</p>}
       </div>
