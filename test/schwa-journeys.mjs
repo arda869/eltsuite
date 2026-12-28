@@ -16,7 +16,8 @@ const still = (p, ms = 25_000) => wait(p, async () => { const a = await ring(p);
 export async function follow(p, steps, title) {
   await start(p, steps, title);
   const last = steps.filter((s) => !s.startsWith('@')).at(-1);
-  if (!last) return (await wait(p, async () => (await state(p)) === 'doze', 20_000)) ? '' : 'did not end at the place';
+  // Only a place: it opens and that is all, or Schwa points at what to open there.
+  if (!last) return (await wait(p, async () => (await ring(p)) || (await state(p)) === 'doze', 25_000)) ? '' : 'did not get to the place';
   for (let n = 0; n < 9; n++) {
     const at = await still(p), line = await say(p);
     if (!at) { if (!last && (await state(p)) === 'doze') return ''; return `pointed at nothing (${line || (await state(p))})`; }
@@ -28,7 +29,7 @@ export async function follow(p, steps, title) {
       const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option|add):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
       let named = '';
       const right = await wait(p, async () => {
-        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=option], [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
+        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, summary, [role=option], [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
         return !!named && (!words || words.some((w) => named.toLowerCase().includes(w)));
       }, 4000);
       if (!right) return named ? `points at “${named.slice(0, 60)}”, not ${want}` : 'the last step is covered or is not a control';
@@ -332,7 +333,7 @@ export async function tipPlaces(p, BASE, demo) {
   if (wrong.length) throw Error(`A tip’s Show me went wrong:\n${wrong.join('\n')}`);
 }
 // Many answers share their steps: each way there is walked once.
-const PARTS = 9, WALKED = new Set(), ONCE = ANSWERS.filter((a) => a.show.length && !WALKED.has(a.show.join()) && WALKED.add(a.show.join()));
+const PARTS = 12, WALKED = new Set(), ONCE = ANSWERS.filter((a) => a.show.length && !WALKED.has(a.show.join()) && WALKED.add(a.show.join()));
 export const schwaJourneys = (axe) => ({
   'Schwa knows the app: a timeline, and on paper, what isn’t about ELT Suite, and what it isn’t sure about': (s, B) => knows(s, B, { axe }),
   'Schwa: every element is found in the Add window by the words it says': everyElement,
