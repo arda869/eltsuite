@@ -63,7 +63,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
       box={{ onKeyDown: (e) => { if (e.key === 'Escape' && (e.target as HTMLElement).closest('.ProseMirror')) e.preventDefault(); } }}
       sub={task.uses.length > 0 && (
         <span className="lib-link small">
-          <ChainIcon /> In {task.uses.length} {task.uses.length === 1 ? 'lesson' : 'lessons'}: changes reach {task.uses.length === 1 ? 'it' : 'them all'}
+          <ChainIcon /> Used in {task.uses.length} {task.uses.length === 1 ? 'lesson' : 'lessons'}. If you change the task here, it changes there too.
         </span>
       )}
       headActions={<span className={'lt-status ' + status}>{status === 'error' ? 'Not saved' : ''}</span>}

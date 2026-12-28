@@ -17,13 +17,13 @@ export function takeOutFacts(org: Org | null, who: Leaver[], classes: OrgClass[]
   return [
     `They keep their ${one ? 'account' : 'accounts'}${keep}.`,
     `They go on the free plan, with ${FREE_GB} GB${one ? '' : ' each'}.`,
-    over.length ? (one ? `They use ${fmtBytes(accounts[who[0].uid]?.usedBytes ?? 0)}, so they can’t add files until they make room.` : `${over.length} of them ${over.length === 1 ? 'uses' : 'use'} more than that, so they can’t add files until they make room.`) : '',
+    over.length ? (one ? `They use ${fmtBytes(accounts[who[0].uid]?.usedBytes ?? 0)}, so they can’t add files until they delete some.` : `${over.length} of them ${over.length === 1 ? 'uses' : 'use'} more than that, so they can’t add files until they delete some.`) : '',
     admins.length ? (one ? 'They stop being an admin too.' : `${admins.length} of them ${admins.length === 1 ? 'stops being an admin' : 'stop being admins'} too.`) : '',
     org && own.length ? `${org.name}’s admins still see ${own.length === 1 ? 'that class' : 'those classes'}.` : '',
-    org ? `They can’t open ${libName(org)} any more, and what they put in it stays.` : '',
+    org ? `They can’t open ${libName(org)}. The files they added stay there.` : '',
   ].filter(Boolean).join(' ');
 }
 
 /** Before a teacher, or several, leave an organisation. */
 export const askTakeOut = (org: Org, who: Leaver[], classes: OrgClass[], accounts: Record<string, Account>) =>
-  ask(`Take ${who.length === 1 ? who[0].name : plural(who.length, 'teacher')} out of ${org.name}? ${takeOutFacts(org, who, classes, accounts)}`, { ok: 'Take out', danger: true });
+  ask(`Remove ${who.length === 1 ? who[0].name : plural(who.length, 'teacher')} from ${org.name}? ${takeOutFacts(org, who, classes, accounts)}`, { ok: 'Remove', danger: true });

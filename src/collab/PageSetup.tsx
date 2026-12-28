@@ -67,7 +67,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
   );
   const pageless = !d.paged;
   // Said for as long as the window is open, so nothing moves when it turns true.
-  const needsPages = !layout.paged && <p className="ps-note ps-turns" role="status">{pageless ? 'This document has no pages yet. Change something here and pages turn on.' : 'Pages turn on when you apply.'}</p>;
+  const needsPages = !layout.paged && <p className="ps-note ps-turns" role="status">{pageless ? 'This document has no pages yet. Change something here to turn pages on.' : 'Pages turn on when you choose Apply.'}</p>;
   const colour = PAGE_COLOURS.find((c) => (d.pageColour || '') === c.v)?.label ?? 'White';
   return (
     <SteadyDialog<Part>
@@ -80,7 +80,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
       railLabel="Page setup"
       section={part}
       onSection={setPart}
-      note={tooBig ? <span className="ps-error" role="alert">These margins leave too little room for text. Make them smaller.</span> : saved ? 'Saved as your default on this device' : 'Nothing changes until you apply'}
+      note={tooBig ? <span className="ps-error" role="alert">These margins don’t leave enough room for text. Make them smaller.</span> : saved ? 'Saved as your default on this device' : 'Nothing changes until you choose Apply'}
       actions={<>
         <button type="button" className="btn ps-default" onClick={saveDefault} disabled={tooBig}>{saved ? 'Saved as default' : 'Set as default'}</button>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -101,7 +101,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             {pageless ? (
               <div className="ps-pageless">
                 <p>One long page that fits your screen, with no page breaks. Pictures and tables can be as wide as the window.</p>
-                <p className="ps-note">Margins, a page colour, headers and footers need pages: they turn on when you change one. Printing and PDFs always use pages.</p>
+                <p className="ps-note">Margins, a page colour, headers and footers need pages. Pages turn on when you change any of these settings. Printed copies and PDFs always have pages.</p>
               </div>
             ) : <>
               <fieldset className="ps-field">
@@ -147,7 +147,7 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
               </div>
               {mini}
             </div>
-            <p className="ps-note">The colour shows on screen and prints. Light colours keep the text easy to read.</p>
+            <p className="ps-note">You’ll see the colour on screen and in print. Text is easier to read on a light colour.</p>
           </>,
         },
         { k: 'marks', label: 'Watermark and border', icon: 'watermark', about: marksAbout(d), body: <>{needsPages}<MarksPart d={d} set={onPages} mini={mini} /></> },
@@ -161,9 +161,9 @@ export function PageSetupDialog({ layout, onApply, onClose, onRunning }: { layou
             <label className="ps-field"><span>Columns</span><NSelect className="ps-sel" aria-label="Document columns" value={d.columns} onChange={(e) => onPages({ columns: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</NSelect></label>
             {/* Headers and footers are written on the page itself (Insert → Header and footer).
                 Only someone editing can write them. */}
-            <div className="ps-field ps-wide ps-running"><span>Header and footer</span>{onRunning ? <button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button> : <p className="ps-note">Change to Editing to write the header and footer.</p>}</div>
+            <div className="ps-field ps-wide ps-running"><span>Header and footer</span>{onRunning ? <button type="button" className="btn" onClick={() => { if (!tooBig) { ok(); onRunning(); } }}>Write them on the page</button> : <p className="ps-note">Switch to Editing to write the header and footer.</p>}</div>
             <label className="ps-check"><input type="checkbox" checked={d.pageNumbers} onChange={(e) => onPages({ pageNumbers: e.target.checked })} />Page numbers</label>
-            {d.pageNumbers && <label className="ps-field"><span>Start at</span><input className="ps-num" type="number" min={1} max={9999} value={d.pageNumberStart} onChange={(e) => set({ pageNumberStart: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label>}
+            {d.pageNumbers && <label className="ps-field"><span>First page number</span><input className="ps-num" type="number" min={1} max={9999} value={d.pageNumberStart} onChange={(e) => set({ pageNumberStart: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) })} /></label>}
           </div></>,
         },
       ]}

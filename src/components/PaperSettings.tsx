@@ -26,16 +26,16 @@ type Gap = NonNullable<PaperLook['gap']>;
 const SHOW: Choice<Show>[] = [
   { v: 'both', name: 'On paper and on screen', what: 'It prints with the lesson.', icon: ICON.both },
   { v: 'paper', name: 'Only on paper', what: 'Learners don’t see it on screen.', icon: ICON.paper },
-  { v: 'screen', name: 'Only on screen', what: 'It’s left out when you print.', icon: ICON.screen },
+  { v: 'screen', name: 'Only on screen', what: 'This task doesn’t print.', icon: ICON.screen },
 ];
 const GAPS: Choice<Gap>[] = [
-  { v: 'fit', name: 'Gaps fit the answer', what: 'Each line is as long as its answer.', icon: ICON.gaps },
+  { v: 'fit', name: 'Fit gaps to the answers', what: 'Each line is as long as its answer.', icon: ICON.gaps },
   { v: 'short', name: 'Short gaps', what: 'Room for a word.', icon: ICON.gaps },
   { v: 'medium', name: 'Medium gaps', what: 'Room for two or three words.', icon: ICON.gaps },
   { v: 'long', name: 'Long gaps', what: 'Room for a phrase.', icon: ICON.gaps },
 ];
 const LINES: Choice<string>[] = [
-  { v: 'auto', name: 'Lines for the word count', what: 'As many as the answer needs.', icon: ICON.lines },
+  { v: 'auto', name: 'Lines to match the word count', what: 'Enough lines for the answer.', icon: ICON.lines },
   { v: '0', name: 'No writing lines', what: 'Learners write on their own paper.', icon: ICON.none },
   ...[4, 6, 8, 10, 12, 16, 20].map((n) => ({ v: String(n), name: `${n} writing lines`, what: '', icon: ICON.lines })),
 ];
@@ -57,13 +57,13 @@ export function PaperSettings({ content, look, online = [], young = false, onCha
   return (
     <section className="lesson-setting" data-setting="paper">
       <h3>On paper</h3>
-      <ChoicePicker label="Where it shows" value={look.show ?? 'both'} onChange={(show) => set({ show })} options={SHOW.map((o) => ({ ...o, what: tr(o.what) }))} />
+      <ChoicePicker label="Screen or paper" value={look.show ?? 'both'} onChange={(show) => set({ show })} options={SHOW.map((o) => ({ ...o, what: tr(o.what) }))} />
       {prints && <>
         {has(content, 'gap', 'dropgap') && <ChoicePicker label="Gaps" value={look.gap ?? 'fit'} onChange={(gap) => set({ gap })} options={GAPS} />}
         {has(content, 'writing') && <ChoicePicker label="Writing space" value={look.lines === undefined || look.lines === null ? 'auto' : String(look.lines)} onChange={(v) => set({ lines: v === 'auto' ? null : Number(v) })} options={LINES.map((o) => ({ ...o, what: tr(o.what) }))} />}
-        {place && <ChoicePicker label="Where the activity prints" value={place.on} onChange={onPlace} fixed={place.cut ? 'It is cut out, so it has a page of its own.' : undefined} options={[
-          { v: 'lesson', name: 'In the lesson', what: place.tight ? 'This board has more room on a worksheet.' : 'It prints with the other tasks.', icon: ICON.paper },
-          { v: 'sheet', name: 'On its own worksheet', what: 'It comes after the lesson, with more room.', icon: ICON.sheet },
+        {place && <ChoicePicker label="Print the activity" value={place.on} onChange={onPlace} fixed={place.cut ? 'This task is cut out, so it needs its own page.' : undefined} options={[
+          { v: 'lesson', name: 'In the lesson', what: place.tight ? 'A worksheet gives this board more space.' : 'It prints with the other tasks.', icon: ICON.paper },
+          { v: 'sheet', name: 'On its own worksheet', what: 'The task prints after the lesson, with more space.', icon: ICON.sheet },
         ]} />}
         {young && <ChoicePicker label="Printed icon" value={look.icon ?? 'same'} onChange={(icon) => set({ icon })} options={[
           { v: 'same' as const, name: 'The same icon as on screen', what: '', icon: ICON.both },

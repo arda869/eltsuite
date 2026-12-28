@@ -13,7 +13,7 @@ import { joinGiven, keptGiven, placeGiven, placeNotes, sharedWith, waitingFor } 
 export { waitingFor };
 
 const validId = value => typeof value === 'string' && value.length > 0 && value.length < 150 && !value.includes('/');
-const denied = () => new HttpsError('permission-denied', 'This assessment is not available to you.');
+const denied = () => new HttpsError('permission-denied', 'You don’t have access to this assessment.');
 
 // A hidden or locked topic hides or locks its lessons too, except the one being taught now or taught in the last
 // three hours (topicLetsIn in firestore.rules keeps the same rule).
@@ -456,7 +456,7 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
   if (!exam.settings) throw denied();
   const why = String(data.why ?? '').trim().slice(0, 300), limit = exam.settings.minutes || null;
   if (!validId(learnerUid)) throw new HttpsError('invalid-argument', 'Choose a learner.');
-  if (limit && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_MINUTES)) throw new HttpsError('invalid-argument', 'Choose how many minutes they get.');
+  if (limit && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_MINUTES)) throw new HttpsError('invalid-argument', 'Choose how many minutes learners have.');
   const by = (await db.doc(`users/${uid}`).get()).get('displayName') ?? '';
   const taskIds = exam.whole ? (await exam.itemRef.collection('tasks').get()).docs.map(t => t.id) : [exam.task.id];
   const at = name => root.collection('answers').doc(`${name}_${learnerUid}`), record = root.collection('examMarks').doc(`${scope}_${learnerUid}`);

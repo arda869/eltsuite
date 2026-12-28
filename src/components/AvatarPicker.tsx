@@ -51,7 +51,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
       await chooseAvatar(user.uid, classIds, k, mine, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : undefined });
       setAvatarLocal(k);
     } catch (e) {
-      setErr((e as Error).message === 'taken' ? 'Someone’s just taken that picture. Choose another one.' : 'That didn’t work. Try again.');
+      setErr((e as Error).message === 'taken' ? 'Someone has just chosen that picture. Choose another one.' : 'We couldn’t change your picture. Try again.');
     } finally {
       setBusy('');
     }
@@ -63,7 +63,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
         {mine?.startsWith('photo:') ? <Avatar k={mine} size={52} /> : <span className="av-plus">+</span>}
         <span className="av-label">{busy === 'photo' ? 'Adding…' : mine?.startsWith('photo:') ? 'Change photo' : 'Your photo'}</span>
       </button>
-      <span className="hint">Use a photo of yourself. It’s cropped to a circle{teacher ? '.' : ', and everyone in your class sees it.'}</span>
+      <span className="hint">Your photo is cropped to a circle{teacher ? '.' : ', and everyone in your class sees it.'}</span>
       <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && void upload(e.target.files[0]), (e.target.value = ''))} />
     </div>
   );

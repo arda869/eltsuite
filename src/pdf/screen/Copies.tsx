@@ -32,7 +32,7 @@ export function useCopies(of: CopyOf | null, titles: Record<number, string>, rea
 }
 export type CopiesState = ReturnType<typeof useCopies>;
 
-const TWO = [['learner', 'Learner’s copy', 'Gaps are empty. Notes are left out.'], ['teacher', 'Teacher’s copy', 'Answers in red. Notes included.']] as const;
+const TWO = [['learner', 'Learner’s copy', 'Gaps are empty. Notes are left out.'], ['teacher', 'Teacher’s copy', 'Answers in red, with your notes.']] as const;
 export function CopiesView<K extends string>({ c, show }: { c: { out: Record<K, Made> | null; busy: boolean; error: boolean; retry: () => void }; show?: readonly (readonly [K, string, string])[] }) {
   return (
     <div className="cps" aria-busy={c.busy}>
@@ -42,7 +42,7 @@ export function CopiesView<K extends string>({ c, show }: { c: { out: Record<K, 
           <div className="cps-pages">{c.out ? c.out[k].sizes.map((s, i) => <span key={i} className="cps-p"><PageCanvas pdf={c.out![k].pdf} n={i} size={s} wide={414} /></span>) : c.error ? null : <span className="cps-p sk-page" />}</div>
         </section>
       ))}
-      {(c.busy || c.error) && <p className="cps-say" role="status">{c.error ? <>We couldn’t make the copies just now. Your PDF is safe. <button type="button" className="btn small-btn" onClick={c.retry}>Try again</button></> : 'Making the copies…'}</p>}
+      {(c.busy || c.error) && <p className="cps-say" role="status">{c.error ? <>We couldn’t make the copies. Your PDF is safe. <button type="button" className="btn small-btn" onClick={c.retry}>Try again</button></> : 'Making the copies…'}</p>}
     </div>
   );
 }
@@ -57,14 +57,14 @@ export function CopiesPanel({ c, title, count, titles, onAdd, onClose }: { c: Co
         { label: 'Print the learner’s copy', icon: 'print', onClick: () => printMade(() => c.out!.learner.bytes) }, { label: 'Print the teacher’s copy', icon: 'print', onClick: () => printMade(() => c.out!.teacher.bytes) },
       ])}><Ic n="download" size={16} /> Download</button>{onAdd && <button type="button" className="btn" disabled={off} onClick={onAdd}><Ic n="task" size={16} /> Add to a lesson</button>}</span>
     </>}>
-      <p className="pds-lead">Both copies are made from this PDF as it is now. One you have printed, downloaded or added to a lesson stays as it was when you change the PDF.</p>
+      <p className="pds-lead">Both copies are made from this PDF as it is now. If you change the PDF later, copies you’ve printed, downloaded or added to a lesson stay the same.</p>
       <h3>On the learner’s copy</h3>
       <Switch label="A line for the name" on={c.name} set={c.setName} />
       {c.hasCls && <Switch label="Class, unit and page number" on={c.cls} set={c.setCls} />}
       {c.why.map((t) => <p key={t} className="pte-warn" role="status">{t}</p>)}
       <h3>Pages in the learner’s copy</h3>
       {Array.from({ length: count }, (_, i) => <Switch key={i} label={`Page ${i + 1}`} hint={c.notes.includes(i) ? `${titles[i]} · for teachers` : titles[i]} on={!c.gone.includes(i)} disabled={!c.gone.includes(i) && c.gone.length >= count - 1} set={(v) => c.setGone(v ? c.gone.filter((x) => x !== i) : [...c.gone, i])} />)}
-      <p className="hint">The learner’s copy is a file of its own. The copy has no answers and none of your notes.</p>
+      <p className="hint">The learner’s copy is a separate file, without the answers or your notes.</p>
     </Panel>
   );
 }

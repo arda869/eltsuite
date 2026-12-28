@@ -49,7 +49,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
       if (!alive.current) return;
       setOptions(o);
       setPick((p) => ({ ...p, voice: o.voices.some((v) => v.id === p.voice) ? p.voice : o.voices[0].id }));
-    } catch (e) { if (alive.current) setError((e as Error).message || 'We couldn’t get the voices just now. Try again in a moment.'); }
+    } catch (e) { if (alive.current) setError((e as Error).message || 'We couldn’t get the voices. Try again in a moment.'); }
     finally { if (alive.current) setChoosing(false); }
   };
   const make = async (which: string[]) => {
@@ -66,13 +66,13 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
         if (!alive.current) return;
         setDone((n) => n + 1);
       }
-    } catch (e) { if (alive.current) setError(`${(e as Error).message || 'We couldn’t make that recording just now. Try again.'} The recordings you have are safe.`); }
+    } catch (e) { if (alive.current) setError(`${(e as Error).message || 'We couldn’t make that recording. Try again.'} The recordings you have are safe.`); }
     finally { if (alive.current) setBusy(null); }
   };
   const own = async (say: string, sound: Blob) => {
     setError(''); setBusy({ say, how: 'own' });
     try { const s = await recordOwn(space, say, sound); change((g) => withSound(g, s)); }
-    catch (e) { if (alive.current) setError((e as Error).message === 'too-big' ? `Keep it under ${LONGEST} seconds.` : (e as Error).message || 'We couldn’t save that recording just now. Check your connection and try again.'); }
+    catch (e) { if (alive.current) setError((e as Error).message === 'too-big' ? `Keep it under ${LONGEST} seconds.` : (e as Error).message || 'We couldn’t save that recording. Check your connection and try again.'); }
     finally { if (alive.current) setBusy(null); }
   };
   const start = async (say: string) => {
@@ -103,7 +103,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
   const locked = !!busy || !!rec;
   return (
     <section className="mini-sounds" aria-labelledby={title}>
-      <h4 id={title}>How it sounds</h4>
+      <h4 id={title}>Sound</h4>
       <p className="hint">{!have ? `Our AI voice says each ${what}. You can choose another voice, or record your own.` : left.length ? `${have} of ${many(texts.length)} ${have === 1 ? 'has' : 'have'} a recording. Our AI voice says the others.` : `${texts.length === 1 ? `The ${what} has` : `All ${many(texts.length)} have`} a recording.`}</p>
       {(left.length > 0 || options) && (!options
         ? <button type="button" className="btn small-btn" disabled={choosing || locked} onClick={() => void choose()}>{choosing ? 'Getting the voices…' : 'Choose another voice'}</button>

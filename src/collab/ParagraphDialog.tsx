@@ -23,7 +23,7 @@ const toPt = (v: string) => { const n = Number(v.replace(',', '.')); return v.tr
 
 const BREAKS: { k: keyof PageFlow; label: string; note: string }[] = [
   { k: 'widowControl', label: 'Widow and orphan control', note: 'A page never starts or ends with one line of this paragraph.' },
-  { k: 'keepNext', label: 'Keep with next', note: 'This paragraph stays on the same page as the next one. Headings and short instructions do this already.' },
+  { k: 'keepNext', label: 'Keep with next', note: 'This paragraph stays on the same page as the next one. Headings and short instructions already have this setting on.' },
   { k: 'keepLines', label: 'Keep lines together', note: 'The whole paragraph stays on one page.' },
   { k: 'breakBefore', label: 'Page break before', note: 'This paragraph starts a new page.' },
 ];
@@ -114,7 +114,7 @@ export function ParagraphDialog({ editor, initialTab = 'indents', onClose }: { e
                   <label key={b.k} className="pgr-check"><input type="checkbox" checked={d[b.k]} onChange={(e) => set({ [b.k]: e.target.checked } as Partial<Draft>)} /><span><b>{b.label}</b><small>{b.note}</small></span></label>
                 ))}
               </fieldset>
-              <p className="ps-note">Pages break the same way in Pages view, when you print and in the PDF and Word downloads.</p>
+              <p className="ps-note">Page breaks are the same in Pages view, in print and in PDF and Word downloads.</p>
             </div>
           </div>
           <div className="pgr-preview" aria-hidden="true">

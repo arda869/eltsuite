@@ -222,7 +222,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
         <button ref={close} type="button" className={dark ? 'btn' : 'icon-tool'} aria-label={dark ? 'Close' : 'Close enlarged picture'} data-tip={dark ? 'Close (Esc)' : undefined} onClick={onClose}><UiIcon name="videoClose" /></button>
       </div>
       {!dark && tools}
-      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoom > 1 || undefined} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'none' }} tabIndex={0} role="group" aria-label={dark ? `${name}, picture. Scroll to see more when it’s larger` : 'Enlarged picture; scroll to see more'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={onStageClick}>
+      <div ref={stage} className="picture-viewer-stage" data-dragging={dragging || undefined} data-zoomed={zoom > 1 || undefined} style={{ touchAction: zoom > 1 ? 'pan-x pan-y' : 'none' }} tabIndex={0} role="group" aria-label={dark ? `${name}, picture. Scroll to see the whole picture` : 'Enlarged picture. Scroll to see the whole picture'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClick={onStageClick}>
         <div ref={art} className="picture-viewer-art" data-swiped="" style={{ ...artStyle, touchAction: zoom > 1 ? undefined : 'none' }}>{children}</div>
       </div>
       {dark?.message && <div className="picture-viewer-msg">{dark.message}</div>}

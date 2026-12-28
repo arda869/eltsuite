@@ -103,7 +103,7 @@ try {
   const gallery = p.getByRole('dialog', { name: /^Add to/ });
   const fromGallery = async (search, card) => {
     await p.locator('.task-editor .tb-add').first().click();
-    await gallery.getByRole('searchbox', { name: 'Search what you can add' }).fill(search);
+    await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill(search);
     // Search shows matches as a list (SOW-016).
     await gallery.getByRole('option', { name: card, exact: true }).click();
   };

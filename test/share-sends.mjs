@@ -39,7 +39,7 @@ export async function shareSends(s, base, axe, out) {
   // ---- one colleague: access, and a card with the words written
   await openShare();
   await pick('Amira');
-  assert.equal(await dialog.getByRole('checkbox', { name: /Send it in Messages/ }).isChecked(), true, 'Sending it in Messages is what happens unless it is turned off');
+  assert.equal(await dialog.getByRole('checkbox', { name: /Send in Messages/ }).isChecked(), true, 'Sending it in Messages is what happens unless it is turned off');
   await dialog.getByRole('textbox', { name: 'Add a message' }).fill('Have a look at week 3.');
   if (axe) await axe(p, 'Sharing with a colleague', out);
   await shot('1-share-window');
@@ -57,7 +57,7 @@ export async function shareSends(s, base, axe, out) {
 
   // ---- not ticked: access only, and the window says so
   await openShare(); await pick('Wei');
-  await dialog.getByRole('checkbox', { name: /Send it in Messages/ }).uncheck();
+  await dialog.getByRole('checkbox', { name: /Send in Messages/ }).uncheck();
   assert.equal(await dialog.getByRole('textbox', { name: 'Add a message' }).count(), 0);
   await btn('Share').click(); await said(dialog, /hasn’t been sent a message/);
   assert.ok((await fs('sharedDocs/sd-plan')).members['t-wei']); assert.equal((await cards('t-wei', 'sd-plan')).length, 0);
@@ -126,7 +126,7 @@ export async function shareSends(s, base, axe, out) {
   // ---- one address refused by the mail server: only that one is tried again
   await btn('Send an email').click(); await pick('Lena', 'Lena', email); await pick('Kofi', 'Kofi', email);
   await p.evaluate(() => sessionStorage.setItem('mockMailFail', 'EENVELOPE lena@'));
-  await btn('Send', email).click(); await said(email, /We couldn’t send it to Lena Park/);
+  await btn('Send', email).click(); await said(email, /We couldn’t send the email to Lena Park/);
   await p.evaluate(() => sessionStorage.removeItem('mockMailFail'));
   await btn('Send again', email).click(); await said(dialog, /on its way to Lena Park and Kofi Mensah/);
   assert.deepEqual((await mail()).slice(3).map((m) => m.to.address), ['kofi@harbour.example', 'lena@harbour.example']);

@@ -28,7 +28,7 @@ export async function senseCheckImport({rebuilt,source,training,run,deadline=Dat
     validate(importReviewSchema,r.value);
     if(r.value.tasks.length!==batch.length||new Set(r.value.tasks.map(t=>t.stageId)).size!==batch.length||r.value.tasks.some(t=>!batch.some(b=>b.stageId===t.stageId)))throw Error('Incomplete task review.');
     r.value.tasks.forEach(t=>results.set(t.stageId,t));
-   }catch{for(const t of batch)checks.set(t.stageId,pending(t,'The automatic source check could not finish.'));}
+   }catch{for(const t of batch)checks.set(t.stageId,pending(t,'We couldn’t finish checking this against your source.'));}
   }
   return results;
  }

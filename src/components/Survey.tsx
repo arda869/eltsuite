@@ -170,7 +170,7 @@ export function ScoreResult({ score, profiles }: { score: number; profiles: Surv
 
 // How many learners are in each score range. Counts only, so it can be shown to the class.
 export function ProfileBars({ profiles, r }: { profiles: SurveyProfile[]; r?: QResult }) {
-  if (!r || !r.n) return <span className="hint">No results yet. They appear here when learners have answered every question.</span>;
+  if (!r || !r.n) return <span className="hint">No results yet. They appear when learners have answered every question.</span>;
   const counts = r.counts ?? [], max = Math.max(1, ...counts), none = counts[profiles.length] ?? 0;
   const rows = [...profiles.map((p, i) => ({ key: p.id, label: p.name.trim() || `Range ${i + 1}`, range: rangeText(p), c: counts[i] ?? 0 })), ...(none ? [{ key: 'none', label: 'No range', range: '', c: none }] : [])];
   return (
@@ -231,7 +231,7 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId, more 
     <section className="sv-block" data-point-own data-survey-id={attrs.id}>
       <span className="sv-head">
         <span className="eyebrow">{profiles ? 'Questionnaire' : 'Survey'}</span>
-        <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your name is shown to your teacher'}</span>
+        <span className="sv-anon">{anonymous ? 'Anonymous' : 'Your teacher sees your name'}</span>
       </span>
       {attrs.title && <h3 className="sv-title">{attrs.title}</h3>}
       {teacher && classId ? <TeacherResults classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} title={attrs.title || (profiles ? 'Questionnaire' : 'Survey')} profiles={profiles} /> : me && classId ? <LearnerSurvey rich={attrs as Record<string, unknown>} classId={classId} surveyId={attrs.id} questions={questions} anonymous={anonymous} me={me} itemId={itemId} taskId={taskId} more={more} profiles={profiles} /> : <PreviewSurvey rich={attrs as Record<string, unknown>} questions={questions} profiles={profiles} />}
@@ -288,7 +288,7 @@ export function LearnerSurvey({ classId, surveyId, questions: saved, anonymous, 
       onDone?.();
     } catch (error) {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-      setSendError(code.includes('failed-precondition') || code.includes('permission-denied') ? 'We couldn’t send your answers. This lesson may be closed for now. Your answers are kept on this device, so you can send them when your teacher opens it again.' : 'Your answers weren’t sent. Please check your connection and try again.');
+      setSendError(code.includes('failed-precondition') || code.includes('permission-denied') ? 'We couldn’t send your answers. This lesson may be closed for now. Your answers are saved on this device, so you can send them when your teacher opens it again.' : 'We couldn’t send your answers. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -355,7 +355,7 @@ export function TeacherResults({ classId, surveyId, questions: saved, anonymous,
         <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : toShare)}>
           {shared ? 'Shown to the class · hide' : 'Show results to the class'}
         </button>
-        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))} data-tip="Opens in a spreadsheet">
+        <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))} data-tip="Open in a spreadsheet">
           Download the results
         </button>
       </span>
@@ -380,7 +380,7 @@ export function TeacherResults({ classId, surveyId, questions: saved, anonymous,
           ) : undefined
         }
       />
-      {profiles && anonymous && <span className="hint">Anonymous: you see how many learners are in each range, not who.</span>}
+      {profiles && anonymous && <span className="hint">Anonymous: you see how many learners are in each range, but not their names.</span>}
       {!profiles && !anonymous && responses.length > 0 && <span className="hint sv-who">From {responses.map((r) => (r.name ?? '').split(' ')[0]).filter(Boolean).join(', ')}</span>}
     </div>
   );

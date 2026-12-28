@@ -22,9 +22,9 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
   const old = invites.filter((i) => i.status === 'pending' && daysSince(i.at) >= WAIT_DAYS);
   if (old.length) out.push({ k: 'invites', n: old.length, title: old.length === 1 ? 'invitation waiting more than a week' : 'invitations waiting more than a week', text: names(old.map((i) => i.name || i.email)), go: { tab: 'invites', f: 'old' }, act: 'See invitations' });
   const full = Object.keys(org.teachers).filter((uid) => accounts[uid]?.over || (accounts[uid]?.usedBytes ?? 0) >= orgGbOf(org, uid) * GB * 0.9);
-  if (full.length) out.push({ k: 'space', n: full.length, title: full.length === 1 ? 'teacher nearly out of space' : 'teachers nearly out of space', text: `${names(full.map(nameOf))}. Give more space, or ask them to tidy their files.`, go: { tab: 'teachers', f: 'space' }, act: 'See teachers' });
+  if (full.length) out.push({ k: 'space', n: full.length, title: full.length === 1 ? 'teacher nearly out of space' : 'teachers nearly out of space', text: `${names(full.map(nameOf))}. Give them more space, or ask them to delete some files.`, go: { tab: 'teachers', f: 'space' }, act: 'See teachers' });
   const given = givenGb(org);
-  if (given > org.limitGb) out.push({ k: 'given', n: given - org.limitGb, title: 'GB more given out than the organisation has', text: `Teachers and the library have ${given} GB between them; ${org.name} has ${org.limitGb} GB.`, go: { tab: 'space' }, act: 'Plan and space' });
+  if (given > org.limitGb) out.push({ k: 'given', n: given - org.limitGb, title: 'GB more shared out than the organisation has', text: `Teachers and the library have ${given} GB between them, but ${org.name} has ${org.limitGb} GB.`, go: { tab: 'space' }, act: 'Plan and space' });
   const idle = Object.keys(org.teachers).filter((uid) => !active.some((c) => teachesIn(c, uid)));
   if (idle.length) out.push({ k: 'idle', n: idle.length, title: idle.length === 1 ? 'teacher without a class' : 'teachers without a class', text: names(idle.map(nameOf)), go: { tab: 'teachers', f: 'noclass' }, act: 'See teachers' });
   const empty = active.filter((c) => !c.learnerCount);
@@ -69,7 +69,7 @@ export function superAttention(teachers: Teacher[], accounts: Record<string, Acc
   const noAdmin = orgs.filter((o) => !o.adminEmails.length);
   if (noAdmin.length) out.push({ k: 'noadmin', n: noAdmin.length, title: noAdmin.length === 1 ? 'organisation without an admin' : 'organisations without an admin', text: names(noAdmin.map((o) => o.name)), go: { tab: 'orgs', f: 'noadmin' }, act: 'See organisations' });
   const over = orgs.filter((o) => givenGb(o) > o.limitGb);
-  if (over.length) out.push({ k: 'over', n: over.length, title: over.length === 1 ? 'organisation gives out more space than it has' : 'organisations give out more space than they have', text: names(over.map((o) => o.name)), go: { tab: 'orgs', f: 'over' }, act: 'See organisations' });
+  if (over.length) out.push({ k: 'over', n: over.length, title: over.length === 1 ? 'organisation has shared out more space than it has' : 'organisations have shared out more space than they have', text: names(over.map((o) => o.name)), go: { tab: 'orgs', f: 'over' }, act: 'See organisations' });
   const quiet = teachers.filter((t) => daysSince(t.createdAt) >= WAIT_DAYS && !classes.some((c) => c.status === 'active' && teachesIn(c, t.uid)));
   if (quiet.length) out.push({ k: 'quiet', n: quiet.length, title: quiet.length === 1 ? 'teacher without a class after a week' : 'teachers without a class after a week', text: names(quiet.map(nm)), go: { tab: 'teachers', f: 'noclass' }, act: 'See teachers', low: true });
   const old = invites.filter((i) => i.status === 'pending' && daysSince(i.at) >= WAIT_DAYS);

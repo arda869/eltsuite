@@ -27,7 +27,7 @@ export function PlayPage() {
     return () => void (off = true);
   }, [classId, mediaId]);
   useEffect(() => { if (m?.title) document.title = m.title; }, [m?.title]);
-  if (m === null || page === null) return <CantOpen title="This isn’t here any more">Your teacher took this sound or video away. Ask them for a new one.</CantOpen>;
+  if (m === null || page === null) return <CantOpen title="We couldn’t find this sound or video">Your teacher may have deleted it. Ask them for a new link.</CantOpen>;
   return (
     <PlayShell accent={q.get('c') ?? ''} credit={page && m ? page.credit : undefined}>
       {m === undefined || page === undefined ? (

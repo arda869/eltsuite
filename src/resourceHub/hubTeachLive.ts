@@ -67,7 +67,7 @@ export function useTeachLive() {
     setBusyId(activity.id); setError(null);
     await makeThing({ ...makingFile('lesson', 'online'), line: 'Making your copy…', thing: 'copy', failed: (cause) => {
       console.error('Resource Hub Teach live copy failed', cause);
-      setError({ id: activity.id, text: 'We couldn’t copy this activity to your files just now. Check your connection and try again.' });
+      setError({ id: activity.id, text: 'We couldn’t copy this activity to your files. Check your connection and try again.' });
     } }, () => copyForTeachLive(activity, { uid: user.uid, name: profile?.displayName || user.displayName || 'Teacher' }), navigate);
     setBusyId('');
   };

@@ -59,7 +59,7 @@ const same = (a: SpeakingConfig) => JSON.stringify([a.title, a.scenario, a.learn
 const missing = (a: SpeakingConfig) => (!a.title?.trim() ? 'Write a title first.' : !a.scenario?.trim() ? 'Write the situation first.' : !a.learnerRole?.trim() || !a.partnerRole?.trim() ? 'Say who the two people are first.'
   : a.feedback ? feedbackMissing(a.feedback)
   : a.feedbackMode === 'learner' ? (!a.focusOptions?.length || a.focusOptions.some((x) => !x.trim()) || new Set(a.focusOptions.map((x) => x.trim().toLowerCase())).size < a.focusOptions.length ? 'Give learners a different choice in each box first.' : '')
-  : !a.focus?.trim() ? 'Say what the feedback is about first.' : '');
+  : !a.focus?.trim() ? 'Choose a topic for the feedback first.' : '');
 
 /** An AI conversation's settings, at the right. They keep themselves: once learners can start, a change reaches them too. */
 export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
@@ -73,7 +73,7 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
   const send = async (enabled: boolean) => {
     if (!real) return;
     try { await speakingCall({ action: 'configure', classId, activityId: a.id, config: { ...a, lessonId: lessonId || a.lessonId || '' }, enabled }); setError(''); }
-    catch { setError('We couldn’t send that to your learners just now. Check your connection and try again. Your words are still here.'); }
+    catch { setError('We couldn’t send your message to your learners. Check your connection and try again. Your words are still here.'); }
   };
   const turn = async (enabled: boolean) => { setBusy(true); await send(enabled); setBusy(false); };
   // A change goes to learners a moment after the last key, or as soon as the teacher chooses something else.
@@ -114,12 +114,12 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
               </PRow>
             ))}
           </PRows>
-        ) : words('focus', 'What it is about', 1000, 'Ask when you don’t understand: “Could you explain…?”')}
+        ) : words('focus', 'Topic of the feedback', 1000, 'Ask when you don’t understand: “Could you explain…?”')}
         {mode === 'lesson' && <PHint>Every AI conversation in this lesson uses these words.</PHint>}
-        <button type="button" className="btn small-btn el-wide" onClick={() => change({ feedback: newFeedback(), focus: talkFocus(newFeedback()), feedbackMode: 'task', richWords: withRichWords(attrs, 'focus', null) })}>Choose what learners get back</button>
+        <button type="button" className="btn small-btn el-wide" onClick={() => change({ feedback: newFeedback(), focus: talkFocus(newFeedback()), feedbackMode: 'task', richWords: withRichWords(attrs, 'focus', null) })}>Choose the feedback learners get</button>
       </PFold>}
       <section className="el-sec speak-class" aria-label="In class"><div className="el-sec-body">
-        {!real ? <PHint>Put this lesson in a class, and your learners can talk to the partner.</PHint> : on ? (
+        {!real ? <PHint>Add this lesson to a class first. Then your learners can talk to the partner.</PHint> : on ? (
           <>
             <p className="speak-on"><b>Learners can start</b><button type="button" className="btn small-btn" disabled={busy} onClick={() => void turn(false)}>Pause</button></p>
             <div className="el-two">

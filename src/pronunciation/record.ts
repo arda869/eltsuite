@@ -57,7 +57,7 @@ export function useRecorder(onTake: (samples: Float32Array) => void) {
         free();
         if (!alive.current) return;
         try { done.current(await decode(await new Blob(parts, { type: rec.mimeType }).arrayBuffer())); }
-        catch { if (alive.current) setError('We couldn’t keep that recording. Please record again.'); }
+        catch { if (alive.current) setError('We couldn’t save that recording. Record again.'); }
         if (alive.current) { setState('idle'); setLevel(0); }
       };
       const timer = window.setInterval(() => {

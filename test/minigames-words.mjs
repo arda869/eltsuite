@@ -76,7 +76,7 @@ const journeys = {
     const wrong = (await p.locator('.mini-hit[data-point^=o]').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))).find((w) => w !== 'goes');
     await press(p, wrong); await until(p, async () => (await lives(p)) === 1, 'another try gone'); await until(p, async () => !(await hit(p, wrong).count()), 'the choice that was tried to go');
     await press(p, 'goes'); await until(p, async () => !(await hit(p, 'go').count()), 'the text to change');
-    await press(p, 'the'); await press(p, 'Take it out'); await until(p, async () => !(await hit(p, 'the').count()), 'the extra word to go');
+    await press(p, 'the'); await press(p, 'Remove the word'); await until(p, async () => !(await hit(p, 'the').count()), 'the extra word to go');
     await press(p, 'school'); await press(p, 'to school'); await says(p, 'Right. My sister goes to school by bus.');
     await until(p, async () => (await count(p)).includes('2 / 2'), 'the second text'); await p.locator('.mini-plate', { hasText: 'Find the mistake and correct it.' }).waitFor();
     same(await log(p), [['My sister goes to school by bus.', fine, false], ['My sister goes to school by bus.', `go → ${wrong}`, false], ['My sister goes to school by bus.', 'My sister goes to school by bus.', true]], 'What the teacher reads');
@@ -106,7 +106,7 @@ const journeys = {
     await press(mia, 'go'); await hit(ken, 'goes').waitFor(); same(await things(ken), await things(mia), 'The choices on the phone');
     // Ken chooses for the mistake Mia opened, and Mia mends another one.
     await press(ken, 'goes'); await until(mia, async () => !(await hit(mia, 'go').count()), 'Ken’s word on Mia’s screen');
-    await press(mia, 'the'); await press(mia, 'Take it out'); await until(ken, async () => !(await hit(ken, 'the').count()), 'Mia’s change on the phone');
+    await press(mia, 'the'); await press(mia, 'Remove the word'); await until(ken, async () => !(await hit(ken, 'the').count()), 'Mia’s change on the phone');
     // Somebody who comes late sees the text as it is now.
     const ana = await open(url('Ana'), { ctx, size: [844, 390] }); await ana.getByRole('button', { name: /^(Play|Carry on)$/ }).click().catch(() => {}); await hit(ana, 'goes').waitFor(); if (await hit(ana, 'the').count() || await hit(ana, 'go').count()) throw Error('A late screen shows an old text.');
     same(await places(ana), await places(mia), 'Where things are on the late screen');
@@ -119,7 +119,7 @@ const journeys = {
     const t = await open(TRAIN, { plain: true, size: [320, 568] }); await play(t); await axe(t, 'Sentence train, plain'); const b = (p, name) => p.locator('.mini-choices').getByRole('button', { name, exact: true });
     await b(t, 'home').click(); await until(t, async () => (await lives(t)) === 2, 'one try gone'); for (const w of ['at', 'home', 'she', 'often', 'reads']) await b(t, w).click(); await t.locator('.mini-line', { hasText: 'At home she often reads.' }).waitFor(); await until(t, async () => (await count(t)).includes('2 / 2'), 'the next sentence');
     const h = await open(BUGS, { plain: true, size: [320, 568] }); await play(h); await axe(h, 'Bug hunt, plain'); const word = (w) => h.getByRole('group', { name: 'The sentence' }).getByRole('button', { name: new RegExp(`^${w}(, with a bug)?$`) });
-    await word('go').click(); await axe(h, 'Bug hunt, plain, with its choices'); await b(h, 'goes').click(); await word('the').click(); await b(h, 'Take it out').click(); await word('school').click(); await b(h, 'to school').click(); await until(h, async () => (await count(h)).includes('2 / 2'), 'the next text');
+    await word('go').click(); await axe(h, 'Bug hunt, plain, with its choices'); await b(h, 'goes').click(); await word('the').click(); await b(h, 'Remove the word').click(); await word('school').click(); await b(h, 'to school').click(); await until(h, async () => (await count(h)).includes('2 / 2'), 'the next text');
     const e = await open(ECHO + '&sound=0', { plain: true, size: [320, 568] }); await play(e); await axe(e, 'Echo cave, plain'); if (await e.getByText('She lives').count()) throw Error('The sentence is written before anybody listens.');
     await e.getByRole('button', { name: 'Listen' }).click(); await e.getByText('She lives in Rome.').waitFor(); await e.getByText('She lives in Rome.').waitFor({ state: 'detached' }); for (const w of ['she', 'lives', 'in', 'Rome']) await b(e, w).click(); await until(e, async () => (await count(e)).includes('2 / 2'), 'the next sentence');
   },
@@ -182,7 +182,7 @@ const journeys = {
   'What the teacher sets': async () => {
     const p = await open(q('echo', 'She lives in Rome.:|Hello.:', '&fields=1'), { size: [360, 900] }), settings = () => p.evaluate(() => window.miniGame.settings);
     await p.getByText('Write a sentence of two words or more.').waitFor(); await axe(p, 'The settings of Echo cave');
-    await p.getByLabel('Times it can be heard').first().click(); await p.getByRole('option', { name: 'Twice' }).click(); await p.getByRole('switch', { name: 'Keep the first capital' }).check(); const s = await settings(); same([s.plays, s.capitals], [2, true], 'The settings');
+    await p.getByLabel('Number of plays').first().click(); await p.getByRole('option', { name: 'Twice' }).click(); await p.getByRole('switch', { name: 'Keep the first capital' }).check(); const s = await settings(); same([s.plays, s.capitals], [2, true], 'The settings');
     const b = await open(q('bugs', 'I go home.:I go home.', '&fields=1'), { size: [360, 900] }); await b.getByText('The two sentences are the same. Put a mistake in one of them.').waitFor(); if (await b.getByRole('switch').count()) throw Error('Bug hunt has no capitals to keep.');
     // A game with nothing to play says why, not that it is empty.
     const n = await open(q('train', 'Hello.:')); await n.getByText('Write a sentence of two words or more.').waitFor();

@@ -181,7 +181,7 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
       onPointerLeave={() => e.playing && setAwake(false)}
     >
       <div className="vs-screen" ref={e.host} />
-      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press the eye to show it.</span></div>}
+      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press the eye to show the picture.</span></div>}
       <div className="vs-hit" onClick={toggle} onDoubleClick={fullscreen} aria-hidden="true" />
       {!e.playing && e.ready && !locked && (
         <button type="button" className="vs-big" aria-label="Play" onClick={toggle}><Ic d={P.play} size={34} fill /></button>
@@ -236,7 +236,7 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
           <span className="vs-gap" />
           {tools}
           {timed.length > 1 && onLineStop && btn(lineStop ? 'Pausing after each line' : 'Pause after each line', <Ic d={P.lines} />, () => onLineStop(!lineStop), lineStop)}
-          {btn(loop ? 'Stop looping' : 'Loop a part: press this at the start, then choose the end in More, or Shift-drag on the timeline', <Ic d={P.loop} />, () => (loop ? (setLoop(null), say('Loop off')) : markA()), !!loop)}
+          {btn(loop ? 'Stop looping' : 'Loop a part: press at the start, then choose the end in More, or Shift-drag on the timeline', <Ic d={P.loop} />, () => (loop ? (setLoop(null), say('Loop off')) : markA()), !!loop)}
           {timed.length > 0 && btn(cc ? 'Captions off' : 'Captions on', <Ic d={P.cc} />, () => setCaptions(!cc), cc)}
           {btn(hide ? 'Show the picture' : 'Hide the picture to listen first', <Ic d={hide ? P.eyeOff : P.eye} />, () => setHide((v) => !v), hide)}
           <span className="vs-menu-wrap">

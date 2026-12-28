@@ -172,7 +172,7 @@ export function mazeProblems(l: MazeLayout, o: { label?: (key: string) => string
   else {
     for (let n = 1; n < route.length; n++) if (!isOpen(route[n - 1], route[n])) out.push({ check: 'route', message: `The way out is blocked between ${word(route[n - 1])} and ${word(route[n])}. Open the wall between them.`, squares: [route[n - 1], route[n]] });
     // A second way: an opening between two squares on the way that aren't next to each other on it.
-    for (const [a, b] of edges) if (onRoute.has(a) && onRoute.has(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) !== 1) out.push({ check: 'route', message: `There is a shortcut between ${word(a)} and ${word(b)}. Close one opening or choose another layout.`, squares: [a, b] });
+    for (const [a, b] of edges) if (onRoute.has(a) && onRoute.has(b) && Math.abs(route.indexOf(a) - route.indexOf(b)) !== 1) out.push({ check: 'route', message: `There’s a shortcut between ${word(a)} and ${word(b)}. Close one opening or choose another layout.`, squares: [a, b] });
     if (l.kind === 'sounds' && l.sounds && Number.isInteger(l.heading)) {
       let facing = l.heading!;
       for (let n = 1; n < route.length; n++) {
@@ -186,7 +186,7 @@ export function mazeProblems(l: MazeLayout, o: { label?: (key: string) => string
   const finish = route[route.length - 1];
   for (const i of active.filter(i => !onRoute.has(i))) {
     const links = edges.filter(([a, b]) => a === i || b === i).map(([a, b]) => a === i ? b : a);
-    if (!links.length) out.push({ check: 'wrong', message: `${word(i)} can’t be reached. Open one wall between it and a square on the way out.`, squares: [i] });
+    if (!links.length) out.push({ check: 'wrong', message: `Learners can’t reach ${word(i)}. Open one wall between it and a square on the way out.`, squares: [i] });
     else if (links.length > 1 || !onRoute.has(links[0])) out.push({ check: 'wrong', message: `${word(i)} isn’t a dead end. Close walls around it until it has one opening, onto the way out.`, squares: [i, ...links] });
     else if (links[0] === finish) out.push({ check: 'wrong', message: `${word(i)} opens onto Finish. Join it to a square earlier on the way out.`, squares: [i, finish] });
   }

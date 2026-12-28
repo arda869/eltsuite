@@ -99,7 +99,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
 
   const plate = kit.sign({ w: 1.75, h: 0.5, ...set.plate }); plate.say('Listen'); plate.position.set(seat.at.x, seat.at.y - 0.42, 1.25); scene.add(plate);
   // While every word is quiet: it is not over, and nothing is broken.
-  const soon = kit.sign({ w: tall ? 4.1 : 4.6, h: tall ? 0.56 : 0.6, ...set.plate }); soon.say('The words come back soon'); soon.position.copy(plate.position); scene.add(soon);
+  const soon = kit.sign({ w: tall ? 4.1 : 4.6, h: tall ? 0.56 : 0.6, ...set.plate }); soon.say('You’ll see the words again soon'); soon.position.copy(plate.position); scene.add(soon);
   const waves = [0, 1, 2].map(() => { const o = new T.Mesh(kit.ring(1, 0.06), kit.keep(new T.MeshStandardMaterial({ color: set.waves, roughness: 0.25, emissive: set.waves, emissiveIntensity: 0.25, transparent: true, opacity: 0, depthWrite: false }))); o.position.set(seat.at.x + set.mouth.x, seat.at.y + set.mouth.y, seat.at.z + set.mouth.z); scene.add(o); return o; });
   // A dot for each time it can still be heard.
   const dots = Array.from({ length: Math.min(plays, 5) }, (_, i) => { const o = mesh(kit.sph, kit.toy(set.dot, { glow: set.dot, glowBy: 0.9 }), seat.at.x + (i - (Math.min(plays, 5) - 1) / 2) * 0.36, seat.at.y - 0.86, 1.25, 0.1); scene.add(o); return o; });

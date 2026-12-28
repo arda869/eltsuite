@@ -11,7 +11,7 @@ import { waiting, type Look } from './waiting';
 // leaves is told when it is ready, and it doesn't open over what they are doing.
 
 export type Making = Look & {
-  /** What it is, in “We couldn’t make the … just now”. */
+  /** What it is, in “We couldn’t make the …”. */
   thing: string;
   /** Its page's code is fetched while it is made. */
   opens?: DocKind | (() => void);
@@ -54,7 +54,7 @@ export async function makeThing(m: Making, make: () => Promise<string>, go: (to:
   } catch (e) {
     if (!me.left) { waiting.stop(); back(me.focus); }
     if (typeof m.failed === 'function') m.failed(e);
-    else void tell(e instanceof Error && e.cause === 'say' ? e.message : m.failed ?? `We couldn’t make the ${m.thing} just now. Check your connection and try again.`);
+    else void tell(e instanceof Error && e.cause === 'say' ? e.message : m.failed ?? `We couldn’t make the ${m.thing}. Check your connection and try again.`);
     return false;
   } finally {
     if (job === me) job = null;

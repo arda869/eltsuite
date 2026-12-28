@@ -31,7 +31,7 @@ export const mayIn = (d: Pick<SharedDoc, 'owner'>, role: DocRole, uid: string) =
 export function fileTalk({ d, list, me, canWrite, canResolve, known = [], onNamed }: FileTalk, where: (c: FileComment) => string | undefined) {
   const col = collection(db, 'sharedDocs', d.id, 'comments'), at = (id: string) => doc(db, 'sharedDocs', d.id, 'comments', id), owner = d.owner === me.uid;
   const people = [...known, ...list.filter((c) => !known.some((k) => k.id === c.by)).map((c) => ({ id: c.by, name: c.name })), { id: me.uid, name: me.name }].filter((p, i, all) => p.name && all.findIndex((x) => x.id === p.id) === i);
-  const ok = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
+  const ok = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save your comment. Check your connection and try again. Your words are still here.'); return false; });
   const named = (text: string, id: string, was = '') => { const old = namedIn(was, people, me.uid).map((p) => p.id), now = namedIn(text, people, me.uid).filter((p) => !old.includes(p.id)); if (now.length) onNamed?.(now, text, id); };
   const said = (m: FileComment) => ({ key: m.id, id: m.by, name: m.name, text: m.text, at: m.at, edited: !!m.edited, mayEdit: canWrite && m.by === me.uid, mayDelete: m.by === me.uid || owner, re: m.re });
   const notes = list.filter((c) => !c.parent).map((c): Note => ({ id: c.id, colour: paperOf(c.by), quote: c.quote, done: !!c.done, where: where(c), said: [c, ...list.filter((r) => r.parent === c.id)].map(said) }));

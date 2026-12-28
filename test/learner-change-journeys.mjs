@@ -35,7 +35,7 @@ export const learnerChangeJourneys = ({ session, BASE }) => {
       await box.fill('mia chan'); await p.keyboard.press('Enter');
       await win.getByRole('alert').filter({ hasText: 'already a learner called mia chan' }).waitFor();
       await box.fill('Leon Wang'); await p.evaluate(() => sessionStorage.setItem('mockLearnerOffline', '1')); await p.keyboard.press('Enter');
-      await win.getByRole('alert').filter({ hasText: 'We couldn’t change the name just now' }).waitFor(); want(await box.inputValue() === 'Leon Wang', 'What was typed is gone.');
+      await win.getByRole('alert').filter({ hasText: 'We couldn’t change the name' }).waitFor(); want(await box.inputValue() === 'Leon Wang', 'What was typed is gone.');
       await p.evaluate(() => sessionStorage.removeItem('mockLearnerOffline')); await win.getByRole('button', { name: 'Save' }).click();
       await win.waitFor({ state: 'detached' }); await row(s, 'Leon Wang').waitFor(); want(!await row(s, 'Leo Wong').count(), 'The old name is still in the list.');
       const fs = await store(s); want(fs['chats/leo'].names[d.lid] === 'Leon Wang' && fs['users/' + d.uid].displayName === 'Leon Wang', 'The chat or their own record has the old name.');
@@ -63,7 +63,7 @@ export const learnerChangeJourneys = ({ session, BASE }) => {
       await p.goto(`${BASE}/class/${d.to}?tab=learners`); await row(s, 'Leo Wong').waitFor();
       await signIn(s, d.was, 'Leo Wong', old); await p.getByText('We couldn’t', { exact: false }).or(p.getByText('doesn’t', { exact: false })).or(p.getByRole('alert')).first().waitFor(); want(new URL(p.url()).pathname === '/join', 'The old class code still signs them in.');
       await signIn(s, d.code, 'Leo Wong', pin); await p.getByText('B1 Evening').first().waitFor();
-      s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/match that class/.test(e)));
+      s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/find that class code/.test(e)));
       return s;
     },
     'Learners: nobody moves in the middle of an exam or into a class with their name, and a lost connection says so': async (b) => {
@@ -75,7 +75,7 @@ export const learnerChangeJourneys = ({ session, BASE }) => {
       await change(({ classId, itemId, to }) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${classId}/items/${itemId}`].locked = true; const code = fs['classes/' + to].classCode; fs['classCodes/' + code].roster = [{ id: 'other', name: 'leo wong' }]; localStorage.mockfs = JSON.stringify(fs); }, { ...s.demo, to: d.to });
       await win.getByRole('button', { name: 'Move Leo' }).click(); await win.getByRole('alert').filter({ hasText: 'already a learner called Leo Wong in B1 Evening' }).waitFor(); await here();
       await change(({ to }) => { const fs = JSON.parse(localStorage.mockfs); fs['classCodes/' + fs['classes/' + to].classCode].roster = []; localStorage.mockfs = JSON.stringify(fs); sessionStorage.setItem('mockLearnerOffline', '1'); }, d);
-      await win.getByRole('button', { name: 'Move Leo' }).click(); await win.getByRole('alert').filter({ hasText: 'We couldn’t move Leo just now' }).waitFor(); await here();
+      await win.getByRole('button', { name: 'Move Leo' }).click(); await win.getByRole('alert').filter({ hasText: 'We couldn’t move Leo' }).waitFor(); await here();
       await change(() => sessionStorage.removeItem('mockLearnerOffline')); await win.getByRole('button', { name: 'Move Leo' }).click();
       await p.getByRole('dialog', { name: 'Leo Wong is in B1 Evening' }).waitFor();
       s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/handed it in|already a learner|internal/.test(e)));

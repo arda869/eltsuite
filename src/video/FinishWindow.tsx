@@ -28,24 +28,24 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn primary" disabled={(!c.library && !c.download) || tooBig || (!!before && c.library && uses === null)}>Make the video</button>
       </>}>
-        <p>Make the finished video from this project. The project stays as it is, so you can change it and finish again.</p>
+        <p>Make a video from this project. The project stays as it is, so you can change it and make the video again.</p>
         <div className="vf-list">
-          <label className="vf-choice"><input type="checkbox" checked={c.library} onChange={(e) => set({ library: e.target.checked })} /><b>Add to My Files and lessons</b><small>Kept once in My Files, ready for any lesson.{words > 0 && c.captions === 'script' ? ' Learners can turn the captions on or off.' : ''}</small></label>
-          <label className="vf-choice"><input type="checkbox" checked={c.download} onChange={(e) => set({ download: e.target.checked })} /><b>Download a copy</b><small>For sending, or for using outside ELT Suite.</small></label>
+          <label className="vf-choice"><input type="checkbox" checked={c.library} onChange={(e) => set({ library: e.target.checked })} /><b>Add to My Files and lessons</b><small>Saved in My Files, ready for any lesson.{words > 0 && c.captions === 'script' ? ' Learners can turn the captions on or off.' : ''}</small></label>
+          <label className="vf-choice"><input type="checkbox" checked={c.download} onChange={(e) => set({ download: e.target.checked })} /><b>Download a copy</b><small>To send, or to use outside ELT Suite.</small></label>
         </div>
         {before && c.library && (
-          <div className="vf-list" role="radiogroup" aria-label="The finished video you already have">
-            <h3>You’ve finished this video before</h3>
+          <div className="vf-list" role="radiogroup" aria-label="Your current video">
+            <h3>You’ve already made a video from this project</h3>
             {uses === null ? <span role="status">Finding the lessons that use it…</span> : uses.length ? <><span>“{before.name}” is used in:</span><ul className="vf-uses">{uses.map((u, i) => <li key={i}>{u.lesson} · {u.task} ({u.cls})</li>)}</ul></> : <span>“{before.name}” is in My Files. No lesson uses it.</span>}
-            <label className="vf-choice"><input type="radio" name="vf-again" checked={!c.replace} onChange={() => set({ replace: false })} /><b>Keep it and add a new one</b><small>{uses?.length ? 'Those lessons keep the video they have.' : 'Both will be in My Files.'}</small></label>
-            <label className="vf-choice"><input type="radio" name="vf-again" checked={c.replace} disabled={uses === null} onChange={() => set({ replace: true })} /><b>Replace it everywhere</b><small>{`The video you have now goes, ${uses?.length ? 'and those lessons show the new one' : 'and the new one takes its place'}. You can’t undo this.`}</small></label>
+            <label className="vf-choice"><input type="radio" name="vf-again" checked={!c.replace} onChange={() => set({ replace: false })} /><b>Keep it and add a new one</b><small>{uses?.length ? 'Those lessons keep the old video.' : 'Both will be in My Files.'}</small></label>
+            <label className="vf-choice"><input type="radio" name="vf-again" checked={c.replace} disabled={uses === null} onChange={() => set({ replace: true })} /><b>Replace it everywhere</b><small>{`Your current video will be deleted, ${uses?.length ? 'and those lessons will use the new one' : 'and the new one will replace it'}. You can’t undo this.`}</small></label>
           </div>
         )}
         {words > 0 && (
           <div className="vf-list" role="radiogroup" aria-label="Captions">
             <h3>Captions</h3>
-            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'script'} onChange={() => set({ captions: 'script' })} /><b>Learners turn the captions on or off</b><small>They’re kept as the script, so learners can read along and loop a line.</small></label>
-            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'picture'} onChange={() => set({ captions: 'picture' })} /><b>Always in the picture</b><small>They’re drawn on the video, and kept as the script too.</small></label>
+            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'script'} onChange={() => set({ captions: 'script' })} /><b>Learners turn the captions on or off</b><small>The captions are saved as the script, so learners can read along and loop a line.</small></label>
+            <label className="vf-choice"><input type="radio" name="vf-captions" checked={c.captions === 'picture'} onChange={() => set({ captions: 'picture' })} /><b>Always in the picture</b><small>The captions are part of the picture, and they’re saved as the script too.</small></label>
           </div>
         )}
         <div className="vf-two">
@@ -61,11 +61,11 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
             </NSelect>
           </label>
         </div>
-        {seen > 0 && long - seen > 0.5 && <p className="vf-warn">The pictures end at {minutes(seen)} and the video at {minutes(long)}. After that there is only the background colour.</p>}
-        {!sameShape(p, c.width, c.height) && <p className="vf-warn">This size is another shape. The whole video fits inside it, with the background colour around it.</p>}
+        {seen > 0 && long - seen > 0.5 && <p className="vf-warn">The pictures end at {minutes(seen)} and the video at {minutes(long)}. After that, you only see the background colour.</p>}
+        {!sameShape(p, c.width, c.height) && <p className="vf-warn">This size is a different shape. The whole video fits inside it, with the background colour around it.</p>}
         <label className="vf-choice"><input type="checkbox" checked={c.smaller} onChange={(e) => set({ smaller: e.target.checked })} /><b>Smaller file</b><small>For email and phones. About {formatBytes(sizeOf(long, c.width, c.height, true))} instead of {formatBytes(full)}.</small></label>
-        {!mp4 && <p className="vf-warn">This video is too long for us to make an MP4 from this browser, so it will be a WebM. {c.smaller ? 'Google Chrome and Edge open it.' : 'A smaller file may fit.'}</p>}
-        {tooBig && <p className="vf-warn" role="alert">This video is over 100 MB. {c.smaller ? 'Download it, or make it shorter.' : 'Choose Smaller file, or download it.'}</p>}
+        {!mp4 && <p className="vf-warn">We can’t make an MP4 of a video this long in this browser, so we’ll make a WebM. {c.smaller ? 'You can open it in Google Chrome or Edge.' : 'Choose Smaller file to try for an MP4.'}</p>}
+        {tooBig && <p className="vf-warn" role="alert">This video is larger than 100 MB. {c.smaller ? 'Download it, or make it shorter.' : 'Choose Smaller file, or download it.'}</p>}
     </Window>
   );
 }
@@ -82,7 +82,7 @@ export function MakingWindow({ m, onStop, onHide }: { m: Making; onStop: () => v
       actions={here ? <button type="button" className="btn" onClick={onStop}>Stop</button> : <button type="button" className="btn primary" onClick={onHide}>Carry on working</button>}>
         <div className="vf-bar" role="progressbar" aria-label="Making your video" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.p * 100)}><span style={{ width: `${Math.round(m.p * 100)}%` }} /></div>
         <div className="vf-now" role="status"><span>{WHAT[m.stage]}</span>{here ? <span>{minutes(m.p * m.seconds)} of {minutes(m.seconds)}</span> : m.stage !== 'convert' && <span>{Math.round(m.p * 100)}%</span>}</div>
-        <p>{here ? 'Keep this tab open and in front until it’s ready.' : 'You can carry on working. Keep this tab open, and we’ll say when it’s ready.'}</p>
+        <p>{here ? 'Keep this tab open and in front until it’s ready.' : 'You can carry on working. Keep this tab open, and we’ll tell you when the video is ready.'}</p>
     </Window>
   );
 }

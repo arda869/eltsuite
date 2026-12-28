@@ -87,15 +87,15 @@ async function teachableFile(db, uid, fileId) {
   const snap = await db.doc(`sharedDocs/${fileId}`).get();
   const file = snap.data();
   if (!snap.exists || file.kind !== 'lesson' || file.standaloneLesson !== true || file.deletedAt || file.purgeRequestedAt || file.purgingAt || file.sourceClassId || file.originClassId || file.classId)
-    fail('not-found', 'This lesson file isn’t available. Open it from My Files and try again.');
+    fail('not-found', 'We couldn’t open this lesson file. Open it from My Files and try again.');
   if (file.owner !== uid && file.members?.[uid]?.role !== 'edit') fail('permission-denied', 'You need editing access to teach this lesson file.');
-  if (file.mode === 'printouts') fail('failed-precondition', 'A lesson with printouts isn’t taught live. Change its type first.');
+  if (file.mode === 'printouts') fail('failed-precondition', 'You can’t teach a lesson with printouts live. Change the lesson type first.');
   return file;
 }
 async function ownSession(db, auth, classId) {
   const uid = await teacher(db, auth);
   const snap = await db.doc(`classes/${idOf(classId, 'lesson')}`).get();
-  if (!snap.exists || snap.get('status') !== 'session' || !snap.get('session') || snap.get('teacherId') !== uid) fail('not-found', 'This live lesson isn’t available.');
+  if (!snap.exists || snap.get('status') !== 'session' || !snap.get('session') || snap.get('teacherId') !== uid) fail('not-found', 'We couldn’t open this live lesson.');
   return { uid, ref: snap.ref ?? db.doc(`classes/${classId}`), data: snap.data(), session: snap.get('session') };
 }
 
@@ -229,7 +229,7 @@ async function claimCode(db, classId, itemId, now) {
     });
     if (!taken) return code;
   }
-  return fail('resource-exhausted', 'We couldn’t make a lesson code just now. Try again. Your lesson is safe.');
+  return fail('resource-exhausted', 'We couldn’t make a lesson code. Try again. Your lesson is still here.');
 }
 const sessionsOf = async (db, uid, fileId) => (await db.collection('classes').where('teacherId', '==', uid).where('status', '==', 'session').where('session.fileId', '==', fileId).get()).docs;
 
@@ -370,7 +370,7 @@ async function limitJoins(db, address, name, now) {
   // A whole school can share one address, so a full class fits, while guesses at codes run out.
   const window = Math.floor(now / JOIN_WINDOW_MS);
   if (await countTry(db, `resourceLessonJoinLimits/${await sha256(`${address}|${window}`)}`, name, new Date((window + 2) * JOIN_WINDOW_MS)) > MAX_JOINS_PER_ADDRESS)
-    fail('resource-exhausted', 'Too many people are trying to join from here. Wait a few minutes, then try again.');
+    fail('resource-exhausted', 'Too many people are joining on this connection. Wait a few minutes, then try again.');
 }
 
 // People join in the same second. Those who come while one write is on its way go in together in the next, so the

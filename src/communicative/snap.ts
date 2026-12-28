@@ -13,9 +13,9 @@ export type SnapCard = { id: string; text: string };
 export type SnapCall = { by: string; ok: boolean; at: number; cards?: string[]; penalty?: SnapPenalty };
 
 export const SNAP_PENALTIES: { v: SnapPenalty; label: string; rule: string }[] = [
-  { v: 'card', label: 'Give a card back', rule: 'A wrong Snap gives a card back.' },
-  { v: 'wait', label: 'Sit out until the pile is won', rule: 'A wrong Snap sits out until someone wins the pile.' },
-  { v: 'none', label: 'Nothing', rule: 'A wrong Snap costs nothing.' },
+  { v: 'card', label: 'Give a card back', rule: 'After a wrong Snap, the player gives a card back.' },
+  { v: 'wait', label: 'Sit out until the pile is won', rule: 'After a wrong Snap, the player waits until someone wins the pile.' },
+  { v: 'none', label: 'Nothing', rule: 'Nothing happens after a wrong Snap.' },
 ];
 export const snapPenalty = (c: ActivityConfig): SnapPenalty => (c.settings.snapPenalty === 'wait' || c.settings.snapPenalty === 'none' ? c.settings.snapPenalty : 'card');
 export const snapRule = (c: ActivityConfig) => SNAP_PENALTIES.find(p => p.v === snapPenalty(c))!.rule;
@@ -41,7 +41,7 @@ export function validateSnap(c: ActivityConfig): ActivityIssue[] {
     }
   });
   const p = c.settings.snapPenalty;
-  if (p !== undefined && !['card', 'wait', 'none'].includes(p)) out.push({ field: 'snapPenalty', message: 'Choose what a wrong Snap costs.' });
+  if (p !== undefined && !['card', 'wait', 'none'].includes(p)) out.push({ field: 'snapPenalty', message: 'Choose what a wrong Snap means.' });
   return out;
 }
 
@@ -92,7 +92,7 @@ export function snapMatches(s: ActivityState): boolean {
 /** Turn over the next card, for everyone at once. */
 export function turnSnapCard(s: ActivityState): void {
   const deck = s.snapDeck ?? [];
-  if (!deck.length) throw new Error('Every card has turned over.');
+  if (!deck.length) throw new Error('That was the last card.');
   const id = deck[0], card = s.snapCards?.[id];
   if (!card) throw new Error('Shuffle the cards again.');
   s.snapDeck = deck.slice(1);

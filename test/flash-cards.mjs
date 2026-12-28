@@ -333,13 +333,13 @@ const cases = {
     const id = await seedSet(s.p, 'No sound', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
     await tile(s.p, 'Spell').click();
-    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
+    await s.p.getByText('We couldn’t get the sound. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
     await shot(s.p, 'p1-spell-no-sound');
     await s.p.locator('.fl-left', { hasText: '1 of 3 words' }).waitFor();
     await s.p.getByRole('button', { name: 'Skip the word', exact: true }).click();
     await s.p.locator('.fl-left', { hasText: '2 of 3 words' }).waitFor();
     // The sound is back: it is heard, and answered as ever.
-    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
+    await s.p.getByText('We couldn’t get the sound. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
     await s.p.evaluate(() => localStorage.removeItem('mockSpoken'));
     await s.p.getByRole('button', { name: 'Try again', exact: true }).click();
     await s.p.waitForFunction(() => window.__spoken.length > 0);

@@ -65,7 +65,7 @@ async function loadSource(db, who, source) {
     const taskId = idOf(source.taskId, 'task');
     const base = `${tasksPath}/${taskId}`;
     const task = await get(db, base);
-    if (!task) fail('not-found', 'This task isn’t there any more.');
+    if (!task) fail('not-found', 'We couldn’t find this task. It may have been deleted.');
     const key = (await get(db, base + '/private/key')) || {};
     const plan = task.quiz || {};
     return { title: task.title || 'Game', content: await taskContent(db, base, task), key, settings: plan.settings || [], sizes: plan.sizes || null, music: plan.music || '', source: { kind: 'class', classId, itemId, taskId } };
@@ -123,7 +123,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
     // The game keeps its own copy, with every option where it is shown now.
     const loaded = await loadSource(db, who, data.source), src = { ...loaded, content: shownContent(loaded.content), key: shownKey(loaded.key) };
     const slides = slidesOf(src.content, src.settings, src.sizes);
-    if (!slides.length) fail('failed-precondition', 'This game has no questions that can be marked. Add a question, then try again.');
+    if (!slides.length) fail('failed-precondition', 'This game has no questions we can mark. Add one, then try again.');
     const mode = data.mode === 'self' ? 'self' : 'live';
     const ref = db.collection('quizRuns').doc();
     let code = '';
@@ -131,7 +131,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
       const c = newCode();
       if (!(await db.doc('quizCodes/' + c).get()).exists) code = c;
     }
-    if (!code) fail('resource-exhausted', 'We couldn’t make a join code just now. Try again in a moment.');
+    if (!code) fail('resource-exhausted', 'We couldn’t make a join code. Try again in a moment.');
     const total = slides.length;
     const inClass = src.source.kind === 'class' || src.source.kind === 'block';
     const guests = inClass ? data.guests === true : true;
@@ -198,7 +198,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
   // ---- A player at their own pace moves to their next question ----------------------------------------
   if (action === 'self-next') {
     const { ref, run, player, playerRef } = await seat(db, data);
-    if (run.mode !== 'self') fail('failed-precondition', 'This game is played live.');
+    if (run.mode !== 'self') fail('failed-precondition', 'This game is only for live play.');
     const { slides } = await loadPrivate(ref);
     const total = slides.length;
     // Without "advance", hand back the question in play (after a refresh), or start the first.
@@ -284,7 +284,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
 
   if (action === 'next') {
     // From the lobby, the leaderboard or a reveal: open the next question, or finish on the podium.
-    if (run.mode === 'self') fail('failed-precondition', 'Players move on by themselves in this game.');
+    if (run.mode === 'self') fail('failed-precondition', 'Players go to the next question themselves in this game.');
     if (run.status === 'question' || run.status === 'scoring') fail('failed-precondition', 'Close this question first.');
     const { slides } = await loadPrivate(ref);
     const i = run.slide + 1;

@@ -40,18 +40,18 @@ export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page
             {button('Page 1 of 4', () => add({ text: 'Page ' }, 'page', { text: ' of ' }, 'pages'))}
             {FIELDS.filter((f) => f.k !== 'page' && (f.k !== 'author' || hf.ctx.author) && (f.k !== 'logo' || hf.ctx.logo)).map((f) => button(f.label, () => add(f.k)))}
           </div>
-          <p className="hint">They go where your cursor is. Press Tab for the centre, and again for the right.</p>
+          <p className="hint">Each field is added at your cursor. Press Tab for the centre, and again for the right.</p>
         </PSection>
         <PSection title="Page numbers">
           <div className="tp-two">
             <span className="el-field"><span className="el-label">Style</span><NSelect aria-label="Page number style" value={layout.numberFormat ?? 'n'} onChange={(e) => set({ numberFormat: e.target.value as NumberFormat })}>{NUMBER_FORMATS.map((f) => <option key={f.k} value={f.k}>{f.label}</option>)}</NSelect></span>
-            <Num label="Start at" value={startOf(layout)} max={9999} onValue={(pageNumberStart) => set({ pageNumberStart })} />
+            <Num label="First page number" value={startOf(layout)} max={9999} onValue={(pageNumberStart) => set({ pageNumberStart })} />
           </div>
         </PSection>
         <PSection title="Pages that differ">
           <PCheck on={!!layout.firstDifferent} set={(on) => set({ firstDifferent: on })}>Different first page</PCheck>
           <PCheck on={!!layout.evenDifferent} set={(on) => set({ evenDifferent: on })}>Different odd and even pages</PCheck>
-          {run.section >= 0 && <PCheck on={!run.own[part]} set={(on) => hf.setSame(part, on)}>Same as the section before</PCheck>}
+          {run.section >= 0 && <PCheck on={!run.own[part]} set={(on) => hf.setSame(part, on)}>Same as the previous section</PCheck>}
         </PSection>
         <PSection title="Distance from the edge">
           <div className="tp-two"><Distance hf={hf} part="header" /><Distance hf={hf} part="footer" /></div>

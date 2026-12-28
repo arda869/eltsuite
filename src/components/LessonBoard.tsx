@@ -153,7 +153,7 @@ export function LessonBoard({
       {cur && <Whiteboard key={cur.id} classId={classId} boardId={cur.id} uid={uid} teacher={teacher} people={people} />}
       {borrow && (
         <Window title="Add a page from another lesson" label="Add a page from another lesson" size="sm" onClose={() => setBorrow(null)} contained>
-      <span className="hint">The page is shared: what you draw on it shows in both lessons.</span>
+      <span className="hint">The page is shared, so anything you draw on it shows in both lessons.</span>
             <div className="lb-borrow">
               {borrow.length === 0 && <span className="hint">There are no other lessons in this class yet.</span>}
               {borrow.map(({ item: it, pages: ps }) => (

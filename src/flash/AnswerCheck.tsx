@@ -18,7 +18,7 @@ export function AnswerNotice({ set, cfg, cards }: { set: string; cfg: FlashConfi
       <div className="fsx-check" role="status">
         <span>
           <strong>{list.length === 1 ? '1 answer has' : `${list.length} answers have`} more than one part</strong>
-          <span className="hint">Say whether learners can type one part, like “{list[0].parts[0]}” for “{list[0].text}”. Until you check, any part still counts.</span>
+          <span className="hint">Choose whether learners can type one part, like “{list[0].parts[0]}” for “{list[0].text}”. Until you do, any part counts.</span>
         </span>
         <button type="button" className="btn small-btn" onClick={() => setOpen(true)}>Check the answers</button>
       </div>
@@ -44,7 +44,7 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
       await checkAnswers(set, anyPart);
       onClose();
     } catch {
-      setError('We couldn’t save that just now. Check your connection and try again. Your cards haven’t changed.');
+      setError('We couldn’t save your choices. Check your connection and try again. Your cards haven’t changed.');
       setBusy(false);
     }
   }
@@ -55,7 +55,7 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
           <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Use these answers'}</button>
       </>}
     >
-      <p className="hint">From now on, learners type the whole answer on the card. For each answer here, say whether one part on its own is also right. The words on your cards don’t change.</p>
+      <p className="hint">Learners now type the whole answer on the card. For each answer here, choose whether one part is also right. The words on your cards stay the same.</p>
         <ul className="fsx-check-l">
           {list.map((t) => {
             const k = key(t);
@@ -66,7 +66,7 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
                   <strong>{t.text}</strong>
                   <span className="hint">{fieldName(t.field)} · {any ? `Right: ${[t.text, ...t.parts].map((x) => `“${x}”`).join(', ')}` : `Right: “${t.text}”`}</span>
                 </span>
-                <span className="seg small-seg" role="radiogroup" aria-label={`How learners answer “${t.text}”`}>
+                <span className="seg small-seg" role="radiogroup" aria-label={`Accepted answers for “${t.text}”`}>
                   <button type="button" role="radio" aria-checked={any} className={any ? 'on' : ''} onClick={() => setPick((p) => ({ ...p, [k]: 'any' }))}>Any part is right</button>
                   <button type="button" role="radio" aria-checked={!any} className={!any ? 'on' : ''} onClick={() => setPick((p) => ({ ...p, [k]: 'one' }))}>Only the whole answer</button>
                 </span>
@@ -74,7 +74,7 @@ function AnswerCheck({ set, cfg, cards, list, onClose }: { set: string; cfg: Fla
             );
           })}
         </ul>
-        <p className="hint">You can change these later: open a card and edit “Also right”.</p>
+        <p className="hint">To change your choice later, open a card and edit “Also right”.</p>
         {error && <p className="error" role="alert">{error}</p>}
     </Window>
   );

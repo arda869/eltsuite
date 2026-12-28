@@ -54,7 +54,7 @@ export function useExamsSettled(classId: string, exams: OpenExam[], on: boolean)
       if (due > now) { next = Math.min(next, due); continue; }
       tried.current.set(e.scope, now);
       next = Math.min(next, now + 61_000);
-      void settleExam(classId, e.scope, e.itemId).catch((error) => console.error('Could not mark the exam', error));
+      void settleExam(classId, e.scope, e.itemId).catch((error) => console.error('We couldn’t mark the exam', error));
     }
     if (next === Infinity) return;
     const timer = window.setTimeout(() => setTick((n) => n + 1), Math.min(next - now + 500, 2 ** 31 - 1));

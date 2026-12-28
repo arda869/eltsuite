@@ -204,7 +204,7 @@ function NewRow({ n, pics, spot, act, typing }: { n: number; pics: boolean; spot
           }} />
         {(t.trim() || n > 1) && <span className="fl-note">{note.ipa && <span className="fl-ipa fl-sug">/{note.ipa}/</span>}{note.kind && <span className="fl-kind fl-sug">{shortClass(note.kind)}</span>}</span>}
       </span>
-      <span className="fl-m"><span className="fl-hint">{t.trim() ? <><kbd>Enter</kbd> adds it. <kbd>Tab</kbd> {note.ipa || note.kind ? 'keeps the suggestions and goes' : 'adds it and goes'} to its meaning.</> : 'We’ll suggest how it sounds and its word class. You can paste a list here too.'}</span></span>
+      <span className="fl-m"><span className="fl-hint">{t.trim() ? <>Press <kbd>Enter</kbd> to add the word. Press <kbd>Tab</kbd> to {note.ipa || note.kind ? 'keep the suggestions and go' : 'add it and go'} to its meaning.</> : 'We’ll suggest the pronunciation and word class. You can also paste a list here.'}</span></span>
       <span className="fl-end" />
     </li>
   );

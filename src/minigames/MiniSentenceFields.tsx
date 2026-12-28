@@ -9,9 +9,9 @@ import './mini-sounds.css';
 // be played), and the settings only these games have. Any other game shows nothing.
 
 const TIPS: Partial<Record<MiniKind, string>> = {
-  train: `Up to ${MOST_WORDS} words in a sentence. If the words can go in another order too, write it after a slash: “She often reads at home. / At home she often reads.”`,
-  bugs: 'Write the correct sentence, then the same one with the mistakes in it. Learners choose the right words, and some bugs sit on words that are fine.',
-  echo: `Up to ${MOST_WORDS} words in a sentence. Learners hear it, then build it from bubbles as the words fade. If another order is right too, write it after a slash. A clue is optional.`,
+  train: `Up to ${MOST_WORDS} words in a sentence. If the words can go in another order, write it after a slash: “She often reads at home. / At home she often reads.”`,
+  bugs: 'Write the correct sentence, then the same sentence with mistakes. Learners choose the right words. Some bugs are on correct words.',
+  echo: `Up to ${MOST_WORDS} words in a sentence. Learners hear it, then build it from bubbles while the words fade. If another order is right, write it after a slash. You can also add a clue.`,
 };
 const TIMES = ['Once', 'Twice', '3 times', '4 times', '5 times'];
 
@@ -31,10 +31,10 @@ export function MiniSentenceFields({ game, onChange, space }: { game: MiniGame; 
   if (!isSentenceGame(game.game)) return null;
   const set = (patch: Partial<MiniSettings>) => onChange({ ...game, settings: { ...s, ...patch } });
   return <>
-    {game.game === 'echo' && <label className="field"><span>Times it can be heard</span>
-      <NSelect aria-label="Times it can be heard" value={s.plays ?? PLAYS} onChange={(e) => set({ plays: Number(e.target.value) })}>{TIMES.map((t, n) => <option key={t} value={n + 1}>{t}</option>)}</NSelect>
+    {game.game === 'echo' && <label className="field"><span>Number of plays</span>
+      <NSelect aria-label="Number of plays" value={s.plays ?? PLAYS} onChange={(e) => set({ plays: Number(e.target.value) })}>{TIMES.map((t, n) => <option key={t} value={n + 1}>{t}</option>)}</NSelect>
     </label>}
-    {game.game !== 'bugs' && <div><label className="switch-row"><span>Keep the first capital</span><input type="checkbox" role="switch" checked={!!s.capitals} aria-describedby={id} onChange={(e) => set({ capitals: e.target.checked })} /></label><p className="hint" id={id}>It shows learners which word comes first.</p></div>}
+    {game.game !== 'bugs' && <div><label className="switch-row"><span>Keep the first capital</span><input type="checkbox" role="switch" checked={!!s.capitals} aria-describedby={id} onChange={(e) => set({ capitals: e.target.checked })} /></label><p className="hint" id={id}>The capital letter shows learners the first word.</p></div>}
     {space && <MiniSounds game={game} onChange={onChange} space={space} />}
   </>;
 }

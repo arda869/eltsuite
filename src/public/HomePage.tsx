@@ -17,7 +17,7 @@ import { Faq } from './Faq';
 // ------------------------------------------------------------------ the hero: one lesson, on screen, on a phone and on paper
 
 const WAYS = [
-  ['Online', 'Everyone moves to the same task when you do. Carry on using Zoom or Teams, if you like.'],
+  ['Online', 'Everyone moves to the same task when you do. You can still use Zoom or Teams for the call, if you like.'],
   ['In class, with phones', 'Learners answer on their phones or laptops. You see their answers as they work.'],
   ['On paper', 'Print the same lesson as a worksheet, with an answer key and your notes.'],
 ];
@@ -27,7 +27,7 @@ function Hero() {
     <section className="hp-hero" aria-labelledby="hp-title">
       <div className="hp-hero-text">
         <h1 id="hp-title">Your English lessons, ready to teach.</h1>
-        <p className="hp-lede">Make a lesson once, or start with one that’s ready. Teach it online, on learners’ phones or on paper.</p>
+        <p className="hp-lede">Make a lesson once, or start with a ready-made one. Teach it online, on learners’ phones or on paper.</p>
         <div className="hp-actions"><MainButton /><Link className="pub-secondary" to="/resources">Look through a lesson</Link></div>
         <p className="hp-note">{open ? 'Free to start. No card needed.' : 'Free to start. Open by invitation for now: tell us where you teach, and we’ll email you when there’s a place.'}</p>
       </div>
@@ -47,7 +47,7 @@ function Hero() {
 
 const Live = () => (
   <section id="live" className="hp-wide hp-section" aria-labelledby="hp-live">
-    <div className="hp-head"><h2 id="hp-live">See every answer as it arrives.</h2><p className="hp-lede">Teach live, and each learner’s ticks and crosses appear beside the task. You know who needs you, and what to go over together.</p></div>
+    <div className="hp-head"><h2 id="hp-live">See every answer as it arrives.</h2><p className="hp-lede">When you teach live, each learner’s right and wrong answers appear next to the task. You can see who needs help and what to go over with the class.</p></div>
     <PicPanel {...SHOTS.live} />
   </section>
 );
@@ -56,13 +56,13 @@ const Live = () => (
 
 const Activities = () => (
   <section id="activities" className="hp-wide hp-section" aria-labelledby="hp-act">
-    <div className="hp-head"><h2 id="hp-act">Get your learners talking.</h2><p className="hp-lede">Put your own words and questions into a game. Play it on screen, or print it.</p></div>
+    <div className="hp-head"><h2 id="hp-act">Get your learners talking.</h2><p className="hp-lede">Put your own words and questions into a game. Play it on screen or print it.</p></div>
     <div className="hp-games">
       <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Board games</h3><p>A winding path, a ring, or snakes and ladders. Roll the die, move and talk.</p></div><Pic of={S.ladders} part={[238, 152, 1186, 600]} phone={[246, 166, 520, 480]} /></div>
       <div className="hp-game" data-tone="rose"><h3>Taboo</h3><p>Describe the word. Don’t say it.</p><Pic of={S.taboo} part={[430, 226, 500, 375]} /></div>
       <div className="hp-game" data-tone="sage"><h3>Dominoes</h3><p>Match the halves to make a line.</p><Pic of={S.dominoes} part={[330, 236, 480, 360]} /></div>
       <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} part={[0, 16, 560, 404]} /></div>
-      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Minigames</h3><p>Balloon pop, Word bridge and more, made from your own words. Share one with a link or a QR code.</p></div><Pic of={SHOTS.balloon.of} part={[0, 0, 1200, 640]} phone={[60, 0, 1080, 900]} /></div>
+      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Minigames</h3><p>Balloon pop, Word bridge and more, with your own words. Share a game with a link or a QR code.</p></div><Pic of={SHOTS.balloon.of} part={[0, 0, 1200, 640]} phone={[60, 0, 1080, 900]} /></div>
     </div>
   </section>
 );
@@ -70,10 +70,10 @@ const Activities = () => (
 // ------------------------------------------------------------------ language
 
 const LANGUAGE: { name: string; line: string; shot: Picture; part: Part }[] = [
-  { name: 'Grammar and sounds', line: 'Write in Collab, then label verb forms and word classes. Mark stress, intonation and the schwa, the way you would on the board.', shot: S.language, part: [0, 0, 960, 723] },
-  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [250, 122, 860, 420] },
-  { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [0, 0, 700, 482] },
-  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [0, 0, 1000, 720] },
+  { name: 'Grammar and sounds', line: 'Write in Collab, then label verb forms and word classes. Mark stress, intonation and the schwa, as you would on the board.', shot: S.language, part: [0, 0, 960, 723] },
+  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a timeline, then write the sentence they show.', shot: S.timeline, part: [250, 122, 860, 420] },
+  { name: 'Gaps, choices and matching', line: 'Mix all three in one task. Answers are checked for you on screen, and the printed lesson has a key.', shot: S.questions, part: [0, 0, 700, 482] },
+  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Each learner sees only their own page.', shot: S.partners, part: [0, 0, 1000, 720] },
 ];
 function Language() {
   const [on, setOn] = useState(0);
@@ -97,8 +97,8 @@ function Language() {
 
 const Pages = () => (
   <section id="worksheets" className="hp-wide hp-section hp-two" aria-label="Worksheets and listening">
-    <div className="hp-card" data-tone="sand"><h2>Worksheets you’d be happy to hand out</h2><p>Your lesson becomes professionally designed A4 pages. Change a task, and the page changes with it.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[258, 168, 430, 400]} /></div>
-    <div className="hp-card" data-tone="sage"><h2>Listenings you make yourself</h2><p>Write the script and give each speaker a voice, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 54, 600, 480]} /></div>
+    <div className="hp-card" data-tone="sand"><h2>Worksheets you’d be happy to hand out</h2><p>Your lesson prints as clear A4 pages. Change a task, and the page changes too.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[258, 168, 430, 400]} /></div>
+    <div className="hp-card" data-tone="sage"><h2>Make your own listenings</h2><p>Write a script and choose a voice for each speaker, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 54, 600, 480]} /></div>
   </section>
 );
 
@@ -118,7 +118,7 @@ function Hub() {
     <section id="hub" className="hp-hub" aria-labelledby="hp-hub">
       <div className="hp-wide">
         <div className="hp-row">
-          <div className="hp-head"><h2 id="hp-hub">Start with a lesson that’s ready.</h2><p className="hp-lede">Open one and see what’s in it. Then change what you like.</p></div>
+          <div className="hp-head"><h2 id="hp-hub">Start with a ready-made lesson.</h2><p className="hp-lede">Open one and see what’s in it. Then change what you like.</p></div>
           <Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link>
         </div>
         {/* On a phone the list scrolls sideways. Without links in it, the keyboard needs to reach the list itself. */}
@@ -150,7 +150,7 @@ const LOOKS: [name: string, line: string, shot: Picture][] = [
 ];
 const Looks = () => (
   <section id="classes" className="hp-wide hp-section" aria-labelledby="hp-looks">
-    <div className="hp-head"><h2 id="hp-looks">For the class in front of you.</h2><p className="hp-lede">Choose a look for each class. The tasks work the same way, on screen and on paper.</p></div>
+    <div className="hp-head"><h2 id="hp-looks">For the class in front of you.</h2><p className="hp-lede">Choose a style for each class. The tasks work the same way, on screen and on paper.</p></div>
     <div className="hp-looks">{LOOKS.map(([h, t, shot]) => <div key={h}><Pic of={shot} /><h3>{h}</h3><p>{t}</p></div>)}</div>
   </section>
 );
@@ -161,9 +161,9 @@ const Ai = () => (
   <section id="ai" className="hp-wide hp-section hp-split hp-ai" aria-labelledby="hp-ai">
     <div>
       <h2 id="hp-ai">Want a first draft? AI can help.</h2>
-      <p className="hp-lede">Ask for a task. You see it being written, read through and corrected. Change it, or throw it away.</p>
+      <p className="hp-lede">Ask for a task and watch AI write a first draft. Change it, or throw it away.</p>
       <ul className="hp-ticks">
-        <li>Nothing goes into your lesson until you add it.</li>
+        <li>You choose what to add to your lesson.</li>
         <li>You can leave AI out completely.</li>
       </ul>
       <Link className="pub-secondary" to="/ai-and-your-teaching">How AI works here</Link>
@@ -180,8 +180,8 @@ function Questions() {
     ['How do I get an account?', open ? <>Choose “Sign up free” and make your account. You don’t need a card.</> : <>Teacher accounts are by invitation for now. Ask for one, and we’ll email you when there’s a place.</>],
     ['What does it cost?', <>You can start free, for as long as you like. The Teacher plan is £10 a month, VAT included, with unlimited classes and lessons, the full Resource Hub and AI credits every month. <Link to="/pricing">See what’s in each plan</Link>.</>],
     ['What do my learners need?', <>A phone, tablet or computer with a browser. You add their names, and they sign in with your class code and a PIN. There’s no app to download.</>],
-    ['Can I use it only for printing?', <>Yes. Make a lesson, then print it or save it as a PDF. Your learners don’t need to sign in.</>],
-    ['What happens to my learners’ work?', <>It stays in your class until you delete it. We don’t sell information or show adverts. <Link to="/privacy/learners">Read how we look after learners’ work</Link>.</>],
+    ['Can I use it only for printing?', <>Yes. Make a lesson, then print it or save it as a PDF. Your learners don’t need an account.</>],
+    ['What happens to my learners’ work?', <>We keep learners’ work with your class until you delete it. We don’t sell information or show adverts. <Link to="/privacy/learners">Read how we look after learners’ work</Link>.</>],
   ] as const;
   return (
     <section id="questions" className="hp-wide hp-section hp-questions" aria-labelledby="hp-q">

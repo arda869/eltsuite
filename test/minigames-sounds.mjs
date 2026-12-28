@@ -55,7 +55,7 @@ const journeys = {
     await p.waitForTimeout(1500); if (await lives(p) !== 2) throw Error('A walk was counted twice.');
   },
   'Sound safari: without sound': async () => {
-    const p = await open(SAFARI + '&sound=0'); await p.getByText('This game needs sound, and yours is off.').waitFor(); await axe(p, 'The start of Sound safari');
+    const p = await open(SAFARI + '&sound=0'); await p.getByText('This game needs sound. Turn your sound on.').waitFor(); await axe(p, 'The start of Sound safari');
     await play(p); await plateIs(p, 'This game needs sound.');
     await p.getByRole('button', { name: 'Read it instead' }).click(); await plateIs(p, 'ship'); await plateIs(p, 'Find the word you saw.');
     await p.getByRole('button', { name: 'Show the word again' }).click(); await plateIs(p, 'ship');
@@ -201,7 +201,7 @@ const journeys = {
     const ctx = await browser.newContext({ viewport: { width: 360, height: 900 } }), first = await ctx.newPage(); await first.goto(`${base}/dev.html?seed&as=teacher`); await first.waitForFunction(() => window.__mockDone && localStorage.mockdemo); await first.close();
     const p = await open('game=drums&fields=1&words=banana:|photographer:|zzyzx:|cat:cat|water:wa-ter', { ctx }), items = () => p.evaluate(() => window.miniGame.items.map((i) => i.c));
     await p.getByText('Put the strong syllable in capitals.').waitFor();
-    await p.getByRole('button', { name: 'Fill in the syllables of 3 words' }).click(); await p.getByText('We don’t know “zzyzx”.').waitFor();
+    await p.getByRole('button', { name: 'Fill in the syllables of 3 words' }).click(); await p.getByText('We don’t know “zzyzx”').waitFor();
     same(await items(), ['ba-NA-na', 'pho-TO-gra-pher', '', 'cat', 'wa-ter'], 'The syllables');
     await p.getByText('Our AI voice says each word.', { exact: false }).waitFor(); await axe(p, 'The settings of Stress drums');
     const calls = () => p.evaluate(() => Number(localStorage.mockVoiceCallCount ?? 0)), before = await calls();

@@ -77,7 +77,7 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
   if (!may || !online || compact || inGroupRoom(call)) return null;
   async function start() {
     const yes = await ask(
-      `Record this lesson? Everyone in the call sees “This lesson is being recorded” the whole time, and so does anyone who joins later. It records the main room: sound, cameras and shared screens. Group rooms are never recorded. The recording is kept with the lesson for ${RECORDING_DAYS} days, then deleted. Only the class’s teachers can watch it, until you share it.`,
+      `Record this lesson? Everyone in the call sees “This lesson is being recorded”, including anyone who joins later. We record the sound, cameras and shared screens in the main room. Group rooms are never recorded. We keep the recording for ${RECORDING_DAYS} days, then delete it. Only the class’s teachers can watch it, until you share it.`,
       { ok: 'Start recording' },
     );
     if (!yes) return;
@@ -85,7 +85,7 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
     try {
       await askRecording({ action: 'start', classId, id: crypto.randomUUID() });
     } catch (e) {
-      void tell(recordingError(e, 'We couldn’t start the recording. Nothing was recorded. Check your connection and try again.'));
+      void tell(recordingError(e, 'We couldn’t start the recording. Check your connection and try again.'));
     }
     setBusy(false);
   }

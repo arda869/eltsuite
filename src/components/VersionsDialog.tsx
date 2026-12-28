@@ -63,7 +63,7 @@ export function VersionsDialog({ classId, itemId, taskId, title, onClose, onRest
   }, [classId, itemId, taskId]);
   const when = (v: Version) => (v.at?.toMillis ? new Date(v.at.toMillis()).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : 'Just now');
   return (
-    <VersionsWindow title={`Earlier versions of “${title || 'Untitled task'}”`} failed={failed ? 'We couldn’t load the earlier versions just now. Check your connection and try again.' : undefined} rows={list && list.map((v) => ({ id: v.id, when: when(v), by: v.by ?? '' }))} none="No earlier versions yet. A version is kept every few minutes while you edit." chosen={sel?.id ?? null}
+    <VersionsWindow title={`Earlier versions of “${title || 'Untitled task'}”`} failed={failed ? 'We couldn’t load the earlier versions. Check your connection and try again.' : undefined} rows={list && list.map((v) => ({ id: v.id, when: when(v), by: v.by ?? '' }))} none="No earlier versions yet. One is saved every few minutes while you edit." chosen={sel?.id ?? null}
       onChoose={(id) => setSel(list?.find((v) => v.id === id) ?? null)} onClose={onClose} onRestore={async () => { if (sel) await onRestore(sel); }}>
       {sel && (
         <>

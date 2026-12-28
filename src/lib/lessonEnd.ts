@@ -57,5 +57,5 @@ export function examSays(parts: PartResult[]): { score: number; total: number; t
   const score = parts.reduce((s, r) => s + r.score, 0), total = parts.reduce((s, r) => s + r.total, 0), waits = [...new Set(parts.flatMap((r) => r.waits))];
   const kind = waits.length !== 1 ? 'the rest of your work' : waits[0] === 'writing' ? 'your writing' : waits[0] === 'pronunciation' ? 'your recording' : waits[0] === 'upload' ? 'your file' : 'the rest of your work';
   const got = !total ? '' : parts.some((r) => r.byHand) ? `You have ${tidy(score)} of ${tidy(total)} points.` : `${tidy(score)} of ${tidy(total)} ${total === 1 ? 'answer is' : `answers ${score === 1 ? 'is' : 'are'}`} right.`;
-  return { score, total, text: [got, waits.length ? `Your teacher is still marking ${kind}.` : got ? '' : 'Open a part to see it.'].filter(Boolean).join(' ') };
+  return { score, total, text: [got, waits.length ? `Your teacher is still marking ${kind}.` : got ? '' : 'Open a part to see your answers.'].filter(Boolean).join(' ') };
 }

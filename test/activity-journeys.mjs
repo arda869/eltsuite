@@ -131,7 +131,7 @@ async function cannotStart(s, BASE) {
   await p.getByRole('button', { name: 'Start the activity' }).click(); await near(/Add picture B/);
   // Nobody has joined: that is said, and goes as soon as somebody has.
   await p.evaluate(async (c) => { const store = JSON.parse(localStorage.mockfs), f = await import('/test/mock/firestore.ts'); for (const k of Object.keys(store)) if (k.startsWith(`classes/${c}/learners/`)) await f.deleteDoc(f.doc({}, k)); }, d.classId);
-  await row(p, 'Bingo').click(); await near(/no learners here yet\. Share the code/);
+  await row(p, 'Bingo').click(); await near(/No learners here yet\. Share the code/);
   await p.evaluate(async (c) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, `classes/${c}/learners/late`), { displayName: 'Mia', authUid: 'late-uid' }); }, d.classId);
   await p.locator('.gb-table').getByRole('alert').waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Start the activity' }).click(); await p.locator('.frame-body .ca-kind-bingo').first().waitFor();

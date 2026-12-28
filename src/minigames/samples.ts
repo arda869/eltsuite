@@ -22,7 +22,7 @@ export const namedBySamples = (g: MiniGame, title: string) => !!g.sample && titl
 /** Sample words go to nobody unless the teacher says so. */
 export async function sureOfSamples(g: Pick<MiniGame, 'sample' | 'items'>, ok: string) {
   const left = samplesLeft(g), one = left === 1;
-  return !left || ask(left === g.items.length ? 'This game still has the sample words it came with. Use it with them?' : `${one ? 'One line of this game is still a sample' : `${left} lines of this game are still samples`}. Use it with ${one ? 'it' : 'them'}?`, { ok, cancel: 'Change the words' });
+  return !left || ask(left === g.items.length ? 'This game still has the sample words. Use the game with the samples?' : `${one ? 'One line of this game is still a sample' : `${left} lines of this game are still samples`}. Use it with ${one ? 'it' : 'them'}?`, { ok, cancel: 'Change the words' });
 }
 /** A sample's word, still or nearly: one letter put right, or an ending added. */
 const near = (w: string, sample: string) => w.startsWith(sample.slice(0, 3));

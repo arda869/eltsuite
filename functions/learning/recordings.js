@@ -11,7 +11,7 @@ const key = connected ? defineSecret('DAILY_API_KEY') : null;
 
 export const lessonRecording = onCall({ region: 'us-central1', secrets: connected ? [key] : [], maxInstances: 4, timeoutSeconds: 60 }, async (req) => {
   // A super admin seeing ELT Suite as someone else doesn't record or open their lessons.
-  if (req.auth?.token?.proxyBy) throw new HttpsError('permission-denied', 'Recordings are unavailable in this view.');
+  if (req.auth?.token?.proxyBy) throw new HttpsError('permission-denied', 'Recordings aren’t available in this view.');
   try {
     return await recordingAction({ db: getFirestore(), api: connected ? daily(key.value()) : null, uid: req.auth?.uid, data: req.data });
   } catch (e) {

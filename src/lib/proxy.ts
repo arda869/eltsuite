@@ -87,12 +87,12 @@ export async function openAsUser(opts: { uid: string; name: string; path?: strin
     const code = (e as { code?: string }).code ?? '';
     const msg = (e as Error).message || '';
     if (code.includes('permission-denied')) return msg || 'Only super admins can do this.';
-    if (code.includes('invalid-argument')) return 'This is your own account. You’re signed in to it already.';
-    if (code.includes('unauthenticated')) return `Your own sign-in has run out. Sign out, sign in again, then open ${opts.name}’s view.`;
-    if (code.includes('failed-precondition')) return `We couldn’t sign you in as ${opts.name}. The server isn’t allowed to make the pass yet. Send this to support: ${msg}`;
+    if (code.includes('invalid-argument')) return 'This is your own account. You’re already signed in.';
+    if (code.includes('unauthenticated')) return `Your own sign-in has expired. Sign out, sign in again, then open ${opts.name}’s view.`;
+    if (code.includes('failed-precondition')) return `We couldn’t sign you in as ${opts.name}. The server doesn’t have permission yet. Send this to support: ${msg}`;
     // Our own function's words, or no function there at all.
-    if (code.includes('not-found') && /account/.test(msg)) return `We couldn’t find a sign-in for ${opts.name}. The account may have been deleted. Reload the page to see who is here now.`;
-    if (code.includes('functions/not-found')) return 'The ELT Suite server isn’t set up yet, so signing in as someone isn’t available. (functions/not-found)';
-    return `We couldn’t sign you in as ${opts.name} just now. Check your connection and try again. If it happens again, send this to support: ${code || 'no code'}${msg && msg !== code ? ` · ${msg}` : ''}`;
+    if (code.includes('not-found') && /account/.test(msg)) return `We couldn’t find a sign-in for ${opts.name}. The account may have been deleted. Reload the page to update the list.`;
+    if (code.includes('functions/not-found')) return 'The ELT Suite server isn’t set up yet, so you can’t sign in as someone else. (functions/not-found)';
+    return `We couldn’t sign you in as ${opts.name}. Check your connection and try again. If it happens again, send this to support: ${code || 'no code'}${msg && msg !== code ? ` · ${msg}` : ''}`;
   }
 }

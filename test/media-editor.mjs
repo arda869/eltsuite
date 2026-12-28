@@ -116,7 +116,7 @@ export async function oneList(s, base, axe, out) {
   assert.equal(await row(p, 'Market tour').count(), 0, 'neither the finished video nor its project is left in the list');
   await p.getByRole('button', { name: 'Undo' }).click(); await row(p, 'Market tour').waitFor();
   await menu('Untouched video'); await item(p, 'Delete').click();
-  await p.locator('.ask-scrim').getByText('A finished video made from it stays. You can’t undo this.').waitFor();
+  await p.locator('.ask-scrim').getByText('Any finished video you made from it stays. You can’t undo this.').waitFor();
   await p.getByRole('button', { name: 'Delete video' }).click(); await row(p, 'Untouched video').waitFor({ state: 'detached' });
 
   // Ctrl+K: once as an app, and each file under Media Editor.

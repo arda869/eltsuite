@@ -101,7 +101,7 @@ export const sendUnreadMessageSummaries = onSchedule({
         from,
         to: email,
         subject: `${count} unread ${count === 1 ? 'message' : 'messages'} on ELT Suite`,
-        html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('New messages have been waiting unread.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? learn : SITE}/settings">Settings</a>.` }),
+        html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? learn : SITE}/settings">Settings</a>.` }),
       });
     } catch (error) {
       console.error('Could not send one unread-message summary.', error?.code ?? 'unknown');

@@ -23,7 +23,7 @@ export const shippedArt = async (url: string): Promise<GameArt> => finish(await 
 const canvasOf = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => Promise<string>) {
   const { canDraw } = await import('../lib/canDraw');
-  if (!canDraw(look === 'simple')) throw Error('It can’t be drawn on this device.');
+  if (!canDraw(look === 'simple')) throw Error('We couldn’t draw this game on this device.');
   const [{ ctxOf, newPlay, momentOf }, simple, world] = await Promise.all([import('../minigames/rules'), look === 'simple' ? import('../minigames/flat/engine') : null, look === 'simple' ? null : import('../minigames/three/engine')]);
   const dress = await import('../minigames/dressDraw').then((m) => m.dressFor(game, look, picture)).catch(() => null);
   // The letters its signs are written in. A letter that comes later would be missing from the picture.

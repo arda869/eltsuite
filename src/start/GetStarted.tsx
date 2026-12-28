@@ -30,7 +30,7 @@ export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepI
     navigate(to);
   };
   const hide = async () => {
-    if (!all && !(await ask('Hide the Get started list? You can bring it back any time in Settings, under Home.', { ok: 'Hide the list' }))) return;
+    if (!all && !(await ask('Hide the Get started list? You can show it again in Settings, under Home.', { ok: 'Hide the list' }))) return;
     setBusy(true);
     try { await setStartHidden(true); } finally { setBusy(false); }
   };
@@ -38,7 +38,7 @@ export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepI
   // One line at the foot of Home until the teacher asks for the steps: it never stands before their own work.
   if (!steps) return (
     <section className="gs-line" aria-label="Get started">
-      <span><b>{all ? 'You’ve done them all' : 'New here?'}</b> {all ? 'You know your way round ELT Suite now.' : <>{n} of {list.length} steps done. Next: {next!.title[0].toLowerCase() + next!.title.slice(1)}.</>}</span>
+      <span><b>{all ? 'You’ve done them all' : 'New here?'}</b> {all ? 'You’ve finished the Get started list.' : <>{n} of {list.length} steps done. Next: {next!.title[0].toLowerCase() + next!.title.slice(1)}.</>}</span>
       {next && <button type="button" className="btn" onClick={() => go(next.id, next.to)}>Show me</button>}
       {!all && <button type="button" className="btn quiet" aria-expanded={false} onClick={() => setSteps(true)}>All steps</button>}
       <button type="button" className="btn gs-line-x" disabled={busy} aria-label="Hide Get started" data-tip="Hide Get started" onClick={() => void hide()}><UiIcon name="close" size={16} /></button>
@@ -54,7 +54,7 @@ export function GetStarted({ auto, addLearnersTo }: { auto: Partial<Record<StepI
         </span>
         <span className="gs-titles">
           <h2 id="gs-h">{all ? 'You’ve done them all' : 'Get started'}</h2>
-          <span>{all ? 'You know your way round ELT Suite now.' : `${n} of ${list.length} done${next ? ` · Next: ${next.title[0].toLowerCase() + next.title.slice(1)}` : ''}`}</span>
+          <span>{all ? 'You’ve finished the Get started list.' : `${n} of ${list.length} done${next ? ` · Next: ${next.title[0].toLowerCase() + next.title.slice(1)}` : ''}`}</span>
         </span>
         <button type="button" className="gs-hide" onClick={() => setSteps(false)}>Show less</button>
         <button type="button" className={all ? 'gs-hide primary' : 'gs-hide'} disabled={busy} onClick={() => void hide()}>{all ? 'Hide this list' : 'Hide'}</button>
@@ -104,7 +104,7 @@ export function StartGuide() {
         <button type="button" className="gs-x" aria-label={small ? 'Show the guide' : 'Make the guide smaller'} data-tip={small ? 'Show' : 'Smaller'} onClick={() => setSmall((v) => !v)}>{small ? '+' : '–'}</button>
         <button type="button" className="gs-x" aria-label="Close the guide" data-tip="Close" onClick={() => setGuide('')}>×</button>
       </header>
-      <b className="gs-gt">{done ? `Well done. ${step.title} is ticked.` : step.title}</b>
+      <b className="gs-gt">{done ? `Well done. You’ve finished “${step.title}”.` : step.title}</b>
       {!small && !done && <ul>{step.tips.map((t) => <li key={t}>{t}</li>)}</ul>}
       {!small && (
         <footer>

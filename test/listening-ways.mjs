@@ -50,7 +50,7 @@ try {
   // Another way: the lines are made again, and Fast and messy is heard before it goes in.
   await speech.getByRole('button', { name: 'Words, done', exact: true }).click();
   await ways.getByRole('radio', { name: 'Natural' }).press('ArrowRight'); assert.equal(await ways.getByRole('radio', { name: 'Fast and messy' }).getAttribute('aria-checked'), 'true');
-  await speech.getByText('This needs 4 new voices.', { exact: true }).waitFor();
+  await speech.getByText('This change needs 4 new voices.', { exact: true }).waitFor();
   await main(speech, 'Make the voices').click(); await listening(speech);
   assert.equal(JSON.parse(await stored('mockSpeechRequest')).way, 'messy');
   assert.equal(await main(speech, 'Add to the recording').count(), 0, 'Fast and messy is heard first'); assert.match(await speech.locator('.wn-note').innerText(), /listen before you add it/);
@@ -114,9 +114,9 @@ try {
   assert.equal(messyOne.lines.length, shown.length); assert(messyOne.lines.some((l) => l.ai.begins === 'over')); assert(messyOne.tracks.some((t) => t.clips.some((c) => c.gain === 0.6)), 'a noise is quieter'); assert(messyOne.tracks.some((t) => t.room));
   { const noise = messyOne.lines.find((l) => l.ai.begins === 'over'); assert(messyOne.lines.some((l) => l.track !== noise.track && l.a < noise.a && l.b > noise.b), 'inside the other person’s line'); }
   await open('At the station (Fast and messy)'); await win.getByRole('radio', { name: 'Fast and messy' }).click(); assert.match(await win.innerText(), /the voices say them again/); assert.equal(await win.getByRole('button', { name: /^Write the new script/ }).count(), 0);
-  await win.getByRole('radio', { name: 'Natural' }).click(); assert.match(await win.innerText(), /go back to how they were/); await win.getByRole('button', { name: /^Make it again/ }).click(); await win.waitFor({ state: 'hidden' });
+  await win.getByRole('radio', { name: 'Natural' }).click(); assert.match(await win.innerText(), /go back to the version before/); await win.getByRole('button', { name: /^Make it again/ }).click(); await win.waitFor({ state: 'hidden' });
   assert.deepEqual(JSON.parse((await media()).find((m) => m.title === 'At the station (Natural)').project).project.lines.map((l) => l.text), LINES, 'the first words come back');
-  await open('At the station (Careful)'); await p.evaluate(() => localStorage.setItem('mockRewriteFail', '1')); await win.getByRole('radio', { name: 'Fast and messy' }).click(); await win.getByRole('button', { name: /^Write the new script/ }).click(); await script.waitFor(); assert.match(await win.getByRole('status').first().innerText(), /We couldn’t write it with AI just now/); await shot('14-made-in-code');
+  await open('At the station (Careful)'); await p.evaluate(() => localStorage.setItem('mockRewriteFail', '1')); await win.getByRole('radio', { name: 'Fast and messy' }).click(); await win.getByRole('button', { name: /^Write the new script/ }).click(); await script.waitFor(); assert.match(await win.getByRole('status').first().innerText(), /We couldn’t use AI for the new script/); await shot('14-made-in-code');
   await p.evaluate(() => localStorage.removeItem('mockVoiceByLength')); await p.keyboard.press('Escape');
   pass('a calm recording gets a messy script to read first, and its first words come back');
 
@@ -139,11 +139,11 @@ try {
   pass('a task’s Fast and messy listening is heard, or made again, before it goes in');
 
   // ---------------------------------------------------- when it doesn't work out
-  await p.evaluate((m) => { const jobs = JSON.parse(localStorage.getItem('mockLessonToolJobs')); for (const job of Object.values(jobs)) job.media = [{ id: 't0_m0', title: 'At the station', status: 'ready', mediaId: m, round: 0, way: 'messy', plain: true, againFailed: { way: 'messy', error: 'We couldn’t make it again just now.', paid: true } }]; localStorage.setItem('mockLessonToolJobs', JSON.stringify(jobs)); }, first.id);
+  await p.evaluate((m) => { const jobs = JSON.parse(localStorage.getItem('mockLessonToolJobs')); for (const job of Object.values(jobs)) job.media = [{ id: 't0_m0', title: 'At the station', status: 'ready', mediaId: m, round: 0, way: 'messy', plain: true, againFailed: { way: 'messy', error: 'We couldn’t make the recording again. Try again in a moment.', paid: true } }]; localStorage.setItem('mockLessonToolJobs', JSON.stringify(jobs)); }, first.id);
   await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await p.getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   await task.getByRole('button', { name: 'Check progress' }).click(); await check.waitFor(); // the draft is still there
-  assert.match(await check.innerText(), /We couldn’t put the voices over each other, so people take turns and there is no room sound\./); assert.match(await check.getByRole('alert').innerText(), /^We couldn’t make it again just now\. This one is still here\. If you try again, it won’t use another credit\.$/);
+  assert.match(await check.innerText(), /We couldn’t put the voices over each other, so people take turns and there is no room sound\./); assert.match(await check.getByRole('alert').innerText(), /^We couldn’t make the recording again\. Try again in a moment\. This one is still here\. If you try again, it won’t use another credit\.$/);
   await check.scrollIntoViewIfNeeded(); await shot('10-no-overlaps-in-a-task'); await axe('[role=dialog]', 'a listening that didn’t work out');
   // The same in Media Editor: there is no memory for the room sound, so the voices take turns.
   await p.goto(`${BASE}/media/recording/new?class=${encodeURIComponent(demo.classId)}`); await button('Make a listening').click(); await ways.getByRole('radio', { name: 'Fast and messy' }).click();

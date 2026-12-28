@@ -64,7 +64,7 @@ async function makeRecording(b: RecordingBrief, progress: (p: number) => void, o
   const voiceOf = (role: string) => {
     const v = b.voices.find((x) => x.role.trim().toLowerCase() === role.toLowerCase());
     const named = options.voices.find(n => n.id === v?.voice || options.provider === 'OpenAI' && v?.voice.toLowerCase().includes(n.id));
-    if (!named && options.provider !== 'OpenAI') throw Error(`Choose an available voice for ${role} before generating.`);
+    if (!named && options.provider !== 'OpenAI') throw Error(`Choose a voice for ${role} first.`);
     return { voice: (named ?? options.voices[roles.indexOf(role) % options.voices.length]).id, accent: options.supportsAccent ? v?.accent ?? '' : '', about: options.supportsDirections ? [v?.voice && !named ? v.voice : '', v?.pace ? `Pace: ${v.pace}` : '', v?.about ?? ''].filter(Boolean).join('. ') : '' };
   };
   roles.forEach(voiceOf);
@@ -113,12 +113,12 @@ async function makeSong(b: SongBrief, progress: (p: number) => void): Promise<Ma
   const started = Date.now();
   for (;;) {
     const r = await songResult(id);
-    if (r.status === 'failed') throw new Error(r.error || 'The song did not finish. Your brief is kept; try again.');
+    if (r.status === 'failed') throw new Error(r.error || 'We couldn’t finish the song. Your brief is still here. Try again.');
     if (r.status === 'complete') {
       const blob = songBlob(r);
       return { kind: 'audio', blob, url: URL.createObjectURL(blob), title: brief.title, script: [], duration: brief.duration, ai: true };
     }
-    if (Date.now() - started > 560000) throw new Error('The song is taking too long. Your brief is kept; try again later.');
+    if (Date.now() - started > 560000) throw new Error('The song is taking too long. Your brief is still here. Try again later.');
     progress(Math.min(0.95, (Date.now() - started) / 120000));
     await new Promise((r2) => setTimeout(r2, 3000));
   }
@@ -126,7 +126,7 @@ async function makeSong(b: SongBrief, progress: (p: number) => void): Promise<Ma
 
 async function makeSound(b: Extract<MediaBrief, { kind: 'sound' }>): Promise<Made> {
   const k = sfxKey(b.sound);
-  if (!k) throw new Error(`ELT Suite can’t make “${b.sound}” yet. Choose one of its sounds, or upload one instead.`);
+  if (!k) throw new Error(`ELT Suite can’t make “${b.sound}” yet. Choose one of its sounds, or upload your own.`);
   const max = SFX.find((x) => x.k === k)?.dur ?? b.seconds;
   const { data } = await sfxSamples(k, RATE, Math.min(max, b.seconds));
   const blob = await encodeMp3(data, RATE, 'standard');
@@ -152,7 +152,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
       <Field label="Style"><NSelect value={IMAGE_STYLES.find((s) => s.name.toLowerCase() === b.style.toLowerCase())?.name ?? ''} onChange={(e) => p({ style: e.target.value })}><option value="">Choose a style…</option>{IMAGE_STYLES.map((s) => <option key={s.key} value={s.name} title={s.about}>{s.name}</option>)}</NSelect></Field>
       <Field label="Shape"><NSelect value={b.size} onChange={(e) => p({ size: e.target.value })}>{IMAGE_SIZES.map((s) => <option key={s}>{s}</option>)}</NSelect></Field>
       <Field label="For"><NSelect value={b.use} onChange={(e) => p({ use: e.target.value as 'screen' | 'print' })}><option value="screen">Screen</option><option value="print">Print</option></NSelect></Field>
-      <Field label="Scene" wide>{area(b.scene, (v) => p({ scene: v }), 5, 'Viewpoint, who and what is where, what each person is doing, the clues learners must see')}</Field>
+      <Field label="Scene" wide>{area(b.scene, (v) => p({ scene: v }), 5, 'Where we’re looking from, where people and things are, what each person is doing, and the clues learners must see')}</Field>
       <Field label="Must not appear" wide>{area(b.absent, (v) => p({ absent: v }), 2)}</Field>
       <Field label="Alt text" wide>{line(b.alt, (v) => p({ alt: v }))}</Field>
       <Field label="Learner version">{line(b.variant, (v) => p({ variant: v }), 'A or B (optional)')}</Field>
@@ -163,7 +163,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
     <div className="mb-form">
       <Field label="Title" wide>{line(b.title, (v) => p({ title: v }))}</Field>
       <div className="mb-wide mb-sub">Voices</div>
-      {catalogue && <p className="mb-wide hint">Choose a {catalogue.provider} voice for each speaker.{!catalogue.supportsDirections && ' Each voice uses its own delivery; pace, direction and pronunciation notes are kept in the brief but are not applied.'}</p>}
+      {catalogue && <p className="mb-wide hint">Choose a {catalogue.provider} voice for each speaker.{!catalogue.supportsDirections && ' These voices don’t follow notes on pace, direction or pronunciation, but your notes stay in the brief.'}</p>}
       {voiceRows.map((v, i) => (
         <div key={i} className="mb-row wide">
           {line(v.role, (x) => p({ voices: voiceRows.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
@@ -173,7 +173,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
         </div>
       ))}
       <button type="button" className="btn link small mb-wide" onClick={() => p({ voices: [...b.voices, { role: '', voice: '', accent: '', pace: '', about: '' }] })}>Add a voice</button>
-      <div className="mb-wide mb-sub">Script <span className="hint">The words are spoken; the direction only shapes how.</span></div>
+      <div className="mb-wide mb-sub">Script <span className="hint">The direction changes how the voice speaks, not the words.</span></div>
       {b.lines.map((l, i) => (
         <div key={i} className="mb-row mb-line wide" data-row>
           {line(l.role, (x) => p({ lines: b.lines.map((y, k) => (k === i ? { ...y, role: x } : y)) }), 'Role')}
@@ -196,7 +196,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
       <Field label="Genre">{line(b.genre, (v) => p({ genre: v }))}</Field>
       <Field label="Tempo">{line(b.tempo, (v) => p({ tempo: v }))}</Field>
       <Field label="Vocals">{line(b.vocals, (v) => p({ vocals: v }))}</Field>
-      <Field label="Lyrics (a [Part] line starts each part)" wide>{area(b.lyrics.map((x) => `${x.part ? `[${x.part}]\n` : ''}${x.lines.join('\n')}`).join('\n\n'), (v) => p({ lyrics: v.split(/\n\s*\n/).map((block) => { const ls = block.split('\n'); const m = /^\[(.+)\]$/.exec(ls[0]?.trim() ?? ''); return { part: m?.[1] ?? '', lines: (m ? ls.slice(1) : ls) }; }) }), 8)}</Field>
+      <Field label="Lyrics (start each part with a [Part] line)" wide>{area(b.lyrics.map((x) => `${x.part ? `[${x.part}]\n` : ''}${x.lines.join('\n')}`).join('\n\n'), (v) => p({ lyrics: v.split(/\n\s*\n/).map((block) => { const ls = block.split('\n'); const m = /^\[(.+)\]$/.exec(ls[0]?.trim() ?? ''); return { part: m?.[1] ?? '', lines: (m ? ls.slice(1) : ls) }; }) }), 8)}</Field>
       <Field label="Words to keep exactly (one on each line)" wide>{area(b.keep.join('\n'), (v) => p({ keep: v.split('\n') }), 2)}</Field>
       <Field label="Production notes (never sung)" wide>{area(b.notes, (v) => p({ notes: v }), 2)}</Field>
     </div>
@@ -205,7 +205,7 @@ function BriefForm({ b, set, voices }: { b: MediaBrief; set: (b: MediaBrief) => 
     <div className="mb-form">
       <Field label="Sound"><NSelect value={sfxKey(b.sound)} onChange={(e) => p({ sound: e.target.value })}><option value="">{b.sound ? `“${b.sound}” (not available)` : 'Choose a sound…'}</option>{SFX.map((x) => <option key={x.k} value={x.k}>{x.label}</option>)}</NSelect></Field>
       <Field label="Seconds"><input type="number" min={0.2} max={30} step={0.1} value={b.seconds} onKeyDown={stop} onChange={(e) => p({ seconds: Number(e.target.value) || 1 })} /></Field>
-      <Field label="Where it plays" wide>{line(b.plays, (v) => p({ plays: v }))}</Field>
+      <Field label="Where the sound plays" wide>{line(b.plays, (v) => p({ plays: v }))}</Field>
     </div>
   );
 }
@@ -232,11 +232,11 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   const generate = async () => {
     setError(''); setBusy(MAKING[b.kind as BriefKind]); setProgress(0);
     try {
-      if (b.kind === 'recording' && !voices) throw Error('The available voices could not be loaded. Reopen this brief to try again.');
+      if (b.kind === 'recording' && !voices) throw Error('We couldn’t load the voices. Close this window and open it again.');
       const m = b.kind === 'image' ? await makeImage(b) : b.kind === 'recording' ? await makeRecording(b, setProgress, voices!) : b.kind === 'song' ? await makeSong(b, setProgress) : await makeSound(b);
       setMade(m);
     } catch (e) {
-      setError(((e as Error).message || 'We couldn’t make it just now.') + ' The placeholder and its brief are kept.');
+      setError(((e as Error).message || 'We couldn’t make the recording.') + ' Your brief is still here.');
     } finally { setBusy(''); }
   };
   const upload = async (f: File | undefined) => {
@@ -253,7 +253,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   const use = async () => {
     if (!made) return;
     setBusy('Saving to My Files…'); setError('');
-    try { await onUse(made); } catch { setError('We couldn’t save that just now. Check your connection and try again. Nothing is lost.'); setBusy(''); }
+    try { await onUse(made); } catch { setError('We couldn’t save the file. Check your connection and try again. What you made is still here.'); setBusy(''); }
   };
   return (
     <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} steady className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
@@ -273,11 +273,11 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
         {made ? (
           <div className="mb-result">
             {made.kind === 'image' ? <img src={made.url} alt={made.alt} /> : <audio src={made.url} controls />}
-            <p className="hint">{made.ai ? 'Check it carefully. You can try again or upload your own instead.' : 'This is your file. Nothing was generated.'}</p>
+            <p className="hint">{made.ai ? 'Check the result carefully. You can try again or upload your own.' : 'This is your own file. AI didn’t make it.'}</p>
           </div>
         ) : <BriefForm b={b} set={set} voices={voices} />}
         {!made && b.kind === 'recording' && !voices && !error && <p role="status">Loading available voices…</p>}
-        {!made && missing.length > 0 && <p className="mb-missing">Before generating, add {missing.join(', ')}.</p>}
+        {!made && missing.length > 0 && <p className="mb-missing">Add {missing.join(', ')} first.</p>}
         {busy && <div className="mb-busy"><AiLiveLine>{busy}</AiLiveLine>{progress > 0 && <progress aria-label="Progress" value={progress} max={1} />}</div>}
         {error && <p className="error" role="alert">{error}</p>}
         <input ref={file} type="file" hidden accept={b.kind === 'image' ? 'image/*' : 'audio/*'} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />

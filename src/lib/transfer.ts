@@ -18,9 +18,9 @@ export async function gatherLesson(classId: string, itemId: string): Promise<{ t
     const t = { id: d.id, ...(d.data() as Omit<Task, 'id'>) };
     const [key, { text: notes, doc: notesDoc }, kept] = await Promise.all([loadKey(classId, itemId, t.id), loadNoteDoc(classId, itemId, t.id).catch(() => ({ text: '', doc: null })), t.restricted ? getDoc(doc(d.ref, 'private', 'body')) : null]);
     const body = t.restricted ? kept?.data()?.content : t.content;
-    if (t.restricted && !body) throw new Error('The saved activity content could not be loaded.');
+    if (t.restricted && !body) throw new Error('We couldn’t load the activity.');
     const content=mergeKey(body ?? {type:'doc'},key);
-    if(hasUnresolvedActivities(content)) throw new Error('The saved activity cards could not be loaded. Reopen the lesson and try again.');
+    if(hasUnresolvedActivities(content)) throw new Error('We couldn’t load the activity cards. Open the lesson again.');
     return { id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: t.family, variant: t.variant, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, hidden: t.hidden, locked: t.locked, layout: t.layout, kind: t.kind, exam: t.exam ?? null, notes, ...(notesDoc ? { notesDoc } : {}), content };
   });
   return { title: (item.data()?.title as string) ?? 'Lesson', tasks, density: densityOf(item.data()) };

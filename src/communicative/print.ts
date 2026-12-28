@@ -151,11 +151,11 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
         for (let at = 0; at < total; at += across) pages.push(chart(things(at, at + across, true)));
       }
       return [...pages,
-        how('Learners write one or two words on each thing, not in the list.', sheet ? 'They fold the list back along the line and swap sheets with a partner.' : 'They cover the list with a book and show a partner their answers.', 'The partner chooses an answer, guesses what it is about, and asks one more question.')];
+        how('Learners write one or two words on each thing, not in the list.', sheet ? 'They fold the list back along the line and swap sheets with a partner.' : 'They cover the list with a book and show a partner their answers.', 'The partner chooses an answer, guesses what the writer meant, and asks one more question.')];
     }
     case 'languageMaze': {
       const drawn = piece(printMaze(c, sheet, item => `<span>${picture(item, o)}${text(item, o)}</span>`), 'Language maze');
-      if (c.settings.maze) return [drawn, how(c.settings.maze.kind === 'sounds' ? 'Learners say each phrase. The sound that links the words tells them the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, they face the way the small arrow points.' : 'Learners draw a line from Start to Finish through the doorways. They can go up, down, left or right.')];
+      if (c.settings.maze) return [drawn, how(c.settings.maze.kind === 'sounds' ? 'Learners say each phrase. The sound that links the words shows them the way: /j/ turn left, /w/ straight on, /r/ turn right. At Start, they face the way the small arrow points.' : 'Learners draw a line from Start to Finish through the doorways. They can go up, down, left or right.')];
       return [drawn, how(`Learners draw a path through touching squares${c.settings.mazeDiagonal ? ', corner to corner too' : ': up, down, left or right'}.`)];
     }
     case 'logicGrid':
@@ -178,7 +178,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
       const starters = c.items.map(item => item.title.trim()).filter(Boolean);
       const story = (starter: string) => `<div class="pa-pass">${starter ? `<p class="pa-pass-starter">${esc(starter)}</p>` : ''}${Array.from({ length: count }, (_, n) => `${sheet && (n || starter) ? '<div class="pa-foldline"><span>Fold</span></div>' : ''}<div class="pa-pass-band"><b class="n">${n + 1}</b><span class="pa-pass-lines">${'<i></i>'.repeat(rows)}</span></div>`).join('')}</div>`;
       return [...(starters.length ? starters : ['']).map(starter => piece(story(starter), 'Pass and write')),
-        how('Learners read the last line and write the next one.', sheet ? 'They fold the paper back so that only their line shows, then pass it on.' : 'They cover the lines above it, then pass it on.')];
+        how('Learners read the last line and write the next one.', sheet ? 'They fold the paper back to show only their line, then pass it on.' : 'They cover the lines above it, then pass it on.')];
     }
     case 'tiles': {
       // Square tiles with a word on each edge, mixed up and turned, to cut out. The outside edges stay blank.
@@ -214,7 +214,7 @@ export function printActivity(c: ActivityConfig, o: ActivityPrintOptions = {}): 
     case 'secretPicture': {
       const two = paperPictures(c, random);
       return [...(['A', 'B'] as const).map((letter, n) => ({ ...piece(printSecret(c, two?.[n] ?? null, letter), 'Secret picture'), letter })),
-        how('Learners work in pairs and don’t show each other their half.', 'Take turns to say the next point of your picture. The other learner marks it on “Their picture” and joins it to the last one.', 'Guess at any time. A wrong guess costs a turn.', ...(two && !c.settings.gridDraw ? [`Learner A has ${two[0].name}. Learner B has ${two[1].name}.`] : []))];
+        how('Learners work in pairs and don’t show each other their half.', 'Take turns to say the next point of your picture. The other learner marks it on “Their picture” and joins it to the last one.', 'Guess at any time. If you’re wrong, you miss a turn.', ...(two && !c.settings.gridDraw ? [`Learner A has ${two[0].name}. Learner B has ${two[1].name}.`] : []))];
     }
     case 'counters': {
       // The same squares and roads as a board game, joined the way the teacher joined them.

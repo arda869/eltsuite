@@ -51,9 +51,9 @@ export const sayNode = (a: Omit<SayAttrs, 'id'>, id: string): JSONContent & { at
 /** What is still to write, in words; '' when it is ready. */
 export function sayMissing(a: SayAttrs): string {
   if (!a.text.trim()) return 'Write what learners record first.';
-  if (a.pairs.some((p) => !p.a.trim() || !p.b.trim())) return 'Finish the words to tell apart, or take them out.';
+  if (a.pairs.some((p) => !p.a.trim() || !p.b.trim())) return 'Finish the words that sound similar, or remove them.';
   if (a.feedback.kind === 'areas' && !a.feedback.areas.length) return 'Choose what to comment on first.';
-  if (a.feedback.kind === 'mark' && !markWords(a).length) return 'A mark counts the words you choose. Use one of them in the sentence, or choose the word that matters.';
+  if (a.feedback.kind === 'mark' && !markWords(a).length) return 'The mark needs a word to check. Use one of the words that sound similar in the sentence, or choose the most important word.';
   return '';
 }
 /** The words a mark counts: the chosen ones that are in the sentence. Never the accent. */

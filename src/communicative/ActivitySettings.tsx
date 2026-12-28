@@ -84,10 +84,10 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
       <PSeg label="Timer size" value={s.timerSize ?? 'large'} options={[['large', 'Large'], ['inline', 'One line']] as const} set={timerSize => set({ timerSize })} /></>; }
     case 'backToBoard': return <>
       <PSelect label="Change the guesser" value={s.guesserChange ?? 'each'} options={[['each', 'After each word guessed'], ['teacher', 'Only when I choose']] as const} set={guesserChange => set({ guesserChange })} />
-      <PHint>{s.teamScoring ? 'The turn goes to each team in order.' : 'The turn goes round the class.'} A skipped word keeps the same guesser.</PHint></>;
+      <PHint>{s.teamScoring ? 'The turn goes to each team in order.' : 'The turn goes round the class.'} If you skip a word, the guesser stays the same.</PHint></>;
     case 'sealedBids': return <>
       <PNumber label="Points for each team" value={s.budget ?? DEFAULT_BUDGET} min={1} max={100000} set={budget => set({ budget })} />
-      <PHint>Every team starts with these points. Learners bid them on the sentences.</PHint></>;
+      <PHint>Every team starts with these points and uses them to bid for sentences.</PHint></>;
     case 'snap': { const n = snapCardCount(c); return <>
       <PField label="Learners decide" value={s.snapQuestion ?? ''} placeholder="Do they match?" set={v => set({ snapQuestion: v.slice(0, 60) })} />
       <PHint>For example: Same meaning? Same sound? A verb and its past?</PHint>
@@ -100,10 +100,10 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
       {win === 'points' && <PNumber label="Accepted moves to win" value={counterTarget(c)} min={2} max={50} set={n => set({ counterPoints: n })} />}</>; }
     case 'tiles': { const { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols), usual = TILE_GRIDS.some(([r, k]) => r === rows && k === cols); return <>
       <PSelect label="Tiles" value={`${rows}x${cols}`} options={[...TILE_GRIDS, ...(usual ? [] : [[rows, cols] as const])].map(([r, k]) => [`${r}x${k}`, `${r} × ${k}, ${tilePairsNeeded(r, k)} pairs`] as const)} set={v => { const [r, k] = v.split('x').map(Number) as [2 | 3 | 4, 2 | 3 | 4]; set({ tileRows: r, tileCols: k }); }} />
-      <PHint>Each pair goes on two touching edges. The outside edges stay blank.{c.items.length === need ? '' : ` This grid takes ${need} pairs. You have ${c.items.length}.`}</PHint></>; }
+      <PHint>Each pair goes on two touching edges. The outside edges stay blank.{c.items.length === need ? '' : ` This grid needs ${need} pairs. You have ${c.items.length}.`}</PHint></>; }
     case 'passWrite': return <>
       <PNumber label="Lines in each story" value={passLines(c)} min={PASS_LINES.min} max={PASS_LINES.max} set={n => set({ passLines: n })} />
-      <PHint>Each learner writes one line, then every story moves to the next learner. They only see the last line until you show the stories.</PHint></>;
+      <PHint>Each learner writes one line, then passes the story to the next learner. They only see the last line until you show the stories.</PHint></>;
     case 'formFill': return <>
       <PField label="Form title" value={s.formTitle ?? ''} placeholder="For example: Job application" set={formTitle => set({ formTitle })} />
       <PSeg label="Columns" value={s.formColumns === 2 ? '2' : '1'} options={[['1', 'One'], ['2', 'Two']] as const} set={n => set({ formColumns: Number(n) as 1 | 2 })} /></>;
@@ -111,7 +111,7 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
     case 'logicGrid': return <LogicSettings c={c} set={set} />;
     case 'pairedCrossword': { const { slots } = crosswordOf(c.items); if (!slots.length) return null; const across = slots.filter(x => x.dir === 'across').length, down = slots.length - across, out = c.items.filter(i => crosswordLetters(wordOf(i)).length > 1 && !slots.some(x => x.item === i.id)).length; return <>
       <PHint>Learner A explains the {across === 1 ? 'one word' : `${across} words`} across, and learner B the {down === 1 ? 'one word' : `${down} words`} down. Words that share a letter cross.</PHint>
-      {out > 0 && c.items.length > 1 && <PHint>{out === 1 ? 'One word doesn’t cross any other, so it is left out.' : `${out} words don’t cross any other, so they are left out.`}</PHint>}</>; }
+      {out > 0 && c.items.length > 1 && <PHint>{out === 1 ? 'One word doesn’t cross any other, so it’s left out.' : `${out} words don’t cross any others, so they’re left out.`}</PHint>}</>; }
     // Two kinds from older lessons: no longer offered, still edited like the others.
     case 'hangman': return <>
       <PNumber label="Wrong guesses allowed" value={livesOf(c)} min={MIN_LIVES} max={MAX_LIVES} set={lives => set({ lives })} />
@@ -119,7 +119,7 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
     case 'caseConference': return <>
       <PField label="The question for each group" area rows={2} value={s.caseQuestion ?? ''} placeholder="For example: Who should get the job?" set={v => set({ caseQuestion: v.replace(/\s*\n\s*/g, ' ').slice(0, 300) })} />
       <WordRows label="Decisions to choose from (optional)" add="Add a decision" name="decision" placeholder="For example: Hire Maya" words={s.caseOptions ?? []} set={caseOptions => set({ caseOptions })} />
-      <PHint>With no decisions here, each group writes its own.</PHint></>;
+      <PHint>If you leave this empty, each group writes its own decisions.</PHint></>;
     case 'findPartner': return online ? <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p> : null;
   }
   return null;
@@ -133,7 +133,7 @@ function CounterRules({ c, set }: Pick<Props, 'c' | 'set'>) {
     {links === 'own' ? <LineDrawer config={c} update={set} /> : <PHint>A counter moves along one line at a time.</PHint>}
     <PSelect label="A space with a counter on it" value={counterOccupied(c)} options={COUNTER_OCCUPIED.map(o => [o.v, o.label] as const)} set={v => set({ counterOccupied: v })} />
     <PSelect label="Who accepts a move" value={counterAccept(c)} options={COUNTER_ACCEPT.map(o => [o.v, o.label] as const)} set={v => set({ counterAccept: v })} />
-    <PHint>The counter moves only when the move is accepted. You can always accept or say not yet for a group.</PHint></>;
+    <PHint>The counter only moves when the move is accepted. You can always accept it, or say not yet, for a group.</PHint></>;
 }
 
 export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {

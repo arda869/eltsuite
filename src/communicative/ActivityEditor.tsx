@@ -150,11 +150,11 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     const before = node.toJSON();
     const merged = mergeHubIdea(before, ideaNode, newId);
     setIdeasOpen(false); setActive(true); setPreview(false); setError('');
-    if (!replaceActivity(merged.node)) { setUsed(null); setIdeaError('We couldn’t add that idea just now. Your activity is as it was. Try again, or choose another idea.'); return; }
+    if (!replaceActivity(merged.node)) { setUsed(null); setIdeaError('We couldn’t add that idea. Your activity is as it was. Try again, or choose another idea.'); return; }
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     const after = JSON.stringify(typeof pos === 'number' ? editor.state.doc.nodeAt(pos)?.toJSON() ?? null : null);
     const from = `${adapted ? 'your adapted version of ' : ''}“${idea.title}”${/[.?!…]$/.test(idea.title) ? '' : '.'}`;
-    const mine = merged.replaced ? ` ${merged.replaced === 1 ? 'It took' : 'They took'} the place of your ${itemNoun(c.kind, merged.replaced)}. Undo puts ${merged.replaced === 1 ? 'it' : 'them'} back.`
+    const mine = merged.replaced ? ` ${merged.replaced === 1 ? 'It replaced' : 'They replaced'} your ${itemNoun(c.kind, merged.replaced)}. You can undo this.`
       : merged.kept ? ` Your ${itemNoun(c.kind, merged.kept)} ${merged.kept === 1 ? 'is' : 'are'} after them.` : '';
     const pictures = merged.pictures ? ' Its pictures stay in the Resource Hub, so add your own.' : '';
     setIdeaError('');
@@ -292,4 +292,4 @@ function showAdded(e: NodeViewProps['editor'], id: string) {
 function addActivity(e: NodeViewProps['editor'], kind: ActivityKind, node: ReturnType<typeof newCommunicativeActivity>) {showAdded(e,node.attrs.id);if(kind==='languageMaze')MAKE_MAZE_NOW.add(node.attrs.id);if(kind!=='board')EDIT_NOW.add(node.attrs.id);const sel=e.state.selection;/* A chosen activity (its edit window is open) is never replaced: the new one goes after it. */if(sel instanceof NodeSelection&&sel.node.type.name==='communicativeActivity')return e.chain().focus().insertContentAt(sel.to,[node,{type:'paragraph'}]).run();const {$from}=sel;for(let depth=1;depth<=$from.depth;depth++)if($from.node(depth).type.name==='communicativeActivity')return e.chain().focus().insertContentAt($from.after(depth),[node,{type:'paragraph'}]).run();return e.chain().focus().insertContent([node,{type:'paragraph'}]).run();}
 export const COMMUNICATIVE_INSERTS = OFFERED_KINDS.map(kind => ({ key: `activity-${kind}`, label: ACTIVITY_LABELS[kind], hint: defaults[kind], group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => addActivity(e, kind, newCommunicativeActivity(kind)) }));
 /** Cue cards that start as a pair, for an information gap: Learner A's and Learner B's cards hold different facts. */
-export const CUE_PAIR_INSERT = { key: 'activity-cue-pair', label: 'Information gap', hint: 'Two cue cards: Learner A and Learner B each have what the other needs', group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => addActivity(e, 'cue', newCuePair()) };
+export const CUE_PAIR_INSERT = { key: 'activity-cue-pair', label: 'Information gap', hint: 'Two cue cards. Learner A and Learner B each have different information', group: 'Blocks' as const, run: (e: NodeViewProps['editor']) => addActivity(e, 'cue', newCuePair()) };

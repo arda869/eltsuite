@@ -22,11 +22,11 @@ export function GridSettings({ config: c, update, onExample }: { config: Activit
   const free = w.pattern === 'own' || w.pattern === 'collocation', pattern = GRID_PATTERNS[w.pattern];
   const check = (label: string, on: boolean, set: (on: boolean) => void) => <label className="ca-switch"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />{label}</label>;
   return <>
-    {onExample && <label className="ca-setting">Use a ready set<NSelect aria-label="Use a ready set" value="" onChange={(e) => { if (e.target.value) onExample(e.target.value); }}><option value="">Choose one</option>{GRID_SETS.filter((x) => !ships || x.words.pattern !== 'own').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NSelect><small>It takes the place of your headings. You can undo it.</small></label>}
+    {onExample && <label className="ca-setting">Use a ready set<NSelect aria-label="Use a ready set" value="" onChange={(e) => { if (e.target.value) onExample(e.target.value); }}><option value="">Choose one</option>{GRID_SETS.filter((x) => !ships || x.words.pattern !== 'own').map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NSelect><small>The example replaces your headings. You can undo this.</small></label>}
     <label className="ca-setting">What learners say<NSelect aria-label="What learners say" value={w.pattern} onChange={(e) => update({ gridPattern: e.target.value as GridPattern, gridOwn: {} })}>{Object.entries(GRID_PATTERNS).map(([key, x]) => <option key={key} value={key}>{x.label}</option>)}</NSelect><small>{`Down the side: ${pattern.side.toLowerCase()}, like “${pattern.eg[0]}”. Along the top: ${pattern.top.toLowerCase()}, like “${pattern.eg[1]}”.`}</small></label>
     {w.pattern === 'verbs' && <label className="ca-setting">Tense<NSelect aria-label="Tense" value={w.tense} onChange={(e) => update({ gridTense: e.target.value as GridTense })}>{Object.entries(GRID_TENSES).map(([key, x]) => <option key={key} value={key}>{x}</option>)}</NSelect></label>}
-    {!free && <label className="ca-setting">Kind of sentence<NSelect aria-label="Kind of sentence" value={w.form} onChange={(e) => update({ gridForm: e.target.value as keyof typeof FORMS })}>{Object.entries(FORMS).map(([key, x]) => <option key={key} value={key}>{x}</option>)}</NSelect>{ships && w.form === 'ask' && <small>The other side gives a short answer: “Yes, she does.” is a hit.</small>}</label>}
-    {free && <label className="ca-setting">Words round them (optional)<input value={s.gridFrame ?? ''} maxLength={80} placeholder="Can you … , please?" onChange={(e) => update({ gridFrame: e.target.value })} /><small>Use … for the two headings together, or one … for each.</small></label>}
+    {!free && <label className="ca-setting">Kind of sentence<NSelect aria-label="Kind of sentence" value={w.form} onChange={(e) => update({ gridForm: e.target.value as keyof typeof FORMS })}>{Object.entries(FORMS).map(([key, x]) => <option key={key} value={key}>{x}</option>)}</NSelect>{ships && w.form === 'ask' && <small>The other side gives a short answer. “Yes, she does.” is a hit.</small>}</label>}
+    {free && <label className="ca-setting">Words around the headings (optional)<input value={s.gridFrame ?? ''} maxLength={80} placeholder="Can you … , please?" onChange={(e) => update({ gridFrame: e.target.value })} /><small>Use … for the two headings together, or one … for each.</small></label>}
     {w.pattern === 'own' && check('Say the top heading first', w.topFirst, (on) => update({ gridTopFirst: on }))}
     <div className="gg-set-words">{first && <p>For example: “{first}”</p>}<button type="button" className="btn small-btn" disabled={!first} aria-haspopup="dialog" onClick={() => setOpen('words')}>See every sentence</button></div>
     {ships ? <>
@@ -37,7 +37,7 @@ export function GridSettings({ config: c, update, onExample }: { config: Activit
     </> : <>
       <label className="ca-setting">Pictures<NSelect aria-label="Pictures" value={String(s.gridLevel ?? 2)} onChange={(e) => update({ gridLevel: Number(e.target.value) as 1 | 2 | 3 })}><option value="1">Easy: numbers, letters and shapes</option><option value="2">Medium: things</option><option value="3">Hard: animals and bigger things</option></NSelect></label>
       <div className="gg-set-words">{mine.length > 0 && <ul className="gg-set-mine">{mine.map((p) => <li key={p.id}><Small line={p.line} /><span>{p.name}</span><button type="button" className="ne-btn" aria-label={`Remove “${p.name}”`} onClick={() => update({ gridMine: mine.filter((x) => x.id !== p.id) })}>Remove</button></li>)}</ul>}
-        {mine.length === 1 && <small>With two or more of your own, learners only get yours.</small>}
+        {mine.length === 1 && <small>Once you add two or more pictures, learners only get yours.</small>}
         <button type="button" className="btn small-btn" aria-haspopup="dialog" disabled={mine.length >= 12} onClick={() => setOpen('draw')}>Draw a picture</button></div>
       {check('Learners draw their own secret picture', s.gridDraw === true, (on) => update({ gridDraw: on }))}
       {check('One whole picture at a time, then swap', s.gridWhole === true, (on) => update({ gridWhole: on }))}
@@ -90,6 +90,6 @@ function DrawPicture({ c, onDone, onClose }: { c: ActivityConfig; onDone: (p: { 
       {points.map(([a, b], i) => <circle key={`p${i}`} cx={a} cy={y(b)} r={i === points.length - 1 ? 0.2 : 0.13} className="pin" />)}
       {on && <circle cx={at[0]} cy={y(at[1])} r=".34" className="here" />}
     </svg>
-    <label className="ca-setting">What is it?<input value={name} maxLength={SECRET.name} placeholder="a boat" onChange={(e) => setName(e.target.value)} /><small>This is what the other side has to guess.</small></label>
+    <label className="ca-setting">What is it?<input value={name} maxLength={SECRET.name} placeholder="a boat" onChange={(e) => setName(e.target.value)} /><small>The other side has to guess what you write.</small></label>
   </Window>;
 }

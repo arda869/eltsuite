@@ -201,7 +201,7 @@ export function PersonPicker({ people, onPick, onClose, anchor, initialQuery = '
     if (event.key === 'Escape' && !event.defaultPrevented) {event.preventDefault();event.stopPropagation();onClose();}
   }}>
     <div className="mention-head"><span className="win-kicker">Add a person</span><button type="button" className="win-x" aria-label="Close person picker" onClick={onClose}><WinCloseIcon /></button></div>
-    <PeoplePicker single autoFocus label="Find a name" placeholder="Find a name…" initialQuery={initialQuery} options={options} onPick={(o) => { const person = people.find((x) => x.uid === o.key); if (person) onPick(person); }} empty={people.length ? 'No one to choose yet.' : 'People appear here once they have opened this document.'} />
+    <PeoplePicker single autoFocus label="Find a name" placeholder="Find a name…" initialQuery={initialQuery} options={options} onPick={(o) => { const person = people.find((x) => x.uid === o.key); if (person) onPick(person); }} empty={people.length ? 'No one to choose yet.' : 'No one yet. People are listed here once they’ve opened this document.'} />
   </div>,document.body);
 }
 

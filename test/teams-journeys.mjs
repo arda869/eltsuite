@@ -43,14 +43,14 @@ async function noPhones(s, BASE, axe) {
   await on.focus(); await p.keyboard.press('Space'); await teamsAre(p, ['Team A', 'Team B']);
   await p.getByText('Team A and Team B take turns.').waitFor();
   assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('role')), 'switch', 'the keyboard stays on the switch');
-  assert.equal(await p.getByRole('button', { name: /^Take out/ }).count(), 0, 'two teams is the fewest');
+  assert.equal(await p.getByRole('button', { name: /^Remove/ }).count(), 0, 'two teams is the fewest');
   assert.equal(await way(p).count(), 0, 'who works together does nothing for teams, so it is not there');
   await p.keyboard.press('Tab'); const name = pane(p).getByLabel('Name of Team A'); assert.equal(await name.evaluate(x => x === document.activeElement), true);
   await name.fill('The Lions'); await p.keyboard.press('Enter'); await teamsAre(p, ['The Lions', 'Team B']); await p.getByText('The Lions and Team B take turns.').waitFor();
   for (let n = 0; n < 4; n++) await press(p, 'button', 'Add a team'); await teamsAre(p, ['The Lions', 'Team B', 'Team C', 'Team D', 'Team E', 'Team F']);
   assert.equal(await p.getByRole('button', { name: 'Add a team' }).count(), 0, 'six teams is the most');
   await axe(p, 'Teams: before starting');
-  for (const x of ['F', 'E', 'D', 'C']) await press(p, 'button', `Take out Team ${x}`); await teamsAre(p, ['The Lions', 'Team B']);
+  for (const x of ['F', 'E', 'D', 'C']) await press(p, 'button', `Remove Team ${x}`); await teamsAre(p, ['The Lions', 'Team B']);
   await name.fill(''); await p.keyboard.press('Enter'); await teamsAre(p, ['Team A', 'Team B']);
   await start(p);
   // The teacher rolls for each team; the pane says whose turn it is.

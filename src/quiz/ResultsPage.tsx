@@ -57,7 +57,7 @@ export function ResultsPage() {
   const word = { r: 'Right', p: 'Partly right', w: 'Not right', n: 'No answer', x: 'Answered' };
 
   const csv = () => {
-    const rows = [['Place', 'Name', 'Points', 'Right', 'Out of', ...labels.map((l, i) => `Q${i + 1}: ${l}`)], ...players.map((p, k) => [String(k + 1), p.name, String(p.score || 0), String(p.got || 0), String(p.max || 0), ...labels.map((_, i) => word[cell(p, i) as keyof typeof word])])];
+    const rows = [['Place', 'Name', 'Points', 'Right', 'Questions', ...labels.map((l, i) => `Q${i + 1}: ${l}`)], ...players.map((p, k) => [String(k + 1), p.name, String(p.score || 0), String(p.got || 0), String(p.max || 0), ...labels.map((_, i) => word[cell(p, i) as keyof typeof word])])];
     const text = rows.map((r) => r.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv;charset=utf-8' }));
@@ -111,12 +111,12 @@ export function ResultsPage() {
           </a>
         )}
       </div>
-      {lessonLink && <p className="qe-hint">Each learner’s answers are also saved with the class, in the lesson’s task, with their other answers.</p>}
+      {lessonLink && <p className="qe-hint">Each learner’s answers are saved in the lesson’s task too.</p>}
 
       {hardest.length > 0 && (
         <section>
-          <h2>Worth going over</h2>
-          <p className="qe-hint">The questions the fewest players got right.</p>
+          <h2>Questions to practise again</h2>
+          <p className="qe-hint">The questions with the fewest right answers.</p>
           {hardest.map((i) => (
             <div key={i} className="qr-q">
               <b>{i + 1}</b>

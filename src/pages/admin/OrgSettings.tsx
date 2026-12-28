@@ -58,7 +58,7 @@ export function OrgRules({ d }: { d: OrgData }) {
   };
   return (
     <div className="hq-page">
-      <PageHead title="Rules" lede={`What teachers in ${org.name} can do, and the settings their new classes start with. Classes keep the settings they already have.`} />
+      <PageHead title="Rules" lede={`What teachers in ${org.name} can do, and the settings for new classes. Classes you already have keep their settings.`} />
       <Panel title="Classes">
         <Setting title="Teachers make their own classes" about="When this is off, only admins make classes, from Classes.">
           <Switch on={p.createClasses !== false} onChange={(v) => set({ createClasses: v }, `Teachers make their own classes: ${on(v)}`)} label="Teachers make their own classes" />
@@ -66,49 +66,49 @@ export function OrgRules({ d }: { d: OrgData }) {
         <Levels d={d} />
       </Panel>
       <Panel title="Learners">
-        <Setting title="Learner email addresses" about="The settings teachers can choose from. Learners always sign in with the class code and their PIN.">
+        <Setting title="Learner email addresses" about="Choose which settings teachers can use. Learners always sign in with the class code and their PIN.">
           <MultiSelect value={emailChoicesOf(p)} options={EMAIL_CHOICES} onChange={(v) => set({ emailChoices: v, learnerEmails: undefined }, `Learner emails: ${v.map((x) => EMAIL_CHOICES.find((c) => c.v === x)?.label).join(', ') || 'any'}`)} label="Learner email addresses" all="Each teacher decides" />
         </Setting>
         <Setting title="Teachers can see learner emails" about="Learners never see each other’s email addresses.">
           <Switch on={p.seeEmails !== false} onChange={(v) => set({ seeEmails: v }, `Teachers see learner emails: ${on(v)}`)} label="Teachers can see learner emails" />
         </Setting>
-        <Setting title="How learners see each other’s names" about="The ways teachers can choose from. Teachers always see full names.">
+        <Setting title="How learners see each other’s names" about="Choose which options teachers can use. Teachers always see full names.">
           <MultiSelect value={nameChoicesOf(p)} options={NAME_CHOICES} onChange={(v) => set({ nameChoices: v, names: undefined }, `Learners’ names: ${v.map((x) => NAME_CHOICES.find((c) => c.v === x)?.label).join(', ') || 'any'}`)} label="How learners see each other’s names" all="Each teacher decides" />
         </Setting>
       </Panel>
       <Panel title="Teachers">
-        <Setting title="Document links" about={`Choose whether teachers can make a document link for anyone who signs in, or only for teachers in ${org.name}. Teachers can always choose a smaller audience for each document.`}>
+        <Setting title="Document links" about={`Choose whether teachers can make a document link for anyone who signs in, or only for teachers in ${org.name}. Teachers can always share a document with fewer people.`}>
           <Select value={p.docLinks ?? (org.outside === 'org' ? 'org' : 'anyone')} options={[{ v: 'org', label: `Only teachers in ${org.name}` }, { v: 'anyone', label: 'Anyone with the link' }]} onChange={(v) => set({ docLinks: v as 'org' | 'anyone' }, `Document links: ${v === 'org' ? `only ${org.name}` : 'anyone'}`)} label="Who can use document links" />
         </Setting>
-        <Setting title="Colleagues outside the organisation" about={`Teachers in ${org.name} are always colleagues of each other. This decides whether they can also add others.`}>
+        <Setting title="Colleagues outside the organisation" about={`Teachers in ${org.name} are always colleagues of each other. Choose whether they can also add others.`}>
           <Select value={org.outside ?? 'anyone'} options={[{ v: 'anyone', label: 'Allowed' }, { v: 'org', label: 'Not allowed' }]} onChange={(v) => void saveOutside(org, v as 'anyone' | 'org').then(() => d.note('Changed a rule', `Colleagues outside: ${v === 'org' ? 'not allowed' : 'allowed'}`))} label="Colleagues outside the organisation" />
         </Setting>
-        <Setting title="Stock pictures and videos" about="Teachers can search free pictures and videos from stock libraries. When this is off, what they’ve already added stays.">
+        <Setting title="Stock pictures and videos" about="Teachers can search free pictures and videos from stock libraries. When this setting is off, what they’ve already added stays.">
           <Switch on={p.stock !== false} onChange={(v) => set({ stock: v }, `Stock pictures and videos: ${on(v)}`)} label="Stock pictures and videos" />
         </Setting>
-        <Setting title="Ask teachers for a profile" about={`Teachers introduce themselves to each other. Only teachers in ${org.name} can see it.`}>
-          <Switch on={!!p.profiles} onChange={(v) => set({ profiles: v }, `Teacher profiles: ${on(v)}`)} label="Ask teachers for a profile" />
+        <Setting title="Ask teachers to write a profile" about={`Teachers introduce themselves to each other. Only teachers in ${org.name} can see it.`}>
+          <Switch on={!!p.profiles} onChange={(v) => set({ profiles: v }, `Teacher profiles: ${on(v)}`)} label="Ask teachers to write a profile" />
         </Setting>
         {p.profiles && <ProfileFields d={d} />}
         {org.allow?.trainers && (
-          <Setting title="Trainers can add teachers from outside" about={`Teacher trainers can always add teachers from ${org.name} to training classes. When this is on, they can add others by name too.`}>
+          <Setting title="Trainers can add teachers from outside" about={`Teacher trainers can always add teachers from ${org.name} to training classes. When this setting is on, they can also add other people by name.`}>
             <Switch on={!!p.externalTrainees} onChange={(v) => set({ externalTrainees: v }, `Trainers add teachers from outside: ${on(v)}`)} label="Trainers can add teachers from outside" />
           </Setting>
         )}
       </Panel>
       <Panel title="Messages">
-        <Setting title="Voice notes in Messages" about="Teachers and learners can send short recordings of their voice. When this is off, older voice notes still play.">
+        <Setting title="Voice notes in Messages" about="Teachers and learners can send short recordings of their voice. When this setting is off, older voice notes still play.">
           <Switch on={p.voiceNotes !== false} onChange={(v) => void saveVoiceNotes(org, v).then(() => d.note('Changed a rule', `Voice notes in Messages: ${on(v)}`))} label="Voice notes in Messages" />
         </Setting>
         {p.voiceNotes !== false && (
-          <Setting title="Write down what is said" about="Each voice note is written down in English and its words light up as it plays. For this the sound goes to a transcription service. When this is off, it doesn’t.">
+          <Setting title="Write down what is said" about="Each voice note is written down in English and its words light up as it plays. The sound goes to a transcription service to make the words. When this setting is off, no sound is sent.">
             <Switch on={p.voiceWords !== false} onChange={(v) => set({ voiceWords: v }, `Write down what is said in voice notes: ${on(v)}`)} label="Write down what is said" />
           </Setting>
         )}
       </Panel>
       <Panel title="Calls">
         {recording && (
-          <Setting title="Teachers can record online lessons" about={`Everyone in the call is told the whole time. Recordings are kept for ${RECORDING_DAYS} days, then deleted. Learners can watch one only after their teacher shares it. Recorded minutes count towards your call minutes.`}>
+          <Setting title="Teachers can record online lessons" about={`Everyone in the call sees that it’s being recorded. Recordings are kept for ${RECORDING_DAYS} days, then deleted. Learners can watch one only after their teacher shares it. Recorded minutes count towards your call minutes.`}>
             <Switch on={p.recordLessons === true} onChange={(v) => set({ recordLessons: v }, `Recording online lessons: ${on(v)}`)} label="Teachers can record online lessons" />
           </Setting>
         )}
@@ -117,7 +117,7 @@ export function OrgRules({ d }: { d: OrgData }) {
         </Setting>
       </Panel>
       <Panel title="Apps">
-        <p className="hint">The apps your teachers have. Anything not in your plan shows as off.</p>
+        <p className="hint">Choose which apps your teachers have. Apps that aren’t in your plan show as off.</p>
         {APP_LIST.filter((k) => !EARLY_APPS.has(k.k) || org.allow?.apps?.[k.k] === true).map((k) => {
           const off = org.allow?.apps?.[k.k] === false ? 'Not part of your plan' : org.allow?.apps?.[k.k] !== true && !(everyone[k.k] ?? appDefault(k.k)) ? 'Off in ELT Suite for now' : '';
           return (
@@ -146,7 +146,7 @@ function Levels({ d }: { d: OrgData }) {
   };
   return (
     <div className="hq-levels">
-      <Setting title="Levels" about="What teachers choose from when they make a class.">
+      <Setting title="Levels" about="Teachers choose from these levels when they make a class.">
         <span className="hq-inline">
           <span className="hint">CEFR</span>
           <Switch on={l.cefr !== false} onChange={(v) => save({ cefr: v }, `CEFR levels ${v ? 'on' : 'off'}`)} label="CEFR levels" disabled={l.cefr !== false && !custom.length} />
@@ -169,7 +169,7 @@ function Levels({ d }: { d: OrgData }) {
         ))}
         <input className="hq-in hq-tag-in" value={add} onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), put())} onBlur={put} placeholder="Your own, for example: Beginner 1" aria-label="Add a level" />
       </div>
-      {l.cefr !== false && !custom.length && <p className="hint">Add a level of your own before switching CEFR off.</p>}
+      {l.cefr !== false && !custom.length && <p className="hint">Add your own level before you turn CEFR off.</p>}
     </div>
   );
 }
@@ -278,9 +278,9 @@ export function OrgBrand({ d }: { d: OrgData }) {
   const takeOff = async (k: 'logo' | 'wide') => {
     const was = b[k], which = k === 'wide' ? 'long' : 'square';
     setErr('');
-    try { await saveBrand(org, { ...b, [k]: '' }); } catch { return setErr('We couldn’t remove that logo just now. Check your connection and try again.'); }
+    try { await saveBrand(org, { ...b, [k]: '' }); } catch { return setErr('We couldn’t remove that logo. Check your connection and try again.'); }
     d.note('Changed the branding', `Removed the ${which} logo`);
-    showUndo(`Removed the ${which} logo.`, async () => { await saveBrand(org, { ...now.current, [k]: was }); d.note('Changed the branding', `Put the ${which} logo back`); });
+    showUndo(`Removed the ${which} logo.`, async () => { await saveBrand(org, { ...now.current, [k]: was }); d.note('Changed the branding', `Restore the ${which} logo`); });
   };
   const pick = (k: 'logo' | 'wide') => {
     const inp = document.createElement('input');
@@ -297,7 +297,7 @@ export function OrgBrand({ d }: { d: OrgData }) {
         await saveBrand(org, { ...b, [k]: logo });
         d.note('Changed the branding', k === 'wide' ? 'New long logo' : 'New square logo');
       } catch {
-        setErr('We couldn’t save that logo just now. Check your connection and try again.');
+        setErr('We couldn’t save that logo. Check your connection and try again.');
       } finally {
         setBusy('');
       }
@@ -325,15 +325,15 @@ export function OrgBrand({ d }: { d: OrgData }) {
   );
   return (
     <div className="hq-page">
-      <PageHead title="Branding" lede={`Your logo, for every teacher in ${org.name}: at the top of each page, and on worksheets, tests, emails and invitations.`} />
+      <PageHead title="Branding" lede={`Your logo is at the top of each page for teachers in ${org.name}, and on worksheets, tests, emails and invitations.`} />
       <Panel title="Logos">
         <div className="hq-logos">
-          {slot('logo', 'Square logo', 'The mark on its own. It’s used everywhere when you have no long logo. A square PNG, at least 256 px.')}
-          {slot('wide', 'Long logo', 'The mark with the name beside it, for the top of each page, worksheets, tests, emails and invitations. A wide PNG with a clear background, at least 600 px across.')}
+          {slot('logo', 'Square logo', 'The symbol without the name. It’s used everywhere if you have no long logo. A square PNG, at least 256 px.')}
+          {slot('wide', 'Long logo', 'The symbol with the name next to it, for the top of each page, worksheets, tests, emails and invitations. A wide PNG with a transparent background, at least 600 px across.')}
         </div>
         {err && <p className="error" role="alert">{err}</p>}
       </Panel>
-      <Panel title="How it looks">
+      <Panel title="Style">
         <div className="hq-previews">
           <figure className="hq-pv">
             <div className="hq-pv-bar">
@@ -395,14 +395,14 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   const allowed = APP_LIST.filter((a) => (EARLY_APPS.has(a.k) ? org.allow?.apps?.[a.k] === true : org.allow?.apps?.[a.k] !== false));
   return (
     <div className="hq-page">
-      <PageHead title="Plan and limits" lede={`What ${org.name} has from ELT Suite, what it uses, and how its space is shared out.`} />
+      <PageHead title="Plan and limits" lede={`Your plan, how much space ${org.name} uses and how it’s shared out.`} />
       <OrgLimitsPanel org={org} classes={d.classes} owner={owner} note={d.note} />
       <Panel title="Space">
         <p className="hq-spaceline">
           <b>{fmtBytes(used)}</b> used of {fmtGb(bought)}
         </p>
         <Meter used={used} of={bought * GB} />
-        <p className="hint">{used >= bought * GB ? `All the space is used, so nobody in ${org.name} can add files until there’s room. Nothing is deleted.` : 'Files, lessons and media of all your teachers, and the library. When all of it is used, nobody can add files until there’s room.'}</p>
+        <p className="hint">{used >= bought * GB ? `Your space is full, so nobody in ${org.name} can add files until there’s more room. Nothing has been deleted.` : 'The space includes your teachers’ files, lessons and media, and the library. When the space is full, nobody can add files.'}</p>
         <Setting
           title="Space for each teacher"
           about={`Each teacher can use up to ${fmtGb(perTeacher)}${custom.length ? `, except ${custom.map(([, t]) => `${t.name || t.email} (${fmtGb(t.gb ?? 0)})`).join(', ')}` : '. You can give one teacher their own amount in Teachers'}.`}
@@ -414,8 +414,8 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
             {overs.length === 1 ? '1 teacher uses' : `${overs.length} teachers use`} more than {overs.every(({ t }) => t.gb === undefined) ? fmtGb(perTeacher) : 'their space'}. They keep their files but can’t add more.
           </p>
         )}
-        {given > bought && <p className="hint">Together, the amounts for teachers and the library come to {fmtGb(given)}, more than the {fmtGb(bought)} you have. That works until {fmtGb(bought)} is used.</p>}
-        <Setting title="Space for the library" about={toLibrary ? `${fmtGb(toLibrary)} in all. Each section has its own amount.` : 'Each section has its own amount.'}>
+        {given > bought && <p className="hint">Together, the amounts for teachers and the library come to {fmtGb(given)}, more than the {fmtGb(bought)} you have. You can still add files until you reach {fmtGb(bought)}.</p>}
+        <Setting title="Space for the library" about={toLibrary ? `${fmtGb(toLibrary)} in all. You can set an amount for each section.` : 'You can set an amount for each section.'}>
           <button type="button" className="btn small-btn" onClick={() => go({ tab: 'library' })}>
             Library
           </button>
@@ -459,7 +459,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
         {!owner && (
           <div className="hq-asks">
             <span className="hint">ELT Suite sets the plan.</span>
-            <AskEltSuite org={org.name} subject="our plan" about={`Tell us what ${org.name} needs, more space or another app. We’ve started the email for you.`} say={[`We would like to change the plan of ${org.name}.`, '', 'What we need: ']} />
+            <AskEltSuite org={org.name} subject="our plan" about={`Tell us if ${org.name} needs more space or another app. We’ve started the email for you.`} say={[`We would like to change the plan of ${org.name}.`, '', 'What we need: ']} />
           </div>
         )}
       </Panel>
@@ -485,11 +485,11 @@ function OwnerSettings({ d }: { d: OrgData }) {
       <Setting title="Space for the organisation">
         <GbInput value={org.limitGb} max={100000} onSave={(gb) => void saveOrg(org.id, { limitGb: gb }).then(() => d.note('Changed the space for the organisation', `${gb} GB`))} label="Space for the organisation in GB" />
       </Setting>
-      <Setting title="Teacher training" about="Its admins can make teachers trainers, who make and run teacher training classes.">
+      <Setting title="Teacher training" about="Admins can choose teacher trainers, who make and run teacher training classes.">
         <Switch on={!!org.allow?.trainers} onChange={(v) => allow({ trainers: v }, `Teacher training ${v ? 'on' : 'off'}`)} label="Teacher training" />
       </Setting>
       <h3 className="hq-sub">Apps in the plan</h3>
-      <p className="hint">Its admins can turn these off for their teachers, but not turn on what you leave off.</p>
+      <p className="hint">Admins can turn these apps off for their teachers, but they can’t turn on an app you’ve left out.</p>
       {APP_LIST.map((k) => (
         <Setting key={k.k} title={k.name} sub>
           <Switch on={EARLY_APPS.has(k.k) ? org.allow?.apps?.[k.k] === true : org.allow?.apps?.[k.k] !== false} onChange={(v) => allow({ apps: { ...(org.allow?.apps ?? {}), [k.k]: v } }, `${k.name} ${v ? 'in' : 'out of'} the plan`)} label={`${k.name} for ${org.name}`} />

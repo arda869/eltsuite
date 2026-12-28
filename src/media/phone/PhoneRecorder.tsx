@@ -136,7 +136,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); }
       lines.current = said;
       if (said.length) void keeper.flush();
-    } catch { if (alive.current) setWriting('We couldn’t write the script just now. Your recording is safe.'); }
+    } catch { if (alive.current) setWriting('We couldn’t write the script. Your recording is safe.'); }
   };
 
   // ------------------------------------------------------------ the page
@@ -212,7 +212,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
         <main className="pm-rec">
           <div className="pm-top">
             <strong className="pm-time" role="timer">{clock(secs)}</strong>
-            <p role="status">{!on ? 'One moment…' : taken ? 'Paused. Something else needed the microphone. What you’ve said is kept.' : paused && !leaving ? 'Paused.' : unsafe ? 'This browser couldn’t keep a copy. Press Stop before you leave this page.' : 'Keep this page open while you talk.'}</p>
+            <p role="status">{!on ? 'One moment…' : taken ? 'Paused. Something else needed the microphone. What you’ve said is saved.' : paused && !leaving ? 'Paused.' : unsafe ? 'This browser couldn’t keep a copy. Press Stop before you leave this page.' : 'Keep this page open while you talk.'}</p>
           </div>
           <div className={'pm-live' + (paused ? ' is-paused' : '')} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} style={{ height: `${Math.max(5, Math.min(1, (bars[i - (BARS - bars.length)] ?? 0) * 1.6) * 100)}%` }} />)}</div>
           <div className="pm-acts">
@@ -223,7 +223,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
         </main>
       )}
       {leaving && <PhoneSheet title="Delete this recording?" onClose={carryOn} className="pm-ask">
-        <p>The {spoken(secs)} you’ve recorded will go. You can’t undo this.</p>
+        <p>The {spoken(secs)} you’ve recorded will be deleted. You can’t undo this.</p>
         <div><button type="button" className="btn pm-del" onClick={drop}>Delete recording</button><button type="button" className="btn primary" onClick={carryOn}>Keep recording</button></div>
       </PhoneSheet>}
     </div>

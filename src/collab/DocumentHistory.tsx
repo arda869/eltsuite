@@ -52,14 +52,14 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     return onValue(query(collabRef(docKey, 'versions'), limitToLast(50)), (snap) => {
       const all = (snap.val() ?? {}) as Record<string, Omit<Version, 'id'>>;
       setVersions(Object.entries(all).map(([id, v]) => ({ ...v, id })).sort((a, b) => b.at - a.at).slice(0, 50));
-    }, () => setError('We couldn’t open the version history just now. Try again.'));
+    }, () => setError('We couldn’t open the version history. Try again.'));
   }, [docKey, enabled]);
   const textOf = (id: string) => { const l = live.current; return id === l.tab && l.editor && !l.editor.isDestroyed ? l.editor.getJSON() : tabText(doc, id); };
   const save = async (label: string, id = tab) => {
-    if (!live.current.editor || !live.current.canEdit || !live.current.synced) throw new Told('The document is still opening. Wait a moment, then try again.');
+    if (!live.current.editor || !live.current.canEdit || !live.current.synced) throw new Told('We’re still opening the document. Wait a moment, then try again.');
     const content = JSON.stringify(textOf(id)), kept = packVersion(content);
     setTooLong(kept === null);
-    if (kept === null) throw new Told('This tab is too long to keep a version of. Download a copy instead, or move part of it to another document.');
+    if (kept === null) throw new Told('This tab is too long, so we can’t save a version. Download a copy, or move part of it to another document.');
     const title = readTabs(doc).find((t) => t.id === id)?.title ?? '';
     await set(push(collabRef(docKey, 'versions')), { name: label.slice(0, 100) || AUTO, by: uid, author, at: serverTimestamp(), content: kept, layout: JSON.stringify(live.current.layout), tab: id, tabTitle: title });
     if (JSON.stringify(textOf(id)) === content) dirty.current.delete(id);
@@ -91,7 +91,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   }, [open, at]);
   const run = async (action: () => Promise<void>) => {
     setBusy(true); setError('');
-    try { await action(); } catch (e) { console.error(e); setError(e instanceof Told ? e.message : 'We couldn’t do that just now. Check your connection and try again. Your document is as it was.'); } finally { setBusy(false); }
+    try { await action(); } catch (e) { console.error(e); setError(e instanceof Told ? e.message : 'Something went wrong. Check your connection and try again. Your document is safe.'); } finally { setBusy(false); }
   };
   const put = (id: string, content: JSONContent, look: Layout) => {
     const e = live.current.editor;
@@ -111,7 +111,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     // Its tab has been removed since: the text comes back in a tab of its own, and nothing is replaced.
     if (v.tab && !readTabs(doc).some((t) => t.id === v.tab)) {
       const title = v.tabTitle || 'Earlier version';
-      if (!(await ask(`Bring back “${title}” from ${when}? That tab was removed, so its text comes back in a new tab. The rest of the document stays as it is.`, { ok: 'Bring it back' }))) return;
+      if (!(await ask(`Restore “${title}” from ${when}? That tab was deleted, so we’ll put its text in a new tab. The rest of the document stays as it is.`, { ok: 'Restore the text' }))) return;
       const id = addTab(doc, title, tab);
       putTabText(doc, id, editor.schema, old.content);
       setAt('');
@@ -120,7 +120,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     }
     // An older version doesn’t say which tab it is of: it goes where the teacher is, and the question says so.
     const id = v.tab ?? tab, several = readTabs(doc).length > 1;
-    const what = several ? `The text of the tab “${nameOf(id)}” is replaced, for everyone the document is shared with. Your other tabs keep their text. What this tab says now is kept in this list.${v.tab ? '' : ' This version doesn’t say which tab it came from, so check that the right one is open.'}` : 'The document changes for everyone it’s shared with. What it says now is kept in this list.';
+    const what = several ? `Restoring replaces the text of the tab “${nameOf(id)}” for everyone who can open the document. Your other tabs keep their text. The current text stays in this list.${v.tab ? '' : ' We don’t know which tab this version belongs to, so check that you have the right one open.'}` : 'Restoring changes the document for everyone who can open it. The current text is kept in this list.';
     if (!(await ask(`Restore the version from ${when}? ${what}`, { ok: 'Restore' }))) return;
     await save(`Before you restored ${clock(v.at)}`, id);
     const now = textOf(id), look = live.current.layout;
@@ -129,7 +129,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     showUndo('The earlier version is back.', async () => put(id, now, look));
   });
   const name = async (v?: Version) => {
-    const label = await askText(v ? 'What do you want to call this version?' : 'What do you want to call the document as it is now?', v ? named(v) : '', { ok: v ? 'Save the name' : 'Save version' });
+    const label = await askText(v ? 'What do you want to call this version?' : 'Name the current version', v ? named(v) : '', { ok: v ? 'Save the name' : 'Save version' });
     if (label === null) return;
     await run(async () => { if (v) await set(collabRef(docKey, `versions/${v.id}/name`), label.trim().slice(0, 100) || AUTO); else await save(label.trim()); });
   };
@@ -169,7 +169,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     bar: open && cur && shown && <div className="ne-bar cd-bar cd-pagebar single-toolbar dh-bar" role="region" aria-label="The version on the page">
       <span className="dh-bar-t"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{of(cur)}{cur.author}</small></span>
       {before && <label className="dh-marks"><input type="checkbox" className="switch" checked={marked} onChange={(e) => setMarked(e.target.checked)} />Show what changed{shown.changes ? <em>{shown.changes}</em> : null}</label>}
-      <button type="button" className="btn" onClick={() => setAt('')}>Back to now</button>
+      <button type="button" className="btn" onClick={() => setAt('')}>Back to the current version</button>
       {canEdit && <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(cur)}>Restore this version</button>}
     </div>,
     panel: open && <section className="dh" role="dialog" aria-label="Version history">
@@ -177,7 +177,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dh-list" ref={list} onKeyDown={move}>
         <div className={'dh-row' + (at ? '' : ' on')}>
-          <button type="button" className="dh-pick" aria-pressed={!at} onClick={() => setAt('')}><b>Now</b><small>The document as it is</small></button>
+          <button type="button" className="dh-pick" aria-pressed={!at} onClick={() => setAt('')}><b>Now</b><small>Current version</small></button>
           {canEdit && <button type="button" className="btn small-btn dh-keep" disabled={busy || !synced} onClick={() => void name()}>Save version</button>}
         </div>
         {days.map(([day, label]) => <section key={day} aria-label={label}>
@@ -193,7 +193,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
           </div>)}
         </section>)}
       </div>
-<p className="dh-foot">{tooLong ? 'This tab is too long now, so no new versions of it are kept. Download a copy, or move part of it to another document.' : versions.length ? 'A version is kept every five minutes while you write. The latest 50 stay.' : 'No earlier versions yet. One is kept every five minutes while you write.'}</p>
+<p className="dh-foot">{tooLong ? 'This tab is now too long, so we can’t keep new versions. Download a copy, or move part of it to another document.' : versions.length ? 'While you write, we save a version every five minutes and keep the latest 50.' : 'No earlier versions yet. We save one every five minutes while you write.'}</p>
     </section>,
   };
 }

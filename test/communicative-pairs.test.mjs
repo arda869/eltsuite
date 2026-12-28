@@ -183,7 +183,7 @@ test('4.09 partners answer separately; nobody sees the other account until both 
   s = act(c, s, { type: 'handIn' }, as('b'));
   const both = stateForLearner(c, s, 'b');
   assert.equal(both.answers.a.q1, 'At half past seven.'); assert.equal(both.answers.b.q1, 'At eight o’clock.');
-  assert.throws(() => act(c, s, { type: 'changeAccount' }, as('a')), /side by side/);
+  assert.throws(() => act(c, s, { type: 'changeAccount' }, as('a')), /compare the two accounts/);
   assert.equal(activityResult(c, s, 'a').status, 'finished');
 });
 
@@ -336,7 +336,7 @@ test('4.09–4.11 a learner’s own answers, card or role can’t be shared with
     if (who === 'a') { s = act(a, s, { type: 'handIn' }, as('a')); assert.match(pairShareBlocked(a, s, 'a'), /one learner’s answers/, 'Ben has not handed in yet'); }
   }
   s = act(a, s, { type: 'handIn' }, as('b'));
-  assert.equal(pairShareBlocked(a, s, 'a'), null, 'the accounts are side by side now');
+  assert.equal(pairShareBlocked(a, s, 'a'), null, 'Now you can compare the two accounts');
 
   const f = partnerCards();
   s = start(f, six);

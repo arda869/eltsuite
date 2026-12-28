@@ -12,9 +12,9 @@ const validId = (id) => typeof id === 'string' && /^[\w-]{1,100}$/.test(id);
 export async function saveAnonymousSurvey(db, uid, input, now = Date.now()) {
   const { classId, surveyId, itemId = '', taskId = '', answers } = input || {};
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to answer this survey.');
-  if (!validId(classId) || !validId(surveyId) || (itemId && !validId(itemId)) || (taskId && !validId(taskId))) throw new HttpsError('invalid-argument', 'This survey link is not valid.');
+  if (!validId(classId) || !validId(surveyId) || (itemId && !validId(itemId)) || (taskId && !validId(taskId))) throw new HttpsError('invalid-argument', 'This survey link doesn’t work.');
   if (!answers || typeof answers !== 'object' || Array.isArray(answers) || Object.keys(answers).length > 30 || JSON.stringify(answers).length > 12000) throw new HttpsError('invalid-argument', 'Check your answers and try again.');
-  const closed = () => { throw new HttpsError('failed-precondition', 'This lesson is closed for now, so your answers weren’t sent. They are kept on this device.', { reason: 'closed' }); };
+  const closed = () => { throw new HttpsError('failed-precondition', 'This lesson is closed for now, so we couldn’t send your answers. They’re saved on this device.', { reason: 'closed' }); };
   if (itemId) {
     const root = db.doc(`classes/${classId}`), itemRef = root.collection('items').doc(itemId);
     const [item, task] = await Promise.all([itemRef.get(), taskId ? itemRef.collection('tasks').doc(taskId).get() : null]);

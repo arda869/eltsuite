@@ -62,7 +62,7 @@ export function ActivityPaperPreview({ node, classId }: { node: JSONContent; cla
           <button type="button" role="radio" aria-checked={mono} className={mono ? 'on' : ''} onClick={() => setMono(true)}>Black and white</button>
         </span>
         <button type="button" className="btn small-btn ca-paper-full" onClick={() => setFull((f) => !f)}>{full ? 'Close full screen' : 'Full screen'}</button>
-        <span className="hint" role="status">{state === 'loading' ? 'Laying out the pages…' : state === 'error' ? 'We couldn’t show the pages just now. Your activity is safe.' : 'As it prints'}</span>
+        <span className="hint" role="status">{state === 'loading' ? 'Laying out the pages…' : state === 'error' ? 'We couldn’t show the pages. Your activity is safe.' : 'On paper'}</span>
       </div>
       {html && <iframe ref={frame} className="ca-paper-frame" style={{ width: '100%', height: full ? '100%' : 'min(82vh, 1120px)', border: 0, borderRadius: 12, background: '#e9e7e2' }} title="The activity on paper" srcDoc={html} sandbox="allow-scripts allow-same-origin" onLoad={fit} />}
     </div>

@@ -31,21 +31,21 @@ export async function generateGame(db, auth, data, key, provider = generate) {
         if (data.lessonId) {
             const lesson = (await db.doc(`classes/${classId}/items/${id(data.lessonId)}`).get()).data();
             if (!lesson)
-                throw new HttpsError('not-found', 'That lesson no longer exists.');
+                throw new HttpsError('not-found', 'We couldn’t find that lesson. It may have been deleted.');
             const tasks = await db.collection(`classes/${classId}/items/${id(data.lessonId)}/tasks`).limit(20).get();
             context = { ...context, lessonTitle: lesson.title || '', tasks: tasks.docs.map(d => ({ title: d.data().title || '', content: d.data().content || null })) };
         }
     }
     const input = { type, description, context };
     if (JSON.stringify(input).length > 50000)
-        throw new HttpsError('invalid-argument', 'This lesson is too large to use as context. Leave the lesson blank and describe the focus.');
+        throw new HttpsError('invalid-argument', 'This lesson is too long to use. Leave the lesson blank and describe what learners should practise.');
     const policy = await usageContext(db, auth), fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex'), job = db.doc(`aiPrivate/${who.uid}/jobs/game_${id(data.requestId)}`), budget = db.doc(`game${policy.isAdmin ? 'Admin' : ''}Budgets/${policy.day.slice(0, 7)}`);
     const reservation = await db.runTransaction(async (tx) => { const [j, b] = await Promise.all([tx.get(job), tx.get(budget)]); if (j.exists) {
         if (j.get('fingerprint') !== fingerprint)
             throw new HttpsError('invalid-argument', 'The request changed. Start a fresh draft.');
         if (j.get('status') === 'complete')
             return { saved: j.get('result') };
-        throw new HttpsError('failed-precondition', 'This request has already started.');
+        throw new HttpsError('failed-precondition', 'We’re already working on this request.');
     } const r = reserveBudget(b.get('committedMicroUsd') || 0, 1, policy.isAdmin); await chargeFeature(tx, db, policy, 'lessonActivities'); tx.set(budget, { committedMicroUsd: r.balance }); tx.create(job, { fingerprint, status: 'working', action: 'game', expiresAt: Timestamp.fromMillis(Date.now() + 86400000) }); return r; });
     if (reservation.saved)
         return reservation.saved;
@@ -58,6 +58,6 @@ export async function generateGame(db, auth, data, key, provider = generate) {
     }
     catch (e) {
         await job.update({ status: 'failed' }).catch(() => { });
-        throw new HttpsError('unavailable', 'The game draft could not finish. Your saved questions are unchanged. Try again.');
+        throw new HttpsError('unavailable', 'We couldn’t finish the draft. Your saved questions are still here. Try again.');
     }
 }

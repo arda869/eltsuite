@@ -42,39 +42,39 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       const r = await live.run(writeQuestions, { id: gameId, type, description, classId, lessonId, requestId: crypto.randomUUID() });
       setDraft(r.data.rounds);
     } catch (e) {
-      if (!wasStopped(e)) setError((e as Error).message || 'We couldn’t write the questions just now. Try again in a moment.');
+      if (!wasStopped(e)) setError((e as Error).message || 'We couldn’t write the questions. Try again in a moment.');
     } finally { setBusy(false); }
   };
   const use = (append: boolean) => {
     if (!draft) return;
     onApply(draft, append);
-    setDone(append ? `${draft.length} questions added. Review them below, then save.` : `${draft.length} questions are in the editor. Review them below, then save.`);
+    setDone(append ? `${draft.length} questions added. Check them below, then save.` : `${draft.length} questions are in the editor. Check them below, then save.`);
     setDraft(null);
   };
   const className = classes.find(c => c.id === classId)?.name, lessonName = lessons.find(l => l.id === lessonId)?.name;
 
   if (!open) return <div className="game-draft game-draft-closed">
     <AiButton type="button" className="btn" onClick={() => setOpen(true)}>Write questions with AI</AiButton>
-    <span className="hint">Describe what learners should practise; you’ll review every question before it goes in.</span>
+    <span className="hint">Describe what learners should practise. You check every question before it’s added.</span>
     {done && <AiNotice kind="success" onDismiss={() => setDone('')}>{done}</AiNotice>}
   </div>;
 
   return <section className="game-draft" aria-label="Write questions with AI">
-    <AiHeader level={3} title="Write questions with AI" lede="Multiple-choice questions written for the learners you describe. You review them before they go in." onClose={() => { if (!busy) setOpen(false); }} closeDisabled={busy}>
+    <AiHeader level={3} title="Write questions with AI" lede="Multiple-choice questions for the learners you describe. You check them before they’re added." onClose={() => { if (!busy) setOpen(false); }} closeDisabled={busy}>
       <AiUses items={['Your description', className && `Class: ${className}`, lessonName && `Lesson: ${lessonName}`]} />
     </AiHeader>
     {!draft && <>
       <div className="ai-live-form" hidden={busy}>
-      <AiField label="What should learners practise?" hint="A level, who they are and the language or topic is enough.">
+      <AiField label="What should learners practise?" hint="The level, who the learners are, and the language or topic are enough.">
         <textarea value={description} disabled={busy} rows={2} maxLength={1000} onChange={e => setDescription(e.target.value)} placeholder="For example: A1 adults recognising places in a town" />
       </AiField>
       <AiExamples examples={EXAMPLES} disabled={busy} onPick={setDescription} />
       <AiMore summary={classId ? `Context: ${className || 'a class'}${lessonName ? ' · ' + lessonName : ''}` : 'Use a class or lesson for context'}>
         <div className="aik-field-row">
-          <AiField label="Class" optional hint="Level and age come from the class.">
+          <AiField label="Class" optional hint="Uses the level and age of the class.">
             <ClassSelect value={classId} disabled={busy} classes={classes} first="No class" onChange={setClassId} />
           </AiField>
-          {classId && <AiField label="Lesson" optional hint="Questions follow the lesson’s language.">
+          {classId && <AiField label="Lesson" optional hint="The questions practise the language in the lesson.">
             <NSelect aria-label="Lesson" value={lessonId} disabled={busy} onChange={e => setLessonId(e.target.value)}><option value="">No lesson</option>{lessons.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>
           </AiField>}
         </div>
@@ -90,11 +90,11 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       {existingCount > 0 && <button type="button" className="btn" onClick={() => use(true)}>Add to my questions</button>}
       <AiButton type="button" className="btn" disabled={busy} credits={1} onClick={() => { setDraft(null); void create(); }}>Write another set</AiButton>
       <button type="button" className="btn link" onClick={() => setDraft(null)}>Discard</button>
-    </>} note={existingCount > 0 ? `You have ${existingCount} questions already. Replace them or add these at the end; either way you can edit everything before saving.` : 'You can edit every question in the editor before saving.'}>
+    </>} note={existingCount > 0 ? `You already have ${existingCount} questions. Replace them, or add these at the end. You can edit everything before you save.` : 'You can edit every question before you save.'}>
       <ol className="aik-items">{draft.map(r => <li key={r.id}><span>{r.prompt}<br /><span className="aik-item-answer">{r.answer}</span>{r.choices.length > 0 && <p className="aik-item-sub">Other options: {r.choices.join(' · ')}</p>}</span></li>)}</ol>
     </AiDraft>}
     {done && <AiNotice kind="success" onDismiss={() => setDone('')}>{done}</AiNotice>}
-    <AiFootnote>Only your description and, if you chose them, the class level and lesson text are sent. Learners’ names are not.</AiFootnote>
+    <AiFootnote>Only your description is sent, with the class level and lesson text if you choose them. Learners’ names are never sent.</AiFootnote>
   </section>;
 }
 

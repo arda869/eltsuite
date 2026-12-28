@@ -12,7 +12,7 @@ export async function prepareHubImage(file: File, kind: 'cover' | 'header'): Pro
     const height = kind === 'cover' ? 720 : 240;
     const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('This browser could not prepare the image.');
+    if (!context) throw new Error('This browser couldn’t prepare the picture.');
     const scale = Math.max(width / image.width, height / image.height);
     const scaledWidth = image.width * scale, scaledHeight = image.height * scale;
     context.drawImage(image, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);

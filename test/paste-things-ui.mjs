@@ -75,7 +75,7 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     assert.equal((await text()).trim(), 'Play here', await ed.evaluate((el) => JSON.stringify(el.editor.getJSON()))); assert.equal((await games()).length, 0); assert.equal(await ed.locator('a').innerText(), 'here');
     // One that this person can't open stays a link, and the notice says so.
     await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'sharedDocs/pt-secret', count: 9, code: 'permission-denied' }])));
-    const secret = `${BASE}/doc/pt-secret`; await write(secret); await atEnd(); await p.keyboard.press('Enter'); await paste(); await toast('You can’t open what this link leads to, so only the link was pasted.'); assert.ok((await text()).includes(secret)); assert.equal((await games()).length, 0);
+    const secret = `${BASE}/doc/pt-secret`; await write(secret); await atEnd(); await p.keyboard.press('Enter'); await paste(); await toast('You don’t have access to this link, so only the link was pasted.'); assert.ok((await text()).includes(secret)); assert.equal((await games()).length, 0);
     // The same for something a colleague copied: what is on the clipboard opens nothing by itself.
     await p.evaluate(async () => { const { thingHtml } = await import('/src/things/thing.ts'), { writeClipboard } = await import('/src/lib/clip.ts'); await writeClipboard(thingHtml({ kind: 'minigame', name: 'Private words', from: { at: 'file', id: 'pt-secret' } }), 'Private words'); });
     await atEnd(); await paste(); await toast('We couldn’t open the minigame. The minigame may be deleted, or not shared with you.'); assert.equal((await games()).length, 0); await p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));

@@ -11,7 +11,7 @@ const page = (name: string, alt: string): Picture => ({ src: `/shots/${name}.web
 
 export const HOME_SHOTS = {
   paperView: win('home-paper-view', 'The Paper view: the lesson as a printed A4 page on the left, and the task’s editor on the right.'),
-  language: film(win('home-language', 'A document in Collab called “Making plans”, with the menus and tools above it. In “It’s a good idea”, “good” is labelled Adj and “idea” N. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow falls over “idea”.')),
+  language: film(win('home-language', 'A document in Collab called “Making plans”. In “It’s a good idea”, “good” is labelled Adj and “idea” N. A link joins “It’s” and “a”, a schwa sits over “a” and an arrow falls over “idea”.')),
   recording: film(win('home-recording', 'The Recording editor with two speakers, Flo and Dan, each on their own track, and the script beside them.')),
   path: win('home-path', 'The same board game on a learner’s screen, with everyone’s counters on the path and the question for this turn.'),
   phone: { src: '/shots/home-phone.webp', alt: 'A task on a learner’s phone: five questions with gaps, three of them filled in.', w: 390, h: 797, clip: '/shots/home-phone.mp4' } as Picture,

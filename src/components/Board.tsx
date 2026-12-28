@@ -192,7 +192,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
         </button>
       )}
       {me && (mine(p) || me.teacher) && !preview && (
-        <button type="button" className="bd-link quiet" onClick={() => void ask('Delete this message? Everyone stops seeing it. You can’t undo this.', { ok: 'Delete message' }).then((ok) => { if (ok) removePost(me.classId, key, p.id); })}>
+        <button type="button" className="bd-link quiet" onClick={() => void ask('Delete this message? Everyone will stop seeing it. You can’t undo this.', { ok: 'Delete message' }).then((ok) => { if (ok) removePost(me.classId, key, p.id); })}>
           Delete
         </button>
       )}
@@ -293,7 +293,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
           </span>
         </form>
       ) : (
-        <div className="bd-placeholder">{preview ? 'Learners write here during the lesson. Messages appear for everyone straight away.' : ''}</div>
+        <div className="bd-placeholder">{preview ? 'Learners write here during the lesson, and everyone sees the messages straight away.' : ''}</div>
       )}
 
       {posts === null && me && !preview && <span className="hint">Loading…</span>}

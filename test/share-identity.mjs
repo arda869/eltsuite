@@ -21,7 +21,7 @@ try {
   assert.equal(await permissionUid(db, { key: 'teacher-uid', name: 'Teacher', role: 'teacher' }), 'teacher-uid');
   assert.equal(await assertSucceeds(permissionUid(db, { key: 'roster-id', name: 'Test learner', role: 'learner', classId: 'demo' })), 'learner-auth-uid');
   assert.equal(await permissionUid(db, { key: 'roster-id', name: 'Test learner', role: 'learner', classId: 'demo', authUid: 'learner-auth-uid' }), 'learner-auth-uid');
-  await assert.rejects(permissionUid(db, { key: 'missing', name: 'Missing learner', role: 'learner', classId: 'demo' }), /not ready/);
+  await assert.rejects(permissionUid(db, { key: 'missing', name: 'Missing learner', role: 'learner', classId: 'demo' }), /can’t receive files yet/);
   const learnerDb = env.authenticatedContext('learner-auth-uid', { role: 'learner' }).firestore();
   await assert.rejects(getDoc(doc(learnerDb, 'sharedDocs', 'test-doc')));
   await assertSucceeds(updateDoc(doc(db, 'sharedDocs', 'test-doc'), {

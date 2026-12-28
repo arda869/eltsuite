@@ -23,9 +23,9 @@ export async function printTool(...what: Parameters<typeof toolSheet>) {
     const html = await toolSheet(...what);
     (w as unknown as { __autoPrint: boolean }).__autoPrint = true;
     w.document.write(html); w.document.close(); w.focus();
-  } catch (e) { console.error(e); w.close(); void tell('We couldn’t print that just now. Check your connection and try again.'); }
+  } catch (e) { console.error(e); w.close(); void tell('We couldn’t print your work. Check your connection and try again.'); }
 }
 export async function downloadFigure(figure: Figure, title: string) {
   try { saveBlob(`${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || figure.kind}.png`, await (await fetch(figureDataUrl(figure))).blob()); }
-  catch (e) { console.error(e); void tell('We couldn’t make the picture just now. Try again.'); }
+  catch (e) { console.error(e); void tell('We couldn’t make the picture. Try again.'); }
 }

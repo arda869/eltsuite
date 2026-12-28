@@ -84,7 +84,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
         setPicked((l) => l.filter((x) => x.id !== r.id));
       } catch (e) {
         console.error(e);
-        setError(`We couldn’t share “${r.title}” just now. Check your connection and try again. It’s still chosen.`);
+        setError(`We couldn’t share “${r.title}”. It’s still selected. Check your connection and try again.`);
         return setBusy(false);
       }
     }
@@ -142,7 +142,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
             <div className="fb-empty">
               {!ready ? <span role="status">Opening My Files…</span> : <>
                 <b>{s ? `Nothing matches “${q.trim()}”.` : at ? 'Nothing in this folder yet.' : 'No files yet.'}</b>
-                <span>{s ? 'Try another word, or part of a name.' : 'Lessons, documents, recordings and anything you upload to My Files appear here.'}</span>
+                <span>{s ? 'Try another word, or part of a name.' : 'Your lessons, documents, recordings and uploads will be here.'}</span>
               </>}
             </div>
           )}

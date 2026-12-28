@@ -269,7 +269,7 @@ test('when the service can’t be reached nothing is saved, with a different mes
     await assert.rejects(call({ action: 'save', service: 'pexels', key: GOOD }), (error) => {
       assert.equal(error.code, 'unavailable');
       assert.equal(error.details.reason, 'unreachable');
-      assert.equal(error.message, 'We couldn’t reach Pexels to check this key, so nothing was saved. Try again in a few minutes.');
+      assert.equal(error.message, 'We couldn’t reach Pexels to check this key, so it isn’t saved. Try again in a few minutes.');
       return true;
     }, mode);
     assert.equal(sm.calls.filter((c) => c.path.endsWith(':addVersion')).length, 0, mode);
@@ -390,7 +390,7 @@ test('when a key can’t be removed it stays shown as saved', async () => {
     const failing = async (url, init) => (url.includes(':destroy') ? { ok: false, status: 500, json: async () => ({}) } : sm.fetchImpl(url, init));
     await assert.rejects(stockKeys(db, owner, { action: 'remove', service: 'pexels' }, { secretFetchImpl: failing }), (error) => {
       assert.equal(error.details.reason, 'store');
-      assert.equal(error.message, 'We couldn’t remove this key just now. Try again in a few minutes.');
+      assert.equal(error.message, 'We couldn’t remove this key. Try again in a few minutes.');
       assert.doesNotMatch(error.message, /still in use/, 'a remove that stopped half-way may have taken the key out of use');
       return true;
     });
@@ -412,8 +412,8 @@ test('a key store that can’t be reached is not reported as “nothing was save
     await assert.rejects(stockKeys(db, owner, { action: 'save', service: 'pexels', key: GOOD }, { secretFetchImpl: dropping, fetchImpl: stock.fetchImpl }), (error) => {
       assert.equal(error.code, 'unavailable');
       assert.equal(error.details.reason, 'store-unreachable');
-      assert.equal(error.message, 'We couldn’t reach the server’s key store just now, so the key may not be saved. Try again in a few minutes.');
-      assert.doesNotMatch(error.message, /nothing was saved/);
+      assert.equal(error.message, 'We couldn’t reach the server’s key store, so the key may not be saved. Try again in a few minutes.');
+      assert.doesNotMatch(error.message, /nothing was saved|it isn’t saved/);
       return true;
     });
     assert.equal(posts, 1);

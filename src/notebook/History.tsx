@@ -19,18 +19,18 @@ export function History({ classId, page, meta, me, onClose }: { classId: string;
   const restore = async () => {
     const v = list?.find((x) => x.id === chosen);
     if (!v || !now?.s) return;
-    if (!(await ask(`Go back to the page as it was on ${when(v.at)}? Everyone in the class sees that version. The page as it is now stays in the version history.`, { ok: 'Restore this version' }))) return;
-    try { await keepNow(classId, meta.id, me.uid, page.doc); } catch (e) { console.error('notebook history', e); return void tell('We couldn’t keep a copy of the page as it is now, so nothing has changed. Check your connection and your storage, then try again.'); }
+    if (!(await ask(`Go back to the page from ${when(v.at)}? Everyone in the class will see that version. The current one stays in the version history.`, { ok: 'Restore this version' }))) return;
+    try { await keepNow(classId, meta.id, me.uid, page.doc); } catch (e) { console.error('notebook history', e); return void tell('We couldn’t save a copy of the current page, so nothing has changed. Check your connection and your storage, then try again.'); }
     page.goBack(now.s);
     onClose();
   };
   const clear = async () => {
-    if (!list?.length || !(await ask(`Delete all the earlier versions of “${meta.title || 'Untitled page'}”? The page stays as it is now. You can’t undo this.`, { ok: 'Delete versions', danger: true }))) return;
-    try { await deleteVersions(classId, list); setList([]); setChosen(null); } catch (e) { console.error('notebook history', e); void tell('We couldn’t delete them just now. Check your connection and try again.'); }
+    if (!list?.length || !(await ask(`Delete all the earlier versions of “${meta.title || 'Untitled page'}”? The current page stays as it is. You can’t undo this.`, { ok: 'Delete versions', danger: true }))) return;
+    try { await deleteVersions(classId, list); setList([]); setChosen(null); } catch (e) { console.error('notebook history', e); void tell('We couldn’t delete the earlier versions. Check your connection and try again.'); }
   };
   return (
     <VersionsWindow rows={list && list.map((v) => ({ id: v.id, when: when(v.at), by: v.who }))} chosen={chosen} onChoose={setChosen} onClose={onClose} onRestore={restore}
-      none={failed ? 'We couldn’t open the version history just now. Check your connection and try again.' : `No earlier versions yet. While the class writes on this page, a version is kept every ten minutes. Each one stays for ${HISTORY_DAYS} days.`}
+      none={failed ? 'We couldn’t open the version history. Check your connection and try again.' : `No earlier versions yet. While the class writes on this page, a version is saved every ten minutes. Each one stays for ${HISTORY_DAYS} days.`}
       foot={!!list?.length && <button type="button" className="btn cnb-old-clear" onClick={() => void clear()}>Delete all versions</button>}>
       {now?.s ? <OldPage key={now.id} classId={classId} meta={meta} me={me} state={now.s} /> : <p className="hint">{now ? 'We couldn’t open this version. Try another one.' : 'One moment…'}</p>}
     </VersionsWindow>

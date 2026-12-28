@@ -109,13 +109,13 @@ async function teamsToken() {
     return r.accessToken;
   } catch (e) {
     const code = (e as { errorCode?: string }).errorCode ?? '';
-    if (code === 'user_cancelled' || code === 'popup_window_error') throw new Error(code === 'user_cancelled' ? 'The Microsoft window was closed before it finished.' : 'Your browser blocked the Microsoft window. Allow pop-ups for ELT Suite and try again.');
+    if (code === 'user_cancelled' || code === 'popup_window_error') throw new Error(code === 'user_cancelled' ? 'The Microsoft window closed before you finished. Try again.' : 'Your browser blocked the Microsoft window. Allow pop-ups for ELT Suite and try again.');
     if (account) {
       const r = await app.acquireTokenPopup({ scopes: SCOPES, account });
       msToken = { value: r.accessToken, exp: r.expiresOn?.getTime() ?? Date.now() + 3000e3 };
       return r.accessToken;
     }
-    throw new Error('Microsoft didn’t let ELT Suite in. Teams meetings need a work or school Microsoft account, and your school may need to allow ELT Suite.');
+    throw new Error('Microsoft didn’t allow ELT Suite to connect. You need a work or school Microsoft account for Teams meetings, and your school may need to allow ELT Suite.');
   }
 }
 // Start signing in from the click itself (browsers open the window only then); the meeting is

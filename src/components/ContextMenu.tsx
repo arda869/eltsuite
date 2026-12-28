@@ -128,7 +128,7 @@ export function MenuHost() {
         items.push(
           { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
           { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void pasteThingFrom(field).catch(() => false).then((taken) => taken || (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v)))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} instead.`))) },
           'sep',
           { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );

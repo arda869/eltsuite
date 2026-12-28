@@ -170,7 +170,7 @@ test('what a teacher is told when the families are not ready', () => {
   const says = (c, words) => assert.ok(m.validateActivity(c).some(x => words.test(x.message)), JSON.stringify(m.validateActivity(c)));
   assert.deepEqual(m.validateActivity(game(4)), []); assert.deepEqual(m.validateActivity(game(8)), []);
   says(game(3), /at least four families/); { const c = game(4); c.items.pop(); says(c, /“Family 4” has 3 cards/); } { const c = game(4); c.items[1].title = ''; says(c, /every card in “Family 1”/); }
-  { const c = game(4); c.items[1].title = 'an orange'; says(c, /is there twice/); } { const c = game(4); c.items[4].match = ''; says(c, /Give every family a name/); }
+  { const c = game(4); c.items[1].title = 'an orange'; says(c, /is in the set twice/); } { const c = game(4); c.items[4].match = ''; says(c, /Give every family a name/); }
   assert.deepEqual(m.validateActivity({ ...m.configFromNode(m.newCommunicativeActivity('goFish')), id: 'x' }), [], 'a new one can be played straight away');
   assert.ok(m.FISH_EXAMPLES.length >= 5); for (const e of m.FISH_EXAMPLES) { assert.deepEqual(m.validateActivity({ ...game(4), items: e.cards.map((x, n) => ({ id: 'e' + n, ...x })) }), [], e.name); for (const x of e.cards) assert.ok(m.fishDrawing(x.title), `a drawing for ${x.title}`); }
 });

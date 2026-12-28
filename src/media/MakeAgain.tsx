@@ -63,11 +63,11 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
       await onMake(rows, rows.map((r, i) => takes.current.get(keyOf(r, i))!), way, name, (q) => off.current || setBusy(`Putting the new recording together… ${Math.round(q * 100)}%`));
     } catch (e) {
       console.error(e);
-      if (!off.current) setError(`${(e as Error).message || 'We couldn’t make it just now.'} Your recording is still here, and the lines that are ready are kept while this is open.`);
+      if (!off.current) setError(`${(e as Error).message || 'We couldn’t make the recording.'} Your recording is still here. Keep this window open to keep the lines that are ready.`);
     }
     if (!off.current) setBusy('');
   };
-  const about = way !== 'messy' ? (lines.some((l) => l.ai?.from) ? 'The words go back to how they were before it was fast and messy.' : isMessyTalk(lines) ? 'Hesitations and listening noises are taken out.' : 'The words stay the same. Any hesitations are taken out.')
+  const about = way !== 'messy' ? (lines.some((l) => l.ai?.from) ? 'The words go back to the version before Fast and messy.' : isMessyTalk(lines) ? 'Hesitations and listening noises are removed.' : 'The words stay the same. Any hesitations are removed.')
     : line ? 'The words stay the same. A few hesitations are added.'
     : !rewrites ? 'The words stay the same, and the voices say them again.'
     : `People hesitate, cut in and talk over each other, so the words change a little. The facts stay the same.${script ? '' : ' You read the new script before the voices are made.'}`;
@@ -83,10 +83,10 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
         {line && <p>“{spokenText(line.text)}”</p>}
         <WayChoice value={way} onChange={setChosen} only={other} disabled={!!busy} />
         {rewrites && script && <>
-          {script.plain && <p role="status">We couldn’t write it with AI just now, so we made some simple changes. You can still use this one.</p>}
+          {script.plain && <p role="status">We couldn’t use AI for the new script, so we made some simple changes. You can still use this script.</p>}
           <ol className="way-script" aria-label="The new script">{script.lines.map((l, i) => <li key={i} className={l.begins === 'over' ? 'over' : undefined}><b>{l.speaker}</b> {l.text}{l.begins !== 'after' && <small> ({l.begins === 'cuts' ? 'cuts in' : 'at the same time'})</small>}</li>)}</ol>
         </>}
-        <p className="hint">{about} It is a new recording called “{name}”, and this one stays as it is.</p>
+        <p className="hint">{about} You get a new recording called “{name}”, and your original stays as it is.</p>
         {busy && <AiLiveLine>{busy}</AiLiveLine>}
         {error && <span className="error" role="alert">{error}</span>}
       </div>

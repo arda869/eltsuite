@@ -10,7 +10,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='darwi
 p.on('pageerror',e=>errors.push(e.message));
 const shot=async name=>{if(SHOTS)await p.screenshot({path:`${SHOTS}/${name}.png`});};
 // What must not stand on the page: the words of its settings, and its table of cards.
-const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','In groups','Only I draw','Motif','Pattern','Colour','How it’s played','Card back'];
+const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','In groups','Only I draw','Motif','Pattern','Colour','Drawing cards','Card back'];
 try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{
@@ -47,8 +47,8 @@ try {
   await win.waitFor();await p.waitForTimeout(400);
   {const q=await quick.boundingBox(),w=await win.boundingBox();if(q){assert.ok(q.x>=0&&q.x+q.width<=1440,where+': the small bar leaves the window: '+JSON.stringify(q));assert.ok(q.x+q.width<=w.x+1||q.x>=w.x+w.width-1||q.y+q.height<=w.y||q.y>=w.y+w.height,where+': the small bar and the settings overlap: '+JSON.stringify({q,w}));}}
   // Everything is in the settings, in short labelled groups.
-  for(const g of ['How it’s played','Card back','Cards'])await win.getByRole('region',{name:g,exact:true}).or(win.locator(`section[aria-label="${g}"]`)).first().waitFor();
-  const played=win.locator('section[aria-label="How it’s played"]'),back=win.locator('section[aria-label="Card back"]');
+  for(const g of ['Drawing cards','Card back','Cards'])await win.getByRole('region',{name:g,exact:true}).or(win.locator(`section[aria-label="${g}"]`)).first().waitFor();
+  const played=win.locator('section[aria-label="Drawing cards"]'),back=win.locator('section[aria-label="Card back"]');
   await played.getByRole('radio',{name:'Cards can repeat',exact:true}).click();assert.equal((await attrs()).repeat,true,where+': Cards can repeat is not kept');
   assert.equal(await played.getByRole('radio',{name:'Only I draw'}).count(),0,where+': who can draw shows while each learner plays alone');
   if(where==='lesson'){

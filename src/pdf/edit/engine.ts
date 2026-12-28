@@ -168,7 +168,7 @@ export class PdfEditor {
   }
   private find(n: number, id: string): Para {
     const p = this.page(n).paras.find((x) => this.idOf(n, x) === id);
-    if (!p) throw new Error('That text isn’t on the page any more.');
+    if (!p) throw new Error('We couldn’t find that text on the page.');
     return p;
   }
 

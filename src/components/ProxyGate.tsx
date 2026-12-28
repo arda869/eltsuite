@@ -38,7 +38,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
         setInfo(next);
         navigate(info.path || '/', { replace: true });
       })
-      .catch(() => setError(info.token ? 'We couldn’t sign in as them. The pass is good for an hour: close this tab and try again.' : 'We couldn’t open this learner’s view. Their PIN may have changed. Refresh the Learners list and try again.'));
+      .catch(() => setError(info.token ? 'We couldn’t sign in as this person. The link only works for an hour, so it may have expired. Close this tab and try again.' : 'We couldn’t open this learner’s view. Their PIN may have changed. Refresh the Learners list and try again.'));
   }, [info, ready, navigate]);
   // Closing the view, or Sign out inside it: the tab closes, or starts again as whoever is signed in here.
   const close = async () => {
@@ -71,7 +71,7 @@ export function ProxyGate({ children }: { children: ReactNode }) {
     <>
       <div className="proxy-bar" role="status" ref={bar}>
         <span>
-          Viewing as <strong>{name || 'this person'}</strong>. Anything you do here is done as {name ? name.split(' ')[0] : 'them'}{info.classId ? ': answers, posts and attendance' : ''}.{!info.classId && profile?.role === 'learner' && ' You can’t play activities or check answers in this view.'}
+          Viewing as <strong>{name || 'this person'}</strong>. Anything you do here is saved as {name ? name.split(' ')[0] : 'them'}{info.classId ? ', including answers, posts and attendance' : ''}.{!info.classId && profile?.role === 'learner' && ' You can’t play activities or check answers in this view.'}
         </span>
         <button type="button" className="btn small-btn" onClick={close}>
           Close this view

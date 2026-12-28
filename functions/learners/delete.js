@@ -23,7 +23,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   if (typeof classId !== 'string' || !classId || classId.includes('/') || typeof learnerId !== 'string' || !learnerId || learnerId.includes('/'))
     throw new HttpsError('invalid-argument', 'Choose a learner in a class.');
   const classDoc = await db.doc(`classes/${classId}`).get();
-  if (!classDoc.exists) throw new HttpsError('not-found', 'This class no longer exists.');
+  if (!classDoc.exists) throw new HttpsError('not-found', 'We couldn’t find this class. It may have been deleted.');
   const c = classDoc.data();
   if (c.teacherId !== auth.uid && c.coTeachers?.[auth.uid]?.role !== 'co')
     throw new HttpsError('permission-denied', 'Only a class teacher can remove learners.');

@@ -33,16 +33,16 @@ function Row({ r, named, onWatch }: { r: Recording; named: boolean; onWatch: () 
   const [busy, setBusy] = useState(false);
   const share = async (on: boolean) => {
     if (on && !(await ask(`Share this recording with the class? Everyone in the class can watch it until ${day(r.expiresAt)}, or until you stop sharing it. They can see and hear everyone who was in the main room.`, { ok: 'Share' }))) return;
-    await shareRecording(r.id, on).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+    await shareRecording(r.id, on).catch(() => tell('We couldn’t save your changes. Check your connection and try again.'));
   };
   const remove = async () => {
-    if (!(await ask(`Delete this recording? It goes for you${r.shared ? ' and for the class' : ' and the class’s other teachers'}. The lesson and the learners’ answers stay. You can’t undo this.`, { ok: 'Delete recording', danger: true }))) return;
+    if (!(await ask(`Delete this recording? It will be deleted for you${r.shared ? ' and for the class' : ' and the class’s other teachers'}. The lesson and the learners’ answers stay. You can’t undo this.`, { ok: 'Delete recording', danger: true }))) return;
     setBusy(true);
     try {
       await askRecording({ action: 'delete', classId: r.classId, id: r.id });
     } catch (e) {
       setBusy(false);
-      void tell(recordingError(e, 'We couldn’t delete the recording just now. It’s still here. Try again in a moment.'));
+      void tell(recordingError(e, 'We couldn’t delete the recording. It’s still here. Try again in a moment.'));
     }
   };
   const ready = r.status === 'ready';
@@ -97,7 +97,7 @@ export function LessonRecordings({ classId, itemId }: { classId: string; itemId?
           ))}
         </ul>
       ) : (
-        <p className="hint">No recordings yet. While you teach {itemId ? 'this lesson' : 'a lesson'} online, choose Record the lesson in the call. It appears here when you stop, and is kept for {RECORDING_DAYS} days.</p>
+        <p className="hint">No recordings yet. When you teach {itemId ? 'this lesson' : 'a lesson'} online, choose Record the lesson in the call. You’ll find the recording here when you stop. We keep it for {RECORDING_DAYS} days.</p>
       )}
       {watch && <Watch r={watch} onClose={() => setWatch(null)} />}
     </>

@@ -54,7 +54,7 @@ export function QuizFields({ game, onChange, space, most, left }: Fields) {
   return (
     <div className="mini-words mini-quiz-rows" data-rows="" onKeyDownCapture={once.onKeyDownCapture}>
       <ReadySets game={game} onChange={onChange} />
-      <p className="hint">Type a question, its right answer and up to three wrong ones. Use ___ for a gap. Without wrong answers, right answers from your other questions are used. You can also paste from a spreadsheet: the question, the right answer, then the wrong ones.</p>
+      <p className="hint">Type a question, its right answer and up to three wrong ones. Use ___ for a gap. If you leave out the wrong ones, the game uses right answers from your other questions. You can also paste from a spreadsheet: the question, the right answer, then the wrong ones.</p>
       <ol ref={list}>
         {items.map((x, i) => {
           const parts = partsOf(x.w), wrong = UNFAIR[unfair(game.game, x)];
@@ -85,7 +85,7 @@ export function QuizFields({ game, onChange, space, most, left }: Fields) {
       </ol>
       <button type="button" className="btn small-btn" data-row-add="" disabled={items.length >= most} onClick={add}><UiIcon name="plus" size={14} /> Add a question</button>
       {left && <p className="hint mini-left">{left}</p>}
-      {items.length >= most && <p className="hint">A game holds {most} questions.</p>}
+      {items.length >= most && <p className="hint">A game can have {most} questions.</p>}
     </div>
   );
 }

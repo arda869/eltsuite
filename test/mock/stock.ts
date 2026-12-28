@@ -29,7 +29,7 @@ async function moving(n: number): Promise<Blob> {
   return new Blob(bits, { type: 'video/webm' });
 }
 const fail = (code: string, reason: string, message: string) => Object.assign(Error(message), { code: 'functions/' + code, details: { reason } });
-const busy = () => fail('resource-exhausted', 'busy', 'Stock search is busy just now. Try again in a few minutes. Your own files are still here.');
+const busy = () => fail('resource-exhausted', 'busy', 'Stock search is busy. Try again in a few minutes. Your own files are still here.');
 const NAMES = ['Rainy window, glass, grey', 'Hills, evening, sun', 'Village street, houses', 'Storm, clouds, sky', 'Morning, field, light'];
 const MAKERS = ['Ada Moss', 'Ben Hale', 'Cleo Park'];
 
@@ -39,11 +39,11 @@ export async function mockStock(name: string, d: any, uid?: string) {
   const [user, account, facts] = uid ? await Promise.all([read('users/' + uid), read('accounts/' + uid), read('admin/stock')]) : [];
   if (user?.role !== 'teacher') throw fail('permission-denied', '', 'Only teachers can search stock pictures.');
   if (account?.org && (await read('orgs/' + account.org))?.policy?.stock === false) throw fail('permission-denied', 'off', 'Stock pictures are off for your organisation. Its admins can turn them on in Rules.');
-  if (!Object.values(facts?.services ?? {}).some((x: any) => x.set)) throw fail('failed-precondition', 'off', 'Stock pictures aren’t set up just now.');
+  if (!Object.values(facts?.services ?? {}).some((x: any) => x.set)) throw fail('failed-precondition', 'off', 'Stock pictures aren’t set up yet.');
   const mode = localStorage.getItem(name === 'stockSearch' ? 'mockStockSearch' : 'mockStockCopy');
   await new Promise((r) => setTimeout(r, mode === 'slow' ? 1500 : 120));
   if (mode === 'busy') throw busy();
-  if (mode === 'down') throw name === 'stockSearch' ? fail('unavailable', 'unreachable', 'We couldn’t reach the stock library just now. Check your connection and try again.') : fail('unavailable', 'copy', 'We couldn’t add this picture. Try another one.');
+  if (mode === 'down') throw name === 'stockSearch' ? fail('unavailable', 'unreachable', 'We couldn’t reach the stock library. Check your connection and try again.') : fail('unavailable', 'copy', 'We couldn’t add this picture. Try another one.');
   const one = (n: number) => {
     const { w, h, svg } = drawn(n), title = NAMES[n % 5], by = MAKERS[n % 3], page = `https://pixabay.com/photos/stand-in-${n}/`;
     return { id: String(n), service: 'pixabay', source: 'Pixabay', from: 'f'.repeat(64), title, by, page, thumb: 'data:image/svg+xml,' + encodeURIComponent(svg), w: w * 6, h: h * 6, credit: `“${title}” by ${by}, Pixabay Content License, via Pixabay. Source: ${page}` };
@@ -68,7 +68,7 @@ export async function mockStock(name: string, d: any, uid?: string) {
     const start = (d.page - 1) * 30 + (d.kind === 'drawing' ? 100 : d.kind === 'photo' ? 200 : 0);
     return { pictures: Array.from({ length: d.page > 1 ? 7 : 30 }, (_, i) => one(start + i)), more: d.page === 1 };
   }
-  if (mode === 'space') throw fail('resource-exhausted', 'space', 'We couldn’t add this. There may not be enough space left for it. Delete something you don’t need, then add it again.');
+  if (mode === 'space') throw fail('resource-exhausted', 'space', 'We couldn’t add this picture. You may not have enough space left. Delete something you don’t need, then add it again.');
   const n = Number(d.id), { w, h, svg } = drawn(n, 2), img = new Image();
   img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
   await img.decode();

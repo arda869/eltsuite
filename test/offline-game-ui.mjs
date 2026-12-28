@@ -153,7 +153,7 @@ const checks = {
     await p.goto(BASE + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Pop-ups/ }).click(); await p.waitForURL('**/doc/*');
     const share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).waitFor(); };
     // With only the samples it came with, it asks first. Without words there is nothing to play: it says what is needed.
-    await share(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).click(); await p.getByText('This game still has the sample words it came with.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Change the words', exact: true }).click();
+    await share(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).click(); await p.getByText('This game still has the sample words.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Change the words', exact: true }).click();
     await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByRole('button', { name: 'Clear the samples', exact: true }).click(); await p.locator('.mini-sample').waitFor({ state: 'detached' });
     await share(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).click(); await p.getByText('This game isn’t ready to download yet.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Got it', exact: true }).click();
     await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByLabel('Word 1', { exact: true }).click(); for (const t of WORDS.flat()) { await p.keyboard.type(t); await p.keyboard.press('Enter'); }

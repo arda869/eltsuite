@@ -256,7 +256,7 @@ function HighlightQ({ id, data, value, onChange, result, locked, num, hideAnswer
             </Fragment>
           );
         })}</span></p>)}</div>
-      {data.penalty && !result && !locked && <span className="hint">Careful: wrong taps cost a point.</span>}
+      {data.penalty && !result && !locked && <span className="hint">Be careful: you lose a point if you tap a wrong word.</span>}
     </div>
   );
 }
@@ -626,7 +626,7 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
         <button type="button" className="btn small-btn pq-play" disabled={(locked && !here) || !!result || left <= 0} aria-busy={now === 'getting' || undefined} onClick={(e) => { if (here) e.stopPropagation(); void play(); }}>
           {now === 'getting' ? WAIT : SPEAKER} {failed && !now && !result ? 'Try again' : now === 'getting' ? 'One moment…' : plays === 0 ? 'Listen' : 'Listen again'}
         </button>
-        <span className="hint">{result ? '' : `${left === Infinity ? 'Replay as often as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · `}{data.count ?? '?'} words</span>
+        <span className="hint">{result ? '' : `${left === Infinity ? 'Play as many times as you like' : left > 0 ? `${left} ${left === 1 ? 'play' : 'plays'} left` : 'No plays left'} · `}{data.count ?? '?'} words</span>
       </span>
       {failed && !result && !now && (
         <span className="pq-nosound" role="status">
@@ -920,7 +920,7 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
           ))}
         </ol>
       </div>
-      {!done && <p className="hint pq-help" role="status">{start !== null ? 'Now tap the last letter of the word.' : 'Drag along a word, or tap its first letter and then its last. Mark it again to take it away.'}</p>}
+      {!done && <p className="hint pq-help" role="status">{start !== null ? 'Now tap the last letter of the word.' : 'Drag along a word, or tap its first letter and then its last. Do the same again to remove the mark.'}</p>}
       {found.length > 0 && !done && (
         <button type="button" className="btn link small" onClick={() => onChange?.([])}>
           Clear marks

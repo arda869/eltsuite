@@ -90,7 +90,7 @@ test('the teacher changes the turn order while a game runs, and the learner play
   s = transition(c, s, { type: 'turnOrder', ids: ['c', 'b', 'a'] }, teacher, 4);
   assert.deepEqual(s.people.map(p => p.id), ['c', 'b', 'a']);
   assert.equal(s.people[s.turn].id, 'b');
-  assert.throws(() => transition(configFromNode(communicativeFixture('survey')), initialActivity(configFromNode(communicativeFixture('survey')), people), { type: 'turnOrder', ids: ['a', 'b', 'c'] }, teacher, 1), /no turn order/);
+  assert.throws(() => transition(configFromNode(communicativeFixture('survey')), initialActivity(configFromNode(communicativeFixture('survey')), people), { type: 'turnOrder', ids: ['a', 'b', 'c'] }, teacher, 1), /Nobody takes turns/);
 });
 
 test('random pairs use everyone once, and an odd learner makes a three', () => {

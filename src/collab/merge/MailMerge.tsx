@@ -56,7 +56,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
   const useTable = (text: string) => {
     const p = readTable(text);
     take(p);
-    setNote(p ? (p.cut ? `This takes ${MOST} people at a time. The last ${p.cut} are left out.` : '') : 'We couldn’t find a table in that. Put the names of the columns in the first row and a person in each row under it.');
+    setNote(p ? (p.cut ? `You can merge up to ${MOST} people at a time, so the last ${p.cut} are left out.` : '') : 'We couldn’t find a table. Put the column names in the first row, then one person in each row.');
   };
   const readFile = async (f?: File) => {
     if (!f) return;
@@ -77,7 +77,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
       const content = fillAll(editor.getJSON(), chosen);
       if (kind === 'pdf') await onPdf(content, name);
       else { const id = await (await import('./make')).makeMerged({ from, fromId: fileId, content, schema: editor.schema, title: name, me }); setMade({ id, title: name }); }
-    } catch (e) { console.error(e); setNote('We couldn’t make that just now. Check your connection and try again. This document hasn’t changed.'); }
+    } catch (e) { console.error(e); setNote('We couldn’t make the merged document. Check your connection and try again. This document hasn’t changed.'); }
     setBusy('');
   };
   const step = (by: number) => { setShowing(true); setAt((now + by + n) % n); };
@@ -87,15 +87,15 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
       <div className="document-find-heading"><strong>Mail merge</strong><button type="button" className="win-x" aria-label="Close mail merge" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
       <div className="mm-body">
         <section className="mm-part">
-          <h3>Who it’s for</h3>
+          <h3>Which learners?</h3>
           <span className="seg small-seg mm-source"><button type="button" className={source === 'class' ? 'on' : ''} aria-pressed={source === 'class'} onClick={() => swap('class')}>A class</button><button type="button" className={source === 'table' ? 'on' : ''} aria-pressed={source === 'table'} onClick={() => swap('table')}>A table</button></span>
           {source === 'class' && (error && !classes ? <p className="mm-note">{error} <button type="button" className="btn small" onClick={retry}>Try again</button></p>
-            : mine && !mine.length ? <p className="mm-note">No classes yet. Make one in Classes and its learners will be here, or use a table.</p>
+            : mine && !mine.length ? <p className="mm-note">No classes yet. Make one in Classes to use its learners, or use a table.</p>
             : <ClassSelect value={cls} placeholder={mine ? 'Choose a class' : 'One moment…'} disabled={!mine} classes={mine ?? []} onChange={(v) => void pickClass(v)} />)}
           {source === 'table' && !people && <>
             <textarea data-emoji="off" className="mm-paste" rows={5} aria-label="Table" value={pasted} spellCheck={false} placeholder={'First name, Course, Hours\nAna, B1 Evening, 40'} onChange={(e) => setPasted(e.target.value)} onPaste={(e) => { if (pasted) return; const t = e.clipboardData.getData('text/plain'); if (/\n./.test(t)) { e.preventDefault(); useTable(t); } }} />
             <div className="mm-row"><button type="button" className="btn small" disabled={!pasted.trim()} onClick={() => useTable(pasted)}>Use this table</button><button type="button" className="btn small" onClick={() => file.current?.click()}>Choose a CSV file</button></div>
-            <p className="mm-note">Copy the cells from a spreadsheet and paste them here. The first row names the columns.</p>
+            <p className="mm-note">Copy the cells from a spreadsheet and paste them here. Put the column names in the first row.</p>
           </>}
           <input ref={file} type="file" accept=".csv,.tsv,.txt,text/csv" hidden aria-label="CSV file" onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ''; }} />
           {source === 'table' && people && <div className="mm-row"><span className="mm-note">{people.rows.length} {people.rows.length === 1 ? 'person' : 'people'}, {people.fields.length} {people.fields.length === 1 ? 'column' : 'columns'}</span><button type="button" className="btn small" onClick={() => { setPasted(''); take(null); setNote(''); }}>Use another table</button></div>}
@@ -107,9 +107,9 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
         </section>
         {people && <section className="mm-part">
           <h3>Fields</h3>
-          <p className="mm-note">{canWrite ? 'Click where a field should go, then choose it.' : 'To add fields, switch to Editing.'}</p>
+          <p className="mm-note">{canWrite ? 'Click in the document where you want the field, then choose it here.' : 'To add fields, switch to Editing.'}</p>
           <div className="mm-fields">{people.fields.map((f) => <button key={f} type="button" className="mm-field" disabled={!canWrite} aria-label={`Add ${f}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(editor, f)}>{f}</button>)}</div>
-          {missing.length > 0 && <p className="mm-note mm-warn" role="status">{`${missing.map((f) => `«${f}»`).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} in this ${source === 'class' ? 'class’s fields' : 'table'}, so ${missing.length === 1 ? 'it stays' : 'they stay'} as ${missing.length === 1 ? 'it is' : 'they are'}. Take ${missing.length === 1 ? 'it' : 'them'} out or add the right field.`}</p>}
+          {missing.length > 0 && <p className="mm-note mm-warn" role="status">{`${missing.map((f) => `«${f}»`).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} in this ${source === 'class' ? 'class’s fields' : 'table'}, so ${missing.length === 1 ? 'it stays' : 'they stay'} as ${missing.length === 1 ? 'it is' : 'they are'}. Remove ${missing.length === 1 ? 'it' : 'them'} or add the right field.`}</p>}
         </section>}
         {people && used.length > 0 && <section className="mm-part">
           <h3>Preview</h3>
@@ -123,7 +123,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
       </div>
       <footer className="mm-foot">
         {made && <p className="mm-note" role="status">Made <a href={`/doc/${made.id}`} target="_blank" rel="noreferrer">{made.title}</a>. It’s in My Files, and only you can open it.</p>}
-        {!made && <p className="mm-note" role="status">{busy || (!people ? 'Each person gets a page of their own. No emails are sent.' : !used.length ? 'Add a field to the document to carry on.' : !n ? 'Choose at least one person.' : `${who}, each starting on a new page.${tabs ? ' Only this tab is used.' : ''} No emails are sent.`)}</p>}
+        {!made && <p className="mm-note" role="status">{busy || (!people ? 'Each person gets a separate page. No emails are sent.' : !used.length ? 'Add a field to the document first.' : !n ? 'Choose at least one person.' : `${who}, each starting on a new page.${tabs ? ' Only this tab is used.' : ''} No emails are sent.`)}</p>}
         <div className="mm-row"><button type="button" className="btn primary" disabled={!ready} onClick={() => void make('doc')}>Make a document</button><button type="button" className="btn" disabled={!ready} onClick={() => void make('pdf')}>Make a PDF</button></div>
       </footer>
     </section>

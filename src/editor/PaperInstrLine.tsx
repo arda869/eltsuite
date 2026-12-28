@@ -7,7 +7,7 @@ import './paperInstrLine.css';
 export function PaperInstrLine({ text, onSame, sub = false }: { text: string; onSame?: () => void; sub?: boolean }) {
   return (
     <div className={'paper-instr' + (sub ? ' paper-instr--sub' : '')} contentEditable={false}>
-      <span className="paper-instr__text"><span className="paper-instr__k">On paper:</span> {text || 'a different instruction, with no words to show here'}</span>
+      <span className="paper-instr__text"><span className="paper-instr__k">On paper:</span> {text || 'a different instruction with no text'}</span>
       {onSame && <button type="button" className="paper-instr__same" onClick={onSame}>Use the same on paper</button>}
     </div>
   );

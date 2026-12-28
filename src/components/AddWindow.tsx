@@ -14,7 +14,7 @@ import '../editor/add-things.css';
 
 export type AddSource<K extends string> = { k: K; label: string; icon: string; about?: string; disabled?: boolean; sep?: boolean; /** Pressing it does this at once. The arrow keys only show its page. */ act?: () => void };
 
-export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Where from', closeDisabled, size, search, sub, railFoot, initial, onKey, className = '' }: {
+export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Source', closeDisabled, size, search, sub, railFoot, initial, onKey, className = '' }: {
   title: string;
   /** The small words above the title. */
   kicker?: ReactNode;

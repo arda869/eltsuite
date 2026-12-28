@@ -21,7 +21,7 @@ type Dest = 'new' | 'set';
 // The source sentence with the words that will be hidden picked out.
 function Source({ d }: { d: CardDraft }) {
   const s = d.source ?? '';
-  if (!s) return <span className="hint">{d.from === 'ai' ? 'Check it before you keep it.' : 'No sentence in the lesson.'}</span>;
+  if (!s) return <span className="hint">{d.from === 'ai' ? 'Check it before you keep it.' : 'There’s no sentence for this word in the lesson.'}</span>;
   if (d.cardId) return <span className="dr-sentence">{s}</span>;
   const at = d.hide ? findWords(s, d.hide) : null;
   if (!at) return <span className="dr-sentence">{s}</span>;
@@ -60,7 +60,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
     const id = dest === 'set' && !fill ? pick : '';
     if (!id) { setThere(null); return; }
     let stop = false;
-    void readSet(id).then((s) => { if (!stop) setThere({ id, ...s }); }, () => { if (!stop) setError('We couldn’t open that set just now. Check your connection and try again.'); });
+    void readSet(id).then((s) => { if (!stop) setThere({ id, ...s }); }, () => { if (!stop) setError('We couldn’t open that set. Check your connection and try again.'); });
     return () => { stop = true; };
   }, [dest, pick]);
 
@@ -97,7 +97,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
       await addCards(id, next, rowsOf(shown, places));
       setDone({ id, title, n });
     } catch {
-      setError('We couldn’t make the cards just now. Check your connection and try again. Your drafts are still here.');
+      setError('We couldn’t make the cards. Check your connection and try again. Your drafts are still here.');
     } finally {
       setBusy(false);
     }
@@ -108,7 +108,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
       {done ? (
           <>
             <p role="status">{fill
-              ? `${done.n === 1 ? 'One card has' : `${done.n} cards have`} what you ticked. Nothing else in the set changed.`
+              ? `${done.n === 1 ? 'We updated one card' : `We updated ${done.n} cards`} with what you ticked. The rest of the set is the same.`
               : `${done.n === 1 ? 'One card is' : `${done.n} cards are`} in “${done.title}”. The drafts you didn’t tick weren’t added.`}</p>
             <WinActions>
               {onOpenSet && !setId && <button type="button" className="btn" onClick={() => onOpenSet(done.id)}>Open the set</button>}
@@ -118,18 +118,18 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
         ) : (
           <>
             {intro ?? <p className="hint">{fill
-              ? 'Tick the suggestions to keep. Change any words first. Your own words stay as they are, and a card you don’t tick doesn’t change.'
-              : 'Tick the cards to keep. Change any words first: the cards keep yours. Drafts you don’t tick aren’t added.'}</p>}
+              ? 'Tick the suggestions you want to keep. You can change the words first. Your own words stay as they are.'
+              : 'Tick the cards you want to keep. You can change the words first.'}</p>}
             {!setId && !fill && (
-              <div className="dr-dest" role="group" aria-label="Where the cards go">
-                <span className="seg small-seg" role="radiogroup" aria-label="Where the cards go">
+              <div className="dr-dest" role="group" aria-label="Set for these cards">
+                <span className="seg small-seg" role="radiogroup" aria-label="Set for these cards">
                   <button type="button" role="radio" aria-checked={dest === 'new'} className={dest === 'new' ? 'on' : ''} onClick={() => setDest('new')}>A new set</button>
-                  <button type="button" role="radio" aria-checked={dest === 'set'} className={dest === 'set' ? 'on' : ''} onClick={() => setDest('set')}>A set you have</button>
+                  <button type="button" role="radio" aria-checked={dest === 'set'} className={dest === 'set' ? 'on' : ''} onClick={() => setDest('set')}>An existing set</button>
                 </span>
                 {dest === 'new'
                   ? <input className="fs-in" aria-label="Name of the new set" value={name} onChange={(e) => setName(e.target.value)} />
                   : !sets ? <span className="hint">One moment…</span> : !sets.length ? <span className="hint">You have no sets yet. Make a new one.</span> : (
-                    <NSelect className="fs-in" aria-label="Set to add to" value={pick} onChange={(e) => setPick(e.target.value)}>
+                    <NSelect className="fs-in" aria-label="Flashcard set" value={pick} onChange={(e) => setPick(e.target.value)}>
                       <option value="">Choose a set…</option>
                       {sets.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
                     </NSelect>
@@ -137,7 +137,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
               </div>
             )}
             {!shown.length ? (
-              <div className="ma-empty"><strong>Nothing to make cards from yet</strong><span className="hint">{from === 'ai' ? 'Nothing came back to check. Close this and try again.' : 'Add gaps, a word bank, a glossary or definitions to the lesson, or select words in a task and choose Make cards from selection.'}</span></div>
+              <div className="ma-empty"><strong>Nothing to make cards from yet</strong><span className="hint">{from === 'ai' ? 'No suggestions this time. Close this window and try again.' : 'Add gaps, a word bank, a glossary or definitions to the lesson, or select words in a task and choose Make cards from selection.'}</span></div>
             ) : (
               <ol className="dr-list">
                 {shown.map((d, i) => {
@@ -172,7 +172,7 @@ export default function DraftReview({ heading, intro, drafts: start, from, defau
                         {extra?.(d, (patch) => change(d.id, patch))}
                         {d.dupOf && twin >= 0 && (
                           <span className="dr-note" role="note">
-                            {d.meaning.trim() && shown[twin].meaning.trim() ? `Same words and meaning as card ${twin + 1}.` : `Same words as card ${twin + 1}. If they mean something different here, give both cards a meaning and you can keep both.`}{' '}
+                            {d.meaning.trim() && shown[twin].meaning.trim() ? `Same words and meaning as card ${twin + 1}.` : `Same words as card ${twin + 1}. If they have different meanings, add a meaning to each card and keep both.`}{' '}
                             <button type="button" className="btn link small" onClick={() => setList((l) => mergeInto(markDuplicates(l), d.id))}>Merge into card {twin + 1}</button>
                           </span>
                         )}

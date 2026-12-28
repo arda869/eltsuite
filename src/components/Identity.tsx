@@ -102,7 +102,7 @@ export function IdentityDialog({ value, used, title = '', count = 1, onSave, onC
     const v = cleanIdentity({ id: change && (scope === 'all' || count < 2) ? change.id : newIdentityId(), name, colour, icon });
     if (v) onSave(v, change ? scope : 'here');
   };
-  const takeOff = () => { onSave(null, 'here'); if (value) showUndo('Label taken off.', () => onSave(value, 'here')); };
+  const takeOff = () => { onSave(null, 'here'); if (value) showUndo('Label removed.', () => onSave(value, 'here')); };
   const own = used.filter((u) => !READY.some((r) => r.id === u.id));
   const ready = READY.filter((r) => !own.some((u) => sameName(u.name, r.name))).map((r) => used.find((u) => u.id === r.id) ?? r);
   const row = (labels: ActivityIdentity[]) => labels.map((u) => {
@@ -112,9 +112,9 @@ export function IdentityDialog({ value, used, title = '', count = 1, onSave, onC
 
   if (!making) return (
     <Window key="aid" steady title="Label" className="aid-dialog" contained="keys" onClose={onClose}
-      note={value && <button type="button" className="btn" onClick={takeOff}>Take the label off</button>}
+      note={value && <button type="button" className="btn" onClick={takeOff}>Remove the label</button>}
       actions={value && <button type="button" className="btn" onClick={() => open(value)}>Change “{value.name}”…</button>}>
-      <p className="aid-lead">Say what kind of task this is. The label shows beside its title.</p>
+      <p className="aid-lead">Choose what kind of task this is. The label shows beside its title.</p>
       {own.length > 0 && <section className="aid-set" aria-label="In this lesson"><h3>In this lesson</h3><div className="aid-picks">{row(own)}</div></section>}
       <section className="aid-set" aria-label="Ready to use">{own.length > 0 && <h3>Ready to use</h3>}<div className="aid-picks">{row(ready)}
         <button type="button" className="aid-pick is-new" onClick={() => open(null)}><span>+ Make a label</span></button></div></section>
@@ -128,7 +128,7 @@ export function IdentityDialog({ value, used, title = '', count = 1, onSave, onC
         {change && count > 1 && <button type="button" className="btn" disabled={!name.trim()} onClick={() => save('here')}>Only on this task</button>}
         <button type="submit" className="btn primary" disabled={!name.trim()}>{!change ? 'Use this label' : count > 1 ? `Change it on all ${count} tasks` : 'Change the label'}</button>
       </>}>
-      <div className="aid-preview" aria-label="How it looks"><b>{title.trim() || 'Task title'}</b>{preview && <IdentityMark identity={preview} />}</div>
+      <div className="aid-preview" aria-label="Preview"><b>{title.trim() || 'Task title'}</b>{preview && <IdentityMark identity={preview} />}</div>
       <label className="aid-field">
         <span className="aid-cap">Name</span>
         <input className="input" value={name} maxLength={40} autoFocus placeholder="Role play" onChange={(e) => setName(e.target.value)} />

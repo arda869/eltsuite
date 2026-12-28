@@ -25,7 +25,7 @@ export function LogicSettings({ c, set }: { c: ActivityConfig; set: (patch: Part
     <PFold title="Answer key" now={hasKey ? 'Included' : 'None'} name="logic-key">
       <PCheck on={hasKey} set={on => set({ logicSolution: on ? rows.map(() => 0) : [] })}>Include an answer key</PCheck>
       {hasKey && rows.map((row, n) => <PSelect key={n} label={row.trim() || `Row ${n + 1}`} value={key[n] ?? 0} options={cols.map((col, k) => [k, col.trim() || `Column ${k + 1}`] as const)} set={v => set({ logicSolution: rows.map((_, k) => (k === n ? v : key[k] ?? 0)) })} />)}
-      <PHint>{hasKey ? 'Learners can check their grid. Take out a column that is a right match and the key goes too.' : 'Without a key, learners send their grid to talk about.'}</PHint>
+      <PHint>{hasKey ? 'Learners can check their grid. If you delete a column with a right match, the key is deleted too.' : 'Without a key, learners send you their grid and you talk about it together.'}</PHint>
     </PFold>
   </>;
 }

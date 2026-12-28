@@ -5,8 +5,8 @@ import type { Density } from '../lib/worksheet';
 // One control, in the Paper view's bar and on the Print screen, so what you see is what prints; the
 // lesson's View menu has the same two, in the same words, for a lesson that is only taught on screen.
 export const DENSITY: { v: Density; label: string; what: string }[] = [
-  { v: 'cozy', label: 'Cozy', what: 'Room around everything, on screen and on paper' },
-  { v: 'dense', label: 'Dense', what: 'Closer together on screen and on paper, in two columns on paper' },
+  { v: 'cozy', label: 'Cozy', what: 'More space, on screen and on paper' },
+  { v: 'dense', label: 'Dense', what: 'Less space on screen, and two columns on paper' },
 ];
 export function DensityControl({ value, onChange, disabled }: { value: Density; onChange: (d: Density) => void; disabled?: boolean }) {
   return (

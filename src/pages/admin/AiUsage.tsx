@@ -12,13 +12,13 @@ type Release='live'|'testing'|'off';
 type Releases={features:Feature[];states:Record<string,Release>;version:number};
 type Settings = { features:Feature[]; limits:Record<string,number|null>; testingAccess:string[]; counts:Record<string,number>; version:number; day:string; isAdmin:boolean };
 const request=async(data:Record<string,unknown>)=>(await httpsCallable<Record<string,unknown>,Settings>(getFunctions(app,'us-central1'),'adminAiUsage')(data)).data;
-const errorText=(e:unknown)=>e instanceof Error?e.message:'The allowances could not be loaded. Please try again.';
+const errorText=(e:unknown)=>e instanceof Error?e.message:'We couldn’t load the allowances. Try again.';
 export function AiUsage() {
  const [people,setPeople]=useState<Person[]>([]),[uid,setUid]=useState(''),[settings,setSettings]=useState<Settings|null>(null);
  const [limits,setLimits]=useState<Record<string,number|null>>({}),[inputs,setInputs]=useState<Record<string,string>>({});
  const [testingAccess,setTestingAccess]=useState<string[]>([]),[releases,setReleases]=useState<Releases|null>(null);
  const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[note,setNote]=useState(''),[reload,setReload]=useState(0);
- useEffect(()=>onSnapshot(collection(db,'users'),snapshot=>setPeople(snapshot.docs.map(d=>({uid:d.id,name:String(d.get('displayName')??''),email:String(d.get('email')??''),role:String(d.get('role')??'User')})).sort((a,b)=>(a.name||a.email||a.uid).localeCompare(b.name||b.email||b.uid))),()=>setError('The user list could not be loaded. Refresh to try again.')),[]);
+ useEffect(()=>onSnapshot(collection(db,'users'),snapshot=>setPeople(snapshot.docs.map(d=>({uid:d.id,name:String(d.get('displayName')??''),email:String(d.get('email')??''),role:String(d.get('role')??'User')})).sort((a,b)=>(a.name||a.email||a.uid).localeCompare(b.name||b.email||b.uid))),()=>setError('We couldn’t load the user list. Refresh the page to try again.')),[]);
  useEffect(()=>{
   setSettings(null);setError('');setNote('');if(!uid)return;
   let cancelled=false;setLoading(true);
@@ -30,18 +30,18 @@ export function AiUsage() {
  async function save() {
   if(!settings||saving||invalid)return;
   setSaving(true);setError('');setNote('');
-  try {const s=await request({action:'save',uid,limits,testingAccess,version:settings.version});setSettings(s);setLimits(s.limits);setTestingAccess(s.testingAccess??[]);setNote('These allowances count from the next request.');}
+  try {const s=await request({action:'save',uid,limits,testingAccess,version:settings.version});setSettings(s);setLimits(s.limits);setTestingAccess(s.testingAccess??[]);setNote('These allowances apply from the next request.');}
   catch(e){setError(errorText(e));}finally{setSaving(false);}
  }
  return <><FeatureReleases onLoaded={setReleases}/><Panel title="AI allowances and testing access for each teacher">
-  <p>Choose a teacher or learner and set how many times they can use each feature per day. Super admins always have unlimited AI use.</p>
+  <p>Choose a teacher or learner and set how many times a day they can use each feature. Super admins have no limits.</p>
   <div className="ai-usage-user"><Select value={uid} options={[{v:'',label:'Choose a teacher',icon:'person'},...people.map(p=>({v:p.uid,label:p.name||p.email||p.uid,hint:[p.email,p.role].filter(Boolean).join(' · '),icon:'person'}))]} onChange={setUid} label="AI allowances for a teacher" search disabled={saving||dirty} /></div>
   {dirty&&<p className="hint">Save or discard your changes before choosing another teacher.</p>}
   {loading&&<p role="status">One moment…</p>}
   {error&&<p role="alert">{error} <button type="button" className="btn" onClick={()=>setReload(n=>n+1)} disabled={saving}>Reload allowances</button></p>}
   {settings&&<>
-   <p className="hint">Daily allowances reset at 00:00 UTC. Zero blocks a feature. A new generation attempt counts once, including an attempt that fails after it starts. Opening saved results never counts. Today: {settings.day}.</p>
-   {settings.isAdmin?<p role="status">This teacher is a super admin. All AI features are unlimited, including songs and videos. Application usage and monthly budget caps do not apply.</p>:<p className="hint">Daily limits do not enable features the teacher can’t open. Lesson assistant and help requests also use the existing shared monthly service budgets.</p>}
+   <p className="hint">Daily allowances reset at 00:00 UTC. Zero turns a feature off. Each attempt counts once, even if it fails after it starts. Opening saved results doesn’t count. Today: {settings.day}.</p>
+   {settings.isAdmin?<p role="status">This teacher is a super admin and can use every AI feature without limits, including songs and videos.</p>:<p className="hint">Daily limits do not enable features the teacher can’t open. Lesson assistant and help requests also use the existing shared monthly service budgets.</p>}
    <div className="ai-usage-list">{settings.features.map(f=>{
     const mode=!Object.hasOwn(limits,f.id)?'default':limits[f.id]===null?'unlimited':'custom';
     return <div className="ai-usage-row" key={f.id}>
@@ -67,16 +67,16 @@ function FeatureReleases({onLoaded}:{onLoaded:(r:Releases)=>void}){
  useEffect(()=>{void load();},[]); // eslint-disable-line react-hooks/exhaustive-deps
  const change=async(f:Feature,state:Release)=>{
   if(!saved||busy||state===(saved.states[f.id]??'live'))return;
-  if(state==='off'&&!(await ask(`Turn ${f.label} off? Teachers can’t ask for anything new with it until you turn it on again. What it has made stays.`,{ok:`Turn ${f.label} off`})))return;
+  if(state==='off'&&!(await ask(`Turn ${f.label} off? Teachers can’t use it until you turn it on again. What they’ve made with it stays.`,{ok:`Turn ${f.label} off`})))return;
   setBusy(f.id);setError('');
   try{take(await api({action:'releaseSave',states:{...saved.states,[f.id]:state},version:saved.version}));}
   catch(e){
    // It stays as it was. Someone else may have changed one: show how they are now.
    const now=await api({action:'releaseGet'}).catch(()=>null);if(now)take(now);
-   setError(`We couldn’t change ${f.label} just now. ${now&&now.version!==saved.version?'Another super admin changed a feature at the same time. This is how they are now.':'Check your connection and try again.'}`);console.error(e);
+   setError(`We couldn’t change ${f.label}. ${now&&now.version!==saved.version?'Another super admin changed a feature at the same time. These are the current settings.':'Check your connection and try again.'}`);console.error(e);
   }finally{setBusy('');}
  };
- return <Panel title="AI feature releases"><p>Live is for every teacher. Testing is only for the teachers you choose below. Off stops anything new. Super admins can always use a feature, to check it, and what it has made stays. A choice counts as soon as you make it.</p>
+ return <Panel title="AI feature releases"><p>Live: every teacher can use the feature. Testing: only the teachers you choose below. Off: nobody can make anything new, except super admins. What teachers have made stays. Changes apply straight away.</p>
   {!saved&&busy&&<p role="status">One moment…</p>}
   {error&&<p role="alert">{error} {!saved&&<button type="button" className="btn small-btn" disabled={!!busy} onClick={()=>void load()}>Try again</button>}</p>}
   {saved&&<div className="ai-usage-list"><div className="ai-release-row ai-release-head" aria-hidden="true"><span>Feature</span><span>Release state</span></div>{saved.features.map(f=><div className="ai-release-row" key={f.id}><strong>{f.label}</strong><Select label={`${f.label} release state`} value={saved.states[f.id]??'live'} options={STATES} disabled={!!busy} onChange={v=>void change(f,v as Release)}/></div>)}</div>}

@@ -313,7 +313,7 @@ function IpaPanel({ editor, node, pos, update }: ElementProps) {
           />
           {listen === 'voice' && (
             <>
-              <PField label="The word or phrase to say" value={say} placeholder="The word or phrase to say" set={(v) => update({ say: v })} />
+              <PField label="Word or phrase" value={say} placeholder="Word or phrase" set={(v) => update({ say: v })} />
               <SayButton className="btn small-btn" icon={12} disabled={!say.trim()} what={ipaSays(say, String(node.attrs.text ?? ''), accent)}>Try it</SayButton>
             </>
           )}

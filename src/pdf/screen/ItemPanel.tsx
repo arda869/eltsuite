@@ -12,7 +12,7 @@ const strong = MARK_COLORS.map((c) => ({ ...c, c: c.bg.replace(/[\d.]+\)$/, '.85
 export function ItemPanel({ editor, item, onClose }: { editor: Editor; item: Item; onClose: () => void }) {
   const [title, icon] = itemName(item), a = item.node.attrs as { color: string; t?: number }, mark = item.node.type.name === 'pdfMark';
   // Somebody's own colour, or one from before, is offered too: nothing changes until another is pressed.
-  const own = !mark && !INK_COLORS.some((c) => c.k === (a.color || 'ink')) ? [{ k: a.color, c: inkColor(a.color), label: 'Its own colour' }] : [];
+  const own = !mark && !INK_COLORS.some((c) => c.k === (a.color || 'ink')) ? [{ k: a.color, c: inkColor(a.color), label: 'Current colour' }] : [];
   return (
     <Panel icon={icon} title={title} onClose={onClose}>
       <h3>Colour</h3>

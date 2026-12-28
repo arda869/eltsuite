@@ -101,7 +101,7 @@ function ShapePanel({ node, update }: ElementProps) {
   return (
     <ElementPanel
       look={<>
-        {!open && <PField label="Words in it" value={a.text} area rows={2} set={(text) => update({ text })} />}
+        {!open && <PField label="Text inside the shape" value={a.text} area rows={2} set={(text) => update({ text })} />}
         {!open && <Dots label="Fill" value={a.fill} css={fillCss} list={[{ value: '', label: 'No fill' }, { value: 'white', label: 'White' }, ...SHAPE_COLOURS.map((c) => ({ value: c.value, label: `Light ${c.label.toLowerCase()}` })).filter((c) => c.value !== 'ink')]} set={(fill) => update({ fill })} />}
         <Dots label="Line" value={a.line} css={lineCss} list={[...(open ? [] : [{ value: 'none', label: 'No line' }]), ...SHAPE_COLOURS]} set={(line) => update({ line })} />
         <PSeg label="Line width" value={String(a.lw)} options={[['0.75', 'Thin'], ['1.5', 'Medium'], ['3', 'Thick'], ['5', 'Heavy']]} set={(v) => update({ lw: Number(v) })} />

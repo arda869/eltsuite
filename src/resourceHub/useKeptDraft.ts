@@ -40,7 +40,7 @@ export function useKeptDraft<D extends { title: string; revision: number }>(save
   const dirty = !!saved && !!draft && Object.keys(typedSince(draft, saved)).length > 0;
   useEffect(() => {
     if (!dirty || busy) return;
-    const timer = window.setTimeout(() => void keepRef.current().then(() => { if (missed) { setMissed(0); onError(''); } }, cause => { setMissed(count => count + 1); onError(`We couldn’t save that just now. ${friendlyError(cause)} Your changes are still here.`); }), missed ? 8000 : 1000);
+    const timer = window.setTimeout(() => void keepRef.current().then(() => { if (missed) { setMissed(0); onError(''); } }, cause => { setMissed(count => count + 1); onError(`We couldn’t save your changes. ${friendlyError(cause)} They’re still here.`); }), missed ? 8000 : 1000);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, dirty, busy, missed]);

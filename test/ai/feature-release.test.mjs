@@ -12,7 +12,7 @@ test('testing access is feature-specific and revocation takes effect immediately
  assert.throws(()=>checkFeatureRelease('song',{song:'testing'},['lyrics']),/testing/);
  checkFeatureRelease('song',{song:'testing'},['song']);
  assert.throws(()=>checkFeatureRelease('song',{song:'testing'},[]),/testing/);
- assert.throws(()=>checkFeatureRelease('song',{song:'off'},['song']),/turned off/);
+ assert.throws(()=>checkFeatureRelease('song',{song:'off'},['song']),/switched off/);
  checkFeatureRelease('song',{song:'off'},[],true);
- assert.throws(()=>checkFeatureRelease('song',{song:'invalid'},[]),/turned off/);
+ assert.throws(()=>checkFeatureRelease('song',{song:'invalid'},[]),/switched off/);
 });

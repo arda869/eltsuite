@@ -100,18 +100,18 @@ export async function runway(
     signal: AbortSignal.timeout(60000),
   }).catch(error => {
     if (error instanceof HttpsError) throw error;
-    throw Error('The video service could not be reached. Try again shortly.');
+    throw Error('We couldn’t reach the video service. Try again in a moment.');
   });
   if (!response.ok)
     throw Error(
       response.status === 429
-        ? "The video service is busy. Try again shortly."
+        ? "The video service is busy. Try again in a moment."
         : response.status === 401
           ? "The video service needs its API connection checked."
-          : "The video service could not finish that request. Your project is still here.",
+          : "We couldn’t finish that request. Your project is still here.",
     );
   if (response.status === 204) return {};
-  const result = await response.json().catch(() => { throw Error('The video service returned an incomplete response. Try again shortly.'); });
+  const result = await response.json().catch(() => { throw Error('The video service sent only part of its answer. Try again in a moment.'); });
   return {...result,...(response.costAttemptId?{costAttemptId:response.costAttemptId}:{})};
 }
 export async function characterImage(
@@ -138,8 +138,8 @@ export async function characterImage(
   if (!response.ok)
     throw Error(
       response.status === 429
-        ? "The picture service is busy. Try again shortly."
-        : "The picture service could not make that image. Your references are unchanged.",
+        ? "The picture service is busy. Try again in a moment."
+        : "We couldn’t make that picture. Your references are still here.",
     );
   const body = await response.json(),
     data = body.data?.[0]?.b64_json;

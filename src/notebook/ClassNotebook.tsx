@@ -39,7 +39,7 @@ const History = lazy(() => import('./History').then((m) => ({ default: m.History
 const PrintNotebook = lazy(() => import('./PrintNotebook').then((m) => ({ default: m.PrintNotebook })));
 
 export type Place = { sid: string; pid: string | null };
-const fail = (e: unknown) => { console.error('notebook', e); void tell('We couldn’t do that just now. Check your connection and try again.'); };
+const fail = (e: unknown) => { console.error('notebook', e); void tell('Something went wrong. Check your connection and try again.'); };
 
 /** A class's notebook: sections down the left, the pages of the one that is open, and the page itself. */
 export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true, archived, start, only, follow, onPlace, onBack, pane, onPane, onReading }: {
@@ -197,11 +197,11 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
     const after = next && list.slice(list.indexOf(next) + 1).find((x) => x.level <= next.level);
     return [
       ...(own ? [{ label: 'Rename', icon: 'rename', onClick: async () => { const t = await askText('Name the page', p.title, { ok: 'Save' }); if (t != null) await renamePage(classId, p.id, t.trim()).catch(fail); } }] as MenuItem[] : []),
-      { label: 'New page under it', icon: 'plus', onClick: () => void newPage({ after: withSubpages(list, p.id).at(-1)!.id, level: Math.min(DEEPEST, p.level + 1) }) },
+      { label: 'New page below', icon: 'plus', onClick: () => void newPage({ after: withSubpages(list, p.id).at(-1)!.id, level: Math.min(DEEPEST, p.level + 1) }) },
       ...(teacher ? [
         'sep' as const,
         { label: 'Make it a sub-page', icon: 'next', disabled: !above || p.level > above.level || p.level >= DEEPEST, onClick: () => void setPageLevel(classId, p.id, p.level + 1).catch(fail) },
-        { label: 'Move it out a level', icon: 'prev', disabled: !p.level, onClick: () => void setPageLevel(classId, p.id, p.level - 1).catch(fail) },
+        { label: 'Move up a level', icon: 'prev', disabled: !p.level, onClick: () => void setPageLevel(classId, p.id, p.level - 1).catch(fail) },
         { label: 'Move up', icon: 'moveUp', disabled: !prev, onClick: () => prev && void movePage(classId, list, p.id, prev.id).catch(fail) },
         { label: 'Move down', icon: 'moveDown', disabled: !next, onClick: () => next && void movePage(classId, list, p.id, after?.id ?? null).catch(fail) },
         'sep' as const,
@@ -315,7 +315,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
             <div className="cnb-pane" ref={paneBox} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) setSettings(false); }}><SettingsPane label="Page settings" first="Page">{pageSettings}</SettingsPane></div>
           </>)}
         </div>
-        {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Put back</button>}</div>}
+        {gone && <div className="cnb-gone" role="status">{gone.length > 1 ? `${gone.length} pages are in the bin` : `“${gone[0].title || 'Untitled page'}” is in the bin`}{teacher && <button type="button" className="btn link" onClick={() => { const g = gone; setGone(null); void Promise.all(g.map((p) => restorePage(classId, p, !tab?.hidden))).then(() => setPlace({ sid: g[0].sid, pid: g[0].id }), fail); }}>Restore</button>}</div>}
         {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
         {history && page && meta && <Suspense fallback={null}><History classId={classId} page={page} meta={meta} me={me} onClose={() => setHistory(false)} /></Suspense>}
         {teacher && <input ref={fileInput} type="file" multiple hidden aria-label="Files for this page" onChange={(e) => { [...(e.target.files ?? [])].forEach((f) => void canvas.current?.addFile(f)); e.target.value = ''; }} />}
@@ -341,7 +341,7 @@ function Status({ provider }: { provider?: RtdbProvider }) {
 function StatusOf({ provider }: { provider: RtdbProvider }) {
   const s = useCollabSaveStatus(provider);
   useCloseGuard(s !== 'saved');
-  return s === 'error' ? <span className="cnb-problem" role="status">We can’t save just now. Your notes are still here, and we’ll keep trying.</span> : null;
+  return s === 'error' ? <span className="cnb-problem" role="status">We can’t save right now. Your notes are still here, and we’ll keep trying.</span> : null;
 }
 
 function People({ people }: { people: Person[] }) {
@@ -356,7 +356,7 @@ function People({ people }: { people: Person[] }) {
 function Nothing({ tab, none, writes, teacher, onAdd, onSection, waiting }: { tab?: Tab; none: boolean; writes: boolean; teacher: boolean; onAdd: () => void; onSection: () => void; waiting: boolean }) {
   if (waiting || (writes && tab && !tab.doc)) return <Loader full label="Opening the page" />;
   let words: ReactNode, button: ReactNode = null;
-  if (none) { words = teacher ? 'Each lesson you add to the class has a section here. You can add sections of your own too.' : 'Your class’s notes will be here.'; if (teacher && writes) button = <button type="button" className="btn primary" onClick={onSection}>Add a section</button>; }
+  if (none) { words = teacher ? 'Each lesson in the class has a section here. You can also add your own sections.' : 'Your class’s notes will be here.'; if (teacher && writes) button = <button type="button" className="btn primary" onClick={onSection}>Add a section</button>; }
   else { words = writes ? 'No pages here yet. Add one and everyone in the class can write on it.' : 'No pages here yet.'; if (writes) button = <button type="button" className="btn primary" onClick={onAdd}>Add a page</button>; }
   return <div className="cnb-empty"><p>{words}</p>{button}</div>;
 }
@@ -365,7 +365,7 @@ function Nothing({ tab, none, writes, teacher, onAdd, onSection, waiting }: { ta
 function NotYet() {
   const [late, setLate] = useState(false);
   useEffect(() => { const t = window.setTimeout(() => setLate(true), 1500); return () => window.clearTimeout(t); }, []);
-  return late ? <div className="cnb-empty" role="status"><p>Your teacher is on a page that is not ready yet. It will open here when it is.</p></div> : <Loader full label="Opening the page" />;
+  return late ? <div className="cnb-empty" role="status"><p>Your teacher is on a page that isn’t ready yet. It will open here when it is.</p></div> : <Loader full label="Opening the page" />;
 }
 
 function PageList({ foot, list, place, teacher, title, locked, onBack, onOpen, onAdd, menu, onMove }: {

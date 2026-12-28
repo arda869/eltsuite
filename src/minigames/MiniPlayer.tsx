@@ -535,7 +535,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const problem = kind.problem?.(game.items);
   if (learner && (problem || !words.length)) return <div className="mini-outer"><p className="mini-none">This game isn’t ready yet. Your teacher is still making it.</p></div>;
   if (problem) return <div className="mini-outer"><p className="mini-none">{problem}</p></div>;
-  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' || typedIn(game.game)[0] !== 'word' ? `No ${typedIn(game.game)[1]} yet. Add some, and the game appears here.` : `No words yet. Add ${miniSection(game.game).toLowerCase()}, and the game appears here.`}</p></div>;
+  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' || typedIn(game.game)[0] !== 'word' ? `No ${typedIn(game.game)[1]} yet. Add some to see the game.` : `No words yet. Add ${miniSection(game.game).toLowerCase()} to see the game.`}</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
   // On a tall screen the answers stand under the picture as far as there is room, not over it.
   const answers: CSSProperties = shape.how === 'tall' ? { ...frame, height: Math.max(shape.frame.h, shape.h - shape.frame.y - (flat ? 8 : 60)) } : frame;
@@ -608,7 +608,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
             <div className="mini-tells">
               <p className="mini-how">{kind.touch} <span className="mini-keys">{kind.keys}</span></p>
-              {kind.listen && !still && <p className="mini-ears">{loud ? 'This game needs sound. Turn yours up.' : 'This game needs sound, and yours is off.'}</p>}
+              {kind.listen && !still && <p className="mini-ears">{loud ? 'This game needs sound. Turn yours up.' : 'This game needs sound. Turn your sound on.'}</p>}
               {thanks && <p className="mini-thanks">Pictures: {thanks}</p>}
             </div>
           </div>

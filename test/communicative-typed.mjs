@@ -54,7 +54,7 @@ try {
    await surface.getByRole('button',{name:'Remove mark 2',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,2,'spot: a ring takes its mark away');
    await win.getByRole('textbox',{name:'Description of picture A',exact:true}).fill('A square');assert.equal((await marks()).length,2,'spot: a description keeps the marks');
    await p.waitForTimeout(700); // a change of its own to undo: quick ones in a row are undone together
-   await win.getByRole('button',{name:/^Fit and print/}).first().click();await win.getByRole('radio',{name:'Show it all',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,0,'spot: another fit clears the marks');
+   await win.getByRole('button',{name:/^Fit and print/}).first().click();await win.getByRole('radio',{name:'Show the whole picture',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,0,'spot: another fit clears the marks');
    await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await p.waitForTimeout(300);assert.equal((await marks()).length,2,'spot: undo brings the marks back');
    for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
    console.log('PASS spot looks the same at rest and while editing; differences are marked, named, removed and undone at the right');continue;

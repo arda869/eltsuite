@@ -80,7 +80,7 @@ export const chatJourneys = ({ session, BASE }) => {
       const first = await name.innerText(); want(/Tomás/.test(first) && /Lena/.test(first), 'A new group is called ' + first);
       await change(p, 'chats/' + id, { leaves: 't-lena' }); await called(first.replace(', Lena', '').replace('Lena, ', ''));
       const leave = async () => { await p.locator('.pp-leave').click(); const w = p.getByRole('dialog').last(), t = await w.innerText(); await w.getByRole('button', { name: 'Cancel' }).click(); await w.waitFor({ state: 'detached' }); return t; };
-      want(/Only you can add people to it, so once you leave nobody can add you/.test(await leave()), 'Leaving a group you made: ' + await leave());
+      want(/If you leave, nobody can add you or anyone else/.test(await leave()), 'Leaving a group you made: ' + await leave());
       await change(p, 'chats/' + id, { title: 'Arda, Tomás and co' }); await called('Arda, Tomás and co');
       await change(p, 'chats/' + id, { createdBy: 't-tomas' }); want(/Only Tomás can add you again/.test(await leave()), 'Leaving a colleague’s group: ' + await leave());
       await change(p, 'chats/' + id, { createdBy: 't-lena' }); want(/nobody can add you again/.test(await leave()), 'Leaving when its maker has gone: ' + await leave());
@@ -124,7 +124,7 @@ export const chatJourneys = ({ session, BASE }) => {
       try {
         await q.goto(new URL(link).pathname.replace(/^/, BASE) + new URL(link).hash);
         await q.getByRole('heading', { name: /^\S.* invites you to be colleagues$/ }).waitFor(); const words = await q.locator('.sp-empty').innerText();
-        want(!/^A teacher/m.test(words) && /This link doesn’t make one/.test(words), 'The page of a colleague’s link says: ' + words);
+        want(!/^A teacher/m.test(words) && /Teachers join by invitation for now/.test(words), 'The page of a colleague’s link says: ' + words);
         if (process.env.CHAT_SHOTS) await q.screenshot({ path: process.env.CHAT_SHOTS + 'colleague-link.png' });
         await q.getByRole('button', { name: 'ask us for one' }).click(); await q.getByRole('dialog', { name: 'Ask for an invitation' }).waitFor();
       } finally { await ctx.close(); }

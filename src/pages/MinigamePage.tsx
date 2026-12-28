@@ -15,7 +15,7 @@ import './minigame-page.css';
 // One player at one device. The nickname is only in this page: nothing is kept in the browser.
 
 const codeOf = (e: unknown) => String((e as { code?: string })?.code ?? '');
-const GONE = 'This game isn’t here any more. Ask your teacher.';
+const GONE = 'We couldn’t find this game. Ask your teacher for a new link.';
 
 export function MinigamePage() {
   const { code = '' } = useParams();
@@ -34,7 +34,7 @@ export function MinigamePage() {
       if (off) return;
       const c = codeOf(e);
       setAgain(!c.includes('not-found'));
-      setProblem(c.includes('not-found') ? GONE : /failed-precondition|resource-exhausted/.test(c) ? (e as Error).message : 'We couldn’t open this game just now. Check your connection and try again.');
+      setProblem(c.includes('not-found') ? GONE : /failed-precondition|resource-exhausted/.test(c) ? (e as Error).message : 'We couldn’t open this game. Check your connection and try again.');
     });
     return () => { off = true; askThrough(''); };
   }, [code, attempt]);
@@ -43,7 +43,7 @@ export function MinigamePage() {
     e.preventDefault();
     if (!typed.trim()) return setWrong('Type a nickname.');
     setBusy(true); setWrong('');
-    try { setName(await checkNickname(typed)); } catch (x) { setWrong(codeOf(x).includes('invalid-argument') ? (x as Error).message : 'We couldn’t start just now. Check your connection and try again.'); }
+    try { setName(await checkNickname(typed)); } catch (x) { setWrong(codeOf(x).includes('invalid-argument') ? (x as Error).message : 'We couldn’t start. Check your connection and try again.'); }
     setBusy(false);
   };
 
@@ -65,7 +65,7 @@ export function MinigamePage() {
   }, [code]);
 
   if (game && name) {
-    const said = { '': '', sending: 'Sending your score…', yes: 'Your teacher can see your score.', full: 'This game can’t keep any more scores, so your teacher won’t see this one.', closed: 'Your teacher has closed this game, so your score wasn’t sent.', no: 'We couldn’t send your score. Check your connection and try again.' }[sent];
+    const said = { '': '', sending: 'Sending your score…', yes: 'Your teacher can see your score.', full: 'This game’s score list is full, so your teacher won’t see this score.', closed: 'Your teacher has closed this game, so your score wasn’t sent.', no: 'We couldn’t send your score. Check your connection and try again.' }[sent];
     return (
       <main className="mini-guest is-playing">
         <h1 className="sr-only">{game.title || miniName(game.game)}</h1>
