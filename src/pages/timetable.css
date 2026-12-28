@@ -394,6 +394,7 @@ html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px;
 html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.35vw, 17px); white-space: nowrap; text-align: right; padding-right: 4px; }
 html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
+html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
 @media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
 @media (orientation: landscape) and (max-height: 500px) {
