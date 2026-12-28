@@ -299,7 +299,7 @@ export function LiveDock({ className = '', children }: { className?: string; chi
   return <div ref={ref} className={'live-float' + (className ? ' ' + className : '')}>{children}</div>;
 }
 
-export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: boolean; classId: string; uid?: string; name: string; learnerId: string }) {
+export function SignalBar({ classId, uid, name, learnerId }: { classId: string; uid?: string; name: string; learnerId: string }) {
   const me = useMySignal(classId, uid);
   const [open, setOpen] = useState(false);
   const reactRef = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
@@ -311,7 +311,7 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (
     <div className="signal-bar" role="group" aria-label="Tell your teacher">
-      {!noHand && <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: serverNow() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>}
+      <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: serverNow() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>
       <button type="button" className="sig-btn" aria-pressed={!!me?.stuck} data-tip={me?.stuck ? 'Press when you’re OK' : 'Tell your teacher'} onClick={() => send({ stuck: !me?.stuck, stuckAt: serverNow() })}><UiIcon name="stuck" size={20} /><span>I’m stuck</span></button>
       <span className="sig-react" ref={reactRef}>
         <IconBtn icon="react" label="Send a reaction" aria-expanded={open} active={open} onClick={() => setOpen((o) => !o)} />

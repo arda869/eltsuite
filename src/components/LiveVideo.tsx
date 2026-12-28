@@ -9,7 +9,7 @@ import { useAuth } from '../lib/auth';
 import { isLive, liveRef, setLive, type LiveState } from '../lib/live';
 import { callStartError, NoRoomError, takeRooms, useOpenCall } from '../lib/calls';
 import { isNow, isSeries, occurrences, useClassSessions } from '../lib/sessions';
-import { joinClassVideo, VideoButton } from './VideoCall';
+import { joinClassVideo, previewClassVideo, VideoButton } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { UiIcon } from './UiIcon';
@@ -126,7 +126,7 @@ export function LearnerLiveVideo({ c, live, myRoomId, itemId }: { c: ClassDoc | 
         <b>{live?.teacherName ?? 'Your teacher'} is in the video room</b>
         {target && <span className="hint"> · your group: {target.name}</span>}
       </span>
-      <button type="button" className="btn small-btn primary" onClick={() => void joinClassVideo(c!, false, target ? { url: target.url, title: target.name } : undefined)}>
+      <button type="button" className="btn small-btn primary" onClick={() => void previewClassVideo(c!, target ? { url: target.url, title: target.name } : undefined, { quiet: false })}>
         <UiIcon name="video" size={14} /> Join the video
       </button>
     </div>
@@ -174,7 +174,7 @@ export function LiveStartWatch() {
       <button type="button" className="btn small-btn primary" onClick={() => {
         setShown('');
         navigate(`/learn/${item.id}`);
-        if (c && live?.video && item.video) void joinClassVideo(c, false);
+        if (c && live?.video && item.video) void previewClassVideo(c);
       }}>Join</button>
     </>}>
       <b>{(live?.teacherName || 'Your teacher').split(' ')[0]} started “{item.title}”</b>

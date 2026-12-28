@@ -1073,7 +1073,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (session) return endSession();
     const others = live?.teacherUid && live.teacherUid !== user?.uid ? live.teacherName : '';
     const n = inLesson.length;
-    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}Learners stop following and the live tools close. Their answers stay.`, { ok: 'End the lesson' }))) return;
+    if ((n || others) && !(await ask(`End ${others ? `${others}’s live lesson` : 'the lesson'}? ${n ? `${n} ${n === 1 ? 'learner is' : 'learners are'} here. ` : ''}${live?.video || callOpen?.classId === classId ? 'The video ends for everyone too. ' : ''}Learners stop following and the live tools close. Their answers stay.`, { ok: 'End the lesson' }))) return;
     await endTeaching();
   }
   const [ending, setEnding] = useState(false);
@@ -1143,8 +1143,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setPreview(false);
     setBoardView(false);
     // A Flashcards race ends with the lesson, so phones go back to it.
-    // Groups in their own rooms end with the lesson too, and the rooms are given back.
-    if (teachingHere) { if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); await setLive(classId, { teaching: false, sync: false, board: null, notebook: null, groupsOn: null, compare: null }); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
+    // The video ends with the lesson for everyone (Calls in components/Rooms sees it end), groups in their own
+    // rooms too, and the rooms are given back.
+    if (teachingHere) { await setLive(classId, { teaching: false, sync: false, board: null, notebook: null, groupsOn: null, compare: null, video: null }); if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
     else
       await setLive(classId, {
         sync: false,
@@ -2410,7 +2411,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               show={seeWork} onShown={() => setSeeWork(null)}
               onSpotlight={(qid, text) => setLive(classId, { spotlight: { taskId: task.id, qid, text, at: Date.now() } })}
               top={toolsInPane && !popout && !callDocked ? classTools : undefined}
-              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
+              pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length + stuckN > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
