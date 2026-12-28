@@ -1,5 +1,6 @@
 import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {getFirestore} from 'firebase-admin/firestore';
+import {releaseLost,tidyHolds} from '../ai/weekly.js';
 // A crash after dispatch is not evidence of zero provider spend. Keep the reservation.
 export async function expireCostAttempt(db,ref,now=Date.now()) {
  return db.runTransaction(async tx=>{
@@ -10,8 +11,11 @@ export async function expireCostAttempt(db,ref,now=Date.now()) {
   return true;
  });
 }
+// Parts of a teacher's week held by jobs that never came back.
+const letGo=db=>releaseLost(db).then(()=>tidyHolds(db)).catch(()=>console.error('ai_week_release_failed'));
 export const recoverAiCosts=onSchedule({schedule:'every 60 minutes',region:'us-central1',maxInstances:1,timeoutSeconds:300},async()=>{
  const db=getFirestore();let cursor;
+ await letGo(db);
  for(let page=0;page<50;page++){
   let q=db.collection('aiCostAttempts').where('status','==','pending').limit(200);if(cursor)q=q.startAfter(cursor);
   const s=await q.get();if(!s.size)break;

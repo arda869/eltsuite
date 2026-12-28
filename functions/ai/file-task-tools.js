@@ -296,7 +296,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       return reply;
     }
     const reserved = reserveBudget(balance.get('committedMicroUsd') ?? 0, 1, context.isAdmin);
-    await chargeFeature(tx, db, context, 'lessonActivities');
+    await chargeFeature(tx, db, context, 'lessonActivities', { job: d.mode === 'edit' ? 'taskEdit' : d.mode === 'answers' ? 'taskAnswers' : 'taskMake' });
     tx.set(budget, { committedMicroUsd: reserved.balance, month }, { merge: true });
     tx.create(job, { action: 'fileTaskAiDraft', fingerprint, executionToken, executionDeadlineMs: deadline, executionExpiresAtMs: startedAt + 1020000, fileId: d.fileId, mode: d.mode, taskId: selected?.id ?? '', variantLabel: d.variantLabel === 'Stretch' ? 'Stretch' : 'Supported', sourceHash: sourceHash(scope), status: 'running', reserved: reserved.reserved, createdAt: Timestamp.now() });
     return null;
@@ -350,7 +350,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       tx.update(job, { status: 'failed', ...(stopped ? stoppedFailure : failure), ...(diagnostics.length ? { validationDiagnostic: diagnostics.at(-1) } : {}), ...reservationState });
       return stopped ? { status: 'failed', ...stoppedFailure } : null;
     });
-    if (recovered) return recovered;
+    if (recovered) { if (recovered.status === 'failed') markCostFailure(); return recovered; }
     // A failed draft is a normal callable response, but a failed AI generation.
     markCostFailure();
     return { status: 'failed', ...failure };

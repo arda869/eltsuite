@@ -13,5 +13,5 @@ export function safeCostMetadata(metadata={}) {
 export function safeUsageFlags(flags=[]) {return Array.isArray(flags)?[...new Set(flags.filter(flag=>COST_USAGE_FLAGS.has(flag)))]:[];}
 export function safeModelId(value) {return typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$/.test(value)?value:'unknown';}
 export function selectCostFeature(feature,uid) { const c=costContext.getStore();if(c){c.feature=feature;c.uid=uid;} }
-export function newContext({uid,classId='',operationId=randomUUID(),feature=null,db}={}) {return {uid,classId,operationId,feature,db,generations:new Set(),deferred:new Set(),failed:false};}
+export function newContext({uid,classId='',operationId=randomUUID(),feature=null,db}={}) {return {uid,classId,operationId,feature,db,generations:new Set(),deferred:new Set(),holds:[],failed:false};}
 export function markCostFailure(){const c=costContext.getStore();if(c)c.failed=true;}

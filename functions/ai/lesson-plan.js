@@ -26,7 +26,7 @@ export async function draftLessonPlan(req, { db = getFirestore(), generateImpl =
   const reservation = await db.runTransaction(async (tx) => {
     const b = await tx.get(budget);
     const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin);
-    await chargeFeature(tx, db, policy, 'lessonPlan');
+    await chargeFeature(tx, db, policy, 'lessonPlan', { job: 'lessonPlanGaps' });
     tx.set(budget, { committedMicroUsd: r.balance }, { merge: true });
     return r;
   }).catch((e) => {

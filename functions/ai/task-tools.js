@@ -1,3 +1,4 @@
+import { markCostFailure } from '../costs/context.js';
 import { reviewedTaskAnswers, taskInsertionOrder, sameReviewedTask } from './task-review.js';
 import { mergeKey, shownContent, shownKey, splitKey, storedEntry } from './import-question-core.js';
 import { activityMainInstruction } from './activities.js';
@@ -184,7 +185,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  }
  const context=await usageContext(db,req.auth);checkModel(model);
  const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
- await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('We’re already working on this request.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);await chargeFeature(tx,db,context,'lessonActivities');tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,mode:d.mode,scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
+ await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('We’re already working on this request.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);await chargeFeature(tx,db,context,'lessonActivities',{job:d.mode==='edit'?'taskEdit':d.mode==='answers'?'taskAnswers':d.step==='ideas'?'taskIdeas':'taskMake'});tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,mode:d.mode,scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
  let repairStarted=false;const usages=[];
  const metered=async args=>{const reply=await generate(args);usages.push(reply.usage);return reply;};
  try {
@@ -252,6 +253,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    if(!j.get('reservationReleased')&&usages.length){const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved')??0,usages);tx.update(budget,{committedMicroUsd:settled.balance});tx.update(job,{reservationReleased:true});}
    return true;
   });
+  // It answers normally, but there is no result: nothing is taken for it.
+  markCostFailure();
   if(stopped)return {status:'failed',...stoppedFailure};
   const reason=e instanceof GenerationError?e.reason:'unknown';
   const messages={billing:'AI isn’t working at the moment, because our account with the AI service has run out. Contact us so we can fix it. Your lesson hasn’t changed.',rate_limit:'The AI service is busy. Your lesson hasn’t changed. Wait a few minutes, then try again.',timeout:'The AI service took too long, so we stopped. Your lesson hasn’t changed. Try again.',connection:'We lost our connection to the AI service. Your lesson hasn’t changed. Try again.',output_limit:'This draft was too long to finish. Your lesson hasn’t changed. Try one activity at a time.'};

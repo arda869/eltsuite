@@ -21,7 +21,7 @@ export const recordingSpeech = onCall({ region: 'us-central1', secrets: [], maxI
   try {
     const model = await liveMediaModelFor('recording_speech', 'gpt-realtime-2.1-mini');
     if (request.expectedModel && request.expectedModel !== model) throw new HttpsError('failed-precondition', 'The voice model has changed. Reload the voice choices before creating this take.');
-    await reserveSpeech(req.auth, 'speech');
+    await reserveSpeech(req.auth, 'speech', { size: request.text.length });
     charged = true;
     return await generateSpeech(undefined, request, { modelResolver: async () => model });
   }

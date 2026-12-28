@@ -8,6 +8,6 @@ export async function authorizeTeacher(req) {
   if (profile.get('role') !== 'teacher' || account.get('suspended') === true || account.get('over') === true) throw new HttpsError('permission-denied', 'This feature is available to active teacher accounts.');
   return uid;
 }
-export async function reserveSpeech(auth, feature = 'speech') {
-  return reserveFeature(getFirestore(), auth, feature);
+export async function reserveSpeech(auth, feature = 'speech', options) {
+  return reserveFeature(getFirestore(), auth, feature, options);
 }

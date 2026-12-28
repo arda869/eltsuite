@@ -179,6 +179,7 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';
 
 export { adminAiUsage } from './ai/admin-usage.js';
+export { aiWeek } from './ai/week-view.js';
 
 
 export { recordingSongStems } from './songs/stems.js';

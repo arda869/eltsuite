@@ -1,3 +1,4 @@
+import {markCostFailure} from '../costs/context.js';
 import {routedImageResponse} from './image-provider.js';
 import {liveMediaModelFor} from './live-routing.js';
 import {HttpsError} from 'firebase-functions/v2/https';
@@ -35,7 +36,7 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
   const [p,b,u,a,g]=await Promise.all([tx.get(ref),tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
   if(p.exists)return false;
   if(!await place.open(tx,uid,u.data(),a.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
-  await chargeFeature(tx,db,policy,'lessonImage');
+  await chargeFeature(tx,db,policy,'lessonImage',{job:'importPicture'});
   const r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin);
   tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});tx.create(ref,{status:'running',spec,createdAt:Timestamp.now(),reservedMicroUsd:r.amount});return true;
  });
@@ -59,5 +60,5 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
    if(quality.passed)break;
   }
   const saved={status:'ready',jpeg,qualityPassed:quality.passed,summary:quality.summary,issues:quality.issues,completedAt:Timestamp.now()};await ref.update(saved);return result(id,saved);
- }catch{const failed={status:jpeg?'ready':'failed',jpeg,qualityPassed:false,summary:jpeg?'The first recreation is available, but its correction could not finish.':'The source illustration could not be recreated.',issues:['Review the source crop and description. Adjust them before trying another recreation, or attach the source picture in the task editor.']};await ref.update(failed);return result(id,failed);}
+ }catch{if(!jpeg)markCostFailure();const failed={status:jpeg?'ready':'failed',jpeg,qualityPassed:false,summary:jpeg?'The first recreation is available, but its correction could not finish.':'The source illustration could not be recreated.',issues:['Review the source crop and description. Adjust them before trying another recreation, or attach the source picture in the task editor.']};await ref.update(failed);return result(id,failed);}
 }

@@ -1,13 +1,12 @@
 import { creationTypeOf } from './creation-type.js';
 import { activityMainInstruction } from './activities.js';
-import {selectCostFeature} from '../costs/context.js';
 import {restorePreparedScript} from './prepared-script.js';
 import { conversionInput } from './conversion-input.js';
 import {revisionInput,revisionSchema,revisionInstructions,applyRevision,preserveStageContract,outlineFromPlan} from './revision.js';
 import {rebuildPicture} from './import-picture-job.js';
 import { researchLesson } from './research.js';
 import { editUntilReady, editorialStandard } from './editorial.js';
-import { usageContext, chargeFeature } from './feature-usage.js';
+import { usageContext, chargeFeature, resumeFeature } from './feature-usage.js';
 import { stageContract, allocateMinutes } from './sequence.js';
 import { rebuildMaterials } from './materials.js';
 import { classPlace, filePlace } from './import-place.js';
@@ -195,7 +194,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   const day = new Date().toISOString().slice(0, 10), quota = db.doc(`aiPrivate/${uid}/usage/${day}`), globalQuota = db.doc(`aiUsage/${day}`);
   const usagePolicy = await usageContext(db, req.auth);
   const month = day.slice(0, 7), budget = db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
-  const units = 1;
+  const units = 1, feature = {outline:'lessonOutline',plan:'lessonPlan',activities:'lessonActivities'}[d.action];
   const generationAdmin = usagePolicy.isAdmin;
   const existing = await db.runTransaction(async tx => {
     const [j, q, g, b] = await Promise.all([tx.get(job), tx.get(quota), tx.get(globalQuota), tx.get(budget)]);
@@ -203,7 +202,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       if (!fingerprints.includes(j.get('fingerprint'))) fail('Use a new request for a changed brief.');
       if (j.get('status') === 'completed') return { kind: 'completed', result: readGenerationResult(j.data()) };
       if(j.get('status')==='failed'&&j.get('failure')?.phase==='review'&&j.get('checkpointJson')&&j.get('budgetMonth')===month&&j.get('expiresAt')?.toMillis?.()>Date.now()) {
-        selectCostFeature({outline:'lessonOutline',plan:'lessonPlan',activities:'lessonActivities'}[d.action],req.auth.uid);
+        await resumeFeature(tx,db,usagePolicy,feature,{job:d.action==='activities'?'lessonTasks':feature});
         const checkpoint=JSON.parse(j.get('checkpointJson'));
         tx.update(job,{status:'running',createdAt:Timestamp.now(),failure:FieldValue.delete()});
         return {kind:'resume-review',checkpoint};
@@ -217,7 +216,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       throw new HttpsError('failed-precondition', j.get('status') === 'running' ? 'This request is still running. Try again in a moment.' : 'We couldn’t finish this request. Start a new generation.');
     }
     // Reserve the first pass; research, editorial checks and repairs reserve before each call.
-    await chargeFeature(tx,db,usagePolicy,{outline:'lessonOutline',plan:'lessonPlan',activities:'lessonActivities'}[d.action]);
+    await chargeFeature(tx,db,usagePolicy,feature,{job:d.action==='activities'?'lessonTasks':feature});
     let reservation;
     try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, units, usagePolicy.isAdmin); }
     catch (e) { throw new HttpsError('resource-exhausted', e.message); }

@@ -1,4 +1,5 @@
 import { TEXT_MODELS } from './models.js';
+import { costContext } from '../costs/context.js';
 // USD accounting uses integer millionths of a dollar; no floating-point balance.
 // Existing OpenAI short-context rates retained; Google Cloud rates checked 6 December 2026:
 // https://developers.openai.com/api/docs/pricing
@@ -6,6 +7,9 @@ import { TEXT_MODELS } from './models.js';
 // https://cloud.google.com/model-garden/partner-models/pricing
 export const PILOT_MODEL = 'gpt-6.1-sol';
 export const MONTHLY_LIMIT_MICRO_USD = 20_000_000;
+// Shared by every teacher. With the weekly allowance on (ai/weekly.js) teachers see no money, so the words change; the cap doesn't.
+const MONTH_USED_UP = 'The AI that all teachers share has been used up for this month. Your work is safe, and you can still open what you’ve made. Ask your administrator when it will be back.';
+export const monthWords = words => costContext.getStore()?.weekly ? MONTH_USED_UP : words;
 export const MAX_INPUT_TOKENS = 100_000;
 export const MAX_OUTPUT_TOKENS = 24_000;
 // The native import schema and instructions now occupy about 82 KB before source text.
@@ -71,7 +75,7 @@ export function modelOutputLimit(model) {
 export function reserveBudget(balance, calls, isAdmin = false) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
   const reserved = calls * RESERVATION_PER_CALL;
-  if (!isAdmin && balance + reserved > MONTHLY_LIMIT_MICRO_USD) throw Error('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.');
+  if (!isAdmin && balance + reserved > MONTHLY_LIMIT_MICRO_USD) throw Error(monthWords('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.'));
   return { balance: balance + reserved, reserved };
 }
 export function usageCost(usage) {
