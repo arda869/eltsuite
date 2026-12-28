@@ -8,7 +8,7 @@ import { newsRead, useReportNews, type News } from '../lib/safety';
 import { UiIcon } from './UiIcon';
 import './report.css';
 
-const ReportList = lazy(() => import('../pages/admin/Reports').then((m) => ({ default: m.ReportList })));
+const ReportList = lazy(() => import('../pages/admin/ReportList').then((m) => ({ default: m.ReportList })));
 
 export function newsLine(n: News) {
   if (n.kind === 'class') return `Someone in ${n.className || 'your class'} sent a report. ${n.school || 'The ELT Suite team'} is reading it.`;

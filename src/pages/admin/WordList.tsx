@@ -3,6 +3,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../../lib/firebase';
 import { ago, Panel, plural } from './ui';
+import './reports.css';
 
 // The words we don't allow in chats with learners. Words go in here and never come back out: the page only learns how
 // many there are. A changed list is tried by the rules first (filterTry in firestore.rules), then used.
