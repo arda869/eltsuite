@@ -637,10 +637,10 @@ const J = {
     await s.p.getByRole('button', { name: 'All apps', exact: true }).click();
     await s.p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem', { name: 'Calendar', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
-    // At 390 px wide the pill becomes a search button, and nothing wraps or runs off the screen.
+    // At 390 px wide the pill becomes a search button with room for a finger (44 px), and nothing wraps or runs off the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
     const phone = await s.p.evaluate(() => { const top = document.querySelector('.suite-topbar'), r = top.getBoundingClientRect(), pill = top.querySelector('.sp-pill').getBoundingClientRect(); const shown = [...top.querySelectorAll('.suite-mark, .sp-pill, .right > *')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.getBoundingClientRect()); return { h: Math.round(r.height), pill: [Math.round(pill.width), Math.round(pill.height)], spill: shown.some(b => b.right > innerWidth + 1 || b.bottom > r.bottom + 1), overlap: shown.some((a, i) => shown.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1)) }; });
-    if (phone.h > 64 || phone.pill.join() !== '36,36' || phone.spill || phone.overlap) throw Error('At 390 px the bar should hold one line with a round search button: ' + JSON.stringify(phone));
+    if (phone.h > 64 || phone.pill.join() !== '44,44' || phone.spill || phone.overlap) throw Error('At 390 px the bar should hold one line with a round search button: ' + JSON.stringify(phone));
     await s.p.setViewportSize({ width: 1440, height: 900 });
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await s.p.locator('.frame-body').first().waitFor();
     const lesson = await bar('Classes lesson'); check(lesson, true, true);
@@ -1295,9 +1295,11 @@ const J = {
     await axe(s.p,'All apps',A11Y_FOUND);
     await s.p.keyboard.press('Escape');
     await s.p.goto(BASE+'/');
+    // On a phone the apps are in a sheet, from Apps in the bar along the bottom.
+    const phoneApps=s.p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:'Apps',exact:true}),appsSheet=s.p.getByRole('dialog',{name:'Apps',exact:true});
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[grid,'.apps-grid-menu']]){
+      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[phoneApps,'.pho-sheet']]){
         await open.click();
         const menu=s.p.locator(where);
         await menu.waitFor();
@@ -1307,10 +1309,10 @@ const J = {
         await s.p.keyboard.press('Escape');
       }
     }
-    await grid.click();
-    await s.p.getByRole('group',{name:'Apps',exact:true}).getByRole('menuitem',{name:'My Files',exact:true}).click();
-    await s.p.waitForURL('**/my-files');
-    if(await s.p.locator('.apps-grid-menu').count())throw Error('The apps stayed open after going to an app');
+    await phoneApps.click();
+    await appsSheet.getByRole('link',{name:'My Files',exact:true}).click();
+    await s.p.waitForURL('**/my-files');await phoneApps.waitFor();
+    if(await s.p.locator('.apps-grid-menu, .pho-sheet').count())throw Error('The apps stayed open after going to an app');
     return s;
   },
   'Shortcuts: G and N open a list, on start pages, in the Calendar and in the task list': async b => { const s = await session(b); await keys.lists(s, BASE, axe, A11Y_FOUND); return s; },
@@ -6269,28 +6271,36 @@ const J = {
     const fits = async (w, least, what) => { const g = await p.evaluate(() => { const r = document.querySelector('.cd-doc .ProseMirror p').getBoundingClientRect(); return { w: r.width, left: r.left, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }); if (g.w < least || g.left < 0 || g.over > 1) throw Error(`${what} at ${w} px: the text is ${Math.round(g.w)} px wide, and the page runs ${g.over} px over`); };
     for (const [w, h] of [[360, 740], [390, 844], [430, 932]]) {
       await p.setViewportSize({ width: w, height: h }); await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-doc .ProseMirror h2').first().waitFor(); await fits(w, w - 60, 'A document');
-      const bar = await p.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); const tools = document.querySelector('.cd-pagebar'); return { bar: r('.dp-bar').bottom, tools: [r('.cd-pagebar').top, r('.cd-pagebar').height, new Set([...tools.querySelectorAll('.tool')].map((x) => Math.round(x.getBoundingClientRect().top))).size], out: [...document.querySelectorAll('.dp-bar :is(button, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > r('.dp-bar').bottom + 1)).map((x) => x.textContent || x.ariaLabel) }; });
-      if (bar.tools[0] < bar.bar - 1 || bar.tools[1] > 48 || bar.tools[2] !== 1 || bar.out.length) throw Error(`At ${w} px the bars are wrong: ${JSON.stringify(bar)}`);
-      await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.cd-saved.saved').waitFor({ state: 'attached' });
+      // It opens to be read: one line at the top with Share, and Edit brings one line of tools at the foot.
+      const pen = p.getByRole('button', { name: 'Edit', exact: true }), out = () => p.evaluate(() => { const b = document.querySelector('.dp-bar').getBoundingClientRect(); return [...document.querySelectorAll('.dp-bar :is(button, a, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().left < 0 || x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > b.bottom + 1)).map((x) => x.textContent || x.ariaLabel); });
+      await pen.waitFor(); if (await p.locator('.cd-pagebar, .wbar').count() || (await out()).length) throw Error(`At ${w} px the bar over what is read is wrong: ${await out()}`);
+      await p.getByRole('button', { name: 'Share', exact: true }).waitFor();
+      await pen.click(); await p.locator('.wbar').waitFor(); await fits(w, w - 60, 'A document being written');
+      const bar = await p.evaluate(() => { const r = document.querySelector('.wbar').getBoundingClientRect(), tools = [...document.querySelectorAll('.wbar .tool')].map((x) => x.getBoundingClientRect()); return { top: document.querySelector('.dp-bar').getBoundingClientRect().bottom, tools: [r.top, r.height, new Set(tools.map((x) => Math.round(x.top))).size], foot: Math.round(innerHeight - r.bottom), side: tools.some((x) => x.left < 0 || x.right > innerWidth) }; });
+      if (bar.tools[0] < bar.top - 1 || bar.tools[1] > 64 || bar.tools[2] !== 1 || bar.foot || bar.side || (await out()).length) throw Error(`At ${w} px the bars are wrong: ${JSON.stringify(bar)}, ${await out()}`);
+      await p.locator('.cd-saved.saved').waitFor({ state: 'attached' }); await p.getByRole('button', { name: 'Done', exact: true }).click(); await pen.waitFor();
     }
     await axe(p, 'Collab document on a phone', A11Y_FOUND);
-    // The tabs and the outline, from one button; choosing a heading goes there and closes them.
+    // The menus, from one button, a level at a time. The tabs and the outline are its first row; choosing a heading goes there and closes them.
+    const menu = p.getByRole('button', { name: 'Menu', exact: true }), row = (name) => p.getByRole('menuitem', { name, exact: true });
     const nav = p.getByRole('navigation', { name: 'Tabs and outline' }); if (await nav.count()) throw Error('The outline is over the page before it is asked for');
-    await p.getByRole('button', { name: 'Tabs and outline' }).click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
-    // The menus, from one button, a level at a time.
+    await menu.click(); await row('Tabs and outline').click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
     if (await p.locator('.document-menu-trigger').count()) throw Error('The menu words still show on a phone');
-    await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
+    await menu.click(); await row('View').click(); await row('Page layout').click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
     await p.waitForTimeout(500); await fits(430, 370, 'A document set out in pages');
     // Writing, then a comment in a sheet at the foot of the screen.
+    await p.getByRole('button', { name: 'Edit', exact: true }).click(); await p.locator('.wbar').waitFor();
     await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
-    await p.locator('.cd-pagebar').getByRole('button', { name: 'Comment on the selection' }).click(); await p.keyboard.type('Say when');
+    await menu.click(); await row('Insert').click(); await row('Comment').click(); await p.locator('.cx-foot').waitFor(); await p.keyboard.type('Say when');
     // It slides up: measured once it has stopped.
     await p.locator('.cx-foot').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const sheet = await p.locator('.cx-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
     if (sheet.join() !== '0,0,0,fixed') throw Error('Comments aren’t a sheet: ' + sheet);
     await p.locator('.cx-foot').getByRole('button', { name: 'Send', exact: true }).click(); await p.locator('.cd-host .cx-dot, .cx-layer .cx-dot').first().waitFor();
-    if (!(await p.locator('.cd-side').count())) await p.getByRole('button', { name: 'Comments and suggestions' }).click(); await p.locator('.cd-side', { hasText: 'Say when' }).waitFor();
-    await p.getByRole('button', { name: 'Close comments and suggestions' }).click(); await p.locator('.cd-side').waitFor({ state: 'detached' });
+    // Every comment is in a sheet too, from the top line once the writing is done.
+    await p.getByRole('button', { name: 'Done', exact: true }).click(); await p.locator('.dp-bar').getByRole('button', { name: /^Comments and suggestions/ }).click();
+    const notes = p.getByRole('dialog', { name: 'Comments and suggestions' }); await notes.getByText('Say when').first().waitFor();
+    await notes.getByRole('button', { name: 'Close', exact: true }).click(); await notes.waitFor({ state: 'detached' });
     // An upright tablet has room for the menu words, and the whole width for the text.
     await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
     await p.setViewportSize({ width: 768, height: 1024 }); await p.getByRole('menubar', { name: 'Document menus' }).waitFor(); await p.waitForTimeout(300); await fits(768, 640, 'A document');
@@ -7674,7 +7684,8 @@ const J = {
     if (keyboardHighlight !== 1) throw new Error('The menu shows more than one selection highlight.');
     await d.keyboard.press('Escape');
     await d.setViewportSize({ width: 390, height: 600 });
-    // On a phone the menus open from one button, in a sheet from the bottom edge.
+    // On a phone the menus open from one button, in a sheet from the bottom edge. Format is there while it is written in.
+    await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.getByRole('toolbar', { name: 'Writing tools' }).waitFor();
     await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     const formatMenu = d.locator('.ctx-sheet'); await formatMenu.getByRole('menuitem', { name: 'All menus' }).waitFor(); await d.waitForTimeout(350);
     const menuFits = await formatMenu.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight + 1; });

@@ -217,20 +217,20 @@ try {
   await shot(d, '5.01-table-menu');
   await d.keyboard.press('Escape');
 
-  // 9. On a phone the nine menus wrap onto two rows and the toolbar sits under them.
+  // 9. On a phone every menu is in one sheet, from Menu in the top line, and the writing tools are at the foot.
   // (The tabs and outline were open on the laptop; on a phone they start hidden.)
   await d.getByRole('button', { name: 'Hide tabs and outline' }).click();
   await d.setViewportSize({ width: 390, height: 844 });
   await d.waitForTimeout(800);
   await d.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('.dp.k-doc').forEach((e) => { e.scrollTop = 0; }); });
   const ph = d;
-  const phone = await ph.evaluate(() => {
-    const menus = [...document.querySelectorAll('.document-menubar > span > [role=menuitem]')].map((m) => m.getBoundingClientRect());
-    const bar = document.querySelector('.document-menubar').getBoundingClientRect(), tools = document.querySelector('.cd-bar')?.getBoundingClientRect();
-    return { rows: new Set(menus.map((r) => Math.round(r.top))).size, inside: menus.every((r) => r.right <= innerWidth + 1), clear: !tools || tools.top >= bar.bottom - 1 };
-  });
-  assert.ok(phone.rows <= 2 && phone.inside, 'phone: the menus fit in two rows');
-  assert.ok(phone.clear, 'phone: the toolbar never covers the menus');
+  await ph.getByRole('button', { name: 'Edit', exact: true }).click(); await ph.getByRole('toolbar', { name: 'Writing tools' }).waitFor();
+  assert.ok(await ph.evaluate(() => document.querySelector('.wbar').getBoundingClientRect().top >= document.querySelector('.document-menubar').getBoundingClientRect().bottom - 1), 'phone: the tools never cover the menus');
+  await ph.getByRole('button', { name: 'Menu', exact: true }).click(); await ph.waitForTimeout(400);
+  for (const name of ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table']) {
+    const row = ph.locator('.ctx-sheet').getByRole('menuitem', { name, exact: true }); await row.scrollIntoViewIfNeeded(); const box = await row.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 391 && box.y >= 0 && box.y + box.height <= 845, `phone: ${name} is on the screen`);
+  }
   await shot(ph, '5.01-phone-menus');
 
   assert.deepEqual(errors, []);

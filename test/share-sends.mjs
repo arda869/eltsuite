@@ -28,7 +28,7 @@ export async function shareSends(s, base, axe, out) {
   }, demo);
   const dialog = p.getByRole('dialog', { name: /^Share “/ }), email = p.getByRole('dialog', { name: 'Send an email' });
   const btn = (name, w = dialog) => w.getByRole('button', { name, exact: true });
-  const openShare = async () => { await p.goto(`${base}/doc/sd-plan`); await p.getByRole('button', { name: 'Share', exact: true }).click(); await btn('Done').waitFor(); };
+  const openShare = async (phone) => { await p.goto(`${base}/doc/sd-plan`); /* Empty, it opens on a phone to be written in: Share comes back with Done. */ if (phone) await p.locator('.dp-bar').getByRole('button', { name: 'Done', exact: true }).click(); await p.getByRole('button', { name: 'Share', exact: true }).click(); await btn('Done').waitFor(); };
   const pick = async (typed, name = typed, w = dialog) => {
     const box = w.getByRole('combobox').first();
     await box.click(); await box.fill(typed);
@@ -141,7 +141,7 @@ export async function shareSends(s, base, axe, out) {
 
   // ---- a phone
   await p.setViewportSize({ width: 390, height: 844 });
-  await openShare(); await pick('Tom', 'Tom');
+  await openShare(true); await pick('Tom', 'Tom');
   if (axe) await axe(p, 'Sharing on a phone', out);
   assert.equal(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), true, 'The Share window fits a phone');
   assert.equal(await dialog.getByRole('button', { name: 'Cancel' }).count(), 0, 'On a phone the × is the way back');

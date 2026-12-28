@@ -6,7 +6,7 @@ html[data-phone][data-phone-bar] { --phone-bar: calc(64px + env(safe-area-inset-
 html[data-phone][data-keyboard] { --phone-bar: 0px; }
 /* A page that scrolls inside itself (frame.css) ends above the bar, and its last row clear of the main button. */
 html[data-phone][data-phone-bar] body { --suite-dock-space: var(--phone-bar); }
-html[data-phone][data-phone-main] :is(.shell:not(.wide, .ttb-shell, :has(> .page-frame)), .dp)::after { content: ''; flex: none; display: block; height: 88px; }
+html[data-phone][data-phone-main] .dp::after { content: ''; flex: none; display: block; height: 88px; }
 html:root[data-phone][data-phone-main] .shell.shell > .page-frame { padding-bottom: 88px; }
 /* What floats at the foot of a page is above the bar, and above the main button where there is one. */
 html[data-phone] { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); }

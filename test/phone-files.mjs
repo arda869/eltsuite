@@ -29,6 +29,9 @@ async function drag(p, x, from, to) {
 }
 const wide = async (p, what) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: the page moves sideways`);
 
+/** The menus’ button stands clear of the name. */
+const apart = async (p, at) => assert.ok(await p.evaluate(() => document.querySelector('.dp-bar .suite-names').getBoundingClientRect().right <= document.querySelector('.document-menu-one').getBoundingClientRect().left), `the menus’ button is over the name ${at}`);
+
 async function reading(s, BASE, axe) {
   const id = await s.p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); return m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Speaking club plan'); });
   await s.p.goto(`${BASE}/doc/${id}`); const text = s.p.locator('.cd-host .ProseMirror'); await text.waitFor({ timeout: 90000 }); await text.click();
@@ -39,7 +42,7 @@ async function reading(s, BASE, axe) {
     await d.goto(`${BASE}/collab`); await d.locator('.suite-title').first().waitFor(); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor();
     // To be read: nothing to write with, no keyboard, and the top line in reach.
     assert.equal(await page.getAttribute('contenteditable'), 'false', `it opens to be written in ${at}`); assert.equal(await bar.count(), 0);
-    await fingers(d, '.dp-bar', `the top line ${at}`); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);
+    await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);
     // Edit starts where they were reading, not at the top.
 await drag(d, w / 2, h * .7, h * .2); await until(d, `the page doesn’t move under a finger ${at}`, async () => (await page.locator('p').first().boundingBox()).y < 40);
     await d.waitForTimeout(400); await edit.tap(); await bar.waitFor(); assert.equal(await page.getAttribute('contenteditable'), 'true');
@@ -93,7 +96,7 @@ async function pdf(s, BASE, axe) {
     const drawn = () => d.waitForFunction(() => { const c = document.querySelector('.pdf-page'); return c?.dataset.drawn === '1' && Math.abs(c.width - c.offsetWidth * Math.min(2, devicePixelRatio)) <= 2; }, null, { timeout: 60000 });
     await d.goto(`${BASE}/doc/${id}`); await drawn(); await edit.waitFor(); const fit = await across();
     // To be read: the pages, where you are, and three things to do.
-    assert.ok(fit <= w && fit > w - 40, `the page is ${fit} px wide ${at}`); assert.equal(await tools.isVisible(), false); await fingers(d, '.dp-bar', `the top line ${at}`); await fingers(d, '.pds-rail', `the bar at the foot ${at}`); await wide(d, at); await axe(d, `A PDF to read ${at}`); await pic(d, `pdf-${w}`);
+    assert.ok(fit <= w && fit > w - 40, `the page is ${fit} px wide ${at}`); assert.equal(await tools.isVisible(), false); await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await fingers(d, '.pds-rail', `the bar at the foot ${at}`); await wide(d, at); await axe(d, `A PDF to read ${at}`); await pic(d, `pdf-${w}`);
     // Two fingers make the pages larger, not the screen, and they are drawn again, sharp. Two taps bring them back, and close again.
     await pinch(d, w / 2, 400, 90, 220); await until(d, `the pages don’t get larger ${at}`, async () => (await across()) > fit * 1.6); await drawn();
     assert.equal(await d.evaluate(() => visualViewport.scale), 1, `the whole screen got larger ${at}`); await wide(d, `${at}, larger`);

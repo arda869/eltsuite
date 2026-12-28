@@ -456,7 +456,7 @@ try {
   await shot(p, '5.03-add-a-task');
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
-  const importSteps = importTask.getByRole('tab');
+  const importSteps = importTask.getByRole('tab'); await importSteps.first().waitFor();
   assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Review task and key']);
   assert.equal(await importSteps.nth(1).isDisabled(), true, 'Mark the part waits for a source');
   const importHeights = [Math.round((await importTask.boundingBox()).height)];
@@ -565,6 +565,8 @@ try {
   await shot(q, '5.03-layout-steady-dialog-phone');
   await signIn(q);
   await q.goto(base + '/doc/sd-plan');
+  // An empty document opens on a phone to be written in: Share comes back with Done.
+  await q.locator('.dp-bar').getByRole('button', { name: 'Done', exact: true }).click();
   await q.getByRole('button', { name: 'Share', exact: true }).first().click();
   const phoneShare = q.getByRole('dialog', { name: /^Share “/ });
   await phoneShare.getByRole('heading', { name: 'People with access' }).waitFor();
