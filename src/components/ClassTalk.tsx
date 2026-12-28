@@ -58,7 +58,7 @@ export function HoursSelect({ value, most, label, onChange, className }: { value
   );
 }
 // The place whose clock the times are in. A zone with no place in its name (UTC) is the reader's own.
-const place = (tz?: string) => (tz && /^(?!Etc\/).+\//.test(tz) ? `${tz.split('/').at(-1)!.replaceAll('_', ' ')} time. Learners elsewhere see their own time.` : 'your own time.');
+const place = (tz?: string) => (tz && /^(?!Etc\/).+\//.test(tz) ? `${tz.split('/').at(-1)!.replaceAll('_', ' ')} time. Learners elsewhere see their own time.` : 'in your own time zone.');
 const hoursAbout = (h: Hours | null | undefined, words: string) => (h ? `${tr(words)} The times are ${place(h.tz)}` : undefined);
 
 export function MessageFields({ value, org, onChange }: { value: ClassMessaging; org: Shown | null; onChange: (patch: Partial<ClassMessaging>) => void }) {

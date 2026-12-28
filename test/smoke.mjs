@@ -9721,14 +9721,14 @@ const J = {
     await p.evaluate(async () => {
       const { saveAnswer } = await import('/src/lib/chat.ts'), { questionIds, scoreTask } = await import('/src/lib/questions.ts');
       const fs = JSON.parse(localStorage.mockfs), [path, m] = Object.entries(fs).find(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks), c = fs['chats/g-class'], qs = questionIds(m.content);
-      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner').slice(1, 4).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
+      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner' && !/^Leo/.test(c.names[x])).slice(0, 3).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
     });
-    await mine.getByText('3 of 5 answered · 2 right', { exact: true }).waitFor();
+    await mine.getByText('3 of 6 answered · 2 right', { exact: true }).waitFor();
     const counts = await mine.locator('.opt .opt-n').evaluateAll((l) => l.map((x) => x.firstChild.textContent)); if (counts.join() !== '1,2,0') throw Error(`Counts beside the options: ${counts}`);
     await axe(p, 'How the class answered', A11Y_FOUND);
     await mine.getByRole('button', { name: 'See each learner', exact: true }).click();
     const each = p.getByRole('dialog', { name: 'Each learner’s answers', exact: true }); await each.waitFor();
-    if (await each.getByText('Not answered yet', { exact: true }).count() !== 2 || await each.getByText('Right', { exact: true }).count() !== 2) throw Error('Each learner’s answers are not all there');
+    if (await each.getByText('Not answered yet', { exact: true }).count() !== 3 || await each.getByText('Right', { exact: true }).count() !== 2) throw Error('Each learner’s answers are not all there');
     await axe(p, 'Each learner’s answers', A11Y_FOUND); await p.keyboard.press('Escape');
     // A task from a lesson, with its answers.
     a = await go(p); await a.win.getByRole('button', { name: 'Use a question from a lesson…', exact: true }).click();
