@@ -23,6 +23,8 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   const side = T.locator('.mini-words'); await side.waitFor();
   // Typed as before, one row for each line. A click only puts the cursor there: nothing moves.
   const field = (n) => side.getByLabel(n, { exact: true }), top = (n) => field(n).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  // Measured once the fields are drawn: until then the one found may be the one the editor is about to put its own in place of.
+  await until(T, 'the fields are not drawn', async () => (await top('Answer 2')) > 0);
   const was = await top('Answer 2'); await field('Answer 2').click(); assert.equal(await top('Answer 2'), was, 'a click moves the row');
   await T.keyboard.type('went | goed'); await T.keyboard.press('Enter'); await T.keyboard.type('She … home early.');
   await until(T, 'the words are not kept', async () => { const i = (await ATTRS(T)).items[1]; return i.w === 'went | goed' && i.c === 'She … home early.' && !i.rich; });
