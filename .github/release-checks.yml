@@ -218,3 +218,11 @@ steps:
 
   - name: Material import review and every native task type (AI and Firebase simulated)
     run: node test/material-import.mjs && node test/material-native-types.mjs
+
+  - name: Flashcard scores teachers can trust (Firebase simulated)
+    timeout-minutes: 10
+    run: node test/flash-trust.mjs
+
+  - name: Scored questionnaires, from the editor to a phone, the results and paper (Firebase simulated)
+    timeout-minutes: 10
+    run: node --test test/survey-score.mjs && node test/survey-score-ui.mjs
