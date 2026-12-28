@@ -201,7 +201,7 @@ export function AiRoutingLab() {
       setSettings(previous => previous && { ...previous, ...result });
       const textModels = Object.values(result.models).filter(model => model.provider === 'Google Cloud' && (!model.modality || model.modality === 'text'));
       const passed = textModels.filter(model => model.checkStatus === 'verified' || (!model.checkStatus && model.ready)).length;
-      const message = passed === textModels.length && passed > 0 ? 'Google Cloud text models verified and ready to save.' : `${passed} of ${textModels.length} text models passed. ${result.googleCloud?.message || 'Expand the models below to see each result.'}`;
+      const message = passed === textModels.length && passed > 0 ? 'The Google Cloud text models passed their checks. You can save them now.' : `${passed} of ${textModels.length} text models passed. ${result.googleCloud?.message || 'Expand the models below to see each result.'}`;
       setNotice(message);
       setCheckResults(previous => ({
         ...Object.fromEntries(Object.entries(previous).filter(([id]) => {

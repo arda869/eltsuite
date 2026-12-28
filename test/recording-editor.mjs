@@ -92,7 +92,7 @@ export async function neverLost(s, base, axe, out) {
   await q.waitFor({ timeout: 30000 });
   const offer = await q.innerText();
   assert.match(offer, /Carry on with your unsaved recording\?/);
-  assert.match(offer, /We kept what you were doing today at \d\d:\d\d: “Two of us”, 1 track, 0:12\./);
+  assert.match(offer, /You last worked on “Two of us” today at \d\d:\d\d\. The recording has 1 track and is 0:12 long\./);
   assert.match(offer, /The recording is kept in this browser until it’s in My Files, or you start again\./);
   await axe(p, 'Recording editor: the draft question', out);
   await button(p, 'Carry on').click(); await editor(p);
@@ -159,7 +159,7 @@ export async function controlsInReach(s, base, axe, out) {
   await p.mouse.move(box.x + 200, ruler.y + ruler.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 300, ruler.y + ruler.height / 2, { steps: 5 }); await p.mouse.up();
   await button(p, 'Cut this part').waitFor(); // in the pane, though a clip was picked before
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => /^Cut \d+:\d\d\.\d – \d+:\d\d\.\d from every track\. Ctrl\+Z puts it back\.$/.test(document.querySelector('.ed-note span')?.textContent ?? ''));
+  await p.waitForFunction(() => /^Cut \d+:\d\d\.\d – \d+:\d\d\.\d from every track\. Press Ctrl\+Z to undo the cut\.$/.test(document.querySelector('.ed-note span')?.textContent ?? ''));
   assert.equal(await clips(p), 3, 'the stretch went, not the clip');
   await p.keyboard.press('Control+z');
   await p.waitForFunction(() => document.querySelectorAll('.sx-clip:not(.sfx)').length === 2);

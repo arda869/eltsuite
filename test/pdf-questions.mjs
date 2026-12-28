@@ -26,7 +26,7 @@ export async function questionSettings(s, base) {
   await p.setViewportSize({ width: 1440, height: 900 });
   const id = await seedPdf(p, 'worksheet', 'Questions on it');
   await openDoc(p, base, id);
-  for (const [name, own, y] of [['Writing', 'Number of words', 0.62], ['Matching', '+ Add pair', 0.05], ['Put in order', 'put them back in order', 0.13]]) {
+  for (const [name, own, y] of [['Writing', 'Number of words', 0.62], ['Matching', '+ Add pair', 0.05], ['Put in order', 'Learners see the words shuffled and put them in order.', 0.13]]) {
     await addQuestion(p, name, 0.5, y);
     await p.locator('.pds-side').getByText(own, { exact: false }).first().waitFor();
     assert.equal(await p.locator('.pdf-box').locator('.el-panel, .match-edit, .mcq-prompt').filter({ visible: true }).count(), 0, `${name}: its form is not on the page`);

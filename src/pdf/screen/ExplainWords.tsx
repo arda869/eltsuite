@@ -105,7 +105,7 @@ export function ExplainPanel({ s, words, gaps, cur, many, onClose }: { s: Explai
   const sorted = pagesOf(s.list);
   return (
     <Panel icon="words" title="Explain words" onClose={onClose} foot={<>
-      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so it’s left' : `${missing} words have no meaning yet, so they’re left`} off the page.</p>}
+      {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so the word is left' : `${missing} words have no meaning yet, so the words are left`} off the page.</p>}
       <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put the words on the page'}</button>
     </>}>
       <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see the meaning in every copy.</p>

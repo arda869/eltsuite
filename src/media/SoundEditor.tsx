@@ -114,7 +114,7 @@ export function SoundEditor(props: EditorProps) {
       if (!d) return plain();
       if (!kept) return await drafts.remove(d), plain();
       const n = d.project.tracks.filter((t) => t.clips.length).length;
-      const a = await askChoice(`Carry on with your unsaved recording? You last worked on it ${whenKept(d.at)}: “${d.title.trim() || 'Recording'}”, ${n} ${n === 1 ? 'track' : 'tracks'}, ${lengthOf(d.project)}.`, { ok: 'Carry on', alt: 'Start again', cancel: '', foot: 'The recording is kept in this browser until it’s in My Files, or you start again.' });
+      const a = await askChoice(`Carry on with your unsaved recording? You last worked on “${d.title.trim() || 'Recording'}” ${whenKept(d.at)}. The recording has ${n} ${n === 1 ? 'track' : 'tracks'} and is ${lengthOf(d.project)} long.`, { ok: 'Carry on', alt: 'Start again', cancel: '', foot: 'The recording is kept in this browser until it’s in My Files, or you start again.' });
       if (a === 'alt') return await drafts.remove(d), plain();
       setReady({ draft: d, source: { recorded: true, name: d.title, buffer: new AudioBuffer({ length: 1, sampleRate: d.rate }), opened: { project: d.project, ...kept, refs: d.refs, rate: d.rate } } });
     })().catch(plain); // no drafts in this browser: the editor works as it does without them
@@ -472,7 +472,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const { project, by } = closeGap(p, pickedClip.id);
     edit(() => project);
     setPick(null);
-    setNote((by ? 'Clip removed and the gap closed.' : 'Clip removed. There’s something on another track, so the gap stays.') + ` Press ${keyLabel('Mod+Z')} to undo this.`);
+    setNote((by ? 'Clip removed and the gap closed.' : 'Clip removed. There’s something on another track, so the gap stays.') + ` Press ${keyLabel('Mod+Z')} to restore the clip.`);
   };
   const copyClip = () => { if (pickedClip && pickedTrack) clipBoard.current = { clip: pickedClip, kind: pickedTrack.kind }; return !!pickedClip; };
   const pasteClip = () => {
@@ -509,7 +509,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const cutOut = (a: number, b: number) => {
     if (b - a < 0.02 || recordingNow()) return;
     cutRange(a, b);
-    setNote(`Cut ${short(a)} – ${short(b)} from every track. Press ${keyLabel('Mod+Z')} to undo this.`);
+    setNote(`Cut ${short(a)} – ${short(b)} from every track. Press ${keyLabel('Mod+Z')} to undo the cut.`);
   };
   // Take a stretch out of everything (clips and lines), closing the gap.
   const cutRange = (a: number, b: number) => {
@@ -632,12 +632,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const { project, added } = addRepeats(p, how, newId);
     if (!added) return setNote('Every line already has a gap.');
     edit(() => project);
-    setNote(`${added} ${added === 1 ? 'gap' : 'gaps'} added. Press ${keyLabel('Mod+Z')} to undo this.`);
+    setNote(`${added} ${added === 1 ? 'gap' : 'gaps'} added. Press ${keyLabel('Mod+Z')} to remove the ${added === 1 ? 'gap' : 'gaps'}.`);
   };
   const shorten = (pauses: Span[], keep: number) => {
     const { project, count, saved } = shortenPauses(p, pauses, keep, newId);
     edit(() => project);
-    setNote(`${count} ${count === 1 ? 'pause' : 'pauses'} shortened. The recording is ${lengthWords(saved)} shorter. Press ${keyLabel('Mod+Z')} to undo this.`);
+    setNote(`${count} ${count === 1 ? 'pause' : 'pauses'} shortened. The recording is ${lengthWords(saved)} shorter. Press ${keyLabel('Mod+Z')} to undo the change.`);
   };
   // Six seconds of one track, from the selection or the playhead, as recorded and as cleaned. Only that much is
   // cleaned, with the background of the whole sound, so it starts quickly on a long track.
