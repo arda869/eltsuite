@@ -1,6 +1,7 @@
 // A teacher on a phone corrects a typing mistake (src/components/FixWords.tsx): tap the words, correct them, done.
 // Journeys of test/smoke.mjs. FIX_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
+import { teachOnPhone } from './phone-teacher.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
 const pic = async (p, name) => { if (process.env.FIX_SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${process.env.FIX_SHOTS}/${name}.png` }); } };
