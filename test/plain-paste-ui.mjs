@@ -73,7 +73,7 @@ try {
   // 2. Something we don't know stays as it was typed, and a quiet note says which line and what to write.
   await paste(field, '\nChoose a {gap: room}.\n{true or flase: true} It has a lift.');
   await note.waitFor();
-  assert.match(await note.innerText(), /One thing stayed as you typed it\.[\s\S]*Line 3[\s\S]*\{true or flase: true\}[\s\S]*true or false/);
+  assert.match(await note.innerText(), /Pasted\. We couldn’t convert one part, so you’ll see your own text there\.[\s\S]*Line 3[\s\S]*\{true or flase: true\}[\s\S]*true or false/);
   assert.match(await field.innerText(), /It has a pool\.\n+Choose a room\.\n+\{true or flase: true\} It has a lift\./);
   if (shots) await page.screenshot({ path: `${shots}/3-note-for-an-unknown-bracket.png` });
   await note.getByRole('button', { name: 'Show', exact: true }).click();

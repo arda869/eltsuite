@@ -294,7 +294,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   const two = await minis(T); assert.equal(two.length, 2); assert.notEqual(two[0].id, two[1].id, 'a copy shares its answers with the first one');
   // As still pictures (a slide): one line, and nothing to answer.
   const paper = await T.evaluate(async (mini) => { const { minigameOnPaper } = await import('/src/minigames/paper.ts'); const m = minigameOnPaper({ mini }); if (m.count || m.answers.length) throw Error('There is nothing to answer on paper.'); return m.blocks.flatMap((b) => b.runs ?? []).map((r) => r.t).join(''); }, two[0].mini);
-  assert.equal(paper, 'Word bridge is played on screen.');
+  assert.equal(paper, 'You can only play Word bridge on screen.');
   // As a learner it is there to play.
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /As a learner/ }).first().click();
   await T.locator('.mini-go').first().waitFor(); await fits(T, 'as a learner, under a line of text');

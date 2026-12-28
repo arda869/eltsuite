@@ -6,7 +6,7 @@ const TALK = 'Mia: Good evening. Is breakfast at seven?\nReception: Yes, from se
 const calls = (p) => p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0));
 const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 const recordings = async (p) => Object.entries(await db(p)).filter(([k, v]) => /^users\/teacher1\/archive\/[^/]+$/.test(k) && v.kind === 'audio').map(([k, v]) => ({ id: k.split('/').pop(), ...v }));
-const kept = (p, title) => p.getByText(`“${title}” is kept.`, { exact: false }).first().waitFor();
+const kept = (p, title) => p.getByText(`“${title}” is saved.`, { exact: false }).first().waitFor();
 const added = (p) => p.getByRole('region', { name: 'Uploads and downloads' }).getByText('1 file added', { exact: true }).waitFor({ timeout: 90000 });
 const set = (p, k, v) => p.evaluate(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)), [k, v]);
 const fits = async (d, what) => assert(await d.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), what + ' is wider than the screen');
@@ -150,7 +150,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       // One changed line: only it needs a voice.
       const first = await line(d, 1).inputValue(); await line(d, 1).fill('Good evening. Is lunch at one?'); await main(d, 'Make 1 voice').waitFor(); await line(d, 1).fill(first); await main(d, 'Listen to it').waitFor();
       await main(d, 'All settings').click(); await d.getByRole('radio', { name: 'Careful', exact: true }).click();
-      const warning = d.getByRole('alert').filter({ hasText: 'This change needs 4 new voices.' }); await warning.waitFor(); assert.match(await warning.innerText(), /That is 4 credits\./);
+      const warning = d.getByRole('alert').filter({ hasText: 'This change needs 4 new voices.' }); await warning.waitFor(); assert.match(await warning.innerText(), /The cost is 4 credits\./);
       await axe(p, 'Make a listening: another way of speaking'); await main(d, 'Go back to Natural').click(); await main(d, 'Listen to it').waitFor();
       // One person’s voice: only their lines.
       await d.getByRole('button', { name: 'Change Mia', exact: true }).click(); await d.getByRole('button', { name: 'Mia: voice', exact: true }).click(); await p.locator('.sel-list:visible').getByRole('option').last().click();

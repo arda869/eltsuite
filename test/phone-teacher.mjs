@@ -112,6 +112,15 @@ async function teaching(s, BASE) {
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
       const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
     }
+    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner still stays when chosen.
+    if (width < 640) for (const back of ['?teach=1', '']) {
+      await f.goto(`${BASE}/`); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}${back}`);
+      await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
+    }
+    if (width < 640) {
+      await more.tap(); await f.getByRole('menu').getByText('As a learner', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
+      await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
+    }
     await f.context().close();
   }
 }

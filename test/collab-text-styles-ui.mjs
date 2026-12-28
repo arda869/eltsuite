@@ -78,7 +78,7 @@ await withDocument(async ({ d, editor, text, set, at, css, menu, shot, print, wo
 
   // 6. Deleting one says what happens to its text; the text stays as Normal text, and Undo brings the style back.
   await at('stall:'); await text.getByRole('button', { name: 'Change New word' }).click(); await text.getByRole('button', { name: 'Delete style…' }).click();
-  await d.getByText('Text that uses it stays, and becomes Normal text.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
+  await d.getByText('Text that uses it stays, but its style changes to Normal text. You can undo this.').waitFor(); await shot('styles-delete'); await d.getByRole('button', { name: 'Delete style', exact: true }).click();
   await until(async () => (await radio('Normal text').getAttribute('aria-checked').catch(() => '')) === 'true', 'Normal text');
   assert.equal(await css('.cd-host p[data-pstyle^=s-]', 'fontStyle'), 'normal');
   await d.waitForTimeout(800); await editor((e) => e.commands.focus()); await d.keyboard.press('Control+z');

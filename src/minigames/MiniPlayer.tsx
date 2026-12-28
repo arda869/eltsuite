@@ -27,6 +27,7 @@ import type { Engine } from './three/engine';
 import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
 import { arrivals, blows } from './impact';
 import { ResultStars, Rolling, Score, STAMPS, Tries } from './Tally';
+import { buzz, type Buzz } from '../lib/buzz';
 import './minigames.css';
 import './simple.css';
 import './feel.css';
@@ -114,7 +115,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // What an answer feels like (feel.ts): `landing` waits for the moment its world says the hit has landed.
   const feel = useRef<Feel>(); feel.current ??= new Feel(() => root.current, calmNow);
   /** The next answers come in one after another, this many ms apart. 0: they are there. */
-  const speaking = useRef(0), coming = useRef(0), pressable = useRef<Hit[]>([]), pressed = useRef<{ id: string | null; el: Element | null; x: number; y: number; at: number } | null>(null), landing = useRef<{ how: 'right' | 'wrong' | 'lost' | 'part'; hit: Hit | null; el: Element | null; spot: { x: number; y: number }; streak: number; timer: number } | null>(null);
+  const speaking = useRef(0), coming = useRef(0), pressable = useRef<Hit[]>([]), pressed = useRef<{ id: string | null; el: Element | null; x: number; y: number; at: number } | null>(null), landing = useRef<{ how: 'right' | 'wrong' | 'lost' | 'part'; hit: Hit | null; el: Element | null; spot: { x: number; y: number }; streak: number; own: boolean; timer: number } | null>(null);
+  // The word this person has just answered. Only their own answers make their phone vibrate, sound on or off, and none in an exam.
+  const mine = useRef<number | null>(null), feelIt = useRef((what: Buzz) => { if (!root.current?.closest('[data-still]')) buzz(what); });
   sounds.current ??= new Sounds(game.settings.sound, game.game, lookOf(game, usual) === 'adult');
   // Everything a world or a clock may ask for between two drawings of this page.
   const now = useRef({ play: given, game, me, others, people, clock, onPlay, onAnswer, onDone, onScreen: true, reading, space, load, look, face });
@@ -128,6 +131,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const f = feel.current!, bad = l.how === 'wrong' || l.how === 'lost';
     if (l.hit && !calmNow()) engine.current?.strike(blows(l.how === 'part' ? 'part' : bad ? 'wrong' : 'right', l.hit, pressable.current.length > 1 ? pressable.current : [], performance.now()));
     if (l.how === 'part') return;
+    if (l.own) feelIt.current(bad ? 'no' : 'tick');
     if (l.el) f.press(l.el, bad ? 'wrong' : 'right');
     f.hit(bad ? 'wrong' : 'right', l.spot, l.how === 'lost' ? 1.3 : Math.min(1.6, 1 + l.streak * 0.12));
     if (bad) f.come(); else f.stars(l.streak >= 3 ? 5 : 3, l.spot, (k) => sounds.current!.star(k));
@@ -136,13 +140,14 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const feels = useCallback((p: MiniPlay, i: number, mark: MiniMark, before: MiniMark) => {
     const how = whatOf(mark, before), r = root.current; if (!how || !r) return;
     if (landing.current) land();
+    const ownOne = mine.current === i; mine.current = null;
     const q = now.current.game, it = wordsOf(q, p)[i], k = kindOf(q.game), last = pressed.current && performance.now() - pressed.current.at < 2500 ? pressed.current : null, more = (mark.n ?? 0) > (before.n ?? 0);
     const hit = how === 'lost' && !more ? null : struckIn(pressable.current, how === 'right' ? k.answer(it) : how === 'part' ? undefined : mark.w?.[mark.w.length - 1], last?.id ?? (mark.q !== undefined ? `q${mark.q}` : null)), v = room.current.frame;
     // On a card it is the answer that was chosen, whoever chose it.
     const chosen = k.card && !last?.el ? r.querySelector('.mini-quiz-answers .is-chosen, .mini-quiz-answers .is-right') : null, own = last?.el ? { el: last.el, x: last.x, y: last.y } : chosen && { el: chosen, ...middle(chosen, r) };
     const at = how === 'right' && hit && !calmNow() ? LANDS_AT[q.game] ?? hit : hit, spot = at ? { x: v.x + at.x * v.w, y: v.y + at.y * v.h } : own ? { x: own.x, y: own.y } : { x: v.x + v.w / 2, y: v.y + v.h * 0.5 };
     if (how !== 'part') feel.current!.expect();
-    landing.current = { how, hit, el: hit ? null : own?.el ?? null, spot, streak: how === 'right' ? streakOf(p) : 0, timer: window.setTimeout(land, how === 'part' || k.card ? 0 : 1100) };
+    landing.current = { how, hit, el: hit ? null : own?.el ?? null, spot, streak: how === 'right' ? streakOf(p) : 0, own: ownOne, timer: window.setTimeout(land, how === 'part' || k.card ? 0 : 1100) };
     if (how === 'part' || !world.current) land();
   }, [land]);
   /** A world's sounds. Those of an answer say that it has landed. */
@@ -186,9 +191,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const tell = (i: number, w: string, ok: boolean, what: string) => { const k = markOf(now.current.play!, i); now.current.onAnswer?.({ index: i, word: w, ok, said: what, tries: (k.n ?? 0) + (k.r ? 1 : 0) }); };
     return {
       turn,
-      right: () => { const c = word(); if (!c) return; commit(answerRight(now.current.game, c.p, c.i, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), true, kindOf(now.current.game.game).answer(c.it)); setSaid(`Right. ${stop(kindOf(now.current.game.game).name(c.it))}`); },
-      wrong: (what: string) => { const c = word(); if (!c) return; setSaid(`Not ${stop(what)}`); commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), false, what); },
-      caught: () => { const c = word(); if (c) commit(caught(now.current.game, c.p, c.i, g())); },
+      right: () => { const c = word(); if (!c) return; mine.current = c.i; commit(answerRight(now.current.game, c.p, c.i, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), true, kindOf(now.current.game.game).answer(c.it)); setSaid(`Right. ${stop(kindOf(now.current.game.game).name(c.it))}`); },
+      wrong: (what: string) => { const c = word(); if (!c) return; setSaid(`Not ${stop(what)}`); mine.current = c.i; commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), false, what); },
+      caught: () => { const c = word(); if (!c) return; mine.current = c.i; commit(caught(now.current.game, c.p, c.i, g())); },
       placed: (n: number) => { const c = word(); if (c) commit(lettersPlaced(c.p, c.i, n, g())); },
       mended: (n: number) => { const c = word(); if (c) commit(partMended(c.p, c.i, n, g())); },
       reply: (v: string) => {
@@ -196,7 +201,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         const { game: q, me: by, people: all } = now.current, next = replied(q, c.p, v, g(), by, all), a = markOf(c.p, c.i), b = markOf(next, c.i);
         if (next === c.p) return;
         if ((b.n ?? 0) > (a.n ?? 0)) setSaid(`Not ${stop(b.w?.[b.w.length - 1] ?? 'that')}`);
-        commit(next);
+        mine.current = c.i; commit(next);
         if (b.r || (b.n ?? 0) > (a.n ?? 0)) tell(c.i, c.it.w, !!b.r, b.r ? (v.startsWith('a:') && v.slice(2)) || kindOf(q.game).answer(c.it) : b.w?.[b.w.length - 1] ?? '');
       },
       steer: (v: unknown) => { const c = word(); if (c) commit(steered(c.p, v, g(), now.current.me)); },
@@ -419,7 +424,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // The result, once for each play that ends here.
   useEffect(() => {
     if (!over || !play || !inside || told.current === play.go) return;
-    told.current = play.go; sounds.current!.play(ending?.stars === null || kind.talk ? 'end' : stars === 3 ? 'end3' : stars ? 'end1' : 'end0'); if (ending?.stars !== null && !kind.talk) { if (!calmNow()) for (let k = 0; k < stars; k++) window.setTimeout(() => { if (now.current.play?.d) sounds.current!.star(k * 2); }, STAMPS[k]); if (stars) feel.current!.party(look === 'adult' ? ['#f0c27c', '#d98f63', '#8fb8a8', '#f8f5ef', '#7f9bbf'] : ['#ffd23e', '#ff6b6b', '#36b37e', '#3b9fec', '#ff9f43', '#ffffff'], stars === 3 ? 84 : 28); } { const r = resultOf(game, play); onDone?.(r); setSaid(kind.card && ending ? `${stop(ending.title)}${ending.line ? ' ' + stop(ending.line) : ''}` : ['Finished.', ending && stop(ending.title), kind.talk ? stop(many(r.right, kind.noun)) : `${r.right} of ${r.total} right.`].filter(Boolean).join(' ')); } /* Under the final scores it waits: `stay` brings the keyboard here when they go. */ if (!finals) root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
+    told.current = play.go; if (stars && ending?.stars !== null && !kind.talk) feelIt.current('done'); sounds.current!.play(ending?.stars === null || kind.talk ? 'end' : stars === 3 ? 'end3' : stars ? 'end1' : 'end0'); if (ending?.stars !== null && !kind.talk) { if (!calmNow()) for (let k = 0; k < stars; k++) window.setTimeout(() => { if (now.current.play?.d) sounds.current!.star(k * 2); }, STAMPS[k]); if (stars) feel.current!.party(look === 'adult' ? ['#f0c27c', '#d98f63', '#8fb8a8', '#f8f5ef', '#7f9bbf'] : ['#ffd23e', '#ff6b6b', '#36b37e', '#3b9fec', '#ff9f43', '#ffffff'], stars === 3 ? 84 : 28); } { const r = resultOf(game, play); onDone?.(r); setSaid(kind.card && ending ? `${stop(ending.title)}${ending.line ? ' ' + stop(ending.line) : ''}` : ['Finished.', ending && stop(ending.title), kind.talk ? stop(many(r.right, kind.noun)) : `${r.right} of ${r.total} right.`].filter(Boolean).join(' ')); } /* Under the final scores it waits: `stay` brings the keyboard here when they go. */ if (!finals) root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Music: quiet, only on this device's own game, or on the teacher's screen when several play. Not in the games that are listened to.

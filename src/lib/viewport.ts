@@ -5,7 +5,7 @@ import { PHONE } from './useMedia';
 // such as an open chat use --vv-h and --vv-top, so what you type stays just above the keyboard.
 // html[data-phone] is a phone (PHONE in useMedia.ts), html[data-keyboard] one with its keyboard open.
 export function startViewport() {
-  const m = window.matchMedia(PHONE), phone = () => document.documentElement.toggleAttribute('data-phone', m.matches);
+  const m = window.matchMedia(PHONE), phone = () => { document.documentElement.toggleAttribute('data-phone', m.matches); setStill(); };
   phone();
   m.addEventListener('change', phone);
   const vv = window.visualViewport;
@@ -35,24 +35,37 @@ export function startViewport() {
   });
 }
 
-// Browser zoom works everywhere (pinch, Ctrl/Cmd and the wheel, Ctrl/Cmd and + or −): people with low
-// vision rely on it. The exception is a surface that zooms itself (Collab's pages, the
-// whiteboard, anything with touch-action: none): there a pinch or Ctrl+wheel zooms that surface, not
-// the whole page. Double-tap zoom is off through touch-action in cohesion.css, so fast taps still work.
+// On a computer and a tablet browser zoom works everywhere (pinch, Ctrl/Cmd and the wheel, Ctrl/Cmd and + or −): people
+// with low vision rely on it. The exception is a surface that zooms itself (Collab's pages, the whiteboard, anything
+// with touch-action: none): there a pinch or Ctrl+wheel zooms that surface, not the whole page. Double-tap zoom is off
+// through touch-action in cohesion.css, so fast taps still work.
+// On a phone the screens of the app keep still, as in any app: a pinch zooms only a picture, a PDF, a page or a calendar
+// that zooms itself. Text size is in Settings and the phone's own settings. Public pages are web pages and still zoom.
 const zoomsItself = (t: EventTarget | null) => {
   for (let el = t instanceof Element ? t : null; el && el !== document.documentElement; el = el.parentElement) {
     if (getComputedStyle(el).touchAction === 'none') return true;
   }
   return false;
 };
+const VIEW = 'meta[name="viewport"]', STILL = ', maximum-scale=1';
+let publicPages = 0;
+/** The page itself can't be zoomed: a phone, inside the app. An iPhone would also zoom into a small field and stay there. */
+const keepsStill = () => document.documentElement.hasAttribute('data-phone') && !publicPages;
+function setStill() {
+  const still = keepsStill(), meta = document.querySelector<HTMLMetaElement>(VIEW);
+  document.documentElement.toggleAttribute('data-still-page', still);
+  if (meta) meta.content = meta.content.replace(STILL, '') + (still ? STILL : '');
+}
+/** A public page is open: a phone may zoom it. Returns what to do when it closes. */
+export function publicPageOpen() { publicPages++; setStill(); return () => { publicPages--; setStill(); }; }
 export function stopPinchZoom() {
-  const stop = (e: Event) => { if (e.cancelable && zoomsItself(e.target)) e.preventDefault(); };
+  const stop = (e: Event) => { if (e.cancelable && (keepsStill() || zoomsItself(e.target))) e.preventDefault(); };
   // iPhone and iPad Safari send their own gesture events for a pinch.
   document.addEventListener('gesturestart', stop, { passive: false });
   document.addEventListener('gesturechange', stop, { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
   // A trackpad pinch on a computer arrives as a wheel event with Ctrl held.
-  window.addEventListener('wheel', (e) => { if (e.ctrlKey) stop(e); }, { passive: false });
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey && e.cancelable && zoomsItself(e.target)) e.preventDefault(); }, { passive: false });
 }
 
 // How much room this browser keeps for a scroll bar with our styles (none on a phone), so a page that scrolls keeps the

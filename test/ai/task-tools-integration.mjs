@@ -117,7 +117,7 @@ try {
  const budgetBefore=(await db.doc('aiBudgets/'+new Date().toISOString().slice(0,7)).get()).get('committedMicroUsd');
  globalThis.fetch=async()=>({ok:false,status:429,json:async()=>({error:{code:'credit_balance_exhausted',message:'PRIVATE PROVIDER DATA'}})});
  const unavailable=await call({action:'taskTools',mode:'next',step:'ideas',requestId:'no-credit'});
- assert.equal(unavailable.status,'failed');assert.match(unavailable.error,/no credit/);assert.equal(unavailable.error.includes('PRIVATE'),false);
+ assert.equal(unavailable.status,'failed');assert.match(unavailable.error,/our account with the AI service has run out/);assert.equal(unavailable.error.includes('PRIVATE'),false);
  assert.equal((await db.doc('aiPrivate/'+uid+'/jobs/no-credit').get()).get('reason'),'billing');
  assert.equal((await db.doc('aiBudgets/'+new Date().toISOString().slice(0,7)).get()).get('committedMicroUsd'),budgetBefore);
  console.log('Lesson tools: private missing keys, preserved existing keys/content, linked variants, append ordering, idempotency, stale-edit protection and class access passed (mock provider).');
