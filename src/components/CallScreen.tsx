@@ -192,7 +192,7 @@ const callMeIsOwner = () => ownerNow;
 
 // The tiles, laid out for the space: a shared screen large with the cameras beside it; two people
 // with yourself small in the corner; more in the grid that fits them best.
-function Stage({ s, teacher, compact, waiting }: { s: EngineState; teacher: boolean; compact?: boolean; waiting?: string }) {
+function Stage({ s, teacher, compact, waiting, voice }: { s: EngineState; teacher: boolean; compact?: boolean; waiting?: string; /** A voice call: whose it is and what is happening, or for how long. */ voice?: { name: string; line: string } }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
   useLayoutEffect(() => {
@@ -264,6 +264,17 @@ function Stage({ s, teacher, compact, waiting }: { s: EngineState; teacher: bool
       </div>
     );
   }
+  // A voice call between two people: the other person, quietly, until somebody turns a camera on.
+  const them = tiles.find((t) => !t.local);
+  if (voice && tiles.length <= 2 && !tiles.some((t) => t.video || t.screenTrack)) body = (
+    <div className={'ks-voice' + (them && s.speaker === them.id ? ' speaking' : '')}>
+      <span className="ks-voice-face">{them?.photo && !them.avatar ? <img src={them.photo} alt="" referrerPolicy="no-referrer" width={128} height={128} /> : <Avatar k={them?.avatar} name={them?.name ?? voice.name} size={128} />}</span>
+      <b>{them?.name ?? voice.name}</b>
+      <span role="status">{voice.line}</span>
+      {them && !them.audio && <span className="ks-voice-note"><I n="micOff" s={15} />{them.name.split(' ')[0]}’s microphone is off</span>}
+      {them?.network === 'bad' && <span className="ks-voice-note">Weak connection</span>}
+    </div>
+  );
   return (
     <div className="ks-stage" ref={box}>
       {body}
@@ -675,7 +686,7 @@ export function CallScreen({ page }: { page?: boolean }) {
             )}
           </header>
           <div className="ks-body">
-            <Stage s={s} teacher={teacher} waiting={calling.waiting} />
+            <Stage s={s} teacher={teacher} waiting={calling.waiting} voice={call.kind === 'audio' ? { name: call.title, line: people_ < 2 ? calling.waiting ?? 'Waiting for others to join' : calling.since ? clock(now - calling.since) : '' } : undefined} />
             {people && <People s={s} teacher={teacher} call={call} onClose={() => setPeople(false)} />}
           </div>
           {s.ask && (
