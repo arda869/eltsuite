@@ -76,6 +76,7 @@ import { highlightBg } from '../editor/Highlight';
 import { textColor } from '../editor/TextColor';
 import { cellBg, cellCss, reactCss, resolveTable, tableClass, tableCss, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import '../editor/table.css';
+import '../lessons/edges.css';
 import { Icon } from '../editor/Icons';
 import { Sym } from '../editor/Symbols';
 import { Board, type BoardAttrs, type BoardMe } from './Board';

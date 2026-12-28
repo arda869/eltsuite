@@ -159,6 +159,22 @@ async function yourClass(s, BASE) {
   }
 }
 
+async function edges(s, BASE) {
+  const Q = { id: 'edge', title: 'What can be seen', content: [{ type: 'choice', attrs: { id: 'e1', display: 'radio', options: ['one', 'two'], answer: null } }, { type: 'dropgap', attrs: { id: 'e2', answer: '' } }, { type: 'gap', attrs: { id: 'e3', answers: [] } }] };
+  for (const style of ['adult', 'young', 'exam']) for (const theme of ['light', 'dark']) {
+    const x = await learner(s, BASE, { style }), { f } = x;
+    await f.evaluate(({ Q, theme }) => { const fs = JSON.parse(localStorage.mockfs), at = Object.keys(fs).find((k) => k.endsWith('/items/phone-lesson/tasks/gaps')); fs[at].content.content.push({ type: 'paragraph', content: Q.content }); localStorage.mockfs = JSON.stringify(fs); localStorage.setItem('ll.theme', theme); }, { Q, theme });
+    await x.open('gaps'); await f.locator('.task-body .drop-slot').waitFor(); await pic(f, `edges-${style}-${theme}`);
+    const low = await f.evaluate(() => {
+      const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = (c, on) => { cv.clearRect(0, 0, 1, 1); if (on) { cv.fillStyle = `rgb(${on})`; cv.fillRect(0, 0, 1, 1); } cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data]; };
+      const back = (e) => { const all = []; for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; all.push(c); if (rgb(c)[3] === 255) break; } return all.reverse().reduce((on, c) => rgb(c, on).slice(0, 3), [255, 255, 255]); };
+      const L = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; }, ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+      return [...document.querySelectorAll('.task-body :is(.radio, .gap-input, .drop-slot)')].flatMap((e) => { const c = getComputedStyle(e), on = back(e.parentElement), line = c.boxShadow !== 'none' && c.borderBottomWidth === '0px' ? c.boxShadow.match(/^(?:rgba?|color)\([^)]*\)/)[0] : c.borderBottomColor; if (e.matches('.radio') && c.borderBottomColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(e, '::before').content !== 'none') return []; const r = ratio(rgb(line, on).slice(0, 3), on); return r >= 3 ? [] : [`${e.className} ${r.toFixed(2)}`]; });
+    });
+    assert.deepEqual(low, [], `${style}, ${theme}: too pale to see`); await x.ctx.close();
+  }
+}
+
 export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
@@ -167,4 +183,5 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),
   'A thumb on a phone: Your class while teaching has one button for a learner': seen('yourClass', yourClass),
+  'A thumb on a phone: circles and gap lines can be seen, light and dark, in every lesson style': seen('edges', edges),
 };
