@@ -78,9 +78,10 @@ async function lessons(s, BASE) {
   await make.tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
   assert.equal(new URL(f.url()).pathname, '/');
   await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('My Files, New');
-  await f.goto(`${BASE}/lessons`); const cards = f.locator('.mk-card'); await cards.first().waitFor();
-  await cards.first().tap(); await told('Lessons, blank'); await cards.nth(1).tap(); await told('Lessons, a template');
-  await f.getByRole('button', { name: 'More templates' }).tap(); await f.getByRole('dialog').locator('.mk-card').first().tap(); await f.getByRole('button', { name: 'Make this lesson', exact: true }).first().tap(); await told('More templates');
+  await f.goto(`${BASE}/lessons`); // + Make opens the ways to start: blank, then the templates, then all of them.
+  const make2 = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'), first = ways.locator('.mks-first');
+  await make2.tap(); await first.tap(); await told('Lessons, blank'); if (!(await ways.count())) await make2.tap(); await ways.locator('.mk-card').first().tap(); await told('Lessons, a template');
+  if (!(await ways.count())) await make2.tap(); await ways.getByRole('button', { name: 'All templates' }).tap(); await f.getByRole('dialog').locator('.mk-card').first().tap(); await f.getByRole('button', { name: 'Make this lesson', exact: true }).first().tap(); await told('More templates');
   await f.goto(`${BASE}/class/${s.demo.classId}`); const add = f.getByRole('button', { name: /^(\+ )?Add$/ }).first(); await add.tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('A class, Add');
   // Self-practice is offered with what a phone can make: cards.
   await add.tap(); await f.getByRole('menuitem', { name: 'Self-practice' }).tap(); await f.getByText('On your phone you can add flashcards.').waitFor(); assert.equal(await f.getByRole('radio', { name: 'Tasks', exact: true }).count(), 0); await pic(f, 'self-practice');

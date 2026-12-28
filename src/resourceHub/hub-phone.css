@@ -1,6 +1,6 @@
 /* The Resource Hub on a phone: search, the levels, the class and the places in rows to push along, then the activities. */
-html[data-phone] .rh-app-shell .hb-frame { display: block; padding: 0; }
-html[data-phone] .rh-app-shell .hb-panel { padding: 14px 16px calc(24px + var(--phone-bar)); border: 0; border-radius: 0; background: none; }
+html[data-phone] .rh-app-shell .hb-frame { display: block; padding: 0 16px; }
+html[data-phone] .rh-app-shell .hb-panel { padding: 14px 0 calc(24px + var(--phone-bar)); border: 0; border-radius: 0; background: none; }
 html[data-phone] .rh-app-shell .rh-content { padding-bottom: 0; scrollbar-gutter: auto; }
 html[data-phone] .hb-tools.hb-tools { display: flex; flex-wrap: nowrap; margin: 0 0 12px; } html[data-phone] .hb-tools .af-q { flex: 1; height: 48px; border-radius: 12px; background: var(--paper); }
 html[data-phone] .hb-tools .ma-tool { flex: none; justify-content: center; min-width: 48px; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--paper); }
