@@ -23,7 +23,7 @@ import { useThreads, useUnreadThreads } from '../lib/discussion';
 import { db } from '../lib/firebase';
 import { theme } from '../lib/themes';
 import { openSearch } from '../search/SearchLauncher';
-import { PhoneBack, PhoneBar, usePhone } from './phone';
+import { AccountPanel, PhoneBack, PhoneBar, usePhone } from './phone';
 import './learner-bar.css';
 import '../notebook/inLesson.css';
 
@@ -122,8 +122,8 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
   const [reading, setReading] = useState(false);
   const guest = isGuestTab();
   const [dialog, setDialog] = useState<'' | 'picture' | 'app' | 'secret'>('');
-  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false)), menu = useRef<HTMLDivElement>(null);
-  useLeaving(menu, open);
+  const phone = usePhone(), ref = useDismiss<HTMLDivElement>(open && !phone, () => setOpen(false)), menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open && !phone);
   if (!user) return null;
   const name = profile?.displayName ?? '';
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
@@ -140,7 +140,7 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
         {profile?.avatar ? <Avatar k={profile.avatar} size={36} /> : initials(name)}
       </button>
       {open && (
-        <div ref={menu} className="menu" role="menu">
+        <AccountPanel box={menu} onClose={() => setOpen(false)}>
           <div className="who">
             <strong>{name}</strong>
             {!guest && <span className="hint">{c?.name}</span>}
@@ -159,7 +159,7 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
           {guest
             ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your teacher keeps your answers. To come back, join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
             : row('signOut', 'Sign out', () => void signOutNow())}
-        </div>
+        </AccountPanel>
       )}
       {dialog === 'secret' && c && learnerId && <MySecretDialog classId={classId} classCode={c.classCode} learnerId={learnerId} onClose={() => setDialog('')} />}
       {dialog === 'app' && <AppSetupDialog onClose={() => setDialog('')} />}

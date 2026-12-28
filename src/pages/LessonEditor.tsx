@@ -606,8 +606,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teachingHere, showMarkerSetting]);
 
-  // While teaching, tell learners which task the teacher is on.
+  // While teaching, tell learners which task the teacher is on. Coming back to a lesson that is on opens the task the class
+  // is on, not the first one: `settled` once that is done, or when it started here or a link asked for a task.
+  const settled = useRef(new URLSearchParams(window.location.search).has('task'));
   useEffect(() => {
+    if (teachingHere && selected && !settled.current) {
+      settled.current = true;
+      if (live?.taskId && live.taskId !== selected && tasks.some((t) => t.id === live.taskId && t.kind !== 'section')) return setSelected(live.taskId);
+    }
     if (teachingHere && selected && live?.taskId !== selected) setLive(classId, { taskId: selected, ...(live?.sync && live.syncRoom ? { roomTask: { ...(live.roomTask ?? {}), [live.syncRoom]: selected } } : {}) }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teachingHere, selected]);
@@ -1151,7 +1157,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // A Flashcards race ends with the lesson, so phones go back to it.
     // Groups in their own rooms end with the lesson too, and the rooms are given back.
     if (teachingHere) { if (live?.groupsOn) await endGroups(classId, groupRooms).catch((e) => console.error(e)); await setLive(classId, { teaching: false, sync: false, board: null, notebook: null, groupsOn: null, compare: null }); void clearReady(classId).catch(() => {}); setCallStage('task'); void endRace(classId).catch(() => {}); }
-    else
+    else {
+      settled.current = true;
       await setLive(classId, {
         sync: false,
         groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
@@ -1161,6 +1168,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         teacherName: (user?.displayName || user?.email?.split('@')[0] || tr('Your teacher')).split(' ')[0],
         teacherUid: user?.uid ?? '',
       });
+    }
   }
 
   // Load the selected task (with its answer key) into the editor once per selection.
