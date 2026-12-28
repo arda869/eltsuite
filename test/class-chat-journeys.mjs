@@ -142,6 +142,16 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     await pick(p, pane, 'Who can write in this lesson', 'Everyone can write'); await sheet.locator('.ProseMirror').waitFor();
     // Back to the lesson, and as it was: the class's own setting didn't change.
     await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); need((await fsOf(p))[d.C].messaging?.write !== 'teachers', 'The lesson’s choice changed the class’s own setting.');
+    // The pane in a window of its own: the chat's lists and menus open there, by their buttons, not on the page behind.
+    const [w] = await Promise.all([s.ctx.waitForEvent('page'), p.getByRole('button', { name: 'Open in a separate window' }).click()]);
+    await w.locator('.rm-tablist [data-tab="chat"]').click(); const own = w.locator('.lc-chat'); await write(w, own, 'Two minutes left.');
+    await pick(w, own, 'Who can write in this lesson', 'Only teachers can write');
+    await own.locator('.chat-plus').click(); await w.getByRole('menu').waitFor(); need(!(await p.getByRole('menu').count()), 'The menu opened on the page behind the window.');
+    const [button, menu, room] = [await own.locator('.chat-plus').boundingBox(), await w.getByRole('menu').boundingBox(), await w.evaluate(() => innerHeight)];
+    need(menu.y >= 0 && menu.y + menu.height <= room && Math.abs(menu.x - button.x) < 40, `The menu isn’t by its button: ${JSON.stringify([button, menu, room])}`);
+    await w.keyboard.press('ArrowDown'); await w.keyboard.press('Escape'); await w.getByRole('menu').waitFor({ state: 'detached' });
+    await own.locator('.chat-emoji').click(); const emoji = w.getByRole('dialog', { name: 'Emoji', exact: true }); await emoji.getByRole('option').first().waitFor(); const e = await emoji.boundingBox(), wide = await w.evaluate(() => innerWidth);
+    need(e.x >= 0 && e.y >= 0 && e.x + e.width <= wide && e.y + e.height <= room, `The emoji aren’t whole in the window: ${JSON.stringify([e, wide, room])}`); await w.keyboard.press('Escape'); await emoji.waitFor({ state: 'detached' }); await w.close();
     return s;
   },
   'Classroom lesson: no class chat beside it, and Messages is where it was': async (b) => {
