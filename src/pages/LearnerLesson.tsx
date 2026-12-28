@@ -125,6 +125,7 @@ import { checkSubTask } from '../lib/subtaskCheck';
 import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue, sameAnswer } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
+import { beforeLeaving } from '../lib/learningTab';
 import { Chevron } from '../components/Chevron';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
@@ -212,7 +213,10 @@ export function LearnerLesson() {
     const disconnect = () => setSaveTick(n => n + 1);
     window.addEventListener('online', reconnect);
     window.addEventListener('offline', disconnect);
+    const all = () => saves.flushAll();
+    beforeLeaving.add(all);
     return () => {
+      beforeLeaving.delete(all);
       window.removeEventListener('online', reconnect);
       window.removeEventListener('offline', disconnect);
       // Leaving the lesson saves what is still waiting, so the answers are there on any

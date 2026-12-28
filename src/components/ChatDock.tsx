@@ -12,6 +12,7 @@ import { useDirectory, whoLine } from '../lib/directory';
 import { strongAccent } from '../lib/lessonStyle';
 import { statusOf, useStatus } from '../lib/status';
 import { isProxyTab } from '../lib/proxy';
+import { isLearningTab } from '../lib/learningTab';
 import { renewPush } from '../lib/push';
 import { usePhone } from '../lib/useMedia';
 import { publishFace } from '../lib/faces';
@@ -230,7 +231,7 @@ export function ChatDock() {
 
   // Notifications on this device: renewed once a visit, so they keep arriving.
   useEffect(() => {
-    if (!user || !me || isProxyTab()) return;
+    if (!user || !me || isProxyTab() || isLearningTab()) return; // this device's notifications are the teacher's
     void renewPush(user.uid, me, profile?.role ?? 'teacher', profile?.role === 'learner' ? profile.classId ?? '' : '');
   }, [user, me]); // eslint-disable-line react-hooks/exhaustive-deps
   // Delivered: this app has the new messages (two grey ticks for the sender).

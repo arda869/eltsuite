@@ -18,6 +18,7 @@ import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { isLearningTab } from '../lib/learningTab';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Avatar } from '../components/avatars';
@@ -72,7 +73,7 @@ const GROUPS: Group[] = [
 const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
   const teacher = useAuth().profile?.role === 'teacher';
-  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
+  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k) && !(g.k === 'account' && isLearningTab())).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
@@ -288,7 +289,7 @@ export function SettingsPage() {
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
         {teacher && user && <SchwaSettings uid={user.uid} Section={Section} Row={Row} Toggle={Toggle} />}
         <Section icon="message" title="Messages">
-          <PushRow push={push} more={() => setAppOpen(true)} />
+          {!isLearningTab() && <PushRow push={push} more={() => setAppOpen(true)} />}
           <Row title="Enter to send" hint="Off: Enter starts a new line, and you send with the button">
             <Toggle label="Enter to send" on={enter} onChange={(v) => (saveEnterSend(v), setEnter(v))} />
           </Row>
@@ -362,11 +363,11 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {!teacher && user && profile?.role === 'learner' && <LearnerAccount uid={user.uid} classId={profile.classId} />}
+        {!teacher && user && profile?.role === 'learner' && !isLearningTab() && <LearnerAccount uid={user.uid} classId={profile.classId} />}
 
         {teacher && user?.email && !learnerAcct && <Section icon="lock" title="Sign-in and security"><TeacherPassword key={user.uid} user={user} /></Section>}
 
-        <Section icon="lock" title="Account">
+        {!isLearningTab() && <Section icon="lock" title="Account">
           <Row title="Sign out" hint="On this device">
             <button type="button" className="btn small-btn" onClick={signOutNow}>
               Sign out
@@ -380,7 +381,7 @@ export function SettingsPage() {
               </button>
             </Row>
           )}
-        </Section>
+        </Section>}
       </main>
       </SearchCtx.Provider>
       </GroupCtx.Provider>
@@ -638,7 +639,7 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
 export function AccountNudge({ uid, required }: { uid: string; required: boolean }) {
   const [need, setNeed] = useState(false);
   useEffect(() => {
-    if (!required) return setNeed(false);
+    if (!required || isLearningTab()) return setNeed(false); // a teacher here as a learner keeps their email to themselves
     const google = auth.currentUser?.providerData.some((p) => p.providerId === 'google.com');
     if (google) return setNeed(false);
     getDoc(doc(db, 'users', uid)).then((s) => setNeed(!s.data()?.contactEmail), () => {});
