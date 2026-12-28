@@ -43,6 +43,7 @@
 @media (max-width: 1100px) { .ch.home { flex-wrap: wrap; } .ch .attention { flex: 1 1 100%; max-width: none; } }
 @media (max-width: 640px) {
   .ch > main { gap: 16px; }
+  .ch-head { gap: 8px; } .ch-head p { text-wrap: balance; }
   .ch-part { margin-bottom: -4px; }
   .ch .ch-acts .btn { height: 44px; padding: 0 12px; }
 }

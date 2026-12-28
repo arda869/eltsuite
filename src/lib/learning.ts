@@ -4,7 +4,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { isLate } from '../../functions/learning/late.js';
 import { ask, tell } from './ask';
 import { countWords } from './classList';
-import { dayName, time, dayAndTime } from './days';
+import { dayName, dayAndTime } from './days';
 import { app, db } from './firebase';
 import { learnerEmail, learnerPassword, learnerProof } from './learners';
 import { beforeLeaving, goIn, handBack, learningNow, ownPage } from './learningTab';
@@ -112,7 +112,7 @@ export function useLearning(uid?: string): LearningClass[] | null {
     return () => { heard.delete(hear); document.removeEventListener('visibilitychange', back); window.clearInterval(every); };
   }, [any, ids]);
   return useMemo(() => links && links.map((l) => {
-    const now = known?.uid === uid ? known.classes.find((c) => c.classId === l.id) : undefined;
+    const now = known?.uid === uid ? known?.classes.find((c) => c.classId === l.id) : undefined;
     return { ...l, state: now?.state, sessions: now?.sessions ?? [], items: now?.items ?? [] };
   }).sort((a, b) => b.joinedAt - a.joinedAt), [links, tick, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 }
