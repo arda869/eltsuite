@@ -434,17 +434,17 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         Reduce background noise
       </button>
       <span className="ks-k">Background</span>
-      <div className="ks-bgs" role="radiogroup" aria-label="Background">
-        <button type="button" role="radio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
+      <div className="ks-bgs" role="group" aria-label="Background">
+        <button type="button" role="menuitemradio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
           <span>None</span>
         </button>
-        <button type="button" role="radio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
+        <button type="button" role="menuitemradio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
           <span>Blur</span>
         </button>
         {BACKGROUNDS.map((b) => (
-          <button key={b.k} type="button" role="radio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
+          <button key={b.k} type="button" role="menuitemradio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
         ))}
-        <button type="button" role="radio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="Your own picture">
+        <button type="button" role="menuitemradio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="Your own picture">
           <span>+</span>
         </button>
         <input

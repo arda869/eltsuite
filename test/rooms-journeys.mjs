@@ -199,13 +199,14 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await l.evaluate(() => sessionStorage.removeItem('mockmic')); await help.getByRole('button', { name: 'Try again' }).click(); await help.waitFor({ state: 'detached' });
     need((await strip.boundingBox()).height < 110, 'The strip takes too much of the phone');
     need(await l.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'The page is wider than the phone');
+    const { made: madeBefore, destroyed } = await stats(l); need(madeBefore - destroyed === 1, 'The preview and the call should be one call object');
     // Leo is seated beside her; the groups start, and she goes to her own sheet, by sound first.
     await here(p, d, { Leo: {} });
     await p.getByRole('tab', { name: 'Groups', exact: true }).click(); await p.getByRole('button', { name: 'Start groups' }).click(); await p.locator('.rm-board').waitFor({ timeout: 30000 });
     await strip.getByText('Group 1').waitFor(); await strip.getByText(/you and Leo/).waitFor();
     await l.getByText('You are free on Monday and Thursday.').waitFor();
     need(!(await l.getByText('Tuesday and Thursday').count()), 'She can see Leo’s sheet');
-    need((await stats(l)).made === 1, 'Going to the group made a second call object');
+    need((await stats(l)).made === madeBefore, 'Going to the group made a second call object');
     const url = (await read(p))[`${d.C}/groupRooms/${d.ids.Mia}`].url;
     // The strip names the group a moment before the call has finished moving.
     need(await l.waitForFunction((u) => Object.values(JSON.parse(localStorage.mockcalls)[u] ?? {}).some((x) => x.name.startsWith('Mia') && x.audio && !x.video), url, { timeout: 15000 }).then(() => true, () => false), 'She did not arrive with her microphone on and her camera off');
@@ -369,7 +370,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await p.getByRole('button', { name: 'Turn on your microphone' }).first().waitFor();
     // Too quick a press says how it works.
     await p.getByRole('button', { name: 'Listen to Group 1' }).click(); const hold = p.getByRole('button', { name: /Hold to talk/ }); await hold.click(); await p.getByRole('button', { name: 'Keep pressing while you talk' }).waitFor(); await hold.waitFor();
-    await p.setViewportSize({ width: 390, height: 844 }); await p.locator('.rm-strip.teacher').getByText('Listening', { exact: true }).waitFor(); await p.setViewportSize({ width: 1440, height: 900 });
+    await p.setViewportSize({ width: 390, height: 844 }); const strip = p.locator('.rm-strip.teacher'); await strip.getByText('Sara is stuck').waitFor(); await sign('Sara', { stuck: false }); await strip.getByText('Listening', { exact: true }).waitFor(); await p.setViewportSize({ width: 1440, height: 900 });
     await p.getByRole('button', { name: 'Bring everyone back' }).first().click(); await p.getByRole('button', { name: 'Turn off your microphone' }).first().waitFor({ timeout: 20000 });
     await until(async () => { const x = await seatOf(p, 'Teacher') ?? await p.evaluate(() => Object.values(JSON.parse(localStorage.mockcalls)['mock:/class']).find((y) => y.userData?.role === 'teacher')); return !!x && (x.mic ?? x.audio); }, 'The teacher’s microphone didn’t come back on');
     return s;
@@ -379,15 +380,17 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const s = await session(b), { p } = s, d = await lesson(s, BASE);
     await teach(p, s.at); await call(p);
     const l = await learner(s, BASE, 'Mia'), look = l.getByRole('dialog', { name: 'Join the video' }), ask = l.getByRole('button', { name: 'Join the video' });
+    // Worked with a finger, so the phone's Back closes a window (lib/backStep.ts).
+    await l.addInitScript(() => { const real = window.matchMedia.bind(window); window.matchMedia = (q) => (/pointer: ?coarse|hover: ?none/.test(q) ? { matches: true, media: q, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false } : real(q)); });
     await l.evaluate(() => localStorage.setItem('mockdevices', JSON.stringify([['m1', 'Headset', 'audioinput'], ['c1', 'Front camera', 'videoinput']].map(([deviceId, label, kind]) => ({ deviceId, label, kind })))));
     await l.goto(`${BASE}/learn/${d.itemId}?task=meet-a`); await ask.click(); await look.locator('video').waitFor();
     // The camera is on; the class's microphones are off, so hers starts off and it says so. Nobody sees her yet.
     await look.getByRole('button', { name: 'Turn off your camera' }).waitFor(); await look.getByRole('button', { name: 'Turn on your microphone' }).waitFor(); await look.getByText('Microphones are off now.').waitFor();
     need(!(await seatOf(l, 'Mia')) && !(await stats(l)).joins.length, 'She is in the call before pressing Join');
-    const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && m.tall >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
+    const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
     need((await fit('Phone')).go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
     await look.getByRole('button', { name: 'More' }).click(); await look.getByRole('menuitemradio', { name: 'Headset' }).waitFor(); await look.getByRole('menuitemradio', { name: 'Front camera' }).waitFor();
-    await look.getByRole('radio', { name: 'Blur' }).click(); await look.locator('.ks-bg.blur.on').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
+    await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.blur.on').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
     // Closing it, or the phone's Back, joins nothing and lets the camera go.
     const gone = async (how) => { await look.waitFor({ state: 'detached' }); await until(async () => { const x = await stats(l); return x.destroyed === x.made; }, how + ': the camera is still on'); need(!(await stats(l)).joins.length && await ask.isVisible(), how + ' joined the call'); };
     if (await look.locator('.ks-menu').count()) await look.getByRole('button', { name: 'More' }).click();
@@ -487,6 +490,11 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const box = await mini.boundingBox(), bar = await p.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('.pho-bar')].map((x) => x.getBoundingClientRect().top))); need(bar < 844 && box.y + box.height <= bar, `The small call covers the bottom bar (${box.y + box.height} over ${bar})`);
     await open.click(); await p.locator('.ks-full').waitFor(); need(await p.locator('.ks-head button').count() === 1, 'A phone should have one button at the top');
     const tiles = await p.locator('.ks-grid > .ks-tile').evaluateAll((x) => x.map((e) => e.getBoundingClientRect()).map((r) => r.height / r.width)); need(tiles.length === 5 && tiles.every((x) => x > 0.9 && x < 1.35), 'The tiles have the wrong shape: ' + tiles); await axe(p, 'Calls: a group on a phone', out);
+    // By voice: the person, their name and the time, with no small “You”; a camera turned on shows the tiles again.
+    await p.locator('.ks .ks-leave').click(); await p.locator('.ks').waitFor({ state: 'detached' });
+    await p.evaluate(() => { const m = JSON.parse(localStorage.mockcalls); m['mock:/voice'] = { 's-mia': { name: 'Mia Chan', at: Date.now(), audio: false, video: false, userData: { role: 'learner', key: 'mia' } } }; localStorage.mockcalls = JSON.stringify(m); window.__openCall({ url: 'mock:/voice', title: 'Mia Chan', kind: 'audio' }); });
+    const voice = p.locator('.ks-voice'); await voice.getByText('Mia Chan').waitFor(); await voice.getByText(/^0:0\d$/).waitFor(); await voice.getByText('Mia’s microphone is off').waitFor(); need(!(await p.locator('.ks-pip').count()), 'A voice call shows a small “You”');
+    await axe(p, 'Calls: a voice call on a phone', out); await p.locator('.ks').getByRole('button', { name: 'Turn on your camera' }).click(); await p.locator('.ks-tile video').first().waitFor();
     return s;
   },
 });

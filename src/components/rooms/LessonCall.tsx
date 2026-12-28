@@ -826,7 +826,7 @@ function Hold() {
   useEffect(() => () => void (live.current && setMic(false)), []);
   return (
     <Btn primary size="big" icon="talk" className={'rm-hold' + (on ? ' on' : '')} aria-pressed={on} onPointerDown={(e) => (e.currentTarget.setPointerCapture?.(e.pointerId), set(true))} onPointerUp={() => set(false)} onPointerCancel={() => set(false)} onBlur={() => set(false)} onContextMenu={(e) => e.preventDefault()} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), set(true))} onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && set(false)}>
-      <span role="status">{on ? 'They can hear you' : quick ? 'Keep pressing while you talk' : 'Hold to talk'}</span>
+      <span aria-live="polite">{on ? 'They can hear you' : quick ? 'Keep pressing while you talk' : 'Hold to talk'}</span>
     </Btn>
   );
 }
