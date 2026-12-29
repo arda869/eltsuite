@@ -14,7 +14,7 @@ export const namingRules=people=>` Give the dialogue a short, plain title of two
 async function messyVersion(auth,d){
   const words=(x,most)=>typeof x==='string'&&!!x.trim()&&x.length<=most;
   if(!d||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>40||d.lines.some(l=>!l||!words(l.speaker,60)||!words(l.text,1200))||JSON.stringify(d.lines).length>30000||!Array.isArray(d.keep??[])||(d.keep??[]).length>20||(d.keep??[]).some(k=>!words(k,60)))throw new HttpsError('invalid-argument','Use up to 40 lines, and up to 1,200 characters in a line.');
-  await reserveSpeech(auth,'dialogue');
+  await reserveSpeech(auth,'dialogue',{job:'messyScript'});
   return rewriteMessy({lines:d.lines,keep:d.keep??[],generate:args=>generate({apiKey:undefined,model:JOB_MODEL.messy_script,name:'messy_script',timeoutMs:100000,...args})});
 }
 export const recordingDialogue=onCall({region:'us-central1',secrets:[],maxInstances:3,concurrency:4,timeoutSeconds:240},async req=>{

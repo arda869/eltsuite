@@ -44,6 +44,18 @@
       "indexes": []
     },
     {
+      "collectionGroup": "visitorPasses",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sessionMailDays",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "joinLookupLimits",
       "fieldPath": "expiresAt",
       "ttl": true,

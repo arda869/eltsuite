@@ -82,13 +82,13 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
       </div>
       {busy
         ? <AiLive live={live} {...suiteWork.game} classId={classId || undefined} className="is-small" />
-        : <AiActions note={description.trim()?undefined:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} onClick={() => void create()}>Write questions</AiButton></AiActions>}
+        : <AiActions note={description.trim()?undefined:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} uses="quiz" onClick={() => void create()}>Write questions</AiButton></AiActions>}
       {error && <AiNotice kind="error" action={() => void create()} actionDisabled={busy || !description.trim()}>{error} Your description is still here.</AiNotice>}
     </>}
     {draft && <AiDraft title={`${draft.length} questions`} meta={description.slice(0, 80)} actions={<>
       <button type="button" className="btn primary" onClick={() => use(false)}>{existingCount ? 'Replace my questions' : 'Use these questions'}</button>
       {existingCount > 0 && <button type="button" className="btn" onClick={() => use(true)}>Add to my questions</button>}
-      <AiButton type="button" className="btn" disabled={busy} credits={1} onClick={() => { setDraft(null); void create(); }}>Write another set</AiButton>
+      <AiButton type="button" className="btn" disabled={busy} credits={1} uses="quiz" onClick={() => { setDraft(null); void create(); }}>Write another set</AiButton>
       <button type="button" className="btn link" onClick={() => setDraft(null)}>Discard</button>
     </>} note={existingCount > 0 ? `You already have ${existingCount} questions. Replace them, or add these at the end. You can edit everything before you save.` : 'You can edit every question before you save.'}>
       <ol className="aik-items">{draft.map(r => <li key={r.id}><span>{r.prompt}<br /><span className="aik-item-answer">{r.answer}</span>{r.choices.length > 0 && <p className="aik-item-sub">Other options: {r.choices.join(' · ')}</p>}</span></li>)}</ol>

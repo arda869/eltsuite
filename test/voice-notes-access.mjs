@@ -10,6 +10,7 @@ const projectId = 'demo-voice', require = createRequire(new URL('../functions/pa
 require('firebase-admin/app').initializeApp({ projectId });
 const db = require('firebase-admin/firestore').getFirestore();
 const { clearVoice, tryAgainFor, writeDown } = await import('../functions/messaging/voice-notes.js');
+const { patternOf } = await import('../functions/safety/words.js');
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 await env.clearFirestore();
 const LONG = 12, sound = (n = 0, secs = LONG) => { const b = Buffer.alloc(4000 * secs, n); b.set([0xff, 0xf3, 0x40, 0xc0]); return b.toString('base64'); };
@@ -22,6 +23,7 @@ try {
     'accounts/ana': { org: 'school' }, 'accounts/ben': {}, 'accounts/eve': {},
     'users/u-mia': { role: 'learner', learnerId: 'mia', classId: 'c1' }, 'users/u-leo': { role: 'learner', learnerId: 'leo', classId: 'c1' },
     'classes/c1': { teacherId: 'ana', org: 'school', messaging: { mode: 'free' } },
+    ...Object.fromEntries(['ana', 'ben', 'u-mia'].map((u) => [`aiAgreements/${u}`, { answer: 'yes' }])),
     'orgs/school': { name: 'School', adminEmails: ['ana@example.com'], teachers: { ana: { role: 'admin' } }, policy: {} },
     'chats/one': { kind: 'group', title: 'One', createdBy: 'ana', classId: 'c1', members: ['ana', 'ben', 'mia'], names: { ana: 'Ana', ben: 'Ben', mia: 'Mia' }, roles: { ana: 'teacher', ben: 'teacher', mia: 'learner' }, lastAt: 1 },
     'chats/two': { kind: 'group', title: 'Two', createdBy: 'ana', classId: 'c1', members: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, roles: { ana: 'teacher', ben: 'teacher' }, lastAt: 1 },
@@ -56,7 +58,7 @@ try {
   await assertSucceeds(send('ben', 'ben', 'b2')); // in no organisation
   assert.equal((await assertSucceeds(getDoc(shown('u-mia')))).data().voiceNotes, false);
   await assertFails(getDoc(doc(as('u-mia'), 'orgs/school')));
-  await assertFails(setDoc(shown('u-mia'), { voiceNotes: true })); await assertFails(setDoc(shown('ben'), { voiceNotes: true })); await assertFails(setDoc(shown('ana'), { voiceNotes: true, name: 'x' }));
+  await assertFails(setDoc(shown('u-mia'), { voiceNotes: true })); await assertFails(setDoc(shown('ben'), { voiceNotes: true })); await assertFails(setDoc(shown('ana'), { voiceNotes: true, secret: 'x' }));
   await db.doc('orgs/school').update({ 'policy.voiceNotes': true });
 
   // ---- heard: each person for themselves
@@ -96,6 +98,20 @@ try {
   await send('ana', 'ana', 'a2'); assert.equal(await writeDown(db, 'one', 'a2', { write }), 'off');
   await send('u-mia', 'mia', 'm2'); assert.equal(await writeDown(db, 'one', 'm2', { write }), 'off'); assert.equal(asked, 3);
   await db.doc('orgs/school').update({ 'policy.voiceWords': true });
+
+  // ---- somebody who hasn't agreed to use AI: the sound is sent, and nothing goes to the service
+  for (const [uid, by, id] of [['ana', 'ana', 'a9'], ['u-mia', 'mia', 'm9']]) {
+    await db.doc(`aiAgreements/${uid}`).set({ answer: 'later' });
+    await assertSucceeds(send(uid, by, id)); assert.equal(await writeDown(db, 'one', id, { write }), 'off'); assert.equal(asked, 3);
+    await db.doc(`aiAgreements/${uid}`).set({ answer: 'yes' });
+  }
+  // A word we don't allow is left out of what is written down, in a chat with a learner only.
+  await db.doc('filters/words').set({ plain: patternOf(['zorblat']), pattern: `(?s).*${patternOf(['zorblat'])}.*` });
+  const rude = async () => ({ w: ['You', 'zorblat!'], t: [0, 40, 50, 90] });
+  await send('ana', 'ana', 'z1'); await writeDown(db, 'one', 'z1', { write: rude }); assert.deepEqual((await db.doc('chats/one/voice/z1').get()).get('w'), ['You', '•••']);
+  await send('ana', 'ana', 'z2', voice('s-z2'), 'two'); await writeDown(db, 'two', 'z2', { write: rude }); assert.deepEqual((await db.doc('chats/two/voice/z2').get()).get('w'), ['You', 'zorblat!']);
+  await assertSucceeds(send('u-mia', 'mia', 'z3', voice('s-z3', { parts: 4, secs: 300 }))); // the longest, with every check of the rules on
+  await db.doc('filters/words').delete();
 
   // ---- forwarded: the same sound isn't paid for again, and only the same sound takes the words
   await send('ana', 'ana', 'f1', voice('s-f1', { from: { chat: 'one', msg: 'a1' } }), 'two');

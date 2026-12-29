@@ -18,12 +18,13 @@ export function SheetHead({ id, title, sub, onClose }: { id?: string; title: Rea
 
 // A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
 // (useWindowKeys has the last two, as for every window).
-export function PhoneSheet({ title, sub, onClose, children, className = '', style, clear }: {
+export function PhoneSheet({ title, sub, onClose, back, children, className = '', style, clear }: {
   title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
+  /** Opened from another sheet: the phone's Back opens that one again. */ back?: () => void;
   /** The page behind stays as bright as it was (choosing how the words on it look). */ clear?: boolean;
 }) {
   const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), id = useId();
-  const keys = useWindowKeys(box, onClose, { initial: 'window' });
+  const keys = useWindowKeys(box, onClose, { initial: 'window', back });
   useLeaving(all, true);
   useEffect(() => {
     const was = document.body.style.overflow;

@@ -323,15 +323,17 @@ Database; its rules keep each to their own part. The key is two Firebase secrets
 `CLOUDFLARE_TURN_KEY_TOKEN`; without them the function is live, the switch says what is missing and Daily carries on
 (`functions/calls/preflight.mjs`). Check with `test/own-calls-access.mjs` and `test/own-calls-ui.mjs`: real calls between two
 pages through a small relay of our own (`test/relay.mjs`), with the network cut, slow and lossy.
-Class calls on our own tool stay shut (`CLASS_CALLS_PROVEN` in `functions/calls/keys.js`) until the journeys with seven and
-thirteen people have passed from start to finish; only then change that line.
+Class calls on our own tool may be chosen (`CLASS_CALLS_PROVEN` in `functions/calls/keys.js`), and none is until a super admin
+does. Two journeys in the release checks stand for it: seven whole pages, and a class of 13 (three whole pages and ten who only
+send, `test/light-senders.mjs`). If either stops passing, set that line to `false`. Thirteen whole pages need a larger computer
+than GitHub's: they run by hand (pr-checks.yml, “calls”). No real class of 13 has been in one yet: try one person, then a small class.
 Small classes a super admin chooses by class code (`admin/calls.classes`, up to 15 people) use Cloudflare's SFU
 (`src/lib/ownRoom.ts`, `functions/calls/classCall.js`, `sfu.js`; secrets `CLOUDFLARE_SFU_APP_ID`, `CLOUDFLARE_SFU_APP_TOKEN`).
 `classes/{id}.video.own` is there while the class uses ours; `video.url` is always its Daily room, which the teacher can move
 everyone to, and where the class goes by itself when a recording starts, a sixteenth person comes or the key is missing. A
 class changes tool only when nobody is in its rooms. Every step to Cloudflare goes through our function, and no page is ever
 told a session or track name. Groups of such a class each have a call of their own. Check with `test/own-rooms-ui.mjs`,
-which has seven and thirteen real pages and a stand-in for the SFU (`test/sfu.mjs`).
+which has up to seven whole pages, a class of 13 and a stand-in for the SFU (`test/sfu.mjs`).
 Everybody sees everybody there, so what costs is the small faces, sent to each person. A face is 180 lines: calm (9 pictures
 a second) while its owner is quiet, smooth while they speak. The teacher is at most 360 lines, and only a face somebody made
 larger is 720. A larger size is made only while a page asks for it. Faces that are folded away, scrolled out of sight or in

@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { E, T, lessMotion } from '../lib/motion';
 import { justPasted } from './justPasted';
 import { withRest } from './AtRest';
@@ -465,7 +466,7 @@ function McqView({ node, updateAttributes, selected }: NodeViewProps) {
             {i === correct && <span className="right-note">correct</span>}
           </div>
         ))}
-        <span className="hint">Enter adds an option · click a letter to mark it correct</span>
+        <span className="hint">{tapWords('Enter adds an option · click a letter to mark it correct')}</span>
       </div>
     </NodeViewWrapper>
   );
@@ -700,7 +701,7 @@ export function ChoicePanel({ editor, node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          {!(asking && node.attrs.display === 'radio') && <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : 'Type the options here. Press Enter for the next one. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>}
+          {!(asking && node.attrs.display === 'radio') && <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : tapWords('Type the options here. Press Enter for the next one. Click ') + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>}
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>

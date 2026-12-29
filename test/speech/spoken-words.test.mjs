@@ -16,7 +16,7 @@ const RATE = 24000;
 const tone = (seconds, loud = 9000) => { const b = Buffer.alloc(Math.round(seconds * RATE) * 2); for (let i = 0; i < b.length / 2; i++) b.writeInt16LE(Math.round(Math.sin(i / 12) * loud), i * 2); return b; };
 /** Enough of Firestore for the service: documents, a transaction at a time, and getAll. */
 function fakeDb() {
-  const docs = new Map(), snap = (path) => ({ exists: docs.has(path), get: (k) => docs.get(path)?.[k], data: () => docs.get(path) });
+  const docs = new Map([['aiAgreements/teacher', { answer: 'yes' }]]), snap = (path) => ({ exists: docs.has(path), get: (k) => docs.get(path)?.[k], data: () => docs.get(path) });
   let line = Promise.resolve();
   const doc = (path) => ({ path, get: async () => snap(path), set: async (v) => void docs.set(path, structuredClone(v)), delete: async () => void docs.delete(path) });
   return { docs, doc, getAll: async (...refs) => refs.map((r) => snap(r.path)), runTransaction: (f) => (line = line.catch(() => {}).then(() => f({ get: async (r) => snap(r.path), set: (r, v) => docs.set(r.path, structuredClone(v)) }))) };
@@ -88,6 +88,16 @@ test('a sound is made once, and then everybody has it', async () => {
   assert.deepEqual(db.docs.get('spokenWordUse/teacher').made, 1); assert.equal(db.docs.has('spokenWordUse/learner'), false, 'what is already made is free');
   assert.equal([...db.docs.keys()].filter((p) => p.startsWith('spokenWordWork/')).length, 0);
 });
+test('a teacher who hasn’t agreed to use AI hears what is made already, and nothing of theirs is sent', async () => {
+  const db = fakeDb(), v = voices();
+  await make(db, teacher, ['ship'], v); db.docs.delete('aiAgreements/teacher');
+  const { sounds } = await make(db, teacher, ['ship', 'sheep'], v);
+  assert.ok(sounds[0].sound); assert.deepEqual(sounds[1], { why: 'ask' }); assert.equal(v.asked.length, 1);
+  // A learner hears their teacher's words without being asked. Words of their own are different.
+  assert.ok((await make(db, learner, ['chip'], v)).sounds[0].sound);
+  assert.deepEqual((await spokenWordsService(db, learner, { action: 'make', own: true, items: [{ text: 'my own story' }] }, v)).sounds, [{ why: 'ask' }]);
+  assert.equal(v.asked.length, 2);
+});
 test('ten people who press together make one sound', async () => {
   const db = fakeDb(), v = voices(), said = v.speak;
   v.speak = async (...a) => { await new Promise((r) => setTimeout(r, 30)); return said(...a); };
@@ -154,7 +164,7 @@ test('new sounds are limited for each person, and what is made is not', async ()
 test('a paragraph that is read aloud is not kept anywhere', async () => {
   const db = fakeDb(), v = voices();
   assert.ok((await make(db, teacher, [{ text: 'Dear Sam, here is the plan for Monday.', passing: true }], v)).sounds[0].sound);
-  assert.deepEqual([...db.docs.keys()], ['spokenWordUse/teacher']); assert.equal(v.heard.length, 0);
+  assert.deepEqual([...db.docs.keys()], ['aiAgreements/teacher', 'spokenWordUse/teacher']); assert.equal(v.heard.length, 0);
 });
 test('a player with a game’s link has that game’s words and no others', async () => {
   const db = fakeDb(), v = voices(), game = { game: 'safari', items: [{ w: 'ship', c: 'sheep, chip' }, { w: 'live', c: 'leave' }] };

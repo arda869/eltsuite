@@ -12,6 +12,8 @@ const {trackedFetch}=await import('../../functions/costs/fetch.js');
 const {costAdmin}=await import('../../functions/costs/admin.js');
 const {AI_FEATURES}=await import('../../functions/ai/features.js');
 const owner={uid:'cost-admin',token:{email:'ardanurioglu@gmail.com',email_verified:true}};
+// Everybody here has agreed to use AI (functions/ai/permission.js).
+for(const uid of ['cost-learner','cost-teacher','cost-limited'])await db.doc('aiAgreements/'+uid).set({answer:'yes'});
 await db.doc('users/cost-learner').set({role:'learner',classId:'cost-class'});
 await db.doc('classes/cost-class').set({teacherId:'cost-teacher'});
 await db.doc('classes/cost-class/members/cost-learner').set({learnerId:'l1'});

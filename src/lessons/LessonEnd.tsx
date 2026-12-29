@@ -1,3 +1,4 @@
+import { rightSay } from '../lib/rightSay';
 import { isGuestTab } from '../lib/proxy';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,7 +13,7 @@ import type { Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
 import { EndPage } from './EndPage';
 
-// After the last task: what is done, what is still to do, and the way back to the class. It says
+// After the last task: what is done, what is still to do (the first of it is the main button), and the way back to the class. It says
 // nothing is done until the learner's last answers are saved, and finishing locks nothing.
 // `over`: the teacher has ended the live lesson.
 export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, saves, young, over = false, onBack }: {
@@ -52,7 +53,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
     // What a finished task got. A score the teacher keeps back isn't said, and an exam's waits for its results.
     const got = (t: Task, handIn: boolean) => {
       const a = mine.find((x) => x.taskId === t.id && x.checked), p = a && t.showScore !== false && (!t.exam || t.examReleased) ? pointsOf([a]) : null;
-      return p && p.total + p.blank > 0 ? `${tidy(p.score)} of ${tidy(p.total + p.blank)}${p.byHand ? ' points' : ' right'}` : handIn ? 'Handed in' : 'Done';
+      return p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, Math.round((p.total + p.blank) * 10) / 10)) : handIn ? 'Handed in' : 'Done';
     };
     return { count: tasksDone(units, mine, learnerId), todo: rows.filter((r) => !r.done), did: rows.filter((r) => r.done).map((r) => ({ t: r.t, says: got(r.t, r.end.handIn) })), answered: rows.some((r) => r.end.answered > 0) };
   }, [ids, tasks, list, runs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,6 +63,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   const first = name.trim().split(' ')[0];
   const noun = isSelfPractice(item.type) ? 'self-practice' : 'lesson';
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
+  const todoFirst = view === 'ready' && !over ? todo[0]?.t : undefined;
   const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` });
   return (
     <div className="frame-inner">
@@ -87,8 +89,9 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
           ] : []}
           acts={<>
             {view === 'stuck' && <button type="button" className="btn primary" onClick={() => (error ? window.location.reload() : setTurn((n) => n + 1))}>Try again</button>}
-            {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' ? ' primary' : '')} to="/">Back to my class</Link>}
-            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
+            {todoFirst && <Link className="btn primary le-next" to={row(todoFirst, '').to}>Go to {todoFirst.title.trim() ? `“${todoFirst.title.trim()}”` : row(todoFirst, '').label}</Link>}
+            {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' && !todoFirst ? ' primary' : '')} to="/">Back to my class</Link>}
+            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' && !todoFirst ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
           </>} />
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { Fragment } from 'react';
 import { FolderIcon } from '../components/FileIcon';
 import { UiIcon } from '../components/UiIcon';
@@ -69,7 +70,7 @@ export function FolderDetail({ path, items, tasks, folders, onOpen, onRename, on
           <UiIcon name="trash" size={14} /> Delete the folder
         </button>
       )}
-      {here && <span className="hint ma-here-tip">Click a file to see more about it here. Double-click opens it.</span>}
+      {here && <span className="hint ma-here-tip">{tapWords('Click a file to see more about it here. Double-click opens it.')}</span>}
     </aside>
   );
 }

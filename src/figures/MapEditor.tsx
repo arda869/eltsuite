@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { tipOf } from '../lib/shortcuts';
 import './map-window.css';
 import { FigureFrame } from './FigureFrame';
@@ -353,7 +354,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   });
   const finishPath = () => {
     const points = pendingPath.filter((value, index) => index === 0 || !near(value, pendingPath[index - 1], .008));
-    if (points.length < 2) { setError('Click at least two points to draw the line.'); return; }
+    if (points.length < 2) { setError(tapWords('Click at least two points to draw the line.')); return; }
     const item: MapItem = { id: crypto.randomUUID(), kind: tool as MapItemKind, points, ...(pen.kind === tool && !isFirstPen(pen) ? { style: pen.style } : {}), ...(paired ? { panel: BOX_PANEL.current } : {}) };
     changeDraft(value => ({ ...value, items: [...value.items, item] }));
     setPendingPath([]); setHoverPoint(null); setTool('select'); selectIds([item.id]); setError('');
@@ -543,7 +544,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     <div ref={work} className={`dz-figure-work${toolsFolded ? ' is-tools-folded' : ''}${panelFolded ? ' is-panel-folded' : ''}`}><WinRail slim label="Map tools" items={MAP_SECTIONS} value={section} onChange={chooseSection} idFor={flyId} />
     <button type="button" className="dz-map-fold dz-map-tools-fold" onClick={() => { setToolsFolded(v => !v); setFlyOpen(false); setPeek(null); }} aria-expanded={!toolsFolded} aria-label={toolsFolded ? 'Show the tools' : 'Hide the tools'} data-tip={toolsFolded ? 'Show the tools' : 'Hide the tools'}>{foldIcon('left', toolsFolded)}</button>
     <div className={'dz-map-tools' + (toolsFolded ? ' dz-map-toolset' : '')} hidden={toolsFolded && !flyOpen}>
-      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.</p></MapFly>
+      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{tapWords('Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.')}</p></MapFly>
       <MapFly k="lines" section={section} title="Draw lines">{linePens()}{lineHint}</MapFly>
       <MapFly k="symbols" section={section} title="Symbols"><div className="dz-map-toolgroup"><MapSymbolLibrary selectedKey={tool === 'icon' ? iconKey : undefined} symbolStyle={tool === 'select' && current?.kind === 'icon' ? (current.iconStyle === 'plain' ? 'plain' : 'shaded') : symbolStyle} symbolColor={tool === 'select' && current?.kind === 'icon' ? current.iconColor || '#302e31' : symbolColor} onSymbolStyleChange={changeSymbolStyle} onSymbolColorChange={changeSymbolColor} onSelect={key => { chooseTool('icon', key); setFlyOpen(false); if (window.innerWidth <= 900) requestAnimationFrame(() => center.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }} /></div></MapFly>
       <MapFly k="places" section={section} title="Add places">{placeTools}</MapFly>
@@ -555,7 +556,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     {peek && peekAt && <div className="dz-pen-peek" style={{ left: peekAt.left, top: peekAt.top }} aria-hidden="true"><PenSample pen={peek.pen} width={300} height={96} ink={draft.ink} /><b>{peek.pen.name}</b><small>{peek.pen.about}</small></div>}
     <div ref={center} className={`dz-map-center dz-map-preview-${previewSize}${zoom > 1 ? ' is-zoomed' : ''}`}>
       {isPath(tool) && <div className="dz-map-canvas-toolbar">
-      <div className="dz-map-path-actions"><span className="dz-map-pen-now"><PenSample pen={pen} width={84} height={30} ink={draft.ink} /><b><span className="sr-only">Drawing with </span>{pen.name}</b></span><span>{pendingPath.length ? `${pendingPath.length} point${pendingPath.length === 1 ? '' : 's'} placed` : 'Click the starting point'}</span><button type="button" disabled={pendingPath.length < 2} onClick={finishPath}>Finish line</button><button type="button" disabled={!pendingPath.length} onClick={() => { setPendingPath([]); setHoverPoint(null); }}>Cancel line</button></div>
+      <div className="dz-map-path-actions"><span className="dz-map-pen-now"><PenSample pen={pen} width={84} height={30} ink={draft.ink} /><b><span className="sr-only">Drawing with </span>{pen.name}</b></span><span>{pendingPath.length ? `${pendingPath.length} point${pendingPath.length === 1 ? '' : 's'} placed` : tapWords('Click the starting point')}</span><button type="button" disabled={pendingPath.length < 2} onClick={finishPath}>Finish line</button><button type="button" disabled={!pendingPath.length} onClick={() => { setPendingPath([]); setHoverPoint(null); }}>Cancel line</button></div>
       </div>}
       <div ref={canvasWrap} className="dz-map-canvas-wrap" style={{ width: `${(fitWidth || 600) * zoom}px` }} onDragOver={event => { if (Array.from(event.dataTransfer.types).includes('application/x-elt-map-symbol')) event.preventDefault(); }} onDrop={drop}>
         <canvas ref={canvas} width={1000} height={720} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => { if (isPath(tool)) finishPath(); }} aria-label="Editable map canvas" />

@@ -1,4 +1,5 @@
-import { useId, type ButtonHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, type ButtonHTMLAttributes } from 'react';
+import { aiWeekMoved, pct, useAiUses, usesWords, type AiUse } from '../ai/week';
 
 // One suite-owned mark: a rounded spark with a quiet orbit while work is running.
 export function AiMark({ active = false, size = 20 }: { active?: boolean; size?: number }) {
@@ -21,9 +22,21 @@ export function CreditCost({ credits = 1, id }: { credits?: number; id?: string 
   return <span className="ai-credit" title={words}><span aria-hidden="true" className="ai-credit-face"><CreditIcon />{credits}</span>{id && <span id={id} hidden>{words}</span>}</span>;
 }
 
-export function AiButton({ children, working = false, credits, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { working?: boolean; credits?: number }) {
-  const id = useId();
-  const described = credits ? [props['aria-describedby'], id].filter(Boolean).join(' ') : props['aria-describedby'];
-  return <button {...props} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}{credits ? <CreditCost credits={credits} id={id} /> : null}</button>;
+/** `uses`: the jobs the button starts (functions/ai/weekly-estimates.js). With the weekly allowance on it shows about
+ * how much of the week they take, and can't be pressed when they don't fit; until then it shows `credits`. */
+export function AiButton({ children, working = false, credits, uses, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { working?: boolean; credits?: number; uses?: AiUse | AiUse[] }) {
+  const id = useId(), week = useAiUses(listOf(uses)), was = useRef(working);
+  useEffect(() => { if (was.current && !working) aiWeekMoved(); was.current = working; }, [working]);
+  const old = !week.on && !!credits, stopped = !!week.stop && !working;
+  const described = [props['aria-describedby'], old || stopped || week.percent !== null ? id : ''].filter(Boolean).join(' ') || undefined;
+  return <>
+    <button {...props} disabled={props.disabled || stopped} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}
+      {old ? <CreditCost credits={credits} id={id} />
+        : week.percent !== null && week.said ? <span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span>
+        : week.percent !== null ? <span className="ai-credit is-week" title={stopped ? week.words : usesWords(week.percent)}><span aria-hidden="true">{week.percent > 100 ? 'Over a week' : week.percent < 1 ? '<1%' : pct(week.percent)}</span><span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span></span>
+        : stopped ? <span id={id} hidden>{week.words}</span> : null}
+    </button>
+    {stopped && !week.inFoot && <span className="aw-why">{week.words}</span>}
+  </>;
 }
-
+const listOf = (uses?: AiUse | AiUse[]): AiUse[] => (uses === undefined ? [] : typeof uses === 'string' ? [uses] : typeof uses[1] === 'number' ? [uses as AiUse] : uses as AiUse[]);

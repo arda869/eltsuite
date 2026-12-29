@@ -9,6 +9,7 @@ import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../li
 import { localZone } from '../../lib/tz';
 import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
 import { external, joinText, joinUrl, videoLabel } from '../../lib/meetings';
+import { noVideoUntil, startsAgain, VIDEO_USED } from '../../lib/videoStop';
 import { IconBtn, UiIcon } from '../../components/UiIcon';
 import { tell } from '../../lib/ask';
 import { callLinkUrl, guestLink } from '../../lib/calls';
@@ -18,6 +19,9 @@ import { canTeachLive, MODE_LABEL, modeOfItem } from '../../lib/lessonMode';
 import type { Presence } from '../../lib/presence';
 import { clock, clockRange, isToday, longDay } from './dates';
 import { otherClocks } from './Cards';
+import { useSessionInvites, useVisitors } from '../../lib/visitors';
+import { NotesView } from '../../editor/NotesEditor';
+import { LinkRow } from './LinkRow';
 
 // “11 learners: 4 pairs and 1 group of 3”.
 function groupsText(set: GroupSet, learners: number) {
@@ -82,6 +86,7 @@ type Props = {
 // A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
 // video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
 export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete }: Props) {
+  const noVideo = noVideoUntil(c);
   const s = o.s;
   const isClass = s.kind === 'class';
   const people = isClass ? [] : [s.owner, ...(s.attendees ?? [])].filter((k) => k && k !== uid);
@@ -100,7 +105,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   const go = sessionGo(s, item, online);
   return (
     <div className="ttb-card">
-      <div className="ttb-card-top">
+      <div className="ttb-card-top" data-swiped="">
         <div>
           <h2>{title}</h2>
           {own && <span className="ttb-card-own">{own}</span>}
@@ -119,7 +124,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
         {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
         {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
-        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
+        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : noVideo ? VIDEO_USED : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : noVideo ? `${startsAgain(noVideo)}. You can teach this lesson without video.` : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
         {online && external(s) && (
           <Line
@@ -144,9 +149,10 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {lone && <Line icon="calendar" title="A lesson with a time" sub={byTouch() ? 'Choose Edit to put the lesson in the calendar' : 'Drag it, or choose Edit, to put it in the calendar'} />}
         {clocks.length > 0 && <Line icon="timer" title={`${clock(o.start)} your time`} sub={clocks.join(' · ')} />}
         {!isClass && <Line icon="person" title={[s.ownerName ? `${s.ownerName} (organiser)` : '', ...(s.attendees ?? []).map((a) => s.names?.[a] ?? 'Colleague')].filter(Boolean).join(', ') || 'Just you'} />}
-        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation will be sent within 15 minutes'} />}
+        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'We’re sending the invitation'} />}
         {!isClass && s.online && !external(s) && !lone && (mine || !!s.guest) && <GuestInvite s={s} o={o} mine={mine} />}
-        {s.notes && <li className="ttb-notes">{s.notes}</li>}
+        {isClass && online && mine && !lone && <Visitors s={s} />}
+        {s.notes && <li className="ttb-notes"><NotesView doc={s.notesDoc} text={s.notes} /></li>}
       </ul>
       {(go || mine) && (
         <div className="ttb-card-go">
@@ -164,6 +170,17 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
       )}
     </div>
   );
+}
+
+// A class's video that is open to people from outside: the link, who is invited, and who is waiting.
+function Visitors({ s }: { s: Session }) {
+  const v = useSessionInvites(s.id), waiting = useVisitors(s.classId ?? undefined, !!v?.open).filter((x) => x.state === 'waiting' && x.sessionId === s.id);
+  if (!v || (!v.open && !v.guests.length)) return null;
+  return <>
+    {v.open && <li className="ttb-guest"><UiIcon name="link" size={16} /><span className="ttb-guest-b"><span>Anyone with this link can ask to join the video:</span>{v.code && <LinkRow url={callLinkUrl(v.code)} />}</span></li>}
+    {v.guests.length > 0 && <Line icon="message" title={`Invited: ${v.guests.map((g) => g.email).join(', ')}`} sub={v.guests.every((g) => v.told?.some((t) => t.email === g.email && t.at)) ? 'Invited by email' : 'We’re sending the invitation'} />}
+    {waiting.length > 0 && <Line icon="person" title={`${waiting.length} ${waiting.length === 1 ? 'visitor is' : 'visitors are'} waiting to join`} sub={waiting.map((x) => x.name).join(', ')} />}
+  </>;
 }
 
 // People without ELT Suite: a link to the meeting they open in their browser, by email or copied.

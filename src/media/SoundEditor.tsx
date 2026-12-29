@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { FileName } from '../components/FileName';
 import { Choice, Do, Flip, Row, StretchActions } from './PaneRows';
 import { ReadArt, SongArt, SpeechArt, UploadArt } from './startCards';
@@ -703,7 +704,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const a = head;
     const tk = track ?? (pickedTrack?.kind === 'voice' ? pickedTrack.id : firstVoice);
     const mine = p.lines.filter((l) => lineTrack(l) === tk);
-    if (mine.some((l) => a >= l.a && a < l.b)) return setNote('There’s already a line here. Click it to change it, or move the playhead to a gap.');
+    if (mine.some((l) => a >= l.a && a < l.b)) return setNote(tapWords('There’s already a line here. Click it to change it, or move the playhead to a gap.'));
     const next = mine.filter((l) => l.a > a).sort((x, y) => x.a - y.a)[0];
     // It ends with the sound, or it would add silence to the end of the recording.
     const ends = Math.max(0, ...p.tracks.flatMap((t) => t.clips.map(clipEnd)));
@@ -851,7 +852,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setPick(null);
       if (scriptChoice() !== 'closed') setTranscriptOpen(true);
       setRecError('The script is ready. Check the names and the words.');
-    } catch (e) { setRecError((e as Error).message + ' Your recording is safe. To try again, click the clip and choose Write a script from this clip.'); }
+    } catch (e) { setRecError((e as Error).message + tapWords(' Your recording is safe. To try again, click the clip and choose Write a script from this clip.')); }
     finally { transcriptionLock.current = false; setTranscribing(false); }
   };
   const startedUploadScript = useRef(false);

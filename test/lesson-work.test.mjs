@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { learnerCount, lessonMark } from './src/lib/learnerCount.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult, learnerCount, lessonMark } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -39,6 +39,17 @@ test('a learner’s count is said one way, without tasks that are closed or only
   assert.deepEqual(tasksDone(units, answers, 'M'), { done: 2, of: 3 }, 'one that saves by itself counts');
   assert.deepEqual(tasksDone(units, answers, 'M', ['c']), { done: 2, of: 2 });
   assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1], [2, 2], [1, 2]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done', 'Both tasks are done', '1 of 2 tasks is done']);
+});
+test('a lesson in a learner’s lists says New, how much is done, or Done', () => {
+  const item = lesson({ id: 'a', content: gap('g') }, { id: 'b', content: read }, { id: 'c', content: gap('h') }), says = (i, answers, read) => { const n = learnerCount(i, answers, 'M', read), m = lessonMark(itemResult(i, answers, 'M'), n); return [m.state, m.text]; };
+  assert.deepEqual(says(item, []), ['new', 'New']);
+  assert.deepEqual(says(item, [mia('a')]), ['part', '1 of 2 done']);
+  assert.deepEqual(says(item, [mia('a', { checked: false })]), ['part', '0 of 2 done'], 'begun, and nothing checked yet');
+  assert.deepEqual(says(item, [mia('a'), mia('c')]), ['done', 'Done']);
+  assert.deepEqual(says({ ...item, lockedTaskOutlines: [{ id: 'c', title: '', order: 2 }] }, [mia('a')]), ['done', 'Done'], 'a closed task is not waited for');
+  assert.deepEqual(says(lesson({ id: 'b', content: read }), []), ['', ''], 'nothing to do in it');
+  // An older lesson doesn't say what is in it: its tasks are read, or it is counted by their number until they are.
+  const old = { ...item, work: undefined }; assert.deepEqual(says(old, [mia('a')], item.work.units), ['part', '1 of 2 done']); assert.deepEqual(says(old, [mia('a')]), ['part', '1 of 3 done']);
 });
 test('a lesson that doesn’t say, or a copy that says it of the first one, is counted as before', () => {
   const item = lesson({ id: 'a', content: read }, { id: 'b', content: gap('g') });

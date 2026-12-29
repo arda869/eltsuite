@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
@@ -76,7 +77,7 @@ export function DictationBar({ editor, onClose }: { editor: Editor; onClose: () 
     <Window title="Dictate" className="dic-win" onClose={onClose} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" onClick={() => { try { localStorage.setItem(SEEN, '1'); } catch { /* asked again next time */ } setTold(true); }}>Turn on the microphone</button></>}>
       <div className="dic-about">
         <p>Speak, and your words are added at the cursor, with punctuation. They appear a moment after you pause.</p>
-        <ul><li>To start a new line or paragraph, pause and say “new line” or “new paragraph”.</li><li>Click somewhere else to continue there.</li><li>Dictation counts towards your transcriptions for the day.</li></ul>
+        <ul><li>To start a new line or paragraph, pause and say “new line” or “new paragraph”.</li><li>{tapWords('Click somewhere else to continue there.')}</li><li>Dictation counts towards your transcriptions for the day.</li></ul>
         <p className="hint">Your voice goes to our transcription service, which turns it into text. We don’t keep the sound. Dictate on your own, not while learners are talking.</p>
       </div>
     </Window>

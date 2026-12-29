@@ -2,6 +2,7 @@
 // teacher's short request (or the words on the cards they chose), the level and what to suggest. It
 // never sees the class, learners, progress or anything else in the set. Nothing it writes is saved
 // here: the teacher accepts each suggestion in the app before a card is made or changed.
+import { monthBudget, monthCap } from './month-budget.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -22,10 +23,10 @@ export async function draftFlashcards(req, { db = getFirestore(), generateImpl =
   const model = JOB_MODEL.flashcard_drafts;
   checkModel(model);
   const policy = await usageContext(db, req.auth);
-  const budget = db.doc(`${policy.isAdmin ? 'flashcardAdminBudgets' : 'flashcardBudgets'}/${policy.day.slice(0, 7)}`);
+  const budget = monthBudget(db, policy, policy.isAdmin ? 'flashcardAdminBudgets' : 'flashcardBudgets');
   const reservation = await db.runTransaction(async (tx) => {
     const b = await tx.get(budget);
-    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin);
+    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin, await monthCap(tx, db, policy));
     await chargeFeature(tx, db, policy, 'flashcards');
     tx.set(budget, { committedMicroUsd: r.balance }, { merge: true });
     return r;

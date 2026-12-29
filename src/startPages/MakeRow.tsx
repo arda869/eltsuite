@@ -9,7 +9,7 @@ import './start-pages.css';
 // for ELT Suite's templates) and it does the rest: whole cards only, however wide the page is, a row to
 // swipe on a phone, and folding away for good (kept with the teacher's profile under `app`).
 
-export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row, on a second line if it has to be. */ keep?: boolean };
+export type MakeCard = { id: string; name: string; about: string; /** Under the name. */ under?: ReactNode; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row, on a second line if it has to be. */ keep?: boolean };
 
 export function MakeRow({ app, title, cards, more, actions, busy, onNear, kinds, across, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** The pointer or the keyboard has come to the row. */ onNear?: () => void; /** Opens every template. */ more?: () => void; /** Always this many on one line, sharing its width: what every group needs, so no card is left alone under the others. */ across?: number; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
   const folded = !!useStartPrefs().folded[app];
@@ -50,6 +50,7 @@ export function MakeRow({ app, title, cards, more, actions, busy, onNear, kinds,
               <button type="button" className="mk-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>
                 <span className="mk-tile">{c.art}</span>
                 <b>{c.name}</b>
+                {c.under}
                 <span className="mk-about">{c.about}</span>
               </button>
             </li>

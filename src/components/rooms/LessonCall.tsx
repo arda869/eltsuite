@@ -25,7 +25,8 @@ import { Avatar } from '../avatars';
 import { TaskRenderer } from '../TaskRenderer';
 import { PersonSwitch, useCallKeys, Voices } from '../CallScreen';
 import { UiIcon } from '../UiIcon';
-import { joinClassVideo } from '../VideoCall';
+import { DoorList } from '../DoorList';
+import { classRoomUrl, joinClassVideo } from '../VideoCall';
 import { ClassVideo, useVideoFolded, useVideoHost, VideoSlot, whoNow } from './ClassVideo';
 import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RTile, Sheet, workOf, type Choice } from './parts';
 
@@ -63,6 +64,7 @@ type Props = {
   onAddTime: () => void;
   onPopOut: () => void;
   tools?: ReactNode; // the class's tools, in a tab of their own
+  chat?: { node: ReactNode; count: number }; // the class chat beside this lesson
   toolsNote?: ReactNode; // the time left, beside that tab's name
   record?: ReactNode; // the lesson recording button (src/components/LessonRecording.tsx)
 };
@@ -379,7 +381,7 @@ export function LessonCall(p: Props) {
       ))}
     </section>
   );
-  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: c.video!.url, title: c.name } : open} now={now} />;
+  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: classRoomUrl(c), title: c.name } : open} now={now} />;
 
   // Everyone in the call: a hand, somebody stuck or a problem first.
   const about = (id: string) => {
@@ -392,6 +394,7 @@ export function LessonCall(p: Props) {
   const peoplePane = (
     <>
       {handsPart}
+      {!open.group && <DoorList classId={c.id} />}
       {missingPart}
       {inCall.length > 0 && (
         <section>
@@ -783,22 +786,22 @@ export function LessonCall(p: Props) {
         </div>
       )}
       {!seats && s.tiles.length > shownFaces.length && <span className="rm-soft cv-more">And {s.tiles.length - shownFaces.length} more, listed in People</span>}
-      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
+      {!seats && !running && !p.strip && !p.only && tab !== 'groups' && tab !== 'chat' && <button type="button" className="rm-b rm-large" onClick={videoFirst}><Ic n="grid" s={17} /><span className="g">See everyone large<small>Learners see you in a large window</small></span></button>}
     </ClassVideo>
   );
 
   const pane = (
-    <div className="rm-pane">
+    <div className="rm-pane" data-tab={tab}>
       {!p.strip && <RecordingNotice call={open} />}
-      <PaneTabs tabs={p.tools ? ['people', 'groups', 'task', 'tools'] : ['people', 'groups', 'task']} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={handIds.length + stuckIds.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
+      <PaneTabs tabs={['people', ...(p.chat ? ['chat' as const] : []), 'groups', 'task', ...(p.tools ? ['tools' as const] : [])]} count={p.chat?.count} tab={tab} onTab={setTab} names={p.taskName ? { task: p.taskName } : undefined} hand={handIds.length + stuckIds.length > 0} note={p.toolsNote} onPopOut={!p.own && !p.strip ? p.onPopOut : undefined} />
       {s.lost && <div className="rm-note" role="alert"><span><Ic n="plug" s={18} /><span><b>You’ve lost your connection.</b> We’re trying to reconnect you. The lesson and the answers are safe.</span></span></div>}
       {s.status === 'error' && !open.group && <div className="rm-note" role="alert"><span><Ic n="warn" s={18} /><span>{s.error || 'The call stopped.'}</span></span><span className="rm-acts"><Btn size="sm" primary onClick={() => void startEngine(open)}>Start video</Btn></span></div>}
       {s.status === 'joined' && (note || s.error) && <div className="rm-note" role="status"><span><span className="g">{note || s.error}</span>{s.error && !note && <button type="button" className="rm-link" onClick={clearError}>Close</button>}</span></div>}
       {showVideo && <VideoSlot host={videoHost} />}
       {learnersWatch && stage !== 'video' && <div className="rm-row rm-see"><Ic n="eye" s={16} /><span className="g">Learners see you in a large window</span><Btn size="sm" onClick={showTask}>Show the task</Btn></div>}
-      <div className="rm-body" ref={bodyRef} role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'groups' ? 'Groups' : tab === 'tools' ? 'Tools' : p.taskName ?? 'Task'}>
+      <div className="rm-body" ref={bodyRef} role="tabpanel" aria-label={tab === 'people' ? 'People' : tab === 'chat' ? 'Chat' : tab === 'groups' ? 'Groups' : tab === 'tools' ? 'Tools' : p.taskName ?? 'Task'}>
         {s.status === 'joining' && !open.group && <span className="rm-soft" role="status">Joining the call…</span>}
-        {tab === 'tools' ? p.tools : hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
+        {tab === 'tools' ? p.tools : tab === 'chat' ? p.chat?.node : hide ? shareNote : tab === 'people' ? peoplePane : tab === 'groups' ? (running ? runPane : planPane) : answersPane}
       </div>
       {!hide && (tab === 'people' ? !running && micsRow : tab === 'groups' ? (running ? runFoot : planFoot) : tab === 'task' && next && !running && <div className="rm-foot"><Btn primary size="big" onClick={() => (setPicked([]), compare && stopCompare(), p.onNext(next.id))}>Next task: {next.title || 'Untitled task'}</Btn></div>)}
       {!p.strip && controls(false)}

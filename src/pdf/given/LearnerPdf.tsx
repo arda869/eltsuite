@@ -150,7 +150,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         {closed ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
-          : <PhonePages drawing={!!hand.tool && !done}><OnPdf.Provider value={over}>
+          : <PhonePages drawing={!!hand.tool && !done} name={`${learnerId}:${item.id}`}><OnPdf.Provider value={over}>
             <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
           </OnPdf.Provider></PhonePages>}
         {phone && !done && !closed && loaded && <div className="gv-dock">{more}<div className="gv-dock-row">{tools}{send}</div></div>}

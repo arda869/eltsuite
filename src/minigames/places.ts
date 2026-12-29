@@ -45,6 +45,8 @@ export function boxAt(c: Cam, [x, y, z]: V3, w: number, h: number): Box {
  * a bank behind the first. */
 /** How far apart their signs are in a wide frame: near enough to each other to be read together. */
 const NEAR = 0.32;
+/** How much of the picture is past the screen at each side: a phone's is a little wider than the phone (playPlan.ts). */
+export const pastEdge = ({ field: f }: { field: { x: number; w: number } }) => Math.max(0, f.x, 1 - f.x - f.w);
 export const SAFARI = {
   ground: -3.55, sign: { w: 3.7, h: 1.8 },
   wide: { cam: { look: [0, 0.18, 0], from: [0, 0.06, 1], far: 15.1, tall: false } as Cam, board: 4.55, size: 0.98, lanes: [{ z: 0, up: 0, by: 1 }], hit: NEAR - 0.01, from: 0.05 },
@@ -69,22 +71,22 @@ export function signAt(n: number, x: number, tall: boolean): Box {
   return boxAt(cam, [at[0], at[1] + board * by, at[2] + 0.3 * by], (SAFARI.sign.w + 0.12) * by, (SAFARI.sign.h + 0.12) * by);
 }
 /** How far its sign is up, from 0 to 1. A sign is never past the edge: it is small until all of it is in the frame, so nobody reads half a word. */
-export function signUp(n: number, x: number, tall: boolean): number {
-  const edge = Math.min(x, 1 - x), b = signAt(n, x, tall), half = (b.r - b.l) / 2, t = Math.max(0, Math.min(1, tall ? (Math.min(b.l, 1 - b.r) + 0.1) / 0.1 : (edge / half - 0.72) / 0.4));
+export function signUp(n: number, x: number, tall: boolean, past = 0): number {
+  const edge = Math.min(x, 1 - x) - past, b = signAt(n, x, tall), half = (b.r - b.l) / 2, t = Math.max(0, Math.min(1, tall ? (Math.min(b.l, 1 - b.r) - past + 0.1) / 0.1 : (edge / half - 0.72) / 0.4));
   return t * t * (3 - 2 * t);
 }
 /** How large the sign is when it is that far up. */
 export const signSize = (up: number) => 0.3 + 0.7 * up;
 /** What can be pressed of it: from the top of its sign to its feet, or to the sign of the row in front. */
-export function beastHit(n: number, x: number, tall: boolean): { x: number; y: number; w: number; h: number } {
+export function beastHit(n: number, x: number, tall: boolean, past = 0): { x: number; y: number; w: number; h: number } {
   const p = safariPlan(tall), { at } = beastAt(n, x, tall), sign = signAt(n, x, tall), mid = (sign.l + sign.r) / 2, t = Math.max(0, sign.t), feet = seenAt(p.cam, at).y + 0.01, b = p.lanes.length > 1 && n % p.lanes.length ? Math.min(feet, signAt(0, x, tall).t) : feet;
   // Only what is in the frame: beside it stand the clue and the score.
-  const l = Math.max(0, mid - p.hit / 2), r = Math.min(1, mid + p.hit / 2);
+  const l = Math.max(past, mid - p.hit / 2), r = Math.min(1 - past, mid + p.hit / 2);
   return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t };
 }
 
 /** Whether it can be pressed now: once its sign can be read. */
-export const inSight = (n: number, x: number, tall: boolean) => { const { from } = safariPlan(tall); return x > from && x < 1 - from && (!tall || signUp(n, x, tall) > 0.5); };
+export const inSight = (n: number, x: number, tall: boolean, past = 0) => { const { from } = safariPlan(tall); return x > from + past && x < 1 - from - past && (!tall || signUp(n, x, tall, past) > 0.5); };
 
 // Hot potato ---------------------------------------------------------------------------
 

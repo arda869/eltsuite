@@ -1,0 +1,7 @@
+/* A file sent from a learner's device, in a message. */
+.chat-file { display: flex; align-items: center; gap: 12px; min-width: 200px; max-width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: 14px/1.35 var(--sans); text-align: left; cursor: pointer; }
+.chat-file > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chat-file b { font-weight: 600; overflow-wrap: anywhere; }
+.chat-file small { color: var(--muted); font-size: 12.5px; }
+.chat-file:hover b { text-decoration: underline; }
+.chat-file:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }

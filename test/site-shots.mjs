@@ -29,10 +29,10 @@ const made = await t.evaluate(async () => {
   const monday = new Date('2027-03-08T00:00:00').getTime(), on = ([day, hour]) => monday + (day * 24 + hour) * 36e5;
   const plan = (c, item, when) => f.updateDoc(at('classes', c, 'items', item), { schedule: { at: on(when) } });
   for (const [name, level, themeColor, learnerCount, lessons, next] of D.CLASSES) {
-    ids[name] = await createClass('teacher1', { name, level, themeColor }); await f.updateDoc(at('classes', ids[name]), { learnerCount });
+    ids[name] = await createClass('teacher1', { name, level, ages: 'adults', themeColor }); await f.updateDoc(at('classes', ids[name]), { learnerCount });
     for (const [n, title] of lessons.entries()) { const id = await createLessonFromImport(ids[name], null, title, D.LESSONS[n].tasks); if (n === lessons.length - 1) await plan(ids[name], id, next); }
   }
-  const main = ids['B1 Adults'] = await createClass('teacher1', { name: 'B1 Adults', level: 'B1', themeColor: 'flame' });
+  const main = ids['B1 Adults'] = await createClass('teacher1', { name: 'B1 Adults', level: 'B1', ages: 'adults', themeColor: 'flame' });
   await addLearners(await getClass(main), Object.keys(D.SCORES));
   for (const id of Object.values(ids)) await f.setDoc(at('classes', id), { video: { url: 'mock:class?n=' + id, room: 'r-' + id } }, { merge: true });
   const topics = {}, items = [];

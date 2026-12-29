@@ -1,9 +1,12 @@
 import { AttrWords } from '../communicative/richText';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
+import { whyRefused } from '../lib/safety';
+import { openReport } from './ReportWindow';
 import { useDraft } from '../lib/drafts';
 import { useMemo, useRef, useState } from 'react';
 import { addPost, boardKey, react, removePost, usePosts, type Post } from '../lib/boards';
 import { Icon } from '../editor/Icons';
+import { UiIcon } from './UiIcon';
 import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { findMentions, notify, type Person } from '../lib/notices';
@@ -160,6 +163,9 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
         setReplyText('');
         setReplyTo(null);
       } else setText('');
+    } catch (e) {
+      console.error(e);
+      void tell((await whyRefused(e, t)) ?? 'We couldn’t post that just now. Check your connection and try again. Your words are still here.');
     } finally {
       setBusy(false);
     }
@@ -184,6 +190,10 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
       </span>
     );
 
+  // Anything in it can be reported, by a learner or the teacher. A hidden name stays hidden from the person who reports.
+  const reportIt = (p: Post) => me && !preview && !demo && !mine(p) && !(me.teacher && p.teacher) && (
+    <button type="button" className="bd-link quiet" onClick={() => openReport({ of: { kind: 'board', classId: me.classId, boardId: key, postId: p.id }, name: p.byName, learner: !me.teacher, block: null })}>Report…</button>
+  );
   const tools = (p: Post) => (
     <span className="bd-tools">
       {attrs.replies && !p.parentId && me && !preview && (
@@ -196,6 +206,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
           Delete
         </button>
       )}
+      {reportIt(p)}
     </span>
   );
 
@@ -233,6 +244,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
                   Delete
                 </button>
               )}
+              {reportIt(r)}
             </span>
             <span className="bd-reply-text"><Tagged text={r.text} people={allPeople} meId={meTagId} /></span>
           </span>
@@ -244,7 +256,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
     <section className={'bd ' + (isNotes ? 'bd-notes' : 'bd-board')}>
       <div className="bd-head">
         <span className="bd-eyebrow">
-          <Icon name={isNotes ? 'pen' : 'speak'} size="14" />
+          <UiIcon name={isNotes ? 'pen' : 'chat'} size={14} />
           {isNotes ? 'Post-it wall' : 'Message board'}
           {attrs.anonymous && <span className="bd-anon">Anonymous</span>}
         </span>

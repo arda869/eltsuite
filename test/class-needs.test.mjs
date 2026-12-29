@@ -164,7 +164,7 @@ test('each piece of work with files waits once, until the newest one has been an
   const one = answer({ toMark: ['s1'], responses: say('a'), learnerUid: 'mia' });
   assert.deepEqual(filesWaiting(one).map((x) => [x.qid, x.say, x.again]), [['s1', true, false]]);
   assert.equal(onlySay(one), 's1');
-  assert.equal(sayPage('c1', one, 's1'), '/pronunciation/check/c1/i1/t1/s1?of=mia');
+  assert.equal(sayPage('c1', one, 's1'), '/language-feedback/recordings/c1/i1/t1/s1?of=mia');
   // Two tries are one piece of work, and an answered one is none.
   const two = answer({ toMark: ['s1'], responses: say('a', 'b'), marks: { s1: { score: null, given: true, say: [{ file: 'a' }] } }, corrections: again });
   assert.deepEqual(filesWaiting(two).map((x) => [x.files.length, x.again]), [[2, true]]);

@@ -1,3 +1,5 @@
+import { tapWords } from '../lib/tapWords';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { Chevron } from './Chevron';
@@ -59,6 +61,7 @@ export function ChoicePicker<T extends string>({ label, value, options, onChange
   const list = useRef<HTMLDivElement>(null);
   const uid = useId();
   const close = (focus = true) => { setOpen(false); if (focus) button.current?.focus(); };
+  useBackCloses(open, close);
   useEffect(() => {
     if (!open) return;
     const rows = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? []);
@@ -369,7 +372,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                       return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
                     })()}
                     {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so two learners get the same one.')}</p>}
-                    {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : ' yet. Click a letter to change it.'}</p>}
+                    {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : tapWords(' yet. Click a letter to change it.')}</p>}
                     <div className="tp-acts">
                       <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
                       <button type="button" className="tp-btn" onClick={() => onOpenGroups(set.id)}>{pairs ? 'Edit pairs' : 'Edit groups'}</button>
@@ -428,7 +431,7 @@ export function GiveVersions({ d, fam, roster, onChange }: { d: Dist; fam: Task[
   return (
     <div className="tp-who">
       <div className="tp-who-head"><span id={id}>Who gets which</span></div>
-      <p className="tp-note">Click a letter to change it.</p>
+      <p className="tp-note">{tapWords('Click a letter to change it.')}</p>
       <ul className="tp-groups" aria-labelledby={id}>
         {people.map((p) => <GroupRow key={p.id} members={[p.id]} nameOf={() => p.name} chips={<PickChip name={p.name} fam={fam} gets={gets[p.id]} onClick={() => onChange(nextPick(d, fam, p.id))} />} />)}
       </ul>

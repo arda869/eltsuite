@@ -5,6 +5,8 @@ import { AppError, OverPage, watchChunkErrors } from './components/AppError';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
+import { ReportHost } from './components/ReportWindow';
+import { AiYesHost } from './components/AiYes';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
@@ -24,6 +26,7 @@ import './lib/leaveGuard'; // before the router, so an editor hears of Back firs
 import { useSlidingPage } from './lib/pageSlide';
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
+import { KeptScroll } from './lib/phoneWay';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
@@ -187,6 +190,23 @@ function MediaMoved({ to }: { to: string }) {
   // The id as it stands in the address, so nothing in it is decoded and encoded again.
   const id = to.endsWith('/') ? pathname.replace(/\/+$/, '').split('/').pop() : '';
   return <Navigate to={to + id + search + hash} state={state} replace />;
+}
+
+// Writing feedback, AI conversation and Pronunciation became AI Language Feedback. Notifications and emails still have the old
+// addresses, and our functions still write them: each opens the same page, with everything it was given.
+const FEEDBACK_MOVED: [string, string][] = [
+  ['/writing-feedback', '/language-feedback?show=writing'],
+  ['/ai-conversation', '/language-feedback?show=speaking'],
+  ['/pronunciation', '/language-feedback?show=speaking'],
+  ['/writing-feedback/read/*', '/language-feedback/texts/'],
+  ['/ai-conversation/check/*', '/language-feedback/conversations/'],
+  ['/pronunciation/check/*', '/language-feedback/recordings/'],
+];
+function FeedbackMoved({ from, to }: { from: string; to: string }) {
+  const { pathname, search, hash, state } = useLocation();
+  // The ids as they stand in the address, so nothing in them is decoded and encoded again.
+  const rest = from.endsWith('*') ? pathname.slice(from.length - 1) : '';
+  return <Navigate to={to + rest + (to.includes('?') ? search.replace('?', '&') : search) + hash} state={state} replace />;
 }
 
 function ClassAssistantRedirect() {
@@ -387,6 +407,7 @@ createRoot(document.getElementById('root')!).render(
     <FirestoreRecovery />
     <AuthProvider>
       <BrowserRouter>
+        <KeptScroll />
         <SpellingAssistant />
         <SiteGate />
         <PageAhead />
@@ -431,8 +452,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
-          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
-          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin" also="reports"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin" also="reports"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
           <Route path="/class/:classId/assistant" element={<TeacherOnly><ClassAssistantRedirect /></TeacherOnly>} />
           <Route path="/class/:classId" element={<TeacherOnly><AppGate app="classes"><ClassPage /></AppGate></TeacherOnly>} />
           <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><AppGate app="classes"><LessonEditor /></AppGate></TeacherOnly>} />
@@ -443,7 +464,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/discuss/:tid" element={<LearnerOnly><LearnerDiscussion /></LearnerOnly>} />
           <Route path="/r/:token" element={<SharedRecap />} />
           <Route path="/p/:code" element={<ListenPage />} />
-          <Route path="/pronunciation/check/:classId/:itemId/:taskId/:nodeId" element={<TeacherOnly><AppGate app="classes"><SayCheck /></AppGate></TeacherOnly>} />
+          <Route path="/language-feedback/recordings/:classId/:itemId/:taskId/:nodeId" element={<TeacherOnly><AppGate app="classes"><SayCheck /></AppGate></TeacherOnly>} />
           <Route path="/camera" element={<CameraPage />} />
           <Route path="/g/:code" element={<MinigamePage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
@@ -459,14 +480,13 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
           <Route path="/lessons" element={<TeacherOnly><AppGate app="lessons"><AppFiles app="lessons" /></AppGate></TeacherOnly>} />
-          <Route path="/writing-feedback/read/:classId/:itemId/:taskId/:qid" element={<TeacherOnly><ReadWriting /></TeacherOnly>} />
+          <Route path="/language-feedback/texts/:classId/:itemId/:taskId/:qid" element={<TeacherOnly><ReadWriting /></TeacherOnly>} />
           <Route path="/flashcards" element={<TeacherOnly><AppGate app="files"><AppFiles key="flashcards" app="flashcards" /></AppGate></TeacherOnly>} />
-          <Route path="/writing-feedback" element={<TeacherOnly><AppGate app="files"><AppFiles key="writing" app="writing" /></AppGate></TeacherOnly>} />
+          <Route path="/language-feedback" element={<TeacherOnly><AppGate app="files"><AppFiles key="feedback" app="feedback" /></AppGate></TeacherOnly>} />
+          {FEEDBACK_MOVED.map(([from, to]) => <Route key={from} path={from} element={<FeedbackMoved from={from} to={to} />} />)}
           <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />
-          <Route path="/ai-conversation/check/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
-          <Route path="/ai-conversation" element={<TeacherOnly><AppGate app="files"><AppFiles key="talks" app="talks" /></AppGate></TeacherOnly>} />
-          <Route path="/pronunciation" element={<TeacherOnly><AppGate app="files"><AppFiles key="pronunciation" app="pronunciation" /></AppGate></TeacherOnly>} />
+          <Route path="/language-feedback/conversations/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppGate app="collab"><AppFiles app="collab" /></AppGate></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppGate app="files"><AppFiles app="reading" /></AppGate></TeacherOnly>} />
@@ -517,6 +537,8 @@ createRoot(document.getElementById('root')!).render(
         <MenuHost />
         </PausedGate>
         <AskHost />
+        <AiYesHost />
+        <ReportHost />
         <ToastHost />
         <WaitingHost />
         </ProxyGate>

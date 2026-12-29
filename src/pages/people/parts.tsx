@@ -1,3 +1,4 @@
+import { useMyClass } from '../../messages/classChat/useTalk';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar } from '../../components/avatars';
@@ -28,7 +29,9 @@ export function Face({ m, size, st }: { m: Pick<Mate, 'id' | 'name'> & { pic?: s
 
 // A group's square: the class's level and colour for a group from a class, or its initials.
 const initials = (t: string) => t.split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
-export function GroupFace({ c, cls, me, size }: { c: Chat; cls?: ClassDoc; me: string; size: number }) {
+/** A group's tile. A class's own is its level in its colour, the same for teachers and learners. */
+export function GroupFace({ c, cls: known, me, size }: { c: Chat; cls?: ClassDoc; me: string; size: number }) {
+  const mine = useMyClass(), cls = known ?? (mine && mine.id === c.classId ? mine : undefined);
   return (
     <span className="pp-group-face" aria-hidden="true" style={{ width: size, height: size, fontSize: Math.round(size * 0.34), ...(cls ? { background: strongAccent(theme(cls.themeColor).accent) } : {}) }}>
       {isSelf(c) ? <UiIcon name="pen" size={Math.round(size * 0.44)} /> : cls?.level && cls.level.length <= 3 ? cls.level : initials(chatTitle(c, me))}

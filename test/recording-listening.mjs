@@ -116,12 +116,12 @@ export async function learnerStops(s, base, axe, out) {
   const copy = await p.evaluate(async ({ demo, w1, plain }) => {
     sessionStorage.setItem('mockuid', 'teacher1');
     const { lessonBundle, importBundle } = await import('/src/lib/fullcopy.ts'), { createClass } = await import('/src/lib/classes.ts');
-    const to = await createClass('teacher1', { name: 'Copy class', level: 'B1', themeColor: 'flame' });
+    const to = await createClass('teacher1', { name: 'Copy class', level: 'B1', ages: 'adults', themeColor: 'flame' });
     await importBundle(to, await lessonBundle(demo.classId, demo.itemId));
     // The same when it is added to a class from My Files.
     const { archiveAdd, mediaIn } = await import('/src/lib/archive.ts');
     const file = { kind: 'audio', name: 'Stop here', folder: '', tags: [], size: 9, home: { classId: demo.classId, mediaId: w1 }, script: [], duration: 6 };
-    const other = await createClass('teacher1', { name: 'Another class', level: 'B1', themeColor: 'flame' }), there = await mediaIn('teacher1', { id: await archiveAdd('teacher1', file), ...file }, other);
+    const other = await createClass('teacher1', { name: 'Another class', level: 'B1', ages: 'adults', themeColor: 'flame' }), there = await mediaIn('teacher1', { id: await archiveAdd('teacher1', file), ...file }, other);
     if (JSON.parse(localStorage.getItem('mockfs'))[`classes/${other}/media/${there}`]?.pauses?.length !== 2) throw Error('added from My Files, it lost its pause points');
     return Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${to}/media/`) && k.split('/').length === 4).map(([, v]) => ({ title: v.title, pauses: v.pauses }));
   }, { demo, w1, plain });

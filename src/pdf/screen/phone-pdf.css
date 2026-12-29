@@ -1,7 +1,7 @@
 /* A PDF on a phone (PhonePdf.tsx): the pages over the whole screen, what to do at the foot, and where you are on the page. */
 html[data-phone] .pds.is-phone { gap: 0; padding: 0; }
 html[data-phone] .pds.is-phone .pds-stage { border-radius: 0; }
-html[data-phone] .pds.is-phone .pdff-page { padding: 12px; touch-action: pan-x pan-y; }
+html[data-phone] .pds.is-phone .pdff-page { padding: 0 0 16px; overflow-anchor: none; touch-action: pan-x pan-y; }
 html[data-phone] .pds.is-phone:not(.is-pen) > .pds-quick { display: none; }
 /* The tools, once Edit is pressed, are where Edit was. */
 html[data-phone] .pds.is-phone.is-pen > .pds-quick { order: 3; box-sizing: border-box; height: calc(60px + env(safe-area-inset-bottom)); margin: 0; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-radius: 0; background: var(--paper); box-shadow: 0 -1px 0 var(--hair); }
@@ -9,8 +9,9 @@ html[data-phone] .pds.is-phone.is-pen .pds-rail, html[data-phone] .pds.is-phone 
 html[data-phone] .pds.is-phone .qb-grow, html[data-phone] .pds.is-phone .qb-grow ~ * { display: none; }
 html[data-phone] .pds.is-phone .pds-rail { padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 html[data-phone] .pds.is-phone .pds-rail button { font: 500 14px/1.2 var(--sans); }
-.ppdf-chip { position: absolute; z-index: 12; top: 2px; right: 14px; display: grid; place-items: center; min-width: 61px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-.ppdf-chip > span { padding: 0 14px; border-radius: 17px; background: rgba(38, 36, 32, .84); color: #fff; font: 600 14px/34px var(--sans); }
+.ppdf-top { position: absolute; z-index: 12; top: 2px; right: 12px; display: flex; pointer-events: none; } .ppdf-top > * { pointer-events: auto; }
+.ppdf-chip { display: grid; place-items: center; min-width: 61px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ppdf-chip > span { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 12px; border-radius: 17px; background: rgba(38, 36, 32, .84); color: #fff; font: 600 14px/34px var(--sans); }
 .ppdf-chip:focus-visible { outline: none; } .ppdf-chip:focus-visible > span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 @media (orientation: landscape) and (max-height: 500px) { html[data-phone] .pds.is-phone .pds-rail button { height: 44px; grid-auto-flow: column; gap: 8px; } }
 /* One finger with a tool marks the page. Two move it. */
@@ -23,3 +24,20 @@ html[data-phone] .pds.is-phone .qb-t.on { width: 44px; padding: 0; } html[data-p
 html[data-phone] .pds.is-phone :is(.pds-quick, .qb-tools) { gap: 0; } html[data-phone] .pds.is-phone .qb-add { width: 44px; height: 44px; margin: 0; padding: 0; justify-content: center; background: none; box-shadow: none; }
 /* On its side: the rail’s signs are under one another, and the tools are together in the middle. */
 @media (orientation: landscape) and (max-height: 500px) { html[data-phone] .pds.is-phone .pds-rail button { justify-content: start; } html[data-phone] .pds.is-phone > .pds-quick.pds-quick { justify-content: center; gap: 8px; } }
+/* The new size is there at once, also with less motion: the place on the page is worked out from it. */
+html[data-phone] .pds.is-phone .pdf-block { transition: none !important; }
+/* Every page, in a sheet: even columns, and nothing over the small pages. */
+.ppdf-find { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 48px; margin: 4px 0 16px; padding: 0 16px; border: 1px solid var(--field-line); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 16px/1 var(--sans); cursor: pointer; }
+.ppdf-find svg { color: var(--muted); }
+.ppdf-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px; padding: 4px; user-select: none; }
+.ppdf-pages h3 { grid-column: 1 / -1; margin: 0; font: 600 14px/20px var(--sans); }
+.ppdf-page { min-width: 0; } .ppdf-page > span { display: flex; align-items: center; justify-content: center; min-height: 44px; font: 600 14px/1 var(--sans); }
+.ppdf-page b { display: grid; place-items: center; box-sizing: border-box; min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; font: inherit; } .ppdf-page.on b { background: var(--app-deep, var(--accent-strong)); color: #fff; }
+/* The number stays in the middle of its page, with ••• beside it. */
+.ppdf-page > span:has(.ppdf-more)::before { content: ''; width: 44px; }
+.ppdf-go { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+.ppdf-go .pdf-thumb { display: block; width: 100%; height: auto; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--hair-strong); }
+.ppdf-page.on .pdf-thumb { box-shadow: none; outline: 3px solid var(--app-c, var(--accent)); outline-offset: 1px; }
+.ppdf-more { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
+.ppdf-more:active { background: var(--menu-hover); }
+:is(.ppdf-find, .ppdf-go, .ppdf-more):focus-visible { outline: 2px solid var(--app-deep, var(--accent-text)); outline-offset: 2px; }

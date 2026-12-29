@@ -39,8 +39,10 @@ const teacher = (id) => ({
   data: {},
 });
 const call = (uid, data) => videoStudio.run({ ...teacher(uid), data });
-for (const uid of ["owner", "colleague", "orgmate", "outsider", "paused"])
+for (const uid of ["owner", "colleague", "orgmate", "outsider", "paused"]) {
   await adb.doc(`users/${uid}`).set({ role: "teacher" });
+  await adb.doc(`aiAgreements/${uid}`).set({ answer: "yes" });
+}
 await adb.doc("users/learner").set({ role: "learner" });
 await adb.doc("accounts/paused").set({ suspended: true });
 await adb.doc("orgs/org").set({

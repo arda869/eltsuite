@@ -110,12 +110,12 @@ test('an instruction that asks for pairs or groups is read, and other words are 
   assert.equal(m.togetherIn(''), '');
 });
 
-test('the words: one set for teachers, one for learners, and the Add window agrees with each kind’s start', async () => {
+test('the words: one set for teachers, one for learners, and the Add window has each kind’s start among its ways', async () => {
   assert.deepEqual(WAY_NAME, { own: 'On their own', groups: 'In groups', class: 'Whole class' });
   assert.deepEqual(WAY_NAME_LEARNER, { own: 'On your own', groups: 'With your group', class: 'With the whole class' });
   assert.deepEqual(m.summaryChips(configFromNode(communicativeFixture('cue'), 'groups')).slice(1), ['In groups']);
   const cards = { 'find-someone-who': 'findSomeone', 'role-cards': 'cue', 'class-survey': 'survey', 'opinion-line': 'opinion', 'order-and-rank': 'strips', 'spot-the-difference': 'spot', 'guess-my-answers': 'guessChart', 'fill-in-a-form': 'formFill', 'find-your-partner': 'findPartner', 'pass-and-write': 'passWrite', 'board-game': 'board', bingo: 'bingo', dominoes: 'dominoes', pelmanism: 'memory', taboo: 'taboo', 'language-maze': 'languageMaze', 'logic-grid': 'logicGrid', 'sealed-bids': 'sealedBids' };
-  for (const [id, kind] of Object.entries(cards)) assert.equal(m.ADD_CARDS.find(c => c.id === id)?.who, WAY_NAME[KIND_INTERACTION[kind].start], id);
+  for (const [id, kind] of Object.entries(cards)) { const c = m.ADD_CARDS.find(c => c.id === id); assert.equal(c.who, '', id); assert.ok(c.ways.includes(KIND_INTERACTION[kind].start), id); }
   // The old names of the mode are gone from the activity code.
   for (const file of ['ActivityEditor.tsx', 'BoardPanel.tsx', 'PairActivitySettings.tsx', 'TeamGameSettings.tsx', 'summary.ts', 'GameBox.tsx', 'TeamGameStage.tsx', 'LiveActivity.tsx']) {
     const text = await readFile(`src/communicative/${file}`, 'utf8');

@@ -1,3 +1,5 @@
+import { byTouch } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
 import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
@@ -43,8 +45,10 @@ import { HighlightTool } from '../editor/Highlight';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
-import { StorageCard } from '../components/StorageCard';
+import { MyPlan } from '../components/MyPlan';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
+import { BlockedPeople } from '../components/BlockedPeople';
+import { AiYesSettings } from '../components/AiYes';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
 import { Window, WinCloseIcon } from '../components/Window';
@@ -61,26 +65,31 @@ const SearchCtx = createContext('');
 type Group = { k: string; label: string; icon: string; first?: boolean };
 const GROUPS: Group[] = [
   { k: 'you', label: 'You', icon: 'person' },
+  { k: 'plan', label: 'Plan and usage', icon: 'board' },
   { k: 'look', label: 'Appearance', icon: 'design', first: true },
   { k: 'messages', label: 'Notifications and tips', icon: 'announce' },
   { k: 'lessons', label: 'Writing lessons', icon: 'edit', first: true },
   { k: 'spelling', label: 'Spelling', icon: 'check' },
   { k: 'calendar', label: 'Calendar', icon: 'calendar' },
-  { k: 'storage', label: 'Pictures and storage', icon: 'picture' },
+  { k: 'storage', label: 'Pictures', icon: 'picture' },
   { k: 'sounds', label: 'Sounds', icon: 'mic' },
   { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
+  { k: 'ai', label: 'AI', icon: 'board' },
   { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
-const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
+const TEACHER_ONLY = ['plan', 'lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
+  const phone = usePhone(); // a phone has no keys to press
   const teacher = useAuth().profile?.role === 'teacher';
-  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k) && !(g.k === 'account' && isLearningTab())).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
+  return (teacher ? GROUPS.filter((g) => (g.k !== 'sounds' || !isOwner()) && (g.k !== 'keys' || !phone)) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k) && !(g.k === 'account' && isLearningTab())).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
+  : /^Plan/.test(title) ? 'plan'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
   : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
+  : /^AI$/.test(title) ? 'ai'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
   : /^Pictures/.test(title) ? 'storage'
@@ -88,7 +97,7 @@ const groupOf = (title: string) =>
   : /^Keyboard/.test(title) ? 'keys'
   : 'lessons';
 // The first part of a place needs no heading of its own: the place's name says it.
-const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard)/;
+const PLAIN = /^(Profile|Plan|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard|AI$)/;
 const GroupCtx = createContext('');
 function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
@@ -191,7 +200,7 @@ export function SettingsPage() {
   const [q, setSearch] = useState('');
   // The open place comes from the address (#set-group-look, or one part of it: #set-messages). With none, it is
   // you; on a phone, the list.
-  const { hash, key: arrived } = useLocation();
+  const { hash, key: arrived, state: cameBy } = useLocation(), phone = usePhone();
   const asked = decodeURIComponent(hash.slice(1));
   const [group, setGroupState] = useState('you');
   useEffect(() => {
@@ -207,7 +216,10 @@ export function SettingsPage() {
     const t = window.setTimeout(go, 500);
     return () => window.clearTimeout(t);
   }, [asked, arrived]);
-  const setGroup = (g: string) => { setSearch(''); navigate({ hash: 'set-group-' + g }, { replace: !narrow() }); };
+  const setGroup = (g: string) => { setSearch(''); navigate({ hash: 'set-group-' + g }, { replace: !narrow(), state: { list: narrow() } }); };
+  // Out of a part, to the list of them: the step back it is, when that is where they were.
+  const toList = () => { setSearch(''); if (asked && (cameBy as { list?: boolean } | null)?.list) navigate(-1); else if (asked) navigate({ hash: '' }, { replace: true }); };
+  const inPart = phone && !!(asked || q.trim());
   const [none, setNone] = useState(false);
   useEffect(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -231,7 +243,7 @@ export function SettingsPage() {
 
   return (
     <div className="shell">
-      <TopBar>{teacher && <MainNav on="" />}</TopBar>
+      <TopBar {...(inPart ? { title: q.trim() ? 'Find a setting' : mine.find((g) => g.k === group)?.label, path: [{ label: 'Settings', to: '/settings' }], onUp: toList } : {})}>{teacher && <MainNav on="" />}</TopBar>
       <PageFrame as="div" kind="read">
       <div className={'stg' + (asked || q.trim() ? ' is-open' : '') + (q ? ' is-finding' : '')}>
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
@@ -244,7 +256,7 @@ export function SettingsPage() {
       <SearchCtx.Provider value={q.trim()}>
       <main className="stg-main">
         <h1 className="sr-only">Settings</h1>
-        <button type="button" className="stg-back" onClick={() => { setSearch(''); navigate({ hash: '' }); }}><UiIcon name="prev" size={18} /> Settings</button>
+        <button type="button" className="stg-back" onClick={toList}><UiIcon name="prev" size={18} /> Settings</button>
         <h2 className="stg-title">{q.trim() ? `Results for “${q.trim()}”` : mine.find((g) => g.k === group)?.label}</h2>
         {q.trim() && none && <p className="hint set-none">No setting has those words. Try another word, such as “sound” or “picture”.</p>}
 
@@ -264,6 +276,8 @@ export function SettingsPage() {
             </span>
           </div>
         </Section>
+
+        {teacher && user && <Section icon="board" title="Plan and usage"><MyPlan uid={user.uid} /></Section>}
 
         <Section icon="design" title="Appearance and this device">
           <Row title="Light or dark" hint="Or the same as your device">
@@ -321,7 +335,14 @@ export function SettingsPage() {
               )}
             </>
           )}
+          <BlockedPeople />
         </Section>
+
+        {user && (
+          <Section title="AI">
+            <AiYesSettings learner={!teacher} Row={Row} Toggle={Toggle} />
+          </Section>
+        )}
 
         {teacher && user && (
           <Section icon="calendar" title="Calendar">
@@ -329,7 +350,7 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {teacher && (
+        {teacher && !phone && (
           <Section icon="settings" title="Keyboard shortcuts">
             <ShortcutSettings Row={Row} Toggle={Toggle} />
           </Section>
@@ -340,7 +361,7 @@ export function SettingsPage() {
           </Section>
         )}
         {teacher && user && (
-          <Section icon="picture" title="Pictures and storage">
+          <Section icon="picture" title="Pictures">
             <Row title="Picture quality" hint={PIC_QUALITY.find((p) => p.k === quality)?.about}>
               <span className="seg small-seg">
                 {PIC_QUALITY.map((p) => (
@@ -350,7 +371,6 @@ export function SettingsPage() {
                 ))}
               </span>
             </Row>
-            <StorageCard uid={user.uid} />
           </Section>
         )}
 
@@ -447,7 +467,7 @@ function ReadingRows() {
     <>
       <Row title="Text size" hint="In tasks"><span className="set-sizes"><TextSizes /></span></Row>
       <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
-      <Row title="Line focus" hint="Dims everything except the paragraph under your pointer"><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
+      <Row title="Line focus" hint={byTouch() ? 'Dims everything except the paragraph you tap' : 'Dims everything except the paragraph under your pointer'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
       <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>
       <Row title="Letter spacing">{seg('Letter spacing', ['Normal', 'Wide', 'Wider'], r.letter ?? 0, (i) => setReading({ letter: i }))}</Row>
       <Row title="Line spacing">{seg('Line spacing', ['Normal', 'Open', 'Wide'], r.line ?? 0, (i) => setReading({ line: i }))}</Row>

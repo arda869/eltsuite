@@ -1,5 +1,6 @@
 import { spoken } from '../../functions/emoji/teaching.js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { aiCallable } from './aiYes';
 import { app } from './firebase';
 import { liveCallable } from '../ai/live/run';
 import type { Way } from '../../functions/speech/ways.js';
@@ -15,7 +16,7 @@ export async function recordingVoiceOptions(): Promise<SpeechVoiceOptions> {
   return result;
 }
 export async function createSpeech(request: SpeechRequest): Promise<SpeechTake> {
-  const result = await httpsCallable<SpeechRequest, { pcm: string; rate: number; transcript: string }>(getFunctions(app, 'us-central1'), 'recordingSpeech', { timeout: 110000 })({ ...request, text: spoken(request.text) });
+  const result = await aiCallable<SpeechRequest, { pcm: string; rate: number; transcript: string }>('recordingSpeech', { timeout: 110000 })({ ...request, text: spoken(request.text) });
   const { pcm, rate, transcript } = result.data;
   if (rate !== 24000 || typeof pcm !== 'string') throw Error('We couldn’t use that recording from the voice service. Try again.');
   const bytes = Uint8Array.from(atob(pcm), c => c.charCodeAt(0));
@@ -32,7 +33,7 @@ export async function transcribeRecording(samples: Float32Array, rate: number) {
   const audio = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = () => reject(Error('Could not prepare the recording.')); reader.readAsDataURL(blob);
   });
-  const response = await httpsCallable<{ audio: string; duration: number }, { segments: import('./transcriptTimeline').TranscriptSegment[] }>(getFunctions(app, 'us-central1'), 'recordingTranscript', { timeout: 310000 })({ audio, duration: samples.length / rate });
+  const response = await aiCallable<{ audio: string; duration: number }, { segments: import('./transcriptTimeline').TranscriptSegment[] }>('recordingTranscript', { timeout: 310000 })({ audio, duration: samples.length / rate });
   return response.data.segments;
 }
 
@@ -41,4 +42,4 @@ export type DialogueContext = { courseType: string; ageGroup: string; className?
 type DialogueBrief = {situation:string;focus:string;level:string;turns:number;way:Way;speakers:{id:string;name:string}[];/** The people it should name, and give a voice to: those still called “Speaker A”. */name?:string[];context?:DialogueContext};
 export const draftDialogue = liveCallable<DialogueBrief,import('./makeSound').Drafted>('recordingDialogue',{timeout:240000});
 /** The same talk as a Fast and messy script. by code: AI couldn’t write one, so simple changes were made instead. */
-export const messyRewrite = async (lines: CalmLine[], keep: string[] = []) => (await httpsCallable<{ rewrite: { lines: CalmLine[]; keep: string[] } }, { lines: MessyLine[]; by: 'ai' | 'code' }>(getFunctions(app, 'us-central1'), 'recordingDialogue', { timeout: 240000 })({ rewrite: { lines, keep } })).data;
+export const messyRewrite = async (lines: CalmLine[], keep: string[] = []) => (await aiCallable<{ rewrite: { lines: CalmLine[]; keep: string[] } }, { lines: MessyLine[]; by: 'ai' | 'code' }>('recordingDialogue', { timeout: 240000 })({ rewrite: { lines, keep } })).data;

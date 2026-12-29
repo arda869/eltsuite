@@ -40,8 +40,10 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
 const words = (n) => (n.text ?? (n.content ?? []).map(words).join(''));
 // On the first word: a line's own box goes on to the edge of the task.
 const tapOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(), h = (await line.boundingBox()).height; await line.tap({ position: { x: 12, y: Math.min(12, h / 2) } }); };
+// One session for each page, kept open: closing one ends setOffline too.
+const sessions = new WeakMap(), cdp = async (f) => { if (!sessions.has(f)) sessions.set(f, await f.context().newCDPSession(f)); return sessions.get(f); };
 /** A finger that rests there. */
-const holdAt = async (f, x, y) => { const c = await f.context().newCDPSession(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await f.waitForTimeout(150); };
+const holdAt = async (f, x, y) => { const c = await cdp(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(150); };
 const holdOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(); await line.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 100 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); }); await f.waitForTimeout(100); const b = await line.boundingBox(); await holdAt(f, b.x + 12, b.y + Math.min(12, b.height / 2)); };
 const correct = async (x, line, now) => { await holdOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
 const silent = async (f) => { const said = await f.evaluate(() => document.body.innerText); assert.ok(!/\bSav(ing|ed)\b/.test(said), 'it says Saving or Saved'); };
@@ -109,6 +111,9 @@ async function fits(s, BASE) {
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    // The foot has the learner's own word, and nothing in it is cut.
+    const foot = f.locator('.frame-foot'); await foot.getByRole('button', { name: 'Check', exact: true }).waitFor();
+    assert.deepEqual(await foot.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => { const t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), r = b.getBoundingClientRect(); return w.left < r.left || w.right > r.right || r.right > innerWidth; }).map((b) => b.textContent || b.ariaLabel)), [], `${what}: cut at the foot`);
     // The last line, with the keyboard open: the field, both buttons and the line itself are above it.
     const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await holdOn(f, 'The last line of the task.'); await sheet.waitFor();
     const kb = Math.round(height * (height > width ? .42 : .5));

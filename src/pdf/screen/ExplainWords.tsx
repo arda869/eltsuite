@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ask, askChoice, tell } from '../../lib/ask';
@@ -108,7 +109,7 @@ export function ExplainPanel({ s, words, gaps, cur, many, onClose }: { s: Explai
       {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so the word is left' : `${missing} words have no meaning yet, so the words are left`} off the page.</p>}
       <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put the words on the page'}</button>
     </>}>
-      <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see the meaning in every copy.</p>
+      <p className="pds-lead">{tapWords('Click a word on the page and write a short meaning. Your learners see the meaning in every copy.')}</p>
       <div className="pds-f"><span>Place on the page</span><Seg label="Place on the page" value={s.how} set={s.setHow} options={[{ k: 'foot', label: 'Foot of the page' }, { k: 'end', label: 'A page at the end' }]} /></div>
       {lost.length > 0 && <p className="pte-warn" role="status">The words on {say(lost)} aren’t on the page any more, because the page was turned. Save the words again and we’ll find room.</p>}
       <ul className="wds-list" ref={box}>

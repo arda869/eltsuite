@@ -75,8 +75,8 @@ export function pickField(z?: Zones): PickField {
   if (!z) return { sign: { w: 5.32, h: 1.96 }, lane: 3.38, top: 5 };
   const w = z.field.w * FIELD.w; return { sign: { w: Math.min(w * 0.4, 7.4), h: z.how === 'tall' ? 2.3 : 1.96 }, lane: Math.min(w * 0.2535, 5.2), top: 5 - z.field.y * FIELD.h };
 }
-/** The part of a word that can be pressed: none of it past the foot of the picture, where a word comes in or goes out. */
-export const within = (top: number, foot: number, f: { y: number; h: number }) => { const b = Math.min(foot, f.y + f.h); return { y: (top + b) / 2, h: b - top }; };
+/** The part of a word that can be pressed: none of it past the foot or the top of the picture, where a word comes in or goes out. */
+export const within = (top: number, foot: number, f: { y: number; h: number }) => { const t = Math.max(top, f.y), b = Math.min(foot, f.y + f.h); return { y: (t + b) / 2, h: b - t }; };
 const USUAL = pickField();
 /** Where a sign is: its middle, how near the viewer, how it leans, and its size. */
 export type Place = { x: number; y: number; z: number; lean: number; size: number };
