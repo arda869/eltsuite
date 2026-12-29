@@ -82,6 +82,8 @@ export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonSty
   return { dense: false, cols, side: small ? 10 : 13, band: 30, pad: small ? 5 : 7, foot: small ? 11 : 14, gap: cols === 2 ? (small ? 6 : 9) : 0, unitGap: small ? 3.5 : 5, sectionGap: small ? 2 : 3 };
 }
 
+/** The width of a task's text in its column, in mm: a task's text is set in under its number. */
+const textWide = (opts: Parameters<typeof sheetLayout>[0]) => { const L = sheetLayout(opts), [w] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4; return (w - 2 * L.side - (L.cols - 1) * L.gap) / L.cols - 8; };
 // Dense: the same elements, placed closer. Body text 9.6pt with line spacing 1.3 (Young learner keeps
 // its own sizes; Exam Prep keeps its exam type), writing lines 6.8mm apart, smaller QR codes and a
 // lower header band with the same contents.
@@ -344,7 +346,7 @@ function block(b: Block): string {
       return `<figure class="ws-fig ws-fig-${b.figure.kind}">${src ? `<img src="${src}" alt="${esc(b.figure.title || (b.figure.kind === 'chart' ? 'Chart' : 'Map'))}">` : ''}${b.caption ? `<figcaption>${b.rich?.caption ? runs(b.rich.caption) : esc(b.caption)}</figcaption>` : ''}</figure>`;
     }
     case 'timeline':
-      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a, 'var(--accent, #a6463a)')}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
+      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a, 'var(--accent, #a6463a)', SHEET_WIDE)}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
     case 'note':
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
@@ -650,6 +652,8 @@ let ROW_LETTERS = 60;
 // Exam Prep’s option letters are capitals on the page, so they are in the answer key too.
 const keyText = (a: WsTask['answers'][number]) => (a.letters && STYLE === 'exam' ? a.text.toUpperCase() : a.text);
 let SHEET_COLS = 1;
+/** How wide a column's text is, in mm. */
+let SHEET_WIDE = 168;
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
 let SMALL = false; // A5
@@ -1201,7 +1205,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
   ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
-  SHEET_COLS = sheetLayout(opts).cols;
+  SHEET_COLS = sheetLayout(opts).cols; SHEET_WIDE = textWide(opts);
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
@@ -1339,7 +1343,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
-  SHEET_COLS = sheetLayout(opts).cols;
+  SHEET_COLS = sheetLayout(opts).cols; SHEET_WIDE = textWide(opts);
   // An organisation's teachers print with its logo and colour.
   const org = opts.ownBrand === false ? undefined : currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';

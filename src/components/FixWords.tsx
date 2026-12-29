@@ -67,10 +67,11 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
       }
     };
     show();
-    const vv = window.visualViewport, late = () => window.setTimeout(show, 60);
+    // Again once the sheet has come to rest: while it is still moving, its top is not where it will be.
+    const vv = window.visualViewport, waits = new Set<number>(), late = () => [60, 320].forEach((ms) => waits.add(window.setTimeout(show, ms)));
     const t = window.setTimeout(show, 320);
     vv?.addEventListener('resize', late); window.addEventListener('resize', late);
-    return () => { window.clearTimeout(t); vv?.removeEventListener('resize', late); window.removeEventListener('resize', late); };
+    return () => { window.clearTimeout(t); waits.forEach((w) => window.clearTimeout(w)); vv?.removeEventListener('resize', late); window.removeEventListener('resize', late); };
   }, [at]);
   // Back, a pull down and Escape ask first when the words were changed. Cancel says what it does.
   const leave = () => void closeUnlessTyped(text !== was, onClose);

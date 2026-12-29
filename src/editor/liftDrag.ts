@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { zoomOf } from '../lib/zoom';
+import { elementName } from './elementKinds';
 
 // Moving a part of a task or document: it lifts off the page as a small card under the pointer, its old
 // place stays as a soft outline, the parts around the landing place make room, and it settles where it is
@@ -17,7 +18,15 @@ const calm = () => lessMotion();
 const START = 4; // how far the pointer moves before a press becomes a drag
 const ROOM = 26; // how far the parts below the landing place move down
 const EDGE = 56; // near the top or bottom edge, the page scrolls
-const CARD = 360; // the card's widest
+const CARD = 400; // the card's widest
+const PAD = 14; // the space inside it, at the sides
+const TALL = 300; // the tallest the part is in it: a taller one is drawn smaller, down to half, then fades out
+const HALF = 0.5;
+
+// Only for the person writing: hints, settings, and boxes that are still empty. The card shows the part itself.
+const WRITERS = '.hint, .ar-empty, .mini-none, .bd-placeholder, .up-settings, .cal-settings, .ck-settings, .wb-bar, .cd-lock, .cd-icon, .cd-mode, .match-edit .icon-btn, .ne-bar, .instr-bar, .ca-rich-items, .deck-setup, .md-start, .sel-note, .as-side, .bd-head, .cal-add, .match-edit > .btn, .match-edit ~ .btn';
+const EMPTY_FIELDS = '.tbox-title, .r-title, .mcq-prompt';
+const EMPTY_LINES = '.tl-title-in, .tl-sentence-in, .dg-title-in, .cal-title-in, .ck-prompt-in, .tt-title';
 
 const VARS = ['--accent', '--accent-text', '--tint', '--paper', '--card', '--ink', '--muted', '--soft', '--hair', '--hair-strong', '--surface', '--serif', '--sans', '--app-c', '--c'];
 
@@ -36,6 +45,40 @@ export function stillCopy(dom: HTMLElement): HTMLElement {
     n.removeAttribute('draggable');
   }
   return copy;
+}
+
+function onlyThePart(copy: HTMLElement) {
+  copy.querySelectorAll(WRITERS).forEach((e) => e.remove());
+  copy.querySelectorAll<HTMLInputElement>(EMPTY_FIELDS).forEach((f) => { if ('value' in f && !f.value.trim()) f.remove(); });
+  copy.querySelectorAll<HTMLElement>(EMPTY_LINES).forEach((f) => { if (!f.textContent?.trim() || f.querySelector('.is-editor-empty')) (f.closest('.dg-ed-head') ?? f).remove(); });
+  copy.querySelectorAll('.bank-preview').forEach((e) => { if (!e.textContent?.trim()) e.remove(); });
+}
+
+/** Where there is something to see in it, in the window's pixels: words, pictures, and boxes with a line or a colour. */
+function seenIn(root: HTMLElement) {
+  const all = root.getBoundingClientRect(), box = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity }, clips = new Map<Element, DOMRect>();
+  const add = (r: DOMRect, el: Element) => {
+    if (r.width < 1 || r.height < 1) return;
+    let { left: l, top: t, right: rr, bottom: b } = r;
+    for (let e: Element | null = el; e && e !== root; e = e.parentElement) { const c = clips.get(e); if (c) { l = Math.max(l, c.left); t = Math.max(t, c.top); rr = Math.min(rr, c.right); b = Math.min(b, c.bottom); } }
+    if (rr <= l || b <= t) return;
+    box.l = Math.min(box.l, l); box.t = Math.min(box.t, t); box.r = Math.max(box.r, rr); box.b = Math.max(box.b, b);
+  };
+  const walk = (el: Element) => {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return;
+    const r = el.getBoundingClientRect();
+    if (/hidden|clip|auto|scroll/.test(s.overflowX + s.overflowY)) clips.set(el, r);
+    const drawn = el !== root && (/^(svg|img|canvas|video|picture|input|textarea|button|hr)$/i.test(el.tagName) || (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent') || s.backgroundImage !== 'none' || (s.boxShadow !== 'none') || [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].some((w) => parseFloat(w) > 0));
+    if (drawn) add(r, el);
+    if (el instanceof SVGElement && el.tagName === 'svg') return;
+    for (const n of el.childNodes) {
+      if (n instanceof Element) walk(n);
+      else if (n.nodeType === 3 && n.nodeValue?.trim()) { const q = document.createRange(); q.selectNodeContents(n); for (const c of q.getClientRects()) add(c, el); }
+    }
+  };
+  walk(root);
+  return box.r > box.l ? { x: Math.max(0, box.l - all.left), y: box.t - all.top, w: Math.min(all.right, box.r) - Math.max(all.left, box.l), h: box.b - box.t } : null;
 }
 
 /** Puts a copy on the page's own styles, outside the page. */
@@ -166,10 +209,12 @@ export function dragBlock(editor: Editor, at: number, press: Press, { now = fals
     const by = y < s.top + EDGE ? y - s.top - EDGE : y > s.bottom - EDGE ? y - s.bottom + EDGE : 0;
     const was = scroller.scrollTop;
     if (by) scroller.scrollTop += Math.max(-16, Math.min(16, by / 4));
-    card.style.transform = `translate(${x + 14}px, ${y - 20}px)`;
+    card.style.transform = `translate(${x + 14}px, ${y + 12}px)`;
     find();
     const r = dom.getBoundingClientRect();
-    hole.style.cssText = `left:${r.left - 8}px;top:${r.top - 6}px;width:${r.width + 16}px;height:${r.height + 12}px`;
+    // Its old place ends where the page does, not over what is under it.
+    const top = Math.max(s.top, r.top - 6), bottom = Math.min(s.bottom, r.bottom + 6);
+    hole.style.cssText = `left:${r.left - 8}px;top:${top}px;width:${r.width + 16}px;height:${Math.max(0, bottom - top)}px`;
     if (scroller.scrollTop !== was) again();
   };
   const again = () => { frame ||= requestAnimationFrame(step); };
@@ -177,19 +222,34 @@ export function dragBlock(editor: Editor, at: number, press: Press, { now = fals
   const start = () => {
     on = true;
     onStart?.();
-    const r = dom.getBoundingClientRect();
-    const scale = Math.max(0.72, Math.min(1, CARD / r.width));
-    const width = Math.min(CARD, r.width * scale + 30);
+    const r = dom.getBoundingClientRect(), name = node.isTextblock || !node.isBlock ? '' : elementName(node);
     const copy = stillCopy(dom);
+    onlyThePart(copy);
     copy.style.margin = '0';
     dressCard(card, view, copy);
-    const page = card.firstElementChild as HTMLElement;
-    page.style.cssText = `width:${r.width / z}px;zoom:${scale * z}`;
-    card.style.width = width + 'px';
-    card.classList.toggle('is-long', r.height * scale > 200);
+    const doc = card.firstElementChild as HTMLElement, page = doc.firstElementChild as HTMLElement;
+    if (name) {
+      const label = document.createElement('div');
+      label.className = 'drag-card__name';
+      label.innerHTML = '<svg width="8" height="13" viewBox="0 0 8 13">' + [1.5, 6.5, 11.5].map((cy) => [1.5, 6.5].map((cx) => `<circle cx="${cx}" cy="${cy}" r="1.5" fill="currentColor"/>`).join('')).join('') + '</svg>';
+      label.append(name);
+      card.prepend(label);
+    }
     document.body.append(hole, line, card);
+    // Measured as wide as it is on the page, then the whole of it is drawn to fit the card, with no empty room round it.
+    page.style.width = r.width / z + 'px';
+    card.classList.add('is-measured');
+    const seen = node.type.name === 'columnBreak' ? null : seenIn(page);
+    card.classList.remove('is-measured');
+    if (!seen || seen.h < 6) { doc.remove(); card.classList.add('is-name'); if (!name) card.textContent = node.textContent || '¶'; }
+    else {
+      const wide = CARD - 2 * PAD, scale = Math.min(1, wide / seen.w, Math.max(HALF, TALL / seen.h)), high = Math.min(TALL, seen.h * scale);
+      doc.style.cssText = `width:${Math.ceil(seen.w * scale) + 1}px;height:${Math.ceil(high) + 1}px`;
+      page.style.cssText += `;zoom:${scale};margin:${-seen.y}px 0 0 ${-seen.x}px`;
+      card.classList.toggle('is-long', seen.h * scale > TALL + 1);
+    }
     document.body.classList.add('is-dragging-block');
-    card.style.transform = `translate(${x + 14}px, ${y - 20}px)`;
+    card.style.transform = `translate(${x + 14}px, ${y + 12}px)`;
     if (!calm()) card.animate([{ opacity: 0, scale: '1.02', rotate: '0deg' }, { opacity: 1, scale: '1', rotate: '1.2deg' }], { duration: T.show, easing: E.out });
     again();
   };

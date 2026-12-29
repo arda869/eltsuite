@@ -1608,19 +1608,27 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .drag-caret.is-on { opacity: 1; }
 body:is(.is-dragging-inline, .is-dragging-block), body:is(.is-dragging-inline, .is-dragging-block) * { cursor: grabbing !important; user-select: none; }
 /* While a part is moving, the window and rail of the one being edited step aside. */
-body:is(.is-dragging-inline, .is-dragging-block) :is(.el-win, .el-rail) { visibility: hidden !important; }
+body:is(.is-dragging-inline, .is-dragging-block) :is(.el-win, .el-rail, .el-quick) { visibility: hidden !important; }
 /* The part being moved, as a small card under the pointer (editor/liftDrag.ts). */
-.drag-card { position: fixed; top: 0; left: 0; z-index: 150; box-sizing: border-box; padding: 12px 14px; max-height: 220px; overflow: hidden; border-radius: 14px; rotate: 1.2deg; transform-origin: 0 0; pointer-events: none; background: var(--paper, #fff); border: 1px solid color-mix(in srgb, var(--accent) 34%, #e7dfd6); box-shadow: 0 28px 48px -18px rgba(51, 48, 44, .42), 0 8px 16px -8px rgba(51, 48, 44, .22); }
-.drag-card .drag-card__page { min-height: 0; margin: 0; padding: 0; background: none; border: 0; outline: 0; box-shadow: none; }
+.drag-card { position: fixed; top: 0; left: 0; z-index: 150; box-sizing: border-box; width: max-content; max-width: 400px; padding: 12px 14px 14px; overflow: hidden; border-radius: 16px; rotate: 1.2deg; transform-origin: 0 0; pointer-events: none; background: var(--paper, #fff); border: 1px solid color-mix(in srgb, var(--accent) 34%, #e7dfd6); box-shadow: 0 28px 48px -18px rgba(51, 48, 44, .42), 0 8px 16px -8px rgba(51, 48, 44, .22); }
+.drag-card > .doc { min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+.drag-card .drag-card__page { display: flow-root; min-height: 0; margin: 0; padding: 0; background: none; border: 0; outline: 0; box-shadow: none; }
 .drag-card .drag-card__page::before, .drag-card .drag-card__page::after { display: none; }
-.drag-card.is-long::after { content: ""; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(transparent, var(--paper, #fff)); }
+.drag-card .drag-card__page ::placeholder { color: transparent; }
+.drag-card.is-measured { max-width: none; rotate: none; visibility: visible; }
+.drag-card.is-measured > .doc { overflow: visible; }
+/* What it is called, with the dots it was picked up by. */
+.drag-card__name { display: flex; align-items: center; gap: 8px; margin: -12px -14px 12px; padding: 8px 14px; font: 700 13px/18px var(--sans); color: var(--accent-text, var(--ink)); background: color-mix(in srgb, var(--accent) 12%, var(--paper, #fff)); white-space: nowrap; }
+.drag-card__name svg { flex: none; opacity: .7; }
+.drag-card.is-name { padding: 0; } .drag-card.is-name .drag-card__name { margin: 0; padding: 12px 18px 12px 14px; }
+.drag-card.is-long::after { content: ""; position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(transparent, var(--paper, #fff)); }
 .drag-card.is-inline { padding: 4px 10px; border-radius: 10px; white-space: nowrap; }
 .drag-card.is-inline .doc { display: inline-block; }
 /* A sub-task's own box is the card. */
 /* Only the part being moved stands out: the one last edited settles back until it lands. */
 body:is(.is-dragging-inline, .is-dragging-block) .ProseMirror.has-el-bar .el-lift::after { opacity: 0; }
 /* Its old place, until it lands. */
-.drag-hole { position: fixed; z-index: 60; box-sizing: border-box; border-radius: 14px; pointer-events: none; background: color-mix(in srgb, var(--paper, #fff) 78%, transparent); border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, var(--hair-strong)); }
+.drag-hole { position: fixed; z-index: 60; box-sizing: border-box; border-radius: 14px; pointer-events: none; background: color-mix(in srgb, color-mix(in srgb, var(--accent) 7%, var(--paper, #fff)) 88%, transparent); border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--hair-strong)); }
 
 /* Tags */
 .mention { color: var(--accent-text); font-weight: 600; background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 4px; padding: 0 3px; white-space: nowrap; }
@@ -4785,22 +4793,23 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 
 /* Timeline for tenses */
 .tl { margin: calc(10px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); }
-.tl-title { font: 600 14px var(--sans); color: var(--ink); margin-bottom: 2px; }
-.tl-sentence { margin: 2px 0 0; text-align: center; font: italic 16px var(--serif); color: var(--ink); }
+.tl-title { font: 600 16px var(--sans); color: var(--ink); margin-bottom: 2px; }
+.tl-sentence { margin: 2px 0 0; text-align: center; font: italic 17px var(--serif); color: var(--ink); }
 .tl-svg { width: 100%; max-width: 860px; height: auto; display: block; margin: 0 auto; color: var(--ink); --tl-accent: var(--accent); --tl-ink: var(--ink); overflow: visible; }
 .tl-line { stroke: var(--ink); stroke-width: 2.5; color: var(--ink); }
-.tl-end { font: 600 12px var(--sans); letter-spacing: .12em; fill: var(--soft); }
+/* The words are sized in the reader's pixels: --tl-u is how many units of the drawing one of them is (Timeline.tsx). */
+.tl-end { font: 600 calc(12px * var(--tl-u, 1.45)) var(--sans); letter-spacing: .12em; fill: var(--soft); }
 .tl-now line { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.tl-now text { font: 700 13px var(--sans); letter-spacing: .12em; fill: var(--ink); }
+.tl-now text { font: 700 calc(13px * var(--tl-u, 1.45)) var(--sans); letter-spacing: .12em; fill: var(--ink); }
 .tl-now.can { cursor: ew-resize; }
-.tl-label { font: 16px var(--serif); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
-.tl-q { font: 700 34px var(--serif); }
+.tl-label { font: calc(17px * var(--tl-u, 1.45)) var(--serif); paint-order: stroke; stroke: var(--paper); stroke-width: calc(4px * var(--tl-u, 1.45)); stroke-linejoin: round; }
+.tl-q { font: 700 calc(34px * var(--tl-m, 1)) var(--serif); }
 .tl-hit { fill: transparent; stroke: transparent; cursor: ew-resize; }
 .tl-item:hover .tl-hit, .tl-hit.on { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 3; fill: color-mix(in srgb, currentColor 8%, transparent); }
 .tl-node { gap: 8px; }
 .tl-preset { height: 28px; border: 1px solid var(--hair-strong); border-radius: 8px; padding: 0 8px; font: 12.5px var(--sans); background: var(--paper); margin-left: 8px; }
-.tl-title-in, .tl-sentence-in { border: 0; border-bottom: 1px dashed var(--hair-strong); background: none; padding: 4px 0; font: 600 14px var(--sans); color: var(--ink); outline: none; }
-.tl-sentence-in { font: italic 15px var(--serif); text-align: center; }
+.tl-title-in, .tl-sentence-in { border: 0; border-bottom: 1px dashed var(--hair-strong); background: none; padding: 4px 0; font: 600 16px var(--sans); color: var(--ink); outline: none; }
+.tl-sentence-in { font: italic 17px var(--serif); text-align: center; }
 .tl-add { display: flex; flex-wrap: wrap; gap: calc(6px * var(--dn-space, 1)) 6px; align-items: center; }
 .tl-opt { font-size: 12px; margin-left: 4px; }
 .tl-canvas { border-radius: 12px; background: var(--paper-soft); box-shadow: inset 0 0 0 1px var(--hair); padding: calc(6px * var(--dn-space, 1)) 10px; touch-action: none; user-select: none; }

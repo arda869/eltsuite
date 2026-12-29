@@ -12,9 +12,9 @@
 }
 /* Timeline: thicker, bigger labels, NOW as a sun tag */
 [data-lesson-style='young'] .tl-svg .tl-line { stroke-width: 3.5px; }
-[data-lesson-style='young'] .tl-svg .tl-label { font: 800 26px Karla, sans-serif; }
-[data-lesson-style='young'] .tl-svg .tl-end { font: 800 17px Karla, sans-serif; }
-[data-lesson-style='young'] .tl-svg .tl-now text { font: 800 20px Karla, sans-serif; fill: #6b4a00; paint-order: stroke; stroke: var(--yl-sun); stroke-width: 14px; stroke-linejoin: round; }
+[data-lesson-style='young'] .tl-svg .tl-label { font: 800 calc(19px * var(--tl-u, 1.45)) Karla, sans-serif; }
+[data-lesson-style='young'] .tl-svg .tl-end { font: 800 calc(12px * var(--tl-u, 1.45)) Karla, sans-serif; }
+[data-lesson-style='young'] .tl-svg .tl-now text { font: 800 calc(13px * var(--tl-u, 1.45)) Karla, sans-serif; fill: #6b4a00; paint-order: stroke; stroke: var(--yl-sun); stroke-width: calc(9px * var(--tl-u, 1.45)); stroke-linejoin: round; }
 [data-lesson-style='young'] .tl-title { font: 800 20px Karla, sans-serif; }
 [data-lesson-style='young'] .tl-sentence { font-size: 17px; }
 /* Word stress: syllable tiles, the strong one big and sunny */
