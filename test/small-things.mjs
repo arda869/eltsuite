@@ -167,8 +167,9 @@ async function notesWait(s, BASE, axe) {
 async function examNotes(s, BASE) {
   const { p, demo: d } = s, C = `classes/${d.classId}`; await handedIn(s, BASE, 'journey', ['Mia']);
   // The same work as an exam whose results are not out yet: Done puts the notes where only teachers read them.
-  await p.evaluate((C) => { const fs = JSON.parse(localStorage.mockfs), t = fs[`${C}/items/journey/tasks/journey-t`]; t.exam = { minutes: 0 }; t.examReleased = false; localStorage.mockfs = JSON.stringify(fs); }, C);
-  await p.reload(); await toMark(p, BASE, d);
+  // Written as the app writes: opening the first page again would start the sample class afresh.
+  await p.evaluate(async (C) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, ...`${C}/items/journey/tasks/journey-t`.split('/')), { exam: { minutes: 0 }, examReleased: false }); }, C);
+  await toMark(p, BASE, d);
   await p.locator('.wn .am-text').first().evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const n = w.nextNode(), i = n.data.indexOf('have gone'), r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 9); getSelection().removeAllRanges(); getSelection().addRange(r); });
   await p.getByRole('group', { name: 'Correction codes' }).getByRole('button', { name: 'Tense', exact: true }).click(); await p.locator('.wn .am-coded').waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   const all = () => p.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)).map(([, v]) => v), `${C}/annotations/`);

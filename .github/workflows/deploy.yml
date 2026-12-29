@@ -14,16 +14,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The browser journeys, a sixth on each of six machines: one machine doing all of them slowed down until
-  # journeys ran out of time. Every journey still runs once, and all six must pass before anything goes live.
+  # The browser journeys, a tenth on each of ten machines: on six, a slow machine ran out of
+  # time with nothing wrong. Every journey still runs once, and all ten must pass before anything goes live.
   smoke:
-    name: Smoke and accessibility tests (${{ matrix.lane }} of 6)
+    name: Smoke and accessibility tests (${{ matrix.lane }} of 10)
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        lane: [1, 2, 3, 4, 5, 6]
+        lane: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,7 +42,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Smoke and accessibility tests
         env:
-          SMOKE_LANE: ${{ matrix.lane }}/6
+          SMOKE_LANE: ${{ matrix.lane }}/10
         run: |
           set +e
           npm run a11y 2>&1 | tee "$RUNNER_TEMP/smoke.log"
@@ -55,7 +55,7 @@ jobs:
       - name: Every game played with only the keyboard (Firebase simulated)
         timeout-minutes: 20
         run: |
-          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap,table;; 3) only=lesson,adult;; 4) only=young;; 5) only=move,type;; 6) only=page,plain;; esac
+          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap;; 3) only=table;; 4) only=lesson;; 5) only=adult;; 6) only=young;; 7) only=move;; 8) only=type;; 9) only=page;; 10) only=plain;; esac
           ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   # Every other check, a quarter on each of four machines: .github/release-checks.yml has the list. A quarter that
