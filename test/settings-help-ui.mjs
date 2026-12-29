@@ -111,10 +111,11 @@ export async function schoolFaults(s, BASE) {
   need(!await logo(), 'The logo was not removed.');
   await p.getByRole('button', { name: 'Undo', exact: true }).click();
   await p.waitForFunction((x) => JSON.parse(localStorage.mockfs)['orgs/o1'].brand.logo === x, was);
-  // What an admin asks ELT Suite for says what it means.
+  // Before an admin removes a teacher, the window says what it means.
   await p.goto(`${BASE}/org-admin?tab=teachers&t=t-lena`);
-  await p.getByRole('button', { name: 'Ask ELT Suite' }).or(p.getByRole('link', { name: 'Ask ELT Suite' })).first().click();
-  await p.getByText(/They keep their account, their files and their 1 class with 1 learner\./).waitFor();
+  await p.getByRole('button', { name: /^Remove from / }).click();
+  await p.getByText(/ leaves 1 class of .* The classes, lessons and learners’ work stay\. You can’t undo this\./).waitFor();
+  await p.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Cancel' }).click();
   // Enter sends the invitation typed in the row, once.
   await p.goto(`${BASE}/org-admin?tab=invites&new=1`);
   await p.getByLabel('Name 1').fill('Sofia Rossi'); await p.keyboard.press('Enter');
