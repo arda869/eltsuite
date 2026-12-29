@@ -260,6 +260,14 @@ const soundIsHeld = () => !!el && !el.paused;
 /** Whether this browser let a sound start: null while it hasn’t been asked. */
 let mayPlay: boolean | null = null;
 export const browserMayPlay = () => mayPlay;
+/** Asks the browser with a moment of silence. In a press it says yes, and from then on the teacher can start the sound here. */
+export function tryToPlay() {
+  if (mayPlay || (current && (current.st.playing || current.st.starting))) return;
+  const a = deck();
+  loaded = '';
+  a.src = SILENT;
+  a.play().then(() => { mayPlay = true; }, (e) => { if ((e as Error)?.name === 'NotAllowedError') mayPlay = false; });
+}
 
 /** While a lesson is open: which sounds go on when their player has gone (another task, further down the page). */
 let keeps: ((s: Sound) => boolean) | null = null;
@@ -277,6 +285,8 @@ export function soundFor(key: string, classId: string, mediaId: string, m: Manif
   }
   return s;
 }
+/** A learner’s recordings on the page now. */
+export const openSounds = () => [...all.values()].filter((s) => s.owners > 0 && s.follows);
 export const soundsOf = (mediaId: string, taskId?: string) => [...all.values()].filter((s) => s.mediaId === mediaId && (taskId === undefined || s.taskId === taskId));
 /** Play a recording that is on the page, from outside its player: from one moment, to another or on. */
 export function playFrom(mediaId: string, a: number, b?: number, taskId?: string) {

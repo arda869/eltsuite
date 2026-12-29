@@ -125,6 +125,23 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await box.getByRole('button', { name: 'Give one more play of At the harbour' }).click(); await box.getByText('2 of 3 plays used').waitFor(); await t.close();
       await left('1 play left'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); return s;
     },
+    'The player: the teacher plays for every device, sees whose sound is ready, and has a large Play': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }), { p, demo } = s, c = `classes/${demo.classId}`; await patch(p, c, { liveAudio: 'together' });
+      const teacherId = await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: teacherId, updatedAt: Date.now() });
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(90000); await t.setViewportSize({ width: 1300, height: 800 }); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), teacherId);
+      await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); const desk = row(t, 'At the harbour'); await desk.waitFor();
+      await patch(p, `${c}/presence/other`, { name: 'Leo Marsh', learnerId: 'zz', itemId: 'heard', taskId: 'one', at: Date.now() });
+      await s.open('one'); const mine = row(p, 'At the harbour'); await mine.getByText('You’ll hear it here when they press play').waitFor(); assert.equal(await mine.locator('.mp-play').isDisabled(), true);
+      await p.mouse.click(500, 40); // touched once: the browser lets the sound play
+      const ready = desk.locator('.mp-ready button'); await ready.filter({ hasText: '1 of 2 ready' }).waitFor(); await ready.click(); const who = t.getByRole('dialog', { name: 'Whose sound is ready' }); await who.getByText('Leo Marsh').waitFor(); assert.equal(await who.getByText('Mia').count(), 0); await axe(t, 'Whose sound is ready, while teaching', out); await t.keyboard.press('Escape');
+      // A larger Play, only because the teacher chose it.
+      const h = () => desk.locator('.mp-play').evaluate((e) => e.offsetHeight); assert.equal(await h(), 44); await desk.hover(); await desk.getByRole('button', { name: 'More' }).click(); await t.getByRole('switch', { name: 'Large Play button' }).click(); await t.keyboard.press('Escape'); assert.equal(await h(), 80); if (process.env.SHOT_DIR) await t.screenshot({ path: `${process.env.SHOT_DIR}/teach-big.png` });
+      const writes = await p.evaluate(() => { window.__said = 0; const set = Storage.prototype.setItem; let was = JSON.parse(localStorage.mockfs); Storage.prototype.setItem = function (k, v) { if (k === 'mockfs') { const now = JSON.parse(v), key = Object.keys(now).find((x) => x.includes('/presence/') && now[x].sound !== undefined); if (key && JSON.stringify(now[key]) !== JSON.stringify(was[key])) window.__said++; was = now; } return set.call(this, k, v); }; return 0; }); assert.equal(writes, 0);
+      // One press: both play, together. The sign gives its place to the wave.
+      await desk.locator('.mp-play').click(); await plays(t, 'At the harbour'); await plays(p, 'At the harbour'); assert.equal(await desk.locator('.mp-ready').count(), 0); await p.waitForTimeout(3000); assert.ok(Math.abs((await at(desk)) - (await at(mine))) <= 1, 'not in step');
+      await desk.locator('.mp-play').click(); await plays(t, 'At the harbour', false); await mine.locator('.mp-play[aria-label^="Play"]').waitFor(); assert.ok((await p.evaluate(() => window.__said)) <= 1, 'presence was written again and again'); await t.close();
+      return s;
+    },
     'The player: in an exam and with a number of plays, everyone hears the same': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { plays: 2 }), { p, demo } = s; await s.open('one');
       const mp = row(p, 'At the harbour'), slider = mp.getByRole('slider', { name: 'Place in the recording' });

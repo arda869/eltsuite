@@ -39,6 +39,7 @@ export type RowTools = {
   lineStop?: { on: boolean; set: (on: boolean) => void };
   cast?: { names: string[]; muted: string[]; set: (muted: string[]) => void };
   script?: { open: boolean; toggle: () => void };
+  /** The class screen: a larger Play. */ big?: { on: boolean; set: (on: boolean) => void };
   again?: () => void;
   lines?: ScriptLine[];
 };
@@ -84,6 +85,7 @@ export function MoreMenu({ e, tools, children }: { e: Engine; tools: RowTools; c
           {tools.script && <Switch cls=" of-script" on={tools.script.open} set={tools.script.toggle}>Show the script</Switch>}
           {lineStop && !fixed && <Switch on={lineStop.on} set={lineStop.set}>Pause after each line</Switch>}
           {e.m?.stems && <Switch on={!e.vocalsOn} set={(on) => e.setVocalsOn?.(!on)}>Sing along, without the voice</Switch>}
+          {tools.big && <Switch on={tools.big.on} set={tools.big.set}>Large Play button</Switch>}
           {cast && (
             <span className="mp-set" role="group" aria-label="Speakers">
               <span className="mp-lab">Speakers</span>

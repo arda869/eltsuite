@@ -1,4 +1,5 @@
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
+import { useClassHere } from '../media/soundReady';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -610,6 +611,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
+  useClassHere(teachingHere ? inLesson : null);
   const hereIds = teachingHere ? inLesson.map((p) => p.learnerId) : undefined; // who groups made now are made from
   const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
   // Flashcards race: the sets in this lesson, and the learners in it now.

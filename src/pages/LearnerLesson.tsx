@@ -52,6 +52,7 @@ import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
 import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
+import { useSoundsReady } from '../media/soundReady';
 import { HearAlike, KeepPlays } from '../media/HearAlike';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
@@ -335,7 +336,8 @@ export function LearnerLesson() {
     if (!classId) return;
     return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => setLiveKnown(true));
   }, [classId]);
-  usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId });
+  const soundsReady = useSoundsReady(isLive(live) && live?.itemId === itemId);
+  usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId, sound: soundsReady });
   const myRoom = live?.groupSetId ? roomOf(groupSets.find((g) => g.id === live.groupSetId), learnerId) : undefined;
   const roomTarget = isLive(live) && live?.itemId === itemId && myRoom ? live.roomTask?.[myRoom.id] : undefined;
   // Self-practice is self-paced: the class never pulls a learner along.

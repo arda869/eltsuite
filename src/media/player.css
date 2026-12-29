@@ -117,3 +117,12 @@ html:root[data-phone] .mp-menu :is(.mp-two button, .mp-rates button, .mp-switch,
 .task-frame .frame-inner:has(> .frame-foot > .sf) > .frame-body { padding-bottom: 72px; scroll-padding-bottom: 56px; }
 html:has(.sf) { scroll-padding-bottom: 168px; }
 @media print { .sf { display: none; } }
+
+/* Teaching: how many learners’ sound is ready, and a larger Play when the teacher chooses it. */
+.mp-ready { flex: none; } .mp-ready > button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.mp-ready > button:hover { background: var(--surface); color: var(--ink); } .mp-ready i { width: 8px; height: 8px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; } .mp-ready [data-all] i { border-color: var(--right, #3f7d58); background: var(--right, #3f7d58); }
+.mp-names { gap: 8px; width: 240px; padding: 12px 16px; } .mp-names b { font-weight: 600; }
+.mp-live-note .btn { margin-left: 8px; }
+.mp[data-big] { max-width: 800px; } .mp[data-big] .mp-row { height: 80px; padding-right: 12px; }
+.mp[data-big] .mp-play { width: 80px; height: 80px; } .mp[data-big] .mp-play > i { width: 64px; height: 64px; } .mp[data-big] .mp-play svg { width: 34px; height: 34px; }
+.mp[data-big] .mp-title { font-size: 20px; } .mp[data-big] .mp-time { font-size: 17px; }

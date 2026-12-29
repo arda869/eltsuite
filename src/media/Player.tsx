@@ -14,6 +14,7 @@ import { useEngine, type Engine } from './engine';
 import { HearAlike } from './HearAlike';
 import { NotUpYet, SoundComing } from './SoundComing';
 import { usePlays } from './plays';
+import { ClassReady, GetReady, useBigPlay } from './soundReady';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
@@ -419,6 +420,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // What stops it and what it tells goes with the sound, so it holds while its player is out of sight.
   const tells = teaching ? mediaId : '', silent = muted.join('|');
   useLayoutEffect(() => { rules.set({ said, muted, tells }); }, [rules, said, silent, tells]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [big, setBig] = useBigPlay();
   const count = usePlays(e, teacher ? 0 : plays, itemId, taskId, classId, mediaId), used = plays > 0 && !teacher && count.spent, left = Math.max(0, count.left);
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();
@@ -474,6 +476,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // A row has the wave once it has been played, and keeps it: it goes back to its name only when it is somewhere new.
   const started = e.begun || e.playing || !!e.starting;
   const tools: RowTools = {
+    big: teaching && !inline ? { on: big, set: setBig } : undefined,
     fixed,
     again: !fixed && sentences.length ? sayAgain : undefined,
     lineStop: said.length > 1 ? { on: lineStop, set: setLineStop } : undefined,
@@ -489,6 +492,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     </button>
     <button type="button" className="mp-b mp-clear" onClick={() => rules.set({ range: null })} aria-label="Clear the selection" data-tip="Clear the selection">×</button>
   </>;
+  const ready = teaching && !e.playing && !e.starting && <ClassReady media={mediaId} />;
   const seekLine = still ? undefined : (t: number) => { e.seek(t); if (!e.playing) e.play(); };
   if (inline) return <span ref={root} data-sound={mediaId} className="mp mp-inline" onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined}>
     <SlimRow inline e={e} name={name} tools={tools} locked={used || waiting} started={started} wave={wave} inside={showScript && <Follow e={e} lines={lines} onSeek={seekLine} />} />
@@ -501,7 +505,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   </span>;
 
   return (
-    <div ref={root as RefObject<HTMLDivElement>} data-sound={mediaId} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined}>
+    <div ref={root as RefObject<HTMLDivElement>} data-sound={mediaId} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined} data-big={(teaching && big && !e.video) || undefined}>
       {e.video ? <>
         <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} lineStop={lineStop} onLineStop={setLineStop} />
         {(plays > 0 || extra) && <div className="mp-head"><span className="mp-title">{name}</span>{playsLeft && <span className="mp-plays">{playsLeft}</span>}{extra}</div>}
@@ -514,9 +518,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
             })}
           </span>
         )}
-      </> : <SlimRow e={e} name={name} onPage={bare} tools={tools} locked={used || waiting} started={started} wave={wave} plays={playsLeft} left={extra} extra={selected} />}
+      </> : <SlimRow e={e} name={name} onPage={bare} tools={tools} locked={used || waiting} started={started} wave={wave} plays={playsLeft} left={<>{ready}{extra}</>} extra={selected} />}
       {spokenLine && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} />}
-      {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}</span>}
+      {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}{la.mode === 'together' && <GetReady />}</span>}
       {stopCard}
       {e.error && !e.video && <p className="mp-error">{problem}</p>}
       {showScript && (
