@@ -15,7 +15,7 @@ export const TICK = (
 );
 
 /** One marked answer in a line. `right`: null when a teacher marks it. `fix`: the right answer, when it may be shown. */
-export function Marked({ given, right, fix, says = false }: { given: string; right: boolean | null; fix?: ReactNode; /** The answer has a line of its own, so the words are always there. */ says?: boolean }) {
+export function Marked({ given, right, fix, says = false }: { given: ReactNode; right: boolean | null; fix?: ReactNode; /** The answer has a line of its own, so the words are always there. */ says?: boolean }) {
   if (right === false && fix && !given) return <><span className="sr-only">No answer. </span><span className="ans none"><TheAnswer /></span><span className="fix">{fix}</span></>;
   return (
     <>

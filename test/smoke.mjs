@@ -11473,7 +11473,7 @@ const J = {
     await p.getByRole('button', { name: 'Hand in the exam' }).click(); await p.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
     await until(async () => (await record()).tasks?.['open-t']?.score === 1, 'the new answers marked');
     if ((await answer()).checked || !(await run()).held) throw Error('Her result waits until it is released once more.');
-    await p.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
+    await p.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
     await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
     // Released once more, with the mark given before.
     await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });

@@ -82,6 +82,8 @@
 .task-frame[data-lesson-style='exam'] .gap-input:focus { background: var(--x-wash) !important; border-bottom: 2px solid var(--x-accent) !important; outline: none; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix { font-weight: 700; color: var(--x-ink); margin-left: 4px; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix::before { content: '→ '; font-weight: 400; }
+.task-frame[data-lesson-style='exam'] .match-item > .gap-result > .fix::before { content: none; }
+.task-frame[data-lesson-style='exam'] .match-item > .gap-result > .fix { margin: 0; }
 /* Letter gaps: joined capital-letter boxes (Part 2 style) */
 .task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 17px var(--exam-face) !important; text-transform: uppercase; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
 .task-frame[data-lesson-style='exam'] .lg-given { background: var(--x-soft) !important; }
@@ -129,6 +131,7 @@
 .task-frame[data-lesson-style='exam'] .match-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); }
 .task-frame[data-lesson-style='exam'] .match-left > li { display: flex; align-items: center; }
+.task-frame.task-frame[data-lesson-style='exam'] .match-q.is-done > .match-left > li { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .match-item.active { box-shadow: inset 3px 0 var(--x-accent); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .match-right { border: 1px solid var(--x-ink); padding: calc(8px * var(--dn-space, 1)) 14px !important; }
 .task-frame[data-lesson-style='exam'] .match-right .match-item { border-radius: 0; }
