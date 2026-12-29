@@ -70,7 +70,7 @@ try {
   await p.waitForTimeout(300);
   await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview.png` });
   await p.getByRole('button', { name: 'Check answers', exact: true }).click();
-  await p.locator('.task-frame .opt.right').first().waitFor();
+  await p.locator('.task-frame .opt:is(.right, .missed)').first().waitFor();
   await p.waitForTimeout(900);
   await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview-checked.png` });
   ok('Teacher preview: choose, check and see the result');
@@ -82,7 +82,7 @@ try {
   await p.screenshot({ path: `${OUT}/learner-1.png` });
   await p.locator('.task-body .opt').nth(1).click();
   await p.getByRole('button', { name: /^Check/ }).click();
-  await p.locator('.task-body .opt.right').first().waitFor();
+  await p.locator('.task-body .opt:is(.right, .missed)').first().waitFor();
   await p.waitForTimeout(1200);
   await p.screenshot({ path: `${OUT}/learner-1-checked.png` });
   ok('Learner answers and checks a choice task');

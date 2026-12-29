@@ -7,7 +7,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
-import { chatTitle, isSelf, useChats } from '../lib/chat';
+import { chatTitle, isSelf, useEveryChat } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
@@ -119,7 +119,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const { classes } = useTeacherClasses(active && teacher ? uid : undefined);
   const docs = useMyDocs(active && teacher ? uid : undefined);
   const archive = useArchive(active && teacher ? uid : undefined);
-  const chats = useChats(active ? me : undefined);
+  const chats = useEveryChat(active ? me : undefined);
   const hub = usePublishedHubResources();
   const appOn = useAppOn();
   const [msgEntries, setMsgEntries] = useState<Entry[]>([]);
@@ -135,7 +135,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const work = (k: string, on: boolean) => setBusy((b) => (on ? [...new Set([...b, k])] : b.filter((x) => x !== k)));
 
   // Messages: every chat's words.
-  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.voiceAt ?? 0) + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0)).join();
+  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.voiceAt ?? 0) + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0) + (c.shut ? ':past' : '')).join();
   const lastChats = useRef('');
   useEffect(() => {
     if (!active || !me || !chats || lastChats.current === chatKey) return;
@@ -147,7 +147,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       const title = chatTitle(c, me);
       // With one other person, their name says it all; what I wrote says so.
       const from = (name: string) => isSelf(c) ? 'Notes to self' : c.kind === 'dm' ? (name === c.names[me] ? `You to ${title}` : title) : name ? `${name} in ${title}` : title;
-      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
+      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), ...(c.shut ? { sub: 'Past class' } : {}), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
     }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
     return () => { live = false; work('messages', false); };
   }, [active, me, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -303,7 +303,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     for (const c of has('messages') ? chats ?? [] : []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
-      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
+      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.shut ? 'Past class' : c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: [...people, c.shut?.name].filter(Boolean).join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);

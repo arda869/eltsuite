@@ -39,6 +39,8 @@
 .rm-b.mt { margin-top: 8px; flex: none; }
 .rm-b.rm-hold { flex: 1.6 1 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .rm-hold.on { background: #1f6b40; }
+.rm-b.rm-large { width: 100%; height: auto; min-height: 44px; padding: 5px 12px; margin-top: 8px; justify-content: flex-start; text-align: left; }
+.rm-large small { display: block; color: var(--muted); font: 12px/1.3 var(--sans); }
 .rm-dots { width: 24px; height: 28px; border: 0; background: none; color: var(--soft); display: grid; place-items: center; border-radius: 7px; cursor: pointer; padding: 0; }
 .rm-dots:hover { background: var(--rm-soft); color: var(--ink); }
 .rm-link { border: 0; background: none; padding: 0; font: 600 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--accent-text); cursor: pointer; text-align: left; min-height: 24px; }
@@ -70,6 +72,11 @@
 .rm-good { color: var(--right); }
 .rm-bad { color: var(--wrong); }
 .rm-row { display: flex; gap: 9px; align-items: center; min-height: 36px; }
+.rm-row small.w { color: var(--rm-warn); font-weight: 600; }
+.rm-sign { display: inline-flex; align-items: center; gap: 4px; height: 22px; margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--rm-warn-pill); color: var(--rm-warn); font: 600 12px var(--sans); vertical-align: middle; white-space: nowrap; }
+.rm-who .rm-sign { margin: 0; }
+.rm-row > .person-sw { margin-block: 3px; }
+.rm-see { flex: none; padding: 4px 4px 8px; }
 .rm-row.top { align-items: flex-start; margin-top: 12px; }
 .rm-row .g > b { font-weight: 600; display: block; }
 .rm-row small { display: block; color: var(--muted); font-size: 12px; }
@@ -127,6 +134,9 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 
 /* The plan */
 .rm-plan { margin-top: -4px; }
+.rm-body.more { box-shadow: 0 1px 0 var(--rm-line); } /* more groups below */
+.rm-time svg { flex: none; }
+.rm-time > button { padding: 0 10px; }
 .rm-group { border-top: 1px solid var(--rm-line); padding: 7px 0 6px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; }
 .rm-group.over { background: var(--rm-tint); border-radius: 10px; }
 .rm-group > .n { font: 600 15px var(--serif); color: var(--accent-text); padding-top: 5px; }
@@ -152,11 +162,14 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .rm-ctl > .off { background: var(--ink); color: var(--on-ink); }
 .rm-ctl > .off:hover { background: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
 .rm-ctl > button.on:not(:disabled), .rm-ctl.small > button.on:not(:disabled), .rm-more > .on { background: var(--accent-strong, var(--accent)); color: #fff; }
-.rm-ctl > .leave { background: #b23a2e; color: #fff; }
-.rm-ctl > .leave:hover { background: #9a2f24; }
+.rm-ctl > .leave, .rm-ctl > .leave:hover { background: var(--leave); color: #fff; }
+.rm-ctl > .leave:hover { background: var(--leave-hover); }
 .rm-ctl.small { justify-content: flex-start; gap: 6px; padding: 0; border: 0; margin: 0; }
 .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 34px; height: 34px; border-radius: 10px; }
 @media (hover: none) and (pointer: coarse) { .rm-ctl > button, .rm-more > button { height: 44px; } .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 44px; height: 44px; border-radius: 12px; } }
+.rm-strip:not(.teacher) .rm-ctl.small > .leave { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); }
+/* On a phone, with See everyone beside it (our own tool), all of them fit in one row. */
+@media (max-width: 480px) { .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave { width: 44px; padding: 0; justify-content: center; } .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave > span { display: none; } }
 .rm-more { position: relative; display: inline-flex; }
 .ks-light { --ks-panel: var(--paper); --ks-text: var(--ink); --ks-line: var(--hair); --ks-soft: var(--muted); --ks-btn: var(--rm-soft); --ks-btn-h: color-mix(in srgb, var(--ink) 10%, var(--rm-soft)); }
 .ks-light .ks-menu { --menu-hover: var(--rm-hover); }
@@ -251,3 +264,7 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .timer-left.last { color: var(--wrong); }
 .timer-ctl:has(.timer-left) { display: inline-flex; align-items: center; }
 .live-popout-shell .rm-window { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 14px 10px; }
+
+/* A teacher's phone, opened again in the middle of the lesson: one press back to the video, where its strip was */
+.rm-back { display: flex; padding: 8px 12px; }
+.rm-back .btn { flex: 1; justify-content: center; }

@@ -16,7 +16,7 @@ export function DeleteClassDialog({ c, onClose, onDeleted }: { c: ClassDoc; onCl
           This removes all lessons and work, <strong>{c.learnerCount ?? 0} learner accounts</strong>, their answers, feedback and board posts, and the class code.
         </p>
         <p className="hint" style={{ margin: 0 }}>
-          The class goes to <strong>Recently deleted</strong>, where you can restore it for 30 days. Then we delete it for good. If you might need the class again, archive it instead.
+          The class goes to <strong>Recently deleted</strong>, where you can restore it for 30 days. Then we delete it for good, with its chats. Until then, the class’s chats are under Past classes in People, and people can only read them. If you might need the class again, archive it instead.
         </p>
         <button type="button" className="btn small-btn" style={{ alignSelf: 'flex-start' }} onClick={async () => download(c.name, await classText(c.id, c.name, true))}>
           Export the lessons first

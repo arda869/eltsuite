@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { startRelay } from './relay.mjs';
 import { startSfu } from './sfu.mjs';
-import { call, learner, lesson, put, teach } from './rooms-journeys.mjs';
+import { joinVideo, learner, lesson, put, teach } from './rooms-journeys.mjs';
 import { chosen, listing, report } from './calls-report.mjs';
 
 const port = process.env.OWN_ROOMS_PORT || '6432', BASE = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
@@ -48,16 +48,16 @@ async function classCall(names, { strict = [], chosen = true, wide = false } = {
   const choose = (on) => p.evaluate(async ([id, on]) => { const { adminDb, adminRtdb } = await import('/test/mock/quiz-admin.ts'), { chooseClass } = await import('/functions/calls/classCall.js'); return (await chooseClass({ db: adminDb, rtdb: adminRtdb, sfu: {}, data: { class: id, on } })).now; }, [d.classId, on]);
   if (chosen) assert.equal(await choose(true), 'own');
   if (strict.includes('teacher')) await p.evaluate(() => (sessionStorage.strict = '1'));
-  await teach(p, s.at); await call(p);
+  await teach(p, s.at, 'Start teaching'); await p.locator('.rm-host .rm-pane').waitFor(); // themselves first, then the lesson and its video together
   if (chosen) { await till(p, 'The teacher is in', (x) => x.status === 'joined' && x.url === `own:class-${d.classId}`); await on(p, (e) => { if (e.engineState().cam) e.toggleCam(); }); }
   const l = {};
-  const join1 = async (n) => {
+  const join1 = async (n, how) => {
     const [q] = await Promise.all([ctx.waitForEvent('page'), p.evaluate(() => void window.open('about:blank'))]);
     await q.evaluate(([n, strict]) => { sessionStorage.clear(); sessionStorage.mockuid = 'u-' + n; if (strict) sessionStorage.strict = '1'; }, [n, strict.includes(n)]);
     await q.setViewportSize(wide ? { width: 1280, height: 800 } : { width: 390, height: 844 }); await q.goto(`${BASE}/learn/${d.itemId}`);
-    await q.getByRole('button', { name: 'Join the video' }).click();
+    await joinVideo(q, how);
     // Learners come in with their microphones off while the teacher explains.
-    await till(q, `${n} is in`, (x) => x.status === 'joined'); await on(q, (e) => { e.setMic(true); if (e.engineState().cam) e.toggleCam(); });
+    const came = await till(q, `${n} is in`, (x) => x.status === 'joined'); assert.equal(came.cam, how?.cam ?? true, `${n}’s camera is as it was in the preview`); await on(q, (e) => { e.setMic(true); if (e.engineState().cam) e.toggleCam(); });
     return (l[n] = q);
   };
   for (const n of names) await join1(n);
@@ -150,7 +150,7 @@ try {
     assert.match(await on(x.l.Leo, (e, c, o, a) => o.ask(a).then(() => 'done', (y) => y.message), { do: 'take', call: 'o-another', sid: 'x', fresh: true, want: [] }), /has ended/);
     const mia = (await state(x.p)).tiles.find((t) => t.name === 'Mia').id;
     await on(x.p, (e, c, o, id) => e.removeOther(id), mia); await till(x.p, 'Mia is out', (s) => s.tiles.length === 2, 12000); await till(x.l.Mia, 'on her page too', (s) => s.status === 'idle', 12000);
-    await x.l.Mia.getByRole('button', { name: 'Join the video' }).click(); assert.match((await till(x.l.Mia, 'She can’t come back', (s) => s.status === 'error', 15000)).error, /can’t join this call again/);
+    await joinVideo(x.l.Mia); assert.match((await till(x.l.Mia, 'She can’t come back', (s) => s.status === 'error', 15000)).error, /can’t join this call again/);
   });
   await part('a camera that goes off before the microphone comes on: the same connection carries the sound', async () => {
     const x = await classCall(['Mia']); await flows(x.p, ['Mia']);
@@ -171,6 +171,9 @@ try {
     await on(x.l.Mia, (e) => e.setMic(false)); await wait(15000); // nobody sends a sound or a picture, and nothing is wrong
     await on(x.l.Mia, (e) => e.setMic(true)); await flows(x.p, ['Mia'], 'sound', 5000);
     assert.deepEqual(again, [], 'No connection was made again');
+    // Somebody who turned their camera off before joining comes in without a picture, and is heard.
+    const q = await x.join('Leo', { cam: false }); assert.equal((await state(q)).cam, false);
+    await flows(x.p, ['Leo']); assert.equal((await state(x.p)).tiles.find((t) => t.name === 'Leo').video, false);
   });
   await part('one learner’s network is cut, and the others go on: the words of today, and back by itself', async () => {
     const x = await classCall(['Mia', 'Leo'], { strict: ['Mia'] }); await everyone(x, 3); await flows(x.l.Mia, ['Leo']); await flows(x.p, ['Mia', 'Leo']);
@@ -181,7 +184,17 @@ try {
     // A slow and lossy network: heard, and shown as weak to nobody else.
     Object.assign(net, { most: 260_000, delay: 100, loss: 0.03 }); await wait(8000); await flows(x.p, ['Mia']); assert.equal((await state(x.l.Mia)).status, 'joined'); calm();
     // Opened again: in the same call, once.
-    await x.l.Leo.reload(); await x.l.Leo.getByRole('button', { name: 'Join the video' }).click(); await till(x.l.Leo, 'Leo is in', (s) => s.status === 'joined'); await on(x.l.Leo, (e) => e.setMic(true)); await till(x.l.Leo, 'Leo is back', (s) => s.status === 'joined' && s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await till(x.p, 'and there once', (s) => s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await flows(x.p, ['Leo']);
+    await x.l.Leo.reload(); await joinVideo(x.l.Leo); await till(x.l.Leo, 'Leo is in', (s) => s.status === 'joined'); await on(x.l.Leo, (e) => e.setMic(true)); await till(x.l.Leo, 'Leo is back', (s) => s.status === 'joined' && s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await till(x.p, 'and there once', (s) => s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await flows(x.p, ['Leo']);
+  });
+  await part('the class chat open beside the call: both write, and everyone is still heard and seen', async () => {
+    const x = await classCall(['Mia', 'Leo']), { p, l: { Mia } } = x, asks = 'Which page is it?', says = 'Page 12, please.'; await everyone(x, 3);
+    const write = async (q, box, words) => { await box.locator('.ProseMirror').first().click(); await q.keyboard.type(words); await box.locator('.chat-send').click(); await box.locator('.bub.mine').filter({ hasText: words }).waitFor(); };
+    await Mia.bringToFront(); await Mia.getByRole('button', { name: /^Class chat/ }).click(); const sheet = Mia.locator('.lc-sheet'); await write(Mia, sheet, asks);
+    await p.bringToFront(); await p.locator('.rm-tablist [aria-label="Chat, 1 new"]').click(); const pane = p.locator('.lc-chat'); await pane.getByText(asks).waitFor(); await write(p, pane, says); await sheet.getByText(says).waitFor();
+    assert.equal(await p.locator('.rm-large').count(), 0, 'The chat has the room under the faces'); await shot(p, 'class chat teacher'); await shot(Mia, 'class chat learner');
+    await everyone(x, 3); await flows(p, ['Mia', 'Leo']); await flows(Mia, ['Arda', 'Leo']);
+    await on(Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(p, ['Mia'], 'pictures');
+    await Mia.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); assert.equal((await state(Mia)).status, 'joined');
   });
   await part('groups: each in a room of its own, back again, and a shared screen in the class', async () => {
     const x = await classCall(['Mia', 'Leo', 'Sara', 'Ken']); await everyone(x, 5);

@@ -63,7 +63,7 @@ async function examStartAndHandIn(s, BASE) {
   assert.equal(await M.getByRole('button', { name: 'Next task' }).count(), 0, 'no way to the next part before Start');
   await start.click(); await M.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went');
   const handIn = M.getByRole('button', { name: 'Hand in the exam' }), main = () => handIn.evaluate((e) => e.classList.contains('primary'));
-  await handIn.waitFor(); assert.equal(await main(), false, 'Hand in is quiet while there are parts to come');
+  await M.getByRole('button', { name: 'Next part' }).waitFor(); assert.equal(await handIn.count(), 0, 'Hand in waits for the last part');
   await M.getByRole('button', { name: /^Next/ }).first().click(); await until(M, 'Hand in is the main button in the last part', main);
   await handIn.click();
   const ask = M.getByRole('dialog').or(M.getByRole('alertdialog')).last(); await ask.waitFor();
@@ -107,6 +107,6 @@ async function markingDrag(s, BASE) {
 export const smallFaultJourneys = {
   'Marking: a drag past the learner’s words keeps to them, and offers the codes': markingDrag,
   'Teach live: every kind of answer shows to learners on their own, only who is here is counted, and hands go down at the end': answersAndHands,
-  'An exam: nothing of it before Start, Hand in is quiet until the last part and says how many answers are empty': examStartAndHandIn,
+  'An exam: nothing of it before Start, Hand in waits for the last part and says how many answers are empty': examStartAndHandIn,
   'Home waits for the calendar, a lesson is Today or Tomorrow everywhere, and Results opens at the top': homeAndClass,
 };

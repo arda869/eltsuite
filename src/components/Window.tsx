@@ -123,7 +123,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
       if (e.defaultPrevented || e.nativeEvent.isComposing) return;
       // An open menu or picker inside the window closes first (they listen for Escape themselves).
       // The account sheet is itself a menu's rows, always there: that is no menu open inside it.
-      if (box.current?.querySelector('.menu:not(.pho-sheet > .menu), .hl-pop, .def-pop, .gap-pop')) return;
+      if (box.current?.querySelector('.menu:not(.pho-sheet > .menu), .ks-menu, .hl-pop, .def-pop, .gap-pop')) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();

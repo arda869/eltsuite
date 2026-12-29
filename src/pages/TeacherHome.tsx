@@ -38,6 +38,7 @@ import { comingUp, FROM_LIST, suggested, useClassTopics, useTeacherSessionsState
 import { NextBanner } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
+import { usePhone } from '../lib/useMedia';
 import { useOlderWaitingFlagged } from '../lib/waitingSync';
 
 type ItemWithTime = Item & { createdAt?: { toMillis: () => number } };
@@ -138,7 +139,7 @@ export function TeacherHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleted.length]);
   const deleteNow = async (c: ClassDoc) => {
-    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts and answers will be deleted too. You can’t undo this.`))) return;
+    if (!(await ask(`Delete ${c.name} for good? Its lessons, learner accounts, answers and chats will be deleted too. You can’t undo this.`))) return;
     setDeleteError('');
     setPurging(c.id);
     await purgeClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t finish deleting ${c.name}. It’s still here. Check your connection and try again.`); });
@@ -186,6 +187,8 @@ export function TeacherHome() {
       }
     return best ? { c: best.c, item: best.item, isLive: false } : null;
   }, [active, items, live, liveClass, coming, topics]);
+
+  const phone = usePhone(), starts = !!featured?.item && canTeachLive(modeOfItem(featured.item)) && !phone; // a phone opens lessons, and starts none
 
   // The rest of today, after the one at the top.
   const laterToday = (coming ?? []).filter((x) => x !== featured?.next && !(featured?.isLive && x.item?.id === featured.item?.id) && dayDiff(Date.now(), x.at) === 0 && x.at > Date.now()).slice(0, 4);
@@ -246,13 +249,13 @@ export function TeacherHome() {
             <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : 'Latest lesson'} title={featured.item?.title ?? featured.c.name}
               what={[featured.item ? featured.c.name : 'No lesson yet', featured.next && !featured.next.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
               acts={<>
-                {featured.item && canEdit(featured.c, user?.uid) && (featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
+                {featured.item && canEdit(featured.c, user?.uid) && (featured.isLive || starts) && (
                   <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
                     {featured.isLive ? 'Back to the lesson' : 'Teach live'}
                   </Link>
                 )}
                 {!featured.item ? <Link className="btn primary" to={`/class/${featured.c.id}`}>Open the class</Link>
-                  : (!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
+                  : (!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className={'btn' + (starts || !canEdit(featured.c, user?.uid) ? '' : ' primary')} to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
                 {featured.c.meeting?.url && <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">Open the call</a>}
               </>}>
               {laterToday.length > 0 && (

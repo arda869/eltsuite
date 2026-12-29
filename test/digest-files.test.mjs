@@ -18,14 +18,18 @@ test('the notification job copies every file its scripts import', () => {
     cpSync(join(root, 'functions'), join(temp, 'functions'), { recursive: true, filter: (f) => !f.includes('node_modules') });
     const run = [...job.matchAll(/node ([\w-]+\.mjs)/g)].map((m) => m[1]);
     assert.ok(run.includes('mail.mjs') && run.includes('push.mjs'), 'the job no longer runs the emails or the notifications');
-    const seen = new Set(), todo = run.map((f) => join(temp, 'd', f)), missing = [];
+    const seen = new Set(), todo = run.map((f) => join(temp, 'd', f)), missing = [], packages = new Set();
     while (todo.length) {
       const file = todo.pop(); if (seen.has(file)) continue; seen.add(file);
       if (!existsSync(file)) { missing.push(relative(temp, file)); continue; }
       if (!/\.m?js$/.test(file)) continue;
       for (const m of readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) todo.push(resolve(dirname(file), m[1]));
+      for (const m of readFileSync(file, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n]*from\s*['"]([^.'"][^'"]*)['"]/g)) if (!m[1].startsWith('node:')) packages.add(m[1].split('/').slice(0, m[1].startsWith('@') ? 2 : 1).join('/'));
     }
-    // Built by the job from src/lib/repeat.ts.
-    assert.deepEqual(missing.filter((f) => f !== join('d', 'repeat.mjs')), []);
+    assert.deepEqual(missing, []);
+    // And every package they use, installed above both folders so each of them finds it.
+    assert.match(job, /cd "\$RUNNER_TEMP"\n\s+npm init -y/);
+    const installed = /npm install ([^>\n]*)>/.exec(job)[1].split(/\s+/).map((x) => x.replace(/@[^@]*$/, ''));
+    assert.deepEqual([...packages].filter((x) => !installed.includes(x)), []);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });

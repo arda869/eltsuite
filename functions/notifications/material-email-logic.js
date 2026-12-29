@@ -18,11 +18,11 @@ const KEEP_MS = 2 * 864e5; // what stops a second sending, and counts the day, g
 const refuse = (code, message, reason = 'said') => { throw new HttpsError(code, message, { reason }); };
 const isId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v) && !v.startsWith('__');
 // One line of plain text: no line ends or other control characters, so nothing can add a header to an email.
-const line = (v, most) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, most) : '');
+export const line = (v, most) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, most) : '');
 const lines = (v, most) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim().slice(0, most) : '');
-const isAddress = (v) => v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(v);
+export const isAddress = (v) => v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(v);
 // Learners who sign in with a PIN have a made-up address nobody reads (src/lib/learners.ts).
-const madeUp = (v) => /@([a-z0-9-]+\.)*(invalid|local|localhost|test-only)$/.test(v) || /@learners\.lesson-lit\.firebaseapp\.com$/.test(v);
+export const madeUp = (v) => /@([a-z0-9-]+\.)*(invalid|local|localhost|test-only)$/.test(v) || /@learners\.lesson-lit\.firebaseapp\.com$/.test(v);
 
 // ------------------------------------------------------------------ files
 
@@ -170,7 +170,7 @@ export function fromOf(mailFrom, by) {
 }
 // These say the mail server never took the email, so sending it again can't be a second one. After any other fault it
 // may have arrived, and is never sent again by itself.
-const notTaken = (e) => ['EDNS', 'EAUTH', 'EENVELOPE', 'ETLS', 'ECONNECTION'].includes(e?.code) || e?.command === 'CONN' || (e?.code === 'EMESSAGE' && Number(e?.responseCode) >= 400);
+export const notTaken = (e) => ['EDNS', 'EAUTH', 'EENVELOPE', 'ETLS', 'ECONNECTION'].includes(e?.code) || e?.command === 'CONN' || (e?.code === 'EMESSAGE' && Number(e?.responseCode) >= 400);
 
 /** send(message) hands one email to the mail server. Answers with what happened to each person, in the order they were
  *  given: 'sent', 'failed' (it didn't go, and may be sent again) or 'unsure' (it may have gone). */

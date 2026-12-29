@@ -94,6 +94,7 @@ try {
     const n = relay.asked.length;
     await l.evaluate(() => dispatchEvent(new Event('online'))); await wait(4000); await flows(l); assert.equal((await state(l)).lost, false); assert.equal(relay.asked.length, n, 'One more look for a way through needs no new pass');
     await l.reload(); await till(t, 'Mia’s page closed', (s) => s.tiles.length === 1, 20000);
+    await t.getByText('Mia has left the call.').waitFor(); await t.getByRole('button', { name: 'Stay', exact: true }).click(); // it closes by itself soon after
     await l.waitForFunction(() => window.__mockDone);
     await l.evaluate(async (c) => { const { readCallLink } = await import('/src/lib/calls.ts'); const k = JSON.parse(localStorage.mockfs)['chats/' + c].call; (await import('/src/lib/calls.ts')).openCall({ url: k.url, title: 'Call', kind: k.kind, chatId: c, code: k.code }); void readCallLink; }, x.demo.miaChat);
     await till(t, 'and she is back', (s) => other(s)?.audio); await flows(t); await flows(l);

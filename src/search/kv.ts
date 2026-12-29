@@ -49,3 +49,15 @@ export async function kvDrop(keys: string[]): Promise<void> {
     } catch { ok(); }
   });
 }
+/** The keys that start with these letters. */
+export async function kvKeys(start: string): Promise<string[]> {
+  const db = await open();
+  if (!db) return [];
+  return new Promise((ok) => {
+    try {
+      const r = db.transaction('kv').objectStore('kv').getAllKeys(IDBKeyRange.bound(start, start + '\uffff'));
+      r.onsuccess = () => ok(r.result.map(String));
+      r.onerror = () => ok([]);
+    } catch { ok([]); }
+  });
+}

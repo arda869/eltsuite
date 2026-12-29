@@ -1,5 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { rulesOfLearner } from '../messaging/class-check.js';
+import { mayCall } from '../messaging/class-rules.js';
 import { callKeys } from '../calls/keys.js';
 import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
 import { classOnOwn, openGroups } from '../calls/classCall.js';
@@ -28,6 +30,10 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     chat = (await db.doc(`chats/${id}`).get()).data();
     chatKey = learner ? user.learnerId : uid;
     if (!chat?.members?.includes(chatKey)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
+    if (chat.shut) throw new HttpsError('failed-precondition', 'You can only read this chat.');
+    // A learner rings the people their class allows.
+    const rules = learner ? await rulesOfLearner(db, chatKey, user.classId) : null;
+    if (rules && !mayCall(rules, chat)) throw new HttpsError('permission-denied', 'You can’t start a call in this chat.');
   } else if (teacher && kind === 'instant' && id === uid && !extra) {
     // The teacher's own instant room.
   } else if (teacher && kind === 'session' && !extra) {
@@ -38,6 +44,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     const cls = (await db.doc(`classes/${id}`).get()).data();
     if (cls?.teacherId !== uid && cls?.coTeachers?.[uid]?.role !== 'co')
       throw new HttpsError('permission-denied', 'This class’s room isn’t available.');
+    if (['archived', 'deleted'].includes(cls.status)) throw new HttpsError('failed-precondition', `This class is ${cls.status}, so its video room is closed.`);
     if (callKeys().classes && await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
