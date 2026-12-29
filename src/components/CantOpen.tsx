@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
+import { isLearnerEmail } from '../lib/learners';
 import { TopBar } from './TopBar';
 import { Wordmark } from './Wordmark';
 import './cant-open.css';
@@ -9,13 +10,15 @@ import './cant-open.css';
 export function CantOpen({ title, children, actions, account, part, after }: { title: string; children: ReactNode; actions?: ReactNode; account?: boolean; part?: boolean; after?: ReactNode }) {
   const { user, profile } = useAuth();
   const teacher = !!user && profile?.role === 'teacher';
+  // A learner’s sign-in name is ours, not theirs: they see the name their teacher gave them.
+  const me = isLearnerEmail(user?.email) || profile?.role === 'learner' ? profile?.displayName : user?.email;
   const block = (
     <div className="cant-open" role="alert">
       {!teacher && !part && <Wordmark />}
       <h1>{title}</h1>
       <p>{children}</p>
       {actions && <div className="cant-open-acts">{actions}</div>}
-      {account && user?.email && <p className="cant-open-me">You’re signed in as {user.email}.</p>}
+      {account && me && <p className="cant-open-me">You’re signed in as {me}.</p>}
     </div>
   );
   if (part) return block;

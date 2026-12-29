@@ -94,8 +94,8 @@ async function tasks(s, BASE) {
   // Never in an exam, where handing in is quiet until the last part.
   const e = await learner(s, BASE, { exam: true }); await e.f.goto(`${BASE}/learn/${e.it}`); await e.f.getByRole('button', { name: 'Start the exam' }).tap(); await e.f.locator('.task-frame .task-title').waitFor(); await e.f.waitForTimeout(500);
   await e.touch([[[330, 560], [60, 565]]]); assert.equal(await e.title(), 'Three gaps', 'an exam has only its buttons');
-  const quiet = () => e.f.getByRole('button', { name: 'Hand in the exam' }).evaluate((b) => !b.classList.contains('primary')); assert.ok(await quiet()); await pic(e.f, 'exam-part');
-  for (let i = 0; i < 5; i++) { await e.f.locator('.foot-next').tap(); await e.f.waitForTimeout(250); } assert.equal(await quiet(), false);
+  const hand = e.f.getByRole('button', { name: 'Hand in the exam' }), part = e.f.getByRole('button', { name: 'Next part' }); assert.equal(await hand.count(), 0, 'handing in is on the last part'); assert.ok(await part.evaluate((b) => b.classList.contains('primary'))); await pic(e.f, 'exam-part');
+  for (let i = 0; i < 5; i++) { await part.tap(); await e.f.waitForTimeout(250); } assert.ok(await hand.evaluate((b) => b.classList.contains('primary')));
   await e.ctx.close();
 }
 
@@ -184,7 +184,7 @@ async function checking(s, BASE, axe) {
     await gaps.first().fill('goed'); await press('Check').tap(); await foot.getByText('2 not answered.').waitFor(); await pic(f, `check-missing-${style}`); await axe(f, `Questions not answered on a phone, ${style}`);
     await press('Answer the rest').tap(); await until(f, 'It goes to the first one missing', async () => f.evaluate(() => [...document.querySelectorAll('.gap-input')].indexOf(document.activeElement) === 1));
     await f.keyboard.type('walked'); await f.evaluate(() => document.activeElement.blur()); await gaps.nth(2).fill('drank'); await f.evaluate(() => document.activeElement.blur()); const was = await after();
-    await press('Check').tap(); await foot.getByText('1 of 3 correct').waitFor(); const next = foot.getByRole('button', { name: /^Next task/ }); await next.tap({ noWaitAfter: true }); assert.equal(await x.title(), 'Three gaps', 'a second tap at once does not leave the task');
+    await press('Check').tap(); await foot.getByText('1 of 3 right. Look at numbers 1 and 3.').waitFor(); const next = foot.getByRole('button', { name: /^Next task/ }); await next.tap({ noWaitAfter: true }); assert.equal(await x.title(), 'Three gaps', 'a second tap at once does not leave the task');
     await f.waitForTimeout(400); assert.deepEqual(await after(), was, `${style}: the right words don’t move the line`); assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await pic(f, `check-done-${style}`); await axe(f, `A checked task on a phone, ${style}`);
     await f.waitForTimeout(800); await next.tap(); await x.on('Then it goes on', 'Three pictures');
     if (style === 'adult') for (const [width, height] of [[360, 640], [844, 390]]) { await f.setViewportSize({ width, height }); await x.open('gaps'); const b = await box(foot); assert.ok(Math.abs(b.bottom - height) < 2 && b.right <= width + 1, `the row fits at ${width}`); await pic(f, `check-${width}`); }

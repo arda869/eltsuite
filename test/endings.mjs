@@ -67,11 +67,14 @@ async function exam(s, BASE, axe) {
   await lesson(T, d, id, [...TASKS, { id: 'w', title: 'A story', content: [WRITE], key: { w: { kind: 'writing', model: '' } } }], { type: 'exam', exam: { minutes: 30 } });
   const M = await asLearner(ctx, BASE, 'Mia'); await M.setViewportSize({ width: 390, height: 844 }); await M.goto(`${BASE}/learn/${id}`);
   await M.getByRole('button', { name: 'Start the exam' }).click({ timeout: 60000 });
-  const gaps = M.locator('.task-frame .gap-input'), next = M.locator('.foot-next');
-  await gaps.first().fill('went'); await gaps.nth(1).fill('walked'); await M.waitForTimeout(900); await next.click(); await M.getByText('The harbour was quiet').waitFor(); await next.click();
-  await gaps.nth(2).waitFor(); await gaps.first().fill('had'); await gaps.nth(1).fill('sees'); await M.waitForTimeout(900); await next.click();
+  const gaps = M.locator('.task-frame .gap-input'), next = M.locator('.foot-next'), part = M.getByRole('button', { name: 'Next part' });
+  await gaps.first().fill('went'); await gaps.nth(1).fill('walked'); await M.waitForTimeout(900); assert.equal(await M.getByRole('button', { name: 'Hand in the exam' }).count(), 0, 'handing in is on the last part'); await part.click(); await M.getByText('The harbour was quiet').waitFor(); await part.click();
+  await gaps.nth(2).waitFor(); await gaps.first().fill('had'); await gaps.nth(1).fill('sees'); await M.waitForTimeout(900); await part.click();
   await M.locator('.writing-q textarea').fill('We went to the harbour and saw a gull.'); await M.waitForTimeout(1200);
-  await M.getByRole('button', { name: 'Hand in the exam' }).click(); await M.locator('.ask').getByText('1 answer is empty.').waitFor(); await M.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
+  await M.getByRole('button', { name: 'Hand in the exam' }).click(); await M.locator('.ask').getByText('1 answer is empty.').waitFor(); await M.locator('.ask').getByRole('button', { name: 'Answer the rest' }).click();
+  // It opens the part with the empty gap, with the cursor in it. Handing in as it is stays a choice.
+  await until(M, 'The cursor is in the empty gap', async () => M.evaluate(() => { const l = [...document.querySelectorAll('.task-frame .gap-input')]; return l.length === 3 && document.activeElement === l[2]; }));
+  await part.click(); await M.locator('.writing-q').waitFor(); await M.waitForTimeout(400); await M.getByRole('button', { name: 'Hand in the exam' }).click(); await M.locator('.ask').getByRole('button', { name: 'Hand in anyway' }).click();
   await head(M, 'Handed in, Mia').waitFor(); await M.getByText('Your teacher has your exam. When your teacher shares the results, you will see them here.').waitFor();
   assert.equal(await M.locator('.le-todo').count(), 0, 'nothing about right or wrong before the results'); assert.ok(await fits(M)); await pic(M, 'exam-in'); await axe(M, 'An exam handed in');
   // The tasks can be looked at, and never changed. Coming back, the page is there again.

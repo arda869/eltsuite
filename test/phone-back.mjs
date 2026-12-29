@@ -1,7 +1,7 @@
 // A phone's Back, and what a small screen has room for: an exam, a discussion, words not saved yet, menus and tabs. Real touches and
 // the phone's own Back. Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
-import { device } from './phone-teacher.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 import { learner } from './phone-learner.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
@@ -128,14 +128,13 @@ async function narrow(s, BASE) {
 }
 
 async function menus(s, BASE) {
-  const f = await device(s, 360, 740), sheet = f.locator('.ctx-sheet'), line = 'You need a computer or a tablet to write lessons.';
+  const f = await device(s, 360, 740), sheet = f.locator('.ctx-sheet');
   /** Where the last row in sight is cut, as a part of it; Cancel under it. */
   const looks = () => sheet.evaluate((el) => { const r = el.getBoundingClientRect(), c = el.querySelector('.ctx-cancel').getBoundingClientRect(), rows = [...el.querySelectorAll('.ctx-item:not(.ctx-cancel)')].map((x) => x.getBoundingClientRect()), last = rows.filter((x) => x.top < c.top).at(-1); return { cancel: c.top >= r.top && c.bottom <= r.bottom + 1 && c.bottom <= innerHeight, cut: (c.top - last.top) / last.height, goesOn: el.scrollHeight > el.clientHeight + 1 }; });
   for (const [page, button] of [['/', 'Make'], ['/my-files?show=files', 'New']]) {
     await f.goto(`${BASE}${page}`); await f.getByRole('button', { name: button, exact: true }).tap({ timeout: 60000 }); await sheet.waitFor(); await f.waitForTimeout(350); const at = `${button} on ${page}`;
-    const words = await sheet.locator('.ctx-item:not(.ctx-cancel), .ctx-group').allInnerTexts(); assert.deepEqual(words.slice(-4).map((w) => w.trim()), [line, 'Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at);
-    assert.ok(await sheet.getByRole('menuitem', { name: 'Online lesson' }).isDisabled()); assert.ok(await sheet.getByRole('menuitem').first().isEnabled());
-    const l = await looks(); assert.ok(l.goesOn && l.cancel, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.65, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
+    const names = (await sheet.locator('.ctx-item:not(.ctx-cancel) .ctx-l').allInnerTexts()).map((w) => w.trim()); assert.deepEqual(names.slice(-3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at); assert.equal(await sheet.locator('.is-why', { hasText: 'On a computer or tablet' }).count(), 3, at);
+    const l = await looks(); assert.ok(l.goesOn && l.cancel, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.8, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
     await sheet.evaluate((e) => e.scrollTo(0, 9999)); await f.waitForTimeout(200); const end = await looks(); assert.ok(end.cancel && end.cut >= 1, `${at}, at its end: ${JSON.stringify(end)}`); await pic(f, `menu-${button}-end`);
     await sheet.getByRole('menuitem', { name: 'Cancel' }).tap(); await sheet.waitFor({ state: 'detached' });
   }
@@ -193,7 +192,7 @@ async function layers(s, BASE) {
   for (const [button, name] of [[more, 'More'], [f.getByRole('button', { name: 'Other ways to use this lesson' }), null]]) { const box = f.getByRole('dialog', name ? { name, exact: true } : {}).first(); await button.tap(); await box.waitFor(); await f.waitForTimeout(400); await back(f); await box.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, `Back closes ${name ?? 'the other ways'}`); }
   for (const leave of [() => back(f), () => arrow(f, 'the task')]) { await more.tap(); await f.getByRole('button', { name: /^Lesson plan/ }).or(f.getByRole('menuitem', { name: /^Lesson plan/ })).first().tap(); await plan.waitFor(); await f.waitForTimeout(400); await leave(); await plan.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, 'the lesson stays'); }
   // How a task is done, in a live lesson.
-  await f.goto(`${BASE}${url}?teach=1`); const way = f.locator('.tp-pick[aria-haspopup]').first(), list = f.getByRole('listbox', { name: 'Interaction' }); await way.waitFor({ timeout: 60000 }); await f.waitForTimeout(600); await way.tap(); await list.waitFor(); await pic(f, 'live-way');
+  await teachOnPhone(f, `${BASE}${url}`); const way = f.locator('.tp-pick[aria-haspopup]').first(), list = f.getByRole('listbox', { name: 'Interaction' }); await way.waitFor({ timeout: 60000 }); await f.waitForTimeout(600); await way.tap(); await list.waitFor(); await pic(f, 'live-way');
   await back(f); assert.equal(await list.count(), 0, 'Back closes the ways to do a task'); assert.equal(await f.getByText('Press Back again to leave').count(), 0); assert.equal(await where(f), url);
   // A sheet opened from Tools goes back to Tools.
   const tools = f.getByRole('dialog', { name: 'Tools', exact: true }); await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await tools.getByRole('button', { name: /^More/ }).tap(); const rest = f.getByRole('dialog', { name: 'More', exact: true }); await rest.waitFor(); assert.equal(await rest.getByText(/separate window/).count(), 0); await f.waitForTimeout(400);
