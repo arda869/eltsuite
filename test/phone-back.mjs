@@ -130,14 +130,14 @@ async function narrow(s, BASE) {
 
 async function menus(s, BASE) {
   const f = await device(s, 360, 740), sheet = f.locator('.ctx-sheet');
-  /** Where the last row in sight is cut, as a part of it; Cancel under it. */
-  const looks = () => sheet.evaluate((el) => { const r = el.getBoundingClientRect(), c = el.querySelector('.ctx-cancel').getBoundingClientRect(), rows = [...el.querySelectorAll('.ctx-item:not(.ctx-cancel)')].map((x) => x.getBoundingClientRect()), last = rows.filter((x) => x.top < c.top).at(-1); return { cancel: c.top >= r.top && c.bottom <= r.bottom + 1 && c.bottom <= innerHeight, cut: (c.top - last.top) / last.height, goesOn: el.scrollHeight > el.clientHeight + 1 }; });
+  /** Where the last row in sight is cut, as a part of it; Close, with the menu's name, over the rows. */
+  const looks = () => sheet.evaluate((el) => { const r = el.getBoundingClientRect(), x = el.querySelector('.pho-x'), c = x.getBoundingClientRect(), rows = [...el.querySelectorAll('.ctx-item')].map((x) => x.getBoundingClientRect()), last = rows.filter((x) => x.top < r.bottom).at(-1); return { close: c.top >= r.top && c.bottom <= r.bottom && c.top >= 0 && c.width >= 44 && c.height >= 44 && x.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)), cut: (r.bottom - last.top) / last.height, goesOn: el.scrollHeight > el.clientHeight + 1 }; });
   for (const [page, button] of [['/', 'Make'], ['/my-files?show=files', 'New']]) {
     await f.goto(`${BASE}${page}`); await f.getByRole('button', { name: button, exact: true }).tap({ timeout: 60000 }); await sheet.waitFor(); await f.waitForTimeout(350); const at = `${button} on ${page}`;
-    const names = (await sheet.locator('.ctx-item:not(.ctx-cancel) .ctx-l').allInnerTexts()).map((w) => w.trim()); assert.deepEqual(names.slice(-3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at); assert.equal(await sheet.locator('.is-why', { hasText: 'On a computer or tablet' }).count(), 3, at);
-    const l = await looks(); assert.ok(l.goesOn && l.cancel, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.8, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
-    await sheet.evaluate((e) => e.scrollTo(0, 9999)); await f.waitForTimeout(200); const end = await looks(); assert.ok(end.cancel && end.cut >= 1, `${at}, at its end: ${JSON.stringify(end)}`); await pic(f, `menu-${button}-end`);
-    await sheet.getByRole('menuitem', { name: 'Cancel' }).tap(); await sheet.waitFor({ state: 'detached' });
+    const names = (await sheet.locator('.ctx-item .ctx-l').allInnerTexts()).map((w) => w.trim()); assert.deepEqual(names.slice(-3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at); assert.equal(await sheet.locator('.is-why', { hasText: 'On a computer or tablet' }).count(), 3, at);
+    const l = await looks(); assert.ok(l.goesOn && l.close, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.8, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
+    await sheet.evaluate((e) => e.scrollTo(0, 9999)); await f.waitForTimeout(200); const end = await looks(); assert.ok(end.close && end.cut >= 1, `${at}, at its end: ${JSON.stringify(end)}`); await pic(f, `menu-${button}-end`);
+    await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
   }
   await f.context().close();
 }
@@ -163,7 +163,7 @@ async function onlyWhatWorks(s, BASE) {
   const id = await s.p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Speaking club plan'));
   const f = await device(s, 390, 844), sheet = f.locator('.ctx-sheet'), row = (name) => sheet.getByRole('menuitem', { name, exact: true }).or(sheet.getByRole('menuitemradio', { name, exact: true }));
   await f.goto(`${BASE}/doc/${id}`); await read(f); await f.getByRole('button', { name: 'Menu', exact: true }).tap(); for (const m of (await sheet.locator('.ctx-item').allInnerTexts()).filter((x) => ['View', 'Tools', 'Edit'].includes(x.trim()))) { await row(m.trim()).tap(); await row('All menus').waitFor(); for (const not of ['Show ruler', 'New window', 'Keyboard shortcuts']) assert.equal(await row(not).count(), 0, `${m}: ${not}`); await row('All menus').tap(); await row('View').waitFor(); }
-  await row('Cancel').tap();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
   // Settings: a part has its name and the arrow in the bar.
   await f.goto(`${BASE}/`); await f.goto(`${BASE}/settings`); const places = f.getByRole('navigation', { name: 'Settings' }), title = f.locator('.topbar .suite-title'); await places.waitFor(); assert.equal(await places.getByText('Keyboard shortcuts').count(), 0);
   await places.getByText('Appearance').tap(); await until(f, 'the bar doesn’t say where they are', async () => (await title.innerText()) === 'Appearance'); assert.equal(await f.getByText(/under your pointer/).count(), 0); assert.equal(await f.locator('.stg-back:visible').count(), 0); await pic(f, 'settings-part');
@@ -228,7 +228,7 @@ export const phoneBackJourneys = {
   'A phone’s Back never throws words away: a correction asks, and a reply goes before the chat does': wordsStay,
   'A phone’s Back goes up one menu, and from another tab to the first one, before it leaves': levels,
   'A small phone: a group’s name, the calendar’s date and every action on a file have room': narrow,
-  'A phone’s long menus: what works here first, Cancel always in sight, and the last row cut in half': menus,
+  'A phone’s long menus: what works here first, Close always in sight, and the last row cut in half': menus,
   'A phone’s chat list says what was not sent, and a session’s card is pulled by its top': notSent,
   'A phone leaves out what needs a computer, and a part of Settings has its name and the arrow in the bar': onlyWhatWorks,
   'The arrow at the top left of a phone goes back a step, and never leads round in a circle': theArrow,

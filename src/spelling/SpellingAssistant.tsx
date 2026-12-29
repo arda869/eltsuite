@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import {useEffect,useRef,useState} from 'react';
 import {useLocation} from 'react-router-dom';
 import {doc,onSnapshot} from 'firebase/firestore';
@@ -59,7 +60,7 @@ export function SpellingAssistant(){
     ignore:()=>{ignore.current.add(issue.word.toLowerCase());setIssues(rows=>rows.filter(r=>r.word.toLowerCase()!==issue.word.toLowerCase()));}};});
   return()=>setSpellingFinder(null);
  },[issues,variant]);
- const apply=(issue:Issue,word:string)=>{if(!active||textOf(active)!==snapshot.current){setNotice('The text has changed. Click the field again for new suggestions.');return;}if(replace(active,issue.start,issue.end,word)){setIssues([]);setOpen(false);}};
+ const apply=(issue:Issue,word:string)=>{if(!active||textOf(active)!==snapshot.current){setNotice(tapWords('The text has changed. Click the field again for new suggestions.'));return;}if(replace(active,issue.start,issue.end,word)){setIssues([]);setOpen(false);}};
  void apply;void open;void setOpen;
  return <>{notice&&active&&<p className="spelling-toast" data-spelling-ui="true" role="status">{notice}</p>}</>;
 }

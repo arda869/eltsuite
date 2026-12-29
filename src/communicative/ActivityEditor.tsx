@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { wokeCardField } from './CardEditor';
 import { markStep } from '../start/steps';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
@@ -217,7 +218,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
     return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-board ca-cards-hidden ca-board-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) { if ((e.target as HTMLElement).closest('.ca-board-typing')) { e.preventDefault(); markEditPoint(e.clientX, e.clientY); } setActive(true); select(); } }}>
       <div contentEditable={false}>
-        <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS.board}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
+        <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS.board}: {issues[0]?.message ?? tapWords('Click to edit.')}</p>}>
           <BoardTyping c={c} people={people} classId={classId} active={active && editor.isEditable} wake={editor.isEditable ? () => setActive(true) : undefined} select={select}
             onText={(n, v) => applyGrid([{ row: n, key: 'title', value: v, doc: { type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] } }], 0)}
             onSquare={(n, patch) => itemAttrs(n, patch)} onPicture={(n, picture) => setPicture(n, 'picture', picture)} />
@@ -238,7 +239,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     // A click anywhere on the activity chooses it, so its edit window opens: also the first click, before the lesson has the cursor.
     onClick={(e: React.MouseEvent) => { const t = e.target as HTMLElement, pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number' || !t.closest('.ca-typing') || t.closest('button, textarea, input')) return; const sel = editor.state.selection; /* The activity itself, never a cursor in its cards, which are not on show: typing there would be lost from sight. */ if (!editor.isFocused || !(sel instanceof NodeSelection && sel.from === pos)) editor.chain().focus(undefined, { scrollIntoView: false }).setNodeSelection(pos).run(); }}>
     <div contentEditable={false}>
-      <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
+      <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? tapWords('Click to edit.')}</p>}>
         <ActivityTyping c={c} half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} classId={classId} active={editor.isEditable} chosen={chosenPart} select={() => { setActive(true); select(); }}
           onChoose={part => choosePart(c.id, part)} onWhole={settings}
           onText={(part, v) => applyGrid(c.kind === 'goFish' && part.key === 'match' ? fishRename(c.items, part.row, v) : [{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />

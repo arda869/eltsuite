@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { SaveState } from '../components/SaveState';
 import { BUILD, NewerGuard, OlderCopyBanner } from '../collab/guard';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -666,7 +667,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       saveOriginal={async (bytes) => { try { nav(`/doc/${await newPdf(me, `${d.title || 'PDF'} (original)`, bytes)}`); } catch (e) { console.error(e); void tell('We couldn’t make the new PDF. Try again. This PDF is safe.'); } }} />
     : open === 'savers' ? <SaversPanel s={savers} title={d.title || 'PDF'} scanned={!!scanned?.length} onClose={() => void openTool(null)} />
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
-    : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Your gaps and their answers will be added to the task.</p></Panel>
+    : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">{tapWords('Click an exercise on the page, or drag round the part you want. Then choose a lesson.')}</p><p className="hint">Your gaps and their answers will be added to the task.</p></Panel>
     : chosen ? <ItemPanel editor={editor} item={chosen} onClose={leaveBox} />
     : inBox && canEdit && !placingComment ? (wide ? <BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /> : <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /></ElementTabs></section>)
     : toolOn ? <ToolPanel editor={editor} colours={wide} onClose={rest} /> : null;

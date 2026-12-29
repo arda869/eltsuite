@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { Enlarge } from '../components/Enlarge';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -247,7 +248,7 @@ function TimelineView({ node, updateAttributes, selected, getPos }: NodeViewProp
           </button>
         </div>
       ) : (
-        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it. Drag a mark, or the ends of a line, along the timeline. Drag NOW to move it.' : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
+        <span className="hint tl-hint">{cur.items.length ? tapWords('Click a mark to label it. Drag a mark, or the ends of a line, along the timeline. Drag NOW to move it.') : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
       )}
       <RichAttrField attrs={node.attrs} field="sentence" update={updateAttributes} className="tl-sentence-in" label="Example sentence" placeholder="Example sentence, for example: I have been to Japan." />
     </NodeViewWrapper>

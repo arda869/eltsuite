@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
 import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
@@ -276,9 +277,9 @@ const DraftReview = lazy(() => import('../flash/DraftReview'));
 const SlidesDialog = lazy(() => import('../slides/SlidesDialog').then((m) => ({ default: m.SlidesDialog })));
 
 // In the lesson's menu once this teacher may record, or the class has recordings.
-function RecordingsItem({ classId, onOpen, role = 'menuitem' }: { classId: string; onOpen: () => void; role?: 'menuitem' }) {
+function RecordingsItem({ classId, onOpen, role = 'menuitem', icon }: { classId: string; onOpen: () => void; role?: 'menuitem'; icon?: React.ReactNode }) {
   return useHasRecordings(classId) ? (
-    <button role={role} onClick={onOpen}>
+    <button role={role} onClick={onOpen}>{icon}
       Lesson recordings
       <span className="hint" style={{ display: 'block' }}>
         Watch, share with the class or delete
@@ -2346,11 +2347,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A phone starts no live lesson: Teach live is a row that says so, and seeing it as one of the learners is beside it.
   const onlyOpens = phone && !viewer && !teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode);
   const viewAs = task && !session && classmates.length ? <ViewAsLearner list classId={classId} classCode={c?.classCode ?? ''} roster={classmates} path={`/learn/${itemId}?task=${task.id}`} /> : undefined;
+  // In a phone's sheet each row has its icon, as in every sheet.
+  const ic = (name: string) => phone && <UiIcon name={name} size={22} />;
   const moreRows = (role?: 'menuitem') => (
     <>
-      {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>Teach live</button>}
       {onlyOpens && canEdit && (isFile || c?.status === 'active') && <span className="pt-more-say hint">{CORRECT_WORDS}</span>}
-      {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>
+      {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>{ic('present')}Teach live</button>}
+      {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>{ic('eye')}
         View as a learner…
         <span className="hint" style={{ display: 'block' }}>Open this task in a new tab, signed in as one of your learners</span>
       </button>}
@@ -2358,17 +2361,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {/* Teaching from a phone: what the task list has on a computer. */}
       {phone && teachScreen && !viewer && task && task.kind !== 'section' && rowMenu(task).length > 0 && <>
         <span className="menu-label">This task</span>
-        {rowMenu(task).map((r) => r !== 'sep' && <button key={r.label} role={role} onClick={r.onClick}>{r.label}</button>)}
+        {rowMenu(task).map((r) => r !== 'sep' && <button key={r.label} role={role} onClick={r.onClick}>{r.icon && ic(r.icon)}{r.label}</button>)}
         <span className="menu-sep" aria-hidden="true" />
       </>}
       {!viewer && (
-        <button role={role} onClick={() => (setExportOpen(false), setGroupsOpen(true))}>
+        <button role={role} onClick={() => (setExportOpen(false), setGroupsOpen(true))}>{ic('groups')}
           Groups
         </button>
       )}
       {phoneImport && !teachScreen && <>
         <span className="menu-sep" aria-hidden="true" />
-        <button role={role} onClick={phoneImport}>
+        <button role={role} onClick={phoneImport}>{ic('camera')}
           Take a picture to import a task…
           <span className="hint" style={{ display: 'block' }}>A page from a book or a worksheet</span>
         </button>
@@ -2377,7 +2380,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         Keyboard shortcuts
       </button>
       {!viewer && mode === 'edit' && (
-        <button role={role} onClick={() => (setExportOpen(false), void lessonCards())}>
+        <button role={role} onClick={() => (setExportOpen(false), void lessonCards())}>{ic('cards')}
           Make flashcards…
           <span className="hint" style={{ display: 'block' }}>
             From the word bank, gap answers, glossary and definitions
@@ -2385,44 +2388,44 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </button>
       )}
       <span className="menu-sep" aria-hidden="true" />
-      {planOffered && <button role={role} onClick={() => (setExportOpen(false), showPlan(!planShown))}>
+      {planOffered && <button role={role} onClick={() => (setExportOpen(false), showPlan(!planShown))}>{ic('board')}
         {planShown ? 'Close the lesson plan' : 'Lesson plan'}
         <span className="hint" style={{ display: 'block' }}>
           Aims, stages and procedure, made from this lesson
         </span>
       </button>}
       {phone && !teachScreen && <>
-        {canNotebook && <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { nb.toggle(); }); }}>{nb.open ? 'Close the notebook' : 'Notebook'}</button>}
-        <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { navigate('/people'); }); }}>Messages</button>
+        {canNotebook && <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { nb.toggle(); }); }}>{ic('notebook')}{nb.open ? 'Close the notebook' : 'Notebook'}</button>}
+        <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { navigate('/people'); }); }}>{ic('message')}Messages</button>
         {learnersLink && !viewer && <>
           <span className="menu-sep" aria-hidden="true" />
-          {hasReports(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setInsightsOpen(true))}>How learners are doing…</button>}
-          <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setSharingLesson(true)); }}>Share…</button>
-          <button role={role} disabled={learnersLink.disabled} onClick={() => { setExportOpen(false); learnersLink.onClick(); }}>
+          {hasReports(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setInsightsOpen(true))}>{ic('poll')}How learners are doing…</button>}
+          <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setSharingLesson(true)); }}>{ic('share')}Share…</button>
+          <button role={role} disabled={learnersLink.disabled} onClick={() => { setExportOpen(false); learnersLink.onClick(); }}>{ic('link')}
             {learnersLink.label}
             {learnersLink.hint && <span className="hint" style={{ display: 'block' }}>{learnersLink.hint}</span>}
           </button>
-          <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setCopyingLesson(true)); }}>Copy to another class…</button>
+          <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setCopyingLesson(true)); }}>{ic('copyall')}Copy to another class…</button>
         </>}
       </>}
       <span className="menu-label">Print and download</span>
       {recapHere && (
-        <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>
+        <button role={role} onClick={() => (setExportOpen(false), setRecapOpen(true))}>{ic('person')}
           Lesson recap…
           <span className="hint" style={{ display: 'block' }}>
             One page for each learner, to share after class
           </span>
         </button>
       )}
-      {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
+      {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} icon={ic('videoPlay')} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
       {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
-      {canSendPdf(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>
+      {canSendPdf(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
         Worksheet…
         <span className="hint" style={{ display: 'block' }}>
           {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'Download the lesson as a PDF or Word file'}
         </span>
       </button>}
-      {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>Offline lesson<span className="hint" style={{display:'block'}}>One file that opens in a browser without the internet</span></button>}
+      {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>{ic('download')}Offline lesson<span className="hint" style={{display:'block'}}>One file that opens in a browser without the internet</span></button>}
     </>
   );
   const toolsInPane = teachScreen && panels.right && !panels.compact && !phone && !present && ((callDocked && !popout) || (liveReady && !!livePlace.page));
@@ -2446,9 +2449,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const timerSettings = <TimerMenu timer={live?.timer} running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />;
   const moreTools = <>
     {!phone && <button onClick={useTool(() => setEditWhileTeaching(true))}>Edit the lesson<span className="hint" style={{ display: 'block' }}>Your class stays live while you make changes</span></button>}
-    {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>{tr('As a learner')}<span className="hint" style={{ display: 'block' }}>{tr('Try the lesson as a learner sees it')}</span></button>}
+    {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>{ic('revealAll')}{tr('As a learner')}<span className="hint" style={{ display: 'block' }}>{tr('Try the lesson as a learner sees it')}</span></button>}
     {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
-    {popout ? <button onClick={useTool(dock)}>Put live answers back in the lesson</button> : !toolsInPane && !phone && <button onClick={useTool(() => void popOut())}>{present ? 'Live answers in a separate window' : 'Open live answers in a separate window'}</button>}
+    {popout ? <button onClick={useTool(dock)}>{ic('smallWindow')}Put live answers back in the lesson</button> : !toolsInPane && !phone && <button onClick={useTool(() => void popOut())}>{ic('smallWindow')}{present ? 'Live answers in a separate window' : 'Open live answers in a separate window'}</button>}
     {moreRows()}
   </>;
   const classTools = teachScreen ? (
@@ -3006,7 +3009,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               <div className="frame-inner">
                 <div className="frame-head">
                   <h1 className="task-title">Board</h1>
-                  <p className="hint" style={{ margin: 0 }}>{tr('Prepare pages before class. Double-click a page to name it. When you teach, learners see the page you’re showing.')}</p>
+                  <p className="hint" style={{ margin: 0 }}>{tr(tapWords('Prepare pages before class. Double-click a page to name it. When you teach, learners see the page you’re showing.'))}</p>
                 </div>
                 <div className="frame-body">
                   <LessonBoard classId={classId} item={item} uid={user.uid} teacher page={boardPage} onPage={goBoardPage} />
@@ -3091,7 +3094,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     if (q?.dataset.qid) toggleSingle(q.dataset.qid);
                   }}
                 >
-                  {phone && <PageSwipe within=".frame-inner" moves=".frame-head, .frame-body" id={task.id} on={inkMode === 'off'} can={(to) => !!(to > 0 ? nextTask : prevTask)} go={(to) => { const other = to > 0 ? nextTask : prevTask; if (other) void select(other.id, true); }} />}
+                  {phone && <PageSwipe within=".frame-inner" moves=".frame-head, .frame-body" id={task.id} n={ti} on={inkMode === 'off'} can={(to) => !!(to > 0 ? nextTask : prevTask)} go={(to) => { const other = to > 0 ? nextTask : prevTask; if (other) void select(other.id, true); }} />}
                   {phone && !viewer && isBlankTask(task) && <p className="empty"><b>Nothing here yet.</b> To write a lesson, open it on a computer or a tablet.</p>}
                   {NOTEBOOK && !preview && user && inkMode === 'off' && <SelectionNote container={teachBodyRef} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} onAdd={toNotebook} />}
                   {!preview && <AnnotationLayer itemId={itemId} container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}

@@ -3124,9 +3124,9 @@ const J = {
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
-    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
-    same(await hold(r.x + 40, r.y + r.height + 40), ['New session here', 'Cancel'], 'A long press on an empty time');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove'], 'A long press on a session');
+    await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
     await c.close();
     return s;
@@ -6401,7 +6401,8 @@ const J = {
     const box = await sheet.boundingBox();
     if (!box || box.y + box.height < 844 - 48 || box.width < 360) throw new Error('The action sheet should sit at the bottom, full width: ' + JSON.stringify(box));
     await axe(s.p, 'My Files action sheet on a phone', A11Y_FOUND);
-    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).click();
+    if ((await sheet.getByRole('heading').innerText()) !== 'Term 2') throw new Error('The sheet should say what it is about.');
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await sheet.waitFor({ state: 'detached' });
     await s.p.getByRole('button', { name: 'New', exact: true }).click();
     await s.p.locator('.ctx-sheet').getByRole('menuitem', { name: 'New folder', exact: true }).waitFor();
@@ -9973,8 +9974,10 @@ const J = {
     await s.p.evaluate(() => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 160 })));
     const menu = s.p.getByRole('menu');
     await menu.waitFor();
-    const bounds = await menu.evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: innerWidth, height: innerHeight, scrollY }; });
-    if (bounds.left < 8 || bounds.right > bounds.width - 8 || bounds.top < 8 || bounds.bottom > bounds.height - 8) throw new Error('Shared menu leaves a short phone viewport: ' + JSON.stringify(bounds));
+    // On a phone the menu is a sheet from the foot of the screen, its rows moving inside it: all of the sheet is on the screen, with Close.
+    const sheet = s.p.locator('.ctx-sheet'); await s.p.waitForTimeout(400);
+    const bounds = await sheet.evaluate(el => { const r = el.getBoundingClientRect(), x = el.querySelector('.pho-x').getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, close: x.top >= r.top && x.bottom <= r.bottom, width: innerWidth, height: innerHeight, scrollY }; });
+    if (bounds.left < 0 || bounds.right > bounds.width || bounds.top < 8 || bounds.bottom > bounds.height || !bounds.close) throw new Error('Shared menu leaves a short phone viewport: ' + JSON.stringify(bounds));
     const last = menu.getByRole('menuitem').last();
     await last.scrollIntoViewIfNeeded();
     const lastFits = await last.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 8 && r.bottom <= innerHeight - 8; });

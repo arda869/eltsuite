@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import type { ReactNode } from 'react';
 import type { Art } from '../Art';
 import { shortLink } from '../shortLink';
@@ -57,8 +58,8 @@ export function CommentsTab({ placing, talk, trail, rev, open, setOpen }: Commen
   const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">
-      {placing && <p className="pds-lead" role="status">Click the page to place the comment. Comment stays on until you choose Select.</p>}
-      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? 'No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.' : 'No comments yet.'} />
+      {placing && <p className="pds-lead" role="status">{tapWords('Click the page to place the comment. Comment stays on until you choose Select.')}</p>}
+      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? tapWords('No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.') : 'No comments yet.'} />
       {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can only view this PDF. To comment, ask the owner.</p>}
     </div>
   );

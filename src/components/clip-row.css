@@ -8,8 +8,8 @@
 .clip-row.is-icons > .ctx-item.clip-cell { justify-content: center; min-height: 36px; padding: 0; }
 .clip-row.is-icons > .clip-cell > .ctx-l { display: none; }
 /* A phone's action sheet: room for a finger. */
-.ctx-sheet > .clip-row { margin-bottom: 8px; padding-bottom: 8px; }
-.ctx-sheet > .clip-row > .ctx-item.clip-cell { min-height: 64px; padding: 10px 4px; font-size: 14px; }
+.ctx-rows > .clip-row { margin-bottom: 8px; padding-bottom: 8px; }
+.ctx-rows > .clip-row > .ctx-item.clip-cell { min-height: 64px; padding: 10px 4px; font-size: 14px; }
 @media (pointer: coarse) { .clip-row.is-icons > .ctx-item.clip-cell { min-height: 44px; } }
 /* Windows contrast themes draw no pill, so the cell in use has a line around it, and one that can’t be used is grey. */
 @media (forced-colors: active) {

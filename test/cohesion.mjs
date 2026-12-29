@@ -65,7 +65,10 @@ export async function suiteCohesionAudit(s,base,out,axe) {
       const pad=await p.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingBottom));assert.equal(pad,0,'Space reserved at the bottom of '+route);
     }
     const menus=[];const controls=p.locator('.suite-topbar button[aria-expanded],.suite-topbar button[aria-haspopup]');
-    for(let i=0;i<await controls.count();i++){const button=controls.nth(i);if(!await button.isVisible()||!await button.isEnabled())continue;const label=await button.getAttribute('aria-label')||await button.innerText();await button.click();await p.waitForTimeout(50);menus.push(label);await p.keyboard.press('Escape');}
+    for(let i=0;i<await controls.count();i++){const button=controls.nth(i);if(!await button.isVisible()||!await button.isEnabled())continue;const label=await button.getAttribute('aria-label')||await button.innerText();const says=()=>button.getAttribute('aria-expanded'),was=await says();await button.click();
+     // It is open before Escape is pressed, and Escape closes it: what stays open covers the next button.
+     const turns=async(to,what)=>{for(const end=Date.now()+15000;Date.now()<end;await p.waitForTimeout(50))if((await says()==='true')===to)return;throw Error(`“${label}” on ${route} at ${width} px ${what}`);};
+     if(was==='false')await turns(true,'doesn’t open');else await p.waitForTimeout(50);menus.push(label);await p.keyboard.press('Escape');if(was==='false')await turns(false,'stays open after Escape');}
     // Main-page dropdowns are exercised too; values are kept unchanged.
     const dropdowns=p.locator('main button[aria-haspopup="listbox"]');for(let i=0;i<Math.min(12,await dropdowns.count());i++){const button=dropdowns.nth(i);if(await button.isVisible()&&await button.isEnabled()){await button.click();await p.keyboard.press('ArrowDown');await p.keyboard.press('Escape');menus.push(await button.getAttribute('aria-label')||'Page options');}}
     await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await p.evaluate(()=>window.scrollTo(0,0));

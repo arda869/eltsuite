@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useNavigationType, type Location } from 'react-router-dom';
 import { leaveTo, pageBefore } from './backStep';
 import { usePhone } from './useMedia';
 
@@ -32,9 +32,9 @@ const spots = new Map<string, Spot>();
 // What has a place of its own: a file, a lesson, a chat and the calendar.
 const OWN = /^\/(doc|learn|people|timetable|quiz|listen|s)(\/|$)|\/lesson\//;
 const boxOf = (at: string) => (at ? document.querySelector<HTMLElement>(at) : document.scrollingElement as HTMLElement | null);
-/** Mounted once, inside the router. */
-export function useKeptScroll() {
-  const { key, pathname } = useLocation(), how = useNavigationType(), phone = usePhone(), now = useRef(key), busy = useRef(false);
+/** Mounted once, inside the router. `at` is the page on the screen: while pages slide (pageSlide.ts) the address is ahead of it. */
+export function useKeptScroll(at: Location) {
+  const { key, pathname } = at, how = useNavigationType(), phone = usePhone(), now = useRef(key), busy = useRef(false);
   const on = phone && !OWN.test(pathname);
   useLayoutEffect(() => { now.current = key; }, [key]);
   useEffect(() => {
@@ -67,4 +67,4 @@ export function useKeptScroll() {
     return () => { stop(); window.clearTimeout(end); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
-export function KeptScroll() { useKeptScroll(); return null; }
+export function KeptScroll({ at }: { at: Location }) { useKeptScroll(at); return null; }

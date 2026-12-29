@@ -32,10 +32,12 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     const page = menu.ownerDocument; // the lesson pane can be in a window of its own
     back.current = page.activeElement as HTMLElement | null;
     const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role=menuitem]:not([disabled]), [role=menuitemradio]:not([disabled])'));
-    if (!menu.hasAttribute('tabindex')) menu.tabIndex = -1;
+    // On a phone the rows are in a sheet, with a name and Close over them: the list itself gets the focus.
+    const list = menu.matches('.ctx-sheet') ? menu.querySelector<HTMLElement>('[role=menu]') ?? menu : menu;
+    if (!list.hasAttribute('tabindex')) list.tabIndex = -1;
     // After the menu has its place on screen (it is measured hidden first).
     // Focus that is in the menu by then stays where it is.
-    const t = window.setTimeout(() => { if (!menu.contains(page.activeElement)) (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }); }, 0);
+    const t = window.setTimeout(() => { if (!menu.contains(page.activeElement)) (first ? items()[0] ?? list : list).focus({ preventScroll: true }); }, 0);
     const ROWS = '.clip-row, .hl-swatches', cells = new Map<Element, HTMLElement>(); // the one last used in each row
     const key = (e: KeyboardEvent) => {
       const all = items();
@@ -49,9 +51,9 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
         return row[(row.indexOf(now) + (e.key === 'ArrowRight' ? 1 : -1) + row.length) % row.length].focus();
       }
       // A letter finds every cell; ↑ and ↓ take a row as one.
-      const list = e.key.length === 1 ? all : all.filter((x) => { const r = x.closest(ROWS); return !r || x === kept(r); });
-      const i = list.indexOf(now);
-      const go = (j: number) => (e.preventDefault(), e.stopPropagation(), list[(j + list.length) % list.length].focus());
+      const rows = e.key.length === 1 ? all : all.filter((x) => { const r = x.closest(ROWS); return !r || x === kept(r); });
+      const i = rows.indexOf(now);
+      const go = (j: number) => (e.preventDefault(), e.stopPropagation(), rows[(j + rows.length) % rows.length].focus());
       if (e.key === 'ArrowDown') go(i + 1);
       else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);
       else if (e.key === 'Home' || e.key === 'PageUp') go(0);
@@ -65,7 +67,7 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
         closeRef.current();
       } else if (e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
         const ch = e.key.toLowerCase();
-        const order = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+        const order = [...rows.slice(i + 1), ...rows.slice(0, i + 1)];
         const hit = order.find((el) => (el.textContent ?? '').trim().toLowerCase().startsWith(ch));
         if (hit) (e.preventDefault(), e.stopPropagation(), hit.focus());
       }

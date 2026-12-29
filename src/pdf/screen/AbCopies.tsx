@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { openMenuAt } from '../../components/ContextMenu';
@@ -46,7 +47,7 @@ export function AbPanel({ s, cur, title, onClose }: { s: AbState; cur: number; t
     </> : <button type="button" className="btn primary pds-big" disabled={!s.some || !!s.empty.length} onClick={() => s.setSee(true)}><Ic n="copies" /> See both copies</button>}>
       <p className="pds-lead">Mark the parts only one learner gets. Everything else goes to both.</p>
       {s.see ? <p className="hint">Print each copy by itself. Neither copy has the other learner’s part. Where a part is removed, the page becomes a picture, so nothing is hidden underneath.</p> : <>
-        <div className="pds-f"><span>The next part is for</span><Seg label="The next part is for" value={s.who} set={s.setWho} options={WHO} /><small>Click an exercise, or drag round a part of the page.</small></div>
+        <div className="pds-f"><span>The next part is for</span><Seg label="The next part is for" value={s.who} set={s.setWho} options={WHO} /><small>{tapWords('Click an exercise, or drag round a part of the page.')}</small></div>
         <div className="pds-f"><span>All of page {cur + 1}</span><Seg label={`All of page ${cur + 1}`} value={s.page(cur)} set={(w) => s.setPage(cur, w)} options={[{ k: 'both', label: 'Both' }, ...WHO]} /></div>
       </>}
       {s.empty.map((w) => <p key={w} className="pte-warn" role="status">{learnerName(w)} has no pages. Choose Both or {learnerName(w)} for a page.</p>)}

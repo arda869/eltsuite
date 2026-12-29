@@ -16,6 +16,8 @@ import { namedBySamples, samplesLeft, sureOfSamples, theirs } from './samples';
 import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
 import { MAKING_GAME, OfflineGame, useOfflineGame } from '../offline/OfflineGame';
+import { PhoneFoot, usePhone } from '../components/phone';
+import { UiIcon } from '../components/UiIcon';
 import './mini-file.css';
 
 // A minigame's page: the game large in the middle, its words and settings on the right. It saves on its own.
@@ -31,7 +33,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
   const [row, setRow] = useState<HTMLElement | null>(null);
-  const panels = usePanels('ll.miniPanels', 1100);
+  const panels = usePanels('ll.miniPanels', 1100), phone = usePhone();
   const game = local ?? whole(d.mini);
 
   // ---- saving: a moment after the last change, and at once on leaving
@@ -125,7 +127,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
   return (
     <ToolRowContext.Provider value={row}><div className="mini-file side-pane-shell">
       <Suspense fallback={<div className="lesson-tools-row mini-tools-row" />}><MiniTools row={setRow} /></Suspense>
-      <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
+      <SidePaneLayout panels={panels} label="Game settings" sheet="58dvh" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
         pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <><MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} sure={() => sure('Turn on the link')} before={save} /><section className="mini-offline" aria-label="Offline game"><h3>Offline game</h3><OfflineGame game={source} /></section></> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
             <div className="field"><span>Title</span><FileName className="mini-title" label="Title of the game" value={title} onType={onTitle} onSave={onRename} /></div>
@@ -133,6 +135,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
         )}>
         {stage}
       </SidePaneLayout>
+      {phone && <PhoneFoot label="This game"><button type="button" className="btn primary" aria-haspopup="dialog" onClick={panels.toggleRight}><UiIcon name="settings" size={20} /> Game settings</button></PhoneFoot>}
       {placing && <AddToLesson d={{ ...d, title: title.trim(), mini: game }} lack={miniNeeds(game)} onClose={onAdded} />}
     </div></ToolRowContext.Provider>
   );

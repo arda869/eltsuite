@@ -107,4 +107,6 @@ html:root .mini-quiz-rows .mini-box:not(.is-question) .instr-editor { font-weigh
 .mini-sample p { margin: 0; }
 .mini-sample span { display: flex; flex-wrap: wrap; gap: 8px; }
 html:root .mini-box[data-sample] .instr-editor { color: var(--ink-soft, var(--muted)); font-style: italic; }
+/* On a phone the list is in a sheet as wide as the screen: each button is a finger's size. */
+html[data-phone] .mini-words ol > li { grid-template-columns: 16px minmax(0, 1fr) 44px; margin-right: -12px; } html[data-phone] .mini-x { width: 44px; height: 44px; margin: 0; } html[data-phone] .mini-box > .mini-pic { width: 44px; height: 44px; margin: 0; }
 .mini-line { display: grid; gap: 4px; }

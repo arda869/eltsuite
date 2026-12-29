@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { plainOf, type Card, type FlashConfig } from '../lib/flash';
@@ -127,7 +128,7 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
         </div>
       </div>
       <footer className="fl-wall-f">
-        <span>Click a card to turn it over.</span>
+        <span>{tapWords('Click a card to turn it over.')}</span>
         {pages > 1 && <span className="fl-wall-p"><button type="button" className="fl-ic" aria-label="Cards before" disabled={at === 0} onClick={() => goTo(at - 1)}><UiIcon name="prev" size={18} /></button><b>{at + 1} of {pages}</b><button type="button" className="fl-ic" aria-label="More cards" disabled={at === pages - 1} onClick={() => goTo(at + 1)}><UiIcon name="next" size={18} /></button></span>}
       </footer>
       </MarksOf>

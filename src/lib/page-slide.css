@@ -1,0 +1,14 @@
+/* A page coming in over the one it was opened from, and going back (pageSlide.ts). Only on phones. */
+html[data-slide] .pho-bar { view-transition-name: phone-bar; }
+html[data-slide]::view-transition { pointer-events: none; background: var(--page); }
+html[data-slide]::view-transition-group(root) { animation: none; }
+html[data-slide]::view-transition-image-pair(root) { isolation: auto; }
+html[data-slide]::view-transition-old(root), html[data-slide]::view-transition-new(root) { mix-blend-mode: normal; animation: var(--t-pane) var(--e-move) both; }
+html[data-slide='in']::view-transition-old(root) { animation-name: slide-under; }
+html[data-slide='in']::view-transition-new(root) { animation-name: slide-over; }
+html[data-slide='back']::view-transition-old(root) { z-index: 1; animation-name: slide-over; animation-direction: reverse; }
+html[data-slide='back']::view-transition-new(root) { animation-name: slide-under; animation-direction: reverse; }
+html[data-slide]::view-transition-group(phone-bar) { z-index: 2; animation-duration: var(--t-move); }
+html[data-slide]::view-transition-old(phone-bar), html[data-slide]::view-transition-new(phone-bar) { animation-duration: var(--t-move); }
+@keyframes slide-over { from { translate: 100% 0; } }
+@keyframes slide-under { to { translate: -24% 0; opacity: .6; } }

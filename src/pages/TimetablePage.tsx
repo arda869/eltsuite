@@ -22,7 +22,7 @@ import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
-import { PhoneMain, usePhone } from '../components/phone';
+import { PhoneMain, PhoneSheet, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
@@ -123,7 +123,6 @@ function Week() {
   const setHour = (px: number) => (setHourNow(px), store.set('hour', String(px)));
   const [side, setSide] = useState(() => store.get('side') !== '0');
   const [drawer, setDrawer] = useState(false);
-  useBackCloses(drawer, () => setDrawer(false));
   const [hidden, setHidden] = useState<string[]>(() => (store.get('hidden') ?? '').split(',').filter(Boolean));
   const [lastClass, setLastClass] = useState(() => store.get('class'));
   const [pending, setPending] = useState<{ start: number; end: number; at: Anchor; title?: string } | null>(null);
@@ -139,6 +138,7 @@ function Week() {
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const narrow = useNarrow(), phone = usePhone();
+  useBackCloses(drawer && !phone, () => setDrawer(false)); // a phone's sheet has its own
   // Phones show a day, three days or the schedule; weeks and months need a bigger screen.
   useEffect(() => {
     if (narrow && (view === 'week' || view === 'month')) setViewNow('day');
@@ -417,6 +417,70 @@ function Week() {
   const inShow = [...active].sort((a, b) => place(a.id) - place(b.id));
   const today = startOfDay(Date.now());
   const ps = picked?.ev.o.s;
+  // What is at the side on a computer, and in a sheet on a phone.
+  const sideParts = (
+    <>
+      <MiniMonth anchor={anchor} from={view === "day" || view === "three-days" || view === "week" ? from : 0} to={view === "day" || view === "three-days" || view === "week" ? to : 0} busy={(d) => busyDays.has(d)} onPick={(d) => jump(d)} />
+      <VideoRooms rooms={rooms} hasClasses={!classes || active.length > 0} />
+      <section className="ttb-sec" aria-labelledby="ttb-call-h">
+        <h2 className="ttb-side-h" id="ttb-call-h">
+          Call a person
+        </h2>
+        <button type="button" className="ttb-callbox" aria-haspopup="dialog" aria-expanded={!!phoning} aria-label="Call a colleague or learner" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); closeAll(); if (phone) setDrawer(false); setPhoning(phoning ? null : at); }}>
+          <UiIcon name="phone" size={15} />
+          Colleague or learner
+        </button>
+        {calls.link && (
+          <div className="ttb-calllink" role="status">
+            <b>Your call’s link</b>
+            <span className="hint">Anyone with the link can join for the next few hours.</span>
+            <code>{calls.link.replace(/^https?:\/\//, '')}</code>
+            <span className="ttb-calllink-acts">
+              <button type="button" className="btn small-btn" onClick={calls.copy}>
+                {calls.copied ? 'Copied' : 'Copy'}
+              </button>
+              <ShareOut link={calls.link} title="Join my call" className="btn small-btn" />
+              <button type="button" className="btn small-btn" onClick={() => calls.setLink('')}>
+                Hide
+              </button>
+            </span>
+          </div>
+        )}
+      </section>
+      <div className="ttb-cals" role="group" aria-labelledby="ttb-show-h">
+        <h2 className="ttb-side-h" id="ttb-show-h">
+          Show
+        </h2>
+        {inShow.map((c) => (
+          <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
+            <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
+            <i aria-hidden="true" />
+            <span>{c.name}</span>
+          </label>
+        ))}
+        {learning.map((c) => (
+          <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
+            <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
+            <i aria-hidden="true" />
+            <span>{c.name} <small>Learning</small></span>
+          </label>
+        ))}
+        <label className="ttb-cal" style={{ ['--ev' as string]: 'var(--ink)' } as CSSProperties}>
+          <input type="checkbox" checked={!hidden.includes('meetings')} onChange={() => toggleHidden('meetings')} />
+          <i aria-hidden="true" />
+          <span>Meetings</span>
+        </label>
+      </div>
+      {/* What two fingers on the hours do. */}
+      {byTouch() && view !== 'month' && view !== 'schedule' && (
+        <div className="ttb-hourset" role="group" aria-label="How tall the hours are">
+          <button type="button" className="btn small-btn" disabled={hour <= HOURS_FROM} onClick={() => setHour(hourFits(hour - 16))}>Shorter hours</button>
+          <button type="button" className="btn small-btn" disabled={hour >= HOURS_TO} onClick={() => setHour(hourFits(hour + 16))}>Taller hours</button>
+        </div>
+      )}
+      <GcalStatus sync={sync} />
+    </>
+  );
   return (
     <div className={'shell ttb-shell' + (side ? '' : ' no-side')} onContextMenu={onMenu}>
       <TopBar>
@@ -424,72 +488,15 @@ function Week() {
       </TopBar>
       <h1 className="ttb-sr">Calendar</h1>
       <main className={'ttb' + (drawer ? ' drawer' : '')}>
-        <aside className="ttb-side" aria-label="Days and calendars">
+        {!phone && <aside className="ttb-side" aria-label="Days and calendars">
           <button type="button" className="ttb-new" onClick={() => (setDrawer(false), addNew())}>
             <UiIcon name="plus" size={20} />
             New
           </button>
-          <MiniMonth anchor={anchor} from={view === "day" || view === "three-days" || view === "week" ? from : 0} to={view === "day" || view === "three-days" || view === "week" ? to : 0} busy={(d) => busyDays.has(d)} onPick={(d) => jump(d)} />
-          <VideoRooms rooms={rooms} hasClasses={!classes || active.length > 0} />
-          <section className="ttb-sec" aria-labelledby="ttb-call-h">
-            <h2 className="ttb-side-h" id="ttb-call-h">
-              Call a person
-            </h2>
-            <button type="button" className="ttb-callbox" aria-haspopup="dialog" aria-expanded={!!phoning} aria-label="Call a colleague or learner" onClick={(e) => { const at = e.currentTarget.getBoundingClientRect(); closeAll(); setPhoning(phoning ? null : at); }}>
-              <UiIcon name="phone" size={15} />
-              Colleague or learner
-            </button>
-            {calls.link && (
-              <div className="ttb-calllink" role="status">
-                <b>Your call’s link</b>
-                <span className="hint">Anyone with the link can join for the next few hours.</span>
-                <code>{calls.link.replace(/^https?:\/\//, '')}</code>
-                <span className="ttb-calllink-acts">
-                  <button type="button" className="btn small-btn" onClick={calls.copy}>
-                    {calls.copied ? 'Copied' : 'Copy'}
-                  </button>
-                  <ShareOut link={calls.link} title="Join my call" className="btn small-btn" />
-                  <button type="button" className="btn small-btn" onClick={() => calls.setLink('')}>
-                    Hide
-                  </button>
-                </span>
-              </div>
-            )}
-          </section>
-          <div className="ttb-cals" role="group" aria-labelledby="ttb-show-h">
-            <h2 className="ttb-side-h" id="ttb-show-h">
-              Show
-            </h2>
-            {inShow.map((c) => (
-              <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
-                <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
-                <i aria-hidden="true" />
-                <span>{c.name}</span>
-              </label>
-            ))}
-            {learning.map((c) => (
-              <label key={c.id} className="ttb-cal" style={{ ['--ev' as string]: theme(c.themeColor).accent } as CSSProperties}>
-                <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggleHidden(c.id)} />
-                <i aria-hidden="true" />
-                <span>{c.name} <small>Learning</small></span>
-              </label>
-            ))}
-            <label className="ttb-cal" style={{ ['--ev' as string]: 'var(--ink)' } as CSSProperties}>
-              <input type="checkbox" checked={!hidden.includes('meetings')} onChange={() => toggleHidden('meetings')} />
-              <i aria-hidden="true" />
-              <span>Meetings</span>
-            </label>
-          </div>
-          {/* What two fingers on the hours do. */}
-          {byTouch() && view !== 'month' && view !== 'schedule' && (
-            <div className="ttb-hourset" role="group" aria-label="How tall the hours are">
-              <button type="button" className="btn small-btn" disabled={hour <= HOURS_FROM} onClick={() => setHour(hourFits(hour - 16))}>Shorter hours</button>
-              <button type="button" className="btn small-btn" disabled={hour >= HOURS_TO} onClick={() => setHour(hourFits(hour + 16))}>Taller hours</button>
-            </div>
-          )}
-          <GcalStatus sync={sync} />
-        </aside>
-        {drawer && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
+          {sideParts}
+        </aside>}
+        {drawer && phone && <PhoneSheet title="Days and calendars" className="ttb-sheet" onClose={() => setDrawer(false)}>{sideParts}</PhoneSheet>}
+        {drawer && !phone && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <section className="ttb-main" aria-label="Calendar">
           {narrow && rooms.find((r) => r.hot) && <OnNow room={rooms.find((r) => r.hot)!} />}
           <header className="ttb-bar">

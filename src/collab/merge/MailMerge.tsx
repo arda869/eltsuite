@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
@@ -107,7 +108,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
         </section>
         {people && <section className="mm-part">
           <h3>Fields</h3>
-          <p className="mm-note">{canWrite ? 'Click in the document where you want the field, then choose it here.' : 'To add fields, switch to Editing.'}</p>
+          <p className="mm-note">{canWrite ? tapWords('Click in the document where you want the field, then choose it here.') : 'To add fields, switch to Editing.'}</p>
           <div className="mm-fields">{people.fields.map((f) => <button key={f} type="button" className="mm-field" disabled={!canWrite} aria-label={`Add ${f}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(editor, f)}>{f}</button>)}</div>
           {missing.length > 0 && <p className="mm-note mm-warn" role="status">{`${missing.map((f) => `«${f}»`).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} in this ${source === 'class' ? 'class’s fields' : 'table'}, so ${missing.length === 1 ? 'it stays' : 'they stay'} as ${missing.length === 1 ? 'it is' : 'they are'}. Remove ${missing.length === 1 ? 'it' : 'them'} or add the right field.`}</p>}
         </section>}

@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { usePrepare, WRITING } from '../../lib/aiVoice';
 import { linesToSay } from '../../lib/sayAloud';
@@ -83,7 +84,7 @@ function DrawPicture({ c, onDone, onClose }: { c: ActivityConfig; onDone: (p: { 
   const key = (e: KeyboardEvent) => { const go = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (go) { e.preventDefault(); setAt([Math.max(0, Math.min(cols - 1, at[0] + go[0])), Math.max(0, Math.min(rows - 1, at[1] + go[1]))]); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(at); } else if (e.key === 'Backspace') { e.preventDefault(); setPoints(points.slice(0, -1)); } };
   const y = (v: number) => rows - 1 - v, ready = points.length >= SECRET.points && !!name.trim() && !!fitted(line, cols, rows);
   return <Window title="Draw a picture" kicker="A secret picture of your own" size="md" onClose={onClose} bodyClassName="gg-draw-body" note={`${points.length} of ${SECRET.most} points`} actions={<><button type="button" className="btn" disabled={!points.length} onClick={() => setPoints(points.slice(0, -1))}>Undo</button><button type="button" className="btn primary" disabled={!ready} onClick={() => onDone({ id: Math.random().toString(36).slice(2, 10), name: name.trim(), line })}>Add this picture</button></>}>
-    <p className="hint">Click the points in the order learners will say them. One line makes the whole picture.</p>
+    <p className="hint">{tapWords('Click the points in the order learners will say them. One line makes the whole picture.')}</p>
     <svg className="gg-draw" viewBox={`-.8 -.8 ${cols + 0.6} ${rows + 0.6}`} tabIndex={0} role="application" aria-label={`The grid. ${points.length} points so far. Use the arrow keys, and Enter to add a point.`} onFocus={() => setOn(true)} onBlur={() => setOn(false)} onKeyDown={key} onPointerDown={(e) => { const p = near(e); setAt(p); add(p); }}>
       {Array.from({ length: rows * cols }, (_, i) => <circle key={i} cx={i % cols} cy={Math.floor(i / cols)} r=".07" className="dot" />)}
       <polyline points={points.map(([a, b]) => `${a},${y(b)}`).join(' ')} />
