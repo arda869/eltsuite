@@ -59,7 +59,7 @@ import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
 import { Opening } from '../components/Opening';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
@@ -174,7 +174,8 @@ import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { wordCount } from '../collab/documentStats';
 import { useNoCalm } from '../typing/calm';
 import { sameParts } from '../typing/look';
-import { useAheadState } from '../typing/later';
+import { afterDrawn } from '../typing/after';
+import { typing, useAheadState } from '../typing/later';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { showToast } from '../components/Window';
 import { useLessonPaste } from '../things/paste';
@@ -362,7 +363,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [taskDialog, setTaskDialog] = useState<'who' | 'versions' | null>(null);
   const [selected, setSelected] = useState<string>('');
   // The words of the open task. `draftRef` has the newest; a letter among others shows in the page around it when the typing pauses (typing/later.ts).
-  const { shown: draft, now: draftRef, set: setDraft, soon: setDraftSoon } = useAheadState<Draft | null>(null);
+  const { shown: draft, now: draftRef, set: setDraft, soon: setDraftSoon, next: setDraftNext } = useAheadState<Draft | null>(null);
   const [editorKey, setEditorKey] = useState('');
   const [status, setStatus] = useState<'saved' | 'unsaved' | 'saving' | 'waiting' | 'error'>('saved');
   const [preview, setPreview] = useState(false);
@@ -1627,7 +1628,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (named) patch = { ...patch, title: named };
     const next = { ...was, ...patch };
     const letters = patch.title === undefined && !('content' in patch && !sameParts(was.content, patch.content)) && !('instrDoc' in patch && !sameParts(was.instrDoc, patch.instrDoc)) && !was.instructions === !next.instructions;
-    (letters ? setDraftSoon : setDraft)(next);
+    // A plain box, such as the title, has its own words from here, so it has them at once.
+    const after = patch.title === undefined && ('content' in patch || 'instrDoc' in patch) && typing();
+    (letters ? setDraftSoon : after ? setDraftNext : setDraft)(next);
     lastHere.current.set(task.id, next);
     if (pending.current.has(task.id)) reworded &&= !!onlyWords.current.get(task.id);
     onlyWords.current.set(task.id, reworded);
@@ -1642,7 +1645,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const also = editingNow.others.map((o) => task.id + o.id).join(' ');
     if (also && toldOf.current !== also) { toldOf.current = also; showToast(`${editingSaid(editingNow.others)} too. Your changes are put together. If you both change the same part, you choose which one to keep.`); }
     window.clearTimeout(timer.current);
-    showStatus();
+    // Said once the letter is there to see.
+    if (letters || after) { if (status !== 'unsaved') afterDrawn(() => startTransition(showStatus)); } else showStatus();
     if (undecided.current.has(task.id)) return; // it asks again when they save, not while they write
     timer.current = window.setTimeout(() => void flush(true), 700);
   }

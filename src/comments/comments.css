@@ -25,8 +25,9 @@
 .cx-ib { flex: none; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .cx-ib:hover, .cx-ib[aria-expanded=true] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 .cx-done { color: var(--accent-text); }
-.cx-one + .cx-one .cx-acts > *, .cx-earlier ~ .cx-one .cx-acts > * { opacity: 0; }
-.cx-one:is(:hover, :focus-within) .cx-acts > *, .cx-acts:has([aria-expanded=true]) > * { opacity: 1 !important; }
+.cx-one + .cx-one .cx-acts > *, .cx-earlier ~ .cx-one .cx-acts > * { opacity: var(--cx-open, 0); }
+.cx-one:is(:hover, :focus-within) .cx-acts > * { opacity: 1 !important; }
+.cx-acts:has([aria-expanded=true]) { --cx-open: 1; }
 @media (hover: hover) { .cx-one + .cx-one:not(:hover, :focus-within) .cx-by { margin-right: -60px; } }
 @media (hover: none) { .cx-one .cx-acts > * { opacity: 1 !important; } }
 .cx-earlier { align-self: flex-start; height: 30px; margin-left: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font: 600 13px var(--sans); cursor: pointer; }

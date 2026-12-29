@@ -129,7 +129,7 @@ const caret = (where) => async (s, BASE) => {
   // Pages, and pages that are made larger.
   if (where === 'document') {
     await openDoc(p, BASE, d, { paged: true }); await put(p, content);
-  for (const zoom of [null, 1.5]) { if (zoom) { await p.evaluate(() => 0); await p.locator('.pg-paper').evaluate((e, z) => { e.style.zoom = z; }, zoom); await p.waitForTimeout(400); } for (const [w, n] of [['big', 2], ['plain', 3], ['The end', 7]]) { await into(p, w, n); await p.evaluate(() => document.querySelector('.tc-caret')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250); await samePlace(p, `pages${zoom ? ' made larger' : ''}, ${w}`); } }
+  for (const zoom of [null, 1.5]) { if (zoom) { await p.evaluate(() => 0); await p.locator('.pg-paper').evaluate((e, z) => { e.style.zoom = z; }, zoom); await p.waitForTimeout(400); } for (const [w, n] of [['big', 2], ['plain', 3], ['The end', 7]]) { await into(p, w, n); await arrived(p); await p.evaluate(() => document.querySelector('.tc-caret')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250); await samePlace(p, `pages${zoom ? ' made larger' : ''}, ${w}`); } }
   }
   await p.emulateMedia({ reducedMotion: 'reduce' }); await into(p, 'plain', 1); await arrived(p); assert.equal(await ourCaret(p), false, 'our cursor with less motion');
   await p.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' }); await into(p, 'plain', 2); await arrived(p); assert.equal(await ourCaret(p), false, 'our cursor with forced colours');

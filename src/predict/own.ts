@@ -3,6 +3,7 @@ import { currentOrg } from '../lib/admin';
 import { db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { kvGet, kvSet } from '../search/kv';
+import { rested } from '../typing/after';
 import type { Brain } from './brain';
 import { ABOUT_PEOPLE, onlyMine, onlyMyClass, tasksToRead } from './reading';
 
@@ -32,7 +33,12 @@ class Reader {
   }
 }
 const ms = (t: unknown) => (typeof t === 'number' ? t : (t as { toMillis?: () => number } | null)?.toMillis?.() ?? 0);
-const quiet = () => new Promise<void>((go) => { if ('requestIdleCallback' in window) window.requestIdleCallback(() => go(), { timeout: 8000 }); else setTimeout(go, 400); });
+/** Reading can wait until the teacher isn't writing. */
+const quiet = () => rested(60000);
+/** So many lines in one go, and then it waits again. */
+export async function readSlowly(b: Brain, texts: Parameters<Brain['read']>[0], some = 20) {
+  for (let i = 0; i < texts.length; i += some) { await quiet(); b.read(texts.slice(i, i + some)); }
+}
 
 // ------------------------------------------------------------------ the names to leave out
 const people = new Map<string, Promise<string[]>>();
@@ -107,7 +113,7 @@ async function readAll(uid: string, b: Brain, r: Reader, done: Record<string, nu
     if (!wanted()) return false;
     const tasks = await r.list<TaskRow>(l.tasks, TASKS).catch(() => null);
     if (!tasks?.length) continue;
-    b.read(tasksToRead(tasks.filter((t) => !given(t.title)), l.level));
+    await readSlowly(b, tasksToRead(tasks.filter((t) => !given(t.title)), l.level));
     done[l.key] = l.at;
   }
   for (const d of docs) {
@@ -116,7 +122,8 @@ async function readAll(uid: string, b: Brain, r: Reader, done: Record<string, nu
     const at = doc(db, 'sharedDocs', d.key, 'index', 'text');
     const s = await getDocFromCache(at).catch(() => (r.left-- > 0 ? getDoc(at).catch(() => null) : null));
     if (!s?.exists()) continue;
-    b.read(String(s.get('text') ?? '').slice(0, 20000).split('\n').filter((x) => x.trim()).slice(0, 200).map((text) => ({ text, ctx: { kind: 'doc' as const }, all: false })));
+    const lines = String(s.get('text') ?? '').slice(0, 20000).split('\n').filter((x) => x.trim()).slice(0, 200).map((text) => ({ text, ctx: { kind: 'doc' as const }, all: false }));
+    await readSlowly(b, lines);
     done[d.key] = d.at;
   }
   return true;

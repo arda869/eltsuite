@@ -411,8 +411,9 @@
 .task-frame[data-lesson-style='exam'] .mcq-q legend { font-weight: 400; }
 /* Two or three options (True, False, Not given) stand in one row under the statement, in columns that
    line up from question to question; four or more stay in a list. */
-.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { display: grid; grid-template-columns: repeat(3, minmax(116px, auto)); justify-content: start; gap: 0 4px; max-width: var(--x-w); }
-.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) > :not(.opt) { grid-column: 1 / -1; }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack { --stack-across: auto; }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { --stack-across: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(116px, auto)); justify-content: start; gap: 0 4px; max-width: var(--x-w); }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack > :not(.opt) { grid-column: var(--stack-across); }
 /* Gaps on screen: a boxed answer field, the number in front. */
 .task-frame[data-lesson-style='exam'] .gap-input { border: 1.5px solid var(--x-ink) !important; border-radius: 0 !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .gap-input:focus { border-color: var(--x-strong) !important; }

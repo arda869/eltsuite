@@ -423,7 +423,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
         <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(1)))}><Chevron /></button></span>
       </span>, toolSlot)}
       {canEdit && (
-        <div className="lesson-tools-row fl-tools" role="toolbar" aria-label="Tools" ref={setRow}>
+        <div className={'lesson-tools-row fl-tools' + (finding || q ? ' is-finding' : '')} role="toolbar" aria-label="Tools" ref={setRow}>
           <ToolButton label="Undo" tip={commandTip('undo')} disabled={!canText('undo') && !past.current.length} onClick={() => step('undo')}><Glyph icon="undo" /></ToolButton>
           <ToolButton label="Redo" tip={commandTip('redo')} disabled={!canText('redo') && !future.current.length} onClick={() => step('redo')}><Glyph icon="redo" /></ToolButton>
           <span className="tool-sep" aria-hidden="true" />

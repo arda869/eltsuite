@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Task } from '../lib/tasks';
+import { rested } from '../typing/after';
 import { wanted } from './live';
 import { tasksToRead } from './reading';
 
@@ -13,12 +14,12 @@ export function useOwnTasks(uid: string, lesson: string, tasks: Pick<Task, 'titl
   useEffect(() => {
     if (!there || !lesson || !wanted(uid) || first.has(uid + lesson)) return;
     const timer = window.setTimeout(() => {
-      const go = () => void import('./brain').then((m) => m.brainOf(uid)).then((b) => {
+      const go = () => void Promise.all([import('./brain').then((m) => m.brainOf(uid)), import('./own')]).then(([b, own]) => {
         first.add(uid + lesson);
         b.names(now.current.names);
-        b.read(tasksToRead(now.current.tasks, level));
+        return own.readSlowly(b, tasksToRead(now.current.tasks, level));
       }).catch(() => {});
-      if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 5000 }); else go();
+      void rested(20000).then(go);
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [uid, lesson, there, level]);

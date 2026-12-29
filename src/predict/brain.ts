@@ -1,4 +1,5 @@
 import { kvDrop, kvGet, kvSet } from '../search/kv';
+import { inPieces } from '../typing/after';
 import { clearedOwn } from './own';
 import { Predictor, type Ctx, type Kept, type Kind } from './engine';
 
@@ -13,12 +14,15 @@ const all = new Map<string, Promise<Brain>>();
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('elt-typing');
 
 async function make(uid: string): Promise<Brain> {
-  let p = new Predictor();
-  p.load(await kvGet<Kept>(keyOf(uid)));
+  // Somebody may be writing already: a piece at a time, between the keys.
+  let p!: Predictor;
+  const growing = Predictor.grow(await kvGet<Kept>(keyOf(uid)));
+  await inPieces({ next: () => { const s = growing.next(); if (s.value) p = s.value; return s as IteratorResult<unknown>; } }, 0, 4);
   let timer = 0;
   const people = new Set<string>();
   const save = () => { if (!timer) return; window.clearTimeout(timer); timer = 0; void kvSet(keyOf(uid), p.save()); };
-  const touched = () => { window.clearTimeout(timer); timer = window.setTimeout(save, 1500); };
+  // Soon after the first change, however many follow it.
+  const touched = () => { timer ||= window.setTimeout(save, 1500); };
   const tell = (m: Said) => channel?.postMessage({ uid, m });
   const act = (m: Said) => {
     if (m.do === 'learn') p.learn(m.text, m.ctx, new Set(m.had), m.weight);

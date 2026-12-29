@@ -272,7 +272,7 @@ html:root .suite-menus .document-menu-trigger:is(:hover, .on) { background: var(
   html:root .suite-menu-row.suite-menu-row .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border-radius: 6px; line-height: 24px; }
   html:root[data-top-tall]:has(.suite-mark.has-menus) { --suite-header-height: 70px; }
   html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { align-items: flex-start; }
-  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) > :not(.suite-menu-row) { margin-top: 5px; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus:not(.suite-menu-row), html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus ~ :not(.suite-menu-row) { margin-top: 5px; }
   html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus.has-menus.has-menus { align-self: flex-start; height: 36px; }
   html:root[data-top-tall] .suite-mark.has-menus > .suite-names { align-self: flex-end; padding-top: 0; }
 }

@@ -112,6 +112,7 @@ export class Predictor {
   /** The first words of the bank's instructions: read, listen, choose… */
   private orders = new Set<string>();
   private names = new Set<string>();
+  private told = '';
   private refused = new Map<string, { n: number; at: number }>();
   private taken: string[] = [];
   /** How often each word is used, by its first two letters: everyone’s, then this teacher’s own. */
@@ -126,14 +127,28 @@ export class Predictor {
   /** How many times the little Tab key has been shown and used. */
   hints = 0;
 
-  constructor(bank = true, private now: () => number = Date.now) {
+  constructor(bank = true, private now: () => number = Date.now, /** Filled by grow(), a little at a time. */ later = false) {
+    if (!later) for (const _ of this.fill(bank)) { /* all of it now */ }
+  }
+  /** One with what was kept in it, made in small steps so that the page is never held up. The last value is the predictor. */
+  static *grow(kept: Kept | undefined): Generator<Predictor, void> {
+    const p = new Predictor(true, Date.now, true);
+    for (const _ of p.fill(true)) yield p;
+    for (const _ of p.loading(kept)) yield p;
+    yield p;
+  }
+  private *fill(bank: boolean) {
     for (const w of PLAIN_WORDS) this.vocab.set(flat(w), 1);
-    for (const [w, n] of commonWords()) this.common(w, n);
+    yield;
+    const words = commonWords();
+    yield;
+    for (const [w, n] of words) this.common(w, n);
     if (bank) for (const b of bankLines()) {
       const t = tokens(b.text);
       for (const x of t) if (isWord(x.w)) this.vocab.set(x.w, (this.vocab.get(x.w) ?? 0) + b.share);
       if (b.kind === 'instruction' && !/\?$/.test(b.text) && !/^(?:the|there|you|do|when|if|before)\b/i.test(b.text)) this.orders.add(t[0].w);
       this.put({ t, start: true, end: !/ (?:to|about|that|on|confirm|attached|read|listen|write)$/.test(b.text), n: 0, ok: 0, seq: 0, at: 0, tags: { ['k:' + b.kind]: 1 }, bank: /\?$/.test(b.text) ? b.share * 0.4 : b.share });
+      yield;
     }
   }
 
@@ -176,6 +191,9 @@ export class Predictor {
 
   /** The people in this class: their names are never learnt and never offered. */
   setNames(names: string[]) {
+    const all = names.join('\n');
+    if (all === this.told) return; // asked with every suggestion
+    this.told = all;
     for (const n of names) for (const t of tokens(n)) if (t.w.length > 1) this.names.add(t.w);
   }
   /** Words with a capital that nothing here knows: they may be somebody's name. */
@@ -441,13 +459,15 @@ export class Predictor {
     const rows = this.rows.filter((r) => r.n > 0 && !r.dead).map((r): KeptRow => [r.t.map((x) => (x.sp ? ' ' : '') + x.s).join(''), (r.start ? 1 : 0) + (r.end ? 2 : 0), r.n, r.ok, r.seq, r.at, r.tags]);
     return { v: 1, seq: this.seq, rows, no: [...this.refused].map(([k, x]) => [k, x.n, x.at]), hints: this.hints, score: this.score, words: [...this.met] };
   }
-  load(k: Kept | undefined) {
+  load(k: Kept | undefined) { for (const _ of this.loading(k)) { /* all of it now */ } }
+  private *loading(k: Kept | undefined) {
     if (k?.v !== 1) return;
     this.seq = k.seq; this.hints = k.hints ?? 0; this.score = k.score ?? [0, 0];
     for (const [text, flags, n, ok, seq, at, tags] of k.rows) {
       const t = tokens(text), start = !!(flags & 1), end = !!(flags & 2), had = this.byKey.get(this.key({ t, start, end }));
       if (had) { Object.assign(had, { n, ok, seq, at, tags: { ...had.tags, ...tags } }); this.count1(t, n, true); } else this.put({ t, start, end, n, ok, seq, at, tags, bank: 0 });
       for (const x of t) if (/^\p{Ll}/u.test(x.s)) this.vocab.set(x.w, Math.max(this.vocab.get(x.w) ?? 0, 0.4));
+      yield;
     }
     for (const [w, n] of k.words ?? []) { this.met.set(w, n); this.common(w, 0); }
     for (const [w, n, at] of k.no) this.refused.set(w, { n, at });

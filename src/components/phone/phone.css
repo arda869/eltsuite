@@ -117,7 +117,7 @@ html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-t
 html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-tools) .tool { flex: none; min-width: 44px; height: 44px; }
 html[data-keyboard]:has(.mini-tools-row, .fl-tools) .pho-sheet.side-sheet { bottom: calc(var(--kb, 0px) + 52px); height: auto; max-height: calc(var(--vv-h, 100%) - 76px); }
 /* Looking for a word: only the field, where the tools are on a computer. */
-html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .lesson-tools-row.fl-tools:has(.fl-find) { position: relative; inset: auto; z-index: auto; display: flex; height: auto; margin: 8px 16px 0; padding: 0; border: 0; background: none; } html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .fl-tools:has(.fl-find) > :not(.fl-find) { display: none; }
+html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .lesson-tools-row.fl-tools:has(.fl-find) { position: relative; inset: auto; z-index: auto; display: flex; height: auto; margin: 8px 16px 0; padding: 0; border: 0; background: none; } html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .fl-tools.is-finding > :is(.tool, .tool-sep, .pro-tool, .fl-sp) { display: none; }
 html:root[data-phone] .fl-tools > .fl-find { flex: 1; height: 44px; } html:root[data-phone] .fl-tools > .fl-find input { font-size: 16px; }
 
 /* Every other app */

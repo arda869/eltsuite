@@ -1,9 +1,11 @@
+import { afterDrawn } from '../typing/after';
 import { easeWordsIn } from '../typing/marks';
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
+import type { Brain } from './brain';
 import type { Offer } from './engine';
 import { announce, became, brainFor, elsewhereFor, showsKey, usedKey, wake, type Elsewhere, type Writer } from './live';
 import { rest } from './cut';
@@ -13,6 +15,9 @@ import './predict.css';
 // Predictive typing in an editor: the rest of the sentence in grey after the cursor, Tab to take it, Escape to put it
 // away. It is drawn as a decoration of no width, so it is never in the document, in what others see, in a copy, in Undo
 // or on paper, and no line moves for it.
+//
+// No key waits for it. On the key itself a suggestion that is typed along with only gets shorter. What to say next is
+// worked out once the letter is on the screen, and the page is measured only for words that are new.
 
 /** 'off' until something is typed. */
 const KEY = new PluginKey<'off' | 'on'>('predict');
@@ -42,7 +47,7 @@ function next(tr: Transaction, was: 'off' | 'on', old: EditorState): 'off' | 'on
 }
 
 type Options = { /** Asked at every key: null where or when nothing is predicted. */ writer: () => Writer | null; elsewhere?: Elsewhere };
-type Live = { offer: Offer; before: string; text: string };
+type Live = { offer: Offer; before: string; text: string; brain: Brain };
 
 class Ghost {
   private el = document.createElement('span');
@@ -50,6 +55,8 @@ class Ghost {
   private seen: EditorState | null = null;
   private set: DecorationSet | null = null;
   private put = false;
+  private fresh = false;
+  private thinking: (() => void) | null = null;
   private took = false;
   private asking: AbortController | null = null;
   // What is being written, for learning from it when the cursor leaves its line.
@@ -64,28 +71,47 @@ class Ghost {
     return { ...w, ctx: { ...w.ctx, kind: $from.parent.type.name === 'heading' ? 'heading' : w.ctx.kind, prev } };
   }
 
-  /** What stands after the cursor for this state of the text. */
+  /** What stands after the cursor for this state of the text. Called on every key: nothing here looks at the page. */
   draw(state: EditorState): DecorationSet | null {
     if (state === this.seen) return this.set;
     this.seen = state;
-    const at = KEY.getState(state) === 'on' && !this.view.composing && this.view.hasFocus() ? place(state) : null, w = at && this.writer(), brain = w && brainFor(w.uid);
-    if (!at || !w || !brain) { this.asking?.abort(); this.live = null; return (this.set = null); }
-    const live = this.live;
-    let keep: Live | null = null;
+    const live = this.live, at = KEY.getState(state) === 'on' && !this.view.composing && this.view.hasFocus() ? place(state) : null;
+    if (!at) { this.asking?.abort(); this.stopThinking(); this.live = null; return (this.set = null); }
+    this.live = null;
     if (live && at.before.startsWith(live.before)) {
       const left = rest(live.text, live.before, at.before);
-      if (left) keep = { ...live, before: at.before, text: left };
-      else became(brain, live.offer, left === '' ? 'typed' : 'not');
+      if (left) this.live = { ...live, before: at.before, text: left };
+      else became(live.brain, live.offer, left === '' ? 'typed' : 'not');
     }
-    if (w.names) brain.p.setNames(w.names);
-    const offer = brain.p.offer(at.before, this.context(state, w).ctx);
-    // Typing along with a suggestion only shortens it, unless there is now more to say.
-    if (offer && (!keep || (offer.text.length > keep.text.length && offer.text.startsWith(keep.text)))) keep = { offer, before: at.before, text: offer.text };
-    this.live = keep;
-    if (!keep) { this.ask(at.before, this.context(state, w)); return (this.set = null); }
-    this.asking?.abort();
-    showIn(this.el, keep.text, showsKey(brain));
+    if (!this.live || live?.before !== at.before) this.thinking ??= afterDrawn(() => { this.thinking = null; this.think(); });
+    if (this.live) showIn(this.el, this.live.text, showsKey(this.live.brain));
+    else {
+      this.asking?.abort();
+      // Its place stays, empty, for the next one: taking it out and in again makes the browser look the whole page over.
+      if (!this.set || !this.el.isConnected) return (this.set = null);
+      this.el.dataset.none = '';
+    }
     return (this.set = DecorationSet.create(state.doc, [Decoration.widget(at.pos, () => this.el, { side: 1, key: 'predict', marks: state.storedMarks ?? state.selection.$from.marks(), ignoreSelection: true })]));
+  }
+  private stopThinking() { this.thinking?.(); this.thinking = null; }
+  /** What to say next, once the letter is there to see. */
+  private think() {
+    const { view } = this;
+    if (view.isDestroyed || view.composing || !view.hasFocus()) return;
+    const { state } = view, at = KEY.getState(state) === 'on' ? place(state) : null, w = at && this.writer(), brain = w && brainFor(w.uid), live = this.live;
+    if (!at) return;
+    if (!w || !brain) { if (live) { this.hide(); } return; }
+    const here = this.context(state, w);
+    if (w.names) brain.p.setNames(w.names);
+    const offer = brain.p.offer(at.before, here.ctx);
+    // Typing along with a suggestion only shortens it, unless there is now more to say.
+    if (offer && (!live || (offer.text.length > live.text.length && offer.text.startsWith(live.text)))) return this.say({ offer, before: at.before, text: offer.text, brain });
+    if (!live) this.ask(at.before, here);
+  }
+  private say(live: Live) {
+    this.asking?.abort();
+    this.live = live; this.fresh = true; this.seen = null;
+    this.view.updateState(this.view.state);
   }
   private ask(before: string, w: Writer) {
     this.asking?.abort();
@@ -95,17 +121,16 @@ class Ghost {
     void elsewhere(before, w, stop.signal).then((text) => { if (text && !stop.signal.aborted && !this.view.isDestroyed) this.late(before, text); }, () => {});
   }
   private late(before: string, text: string) {
-    const { state } = this.view, at = place(state);
-    if (!at || at.before !== before || this.live || !this.view.hasFocus()) return;
-    this.live = { offer: { text, sure: 1, key: '' }, before, text };
-    this.seen = null;
-    this.view.dispatch(state.tr.setMeta('addToHistory', false));
+    const at = place(this.view.state), w = this.writer(), brain = w && brainFor(w.uid);
+    if (!at || at.before !== before || !brain || this.live || !this.view.hasFocus()) return;
+    this.say({ offer: { text, sure: 1, key: '' }, before, text, brain });
   }
 
   /** After the page is drawn: cut to the room there is on the line, and say it. */
   update(prev?: EditorState) {
     const { state } = this.view, live = this.live;
-    if (live && this.set && this.el.isConnected) {
+    if (live && this.fresh && this.set && this.el.isConnected) {
+      this.fresh = false;
       const block = this.view.nodeDOM(state.selection.$from.before()) as HTMLElement | null, text = block instanceof HTMLElement ? fitTo(this.el, live.text, edgeOf(block)) : '';
       if (text !== live.text) { if (text) this.live = { ...live, text }; else { this.live = null; this.el.dataset.none = ''; } }
     }
@@ -114,10 +139,12 @@ class Ghost {
     if (prev && prev.doc === state.doc && prev.selection.eq(state.selection)) return;
     this.follow(state);
   }
-  hide() { this.live = null; this.el.dataset.none = ''; this.asking?.abort(); announce(null); this.put = false; }
+  hide() { this.stopThinking(); this.live = null; this.el.dataset.none = ''; this.asking?.abort(); announce(null); this.put = false; }
 
   keydown(e: KeyboardEvent): boolean {
     this.took = false;
+    // Tab straight after a letter: what it takes is worked out now.
+    if (this.thinking && (e.key === 'Tab' || e.key === 'Escape') && !e.isComposing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { this.stopThinking(); this.think(); }
     if (!this.live || e.isComposing || this.view.composing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
     const w = this.writer(), brain = w && brainFor(w.uid);
     if (!brain) return false;
@@ -144,7 +171,8 @@ class Ghost {
     const { $from } = state.selection, start = $from.parent.isTextblock ? $from.start() : -1, on = KEY.getState(state) === 'on', line = this.line;
     const text = start < 0 ? '' : $from.parent.textBetween(0, $from.parent.content.size, undefined, (n) => (n.type.name === 'hardBreak' ? '\n' : '\uFFFC'));
     if (line && (line.start === start || (text && line.text && (text.startsWith(line.text) || line.text.startsWith(text))))) { line.start = start; line.text = text; line.typed ||= on; return; }
-    this.finish();
+    // Learnt when the new line is on the screen.
+    this.finish(true);
     if (start < 0 || !this.view.hasFocus()) return;
     for (let d = 0; d <= $from.depth; d++) if (!PLAIN.has($from.node(d).type.name)) return;
     const w = this.writer(), brain = w && brainFor(w.uid);
@@ -153,10 +181,13 @@ class Ghost {
     this.line = { start, text, had: brain.p.labels(on ? '' : text), typed: on, writer: now, prev: now.ctx.prev ?? '' };
   }
   /** The cursor leaves this line: what is new in it is learnt. */
-  finish() {
+  finish(soon = false) {
     const line = this.line; this.line = null;
-    const brain = line?.typed ? brainFor(line.writer.uid) : null;
-    if (!line || !brain || !line.text.trim()) return;
+    if (line?.typed && line.text.trim()) { if (soon) afterDrawn(() => this.learn(line)); else this.learn(line); }
+  }
+  private learn(line: NonNullable<Ghost['line']>) {
+    const brain = brainFor(line.writer.uid);
+    if (!brain) return;
     const { kind } = line.writer.ctx, here = brain.p.labels(line.text);
     // Half a sentence learnt before, and now the whole of it: the half goes.
     for (const was of this.learnt.splice(0)) {

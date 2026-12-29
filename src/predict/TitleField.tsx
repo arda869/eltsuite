@@ -1,4 +1,5 @@
 import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { afterDrawn } from '../typing/after';
 import type { Offer } from './engine';
 import { rest } from './cut';
 import { announce, became, brainFor, showsKey, usedKey, wake, type Writer } from './live';
@@ -10,21 +11,30 @@ type Live = { offer: Offer; before: string; text: string };
 // and is never part of what is in it.
 export function TitleField({ writer, ...props }: InputHTMLAttributes<HTMLInputElement> & { /** null where nothing is predicted. */ writer: () => Writer | null }) {
   const input = useRef<HTMLInputElement>(null), over = useRef<HTMLSpanElement>(null), same = useRef<HTMLSpanElement>(null), ghost = useRef<HTMLSpanElement>(null);
-  const live = useRef<Live | null>(null), was = useRef<string | null>(null), took = useRef(false);
-  const hide = () => { if (live.current) announce(null); live.current = null; if (ghost.current) ghost.current.dataset.none = ''; };
+  const live = useRef<Live | null>(null), was = useRef<string | null>(null), took = useRef(false), thinking = useRef<(() => void) | null>(null);
+  const hide = () => { thinking.current?.(); thinking.current = null; if (live.current) announce(null); live.current = null; if (ghost.current) ghost.current.dataset.none = ''; };
   const brainNow = () => { const w = writer(); return { w, brain: w && brainFor(w.uid) }; };
   const typed = (e: InputEvent) => {
     const el = input.current!, { w, brain } = brainNow(), before = el.value, old = live.current;
     if (!w || !brain || e.isComposing || !/^insert(Text|CompositionText)$/.test(e.inputType) || el.selectionStart !== before.length || el.selectionEnd !== before.length) return hide();
-    let keep: Live | null = null;
+    thinking.current?.(); live.current = null;
     if (old) {
       const left = rest(old.text, old.before, before);
-      if (left) keep = { ...old, before, text: left }; else became(brain, old.offer, left === '' ? 'typed' : 'not');
+      if (left) { live.current = { ...old, before, text: left }; same.current!.textContent = before; showIn(ghost.current!, left, showsKey(brain)); announce(live.current); }
+      else became(brain, old.offer, left === '' ? 'typed' : 'not');
     }
+    if (!live.current) { ghost.current!.dataset.none = ''; if (old) announce(null); }
+    // What to say next, and where, once the letter is there to see.
+    thinking.current = afterDrawn(() => { thinking.current = null; hands.current.think(); });
+  };
+  const think = () => {
+    const el = input.current, { w, brain } = brainNow(), old = live.current;
+    if (!el || !w || !brain || document.activeElement !== el) return;
+    const before = el.value;
+    if (el.selectionStart !== before.length || el.selectionEnd !== before.length) return;
     if (w.names) brain.p.setNames(w.names);
     const offer = brain.p.offer(before, w.ctx);
-    if (offer && (!keep || (offer.text.length > keep.text.length && offer.text.startsWith(keep.text)))) keep = { offer, before, text: offer.text };
-    if (!keep) return hide();
+    if (!offer || (old && !(offer.text.length > old.text.length && offer.text.startsWith(old.text)))) return;
     // The same letters in the same place, so the suggestion begins where they end.
     const css = getComputedStyle(el), o = over.current!;
     for (const k of ['font', 'letterSpacing', 'textTransform', 'padding', 'borderWidth', 'borderStyle', 'boxSizing', 'lineHeight', 'height'] as const) o.style[k] = css[k];
@@ -32,14 +42,16 @@ export function TitleField({ writer, ...props }: InputHTMLAttributes<HTMLInputEl
     o.style.left = (box.left - inside.left) / zoom + 'px'; o.style.top = (box.top - inside.top) / zoom + 'px';
     same.current!.textContent = before;
     const g = ghost.current!, row = el.parentElement!, aid = row.querySelector<HTMLElement>(':scope > .aid-row');
-    showIn(g, keep.text, showsKey(brain));
-    const text = fitTo(g, keep.text, (aid?.offsetWidth ? aid.getBoundingClientRect().left : row.getBoundingClientRect().right) - 8);
+    showIn(g, offer.text, showsKey(brain));
+    const text = fitTo(g, offer.text, (aid?.offsetWidth ? aid.getBoundingClientRect().left : row.getBoundingClientRect().right) - 8);
     if (!text) return hide();
-    live.current = { ...keep, text };
+    live.current = { offer, before, text };
     announce(live.current);
   };
   const key = (e: KeyboardEvent) => {
     took.current = false;
+    // Tab straight after a letter: what it takes is worked out now.
+    if (thinking.current && !e.isComposing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Tab' || e.key === 'Escape')) { thinking.current(); thinking.current = null; think(); }
     if (!live.current || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || (e.key !== 'Tab' && e.key !== 'Escape')) return;
     const { brain } = brainNow(), { offer, text } = live.current, el = input.current!;
     if (!brain) return;
@@ -52,7 +64,7 @@ export function TitleField({ writer, ...props }: InputHTMLAttributes<HTMLInputEl
     document.execCommand('insertText', false, text);
     hide();
   };
-  const hands = useRef({ typed, key }); hands.current = { typed, key };
+  const hands = useRef({ typed, key, think }); hands.current = { typed, key, think };
   useEffect(() => {
     const el = input.current!, onType = (e: Event) => hands.current.typed(e as InputEvent), onKey = (e: KeyboardEvent) => hands.current.key(e);
     const onUp = (e: KeyboardEvent) => { if (e.key === 'Tab' && took.current) { took.current = false; e.stopPropagation(); } };

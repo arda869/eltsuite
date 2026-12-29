@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Editor } from '@tiptap/react';
 import { openCallNow } from '../lib/calls';
 import { T } from '../lib/motion';
+import { afterDrawn } from './after';
 
 // While somebody writes, the page steps back: the handles at the sides, the controls that come with the pointer and
 // the buttons nobody writes with fade, and the bars soften a little (typing.css). All of it is still there to press, and
@@ -26,10 +27,21 @@ function typed(e: KeyboardEvent) {
   if (e.key.length !== 1 && !/^(Enter|Backspace|Process|Unidentified)$/.test(e.key)) return;
   if (now - last > 2500) { since = now; letters = 0; }
   last = now; letters++; since ||= now;
-  if (root().dataset.calm === '') { if (needed()) endCalm(); return; }
+  if (root().dataset.calm === '') { look(); return; }
   // It doesn't wait for a pause: it is while the letters come that nothing else is wanted.
   if (letters < KEYS || now - since < AFTER) return;
-  if (document.hasFocus() && !needed()) { from = null; root().dataset.calm = ''; }
+  look();
+}
+/** The page is looked over once the letter is there to see, and not for every letter. */
+let looked = 0, looking = false;
+function look() {
+  if (looking || performance.now() - looked < 250) return;
+  looking = true;
+  afterDrawn(() => {
+    looking = false; looked = performance.now();
+    if (root().dataset.calm === '') { if (needed()) endCalm(); }
+    else if (since && document.hasFocus() && !needed()) { from = null; root().dataset.calm = ''; }
+  });
 }
 // The pointer can be shaken a little by the table it lies on.
 const pointed = (e: PointerEvent) => { if (root().dataset.calm !== '') { if (since) from = null; return; } from ??= { x: e.clientX, y: e.clientY }; if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) endCalm(); };

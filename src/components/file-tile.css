@@ -24,7 +24,7 @@
 .ftile-more:hover, .ftile-acts .af-star:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
 /* Its box takes the place of its icon */
 .ftile-file .ma-pick { top: 12px; left: 12px; }
-.ftile-file:has(> .ma-pick):is(:hover, :focus-within, .chosen) .ftile-h > :first-child { opacity: 0; }
+.ftile-file:has(> .ma-pick):is(:hover, :focus-within, .chosen) .ftile-h > .ftile-ic { opacity: 0; }
 .ftile-file:is(:hover, :focus-within) .ma-pick { opacity: 1; }
 .ftile-file .ma-badges { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
 .ftile-file .ma-rename { width: 100%; min-width: 0; margin: 0; text-align: left; }
