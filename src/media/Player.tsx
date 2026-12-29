@@ -1,292 +1,33 @@
-import { NSelect } from '../components/Select';
 import { VideoStage } from './VideoStage';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../lib/firebase';
 import { tr } from '../lib/terms';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { loadManifest, loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { loadTeacherManifest, soundUrl, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
-import { UiIcon } from '../components/UiIcon';
-import { FloatBy } from '../components/FloatBy';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
-import { broadcast, useLiveAudio } from '../lib/liveAudio';
+import { againFrom, saidAt, saidLines, sentencesOf } from '../lib/sentenceTimes';
+import { FloatBy } from '../components/FloatBy';
+import { MoreMenu, PlayButton, SlimRow, TimeNow, playerKeys, spokenTime, type RowTools } from './SlimRow';
+import { useLiveAudio } from '../lib/liveAudio';
+import { useEngine, type Engine } from './engine';
 import { NotUpYet, SoundComing } from './SoundComing';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
-// One engine drives all three, so the karaoke script can follow any of them.
+// One engine (engine.ts) drives all three, so the script can follow any of them.
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-declare global {
-  interface Window {
-    YT?: any;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-let ytLoading: Promise<any> | null = null;
-function loadYouTube(): Promise<any> {
-  if (!ytLoading)
-    ytLoading = new Promise((res) => {
-      if (window.YT?.Player) return res(window.YT);
-      const prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        prev?.();
-        res(window.YT);
-      };
-      const s = document.createElement('script');
-      s.src = 'https://www.youtube.com/iframe_api';
-      s.async = true;
-      document.head.appendChild(s);
-    });
-  return ytLoading;
-}
-
-export const isVideoUrl = (u = '') => !!youTubeId(u) || /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(u);
-export const mediaIsVideo = (m?: Manifest | null) => !!m && (m.kind === 'link' ? !!m.video || isVideoUrl(m.url) : !!m.video);
-
-export type Engine = { vocalsOn?:boolean;setVocalsOn?:(on:boolean)=>void;
-  duck: (quiet: boolean) => void;
-  volume: number;
-  setVolume: (v: number) => void;
-  broken?: boolean; // the file itself couldn't be loaded; retry asks for it again
-  retry?: () => void;
-  coming?: Manifest; // it is in the lesson and still on its way up
-  m: Manifest | null | undefined;
-  ready: boolean;
-  playing: boolean;
-  time: number;
-  duration: number;
-  ends: number; // how many times it has been played to the end
-  error: string;
-  video: boolean;
-  host: (el: HTMLElement | null) => void; // where a video is shown
-  play: () => void;
-  pause: () => void;
-  seek: (t: number) => void;
-  rate: number;
-  setRate: (r: number) => void;
-  // Sound off for now, without changing the volume setting; the video element itself (not YouTube).
-  muted?: boolean;
-  setMuted?: (m: boolean) => void;
-  media?: () => HTMLMediaElement | null;
-};
-
-export function useEngine(classId: string, mediaId: string, given?: Manifest | null): Engine {
-  const live = useManifest(given !== undefined ? '' : classId, given !== undefined ? '' : mediaId);
-  const known = given !== undefined ? given : live, coming = known?.coming ? known : undefined;
-  const m = coming ? null : known;
-  const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [ends, setEnds] = useState(0);
-  const [error, setError] = useState('');
-  // The file itself didn't load, and how many times it was asked for again.
-  const [broken, setBroken] = useState(false), [tries, setTries] = useState(0);
-  const retry = () => { setError(''); setBroken(false); setTries((n) => n + 1); };
-  const [rate, setRateState] = useState(1);
-  const rateRef = useRef(1);
-  const [hostEl, setHostEl] = useState<HTMLElement | null>(null);
-  const el = useRef<HTMLMediaElement | null>(null);
-  const yt = useRef<any>(null);
-  const url = m?.kind === 'link' ? m.url ?? '' : '';
-  const ytId = youTubeId(url);
-  const video = mediaIsVideo(m);
-  const stored = m?.kind === 'audio';
-  const [vocalsOn,setVocalsOn]=useState(true);const switchPosition=useRef<{time:number;playing:boolean}|null>(null);
-  const chooseVocals=(on:boolean)=>{setError('');if(el.current)switchPosition.current={time:el.current.currentTime,playing:!el.current.paused};setReady(false);setVocalsOn(on);};
-  useEffect(()=>{setVocalsOn(!m?.stems?.vocalsOff);switchPosition.current=null;},[classId,mediaId,m?.stems?.vocalsOff]);
-
-  // The teacher replaced it: what was said about the old one no longer counts.
-  useEffect(() => { setError(''); setBroken(false); }, [m?.v]);
-  // A sound or video element (stored sound, or a file on the web).
-  useEffect(() => {
-    if (!m || ytId) return;
-    if (video && !hostEl) return;
-    let cancelled = false;
-    const media: HTMLMediaElement = video ? document.createElement('video') : new Audio();
-    media.preload = 'metadata';
-    // A new sound starts at the speed on the button (loading a file goes back to the default one).
-    media.defaultPlaybackRate = media.playbackRate = rateRef.current;
-    if (media instanceof HTMLVideoElement) {
-      media.playsInline = true;
-      media.className = 'mp-video';
-      hostEl?.appendChild(media);
-    }
-    el.current = media;
-    let raf = 0;
-    const tick = () => {
-      setTime(media.currentTime);
-      raf = requestAnimationFrame(tick);
-    };
-    media.onloadedmetadata = () => {
-      if (Number.isFinite(media.duration)) setDuration(media.duration);
-      setReady(true);
-      const prior=switchPosition.current;if(prior){switchPosition.current=null;media.currentTime=Math.min(prior.time,media.duration||prior.time);if(prior.playing)void media.play().catch(()=>setError('Press play to start the track again.'));}
-    };
-    media.oncanplay = () => setReady(true);
-    // A page in the background gets no animation frames, but the sound plays on.
-    media.ontimeupdate = () => { if (document.hidden && !media.paused) setTime(media.currentTime); };
-    // A voice note in a chat and this never play at once.
-    const other = (e: Event) => { if ((e as CustomEvent).detail === 'voice') media.pause(); };
-    window.addEventListener('elt:sound', other);
-    media.onplay = () => {
-      window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'player' }));
-      setPlaying(true);
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(tick);
-    };
-    media.onpause = () => {
-      setPlaying(false);
-      cancelAnimationFrame(raf);
-      setTime(media.currentTime);
-    };
-    media.onended = () => setEnds((n) => n + 1);
-    media.onerror = () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track isn’t available right now. You still have the original song.':stored?'We couldn’t open this recording.':'We couldn’t play this file. Check the address.');if(!vocalsOn)setVocalsOn(true);};
-    (stored ? (!vocalsOn&&m.stems?loadManifest(classId,m.stems.instrumental).then(stem=>{if(!stem)throw Error('missing stem');return soundUrl(classId,m.stems!.instrumental,stem);}):soundUrl(classId, mediaId, m)) : Promise.resolve(url)).then(
-      (src) => {
-        if (cancelled) return;
-        media.src = src;
-        if (m.duration) setDuration(m.duration);
-      },
-      () => {setBroken(vocalsOn);setError(!vocalsOn?'The backing track isn’t available right now. You still have the original song.':'We couldn’t open this recording.');if(!vocalsOn)setVocalsOn(true);},
-    );
-    return () => {
-      cancelled = true;
-      window.removeEventListener('elt:sound', other);
-      cancelAnimationFrame(raf);
-      media.pause();
-      media.removeAttribute('src');
-      media.load();
-      media.remove();
-      el.current = null;
-      setReady(false);
-      setPlaying(false);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m?.kind, m?.parts, m?.v, m?.stems?.instrumental, vocalsOn, url, ytId, video, hostEl, classId, mediaId, tries]);
-
-  // YouTube.
-  useEffect(() => {
-    if (!ytId || !hostEl) return;
-    let cancelled = false;
-    let poll = 0;
-    const box = document.createElement('div');
-    hostEl.appendChild(box);
-    loadYouTube().then((YT) => {
-      if (cancelled) return;
-      yt.current = new YT.Player(box, {
-        videoId: ytId,
-        // Our own controls sit on the picture, so YouTube's are hidden.
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 0, disablekb: 1, iv_load_policy: 3, fs: 0 },
-        events: {
-          onReady: (e: any) => {
-            setReady(true);
-            if (rateRef.current !== 1) e.target.setPlaybackRate?.(rateRef.current);
-            setDuration(e.target.getDuration?.() || 0);
-          },
-          onStateChange: (e: any) => {
-            const p = e.data === YT.PlayerState.PLAYING;
-            setPlaying(p);
-            window.clearInterval(poll);
-            if (p) poll = window.setInterval(() => setTime(yt.current?.getCurrentTime?.() ?? 0), 100);
-            if (e.data === YT.PlayerState.ENDED) setEnds((n) => n + 1);
-            const d = yt.current?.getDuration?.();
-            if (d) setDuration(d);
-          },
-          onError: () => setError('This video can’t play here. It may be private, or blocked from other sites.'),
-        },
-      });
-    });
-    return () => {
-      cancelled = true;
-      window.clearInterval(poll);
-      try {
-        yt.current?.destroy?.();
-      } catch {
-        /* already gone */
-      }
-      yt.current = null;
-      box.remove();
-      setReady(false);
-      setPlaying(false);
-    };
-  }, [ytId, hostEl]);
-
-  const play = useCallback(() => {
-    if (yt.current) yt.current.playVideo?.();
-    else el.current?.play().catch(() => {});
-  }, []);
-  const pause = useCallback(() => {
-    if (yt.current) yt.current.pauseVideo?.();
-    else el.current?.pause();
-  }, []);
-  const seek = useCallback((t: number) => {
-    setTime(t);
-    if (yt.current) yt.current.seekTo?.(t, true);
-    else if (el.current) el.current.currentTime = t;
-  }, []);
-  const setRate = useCallback((r: number) => {
-    setRateState(r);
-    rateRef.current = r;
-    if (yt.current) yt.current.setPlaybackRate?.(r);
-    else if (el.current) el.current.defaultPlaybackRate = el.current.playbackRate = r;
-  }, []);
-  // Volume, remembered on this device for every player.
-  const [volume, setVolumeState] = useState(() => {
-    try {
-      const v = Number(localStorage.getItem('ll.volume'));
-      return v > 0 && v <= 1 ? v : 1;
-    } catch {
-      return 1;
-    }
-  });
-  const setVolume = useCallback((v: number) => {
-    setVolumeState(v);
-    try {
-      localStorage.setItem('ll.volume', String(v));
-    } catch {
-      /* fine */
-    }
-    const out = mutedRef.current || duckedRef.current ? 0 : v;
-    if (yt.current) yt.current.setVolume?.(Math.round(out * 100));
-    else if (el.current) el.current.volume = out;
-  }, []);
-  useEffect(() => {
-    const out = mutedRef.current || duckedRef.current ? 0 : volume;
-    if (el.current) el.current.volume = out;
-    else if (yt.current) yt.current.setVolume?.(Math.round(out * 100));
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Silent for a moment without changing the volume setting (a speaker who is switched off).
-  const volRef = useRef(volume);
-  volRef.current = volume;
-  const [muted, setMutedState] = useState(false);
-  const mutedRef = useRef(false);
-  const duckedRef = useRef(false);
-  const duck = useCallback((quiet: boolean) => {
-    duckedRef.current = quiet;
-    const v = quiet || mutedRef.current ? 0 : volRef.current;
-    if (yt.current) yt.current.setVolume?.(Math.round(v * 100));
-    else if (el.current && el.current.volume !== v) el.current.volume = v;
-  }, []);
-  const setMuted = useCallback((on: boolean) => {
-    mutedRef.current = on;
-    setMutedState(on);
-    const v = on || duckedRef.current ? 0 : volRef.current;
-    if (yt.current) yt.current.setVolume?.(Math.round(v * 100));
-    else if (el.current) el.current.volume = v;
-  }, []);
-  const media = useCallback(() => el.current, []);
-  const host = useCallback((h: HTMLElement | null) => setHostEl(h), []);
-  return { vocalsOn,setVocalsOn:chooseVocals,m, coming, ready, playing, time, duration, ends, error, broken, retry, video, host, play, pause, seek, rate, setRate, volume, setVolume, duck, muted, setMuted, media };
-}
+export { canSetVolume, isVideoUrl, mediaIsVideo, useEngine, type Engine } from './engine';
 
 // ------------------------------------------------------------------ the sound wave
 
 // The shape of the sound, for seeing where each line starts. YouTube does not share its sound,
 // so YouTube videos get a plain timeline.
+// Decoded at a low rate: its shape is all that is wanted, and a long recording at full rate is a lot of memory for a phone.
+const lightDecode = async (b: Blob) => { try { return await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await b.arrayBuffer()); } catch { return decodeSound(b); } };
 const waveCache = new Map<string, Promise<Float32Array | null>>();
-export function useWave(classId: string, mediaId: string, m: Manifest | null | undefined): Float32Array | null | false {
+export function useWave(classId: string, mediaId: string, given: Manifest | null | undefined, on = true): Float32Array | null | false {
+  const m = on ? given : null; // not looked for until somebody will see it
   const [w, setW] = useState<Float32Array | null | false>(null);
   const url = m?.kind === 'link' ? m.url ?? '' : '';
   const yt = !!youTubeId(url);
@@ -304,7 +45,7 @@ export function useWave(classId: string, mediaId: string, m: Manifest | null | u
             if (!r.ok || len > 80 * 1024 * 1024) throw new Error('skip');
             return r.blob();
           })
-          .then((b) => decodeSound(b))
+          .then(lightDecode)
           .then((b) => {
             const p = peaksOf(toMono(b), 900);
             const top = p.reduce((a, v) => Math.max(a, v), 0.001);
@@ -350,9 +91,11 @@ function drawWave(c: HTMLCanvasElement, p: Float32Array, color: string) {
 }
 
 // The wave (or a timeline) with a numbered mark where each line starts. Marks can be dragged.
-export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54, range, onRange }: { wave: Float32Array | null | false; duration: number; time: number; lines?: ScriptLine[]; onSeek?: (t: number) => void; onMove?: (i: number, t: number) => void; height?: number; range?: { a: number; b: number } | null; onRange?: (r: { a: number; b: number } | null) => void }) {
+/** follow: an engine it moves with by itself, without being drawn again. from: the time it starts at, when it shows only a
+ *  part (duration is then the part’s length). still: it can’t be moved. */
+export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54, range, onRange, follow, from = 0, still, label = 'Position' }: { follow?: Pick<Engine, 'on' | 'now'>; from?: number; still?: boolean; label?: string; wave: Float32Array | null | false; duration: number; time: number; lines?: ScriptLine[]; onSeek?: (t: number) => void; onMove?: (i: number, t: number) => void; height?: number; range?: { a: number; b: number } | null; onRange?: (r: { a: number; b: number } | null) => void }) {
   const sel0 = useRef<{ x: number; t: number; moved: boolean } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const back = useRef<HTMLCanvasElement>(null);
   const front = useRef<HTMLCanvasElement>(null);
   const drag = useRef<number | null>(null);
@@ -373,27 +116,44 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
     return () => (ro.disconnect(), mo.disconnect());
   }, [wave]);
-  const p = duration ? Math.min(1, Math.max(0, time / duration)) : 0;
+  const share = (t: number) => (duration ? Math.min(1, Math.max(0, (t - from) / duration)) : 0), p = share(follow ? follow.now() : time), shown = Math.max(0, (follow ? follow.now() : time) - from);
+  const say = (t: number) => `${spokenTime(Math.min(t, duration))} of ${spokenTime(duration)}`;
+  useLayoutEffect(() => {
+    if (!follow) return;
+    let sec = -1;
+    return follow.on((t) => {
+      const b = box.current; if (!b) return;
+      const x = share(t), pc = `${x * 100}%`, n = Math.round(Math.max(0, t - from));
+      if (front.current) front.current.style.clipPath = `inset(0 ${100 - x * 100}% 0 0)`;
+      const track = b.querySelector<HTMLElement>('.wv-track span'), head = b.querySelector<HTMLElement>('.wv-head');
+      if (track) track.style.width = pc;
+      if (head) head.style.left = pc;
+      if (n !== sec) { sec = n; b.setAttribute('aria-valuenow', String(n)); b.setAttribute('aria-valuetext', say(n)); }
+    });
+  }, [follow?.on, wave, duration, from]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(duration, ((clientX - r.left) / r.width) * duration));
+    return from + Math.max(0, Math.min(duration, ((clientX - r.left) / r.width) * duration));
   };
   return (
-    <div
-      className={'wv' + (wave ? '' : ' plain') + (wave === null ? ' loading' : '')}
+    <span
+      className={'wv' + (wave ? '' : ' plain') + (wave === null ? ' loading' : '') + (still ? ' still' : '')}
       ref={box}
       style={{ height: wave ? height : 18 }}
       role="slider"
       tabIndex={0}
-      aria-label="Position"
+      aria-label={label}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
-      aria-valuenow={Math.round(time)}
+      aria-valuenow={Math.round(shown)}
+      aria-valuetext={say(shown)}
+      aria-disabled={still || undefined}
       onKeyDown={(ev) => {
         const step = ev.key === 'ArrowLeft' ? -5 : ev.key === 'ArrowRight' ? 5 : 0;
         if (!step || !duration) return;
         ev.preventDefault();
-        onSeek?.(Math.max(0, Math.min(duration, time + step)));
+        ev.stopPropagation();
+        onSeek?.(Math.max(from, Math.min(from + duration, (follow ? follow.now() : time) + step)));
       }}
       onPointerDown={(ev) => {
         if (!duration || !onSeek) return;
@@ -436,15 +196,15 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
           <span style={{ width: `${p * 100}%` }} />
         </span>
       )}
-      {range && duration > 0 && <span className="wv-range" style={{ left: `${(range.a / duration) * 100}%`, width: `${((range.b - range.a) / duration) * 100}%` }} />}
+      {range && duration > 0 && <span className="wv-range" style={{ left: `${((range.a - from) / duration) * 100}%`, width: `${((range.b - range.a) / duration) * 100}%` }} />}
       <span className="wv-head" style={{ left: `${p * 100}%` }} />
       {duration > 0 &&
         (lines ?? []).map((l, i) =>
-          l.t === null ? null : (
+          l.t === null || l.t < from || l.t > from + duration ? null : (
             <span
               key={i}
               className={'wv-mark' + (onMove ? ' movable' : '')}
-              style={{ left: `${(l.t / duration) * 100}%` }}
+              style={{ left: `${((l.t - from) / duration) * 100}%` }}
               title={l.text}
               onPointerDown={(ev) => {
                 if (!onMove) return;
@@ -457,7 +217,7 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
             </span>
           ),
         )}
-    </div>
+    </span>
   );
 }
 
@@ -465,14 +225,12 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
 
 // Each line lights up while it is spoken, and the box keeps it in view.
 export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptLine[]; time: number; duration: number; onSeek?: (t: number) => void; big?: boolean }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const timed = lines.some((l) => l.t !== null);
   const cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
   // A listener’s “mm” inside somebody else’s line lights up beside it: the line goes on.
-  let now = -1, until = -1;
-  const inside = lines.map((l) => { if (l.t === null || l.e === undefined) return false; const is = l.e <= until; until = Math.max(until, l.e); return is; });
-  if (timed) lines.forEach((l, i) => l.t !== null && l.t <= time + 0.05 && !inside[i] && (now = i));
-  void duration;
+  const said = useMemo(() => saidLines(lines, duration), [lines, duration]), k = saidAt(said, time), now = k < 0 ? -1 : said[k].i;
+  const inside = new Set(said.filter((x) => x.inside && x.a <= time + 0.05 && x.b > time).map((x) => x.i));
   useLayoutEffect(() => {
     const b = box.current;
     const row = b?.querySelector<HTMLElement>('.kl-line.now');
@@ -481,19 +239,19 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
     if (Math.abs(b.scrollTop - top) > 4) b.scrollTo({ top, behavior: 'smooth' });
   }, [now]);
   return (
-    <div className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" tabIndex={big ? undefined : 0}>
+    <span className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" tabIndex={big ? undefined : 0}>
       {lines.map((l, i) => {
-        const state = !timed ? '' : i === now || (inside[i] && l.t! <= time + 0.05 && l.e! > time) ? ' now' : i < now ? ' past' : '';
+        const state = !timed ? '' : i === now || inside.has(i) ? ' now' : i < now ? ' past' : '';
         const words: ReactNode = l.text; // the line lights up as a whole: word timing inside a line is only a guess
         return (
-          // Not a <p>: a lesson's own paragraph spacing would open the lines up again.
-          <div key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={() => onSeek && l.t !== null && onSeek(l.t)}>
+          // Not a <p>: a lesson's own paragraph spacing would open the lines up again, and in a line of text a <div> isn’t allowed.
+          <span key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={() => onSeek && l.t !== null && onSeek(l.t)}>
             {l.who && <b className={'kl-who sp' + (cast.indexOf(l.who) % 4)}>{l.who}</b>}
             {words}
-          </div>
+          </span>
         );
       })}
-    </div>
+    </span>
   );
 }
 
@@ -507,139 +265,102 @@ export const SCRIPT_MODES: { k: ScriptMode; label: string; about: string }[] = [
   { k: 'none', label: 'Hidden', about: tr('Learners never see the script') },
 ];
 
-const PlayIcon = ({ playing }: { playing: boolean }) =>
-  playing ? (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
-      <rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
-    </svg>
-  ) : (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" />
-    </svg>
-  );
-
-// Play, the sound wave as the bar (click or drag it to move), the time and the speed.
-export function Transport({ e, locked, compact, children, tools }: { e: Engine; locked?: boolean; compact?: boolean; children?: ReactNode; tools?: ReactNode }) {
-  const d = e.duration || e.m?.duration || 0;
+// The player of the script window in the Media Editor: Play, a tall wave to put the lines on, the time and •••.
+export function Transport({ e, locked, children }: { e: Engine; locked?: boolean; children?: ReactNode }) {
   return (
-    <div className={'mp-bar' + (compact ? ' compact' : '')}>
-      <button type="button" className="mp-play" onClick={() => (e.playing ? e.pause() : e.play())} disabled={(!e.ready && !e.video) || (locked && !e.playing)} aria-label={e.playing ? 'Pause' : 'Play'}>
-        <PlayIcon playing={e.playing} />
-      </button>
+    <div className="mp-bar">
+      <PlayButton e={e} name={e.m?.title || 'the recording'} locked={locked} />
       <span className="mp-wave">{children}</span>
-      <span className="mp-time">
-        {fmtTime(e.time)}
-        <span> / {fmtTime(d)}</span>
-      </span>
-      {e.m?.stems&&<button type="button" className="btn small-btn" aria-pressed={e.vocalsOn} disabled={!e.ready} onClick={()=>e.setVocalsOn?.(!e.vocalsOn)}>{e.vocalsOn?'Vocals on':'Vocals off · sing-along'}</button>}
-      {tools}
-      <VolumeMenu volume={e.volume} onVolume={e.setVolume} />
-      <SpeedMenu rate={e.rate} onRate={e.setRate} />
+      <span className="mp-time"><TimeNow e={e} /><span> / {fmtTime(e.duration || e.m?.duration || 0)}</span></span>
+      <MoreMenu e={e} tools={{}} />
     </div>
   );
 }
-
-function VolumeMenu({ volume, onVolume }: { volume: number; onVolume: (v: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const before = useRef(1);
-  useEffect(() => {
-    if (!open) return;
-    const close = (ev: MouseEvent) => ref.current && !ref.current.contains(ev.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  const waves = volume === 0 ? 0 : volume < 0.5 ? 1 : 2;
-  return (
-    <span className="mp-speed mp-vol" ref={ref}>
-      <button type="button" className={'mp-rate mp-vol-btn' + (volume < 1 ? ' on' : '')} onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open} aria-label={`Volume ${Math.round(volume * 100)}%`} data-tip="Volume">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fillOpacity=".15" />
-          {waves === 0 ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5" />}
-          {waves === 2 && <path d="M18 7a7 7 0 0 1 0 10" />}
-        </svg>
-      </button>
-      {open && (
-        <FloatBy className="mp-speed-menu mp-vol-menu" role="dialog" label="Volume">
-          <span className="mp-speed-head">Volume</span>
-          <span className="mp-vol-row">
-            <button type="button" className="mp-vol-mute" onClick={() => (volume > 0 ? ((before.current = volume), onVolume(0)) : onVolume(before.current || 1))}>
-              {volume > 0 ? 'Mute' : 'Sound on'}
-            </button>
-            <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(ev) => onVolume(Number(ev.target.value))} aria-label="Volume" />
-            <b>{Math.round(volume * 100)}%</b>
-          </span>
-        </FloatBy>
-      )}
-    </span>
-  );
-}
-
 export const SPEEDS = [0.5, 0.75, 0.9, 1, 1.25, 1.5, 2];
-const speedLabel = (r: number) => (r === 1 ? '1×' : `${r}×`);
-function SpeedMenu({ rate, onRate }: { rate: number; onRate: (r: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
+
+function RowWave({ e, classId, mediaId, lines, locked, range, onRange, children }: { e: Engine; classId: string; mediaId: string; lines?: ScriptLine[]; locked?: boolean; range?: { a: number; b: number } | null; onRange?: (r: { a: number; b: number } | null) => void; children?: ReactNode }) {
+  const wave = useWave(classId, mediaId, e.m), long = (e.to ?? (e.duration || e.m?.duration || 0)) - e.from;
+  return <span className="mp-wave"><Wave wave={wave || false} follow={e} from={e.from} duration={long} time={0} lines={lines} onSeek={locked ? undefined : e.seek} still={locked} height={30} range={range} onRange={onRange} label="Place in the recording" />{children}</span>;
+}
+/** The script, followed line by line: it is drawn again only when the line changes. */
+function useSaidNow(e: Engine, lines: ScriptLine[]) {
+  const said = useMemo(() => saidLines(lines, e.duration || e.m?.duration || 0), [lines, e.duration, e.m?.duration]), [t, setT] = useState(0);
   useEffect(() => {
-    if (!open) return;
-    const close = (ev: MouseEvent) => ref.current && !ref.current.contains(ev.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+    const edges = [...said.flatMap((x) => (x.inside ? [x.a, x.b] : [x.a]))];
+    let was = -1;
+    return e.on((time) => { const n = edges.reduce((k, x) => k + (x <= time + 0.05 ? 1 : 0), 0); if (n !== was) { was = n; setT(time); } });
+  }, [e.on, said]);
+  return { said, t };
+}
+function Follow({ e, lines, onSeek }: { e: Engine; lines: ScriptLine[]; onSeek?: (t: number) => void }) {
+  const { t } = useSaidNow(e, lines);
+  return <Karaoke lines={lines} time={t} duration={e.duration || e.m?.duration || 0} onSeek={onSeek} />;
+}
+/** “While it plays”: only the line being said, in a place kept for it, so nothing moves. A long line goes up as it is said. */
+function LineNow({ e, lines, open, onOpen }: { e: Engine; lines: ScriptLine[]; open?: boolean; onOpen?: () => void }) {
+  const { said, t } = useSaidNow(e, lines), line = said[saidAt(said, t)], words = useRef<HTMLSpanElement>(null), cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
+  useEffect(() => {
+    const w = words.current;
+    if (!w || !line || line.b === Infinity) return;
+    let row = -1;
+    return e.on((time) => {
+      const box = w.parentElement!, step = parseFloat(getComputedStyle(w).lineHeight) || 20, rows = Math.round(w.scrollHeight / step), seen = Math.max(1, Math.round(box.clientHeight / step));
+      const n = rows <= seen ? 0 : Math.min(rows - seen, Math.max(0, Math.floor(((time - line.a) / (line.b - line.a)) * rows) - (seen - 1)));
+      if (n !== row) { row = n; w.style.transform = `translateY(${-n * step}px)`; }
+    });
+  }, [e.on, line]);
   return (
-    <span className="mp-speed" ref={ref}>
-      <button type="button" className={'mp-rate' + (rate !== 1 ? ' on' : '')} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Speed ${speedLabel(rate)}`} data-tip="Speed">
-        {speedLabel(rate)}
-      </button>
-      {open && (
-        <FloatBy className="mp-speed-menu" role="menu">
-          <span className="mp-speed-head">Speed</span>
-          {SPEEDS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="menuitemradio"
-              aria-checked={r === rate}
-              className={r === rate ? 'on' : ''}
-              onClick={() => {
-                onRate(r);
-                setOpen(false);
-              }}
-            >
-              {r === 1 ? 'Normal' : speedLabel(r)}
-            </button>
-          ))}
-        </FloatBy>
-      )}
+    <span className="mp-line">
+      {e.playing && line ? <span className="kl kl-one"><span className="kl-line now">{line.who && <b className={'kl-who sp' + (cast.indexOf(line.who) % 4)}>{line.who}</b>}<span className="mp-words"><span ref={words}>{line.text}</span></span></span></span>
+        : <span className="mp-hint">The words show here as they’re spoken.</span>}
+      {onOpen && (e.playing || open) && <button type="button" className="mp-b" aria-expanded={open} aria-label={open ? 'Hide the script' : 'Show the script'} data-tip={open ? 'Hide the script' : 'Show the script'} onClick={onOpen}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg></button>}
     </span>
   );
 }
+/** What stands under the player and moves with the time (comments at a moment), told four times a second. */
+function Below({ e, children }: { e: Engine; children: (e: Engine) => ReactNode }) {
+  const [t, setT] = useState(e.now());
+  useEffect(() => { let was = -1; return e.on((x) => { const n = Math.floor(x * 4); if (n !== was) { was = n; setT(x); } }); }, [e.on]);
+  return <>{children({ ...e, time: e.video ? e.time : t })}</>;
+}
 
-function PlayerWave({ e, classId, mediaId, lines, locked, range, onRange }: { e: Engine; classId: string; mediaId: string; lines?: ScriptLine[]; locked?: boolean; range?: { a: number; b: number } | null; onRange?: (r: { a: number; b: number } | null) => void }) {
-  const wave = useWave(classId, mediaId, e.m);
-  return <Wave wave={wave} duration={e.duration || e.m?.duration || 0} time={e.time} lines={lines} onSeek={locked ? undefined : e.seek} height={40} range={range} onRange={onRange} />;
+/** A sound is fetched when its player is on the screen, or nearly, so a press plays it at once. Not every sound of a lesson. */
+const NO_LINES: ScriptLine[] = [];
+function useNear(root: RefObject<HTMLElement | null>, near: () => void, m: unknown) {
+  const go = useRef(near);
+  go.current = near;
+  useEffect(() => {
+    const el = root.current;
+    if (!m || !el) return;
+    const io = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) { io.disconnect(); go.current(); } }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [m, near]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses, press = 0, onPlay }: { /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, mute: preset, onMute, below, inline, active = true, pauses, press = 0, begin, onPlay }: { /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
   const teacher = editing || teaching;
-  const e = useEngine(classId, mediaId, manifest);
-  useEffect(() => { if (!active) e.pause(); }, [active]);
+  const e = useEngine(classId, mediaId, manifest, { still: true, itemId, taskId, name: title, follows: !teacher }), { rules } = e, root = useRef<HTMLElement>(null);
+  useNear(root, e.prepare, e.m);
+  useEffect(() => { if (!active) e.pause(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // A press before the sound is here plays it when it is. A new sound doesn't start by itself for an old press.
-  const answered = useRef(press);
-  useEffect(() => { if (press !== answered.current && e.ready) { answered.current = press; e.play(); } }, [press, e.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answered = useRef(begin ? -1 : press);
+  useEffect(() => { if (press !== answered.current) { answered.current = press; e.play(); } }, [press]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (e.playing) onPlay?.(); }, [e.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<boolean|null>(null);
   const [scriptRecovery,setScriptRecovery]=useState(''),[scriptRetry,setScriptRetry]=useState(0);
   const [privateScript,setPrivateScript]=useState<{key:string;lines:ScriptLine[]}|null>(null);
-  const [scriptSession,setScriptSession]=useState<{key:string;token:string}|null>(null);
+  // Kept with the sound: it can end while the learner is at another task.
+  const [scriptSession,setSession]=useState<{key:string;token:string}|null>(()=>(e.sound?.memo.script as {key:string;token:string}|undefined)??null);
+  const setScriptSession=(x:{key:string;token:string})=>{if(e.sound)e.sound.memo.script=x;setSession(x);};
   const scriptKey=[classId,mediaId,itemId||'',taskId||'',qrGrant||'',teacher?'teacher':scriptMode].join('/');
   const classMedia=!!classId&&!classId.includes(':');
   useLayoutEffect(()=>setOpen(null),[classId,mediaId,scriptMode,editing,teaching]);
-  const script=(teacher||!classMedia)&&e.m?.script?.length?e.m.script:privateScript?.key===scriptKey?privateScript.lines:[];
-  const lines = (e.m?.stems ? expandSavedSongScript(script, e.m.duration || e.duration || 0).map(line => ({ ...line, who: undefined })) : script).filter((l) => l.text.trim());
+  const script=(teacher||!classMedia)&&e.m?.script?.length?e.m.script:privateScript?.key===scriptKey?privateScript.lines:NO_LINES;
+  const long = e.duration || e.m?.duration || 0;
+  const lines = useMemo(() => (e.m?.stems ? expandSavedSongScript(script, long).map(line => ({ ...line, who: undefined })) : script).filter((l) => l.text.trim()), [script, e.m?.stems, long]);
   useEffect(()=>{
     let active=true;setScriptRecovery('');
     if(!teacher||!classMedia||!e.m||privateScript?.key===scriptKey||!(editing||scriptMode!=='none'||open))return;
@@ -684,90 +405,46 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     return()=>{active=false;if(timer)clearTimeout(timer);};
   },[teacher,classMedia,e.m,scriptMode,e.ends,scriptSession,scriptKey,privateScript?.key,scriptRetry,scriptAccess]);
   // Pause at the end of each line: for repeating after the speaker, or dictation.
-  const [lineStop, setLineStop] = useState(false);
-  const timed = lines.filter((l) => l.t !== null).map((l) => l.t as number).sort((a, b) => a - b);
-  const stopAt = useRef<number | null>(null);
-  useEffect(() => {
-    if (!e.playing) return void (stopAt.current = null);
-    if (stopAt.current === null) stopAt.current = timed.find((t) => t > e.time + 0.15) ?? null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.playing]);
-  useEffect(() => {
-    if (!lineStop || !e.playing || stopAt.current === null) return;
-    if (e.time >= stopAt.current - 0.05) {
-      const t = stopAt.current;
-      stopAt.current = null;
-      e.pause();
-      e.seek(t);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.time, lineStop]);
-  // A part selected on the wave (teachers): play it, stop at its end or loop it.
-  const [range, setRange] = useState<{ a: number; b: number } | null>(null);
-  const [loop, setLoop] = useState(false);
-  useEffect(() => {
-    if (!range || !e.playing) return;
-    if (e.time >= range.b) {
-      if (loop) e.seek(range.a);
-      else (e.pause(), e.seek(range.a));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.time, range, loop]);
-  useEffect(() => {
-    if (e.playing && range && (e.time < range.a - 0.05 || e.time >= range.b - 0.05)) e.seek(range.a);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.playing]);
+  const said = useMemo(() => saidLines(lines, long), [lines, long]);
+  const { lineStop, range, loop } = rules, setLineStop = (on: boolean) => rules.set({ lineStop: on });
   // Speakers: with A, B or names in the script, the teacher chooses whose lines are heard.
   const cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
   const [muted, setMutedState] = useState<string[]>(preset ?? []);
   useEffect(() => setMutedState(preset ?? []), [(preset ?? []).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   const setMuted = (m: string[]) => (setMutedState(m), onMute?.(m));
-  const spans = useMemo(() => {
-    const ts = lines.filter((l) => l.t !== null).sort((a, b) => (a.t as number) - (b.t as number));
-    // One inside somebody else’s line isn’t taken out: the line would lose its words.
-    let until = -1;
-    return ts.map((l, i) => ({ who: l.who, a: l.t as number, b: l.e ?? (ts[i + 1]?.t as number | undefined) ?? Infinity })).filter((x) => { const inside = x.b <= until; if (x.b < Infinity) until = Math.max(until, x.b); return !inside; });
-  }, [lines]);
-  useEffect(() => {
-    if (!muted.length) return void e.duck(false);
-    const quiet = spans.some((x) => x.who && muted.includes(x.who) && e.time >= x.a - 0.02 && e.time < x.b);
-    e.duck(quiet);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.time, muted, spans]);
+  // What stops it and what it tells goes with the sound, so it holds while its player is out of sight.
+  const tells = teaching ? mediaId : '', silent = muted.join('|');
+  useLayoutEffect(() => { rules.set({ said, muted, tells }); }, [rules, said, silent, tells]); // eslint-disable-line react-hooks/exhaustive-deps
   const used = plays > 0 && !teacher && e.ends >= plays && !e.playing;
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();
   const waiting = !teacher && !la.mayPlay;
-  const stops = usePausePoints(e, mediaId, !!pauses, !teacher);
+  const stops = usePausePoints(e, !!pauses);
   const stopCard = pauses && stops.points.length > 0 && <PauseCard points={stops.points} open={stops.open} mediaId={mediaId} use={pauses} teacher={!!teacher} waiting={waiting} blocked={used} onPlayOn={stops.playOn} />;
-  const timeRef = useRef(0);
-  timeRef.current = e.time;
-  useEffect(() => {
-    if (!teaching) return;
-    broadcast({ k: 'media', media: mediaId, t: timeRef.current, playing: e.playing });
-    if (!e.playing) return;
-    const iv = window.setInterval(() => broadcast({ k: 'media', media: mediaId, t: timeRef.current, playing: true }), 4000);
-    return () => window.clearInterval(iv);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.playing, teaching, mediaId]);
+  // The teacher plays a video for the class. (A sound follows by itself: sounds.ts.)
   const eRef = useRef(e);
   eRef.current = e;
   useEffect(() => {
-    if (teacher) return;
+    if (teacher || !e.video) return;
     const h = (ev: Event) => {
-      const v = (ev as CustomEvent).detail as { k: string; media?: string; t?: number; playing?: boolean; at: number };
+      const v = (ev as CustomEvent).detail as { k: string; media?: string; t?: number; playing?: boolean; at: number }, en = eRef.current;
       if (v.k !== 'media' || v.media !== mediaId) return;
-      const en = eRef.current;
       const target = (v.t ?? 0) + (v.playing ? (Date.now() - v.at) / 1000 : 0);
-      if (Math.abs(timeRef.current - target) > 0.6) en.seek(target);
-      if (v.playing && !en.playing) en.play();
       if (!v.playing && en.playing) en.pause();
+      if (Math.abs(en.now() - target) > 0.6) en.seek(target);
+      if (!v.playing) en.rules.follow(v.t ?? -9);
+      else if (!en.playing) en.play();
     };
     window.addEventListener('ll:live-play', h);
     return () => window.removeEventListener('ll:live-play', h);
-  }, [mediaId, teacher]);
-  const showScript = lines.length > 0 && (scriptMode === 'karaoke' ? e.playing && !e.video : editing || ((teaching||scriptMode==='button'?open:null) ?? (scriptMode === 'after' && e.ends > 0)));
-  const canToggleScript=!editing&&lines.length>0&&((teaching&&scriptMode!=='karaoke')||scriptMode==='button');
+  }, [mediaId, teacher, e.video]);
+  // Closed until it is opened. “While it plays” shows the line being said, and all of it at a press.
+  const spokenLine = scriptMode === 'karaoke' && lines.length > 0 && !e.video;
+  const maySee = lines.length > 0 && (!!teacher || scriptMode === 'karaoke' || scriptMode === 'button' || (scriptMode === 'after' && e.ends > 0));
+  const showScript = maySee && !!open;
+  const canToggleScript = maySee && (e.video ? scriptMode !== 'karaoke' || !!editing : !spokenLine || !!inline);
+  const sentences = useMemo(() => sentencesOf(maySee ? lines : [], e.duration || e.m?.duration || 0), [maySee, lines, e.duration, e.m?.duration]);
+  const sayAgain = () => { const t = againFrom(sentences, e.now()); if (t !== null) e.seek(Math.max(e.from, t)); if (!e.playing) e.play(); };
   const scriptMissing=!lines.length&&(editing||scriptMode==='karaoke'||scriptMode==='button'||open||(scriptMode==='after'&&e.ends>0));
   // A learner is told nothing when there is no script: it isn't theirs to add.
   const noScript=!teacher?'':e.video?'This video has no captions yet. Add them in Media Editor, then make the video again.':'This recording has no script yet. Make one in Media Editor.';
@@ -785,101 +462,73 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     {plays>0&&<span className="mp-note">{used?'No plays left':teacher?`Learners can play ${plays} times`:`${plays-e.ends} plays left`}</span>}
     {scriptStatus}
   </span>;
-  if (inline) return <span className={'mp mp-inline' + (e.video ? ' is-video' : '')}>
-    <span className="mp-title">{name}</span>
+  // A row has the wave once it has been played, and keeps it: it goes back to its name only when it is somewhere new.
+  const started = e.begun || e.playing || !!e.starting;
+  const tools: RowTools = {
+    lineStop: said.length > 1 ? { on: lineStop, set: setLineStop } : undefined,
+    cast: teacher && cast.length > 1 ? { names: cast, muted, set: setMuted } : undefined,
+    script: canToggleScript ? { open: showScript, toggle: () => setOpen(!showScript) } : undefined,
+  };
+  const ticks = stops.points.length > 0 && <PauseTicks points={stops.points} duration={e.duration || e.m.duration || 0} open={stops.open} onShow={stops.show} />;
+  const wave = <RowWave e={e} classId={classId} mediaId={mediaId} lines={teacher && !inline ? lines : undefined} locked={used || waiting} range={teacher ? range : null} onRange={teacher && !inline ? (r) => rules.set({ range: r }) : undefined}>{ticks}</RowWave>;
+  const playsLeft = plays > 0 ? (teacher ? tr(`Learners: ${plays === 1 ? '1 play' : plays + ' plays'}`) : used ? 'No plays left' : `${plays - e.ends} ${plays - e.ends === 1 ? 'play' : 'plays'} left`) : undefined;
+  const selected = range && <>
+    <button type="button" className={'mp-b mp-loop' + (loop ? ' on' : '')} onClick={() => rules.set({ loop: !loop })} aria-pressed={loop} aria-label="Loop the selected part" data-tip={loop ? 'Looping the selected part' : 'Loop the selected part'}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>
+    </button>
+    <button type="button" className="mp-b mp-clear" onClick={() => rules.set({ range: null })} aria-label="Clear the selection" data-tip="Clear the selection">×</button>
+  </>;
+  const seekLine = (t: number) => { e.seek(t); if (!e.playing && !used && !waiting) e.play(); };
+  if (inline) return <span ref={root} className="mp mp-inline" role="group" aria-label={name} data-on={started || undefined}>
+    <SlimRow inline e={e} name={name} tools={tools} locked={used || waiting} started={started} wave={wave} inside={showScript && <Follow e={e} lines={lines} onSeek={waiting ? undefined : seekLine} />} />
+    {playsLeft && <span className="mp-plays">{playsLeft}</span>}
+    {spokenLine && e.playing && <FloatBy className="mp-cap" role="group" label="Script"><LineNow e={e} lines={lines} /></FloatBy>}
     {waiting && <span className="mp-note">Your teacher plays this for the class.</span>}
-    <span className="im-transport">
-      <button type="button" className="mp-play" disabled={!e.ready || used || waiting} onClick={()=>e.playing?e.pause():e.play()} aria-label={e.playing?'Pause':'Play'}><PlayIcon playing={e.playing}/></button>
-      <input type="range" aria-label="Position" min={0} max={e.duration||e.m.duration||0} step={0.05} value={e.time} disabled={used||waiting||!e.ready} onChange={ev=>e.seek(Number(ev.target.value))}/>
-      <span>{fmtTime(e.time)} / {fmtTime(e.duration||e.m.duration||0)}</span>
-    </span>
-    <span className="im-transport"><label>Volume<input type="range" aria-label="Volume" min={0} max={1} step={0.05} value={e.volume} onChange={ev=>e.setVolume(Number(ev.target.value))}/></label><label>Speed<NSelect aria-label="Playback speed" value={e.rate} onChange={ev=>e.setRate(Number(ev.target.value))}>{[.75,1,1.25,1.5].map(r=><option key={r} value={r}>{r}×</option>)}</NSelect></label></span>
-    {e.m?.stems&&<button type="button" className="btn small-btn" aria-pressed={e.vocalsOn} disabled={!e.ready} onClick={()=>e.setVocalsOn?.(!e.vocalsOn)}>{e.vocalsOn?'Vocals on':'Vocals off · sing-along'}</button>}
-    {plays>0&&<span className="mp-note">{used?'No plays left':teacher?`Learners can play ${plays} times`:`${plays-e.ends} plays left`}</span>}
     {stopCard}
-    {e.error&&<span className="mp-error">{problem}</span>}
-    {showScript&&<span className="im-script">{lines.map((l,i)=><span key={i} className={l.t!==null&&e.time>=l.t?'said':''}>{l.text} </span>)}</span>}
-    {scriptStatus}{canToggleScript&&<button type="button" className="mp-script-btn" aria-expanded={!!showScript} onClick={()=>setOpen(!showScript)}>{showScript?'Hide the script':'Show the script'}</button>}
+    {e.error && <span className="mp-error">{problem}</span>}
+    {scriptStatus}
   </span>;
 
   return (
-    <div className={'mp' + (e.video ? ' is-video vs-host' : '')}>
-      {e.video && <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} lineStop={lineStop} onLineStop={setLineStop} />}
-      {!(e.video && !plays && !extra) && <div className="mp-head" hidden={bare && !plays && !extra}>
-        <span className="mp-kind" aria-hidden="true">
-          <UiIcon name={e.video ? 'video' : 'music'} size={16} />
-        </span>
-        <span className="mp-title">{name}</span>
-        {plays > 0 && <span className="mp-plays">{teacher ? tr(`Learners can play it ${plays === 1 ? 'once' : plays + ' times'}`) : used ? 'No plays left' : `${plays - e.ends} ${plays - e.ends === 1 ? 'play' : 'plays'} left`}</span>}
-        {extra}
-      </div>}
+    <div ref={root as RefObject<HTMLDivElement>} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined}>
+      {e.video ? <>
+        <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} lineStop={lineStop} onLineStop={setLineStop} />
+        {(plays > 0 || extra) && <div className="mp-head"><span className="mp-title">{name}</span>{playsLeft && <span className="mp-plays">{playsLeft}</span>}{extra}</div>}
+        {teacher && cast.length > 1 && (
+          <span className="mp-speakers vs-speakers" role="group" aria-label="Speakers heard">
+            <span className="hint">Heard:</span>
+            {cast.map((w) => {
+              const on = !muted.includes(w);
+              return <button key={w} type="button" className="mp-spk" aria-pressed={on} onClick={() => setMuted(on ? [...muted, w] : muted.filter((x) => x !== w))}>{w}</button>;
+            })}
+          </span>
+        )}
+      </> : <SlimRow e={e} name={name} onPage={bare} tools={tools} locked={used || waiting} started={started} wave={wave} plays={playsLeft} left={extra} extra={selected} />}
+      {spokenLine && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} />}
       {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}</span>}
-      {e.video ? (teacher && cast.length > 1 && (
-        <span className="mp-speakers vs-speakers" role="group" aria-label="Speakers heard">
-          <span className="hint">Heard:</span>
-          {cast.map((w) => {
-            const on = !muted.includes(w);
-            return <button key={w} type="button" className={'mp-spk' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setMuted(on ? [...muted, w] : muted.filter((x) => x !== w))}>{w}</button>;
-          })}
-        </span>
-      )) : <Transport
-        e={e}
-        locked={used || waiting}
-        tools={
-          <>
-          {teacher && cast.length > 1 && (
-            <span className="mp-speakers" role="group" aria-label="Speakers heard">
-              {cast.map((w) => {
-                const on = !muted.includes(w);
-                return (
-                  <button key={w} type="button" className={'mp-spk' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setMuted(on ? [...muted, w] : muted.filter((x) => x !== w))} data-tip={on ? tr(`You can hear ${w}. Click to silence ${w}, so learners can say the lines.`) : `${w} is silent. Click to hear ${w}.`}>
-                    {w}
-                  </button>
-                );
-              })}
-            </span>
-          )}
-          {range && (
-            <>
-              <button type="button" className={'mp-rate mp-loop' + (loop ? ' on' : '')} onClick={() => setLoop((v) => !v)} aria-pressed={loop} aria-label="Loop the selected part" data-tip={loop ? 'Looping the selected part' : 'Loop the selected part'}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>
-              </button>
-              <button type="button" className="mp-rate mp-clear" onClick={() => setRange(null)} aria-label="Clear the selection" data-tip="Clear the selection">
-                ×
-              </button>
-            </>
-          )}
-          {timed.length > 1 ? (
-            <button type="button" className={'mp-rate mp-linestop' + (lineStop ? ' on' : '')} onClick={() => setLineStop((v) => !v)} aria-pressed={lineStop} aria-label="Pause after each line" data-tip={lineStop ? 'Pausing after each line' : 'Pause after each line'}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h9M4 12h9M4 17h6" />
-                <path d="M17 9v8M21 9v8" />
-              </svg>
-            </button>
-          ) : null}
-          </>
-        }
-      >
-        <PlayerWave e={e} classId={classId} mediaId={mediaId} lines={teacher ? lines : undefined} locked={used || waiting} range={teacher ? range : null} onRange={teacher ? setRange : undefined} />
-        {stops.points.length > 0 && <PauseTicks points={stops.points} duration={e.duration || e.m.duration || 0} open={stops.open} onShow={stops.show} />}
-      </Transport>}
       {stopCard}
       {e.error && !e.video && <p className="mp-error">{problem}</p>}
       {showScript && (
         <>
           {editing && scriptMode !== 'karaoke' && <span className="mp-note mp-for">{scriptMode === 'none' ? 'Script: only you see it' : scriptMode === 'after' ? tr('Script: learners see it after listening') : tr('Script: learners open it with a button')}</span>}
-          <Karaoke lines={lines} time={e.time} duration={e.duration || e.m.duration || 0} onSeek={(t) => (e.seek(t), !e.playing && !used && e.play())} />
+          <Follow e={e} lines={lines} onSeek={waiting && !teacher ? undefined : seekLine} />
         </>
       )}
       {teacher && <NotUpYet classId={classId} mediaId={mediaId} />}
       {scriptStatus}
-      {canToggleScript && (
+      {e.video && canToggleScript && (
         <button type="button" className="mp-script-btn" aria-expanded={!!showScript} onClick={() => setOpen(!showScript)}>
           {showScript ? 'Hide the script' : 'Show the script'}
         </button>
       )}
       {!teacher && scriptMode === 'after' && lines.length > 0 && e.ends === 0 && <span className="mp-note">The script appears when you’ve listened to the end.</span>}
-      {below?.(e)}
+      {below && <Below e={e}>{below}</Below>}
     </div>
   );
+}
+
+/** The same player for a sound that is only an address: a link, a file on this device. null: it is on its way. */
+export function SoundPlayer({ url, title, duration, script, begin, id }: { url: string | null; title: string; duration?: number; script?: ScriptLine[]; begin?: boolean; /** Names it when its address changes with every visit. */ id?: string }) {
+  const m = useMemo<Manifest | undefined>(() => (url ? { kind: 'link', url, size: 0, title, duration, script } : undefined), [url, title, duration, script]);
+  return m ? <MediaPlayer classId="" mediaId={id ?? m.url!} manifest={m} title={title} scriptMode={script?.length ? 'button' : 'none'} begin={begin} /> : <div className="mp mp-wait" />;
 }

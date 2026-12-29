@@ -104,7 +104,7 @@ html:root[data-theme='dark'] .pho-over > .mks-sheet > * { --accent: color-mix(in
 /* Listen */
 .mks-left > .mp { box-sizing: border-box; width: 100%; max-width: none; margin: 0; }
 /* Only what hearing it needs: the marks on the wave and the notes about learners are for the lesson. */
-.mks-left > .mp :is(.wv-mark, .mp-speakers, .mp-linestop, .mp-for) { display: none; }
+.mks-left > .mp :is(.wv-mark, .mp-for) { display: none; }
 .mks-hearing { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .mks-seg.seg { height: 36px; box-sizing: border-box; padding: 3px; border-radius: 10px; }
 .mks-seg.seg button { height: 30px; padding: 0 16px; font: 500 13px/1.2 var(--sans); }

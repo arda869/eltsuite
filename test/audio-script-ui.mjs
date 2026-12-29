@@ -9,19 +9,24 @@ try{
  assert.equal(await p.evaluate(async()=>{const {doc,getDoc}=await import('/test/mock/firestore.ts');return (await getDoc(doc({},'classes','script-fixture','media','spoken'))).data()?.script;}),undefined,'the playable manifest must not carry the transcript');
  for(const layout of ['false','true']){
   await p.getByLabel('Player layout').selectOption(layout);
+  // On the row, or behind ••• where the player is in a line of text.
+  const press=async(name)=>{if(layout==='true'){const more=p.getByRole('button',{name:'More',exact:true});if(await more.getAttribute('aria-expanded')!=='true')await more.click();await p.getByRole('switch',{name:'Show the script'}).click();}else await p.getByRole('button',{name,exact:true}).click();};
+  const none=async()=>{await p.locator('.kl').waitFor({state:'hidden'});assert.equal(await p.locator('.kl').count(),0);};
+  const line=()=>p.getByText('Could you help me?',{exact:false}).waitFor();
   for(const role of ['teaching','learner']){
    await p.reload();await p.waitForLoadState('networkidle');await p.getByLabel('Player layout').selectOption(layout);
-   await p.getByLabel('View',{exact:true}).selectOption(role);await p.getByLabel('Script setting').selectOption('button');
-   await p.getByRole('button',{name:'Show the script',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();
-   await p.getByRole('button',{name:'Hide the script',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);
-   await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);await p.getByRole('button',{name:'Play',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();await p.getByRole('button',{name:'Pause',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);
-   await p.getByLabel('Script setting').selectOption('after');await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);
-   await p.getByRole('button',{name:'Play',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();
-   if(role==='teaching'){await p.getByRole('button',{name:'Hide the script',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);}
-   await p.getByLabel('Script setting').selectOption('none');await p.locator('.kl,.im-script').waitFor({state:'hidden'});assert.equal(await p.locator('.kl,.im-script').count(),0);
-   if(role==='teaching'){await p.getByRole('button',{name:'Show the script',exact:true}).click();await p.getByText('Could you help me?',{exact:false}).waitFor();}
+   await p.getByLabel('View',{exact:true}).selectOption(role);await p.getByLabel('Script setting').selectOption('button');await none();
+   await press('Show the script');await line();await press('Hide the script');await none();
+   await p.getByLabel('Script setting').selectOption('karaoke');await none();await p.getByRole('button',{name:/^Play /}).click();await line();assert.equal(await p.locator('.kl-line').count(),1,'only the line being said');await p.getByRole('button',{name:/^Pause /}).click();await none();
+   await p.getByLabel('Script setting').selectOption('after');await none();
+   // After listening: closed until the end, and then opened with a press.
+   if(role==='learner'){assert.equal(await p.getByRole('button',{name:'Show the script',exact:true}).count(),0);assert.equal(await p.getByRole('switch',{name:'Show the script'}).count(),0);}
+   await p.getByRole('button',{name:/^Play /}).click();await p.getByRole('button',{name:/^Play /}).waitFor();if(role==='learner'&&layout==='false')await p.getByRole('button',{name:'Show the script',exact:true}).waitFor();
+   await press('Show the script');await line();await press('Hide the script');await none();
+   await p.getByLabel('Script setting').selectOption('none');await none();
+   if(role==='teaching'){await press('Show the script');await line();}
   }
-  await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByRole('button',{name:'Play',exact:true}).click();await p.locator('.kl,.im-script').waitFor({state:'visible'});await p.locator('.kl,.im-script').waitFor({state:'hidden'});await p.getByLabel('View',{exact:true}).selectOption('learner');
+  await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl').waitFor({state:'hidden'});await p.getByRole('button',{name:/^Play /}).click();await p.locator('.kl').waitFor({state:'visible'});await p.locator('.kl').waitFor({state:'hidden'});await p.getByLabel('View',{exact:true}).selectOption('learner');
   await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');await p.getByLabel('View',{exact:true}).selectOption('teaching');await p.getByText('This recording has no script yet. Make one in Media Editor.',{exact:true}).waitFor();
   await p.getByLabel('View',{exact:true}).selectOption('learner');await p.getByText('no script yet',{exact:false}).waitFor({state:'detached'});assert.equal(await p.locator('.mp-note').count(),0,'a learner is told nothing about a script that isn’t there');
   await p.getByLabel('Recording',{exact:true}).selectOption('spoken');await p.reload();

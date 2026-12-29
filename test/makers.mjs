@@ -25,4 +25,4 @@ export async function choose(p, d, name, option) {
 export const more = (d, name = 'More settings') => d.getByRole('button', { name, exact: true }).click();
 /** Every line has its voice and the last step is open. */
 export const listening = (d) => d.getByRole('textbox', { name: 'Name', exact: true }).waitFor({ timeout: 60000 });
-export const plays = async (p, d) => { await d.locator('.mp-play').click(); await p.waitForFunction(() => { const t = document.querySelector('.mks .mp-time')?.textContent ?? ''; return !/^0:00/.test(t); }); if (await d.getByRole('button', { name: 'Pause', exact: true }).count()) await d.locator('.mp-play').click(); };
+export const plays = async (p, d) => { await d.locator('.mp-play').click(); await p.waitForFunction(() => { const t = document.querySelector('.mks .mp-now')?.textContent ?? ''; return t && !/^0:00/.test(t); }); if (await d.getByRole('button', { name: /^Pause/ }).count()) await d.locator('.mp-play').click(); };

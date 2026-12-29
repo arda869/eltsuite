@@ -3,6 +3,7 @@ import { withRest } from './AtRest';
 import { AttrWords } from '../communicative/richText';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { SoundPlayer } from '../media/Player';
 import { registerElement } from './elementKinds';
 
 // A web link shown as a card: YouTube videos with their picture, audio files with a player,
@@ -25,10 +26,8 @@ export function LinkCardView({ url, title, note, attrs }: { url: string; title: 
   const yt = youtubeId(u);
   if (isAudio(u) && !/soundcloud/.test(u))
     return (
-      <div className="lc lc-audio">
-        <span className="lc-kind">Audio</span>
-        <span className="lc-title">{title || host(u)}</span>
-        <audio controls preload="none" src={u} />
+      <div className="lc-audio">
+        <SoundPlayer url={u} title={title || host(u)} />
         {note && <span className="lc-note"><AttrWords attrs={attrs} field="note" text={note} /></span>}
       </div>
     );

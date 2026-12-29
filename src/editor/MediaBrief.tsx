@@ -4,6 +4,7 @@
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to
 // My Files like any other upload and takes the placeholder's place. Learners never see the placeholder
 // or its brief.
+import { SoundPlayer } from '../media/Player';
 import { Window } from '../components/Window';
 import { RowRemove } from './rowKeys';
 import { Node, mergeAttributes } from '@tiptap/core';
@@ -274,7 +275,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
       {b.kind === 'image' && b.placement && <p className="mb-placement">{b.size} · {b.placement.widthMm} × {b.placement.heightMm} mm on paper · {b.style || 'Choose a style'}</p>}
         {made ? (
           <div className="mb-result">
-            {made.kind === 'image' ? <img src={made.url} alt={made.alt} /> : <audio src={made.url} controls />}
+            {made.kind === 'image' ? <img src={made.url} alt={made.alt} /> : <SoundPlayer url={made.url} title="Your recording" />}
             <p className="hint">{made.ai ? 'Check the result carefully. You can try again or upload your own.' : 'This is your own file. AI didn’t make it.'}</p>
           </div>
         ) : <BriefForm b={b} set={set} voices={voices} />}

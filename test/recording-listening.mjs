@@ -93,17 +93,17 @@ export async function learnerStops(s, base, axe, out) {
   await p.setViewportSize({ width: 390, height: 844 });
   const open = async (title) => { await p.goto(`${base}/learn/${demo.itemId}?task=listen-${encodeURIComponent(title)}`); /* the address opens the task; on a phone the list stays closed */ await p.locator('.mp-title', { hasText: title }).waitFor({ timeout: 60000 }); };
   await open('Stop here'); const card = p.locator('.pp-card'), play = p.locator('.mp-play');
-  await p.locator('.pp-tick').nth(1).waitFor(); assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/);
-  await play.click(); await card.waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point');
-  assert.equal(await play.getAttribute('aria-label'), 'Play'); assert.match(await card.innerText(), /Stop and think · Question 1\s*What does Tom buy\?\s*Write your answer, then press Play on\./);
+  assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/);
+  await play.click(); await card.waitFor(); await p.locator('.pp-tick').nth(1).waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point');
+  assert.equal(await play.getAttribute('aria-label'), 'Play Stop here'); assert.match(await card.innerText(), /Stop and think · Question 1\s*What does Tom buy\?\s*Write your answer, then press Play on\./);
   await axe(p, 'As a learner: Stop and think', out); await inside(p, card, 'the card on a phone');
   await card.getByRole('textbox').fill('Two oranges'); await card.getByRole('button', { name: 'Play on' }).click(); await card.waitFor({ state: 'detached' });
-  await p.waitForFunction(() => document.querySelector('.mp-play').getAttribute('aria-label') === 'Pause'); assert((await pos(p)) >= 1.45, 'it carries on from the same place');
+  await p.waitForFunction(() => /^Pause/.test(document.querySelector('.mp-play').getAttribute('aria-label'))); assert((await pos(p)) >= 1.45, 'it carries on from the same place');
   // The second waits ten seconds, then plays on by itself.
   await card.waitFor(); near(await pos(p), 3, 0.2, 'the second stop'); const from = Date.now(); await p.getByText('Playing in 10…').waitFor(); await card.waitFor({ state: 'detached', timeout: 15000 }); near((Date.now() - from) / 1000, 10, 1.2, 'it waits');
   assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/, 'a stop isn’t a play');
   // Back past the points: neither stops it again on this visit, and the end is one play.
-  const wave = p.locator('.mp .wv[role=slider]'), r = await wave.boundingBox(); await wave.click({ position: { x: r.width * 0.05, y: 30 } });
+  const wave = p.locator('.mp .wv[role=slider]'), r = await wave.boundingBox(); await wave.click({ position: { x: r.width * 0.05, y: 15 } });
   await p.waitForFunction(() => /1 play left/.test(document.querySelector('.mp-plays').textContent), null, { timeout: 15000 }); assert.equal(await card.count(), 0);
   await p.getByRole('button', { name: 'Question 1' }).click(); await card.getByText(ask).waitFor(); assert.equal(await card.getByRole('textbox').inputValue(), 'Two oranges');
   // The answer is with the learner’s others, and the teacher sees it there.
@@ -111,7 +111,7 @@ export async function learnerStops(s, base, axe, out) {
   // A recording with no pause points has no ticks and plays to its end.
   await open('Straight on'); await play.click(); await p.waitForTimeout(3500); assert.equal(await p.locator('.pp-tick, .pp-card').count(), 0); assert(await pos(p) > 2.5);
   // The page a printed QR code opens plays straight through.
-  await p.goto(`${base}/play/${demo.classId}/${w1}`); await p.locator('.mp-play').click(); await p.waitForTimeout(3600); assert.equal(await p.locator('.pp-tick, .pp-card').count(), 0); assert.equal(await p.locator('.mp-play').getAttribute('aria-label'), 'Pause', 'the QR page plays past it');
+  await p.goto(`${base}/play/${demo.classId}/${w1}`); await p.locator('.mp-play').click(); await p.waitForTimeout(3600); assert.equal(await p.locator('.pp-tick, .pp-card').count(), 0); assert.match(await p.locator('.mp-play').getAttribute('aria-label'), /^Pause/, 'the QR page plays past it');
   // Copied to another class, the lesson’s player still stops. The recording without points has none there either.
   const copy = await p.evaluate(async ({ demo, w1, plain }) => {
     sessionStorage.setItem('mockuid', 'teacher1');

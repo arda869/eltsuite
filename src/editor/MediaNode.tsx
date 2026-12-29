@@ -128,7 +128,7 @@ function MediaPanel({ node, update }: ElementProps) {
   if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
   return (
     <ElementPanel
-      look={inline && (
+      look={inline && a.kind === 'video' && (
         <PSeg label="Size" value={a.size || 'm'} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['full', 'Full width']] as const} set={(v) => update({ size: v })} />
       )}
       sound={

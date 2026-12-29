@@ -1,9 +1,9 @@
 import './pausePoints.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PausePoint } from '../lib/archive';
 import type { Responses } from '../lib/questions';
 import { tr } from '../lib/terms';
-import type { Engine } from './Player';
+import type { Engine } from './engine';
 
 // Pause points in a lesson: the player stops at each one, once, and a card asks the question. Only the player in a
 // task does this; the page a printed QR code opens plays straight through.
@@ -12,47 +12,14 @@ import type { Engine } from './Player';
 export type PauseUse = { answers?: Responses; onAnswer?: (id: string, text: string) => void; locked?: (id: string) => boolean };
 export const pauseAnswerId = (mediaId: string, p: PausePoint) => `pause_${mediaId}_${p.id}`;
 
-export function usePausePoints(e: Engine, mediaId: string, on: boolean, follows: boolean) {
-  const points = on ? e.m?.pauses ?? NONE : NONE;
-  const [open, setOpen] = useState<PausePoint | null>(null);
-  const passed = useRef(new Set<string>());
-  const last = useRef<{ t: number; at: number } | null>(null); // where it was at the last look, and when
-  useEffect(() => { passed.current = new Set(); last.current = null; setOpen(null); }, [mediaId, on]);
-  useEffect(() => {
-    last.current = null;
-    if (e.playing) setOpen(null);
-  }, [e.playing]);
-  useEffect(() => {
-    if (!e.playing || !points.length) return;
-    const now = performance.now(), was = last.current ?? { t: e.time - 0.001, at: now };
-    last.current = { t: e.time, at: now };
-    // Moved by hand: what was jumped over doesn’t stop it.
-    if (e.time < was.t || e.time - was.t > ((now - was.at) / 1000) * e.rate + 0.4) return;
-    const hit = points.find((p) => p.t > was.t && p.t <= e.time && !passed.current.has(p.id));
-    if (!hit) return;
-    passed.current.add(hit.id);
-    e.pause();
-    e.seek(hit.t);
-    setOpen(hit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [e.time, e.playing, points]);
-  // The teacher plays it for everyone: a learner’s player that was a moment behind shows the same card.
-  useEffect(() => {
-    if (!follows || !points.length) return;
-    const h = (ev: Event) => {
-      const v = (ev as CustomEvent).detail as { k: string; media?: string; t?: number; playing?: boolean };
-      if (v.k !== 'media' || v.media !== mediaId || v.playing) return;
-      const p = points.find((x) => Math.abs(x.t - (v.t ?? -9)) < 0.05);
-      if (p) passed.current.add(p.id), setOpen(p);
-    };
-    window.addEventListener('ll:live-play', h);
-    return () => window.removeEventListener('ll:live-play', h);
-  }, [follows, points, mediaId]);
+export function usePausePoints(e: Engine, on: boolean) {
+  const points = on ? e.m?.pauses ?? NONE : NONE, { rules } = e;
+  useLayoutEffect(() => { rules.set({ points }); }, [rules, points]);
   const playOn = () => {
-    setOpen(null);
-    if (!e.playing && !(e.duration && e.time >= e.duration - 0.05)) e.play(); // one at the very end has nothing after it
+    rules.close();
+    if (!e.playing && !(e.duration && e.now() >= e.duration - 0.05)) e.play(); // one at the very end has nothing after it
   };
-  return { points, open, show: (p: PausePoint) => { passed.current.add(p.id); if (e.playing) e.pause(); setOpen(p); }, playOn };
+  return { points, open: on ? rules.open : null, show: (p: PausePoint) => { if (e.playing) e.pause(); rules.show(p); }, playOn };
 }
 const NONE: PausePoint[] = [];
 

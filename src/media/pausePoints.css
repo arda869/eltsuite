@@ -1,5 +1,4 @@
 /* Pause points under a lesson's player: the ticks on the wave, and the “Stop and think” card. */
-.mp-wave { position: relative; }
 .pp-tick { position: absolute; top: -10px; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; background: none; cursor: pointer; }
 .pp-tick::before { content: ''; position: absolute; left: 11px; top: 8px; width: 2px; height: 44px; border-radius: 2px; background: var(--accent-text); opacity: .55; pointer-events: none; }
 .pp-tick::after { content: ''; position: absolute; left: 7px; top: 4px; width: 10px; height: 10px; border-radius: 99px; background: var(--accent-text); box-shadow: 0 0 0 2px var(--paper); }

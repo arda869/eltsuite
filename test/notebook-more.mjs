@@ -160,7 +160,7 @@ try {
   for (const page of [t, m]) await page.route('https://example.com/**', (r) => r.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' }, body: wav }));
   await add.getByRole('textbox').first().fill('https://example.com/airport.mp3');
   await add.getByRole('button', { name: /^Add/ }).last().click();
-  await t.locator('.cnb-note .md-node .mp-bar').waitFor();
+  await t.locator('.cnb-note .md-node .mp-row').waitFor();
   await t.locator('.cnb-bar input[type=file], .cnb > input[type=file]').setInputFiles({ name: 'Homework list.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.alloc(620 * 1024, 'words ') });
   await t.locator('.cnb-file', { hasText: 'Homework list.docx' }).waitFor();
   assert.match(await t.locator('.cnb-file').innerText(), /Word document · 620 KB/);
@@ -168,7 +168,7 @@ try {
   await axe(t, 'Sound and files on a page');
   await shot(t, 'sound-files');
   await m.locator('.cnb-page', { hasText: 'Travel words' }).click();
-  await m.locator('.cnb-note .mp-bar').waitFor();
+  await m.locator('.cnb-note .mp-row').waitFor();
   const [got] = await Promise.all([m.waitForEvent('download'), m.getByRole('button', { name: 'Download Homework list.docx' }).click()]);
   assert.equal(got.suggestedFilename(), 'Homework list.docx');
   assert.equal(readFileSync(await got.path()).length, 620 * 1024);

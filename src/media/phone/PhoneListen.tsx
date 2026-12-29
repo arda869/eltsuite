@@ -45,7 +45,7 @@ export function PhoneListen({ uid }: { uid: string }) {
   return (
     <>
       <ListenView name={name} onName={(to) => { if (item) void archiveUpdate(uid, item, { name: to }).catch((e) => void tell(nameFailed(e))); }}
-        card={<SoundCard url={url} length={m?.duration ?? item?.duration ?? 0} begin={!!sent?.from} failed={bad === 'failed'} onAgain={() => setGo((n) => n + 1)} />}
+        card={<SoundCard title={name} url={url} length={m?.duration ?? item?.duration ?? 0} begin={!!sent?.from} failed={bad === 'failed'} onAgain={() => setGo((n) => n + 1)} />}
         script={m?.script?.length ? m.script : item?.script ?? []} note="This recording is in My Files. To cut the recording or add sounds, use a computer."
         onMenu={item ? extra.open : undefined} back={back} onAnother={() => navigate('/media/recording/new', { state: { record: true } })} onAdd={item ? extra.add : undefined} />
       {extra.windows}

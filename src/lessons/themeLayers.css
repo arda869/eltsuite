@@ -219,7 +219,7 @@
 .task-frame[data-lesson-style='exam'] .word-count { font: 700 13px var(--exam-face); color: var(--x-ink); }
 /* Speaking, audio, frame foot */
 .task-frame[data-lesson-style='exam'] .pq-clock { font: 700 22px var(--exam-face); border: 1px solid var(--x-ink); padding: 2px 12px; }
-.task-frame[data-lesson-style='exam'] .mp { border-radius: 0 !important; border: 1px solid var(--x-ink) !important; background: #fff !important; }
+.task-frame[data-lesson-style='exam'] .mp { border-radius: 0 !important; box-shadow: 0 0 0 1px var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .frame-foot { border-top: 1px solid #bdbdbd; }
 .task-frame[data-lesson-style='exam'] .btn:not(.task-tools .btn) { border-radius: 2px !important; }
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-ink) !important; border-color: var(--x-ink) !important; color: #fff !important; }
