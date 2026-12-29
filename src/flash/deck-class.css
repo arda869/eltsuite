@@ -46,7 +46,7 @@ html:root .deck-table td.deck-hardfor { font: 15px/20px var(--serif); }
 .deck-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .deck-word-f { display: block; font: 600 17px/24px var(--serif); color: var(--ink); overflow-wrap: anywhere; }
 .deck-word-b { display: block; font: 14px/20px var(--sans); color: var(--muted); }
-html:root .deck-file .btn.primary:not(:disabled), html:root .deck-shell.is-learner .btn.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+html:root .deck-file .btn.primary:not(:disabled), html:root .deck-shell.is-learner .deck-page .btn.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 /* A learner: what it is for, how far they are and one button, all in the first screen. */
 .deck-goal { margin: 0; font: 600 clamp(20px, 3vw, 24px)/1.35 var(--serif); color: var(--ink); text-wrap: balance; }
