@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, useSyncExternalStore } from 'react';
 import type { Editor } from '@tiptap/react';
+import { drawOnLook } from '../typing/later';
 
 // The lesson's one row of text tools (under its menus, above the task list, the task and the settings).
 // The task's own editor puts its formatting bar there (TaskEditor with `row`), and it stays put while you
@@ -78,8 +79,7 @@ export function useRowField(): RowField | null {
   useEffect(() => {
     if (!f) return;
     const ed = f.editor;
-    ed.on('transaction', tick);
-    return () => void ed.off('transaction', tick);
+    return drawOnLook(ed, tick);
   }, [f?.editor]); // eslint-disable-line react-hooks/exhaustive-deps
   return f;
 }

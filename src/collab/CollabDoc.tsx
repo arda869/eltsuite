@@ -125,6 +125,8 @@ import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/Downl
 import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
 import { documentStats, wordCount } from './documentStats';
+import { WordsNow } from './WordsNow';
+import { useLook } from '../typing/later';
 import { exportForRole, EXPORT_DEFAULT, FONTS, notPrinted, printWindow, type ExportOpts } from './exportOptions';
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
@@ -492,10 +494,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           return true;
         },
       },
-      onTransaction: () => tick((n) => n + 1),
+      shouldRerenderOnTransaction: false,
     },
     [session, tabId],
   );
+  useLook(editor);
   useEffect(() => {
     if (!editor || !synced || !mediaSpace?.startsWith('doc:') || eff !== 'edit') return;
     const docId = mediaSpace.slice(4);
@@ -917,12 +920,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const selWords = inEditor || (!sel.empty && !pageSel) ? wordCount((editor.state.doc.cut(sel.from, sel.to).toJSON() ?? { type: 'doc' }) as JSONContent) : pageSel ? pageSel.split(/\s+/).filter(Boolean).length : 0;
   const anySel = selWords > 0;
   // The one word count, from the toolbar and from the menus: a small card under the bar.
-  const counted = wcOpen ? documentStats({ type: 'doc', content: tabFragments(session.doc).flatMap(({ fragment }) => (yXmlFragmentToProsemirrorJSON(fragment) as JSONContent).content ?? []) }) : null;
+  const allStats = () => documentStats({ type: 'doc', content: tabFragments(session.doc).flatMap(({ fragment }) => (yXmlFragmentToProsemirrorJSON(fragment) as JSONContent).content ?? []) });
+  const counted = wcOpen ? allStats() : null;
   const countCard = counted && (
     <span className="cd-wc" role="status">
       <b>Word count</b>
-      <span className="cd-wc-row"><span>Document</span><b>{counted.words}</b></span>
-      {tabs.length > 1 && <span className="cd-wc-row"><span>This tab</span><b>{wordCount(editor.getJSON())}</b></span>}
+      <span className="cd-wc-row"><span>Document</span><b><WordsNow editor={editor} count={() => allStats().words} /></b></span>
+      {tabs.length > 1 && <span className="cd-wc-row"><span>This tab</span><b><WordsNow editor={editor} /></b></span>}
       <span className="cd-wc-row"><span>Selected</span><b>{anySel ? selWords : '–'}</b></span>
       <span className="cd-wc-row small"><span>Characters</span><span>{counted.characters}</span></span>
       <span className="cd-wc-row small"><span>Without spaces</span><span>{counted.charactersNoSpaces}</span></span>
@@ -1189,7 +1193,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             {nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}
           </button>
         )}
-        <span className="cd-words" data-tip="Without the reference list">{wordCount(editor.getJSON())} words</span>
+        <span className="cd-words" data-tip="Without the reference list"><WordsNow editor={editor} /> words</span>
         {display !== 'inline' || big ? (
           <button type="button" className="cd-icon" onClick={() => setBig(!big)} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
             <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />

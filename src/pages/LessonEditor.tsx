@@ -158,6 +158,8 @@ import { ToolRowContext } from '../editor/toolRow';
 import { LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { wordCount } from '../collab/documentStats';
+import { sameParts } from '../typing/look';
+import { useAheadState } from '../typing/later';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { showToast } from '../components/Window';
 import { useLessonPaste } from '../things/paste';
@@ -344,7 +346,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Who sees this and Versions: small windows from the Teach menu.
   const [taskDialog, setTaskDialog] = useState<'who' | 'versions' | null>(null);
   const [selected, setSelected] = useState<string>('');
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // The words of the open task. `draftRef` has the newest; a letter among others shows in the page around it when the typing pauses (typing/later.ts).
+  const { shown: draft, now: draftRef, set: setDraft, soon: setDraftSoon } = useAheadState<Draft | null>(null);
   const [editorKey, setEditorKey] = useState('');
   const [status, setStatus] = useState<'saved' | 'unsaved' | 'saving' | 'waiting' | 'error'>('saved');
   const [preview, setPreview] = useState(false);
@@ -1251,7 +1254,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (left && knew && (unsaved(task.id) || (task.save !== knew.save && olderSaves.current.get(task.id)?.has(task.save)))) {
         seenSave.current.set(task.id, { save: knew.save, at: 0 });
         setDraft(left);
-        draftRef.current = left;
         setEditorKey(task.id + ':' + Date.now());
         return;
       }
@@ -1270,7 +1272,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       known.current.set(task.id, recovered && from?.content ? { words: from, first: from, print: '' } : read);
       const next = recovered ?? fromServer;
       setDraft(next);
-      draftRef.current = next;
       if (recovered) {
         // Written before the page was closed and not kept then: it goes in now, beside anything a colleague has changed since.
         // Without the task as it was then, that can't be told apart, so the teacher is asked to save it.
@@ -1336,8 +1337,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [editorKey]);
 
   const lastVersion = useRef<Record<string, number>>({});
-  const draftRef = useRef<Draft | null>(null);
-  draftRef.current = draft;
   // Another teacher can be changing the same task (saveTogether.ts): what this page last read or saved of each.
   const known = useRef(new Map<string, Known>());
   const undecided = useRef(new Set<string>()); // tasks with two ways of having one part, closed without choosing
@@ -1359,7 +1358,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const editor = here ? openEditor() : null, norm = asWritten();
     const next: Words = { ...(printOf(now) === printOf(sent) ? words : mergeTask(sent, now, words, norm).mine) };
     if (editor && printOf(norm(next.content)) !== printOf(norm(now.content))) next.content = bringIn(editor, next.content);
-    if (here) { draftRef.current = next; setDraft(next); }
+    if (here) setDraft(next);
     lastHere.current.set(taskId, next);
     if (p) for (const k of Object.keys(p) as (keyof Draft)[]) Object.assign(p, { [k]: next[k] });
   };
@@ -1572,8 +1571,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const named = patch.content && patch.title === undefined ? titleFromActivity(was.title, was.content, patch.content) : undefined;
     if (named) patch = { ...patch, title: named };
     const next = { ...was, ...patch };
-    setDraft(next);
-    draftRef.current = next;
+    const letters = patch.title === undefined && !('content' in patch && !sameParts(was.content, patch.content)) && !('instrDoc' in patch && !sameParts(was.instrDoc, patch.instrDoc)) && !was.instructions === !next.instructions;
+    (letters ? setDraftSoon : setDraft)(next);
     lastHere.current.set(task.id, next);
     if (pending.current.has(task.id)) reworded &&= !!onlyWords.current.get(task.id);
     onlyWords.current.set(task.id, reworded);
@@ -2253,10 +2252,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setFlags(task.id, { ylIcon })} />
-                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
-                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                   )}
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
