@@ -49,6 +49,95 @@ async function onlyTheText(s, BASE) {
   return s;
 }
 
+/** The change has been drawn, and what moved because of it is there. */
+const arrived = async (p) => { await p.waitForTimeout(60); await p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise((go) => requestAnimationFrame(go)); await Promise.allSettled([...document.querySelectorAll('.tc-caret')].flatMap((c) => c.getAnimations()).map((a) => a.finished)); }); };
+/** Our cursor and the browser’s own, each where it is drawn: with ours away, the browser’s is what comes and goes in pictures of the page. */
+async function bothCarets(p) {
+  await arrived(p);
+  const ours = await p.evaluate(() => { const c = [...document.querySelectorAll('.tc-caret.is-here')].find((x) => x.closest('[data-caret="ours"]')); if (!c) return null; const r = c.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
+  if (!ours) return { ours, own: null };
+  await p.evaluate(() => { const st = document.createElement('style'); st.id = 'own-caret'; st.textContent = '.collaboration-cursor__caret, .ProseMirror-yjs-cursor, .tc-layer, .tc-layer * { visibility: hidden !important; } .ProseMirror, .ProseMirror * { caret-color: rgb(255, 0, 255) !important; -webkit-text-fill-color: transparent !important; }'; document.head.append(st); });
+  const clip = { x: Math.max(0, Math.floor(ours.left) - 40), y: Math.max(0, Math.floor(ours.top) - 40), width: 80, height: Math.ceil(ours.bottom - ours.top) + 80 };
+  let own = null; const shots = [], near = () => own && Math.abs(own.left - ours.left) < 4 && Math.abs(own.top - ours.top) < 4;
+  // A picture can still have it where it was a moment ago: that counts only when it is never seen where ours is.
+  for (let i = 0; i < 24 && !near(); i++) {
+    const png = (await p.screenshot({ clip, caret: 'initial', scale: 'device' })).toString('base64');
+    if (!shots.includes(png)) for (const was of [...shots]) { const seen = await p.evaluate(async ([shots, clip]) => {
+      const [a, b] = await Promise.all(shots.map(async (png) => { const im = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), c = new OffscreenCanvas(im.width, im.height).getContext('2d'); c.drawImage(im, 0, 0); return c.getImageData(0, 0, im.width, im.height); }));
+      const k = a.width / clip.width, other = (x, y) => { const i = (y * a.width + x) * 4; return Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) > 60; };
+      let l = 1e9, r = -1, top = 1e9, end = -1;
+      // One tall line (the letters themselves are not drawn meanwhile).
+      for (let x = 0; x < a.width; x++) { let n = 0, t = 1e9, e = -1; for (let y = 0; y < a.height; y++) if (other(x, y)) { n++; t = Math.min(t, y); e = y + 1; } if (n > 9 * k && e - t > 12 * k) { l = Math.min(l, x); r = Math.max(r, x + 1); top = Math.min(top, t); end = Math.max(end, e); } }
+      return r < 0 ? null : { left: clip.x + l / k, right: clip.x + r / k, top: clip.y + top / k, bottom: clip.y + end / k };
+    }, [[was, png], clip]); if (seen) own = seen; if (near()) break; }
+    if (!shots.includes(png)) shots.push(png);
+    if (!near()) await p.waitForTimeout(110);
+  }
+  await p.evaluate(() => document.getElementById('own-caret').remove());
+  return { ours, own };
+}
+const middle = (r) => (r.left + r.right) / 2;
+async function samePlace(p, what, again = true) {
+  const { ours, own } = await bothCarets(p);
+  // The page may still have been settling between the two looks: a cursor that is really away is so the second time too.
+  if (again && (!ours || !own || Math.abs(middle(ours) - middle(own)) > 1.01 || Math.abs(ours.top - own.top) > 1.01 || Math.abs(ours.bottom - own.bottom) > 1.01)) return samePlace(p, what, false); assert.ok(ours, `${what}: our cursor isn’t there`); assert.ok(own, `${what}: the browser’s own wasn’t found`);
+  const off = { x: middle(ours) - middle(own), top: ours.top - own.top, bottom: ours.bottom - own.bottom };
+  if (process.env.CARET_LOG) console.log(what, JSON.stringify(off));
+  assert.ok(Math.abs(off.x) <= 1.01 && Math.abs(off.top) <= 1.01 && Math.abs(off.bottom) <= 1.01, `${what}: away from the browser’s own by ${JSON.stringify(off)}`);
+}
+/** Puts the cursor `at` letters into the first text with `words`. */
+const into = (p, words, at) => p.evaluate(([words, at]) => { const e = window.__text().editor; let to = -1; e.state.doc.descendants((n, pos) => { if (to < 0 && n.isText && n.text.includes(words)) to = pos + n.text.indexOf(words) + at; }); e.chain().focus().setTextSelection(to).run(); }, [words, at]);
+const ourCaret = (p) => p.evaluate(() => !!document.querySelector('[data-caret="ours"] .tc-caret.is-here'));
+const caret = (where) => async (s, BASE) => {
+  const { p, demo: d } = s, cell = (t) => ({ type: 'tableCell', content: [para(...(t ? [t] : []))] });
+  const content = [
+    { type: 'heading', attrs: { level: 1 }, content: [text('A big heading')] }, para('Some plain words, ', text('some bold', 'bold'), ' and ', text('italic ones', 'italic'), '.'), para(),
+    { type: 'bulletList', content: [{ type: 'listItem', content: [para('An item')] }, { type: 'listItem', content: [para()] }] },
+    { type: 'table', content: [{ type: 'tableRow', content: [cell('In a table'), cell('')] }] },
+    para('مرحبا بكم في الدرس'), para('This line is long. '.repeat(14).trim()), para('The end'),
+  ];
+  {
+    await (where === 'lesson' ? openLesson : openDoc)(p, BASE, d); await put(p, content);
+    const at = async (what, words, n) => { await into(p, words, n); await samePlace(p, `${where}, ${what}`); };
+    await at('in a big heading', 'big', 3); await at('in plain words', 'plain', 2); await at('beside bold', 'some bold', 0); await at('in bold', 'some bold', 6); await at('after bold', 'some bold', 9); await at('in italics', 'italic ones', 4); await at('after italics', 'italic ones', 11);
+    await at('in a list', 'An item', 0); await p.keyboard.press('ArrowDown'); await samePlace(p, `${where}, in an empty item`);
+    await at('in a table', 'In a table', 10); await p.keyboard.press('Tab'); await samePlace(p, `${where}, in an empty cell`);
+    await at('from right to left', 'مرحبا', 3); 
+    await into(p, 'مرحبا', 0); await arrived(p); assert.equal(await ourCaret(p), false, `${where}: where the two directions meet it is the browser’s own`);
+    const rtl = await p.addStyleTag({ content: '.ProseMirror p { direction: rtl; }' }); await p.waitForTimeout(700); for (const n of [0, 3, 18]) await at('from right to left, ' + n, 'مرحبا', n); await rtl.evaluate((e) => e.remove());
+    await at('in a long line', 'This line is long.', 150); await at('at the start of a line', 'The end', 0);
+    await into(p, 'plain', 0); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Home'); await arrived(p);
+    // At the end of a line that goes on below, a place is on two lines at once: ours is right, or it leaves it to the browser.
+    await into(p, 'This line is long.', 100); await p.keyboard.press('End'); await arrived(p); if (await ourCaret(p)) await samePlace(p, `${where}, the end of a line that goes on`);
+    await into(p, 'The end', 7); await p.keyboard.type(' '); await samePlace(p, `${where}, after a space`); await p.keyboard.type('x'); await samePlace(p, `${where}, after a letter`);
+    await p.keyboard.press('Enter'); await samePlace(p, `${where}, a new line`);
+    await p.setViewportSize({ width: 1080, height: 700 }); await p.waitForTimeout(400); await into(p, 'plain', 4); await samePlace(p, `${where}, a smaller window`); await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(400); await samePlace(p, `${where}, and a larger one`);
+    await p.mouse.move(560, 420); await into(p, 'The end', 3); await p.mouse.wheel(0, 60); await p.waitForTimeout(300); await samePlace(p, `${where}, scrolled`);
+    // The browser's own for words that are chosen, a word being composed and another field.
+    await p.keyboard.press('Shift+Home'); await arrived(p); assert.equal(await p.evaluate(() => !!document.querySelector('.tc-caret.is-here')), false, `${where}: our cursor with words chosen`);
+    await into(p, 'plain', 1); await arrived(p); assert.equal(await ourCaret(p), true);
+    const ime = await p.context().newCDPSession(p); await ime.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 }); await arrived(p); assert.equal(await ourCaret(p), false, `${where}: our cursor while a word is composed`);
+    await ime.send('Input.insertText', { text: '日' }); await arrived(p); assert.equal(await ourCaret(p), true, `${where}: our cursor after a word was composed`);
+    await p.keyboard.press('Control+z'); await into(p, 'plain', 1); await arrived(p);
+    // Solid while writing, soft at rest; never behind the letters.
+    await p.keyboard.type('abcdefgh', { delay: 30 }); assert.equal(await p.locator('.tc-caret.is-off').count(), 0); await samePlace(p, `${where}, after fast letters`);
+    await p.locator('.tc-caret.is-off').waitFor({ state: 'attached', timeout: 10000 });
+    // It is in no document.
+    assert.equal(await p.evaluate(() => /tc-/.test(window.__text().innerHTML)), false);
+  }
+  // Pages, and pages that are made larger.
+  if (where === 'document') {
+    await openDoc(p, BASE, d, { paged: true }); await put(p, content);
+  for (const zoom of [null, 1.5]) { if (zoom) { await p.evaluate(() => 0); await p.locator('.pg-paper').evaluate((e, z) => { e.style.zoom = z; }, zoom); await p.waitForTimeout(400); } for (const [w, n] of [['big', 2], ['plain', 3], ['The end', 7]]) { await into(p, w, n); await p.evaluate(() => document.querySelector('.tc-caret')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(250); await samePlace(p, `pages${zoom ? ' made larger' : ''}, ${w}`); } }
+  }
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await into(p, 'plain', 1); await arrived(p); assert.equal(await ourCaret(p), false, 'our cursor with less motion');
+  await p.emulateMedia({ reducedMotion: 'no-preference', forcedColors: 'active' }); await into(p, 'plain', 2); await arrived(p); assert.equal(await ourCaret(p), false, 'our cursor with forced colours');
+  await p.emulateMedia({ forcedColors: 'none' });
+  return s;
+};
+
 export const smoothTypingJourneys = {
   'Smooth typing: letters draw only the text, and the bars, Undo and saving keep up': onlyTheText,
+  'Smooth typing: the cursor glides, and is where the browser’s own would be, in a lesson': caret('lesson'),
+  'Smooth typing: the cursor glides, and is where the browser’s own would be, in a document': caret('document'),
 };

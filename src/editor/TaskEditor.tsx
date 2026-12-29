@@ -45,6 +45,7 @@ import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLook } from '../typing/later';
+import { useSmoothTyping } from '../typing/smooth';
 import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow, type RowField } from './toolRow';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -985,6 +986,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     },
   });
   useLook(editor);
+  useSmoothTyping(editor);
   const classRef = useRef(classId);
   classRef.current = classId;
   const editorRef = useRef<Editor | null>(null);

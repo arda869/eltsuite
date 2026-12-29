@@ -1,0 +1,13 @@
+/* How writing feels (src/typing). The marks here lie over the text: they are in no document, print or download. */
+
+/* The cursor that glides (caret.ts). The browser's own is hidden only while ours is where it would be. */
+[data-caret] { position: relative; }
+[data-caret='ours'] > .ProseMirror { caret-color: transparent; }
+[data-caret='ours'] > .ProseMirror :is(input, textarea, select, [contenteditable='false']) { caret-color: auto; }
+.tc-layer { position: absolute; inset: 0 0 auto 0; height: 0; z-index: 2; pointer-events: none; user-select: none; }
+.tc-caret { position: absolute; left: 0; top: 0; width: 2px; height: 0; border-radius: 1px; background: currentColor; opacity: 0; visibility: hidden; }
+.tc-caret.is-here { visibility: visible; opacity: 1; will-change: transform; transition: opacity var(--t-show) var(--e-move); }
+.tc-caret.is-here.is-gliding { transition: opacity var(--t-show) var(--e-move), transform calc(var(--t-leave) * .8) var(--e-out), height calc(var(--t-leave) * .8) var(--e-out); }
+.tc-caret.is-here.is-off { opacity: 0; }
+@media print { .tc-layer { display: none; } }
+@media (forced-colors: active) { .tc-layer { display: none; } [data-caret='ours'] > .ProseMirror { caret-color: auto; } }

@@ -12,6 +12,7 @@ import { tell } from '../lib/ask';
 import { Toast } from '../components/Window';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLook } from '../typing/later';
+import { useSmoothTyping } from '../typing/smooth';
 import { dropRowField, fieldUsesRow, setRowField, useRowVersion, useToolRow } from './toolRow';
 import { EditorContent, useEditor, type Editor, type EditorOptions, type JSONContent } from '@tiptap/react';
 import { isOldScript, readOldScript } from '../lib/oldScript';
@@ -233,6 +234,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     },
   });
   useLook(editor);
+  useSmoothTyping(editor);
   editorRef.current = editor;
   // Ready to type in as soon as it is there: a letter typed at once goes in, and nothing chosen later can take its place.
   useLayoutEffect(() => { if (autoFocus && editor) cursorIn(editor, autoFocus === 'all' ? 'all' : 'end'); }, []); // eslint-disable-line react-hooks/exhaustive-deps

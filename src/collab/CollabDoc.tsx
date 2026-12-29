@@ -127,6 +127,7 @@ import { CommentMark, listSuggestions, resolveAll, resolveSuggestion, SuggestDel
 import { documentStats, wordCount } from './documentStats';
 import { WordsNow } from './WordsNow';
 import { useLook } from '../typing/later';
+import { useSmoothTyping } from '../typing/smooth';
 import { exportForRole, EXPORT_DEFAULT, FONTS, notPrinted, printWindow, type ExportOpts } from './exportOptions';
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
@@ -499,6 +500,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     [session, tabId],
   );
   useLook(editor);
+  useSmoothTyping(editor);
   useEffect(() => {
     if (!editor || !synced || !mediaSpace?.startsWith('doc:') || eff !== 'edit') return;
     const docId = mediaSpace.slice(4);
