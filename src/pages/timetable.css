@@ -400,10 +400,14 @@ html[data-phone] :is(.ttb-new, .ttb-sday-mo) { display: none; }
 html[data-phone] .ttb-sched, html[data-phone] .ttb-scroll { padding-bottom: 88px; }
 html[data-phone] .ttb-bar .ttb-today { height: 44px; padding: 0 12px; font-size: 14px; }
 html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px; height: 44px; }
-html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.35vw, 17px); white-space: nowrap; text-align: right; padding-right: 4px; }
+html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.1vw, 17px); white-space: pre; text-align: right; padding-right: 4px; }
 html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
+/* A session's card: the page behind is dimmed, and the whole of its top is pulled down. */
+.ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
+@media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
+html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
 @media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
 @media (orientation: landscape) and (max-height: 500px) {

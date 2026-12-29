@@ -1,4 +1,4 @@
-import { PHONE } from '../lib/useMedia';
+import { PHONE, hasTabs } from '../lib/useMedia';
 import { usePullDown, byTouch } from '../lib/touch';
 import { pasteThingFrom } from '../things/listen';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
@@ -26,7 +26,7 @@ import './lessonMode.css';
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
 export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now, or where it can be used: a phone shows it too, under the name. */ why?: boolean; group?: string; next?: boolean; letter?: string; /** One of the buttons a row shows when a finger moves it to the left (components/phone/RowSwipe): its short word. */ swipe?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document } | null;
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 
@@ -69,8 +69,8 @@ export function openLetters(title: string, items: Exclude<MenuItem, 'sep'>[]) {
 }
 
 // The second list of a menu (“New ›”): it comes where the first one was.
-let last: { x: number; y: number; anchorTop?: number; page?: Document } = { x: 0, y: 0 };
-export const openNext = (items: MenuItem[]) => void setter?.({ ...last, items, sheet: phoneSheet() });
+let last: NonNullable<Open> = { x: 0, y: 0, items: [] };
+export const openNext = (items: MenuItem[]) => { const { x, y, anchorTop, page } = last, before = last; setter?.({ x, y, anchorTop, page, items, sheet: phoneSheet(), back: () => setter?.(before) }); };
 
 // spelling: the words offered for a word underlined in red (spellingAt), above the rest.
 const pageOf = (t: EventTarget | null) => (t as Node | null)?.ownerDocument ?? undefined;
@@ -85,12 +85,12 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
-// when it closes, so the button can turn its chevron back.
-export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
-  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose }); }
+// when it closes, so the button can turn its chevron back. back: this is a second list, and a phone's Back goes to the first.
+export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void, back?: () => void) {
+  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose, back }); }
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: el.ownerDocument.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose, page: el.ownerDocument });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: el.ownerDocument.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose, back, page: el.ownerDocument });
 }
 
 // A long menu on a phone ends inside a row, above Cancel: a row that is cut says that there is more.
@@ -114,7 +114,7 @@ export function MenuHost() {
   const [open, setOpen] = useState<Open>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
   useEffect(() => {
@@ -146,7 +146,7 @@ export function MenuHost() {
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
       // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
-      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') } as MenuItem] : []), { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)
@@ -243,7 +243,7 @@ export function MenuHost() {
             aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
-              last = { x: open.x, y: open.y, anchorTop: open.anchorTop, page: open.page };
+              last = open;
               setOpen(null);
               if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
               it.onClick();

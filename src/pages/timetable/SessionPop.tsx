@@ -103,7 +103,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   const go = sessionGo(s, item, online);
   return (
     <div className="ttb-card">
-      <div className="ttb-card-top">
+      <div className="ttb-card-top" data-swiped="">
         <div>
           <h2>{title}</h2>
           {own && <span className="ttb-card-own">{own}</span>}
