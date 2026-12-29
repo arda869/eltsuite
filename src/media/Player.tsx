@@ -2,7 +2,7 @@ import { VideoStage } from './VideoStage';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../lib/firebase';
 import { tr } from '../lib/terms';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { loadTeacherManifest, soundUrl, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
@@ -11,6 +11,7 @@ import { FloatBy } from '../components/FloatBy';
 import { MoreMenu, PlayButton, SlimRow, TimeNow, playerKeys, spokenTime, type RowTools } from './SlimRow';
 import { useLiveAudio } from '../lib/liveAudio';
 import { useEngine, type Engine } from './engine';
+import { HearAlike } from './HearAlike';
 import { NotUpYet, SoundComing } from './SoundComing';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
@@ -324,26 +325,28 @@ function Below({ e, children }: { e: Engine; children: (e: Engine) => ReactNode 
   return <>{children({ ...e, time: e.video ? e.time : t })}</>;
 }
 
-/** A sound is fetched when its player is on the screen, or nearly, so a press plays it at once. Not every sound of a lesson. */
 const NO_LINES: ScriptLine[] = [];
-function useNear(root: RefObject<HTMLElement | null>, near: () => void, m: unknown) {
-  const go = useRef(near);
-  go.current = near;
+/** A sound is fetched when its player is on the screen, or nearly, so a press plays it at once. Not every sound of a lesson.
+ *  Out of sight, the bar at the foot of the task takes over. */
+function useNear(root: RefObject<HTMLElement | null>, e: Engine) {
+  const { prepare, sound } = e, here = !!e.m;
   useEffect(() => {
     const el = root.current;
-    if (!m || !el) return;
-    const io = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) { io.disconnect(); go.current(); } }, { rootMargin: '200px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [m, near]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!here || !el) return;
+    const near = new IntersectionObserver((x) => { if (x.some((y) => y.isIntersecting)) { near.disconnect(); prepare(); } }, { rootMargin: '200px' });
+    near.observe(el);
+    const row = el.querySelector('.mp-row') ?? el, seen = sound && new IntersectionObserver((x) => sound.view(el, x[x.length - 1].isIntersecting), { rootMargin: '0px 0px -56px 0px', threshold: 0.5 });
+    seen?.observe(row);
+    return () => { near.disconnect(); seen?.disconnect(); sound?.view(el, false); };
+  }, [root, here, prepare, sound]);
 }
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
 export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, mute: preset, onMute, below, inline, active = true, pauses, press = 0, begin, onPlay }: { /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
-  const teacher = editing || teaching;
-  const e = useEngine(classId, mediaId, manifest, { still: true, itemId, taskId, name: title, follows: !teacher }), { rules } = e, root = useRef<HTMLElement>(null);
-  useNear(root, e.prepare, e.m);
+  const teacher = editing || teaching, alike = useContext(HearAlike);
+  const e = useEngine(classId, mediaId, manifest, { still: true, itemId, taskId, name: inline && !teacher ? '' : title, follows: !teacher, fixed: !teacher && (plays > 0 || alike) }), { rules } = e, root = useRef<HTMLElement>(null);
+  useNear(root, e);
   useEffect(() => { if (!active) e.pause(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // A press before the sound is here plays it when it is. A new sound doesn't start by itself for an old press.
   const answered = useRef(begin ? -1 : press);
@@ -419,6 +422,10 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();
   const waiting = !teacher && !la.mayPlay;
+  // With a number of plays, in an exam, and while the teacher plays it, it is heard from start to end as it is.
+  const fixed = !teacher && (plays > 0 || alike || waiting), still = used || waiting || fixed;
+  if (e.sound) e.sound.spent = used;
+  useEffect(() => { if (fixed && e.rate !== 1) e.setRate(1); if (fixed && lineStop) rules.set({ lineStop: false }); }, [fixed, e.rate, lineStop]); // eslint-disable-line react-hooks/exhaustive-deps
   const stops = usePausePoints(e, !!pauses);
   const stopCard = pauses && stops.points.length > 0 && <PauseCard points={stops.points} open={stops.open} mediaId={mediaId} use={pauses} teacher={!!teacher} waiting={waiting} blocked={used} onPlayOn={stops.playOn} />;
   // The teacher plays a video for the class. (A sound follows by itself: sounds.ts.)
@@ -444,7 +451,8 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const showScript = maySee && !!open;
   const canToggleScript = maySee && (e.video ? scriptMode !== 'karaoke' || !!editing : !spokenLine || !!inline);
   const sentences = useMemo(() => sentencesOf(maySee ? lines : [], e.duration || e.m?.duration || 0), [maySee, lines, e.duration, e.m?.duration]);
-  const sayAgain = () => { const t = againFrom(sentences, e.now()); if (t !== null) e.seek(Math.max(e.from, t)); if (!e.playing) e.play(); };
+  const sayAgain = () => { e.seek(Math.max(e.from, againFrom(sentences, e.now()) ?? 0)); if (!e.playing) e.play(); };
+  const keys = e.video ? undefined : playerKeys(e, still);
   const scriptMissing=!lines.length&&(editing||scriptMode==='karaoke'||scriptMode==='button'||open||(scriptMode==='after'&&e.ends>0));
   // A learner is told nothing when there is no script: it isn't theirs to add.
   const noScript=!teacher?'':e.video?'This video has no captions yet. Add them in Media Editor, then make the video again.':'This recording has no script yet. Make one in Media Editor.';
@@ -465,12 +473,13 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // A row has the wave once it has been played, and keeps it: it goes back to its name only when it is somewhere new.
   const started = e.begun || e.playing || !!e.starting;
   const tools: RowTools = {
+    fixed,
     lineStop: said.length > 1 ? { on: lineStop, set: setLineStop } : undefined,
     cast: teacher && cast.length > 1 ? { names: cast, muted, set: setMuted } : undefined,
     script: canToggleScript ? { open: showScript, toggle: () => setOpen(!showScript) } : undefined,
   };
   const ticks = stops.points.length > 0 && <PauseTicks points={stops.points} duration={e.duration || e.m.duration || 0} open={stops.open} onShow={stops.show} />;
-  const wave = <RowWave e={e} classId={classId} mediaId={mediaId} lines={teacher && !inline ? lines : undefined} locked={used || waiting} range={teacher ? range : null} onRange={teacher && !inline ? (r) => rules.set({ range: r }) : undefined}>{ticks}</RowWave>;
+  const wave = <RowWave e={e} classId={classId} mediaId={mediaId} lines={teacher && !inline ? lines : undefined} locked={still} range={teacher ? range : null} onRange={teacher && !inline ? (r) => rules.set({ range: r }) : undefined}>{ticks}</RowWave>;
   const playsLeft = plays > 0 ? (teacher ? tr(`Learners: ${plays === 1 ? '1 play' : plays + ' plays'}`) : used ? 'No plays left' : `${plays - e.ends} ${plays - e.ends === 1 ? 'play' : 'plays'} left`) : undefined;
   const selected = range && <>
     <button type="button" className={'mp-b mp-loop' + (loop ? ' on' : '')} onClick={() => rules.set({ loop: !loop })} aria-pressed={loop} aria-label="Loop the selected part" data-tip={loop ? 'Looping the selected part' : 'Loop the selected part'}>
@@ -478,9 +487,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     </button>
     <button type="button" className="mp-b mp-clear" onClick={() => rules.set({ range: null })} aria-label="Clear the selection" data-tip="Clear the selection">×</button>
   </>;
-  const seekLine = (t: number) => { e.seek(t); if (!e.playing && !used && !waiting) e.play(); };
-  if (inline) return <span ref={root} className="mp mp-inline" role="group" aria-label={name} data-on={started || undefined}>
-    <SlimRow inline e={e} name={name} tools={tools} locked={used || waiting} started={started} wave={wave} inside={showScript && <Follow e={e} lines={lines} onSeek={waiting ? undefined : seekLine} />} />
+  const seekLine = still ? undefined : (t: number) => { e.seek(t); if (!e.playing) e.play(); };
+  if (inline) return <span ref={root} data-sound={mediaId} className="mp mp-inline" onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined}>
+    <SlimRow inline e={e} name={name} tools={tools} locked={used || waiting} started={started} wave={wave} inside={showScript && <Follow e={e} lines={lines} onSeek={seekLine} />} />
     {playsLeft && <span className="mp-plays">{playsLeft}</span>}
     {spokenLine && e.playing && <FloatBy className="mp-cap" role="group" label="Script"><LineNow e={e} lines={lines} /></FloatBy>}
     {waiting && <span className="mp-note">Your teacher plays this for the class.</span>}
@@ -490,7 +499,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   </span>;
 
   return (
-    <div ref={root as RefObject<HTMLDivElement>} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined}>
+    <div ref={root as RefObject<HTMLDivElement>} data-sound={mediaId} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined}>
       {e.video ? <>
         <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} lineStop={lineStop} onLineStop={setLineStop} />
         {(plays > 0 || extra) && <div className="mp-head"><span className="mp-title">{name}</span>{playsLeft && <span className="mp-plays">{playsLeft}</span>}{extra}</div>}
@@ -511,7 +520,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       {showScript && (
         <>
           {editing && scriptMode !== 'karaoke' && <span className="mp-note mp-for">{scriptMode === 'none' ? 'Script: only you see it' : scriptMode === 'after' ? tr('Script: learners see it after listening') : tr('Script: learners open it with a button')}</span>}
-          <Follow e={e} lines={lines} onSeek={waiting && !teacher ? undefined : seekLine} />
+          <Follow e={e} lines={lines} onSeek={seekLine} />
         </>
       )}
       {teacher && <NotUpYet classId={classId} mediaId={mediaId} />}

@@ -1,0 +1,112 @@
+// The one player for sound, as learners and teachers use it: its size, its keys, one sound at a time, and the bar at the
+// foot of a task that keeps a recording at hand while the learner is at the questions.
+import assert from 'node:assert/strict';
+
+const WORDS = [{ t: 0, e: 3.8, who: 'Ana', text: 'Where did you go on Sunday?' }, { t: 4, e: 7.8, who: 'Ben', text: 'We went to the harbour.' }, { t: 8, e: 11.8, who: 'Ana', text: 'Was it cold there?' }, { t: 12, e: 15.8, who: 'Ben', text: 'Yes, but the sun came out.' }];
+/** A lesson with a recording above its questions, one inside a line, and a task without any. */
+export async function lesson(p, demo, { type = 'lesson', plays = 0, script = WORDS, mode = 'karaoke', seconds = 16, style = 'adult' } = {}) {
+  return p.evaluate(async ({ demo, type, plays, script, mode, seconds, style }) => {
+    const { saveSound } = await import('/src/lib/archive.ts'), { encodeMp3 } = await import('/src/lib/audioEncode.ts'), r = 8000;
+    const tone = (f) => encodeMp3(Float32Array.from({ length: r * seconds }, (_, i) => Math.sin((i * f) / r) * 0.3), r, 'small');
+    const one = (await saveSound(demo.classId, await tone(1400), { title: 'At the harbour', script, duration: seconds })).mediaId, two = (await saveSound(demo.classId, await tone(2100), { title: 'The second talk', script: [], duration: seconds })).mediaId;
+    await new Promise((x) => setTimeout(x, 300));
+    const fs = JSON.parse(localStorage.mockfs), root = `classes/${demo.classId}/items/heard`, text = (t) => ({ type: 'text', text: t }), para = (...a) => ({ type: 'paragraph', content: a.map((x) => (typeof x === 'string' ? text(x) : x)) }), gap = (id) => ({ type: 'gap', attrs: { id, answers: [] } });
+    const media = (id, title, scriptMode) => ({ type: 'media', attrs: { media: id, kind: 'audio', title, scriptMode, plays } });
+    fs[`classes/${demo.classId}`].lessonStyle = style;
+    fs[root] = { type, title: 'Sunday', order: 700, hidden: false, locked: false, mode: 'online', taskCount: 3, createdAt: Date.now() };
+    const task = (id, order, title, content) => { fs[`${root}/tasks/${id}`] = { kind: 'task', title, instructions: 'Listen and answer.', order, hidden: false, locked: false, content: { type: 'doc', content } }; };
+    task('one', 0, 'The harbour', [media(one, 'At the harbour', mode), ...Array.from({ length: 24 }, (_, i) => para(`Question ${i + 1}: what did they say? `, gap('g' + i))), media(two, 'The second talk', 'none')]);
+    task('two', 1, 'In a line', [para('Listen to Ben ', { type: 'inlineMedia', attrs: { media: one, kind: 'audio', title: 'At the harbour', scriptMode: mode, plays, size: 'm' } }, ' and write what he says. '), para('He says ', gap('z1'), '.')]);
+    task('three', 2, 'Your turn', [para('Where do you go on Sundays? ', gap('y1'))]);
+    fs[`${root}/tasks/one/private/key`] = Object.fromEntries(Array.from({ length: 24 }, (_, i) => ['g' + i, { kind: 'gap', answers: ['x'] }]));
+    localStorage.mockfs = JSON.stringify(fs);
+    return { one, two };
+  }, { demo, type, plays, script, mode, seconds, style });
+}
+export const patch = (p, path, more) => p.evaluate(({ path, more }) => { const fs = JSON.parse(localStorage.mockfs); fs[path] = { ...fs[path], ...more }; localStorage.mockfs = JSON.stringify(fs); window.dispatchEvent(new StorageEvent('storage', { key: 'mockfs' })); }, { path, more });
+const secs = (t) => t.split(':').reduce((m, x) => m * 60 + Number(x), 0);
+export const at = (row) => row.locator('.mp-now').first().innerText().then(secs);
+export const row = (p, name) => p.locator(`.mp[aria-label="${name}"]`);
+export const plays = (p, name, on = true) => p.locator(`.mp[aria-label="${name}"] .mp-play[aria-label^="${on ? 'Pause' : 'Play'}"]`).waitFor();
+/** Every sound the page has made, so a test can hear how many are on. */
+export const listen = (ctx) => ctx.addInitScript(() => { window.__sounds = []; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function (...a) { if (!window.__sounds.includes(this)) window.__sounds.push(this); return play.apply(this, a); }; window.__on = () => window.__sounds.filter((x) => !x.paused && !x.ended && !/^data:audio\/wav/.test(x.currentSrc)).length; });
+
+export const playerJourneys = ({ session, axe, BASE, out }) => {
+  const as = async (b, opts, seed) => { const s = await session(b, { as: 'Mia' }), { p, demo } = s; await listen(s.ctx); const made = await lesson(p, demo, seed), uid = await p.evaluate(() => sessionStorage.getItem('mockuid')); await p.setViewportSize(opts); p.setDefaultTimeout(60000); const open = async (task) => { await p.goto(`${BASE}/learn/heard?task=${task}`); await p.locator('.mp-play, .task-title').first().waitFor({ timeout: 90000 }); }; return { ...s, made, uid, open }; };
+  return {
+    'The player: one row that stays the same size, the arrow keys, and Say that again': async (b) => {
+      const s = await as(b, { width: 1000, height: 700 }), { p } = s;
+      for (const width of [1000, 320]) {
+        await p.setViewportSize({ width, height: 700 }); await s.open('one');
+        const mp = row(p, 'At the harbour'), q = p.getByText('Question 1:'), top = () => q.evaluate((e) => Math.round(e.getBoundingClientRect().top)), box = () => mp.evaluate((e) => Math.round(e.getBoundingClientRect().height)), rest = [await top(), await box()];
+        assert.equal(await mp.locator('.mp-row').evaluate((e) => e.offsetHeight), 44); assert.equal(await mp.locator('.mp-time').innerText(), '0:16');
+        await p.getByRole('button', { name: 'Play At the harbour' }).click(); await plays(p, 'At the harbour'); await p.waitForFunction(() => /0:0[1-9]/.test(document.querySelector('.mp-now')?.textContent));
+        assert.deepEqual([await top(), await box()], rest, `${width}: something moved when it started`);
+        assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: wider than the screen`); await axe(p, `The player while it plays at ${width} px`, out);
+      }
+      await p.setViewportSize({ width: 1000, height: 700 }); await s.open('one'); const mp = row(p, 'At the harbour'), play = mp.locator('.mp-play');
+      await play.click(); await plays(p, 'At the harbour'); await play.focus();
+      await p.keyboard.press('ArrowRight'); const on = await at(mp); assert.ok(on >= 5, `Right: ${on}`); await p.keyboard.press('ArrowLeft'); assert.ok((await at(mp)) < on - 2, 'Left goes back');
+      await mp.getByRole('button', { name: 'Back 5 seconds' }).click(); assert.ok((await at(mp)) <= 3);
+      // In an answer the arrows and Space belong to the writing.
+      const field = p.locator('.gap-input, .frame-body input[type=text]').first(); await field.click(); const was = await at(mp); await field.pressSequentially('a b'); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); assert.equal(await field.inputValue(), 'a b'); assert.ok((await at(mp)) >= was, 'an arrow in an answer moved the recording'); assert.equal(await p.locator('.task-title').innerText(), 'The harbour');
+      // Say that again: back to where the line began, and from its first second to the line before.
+      const slider = mp.getByRole('slider', { name: 'Place in the recording' }), again = mp.getByRole('button', { name: 'Say that again' });
+      await slider.focus(); while ((await at(mp)) < 5) await p.keyboard.press('ArrowRight'); while ((await at(mp)) < 6) await p.waitForTimeout(100);
+      if ((await at(mp)) < 8) { await again.click(); const t = await at(mp); assert.ok(t >= 4 && t <= 5, `again: ${t}`); }
+      await play.click(); await plays(p, 'At the harbour', false); assert.match(await slider.getAttribute('aria-valuetext'), /^\d+ seconds? of 16 seconds$/);
+      // No times, no such button.
+      const other = row(p, 'The second talk'); await other.scrollIntoViewIfNeeded(); await other.locator('.mp-play').click(); await plays(p, 'The second talk'); assert.equal(await other.getByRole('button', { name: 'Say that again' }).count(), 0); assert.equal(await other.getByRole('button', { name: 'Back 5 seconds' }).count(), 1);
+      return s;
+    },
+    'The player: one sound at a time, and a press before it is here plays it when it is': async (b) => {
+      const s = await as(b, { width: 1000, height: 900 }), { p } = s; await s.open('one');
+      const first = row(p, 'At the harbour'), second = row(p, 'The second talk');
+      await first.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForFunction(() => window.__on() === 1);
+      await second.scrollIntoViewIfNeeded(); await second.locator('.mp-play').click(); await plays(p, 'The second talk'); await first.locator('.mp-play[aria-label^="Play"]').waitFor(); assert.equal(await p.evaluate(() => window.__on()), 1, 'two recordings at once');
+      // A flashcard, a sample or a sound of a word takes its turn too.
+      await p.evaluate(async () => { const { playShort } = await import('/src/lib/oneSound.ts'); const bytes = new Uint8Array(44 + 16000), v = new DataView(bytes.buffer), w = (i, t) => [...t].forEach((c, k) => { bytes[i + k] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 16036, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, 16000, true); await playShort(new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })))); });
+      await plays(p, 'The second talk', false); assert.equal(await p.evaluate(() => window.__on()), 1);
+      // Not here yet: it is never grey, the press shows it is coming, and it plays by itself when it is here.
+      await p.evaluate((path) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path, count: 40, delay: 2500 }])), `classes/${s.demo.classId}/media/${s.made.one}`);
+      await s.open('one'); const play = first.locator('.mp-play'); await play.waitFor(); assert.ok(await play.isEnabled()); await play.click(); assert.match(await play.getAttribute('aria-label'), /^Pause/); await first.locator('.mp-play.starting').waitFor(); assert.equal(await p.evaluate(() => window.__on()), 0);
+      await p.waitForFunction(() => window.__on() === 1); await first.locator('.mp-play:not(.starting)').waitFor(); await p.waitForFunction(() => /0:0[1-9]/.test(document.querySelector('.mp-now')?.textContent)); await p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
+      return s;
+    },
+    'The player: while the learner is at the questions, a thin bar keeps the recording at hand': async (b) => {
+      const s = await as(b, { width: 390, height: 760 }, { seconds: 90 }), { p, demo } = s, bar = p.locator('.sf'), root = `classes/${demo.classId}/items/heard`;
+      for (const size of [{ width: 390, height: 760 }, { width: 1100, height: 700 }]) {
+        await p.setViewportSize(size); await s.open('one'); const mp = row(p, 'At the harbour'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await bar.count(), 0, 'no bar while the player is in sight');
+        await p.locator('.frame-body .gap-input, .frame-body input[type=text]').last().scrollIntoViewIfNeeded(); await bar.waitFor(); await axe(p, `The bar at the foot at ${size.width} px`, out);
+        // It stands on the foot and covers neither its buttons nor the last answer.
+        const m = await p.evaluate(() => { const r = (x) => document.querySelector(x).getBoundingClientRect(), b = r('.sf'), f = r('.frame-foot'); return { h: b.height, gap: Math.abs(b.bottom - f.top), wide: document.documentElement.scrollWidth <= innerWidth }; }); assert.ok(m.h === 44 && m.gap < 1.5 && m.wide, JSON.stringify(m));
+        const last = p.getByText('Question 24:'); await last.evaluate((e) => e.scrollIntoView({ block: 'end' })); const over = await last.evaluate((e) => { const r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + 20, r.top + r.height / 2); return !!x?.closest('.sf'); }); assert.ok(!over, 'the bar is over the last question');
+        await bar.getByRole('button', { name: 'Pause At the harbour' }).click(); await bar.getByRole('button', { name: 'Play At the harbour' }).click(); await bar.getByRole('button', { name: 'Back 5 seconds' }).click();
+        // Another task: it goes on, and its name comes back to it.
+        await p.getByRole('button', { name: /^Next/ }).last().click(); await p.locator('.task-title', { hasText: 'In a line' }).waitFor(); await p.getByRole('button', { name: /^Next/ }).last().click(); await p.locator('.task-title', { hasText: 'Your turn' }).waitFor(); await bar.waitFor(); assert.equal(await p.evaluate(() => window.__on()), 1);
+        await bar.getByRole('button', { name: 'At the harbour', exact: true }).click(); await p.locator('.task-title', { hasText: 'The harbour' }).waitFor(); await bar.waitFor({ state: 'detached' }); await plays(p, 'At the harbour'); await p.waitForFunction(() => document.activeElement?.classList.contains('mp-play'));
+        // Close stops it.
+        await p.locator('.frame-body .gap-input, .frame-body input[type=text]').last().scrollIntoViewIfNeeded(); await bar.getByRole('button', { name: 'Close' }).click(); await bar.waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => window.__on()), 0);
+      }
+      // The teacher locks its task: it stops. So does leaving the lesson.
+      await s.open('one'); await row(p, 'At the harbour').locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.getByRole('button', { name: /^Next/ }).last().click(); await bar.waitFor(); await patch(p, `${root}/tasks/one`, { locked: true }); await bar.waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => window.__on()), 0);
+      await patch(p, `${root}/tasks/one`, { locked: false }); await s.open('one'); await row(p, 'At the harbour').locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }); await p.waitForFunction(() => !document.querySelector('.task-frame') && window.__on() === 0);
+      return s;
+    },
+    'The player: in an exam and with a number of plays, everyone hears the same': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }, { plays: 2 }), { p, demo } = s; await s.open('one');
+      const mp = row(p, 'At the harbour'), slider = mp.getByRole('slider', { name: 'Place in the recording' });
+      const same = async (what) => {
+        await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(600);
+        for (const name of ['Back 5 seconds', 'Say that again']) assert.equal(await mp.getByRole('button', { name }).count(), 0, `${what}: ${name}`);
+        const r = await slider.boundingBox(); await slider.click({ position: { x: r.width * 0.9, y: 15 }, force: true }); assert.ok((await at(mp)) < 6, `${what}: it was moved`); await mp.locator('.mp-play').focus(); await p.keyboard.press('ArrowRight'); assert.ok((await at(mp)) < 7, `${what}: a key moved it`);
+        await mp.getByRole('button', { name: 'More' }).click(); await p.getByRole('dialog', { name: 'Speed, volume and more' }).waitFor(); assert.equal(await p.getByRole('group', { name: 'Speed' }).count(), 0, `${what}: speeds`); assert.equal(await p.getByRole('switch', { name: 'Pause after each line' }).count(), 0); assert.equal(await p.getByRole('slider', { name: 'Volume' }).count(), 1); await p.keyboard.press('Escape');
+      };
+      await same('two plays');
+      await lesson(p, demo, { type: 'exam' }); await patch(p, `classes/${demo.classId}/items/heard`, { exam: { minutes: null } });
+      await s.open('one').catch(() => {}); const start = p.getByRole('button', { name: /^Start/ }); if (await start.count()) { await start.first().click(); const sure = p.getByRole('dialog').getByRole('button', { name: /^Start/ }); if (await sure.count()) await sure.click(); }
+      await mp.waitFor(); await same('an exam');
+      return s;
+    },
+  };
+};

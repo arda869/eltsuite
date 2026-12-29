@@ -13,9 +13,9 @@ export type SoundState = {
   /** How many times it has been played to the end. */ ends: number;
   /** Played since it was opened: its row shows the wave, not the name. */ begun: boolean;
   error: string; /** The file itself couldn’t be loaded. */ broken: boolean;
-  rate: number; vocalsOn: boolean;
+  rate: number; vocalsOn: boolean; /** Its player can be seen. */ seen: boolean;
 };
-const STILL: SoundState = { playing: false, starting: false, ready: false, duration: 0, ends: 0, begun: false, error: '', broken: false, rate: 1, vocalsOn: true };
+const STILL: SoundState = { playing: false, starting: false, ready: false, duration: 0, ends: 0, begun: false, error: '', broken: false, rate: 1, vocalsOn: true, seen: false };
 
 // A moment of silence, so the press itself starts the element: a sound still being fetched is then allowed to follow.
 const SILENT = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
@@ -45,7 +45,7 @@ function deck() {
   a.onplay = () => { if (real() && !a.paused) current!.begins(); };
   a.onplaying = () => { if (!real() || a.paused) return; current!.set({ playing: true, starting: false }); cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); };
   a.onwaiting = () => { if (real() && !a.paused) current!.set({ starting: true }); };
-  a.onpause = () => { if (real() && a.paused) current!.settle(a.currentTime); };
+  a.onpause = () => { if (real() && a.paused && (current!.st.playing || current!.st.starting)) current!.settle(a.currentTime); }; // stopped by the phone or a headset; a press here has said so already
   a.onended = () => { if (real() && a.ended) current!.over(); };
   a.onloadedmetadata = () => { if (!real()) return; const s = current!; if (Number.isFinite(a.duration)) s.set({ duration: a.duration }); if (Math.abs(a.currentTime - s.at) > 0.05) a.currentTime = s.at; };
   a.onerror = () => { if (real()) current!.failed(); };
@@ -66,7 +66,12 @@ export class Sound {
   /** Players on the page that show it. */ owners = 0;
   itemId = '';
   taskId = '';
-  name = '';
+  /** What the lesson calls it, where the lesson shows that. */ name = '';
+  /** All hear the same: no going back or moving. */ fixed = false;
+  /** No plays left. */ spent = false;
+  /** When it was last paused. */ stoppedAt = 0;
+  /** Counts its changes. */ version = 0;
+  private views = new Set<object>();
   /** A learner’s: it does what the teacher’s does when the teacher plays for the class. */ follows = false;
   /** The part of the recording that is played: all of it without one. */ part: { a: number; b: number } | undefined;
   /** For the player that comes back to it. */ memo: Record<string, unknown> = {};
@@ -83,12 +88,14 @@ export class Sound {
   }
   get from() { return this.part?.a ?? 0; }
   get end() { return this.part?.b ?? (this.st.duration || this.m.duration || 0); }
-  set(x: Partial<SoundState>) { this.st = { ...this.st, ...x }; this.told.forEach((f) => f()); if (current === this) tellNow(); }
+  set(x: Partial<SoundState>) { this.version++; this.st = { ...this.st, ...x }; this.told.forEach((f) => f()); if (current === this) tellNow(); }
   subscribe = (f: () => void) => { this.told.add(f); return () => void this.told.delete(f); };
   state = () => this.st;
   now = () => this.at;
   /** Told the time with every frame while it plays, and when it is moved. */
   on = (f: (t: number) => void) => { this.ears.add(f); f(this.at); return () => void this.ears.delete(f); };
+  /** A player that shows it is in sight, or no longer. */
+  view(who: object, seen: boolean) { if (seen) this.views.add(who); else this.views.delete(who); if (this.st.seen !== this.views.size > 0) this.set({ seen: this.views.size > 0 }); }
   private tell(t: number) { this.at = t; this.ears.forEach((f) => f(t)); }
 
   /** What is saved about it may be newer: a replaced recording begins anew, and what was said about the old one no longer counts. */
@@ -145,7 +152,7 @@ export class Sound {
     claimSound(this, this.pause);
     if (current !== this) { current = this; loaded = ''; }
     this.wants = true;
-    if (this.end && this.at >= this.end - 0.05) { this.at = this.from; this.rules.fresh(); }
+    if (this.end && this.at >= this.end - 0.05) this.at = this.from;
     if (this.at < this.from) this.at = this.from;
     this.set({ starting: true, begun: true, error: '' });
     if (this.src) return this.go(a);
@@ -195,6 +202,7 @@ export class Sound {
     const was = this.st.playing;
     cancelAnimationFrame(frame);
     this.wants = false;
+    this.stoppedAt = Date.now();
     this.tell(t);
     if (was || this.st.starting) this.set({ playing: false, starting: false });
     if (was) this.rules.stopped();
@@ -211,6 +219,11 @@ export class Sound {
     if (this.owners) return;
     if (current === this && keeps?.(this)) return;
     this.pause();
+    this.forget();
+  }
+  /** It begins anew the next time. */
+  forget() {
+    this.stoppedAt = 0;
     this.rules.fresh();
     this.tell(this.from);
     if (this.st.begun) this.set({ begun: false });
@@ -223,7 +236,9 @@ export const browserMayPlay = () => mayPlay;
 
 /** While a lesson is open: which sounds go on when their player has gone (another task, further down the page). */
 let keeps: ((s: Sound) => boolean) | null = null;
-export const keepSounds = (f: ((s: Sound) => boolean) | null) => { keeps = f; };
+export const keepSounds = (f: (s: Sound) => boolean) => { keeps = f; };
+/** That lesson has gone. False: another one is open by now. */
+export const dropSounds = (f: (s: Sound) => boolean) => { if (keeps !== f) return false; keeps = null; return true; };
 
 const all = new Map<string, Sound>();
 const MANY = 200;
