@@ -58,6 +58,13 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await d.locator('.aw-line.is-stop', { hasText: 'You’ve used all of this week’s AI. Starts again on Monday. All your work is safe, and everything that doesn’t use AI still works.' }).waitFor();
     must(await d.getByRole('button', { name: 'Write the script', exact: true }).isDisabled(), 'The button works with nothing left');
     await axe(p, 'An AI window with the week used up'); await pic(p, '4-window-100');
+    // The limit all teachers share: nobody's fault, and it says when it is back, though most of their own week is left.
+    await set(p, { used: 0.2 * START, monthOut: true });
+    d = await listening(p); await d.getByRole('textbox').first().fill('Two friends plan a trip to Bath');
+    await d.locator('.aw-line.is-stop').getByText(/^The AI that all teachers share has been used up for this month\. It starts again on \d+ \w+\. All your work is safe, and everything that doesn’t use AI still works\.$/).waitFor();
+    must(await d.getByRole('button', { name: 'Write the script', exact: true }).isDisabled(), 'The button works with nothing left for the month');
+    await axe(p, 'An AI window with the month used up'); await pic(p, '4b-window-month');
+    await set(p, { used: START });
     // Everything else goes on: the lesson opens and is written in.
     await p.goto(lesson); const box = p.locator('.ProseMirror').first(); await box.waitFor(); await box.click(); await p.keyboard.type('Still writing. '); await p.locator('.save-state.saved').waitFor({ state: 'attached' });
 
@@ -110,12 +117,16 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await p.getByRole('dialog').getByRole('button', { name: 'Turn it on', exact: true }).click(); await panel.getByText('Teachers use their week.', { exact: false }).waitFor();
     must((await saved()).on === true && (await saved()).monthCapMicroUsd === 100000000, 'It didn’t turn on with its limit'); must(await cap.inputValue() === '100.00', await cap.inputValue());
     // The limit for all teachers together can be changed, and says when it is nearly gone, here and on the Overview.
-    await cap.fill('lots'); must(await save.isDisabled(), 'Words can be saved as the limit'); must(!(await panel.locator('.week-near').count()), 'It warns too early');
+    await cap.fill('lots'); must(await save.isDisabled(), 'Words can be saved as the limit'); must(!(await panel.locator('.week-near').count()), 'It warns too early'); await panel.getByText('What stays as it was', { exact: true }).click(); await panel.getByText('covers everything that takes from a teacher’s week', { exact: false }).waitFor();
     await cap.fill('50'); await save.click(); await panel.getByText('Saved.', { exact: false }).waitFor(); must((await saved()).monthCapMicroUsd === 50000000 && (await saved()).plans.teacher === 2000000, 'The limit wasn’t saved');
     await p.evaluate(() => localStorage.setItem('mockMonthUsed', '40000000')); await p.goto(`${BASE}/admin?tab=overview`);
     await p.getByText('80% of this month’s AI limit is used', { exact: true }).waitFor(); await p.getByRole('button', { name: 'See the limit', exact: true }).click();
     await panel.locator('.week-near').getByText('80% of this month’s limit is used.', { exact: true }).waitFor(); await axe(p, 'Super Admin, the month’s limit nearly used'); await panel.locator('.week-near').evaluate((e) => e.scrollIntoView({ block: 'center' })); await pic(p, '8c-super-admin-limit');
-    await p.evaluate(() => localStorage.removeItem('mockMonthUsed'));
+    // All of it used: it says so, and where to raise it.
+    await p.evaluate(() => localStorage.setItem('mockMonthUsed', '49900000')); await p.goto(`${BASE}/admin?tab=overview`);
+    await p.getByText('100% of this month’s AI limit is used', { exact: true }).waitFor(); await p.getByText('Making things with AI has stopped for every teacher until 1 ', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Raise the limit', exact: true }).click();
+    await panel.locator('.week-near').getByText('This month’s limit is used up.', { exact: true }).waitFor(); await axe(p, 'Super Admin, the month’s limit used up'); await panel.locator('.week-near').evaluate((e) => e.scrollIntoView({ block: 'center' })); await pic(p, '8d-super-admin-limit-used');
+    await p.evaluate(() => localStorage.removeItem('mockMonthUsed')); await p.reload(); await cap.waitFor();
     // Off puts back the limit that stood before; on again is 100.
     await sw.click(); await says('The limit for all teachers together goes from $50 back to $20 a month.'); await p.getByRole('dialog').getByRole('button', { name: 'Turn it off', exact: true }).click(); await panel.getByText('$20 a month', { exact: true }).waitFor();
     must((await saved()).on === false && (await saved()).monthCapMicroUsd === undefined, 'Turning it off left the limit');

@@ -66,6 +66,39 @@ settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,versio
 made=0;await both();assert.equal(made,1);assert.equal(await spent('flashcardBudgets'),RESERVATION_PER_CALL);assert.equal(await spent('lessonPlanBudgets'),19_900_000);
 settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});
 for(const name of ['aiBudgets','gameBudgets','lessonPlanBudgets','flashcardBudgets','schwaBudgets'])await db.doc(`${name}/${month}`).delete();
+// Songs, voices, videos and the rest are held in the same limit, with the week, and settled at what they cost us.
+const {monthOutWords,nextMonth}=await import('../../functions/ai/month-budget.js'),shared=()=>spent('aiBudgets');
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});
+const demir=await make('wk_demir','teacher',{plan:'teacher'}),song=estimateMicroUsd('song');
+await job(demir,'song',async()=>{assert.equal(await shared(),song);await spend(100);});assert.equal(await shared(),1000);
+await job(demir,'lyrics',()=>spend(9000));assert.equal(await shared(),91_000,'the month counts what is over the estimate, though the teacher’s week doesn’t');assert.equal((await week('wk_demir')).usedMicroUsd,1000+estimateMicroUsd('lyrics'));
+await assert.rejects(job(demir,'lyrics',async()=>{await spend(200);throw Error('stopped');}));assert.equal(await shared(),93_000,'a job that came to nothing still cost us');
+await assert.rejects(job(demir,'song',async()=>{await beginAttempt({provider:'google',model:'lyria-3.5'});throw Error('lost');}));assert.equal(await shared(),93_000+song,'a cost we don’t know keeps what was held');
+await job(demir,'lessonActivities',()=>spend(100));assert.equal(await shared(),93_000+song,'a task keeps back its own money, so it isn’t held twice');
+await job(boss,'song',()=>spend(100));assert.equal(await shared(),93_000+song,'super admins are apart');
+// Two different kinds at once, a song and flashcards, with room for one: never past the limit.
+await put('aiBudgets',60_000_000-RESERVATION_PER_CALL);made=0;
+const pair=await Promise.allSettled([withCosts({uid:capped.uid},()=>draftFlashcards({auth:capped,data:CARDS},{db,generateImpl:slow})),job(demir,'song',async()=>{made++;await new Promise(r=>setTimeout(r,300));await spend(1);})]);
+assert.equal(made,1);assert.ok(await shared()<=60_000_000);assert.ok(pair.some(r=>r.reason?.details?.monthly&&r.reason.message===monthOutWords()));
+const eight=await usageContext(db,demir);await put('aiBudgets',60_000_000-RESERVATION_PER_CALL-song-5);
+assert.equal((await Promise.allSettled(Array.from({length:8},()=>db.runTransaction(tx=>chargeFeature(tx,db,eight,'song'))))).filter(r=>r.status==='fulfilled').length,2);assert.ok(await shared()<=60_000_000);
+// At the limit: words that say when, in the same way for every job, a number for Super Admin, and no money for teachers.
+await put('aiBudgets',60_000_000);
+for(const feature of ['speech','song','videoScene','writingFeedback','pronunciation','transcription','lessonImage','designerImage','speakingPractice'])await assert.rejects(job(demir,feature,undefined,feature==='lessonImage'?{job:'picture'}:{size:5}),e=>e.code==='resource-exhausted'&&e.message===monthOutWords()&&e.details.monthly===true&&e.details.startsAgainAt===nextMonth());
+const seen=await teacherWeek(db,demir);assert.equal(seen.monthOut,true);assert.equal(seen.monthStartsAgainAt,nextMonth());assert.doesNotMatch(JSON.stringify(seen),/icroUsd|60000000/);
+assert.equal((await call(boss,{action:'weekGet'})).monthOut,true);
+// Speaking in an exam or a live lesson, feedback on it, and what comes with a task: never refused, and counted.
+for(const [feature,options] of [['speakingPractice',{size:300,finish:true}],['speakingFeedback',{finish:true}],['lessonImage',{job:'taskPicture',finish:true}]]){const was=await shared();await job(demir,feature,async()=>{assert.equal(await shared(),was+estimateMicroUsd(options.job??feature,options.size));await spend(10);},options);assert.equal(await shared(),was+100);}
+// Raised, it goes on at once.
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:70_000_000,version:settings.version});await job(demir,'song',()=>spend(1));assert.equal((await teacherWeek(db,demir)).monthOut,undefined);
+// Off: nothing of theirs is held or counted. What they cost before the switch counts when it goes on, once.
+settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,version:settings.version});const quiet=await shared();
+// Off, the daily limits hold again, and she has made her songs for today.
+await assert.rejects(job(demir,'song'),e=>/daily uses/.test(e.message));await db.doc(`aiFeatureUsage/wk_demir/days/${day}`).delete();
+await job(demir,'song',()=>spend(700));await job(demir,'lessonActivities',()=>spend(900));await job(boss,'song',()=>spend(800));assert.equal(await shared(),quiet);
+for(const on of [true,false,true]){settings=await call(boss,{action:'weekSave',on,plans:settings.plans,version:settings.version});if(on)assert.equal(await spent('monthBeforeBudgets'),7000,'the song alone: not the task, which has a budget, nor what was already in the limit, nor a super admin’s');}
+assert.equal(settings.monthUsedMicroUsd,await shared()+7000);
+for(const name of ['aiBudgets','monthBeforeBudgets'])await db.doc(`${name}/${month}`).delete();
 // Off: back to the one before. On again: 100.
 settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});assert.equal(settings.monthCapMicroUsd,20_000_000);assert.equal(await capNow(),20_000_000);assert.equal((await control()).monthCapMicroUsd,undefined);
 settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});assert.equal(await capNow(),100_000_000);

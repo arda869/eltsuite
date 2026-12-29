@@ -90,7 +90,7 @@ export async function answerSchwa(req, { db = getFirestore(), generateImpl = gen
     });
   } catch (e) {
     // The written answers still work without this, so it is never an error on the teacher's screen.
-    return { kind: e instanceof HttpsError && e.code === 'resource-exhausted' ? 'limit' : 'none' };
+    return { kind: e instanceof HttpsError && e.code === 'resource-exhausted' && !e.details?.monthly ? 'limit' : 'none' };
   }
   try {
     showJob('schwa_answer', null);

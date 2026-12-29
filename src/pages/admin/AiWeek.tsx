@@ -11,7 +11,7 @@ import { Panel, plural } from './ui';
 
 /** What three things cost us, in millionths of a dollar. */
 type Worth = { task: number; picture: number; plan: number };
-type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number; sharedUsedMicroUsd: number };
+type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number; sharedUsedMicroUsd: number; monthOut: boolean; monthStartsAgainAt: number };
 type Past = { complete: boolean; unknown: number; weeks: { week: string; teachers: number; over: number; highestMicroUsd: number; typicalMicroUsd: number }[] };
 export type TeacherWeek = { worth: Worth; on: boolean; plan: Plan; planMicroUsd: number; ownMicroUsd: number | null; amountMicroUsd: number; usedMicroUsd: number; heldMicroUsd: number; kinds: { kind: string; microUsd: number }[]; startsAgainAt: number };
 const call = async <T,>(data: Record<string, unknown>) => (await httpsCallable<Record<string, unknown>, T>(getFunctions(app, 'us-central1'), 'adminAiUsage', { timeout: 60000 })(data)).data;
@@ -30,12 +30,15 @@ const short = (n: number) => usd(n).replace(/\.00$/, '');
 /** From here on, super admins are told that the month's limit is close. */
 const NEAR_CAP = 0.8;
 const sharePct = (used: number, cap: number) => (cap > 0 ? Math.floor((used / cap) * 100) : 100);
-/** How much of the month's limit for all teachers together has gone, as a percentage, once it is 80% or more. */
+/** 1 January: the first of next month, in UTC, when the limit starts again. */
+const monthStarts = (w: { monthStartsAgainAt: number }) => new Date(w.monthStartsAgainAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+export type AiMonth = { percent: number; out: boolean; on: boolean; starts: string };
+/** How the month's limit for all teachers together stands, once 80% or more of it has gone. */
 export function useAiMonthNear() {
-  const [near, setNear] = useState(0);
+  const [near, setNear] = useState<AiMonth | null>(null);
   useEffect(() => {
     let here = true;
-    call<Week>({ action: 'weekGet' }).then((w) => { if (here && w.monthUsedMicroUsd >= w.monthCapMicroUsd * NEAR_CAP) setNear(sharePct(w.monthUsedMicroUsd, w.monthCapMicroUsd)); }, (e) => console.error(e));
+    call<Week>({ action: 'weekGet' }).then((w) => { if (here && (w.monthOut || w.monthUsedMicroUsd >= w.monthCapMicroUsd * NEAR_CAP)) setNear({ percent: sharePct(w.monthUsedMicroUsd, w.monthCapMicroUsd), out: w.monthOut, on: w.on, starts: monthStarts(w) }); }, (e) => console.error(e));
     return () => { here = false; };
   }, []);
   return near;
@@ -72,7 +75,7 @@ export function AiWeekSettings() {
       : `Turn off the weekly allowance? The daily limits come back. The limit for all teachers together goes ${saved.monthCapMicroUsd === saved.capBeforeMicroUsd ? 'back to' : `from ${short(saved.monthCapMicroUsd)} back to`} ${short(saved.capBeforeMicroUsd)} a month. ${saved.sharedUsedMicroUsd >= saved.capBeforeMicroUsd ? `More than that is used already, so making tasks, lessons and imports with AI stops for every teacher until next month. ` : ''}What teachers have used this week is kept.`, { ok: on ? 'Turn it on' : 'Turn it off' });
     if (yes) await save(on, saved.plans);
   };
-  const near = !!saved && saved.monthUsedMicroUsd >= saved.monthCapMicroUsd * NEAR_CAP;
+  const near = !!saved && (saved.monthOut || saved.monthUsedMicroUsd >= saved.monthCapMicroUsd * NEAR_CAP);
   const lookBack = async () => {
     setLooking(true); setError('');
     try { setPast(await call<Past>({ action: 'weekLookBack' })); } catch (e) { console.error(e); setError('We couldn’t look at the last four weeks. Try again.'); }
@@ -95,7 +98,9 @@ export function AiWeekSettings() {
           ? <Dollars label="Limit for all teachers together, dollars a month" per="a month" value={cap} disabled={busy} onChange={(v) => { setCap(v); setNote(''); }} />
           : <span>{short(saved.monthCapMicroUsd)} a month</span>}<span className="hint">{micro(cap) === null ? 'Write an amount from 0 to 1,000.' : `${usd(saved.monthUsedMicroUsd)} of it is used or set aside this month.${saved.on ? '' : ` It goes to ${short(saved.capOnMicroUsd)} when you turn the allowance on.`}`}</span></div>
         <p className="hint">Schwa’s questions have their own limit of {short(saved.capBeforeMicroUsd)} a month.</p>
-        {near && <p role="status" className="week-near"><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, most AI stops for every teacher until next month. {saved.on ? 'Raise the limit here if you need to.' : ''}</p>}
+        {near && <p role="status" className="week-near">{!saved.on ? <><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, making tasks, lessons and imports with AI stops for every teacher until {monthStarts(saved)}.</>
+          : saved.monthOut ? <><b>This month’s limit is used up.</b> Making things with AI has stopped for every teacher until {monthStarts(saved)}. To start it again now, raise the limit above and save.</>
+          : <><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, making things with AI stops for every teacher until {monthStarts(saved)}. Raise the limit above if you need to.</>}</p>}
         <div className="week-acts">
           <button type="button" className="btn primary" disabled={!dirty || bad || busy} onClick={() => void save(saved.on, { ...saved.plans, ...amounts })}>{busy ? 'Saving…' : 'Save the amounts'}</button>
           <button type="button" className="btn" disabled={!dirty || busy} onClick={() => take(saved)}>Discard changes</button>
@@ -108,7 +113,7 @@ export function AiWeekSettings() {
           <p className="hint">From what was really spent, beside the amounts saved now. Super admins are counted too.{past.unknown > 0 && ` ${plural(past.unknown, 'call')} had no price, so it is a little low.`}{!past.complete && ' There were too many calls to read them all, so it is low.'}</p>
         </div>}
         <details className="week-more"><summary>What stays as it was <Chevron /></summary>
-          <p className="hint">With the allowance on, the limit for all teachers together covers tasks, lessons and their pictures and recordings, imports, lesson plans, flashcards, quizzes, definitions, paper instructions, learning reports and language analysis. When it runs out, those stop for everyone, whatever is left of their week. Voices, songs, videos, speaking, writing feedback and pronunciation take from a teacher’s week, but not from this limit. The daily spending stops in AI costs stay too. A teacher can start 500 jobs a day at most, and a learner ten speaking conversations.</p>
+          <p className="hint">The limit for all teachers together covers everything that takes from a teacher’s week. Voice notes, words read aloud, videos made into MP4 and the check of an AI connection are outside both, and keep their daily counts. Schwa’s questions are outside too. The daily spending stops in AI costs stay. A teacher can start 500 jobs a day at most, and a learner ten speaking conversations.</p>
         </details>
       </>}
     </Panel>
