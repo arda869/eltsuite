@@ -1,4 +1,5 @@
 import { inWords } from '../functions/emoji/teaching.js';
+import { NO_TEACHER } from '../functions/orgs/no-teacher.js';
 import { frame as brandedFrame, pad, h1 } from './email-layout.mjs';
 import { deliverPendingInvitations } from '../functions/notifications/invitation-delivery-logic.js';
 import { processReplyMailbox, postEmailReply } from './mail-replies.mjs';
@@ -247,6 +248,39 @@ if (asked.length) {
     console.log('Invitation requests emailed', asked.length);
   } catch (e) {
     console.error('Invitation request email failed', e?.message);
+  }
+}
+
+// ------------------------------------------------------------------ classes that need a teacher
+// A teacher left an organisation by themselves (functions/orgs/leave-core.js), and nobody else teaches some of its
+// classes. Its admins get one email, that names them. The note itself goes a month after everything is done.
+for (const d of (await db.collection('orgLeavers').where('state', '==', 'done').get()).docs) {
+  const left = d.data();
+  if (left.tell !== 'waiting') {
+    if (Date.now() - (left.doneAt ?? 0) > 30 * 864e5) await d.ref.delete();
+    continue;
+  }
+  try {
+    const org = (await db.collection('orgs').doc(left.org).get()).data();
+    const still = [];
+    for (const [id, c] of Object.entries(left.classes ?? {})) {
+      const now = c.to === NO_TEACHER ? (await db.collection('classes').doc(id).get()).data() : null;
+      if (now?.teacherId === NO_TEACHER && now.status !== 'deleted') still.push(now.name);
+    }
+    const to = org?.adminEmails ?? [];
+    if (still.length && to.length) {
+      const one = still.length === 1, title = `${left.name} has left ${org.name}`, at = `${SITE}/org-admin?org=${left.org}&tab=classes&f=noteacher`;
+      const say = `${one ? 'One class has' : `${still.length} classes have`} no teacher now. Choose who takes over. The lessons and learners’ work are all still there.`;
+      await mail.sendMail({
+        from: FROM, to, subject: `${title}: ${one ? 'a class needs' : `${still.length} classes need`} a teacher`,
+        text: `${title}.\n\n${say}\n\n${still.join('\n')}\n\nChoose a teacher: ${at}`,
+        html: frame(title, `<p style="margin:0 0 12px">${esc(say)}</p><ul style="margin:0 0 16px;padding-left:20px">${still.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><p style="margin:0"><a href="${at}">Choose a teacher</a></p>`, `You get this because you’re an admin of ${esc(org.name)}.`),
+      });
+      console.log('Admins told about classes without a teacher', still.length);
+    }
+    await d.ref.update({ tell: Date.now() });
+  } catch (e) {
+    console.error('The email about classes without a teacher failed', e?.message);
   }
 }
 

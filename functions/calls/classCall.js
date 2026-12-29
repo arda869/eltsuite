@@ -233,12 +233,19 @@ export async function classRemove({ db, rtdb, sfu, uid, data, now = Date.now() }
   if (!other || other.host) refuse('invalid-argument', 'That person isn’t in this call.');
   const c = await read(db, `ownCalls/${data.call}`);
   await db.doc(`ownRooms/${c.classId}`).set({ out: { [other.key]: now } }, { merge: true });
-  const x = (await live(rtdb, data.call, `sfu/${data.who}`).get()).val();
-  const k = data.who;
-  await live(rtdb, data.call).update({ [`who/${k}`]: null, [`here/${k}`]: null, [`sig/${k}`]: null, [`on/${k}`]: null, [`sfu/${k}`]: null, [`gone/${k}`]: true });
-  const shut = (s, mids) => (s && mids.length ? sfu.close(s, mids).catch((e) => console.error('Someone removed could not be cut off.', e?.message)) : null);
-  await Promise.all([shut(x?.send?.s, Object.values(x?.send?.tracks ?? {}).map((t) => t.mid)), shut(x?.take?.s, Object.keys(x?.take?.mids ?? {}).map((m) => m.slice(1)))]);
+  await cutOff(rtdb, sfu, data.call, data.who);
   return { done: true };
+}
+async function cutOff(rtdb, sfu, call, k) {
+  const x = (await live(rtdb, call, `sfu/${k}`).get()).val();
+  await live(rtdb, call).update({ [`who/${k}`]: null, [`here/${k}`]: null, [`sig/${k}`]: null, [`on/${k}`]: null, [`sfu/${k}`]: null, [`gone/${k}`]: true });
+  const shut = (s, mids) => (s && sfu && mids.length ? sfu.close(s, mids).catch((e) => console.error('Someone removed could not be cut off.', e?.message)) : null);
+  await Promise.all([shut(x?.send?.s, Object.values(x?.send?.tracks ?? {}).map((t) => t.mid)), shut(x?.take?.s, Object.keys(x?.take?.mids ?? {}).map((m) => m.slice(1)))]);
+}
+/** A teacher stopped teaching the class (functions/orgs/leave-core.js): out of its room and its groups' rooms, if they are in one. */
+export async function putOut({ db, rtdb, sfu, classId, uid }) {
+  const room = await read(db, `ownRooms/${classId}`);
+  for (const id of [room?.call, ...Object.values(room?.groups ?? {})]) if (okId(id) && (await live(rtdb, id, `who/${uid}`).get()).exists()) await cutOff(rtdb, sfu, id, uid);
 }
 
 /** The class goes on in its Daily room: everyone in the call, and everyone who comes after, for this lesson. */

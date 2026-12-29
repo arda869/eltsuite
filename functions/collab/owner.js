@@ -47,6 +47,32 @@ export async function ownerOf(db, realtime, key, me) {
   return (await ref.get()).val();
 }
 
+/** A class is about to get another teacher (functions/orgs/leave-core.js). Its shared documents go with it, in this class
+    and in the others they are used in, so nobody in them loses their work: `owner.heirs` and `kept` say who may have
+    each class besides the teacher it had. Only the server hands a class over. Safe to run again. */
+export async function handOverDocuments(db, realtime, classId, from, to) {
+  if (!realtime || !from || !to || from === to) return;
+  const cls = db.doc(`classes/${classId}`), teacher = (await cls.get()).data()?.teacherId;
+  for (const entry of (await cls.collection('collabs').get()).docs) {
+    if (!documentKey(entry.id)) continue;
+    const known = await ownerOf(db, realtime, entry.id, { record: `classes/${classId}`, by: teacher, made: entry.createTime?.toMillis?.() ?? Date.now() });
+    if (!known?.owner?.record?.startsWith('classes/')) continue; // a file's words follow the file
+    const home = known.owner.record.slice(8), owner = (await db.doc(`classes/${home}`).get()).data(), links = {};
+    for (const [id, by] of Object.entries(known.links ?? {})) if (id === classId || home === classId) if (linkCounts(known, owner, id, by)) links[id] = by;
+    await realtime.ref(`collabAccessIndex/${entry.id}`).transaction(now => {
+      if (!now) return now; // not read yet: the database asks again with what it has
+      if (!now.owner) return undefined;
+      const kept = { ...now.kept };
+      for (const [id, by] of Object.entries(links)) kept[id] = { ...kept[id], [by]: true, ...(id === classId ? { [to]: true } : {}) };
+      return { ...now, ...(home === classId ? { owner: { ...now.owner, heirs: { ...now.owner.heirs, [to]: true } } } : {}), ...(Object.keys(kept).length ? { kept } : {}) };
+    });
+  }
+}
+/** Whether the class a document belongs to still has a teacher it was made or handed over for. */
+export const stillTheirs = (kept, owner) => !!owner && (owner.teacherId === kept.owner.by || kept.owner.heirs?.[owner.teacherId] === true);
+/** Whether another class the document is used in counts: `uid` teaches it, and teaches the document's own class, or had the class handed over. */
+export const linkCounts = (kept, owner, id, uid) => (stillTheirs(kept, owner) ? teachersOf(owner).includes(uid) || kept.kept?.[id]?.[uid] === true : kept.links?.[id] === uid);
+
 /** Before a file's words are deleted with it: are they its own? */
 export async function ownsWords(db, realtime, key, file) {
   const kept = await ownerOf(db, realtime, key, { record: `sharedDocs/${file.id}`, by: file.owner, made: ms(file.createTime) });

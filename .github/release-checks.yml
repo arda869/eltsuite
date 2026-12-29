@@ -103,6 +103,8 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
   - name: A teacher who is a learner in another class (rules and the service)
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-learning-class "node test/learning-class.mjs"
+  - name: A teacher leaves an organisation and its classes (rules and the service)
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-org-leaver "node test/org-leaver.mjs"
   - name: Class notebook rules, clean-up and who may open it
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-notebook "node test/notebook-rules.mjs"
   - name: File retention regression checks

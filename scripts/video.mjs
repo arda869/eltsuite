@@ -4,6 +4,7 @@
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { tidyRecordings } from '../functions/learning/recording-core.js';
+import { lessonOn, renewRoom, ROOM } from '../functions/learning/class-room.js';
 
 const KEY = process.env.DAILY_API_KEY;
 if (!KEY) {
@@ -29,9 +30,15 @@ for (const c of classes.docs) {
     const u = await api('/rooms/' + v.room, { properties: { enable_chat: false } });
     if (u.ok) await c.ref.set({ video: { ...v, noChat: true } }, { merge: true });
   }
+  // A teacher stopped teaching the class: it gets a new room, once no lesson is on in the old one.
+  if (v.url && v.renew) {
+    const live = (await c.ref.collection('live').doc('state').get()).data();
+    if (!lessonOn(live, Date.now())) await renewRoom({ db, api, classId: c.id }).then(() => made++, (e) => console.log('The room could not be changed for', c.id, e?.message));
+    continue;
+  }
   if (v.url && fresh) continue;
-  const name = ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
-  let room = await api('/rooms', { name, privacy: 'public', properties: { enable_screenshare: true, enable_chat: false, enable_prejoin_ui: true, start_video_off: true, start_audio_off: true, max_participants: 40, enable_people_ui: true } });
+  const name = v.room || ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  let room = await api('/rooms', { name, privacy: 'public', properties: ROOM });
   if (!room.ok) room = await api('/rooms/' + name);
   if (!room.ok) {
     console.log('A room could not be made for', c.id, room.status);
@@ -125,7 +132,7 @@ try {
     const limit = o.limits?.callMinutes;
     const over = typeof limit === 'number' && used >= limit;
     for (const c of classRooms.get(id) ?? []) {
-      const v = c.data().video ?? {};
+      const v = (await c.ref.get()).data()?.video ?? {};
       if (!!v.paused === over) continue;
       const u = await api('/rooms/' + v.room, { properties: { nbf: over ? next : null } });
       if (u.ok) await c.ref.set({ video: { ...v, paused: over } }, { merge: true });
