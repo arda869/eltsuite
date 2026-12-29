@@ -14,13 +14,14 @@ const settled = new Map<Step[], number>();
 
 export class Pace {
   at: number;
-  private gaps: number[] = []; private first = 8; private sum = 0;
+  private gaps: number[] = []; private first = 8; private wait = 0; private sum = 0;
   constructor(private steps: Step[], from = settled.get(steps) ?? 0) { this.at = Math.min(from, steps.length - 1); }
   get step() { return this.steps[this.at]; }
   /** The seconds since the last picture. True: from now on it is drawn one step (or two) lighter. */
   frame(gap: number): boolean {
-    // The first pictures after a start or a change are always slow.
-    if (this.at >= this.steps.length - 1 || this.first-- > 0) return false;
+    if (this.at >= this.steps.length - 1) return false;
+    // The first pictures after a start or a change are always slow: eight of them, or a second and a half on a phone that has not drawn so many.
+    if (this.first-- > 0 && (this.wait += gap) < 1.5) return false; this.first = 0;
     this.gaps.push(gap); this.sum += gap;
     if (this.gaps.length < 24 && !(this.sum > 1.2 && this.gaps.length >= 5)) return false;
     // The slowest few are left out: a sound being read, a word being drawn.
@@ -28,7 +29,7 @@ export class Pace {
     this.gaps = []; this.sum = 0;
     // Steady at 30 a second: the phone is saving its battery, and a lighter picture would change nothing.
     if (mean <= SLOW || (mean > 0.031 && mean < 0.036 && most[most.length - 1] - most[0] < 0.004)) return false;
-    this.at = Math.min(this.steps.length - 1, this.at + (mean > 1 / 15 ? 2 : 1)); this.first = 4; settled.set(this.steps, this.at);
+    this.at = Math.min(this.steps.length - 1, this.at + (mean > 1 / 15 ? 2 : 1)); this.first = 4; this.wait = 0.5; settled.set(this.steps, this.at);
     return true;
   }
 }
