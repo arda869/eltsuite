@@ -195,9 +195,37 @@ async function plusOne(s, BASE) {
   assert.equal(await l.p.getByRole('button', { name: '+1 minute' }).count(), 0); await l.ctx.close();
   await ctx.close();
 }
+async function notes(s, BASE) {
+  await lesson(s, TASK);
+  const { p, ctx } = await view(s, BASE, urlOf(s)), saved = async () => Object.entries(await store(p)).filter(([k]) => k.startsWith(`classes/${s.demo.classId}/privateNotes/`)).map(([, v]) => v);
+  await p.locator('.task-row').first().waitFor(); assert.equal(await p.getByRole('button', { name: /notes? to yourself/i }).count(), 0, 'nothing until there is a note');
+  await teach(p); await toolsTab(p);
+  const tile = p.locator('.class-tools').getByRole('button', { name: 'Note to yourself' }), box = p.getByRole('textbox', { name: 'Note to yourself' });
+  await tile.click(); await until(p, 'ready to type', () => box.evaluate((e) => e === document.activeElement));
+  await box.fill('Go over “since” and “for” with Mia'); await pic(p, '6-note-to-yourself');
+  // Put away half-written, it is still there. Enter saves it, and it leaves the screen.
+  await tile.click(); await box.waitFor({ state: 'detached' }); await tile.click(); assert.equal(await box.inputValue(), 'Go over “since” and “for” with Mia');
+  await box.press('Enter'); await p.getByText('Saved. It’s with this lesson, for you.').waitFor(); assert.equal(await box.inputValue(), '');
+  const [one] = await saved(); assert.deepEqual([one.uid, one.itemId, one.text, !!one.at, Object.keys(one).length], ['teacher1', s.demo.itemId, 'Go over “since” and “for” with Mia', true, 4]);
+  assert.ok(!(await p.locator('body').innerText()).includes('Go over'), 'a saved note is not on the screen while teaching');
+  // The page the class sees has no such tool.
+  await fullScreen(p); await p.waitForTimeout(800);
+  const tools = p.getByRole('button', { name: 'Class tools' }).filter({ visible: true }); if (await tools.count()) await tools.first().click();
+  assert.equal(await box.count() + await tile.count(), 0, 'no notes on the class screen');
+  const kept = await store(p); delete kept[`classes/${s.demo.classId}/live/state`]; await ctx.close();
+  // Afterwards it is in the lesson, for this teacher.
+  await s.p.evaluate((fs) => { localStorage.mockfs = JSON.stringify(fs); }, kept);
+  const after = await view(s, BASE, urlOf(s)), q = after.p, open = q.getByRole('button', { name: '1 note to yourself' });
+  await open.focus(); await q.keyboard.press('Enter'); const list = q.getByRole('dialog', { name: 'Notes to yourself' }); await list.getByText('Go over “since” and “for” with Mia').waitFor(); await pic(q, '6-notes-in-the-lesson');
+  await q.keyboard.press('Escape'); await list.waitFor({ state: 'detached' }); await open.click();
+  await list.getByRole('button', { name: 'Delete' }).click(); await q.getByRole('button', { name: 'Delete note' }).click(); await list.getByText(/^No notes yet/).waitFor(); await open.waitFor({ state: 'detached' });
+  await after.ctx.close();
+}
+
 export const readyJourneys = {
   'Timer: its last minute shows calmly to the class and to learners, with one soft note, said once': lastMinute,
   'Timer: +1 minute while it runs and after it ends, on every clock': plusOne,
+  'A note to yourself: written while teaching, never on the class screen, and in the lesson afterwards': notes,
   'Lesson time: a task’s minutes in its settings and in the lesson plan are the same, and only the teacher sees what they come to': time,
   'Find and replace in a lesson: every task’s title, instruction, text and questions, answers with them, and one Undo': finds,
   'Check this lesson: what isn’t ready is listed in the pane, opens where it is, goes as it is put right, and can be dismissed': checks,

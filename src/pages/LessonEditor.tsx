@@ -77,6 +77,7 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
+import { QuickNote, useQuickNotes } from '../editor/QuickNotes';
 import { useLessonTime } from '../editor/LessonTime';
 import { placeInDoc, selectPlace, showSpot, spanInDoc, useLessonCheck } from '../editor/LessonCheck';
 import type { LessonFind } from '../collab/DocumentEditingTools';
@@ -1112,6 +1113,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The lesson plan takes the task's place while it is open; anything that changes what you are doing closes it.
   const planOffered = !!item && item.type === 'lesson' && !session && !teachingHere;
   const lessonTime = useLessonTime(classId, itemId, tasks, planOffered && canEdit && !viewer && !phone && mode === 'edit');
+  const quickNotes = useQuickNotes({ classId, itemId, uid: user?.uid, on: !!item && !isFile && !session && !viewer && !phone && !sharingScreen && mode === 'edit' && !teachingHere });
+  const [noteOpen, setNoteOpen] = useState(false), noteDraft = useRef('');
   const planShown = planOpen && planOffered && !boardView && !nb.open && (mode === 'edit' || phone || viewer);
   const showPlan = (on: boolean) => {
     if (!on) return setPlanOpen(false);
@@ -2485,10 +2488,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const pollNow = !!(live?.poll?.open || live?.liveQuiz);
   // Where the video will be: over every tab of the pane until the call starts.
   const videoStart = c && videoHere && !callDocked ? <TeacherLiveVideo c={c} live={live} teachingHere groupSets={groupSets} docked={callDocked} only="buttons" /> : null;
+  // A quick note to yourself: never on the page the class sees or a shared screen. Presenting, it is in your own window.
+  const mayNote = teachScreen && !viewer && !session && !isFile && !phone && !!user, canNote = mayNote && !present && !sharingScreen;
+  const noteBox = user && <QuickNote classId={classId} itemId={itemId} uid={user.uid} draft={noteDraft} doc={canNote ? undefined : popout?.window.document} />;
   const classToolList: ClassTool[] = [
-    { id: 'timer', icon: 'timer', label: 'Timer', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
+    { id: 'timer', icon: 'timer', label: 'Timer', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setNoteOpen(false); setTimerMenu((v) => !v); } },
     { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
-    { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow || pollOpen, opens: pollOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setPollOpen((v) => !v); } },
+    ...(canNote ? [{ id: 'note', icon: 'edit', label: 'Note to yourself', on: noteOpen, opens: noteOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setPollOpen(false); setNoteOpen((v) => !v); } }] : []),
+    { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow || pollOpen, opens: pollOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setNoteOpen(false); setPollOpen((v) => !v); } },
     { id: 'race', icon: 'cards', label: 'Flashcards race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
     ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
     ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code and its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
@@ -2514,6 +2521,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       more={moreTools}
     >
       {timerMenu && timerSettings}
+      {noteOpen && canNote && noteBox}
       {pollOpen && <PollPane classId={classId} poll={live?.poll} here={inLesson.length} />}
     </ClassTools>
   ) : null;
@@ -2656,8 +2664,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const settingsOpen = settingsHere && !settingsEmpty;
   // The accessibility check stands in the pane until it is closed, as in Collab; with no pane it is a window.
   const a11yInPane = settingsOpen && panels.right && !panels.compact;
-  const checkLesson = () => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonA11y.close(); lessonCheck.open(); };
-  hereCommands.current = item && !viewer && !phone && !teachScreen && !present && !boardView && mode !== 'teach' ? [{ title: 'Check this lesson', sub: 'Tools', icon: 'check', keys: CHECK_KEYS.join(' '), run: checkLesson }] : [];
+  const checkLesson = () => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonA11y.close(); quickNotes.close(); lessonCheck.open(); };
+  const openNotes = () => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonA11y.close(); lessonCheck.close(); quickNotes.open(); };
+  hereCommands.current = item && !viewer && !phone && !teachScreen && !present && !boardView && mode !== 'teach' ? [{ title: 'Check this lesson', sub: 'Tools', icon: 'check', keys: CHECK_KEYS.join(' '), run: checkLesson }, ...(quickNotes.count ? [{ title: 'Notes to yourself', sub: 'From teaching this lesson', icon: 'edit', keys: 'private note reminder quick', run: openNotes }] : [])] : [];
   // Editing during the lesson: the class video stays, over the tabs of the settings.
   const callEditing = callOn && teachingHere && editWhileTeaching && settingsOpen && panels.right && !panels.compact && !phone;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
@@ -2714,7 +2723,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}
-    accessibility={() => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonCheck.close(); lessonA11y.open(); }}
+    accessibility={() => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonCheck.close(); quickNotes.close(); lessonA11y.open(); }}
     check={checkLesson}
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
@@ -2824,6 +2833,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <div className="shell wide classes-shell live-popout-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
           <div className="live-popout-head live-popout-controls"><PopoutSizeSwitch value={popoutSize} onChange={resizePopout} /><button type="button" onClick={dock} aria-label="Put it back in the lesson" title="Put it back in the lesson"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 4v16M11 9l-3 3 3 3M8 12h6"/></svg></button><button type="button" onClick={dock} aria-label="Close live answers window" title="Close window"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
           {callDocked ? <div className="rm-window" ref={setCallWindow} /> : livePanel}
+          {mayNote && !canNote && noteBox}
         </div>, popout.target)}
       {(callHere || callEditing) && task && c && (
         <Safe onFail={() => { setCallFailed(true); setCallStage('task'); void tell('Part of the call screen stopped working. You’re still in the call: it’s in a separate window now.'); }}>
@@ -2996,6 +3006,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             {draftInList==='end'&&fileDraft&&<DraftLine draft={fileDraft}/>}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={canMakeHere} ownAi={canPutText()} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
             {lessonTime.line}
+            {quickNotes.count > 0 && <button type="button" className="quick-notes-open" onClick={openNotes}><UiIcon name="edit" size={16} />{quickNotes.count === 1 ? '1 note to yourself' : `${quickNotes.count} notes to yourself`}</button>}
             {/* What to do with the tasks chosen, over “Add a task”, so no row moves. In a long list it stays in view. */}
             {canPick && picks.sel.size > 0 && <div className="ma-toolwrap task-picks">
               <SelectionBar picks={picks} here>
@@ -3012,7 +3023,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || undefined : undefined} above={<>{callEditing && <div className="cv-over" ref={setCallPane} />}{a11yInPane && lessonCheck.panel}</>}>
+            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || undefined : undefined} above={<>{callEditing && <div className="cv-over" ref={setCallPane} />}{a11yInPane && (lessonCheck.panel || quickNotes.panel)}</>}>
               {nbShown ? <>{panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close the page settings</button>}<div ref={setNbPane} /></> : <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -3312,7 +3323,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         onClose={() => { setOwnAi(false); insertBefore.current = null; }}
       />}
       {!a11yInPane && lessonA11y.panel}
-      {!a11yInPane && lessonCheck.panel}
+      {!a11yInPane && (lessonCheck.panel || quickNotes.panel)}
       {fixPick && <FixPick onClose={() => setFixPick(false)} />}
       {fix && <FixSheet at={fixAt ?? fix.at} was={fix.was} text={fix.text} gone={!fixAt} onText={(text) => setFix((f) => f && { ...f, text })} onSave={saveFix} onClose={closeFix} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
