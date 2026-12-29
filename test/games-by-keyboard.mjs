@@ -106,7 +106,7 @@ const SORT = { chair: 'Furniture', apple: 'Food', bread: 'Food' };
 check('choose', 'sort', async () => { const p = await open(url('sort', Object.entries(SORT).map((x) => x.join(':')).join('|')), { look: 'simple' }); await begin(p); await axe(p, 'the start'); await pauses(p); await answers(p, { ask: async (q) => (await heard(q)).findLast((x) => SORT[x]) ?? '', right: (c) => SORT[c] }); await finish(p); return p; });
 check('choose', 'safari', async () => {
   const p = await open(url('safari', 'ship:sheep|cup:cap', '&recorded=ship|cup'), { look: 'simple' }); await begin(p); await pauses(p);
-  for (const [n, word] of ['ship', 'cup'].entries()) { await until(p, async () => (await p.locator('.mini-dots').getAttribute('aria-label')).includes(`${n + 1} of`), 'the next word'); const was = await count(p); await choose(p, word, HOW[n]); await says(p, `Right. ${word}`, was); await held(p, 'a right answer'); }
+  for (const [n, word] of ['ship', 'cup'].entries()) { await until(p, async () => new RegExp(`Word ${n + 1} / `).test(await p.locator('.pp-count').first().textContent()), 'the next word'); const was = await count(p); await choose(p, word, HOW[n]); await says(p, `Right. ${word}`, was); await held(p, 'a right answer'); }
   await finish(p); return p;
 });
 const ODD = [{ w: '*carrot, apple, banana, pear', c: 'It’s a vegetable.' }, { w: '*sofa, plate, cup, bowl', c: 'It’s furniture.' }, { w: '*run, slow, quick, tall', c: 'It’s a verb.' }];
@@ -161,7 +161,8 @@ check('move', 'track', async () => {
   const p = await open(`minigames.html?game=track&fill=1&time=0&seed=b&share=track&words=${w(W.split('|').slice(0, 3).join('|'))}`, { look: 'simple' }); await begin(p); await pauses(p);
   const spot = () => p.evaluate(() => JSON.stringify(window.miniPlay?.()?.m?.v ?? null));
   for (const k of ['ArrowLeft', 'ArrowRight', 'a', 'd', 'w']) { const was = await spot(); await press(p, k); await until(p, async () => (await spot()) !== was, `${k} to steer`, 4000); await p.waitForTimeout(700); } await held(p, 'running');
-  await until(p, async () => { if (await isOver(p)) return true; const good = WORD[await clue(p)], list = await hits(p), at = list.find((x) => x.name === good); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000);
+  // The question and its answers are read at one go: the runner is at the gates a few seconds after they come up, and a machine that draws slowly takes a second for each look.
+  await until(p, async () => { const { ask, list } = await p.evaluate(() => ({ ask: document.querySelector('.mini-plate > span')?.innerText ?? '', list: [...document.querySelectorAll('.mini-hit')].map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })) })); if (!list.length) return isOver(p); const at = list.find((x) => x.name === WORD[ask]); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000);
   assert.match(await done(p).innerText(), /3 of 3 right/); await says(p, /is right/); await finish(p); return p;
 });
 
