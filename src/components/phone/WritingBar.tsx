@@ -7,6 +7,7 @@ import { EDITOR_COMMANDS, commandName, type EditorCommandId } from '../../lib/ed
 import { Chevron } from '../Chevron';
 import { Glyph } from '../CommandIcons';
 import { ToolButton } from '../ToolButton';
+import { drawOnLook } from '../../typing/later';
 import './writing-bar.css';
 
 /* Writing on a phone, one way in a Collab document and in the class notebook.
@@ -23,8 +24,7 @@ function useEditorNow(editor: Editor | null): Editor | null {
   const [, again] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (!editor) return;
-    editor.on('transaction', again);
-    return () => void editor.off('transaction', again);
+    return drawOnLook(editor, again);
   }, [editor]);
   return editor && !editor.isDestroyed ? editor : null;
 }

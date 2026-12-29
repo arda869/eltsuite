@@ -18,7 +18,10 @@ export function keyLabel(combo: string): string {
 // press it on (a phone, or a tablet until a keyboard is used with it). Every menu writes its shortcuts with this.
 let keyboardUsed = false;
 if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || /^(Arrow|Tab|Escape|F\d)/.test(e.key)) keyboardUsed = true; }, { capture: true, passive: true });
-export const hasKeyboard = () => typeof window === 'undefined' || (!window.matchMedia('(max-width: 640px)').matches && (keyboardUsed || window.matchMedia('(any-pointer: fine)').matches));
+// Asked of the browser once and held: each says by itself what is so now. Every row and tip on a page asks.
+const media = (query: string) => { let held: MediaQueryList | undefined; return () => (held ??= window.matchMedia(query)).matches; };
+const small = media('(max-width: 640px)'), pointer = media('(any-pointer: fine)');
+export const hasKeyboard = () => typeof window === 'undefined' || (!small() && (keyboardUsed || pointer()));
 export const keyHint = (combo: string): string | undefined => (hasKeyboard() ? keyLabel(combo) : undefined);
 
 // True while an input method is composing: the key belongs to the IME, not to the app.
