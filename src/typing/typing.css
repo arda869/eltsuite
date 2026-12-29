@@ -15,3 +15,10 @@
 /* Words put in for the teacher (easeWordsIn in marks.ts) turn from grey to ink where they stand. */
 .words-in { animation: words-in var(--t-move) var(--e-out); }
 @keyframes words-in { from { color: var(--muted); opacity: .6; } }
+
+/* The page while somebody writes (calm.ts): the bars soften and stay readable, the handles and what nobody writes with step back. */
+:root[data-calm] :is(.lesson-tools-row > *, .cd-bar > *, .suite-menus, .topbar-right > :is(.sw-spot, .cnb-open, .as-learner-btn), .dp-acts > .sw-spot, .suite-topbar .right, .dp-acts > :is(.pml, .apps-grid-anchor, .account-anchor), .panel-toggle, .pane-resizer, .pg-zoom, .dn-close, .dn-add, .aid-add, .pn-grip) { transition: opacity var(--t-move) var(--e-move); }
+:root[data-calm=''] :is(.lesson-tools-row > *, .cd-bar > *, .suite-menus) { opacity: .78; }
+:root[data-calm=''] :is(.topbar-right > :is(.sw-spot, .cnb-open, .as-learner-btn), .dp-acts > .sw-spot, .suite-topbar .right, .dp-acts > :is(.pml, .apps-grid-anchor, .account-anchor), .pg-zoom, .dn-close, .dn-add, .aid-add) { opacity: .45; }
+:root[data-calm=''] :is(.panel-toggle, .pane-resizer, .pn-grip) { opacity: 0; }
+:root[data-calm=''] :is(.block-handle, .line-add, .line-add-guide, .tbl-handle) { opacity: 0; transition: opacity var(--t-move) var(--e-move); }

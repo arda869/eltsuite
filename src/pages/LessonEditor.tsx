@@ -158,6 +158,7 @@ import { ToolRowContext } from '../editor/toolRow';
 import { LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { wordCount } from '../collab/documentStats';
+import { useNoCalm } from '../typing/calm';
 import { sameParts } from '../typing/look';
 import { useAheadState } from '../typing/later';
 import { INSTR_PICTURES } from '../editor/Picture';
@@ -916,6 +917,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const callScreenOn = useLessonScreen() !== false;
   const [callFailed, setCallFailed] = useState(false);
   const callOpen = useOpenCall();
+  useNoCalm(teachingHere);
   const [callPane, setCallPane] = useState<HTMLElement | null>(null);
   const [callWindow, setCallWindow] = useState<HTMLElement | null>(null);
   const [callCenter, setCallCenter] = useState<HTMLElement | null>(null);

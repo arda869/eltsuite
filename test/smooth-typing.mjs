@@ -203,10 +203,41 @@ async function touches(s, BASE) {
   return s;
 }
 
+async function calm(s, BASE) {
+  const { p, demo: d } = s, on = () => p.evaluate(() => document.documentElement.dataset.calm === ''), write = async (words = ' and more and more words here and there') => { await p.keyboard.type(words, { delay: 45 }); await p.waitForTimeout(700); };
+  const opacity = (sel) => p.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetHeight).map((e) => +getComputedStyle(e).opacity), sel), settled = () => p.waitForTimeout(450);
+  for (const [where, open, bar] of [['lesson', openLesson, '.lesson-tools-row > *'], ['document', openDoc, '.cd-bar > *']]) {
+    await open(p, BASE, d); await put(p, [para('Some words')]); await into(p, 'Some words', 10); await p.mouse.move(600, 500); await p.mouse.move(610, 480);
+    await p.keyboard.type('ab'); await p.waitForTimeout(1700); assert.equal(await on(), false, `${where}: two letters put right`); await p.waitForTimeout(1200);
+    // While the letters come, not at the first pause.
+    await p.keyboard.type(' and more and more words here and there', { delay: 60 }); assert.equal(await on(), true, `${where}: it didn’t calm`); await settled();
+    // The bars soften and can still be read and found; the handles at the sides go.
+    const bars = await opacity(bar); assert.ok(bars.length && bars.every((o) => o >= .7 && o < 1), `${where}: the bar is at ${bars}`); assert.ok((await opacity('.suite-menus')).every((o) => o >= .7));
+    assert.ok((await opacity('.panel-toggle')).every((o) => o === 0), `${where}: the handles`); assert.ok((await opacity('.mode-go, .dp-share, .suite-title')).every((o) => o === 1), `${where}: what matters stays`);
+    assert.ok(await p.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bold', exact: true }).isEnabled());
+    // Back with the pointer, Escape, a key for the menus and when a key goes somewhere else.
+    await p.mouse.move(640, 470); await p.mouse.move(660, 460); await until(p, `${where}: back with the pointer`, async () => !(await on()), 1000); await settled(); assert.ok((await opacity('.panel-toggle, ' + bar)).every((o) => o === 1));
+    assert.equal(await p.evaluate(() => document.documentElement.hasAttribute('data-calm')), false);
+    for (const key of ['Escape', 'F10', 'Alt+F10']) { await into(p, 'Some words', 4); await write(); await until(p, `${where}: calm before ${key}`, on); await p.keyboard.press(key); assert.equal(await on(), false, `${where}: back with ${key}`); await into(p, 'Some', 2); }
+    await write(); await until(p, `${where}: calm before moving on`, on); await p.evaluate(() => document.querySelector('.file-name').focus()); assert.equal(await on(), false, `${where}: back when the focus is somewhere else`);
+    // Words written somewhere else calm nothing, and nothing fades while something isn’t saved.
+    await p.keyboard.press('End'); await p.keyboard.type(' again and again', { delay: 60 }); await p.waitForTimeout(700); assert.equal(await on(), false, `${where}: writing the title`);
+    await into(p, 'Some', 2); await p.evaluate(() => { const e = document.createElement('span'); e.className = 'save-state problem'; e.id = 'not-saved'; document.body.append(e); }); await write(); await write(); assert.equal(await on(), false, `${where}: faded while it isn’t saved`); await p.evaluate(() => document.getElementById('not-saved').remove());
+  }
+  // A comment being written is not the page to fade.
+  await into(p, 'Some', 2); await p.keyboard.press('Shift+End'); await p.getByRole('button', { name: 'Comment on the selection', exact: true }).first().click(); 
+  await until(p, 'the comment’s own box', () => p.evaluate(() => !!document.activeElement?.matches('textarea, input, [contenteditable="true"]') && !document.activeElement.closest('.cd-host .ProseMirror'))); await p.keyboard.type('This comment is being written', { delay: 45 }); await p.waitForTimeout(700); assert.equal(await on(), false, 'a comment being written');
+  // While a lesson is taught everything stays.
+  await openLesson(p, BASE, d); await p.getByRole('button', { name: 'Teach live', exact: true }).click(); await p.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click(); await p.locator('.live-panel').getByRole('button', { name: /^Edit the lesson/ }).click();
+  await p.waitForFunction(() => !!window.__text()); await p.waitForTimeout(600); await p.evaluate(() => window.__text().editor.commands.focus('end')); await write(); await write(); assert.equal(await on(), false, 'faded while teaching');
+  return s;
+}
+
 export const smoothTypingJourneys = {
   'Smooth typing: letters draw only the text, and the bars, Undo and saving keep up': onlyTheText,
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a lesson': caret('lesson'),
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a document': caret('document'),
   'Smooth typing: lines below ease into place after a teacher’s own key, and never while something else is going on': lines,
   'Smooth typing: a new bullet, number or tick box comes in softly, and ticking answers': touches,
+  'Smooth typing: the page calms while somebody writes, and is back with the pointer or a key': calm,
 };
