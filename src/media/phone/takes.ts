@@ -22,7 +22,6 @@ import { Stuck } from '../keeper';
 export const WHERE = 'phone';
 /** A take was left in this browser: the page that recorded it has gone. */
 export const LEFT = 'll:phone-take';
-export const today = () => `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
 // One tab at a time has a take: the one recording it, or the one putting it in My Files.
 const lock = (id: string) => 'elt-phone-take|' + id;
 export function holdTake(id: string): () => void {
@@ -60,10 +59,10 @@ export const keepSound = (uid: string, take: Pick<KeptTake, 'uid' | 'where' | 'i
   await drafts.dropTake(take).catch(() => {});
   return { mediaId, archiveId, name: (await archiveGet(uid, archiveId).catch(() => null))?.name ?? name };
 });
-export const nameSound = (uid: string, archiveId: string, name: string) => sent(uid, async () => {
+export const nameSound = (uid: string, archiveId: string, name: string, numbered = false) => sent(uid, async () => {
   const row = await archiveGet(uid, archiveId);
   if (!row || row.deletedAt) throw new Stuck('gone');
-  if (row.name !== name) await archiveUpdate(uid, row, { name });
+  return row.name === name ? name : ((await archiveUpdate(uid, row, { name }, numbered)) ?? name);
 });
 
 // The take as the Recording editor has it: one voice, one clip.

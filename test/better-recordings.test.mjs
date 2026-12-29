@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const outfile = join(await mkdtemp(join(tmpdir(), 'better-recordings-')), 'm.mjs');
-await build({ stdin: { contents: ['tidy', 'resay', 'mix'].map((f) => `export * from './src/lib/${f}';`).join('\n') + "\nexport { voiceSpans } from './src/lib/listening';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'silent', plugins: [{ name: 'no-firebase', setup(b) { b.onResolve({ filter: /firebase/ }, (a) => ({ path: a.path, namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = new Proxy({}, { get: () => () => undefined })', loader: 'js' })); } }] });
+await build({ stdin: { contents: ['tidy', 'resay', 'recordingName', 'mix', 'fileNames'].map((f) => `export * from './src/lib/${f}';`).join('\n') + "\nexport { voiceSpans } from './src/lib/listening';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'silent', plugins: [{ name: 'no-firebase', setup(b) { b.onResolve({ filter: /firebase/ }, (a) => ({ path: a.path, namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = new Proxy({}, { get: () => () => undefined })', loader: 'js' })); } }] });
 const M = await import(pathToFileURL(outfile));
 
 let n = 0;
@@ -75,4 +75,16 @@ test('a new take is as loud as the voice around it, and never breaks up', () => 
 });
 test('one stretch by itself starts at nothing and keeps every track', () => {
   const q = M.onlyPart(project([track('v', [clip('c', 0, 10, { fadeIn: 1 })]), track('w', [clip('d', 8, 2)])], [line('l', 'v', 0, 1)], [3]), 4, 6); assert.deepEqual(q.tracks[0].clips.map((c) => [c.at, c.a, c.b, c.fadeIn]), [[0, 4, 6, 0]]); assert.equal(q.tracks[1].clips.length, 0); assert.deepEqual(q.lines, []);
+});
+
+// ------------------------------------------------------------ names
+const named = (...texts) => M.firstWords(texts.map((text, i) => ({ text, t: i })));
+test('a recording is named after its first words', () => {
+  assert.equal(named('Good morning, and welcome to the city museum.'), 'Good morning, and welcome to the city…'); assert.equal(named('Could you explain that?', 'Of course.'), 'Could you explain that?'); assert.equal(named('The tour starts now. Please wait.'), 'The tour starts now');
+  assert.equal(named('Hello.', 'How are you today?'), 'Hello. How are you today?'); assert.equal(named('(door)', 'Um, er, so we begin here.'), 'So we begin here'); assert.equal(named('“Ready?” she said.'), 'Ready?” she said'); assert.equal(named('Erm.'), ''); assert.equal(named(), '');
+  assert.equal(named('Umbrellas are by the door.'), 'Umbrellas are by the door'); assert.equal(M.firstWords([{ text: 'Second line here.', a: 4 }, { text: 'First line here.', a: 1 }]), 'First line here');
+  assert.ok([...named('Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabzeichen is long')].length <= 49); assert.equal(named('Çok güzel bir gün.'), 'Çok güzel bir gün');
+});
+test('else after its task or lesson, unless nobody has named that either', () => {
+  assert.equal(M.placeName('', 'At the station'), 'At the station'); assert.equal(M.placeName('Task 3', 'Untitled lesson', ' Travel '), 'Travel'); assert.equal(M.placeName('New task', undefined), ''); assert.equal(M.dayName(new Date(2026, 11, 29)), 'Recording, 29 December');
 });

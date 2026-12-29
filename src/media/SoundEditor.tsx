@@ -35,6 +35,7 @@ import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prom
 import { addTime, clearPart, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '../lib/timelineEdits';
 import { addRepeats, canEven, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
+import { dayName, firstWords } from '../lib/recordingName';
 import { replacePart, sayParts, type SayPart } from '../lib/resay';
 import { nothingToTidy, tidied, tidyPlan, tidyUp, toTidy } from '../lib/tidy';
 import { exactMp3, fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
@@ -98,7 +99,7 @@ const SCRIPT_READY = 'The script is ready. Check the names and the words.';
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
 // rec: which recording this is, for its draft: its media id, or 'new'.
-type EditorProps = { source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean, /** The teacher is on the way somewhere else: go nowhere. */ going?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** What puts it where it was made for (“Add”): it is kept in My Files either way. */ add?: string; /** It has been put in My Files. */ onKept?: () => void; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
+type EditorProps = { /** The task, lesson or page a new recording is for: its name until it has words. */ about?: string; source: SoundSource; classId: string; onSaved: (s: SavedSound, leaving?: boolean, /** The teacher is on the way somewhere else: go nowhere. */ going?: boolean) => void; onBack: () => void; backLabel: string; folder?: string; replace?: ReplaceTarget; onSaveScript?: (lines: ScriptLine[]) => Promise<void>; rec?: string; /** What puts it where it was made for (“Add”): it is kept in My Files either way. */ add?: string; /** It has been put in My Files. */ onKept?: () => void; /** Where a video chosen here goes, when it isn't to video mode's own page. */ onOpenVideo?: (f: File) => void };
 
 const lengthOf = (p: Project) => { const t = Math.round(projectLen(p)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 
@@ -129,7 +130,7 @@ export function SoundEditor(props: EditorProps) {
   return <Editor {...props} source={ready.source} draft={ready.draft} rec={rec} />;
 }
 
-function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, onOpenVideo, add, onKept }: EditorProps & { rec: string; draft?: Draft }) {
+function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', replace, onSaveScript, rec: recId, draft, onOpenVideo, add, onKept, about }: EditorProps & { rec: string; draft?: Draft }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const rate = source.buffer.sampleRate;
@@ -768,7 +769,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         addSource(id, d, name);
         const clips = [{ id: newId(), src: id, a: 0, b: d.length / rate, at: head, gain: 1, fx: '' as VoiceFx, fadeIn: 0, fadeOut: 0 }];
         // The empty track a new recording starts with takes the first sound, and its name.
-        if (source.blank && !hasSound) { setTitle((now) => (now === source.name ? name : now)); if (name && name !== 'Recording') named.current = true; }
+        if (source.blank && !hasSound) { setTitle((now) => (now === source.name ? name : now)); if (name && name !== 'Recording') { named.current = true; auto.current = false; } }
         edit((x) => {
           const empty = x.tracks.find((t) => t.kind === 'voice' && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? x.tracks[0].id) === t.id));
           if (empty) return { ...x, tracks: x.tracks.map((t) => (t === empty ? { ...t, name: /^Speaker \d+$/.test(t.name) ? name : t.name, clips } : t)) };
@@ -1462,7 +1463,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     }
   };
   // Until it has a name of its own: “Recording, 27 December”.
-  const nameFor = (t: string) => { const said = t.trim(); return said && (named.current || said !== 'Recording') ? said : `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`; };
+  const nameFor = (t: string) => { const said = t.trim(); return said && (named.current || said !== 'Recording') ? said : dayName(); };
   const keepLatest = useRef(keepIt);
   keepLatest.current = keepIt;
   const [stuck, setStuck] = useState<Why | null>(null);
@@ -1575,9 +1576,20 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   // uploaded file, which keeps its own name (Name in the bar changes it). A recording
   // that lessons use says where the new one goes before it takes the old one's place.
   const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording' || !!source.file && source.name !== 'Recording');
+  // A recording made here names itself: its first words, or the task or lesson it is for, or the day. It follows the
+  // script while nobody has typed a name. The folder may add a number, so only new words change it again.
+  const auto = useRef(!!source.blank && !source.title && !replace && (!draft || draft.title === 'Recording')), autoName = useRef('');
+  useEffect(() => {
+    if (!auto.current || rec || !p.tracks.some((t) => t.clips.length)) return;
+    const base = firstWords(p.lines.filter((l) => !l.untimed)) || autoName.current || about?.trim() || dayName();
+    if (base === autoName.current) return;
+    autoName.current = base;
+    named.current = true;
+    setTitle(base);
+  }, [p, rec]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveNew = async () => {
     if (!named.current) {
-      const name = (await askText('Name of the recording', title === 'Recording' ? `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give the recording a name you’ll recognise later.') }))?.trim();
+      const name = (await askText('Name of the recording', title === 'Recording' ? dayName() : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give the recording a name you’ll recognise later.') }))?.trim();
       if (!name) return void (leaving.current = null);
       named.current = true;
       setTitle(name);
@@ -2201,7 +2213,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     stop();
     // The empty track a new recording starts with goes: a song brings its own.
     const inUse = (x: Project): Project => ({ ...x, tracks: x.tracks.filter((t) => !(/^Speaker \d+$/.test(t.name) && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? firstVoice) === t.id))) });
-    if (source.blank && !p.tracks.some((t) => t.clips.length)) setTitle((current) => (current === source.name ? song.title : current));
+    if (source.blank && !p.tracks.some((t) => t.clips.length)) { auto.current = false; setTitle((current) => (current === source.name || current === autoName.current ? song.title : current)); }
     const result = songTimeline(inUse(p), song, where === 'end' ? projectLen(p) : head, rate, newId);
     for (const src of result.sources) addSource(src.id, src.samples, src.name);
     edit(() => result.project);
@@ -2388,7 +2400,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           if (unsaved) void leaveBy('mark');
           else onBack();
         } } }}
-        name={<FileName className="sx-name" label="Name" least={18} value={title} onType={(v) => { named.current = true; setTitle(v); }} placeholder="Name the recording" />}
+        name={<FileName className="sx-name" label="Name" least={18} value={title} onType={(v) => { named.current = true; auto.current = false; setTitle(v); }} placeholder="Name the recording" />}
         menus={menus} menusLabel="Recording menus"
         tools={canGive ? <>
           <EditorTool className="sx-words" label="Share" icon="lock" tip="Share this recording with colleagues" disabled={giveOff} onClick={() => void handOn('share')} />

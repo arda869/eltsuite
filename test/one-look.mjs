@@ -169,8 +169,8 @@ async function intoALesson({ p, demo }, BASE, axe) {
   assert.equal(pdf.node.type, 'pdfBlock'); assert.equal(pdf.node.attrs.inLesson, true); assert.equal(pdf.task.title, 'Writing page'); assert.ok(pdf.media.includes(pdf.node.attrs.src.slice(6)), 'the PDF is in the class');
   assert.match(pdf.node.attrs.src, /^media:pdf-/, 'the server put the PDF there'); assert.ok(!pdf.task.givenPdf, 'a task like any other');
   await open.recording(); await ready(); const sound = await put('Recording');
-  assert.equal(sound.node.type, 'media'); assert.equal(sound.node.attrs.kind, 'audio'); assert.match(sound.task.title, /^Recording, /); assert.ok(sound.media.includes(sound.node.attrs.media), 'the sound is in the class');
-  await p.locator('.sx-tools').getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share “Recording, / }).waitFor(); await axe(p, 'Share a recording'); await pic(p, 'share-recording'); await p.keyboard.press('Escape');
+  assert.equal(sound.node.type, 'media'); assert.equal(sound.node.attrs.kind, 'audio'); assert.match(sound.task.title, /^(Recording, |Could you explain that\?)/); assert.ok(sound.media.includes(sound.node.attrs.media), 'the sound is in the class');
+  await p.locator('.sx-tools').getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share “(Recording, |Could you explain that\?)/ }).waitFor(); await axe(p, 'Share a recording'); await pic(p, 'share-recording'); await p.keyboard.press('Escape');
   // A lesson plays the recording now, so a change is offered to the lesson, and Add to a lesson stands beside it.
   await p.locator('.sx-name').fill('Morning news'); await p.keyboard.press('Tab'); await p.locator('.sx-tools').getByRole('button', { name: 'Update lessons' }).waitFor({ timeout: 60000 });
   const b = await barOf(p); assert.deepEqual([b.names, b.filled], [['Share', 'Add to a lesson', 'Update lessons'], ['Update lessons']]);

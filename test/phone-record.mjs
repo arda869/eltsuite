@@ -21,7 +21,6 @@ const takes = (d) => d.evaluate(() => new Promise((ok) => { const r = indexedDB.
 const back = async (d) => { await d.waitForFunction(() => !history.state?.over); await d.goBack(); };
 const button = (d, name) => d.getByRole('button', { name, exact: true });
 const secs = async (d) => { const [m, s] = (await d.locator('.pm-time').innerText()).split(':'); return m * 60 + +s; };
-const today = () => `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
 async function open(s, BASE, w, h, scheme) {
   await s.p.evaluate(() => { const all = JSON.parse(localStorage.mockfs); for (const k of Object.keys(all)) if (/^users\/teacher1\/(archive|media)\//.test(k)) delete all[k]; localStorage.mockfs = JSON.stringify(all); });
   const d = await phone(s, w, h, scheme); await mic(d); await d.goto(`${BASE}/media`); await button(d, 'Record').waitFor({ timeout: 90000 }); return d;
@@ -44,8 +43,8 @@ async function record(s, BASE, axe) {
     await button(d, 'Back to Media Editor').tap(); await ask.waitFor(); await button(d, 'Close').tap(); await ask.waitFor({ state: 'detached' });
     await back(d); await ask.waitFor(); assert.match(d.url(), /\/media\/recording\/new/); await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);
     assert.equal((await kept(d)).length, 0);
-    // Stop: it can be heard, it is in My Files under the day's name, and its script comes.
-    await button(d, 'Stop').tap(); const name = d.getByRole('textbox', { name: 'Name' }); await name.waitFor({ timeout: 30000 }); assert.equal(await name.inputValue(), today()); assert.equal(await live(d), 0, 'the microphone is still on');
+    // Stop: it can be heard, it is in My Files under its first words, and its script comes.
+    await button(d, 'Stop').tap(); const name = d.getByRole('textbox', { name: 'Name' }); await name.waitFor({ timeout: 30000 }); await until(d, 'it isn’t named after its first words', async () => (await name.inputValue()) === 'Could you explain that?', 30000); assert.equal(await live(d), 0, 'the microphone is still on');
     await until(d, `it isn’t in My Files ${at}`, async () => (await kept(d)).length === 1, 30000); await d.getByText('Could you explain that?').waitFor(); await until(d, 'the script isn’t kept', async () => (await kept(d))[0].script?.length === 2);
     assert.equal((await kept(d))[0].kept, true); assert.match(d.url(), new RegExp(`/media/recording/${(await kept(d))[0].id}`)); await until(d, 'the copy in this browser stays', async () => !(await takes(d)));
     await d.getByText('This recording is in My Files.').waitFor(); await wide(d, at); await fingers(d, '.pm-bar', `the bar ${at}`); await axe(d, `A recording on a phone ${at}`); await pic(d, `listen-${w}`);

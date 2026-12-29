@@ -11,7 +11,8 @@ import { drafts, type KeptTake } from '../draftStore';
 import { KeptTakes } from '../keptTakes';
 import { Stuck, type Why } from '../keeper';
 import { NOT_KEPT } from '../unsavedWork';
-import { keepSound, LEFT, makeSound, whenFree, WHERE, writeScript } from './takes';
+import { keepSound, nameSound, LEFT, makeSound, whenFree, WHERE, writeScript } from './takes';
+import { dayName, firstWords } from '../../lib/recordingName';
 import './phone-media.css';
 
 // Media Editor on a phone: Record, then your recordings. Tap one and it plays. The rest is behind See all.
@@ -59,7 +60,12 @@ function LeftTakes({ uid }: { uid: string }) {
         const kept = await keepSound(uid, take, made, take.name);
         say(null);
         showToast(`“${kept.name}” is in My Files.`);
-        void writeScript(made).then((lines) => (lines.length ? saveScript(uid, 'user:' + uid, kept.mediaId, kept.archiveId, lines) : undefined)).catch(() => {});
+        void writeScript(made).then(async (lines) => {
+          if (!lines.length) return;
+          await saveScript(uid, 'user:' + uid, kept.mediaId, kept.archiveId, lines);
+          const words = take.name === dayName(take.at) && firstWords(lines); // nobody has typed a name
+          if (words) await nameSound(uid, kept.archiveId, words, true);
+        }).catch(() => {});
       } catch (e) { say(e instanceof Stuck ? e.why : 'failed'); }
     }).catch(() => {}).finally(() => busy.current.delete(t.id));
   }, [uid]);

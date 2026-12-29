@@ -16,8 +16,9 @@ import { letGo, micError, openMic } from '../TakeCheck';
 import { NOT_KEPT } from '../unsavedWork';
 import { ListenView, PhoneMediaBar, SoundCard } from './ListenView';
 import { clock, everyMs, spoken } from './takeTimes';
-import { holdTake, keepSound, firstShape, makeSound, nameSound, putShape, reshape, voiceIn, today, LEFT, WHERE, writeProject, type Kept, type Made, type Shape } from './takes';
+import { holdTake, keepSound, firstShape, makeSound, nameSound, putShape, reshape, voiceIn, LEFT, WHERE, writeProject, type Kept, type Made, type Shape } from './takes';
 import { recordingScript } from '../../lib/recordingScript';
+import { dayName, firstWords } from '../../lib/recordingName';
 import { nothingToTidy, tidied, tidyPlan, tidyUp, toTidy } from '../../lib/tidy';
 import { replacePart, sayParts, type SayPart } from '../../lib/resay';
 import { openMixer, type Mixer } from '../../lib/soundJobs';
@@ -64,7 +65,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), ctx = new AudioContext();
       void ctx.resume();
       const ears = ctx.createAnalyser(), buf = new Float32Array((ears.fftSize = 1024)); ctx.createMediaStreamSource(stream).connect(ears);
-      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: today(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false, ahead: () => {} };
+      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: dayName(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false, ahead: () => {} };
       now.current = n;
       let heard = 0, last = performance.now(), size = 0; const list: number[] = [];
       rec.ondataavailable = (e) => {
@@ -98,7 +99,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   const throwAway = (n: Now) => { n.thrown = true; now.current = null; if (n.rec.state !== 'inactive') n.rec.stop(); shut(n); void drafts.dropTake(n.take).catch(() => {}).then(n.free); };
 
   // ------------------------------------------------------------ what was said, in My Files
-  const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]);
+  const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]), typed = useRef(false); // typed: the teacher chose the name
   const [url, setUrl] = useState<string | null>(null), [name, setName] = useState(''), [script, setScript] = useState<ScriptLine[]>([]), [writing, setWriting] = useState(''), [stuck, setStuck] = useState<Why | null>(null), [item, setItem] = useState<ArchiveItem | null>(null);
   // What the teacher changes here, once the script is there: Tidy up, and a sentence recorded again. Each change can be undone.
   // shape is the recording as it is now, keptAs what My Files has. Every sound that was recorded stays whole.
@@ -146,7 +147,11 @@ export function PhoneRecorder({ uid }: { uid: string }) {
         if (named.current === want && file.current.name !== want) { named.current = file.current.name; setName(file.current.name); }
       }
     }
-    if (file.current.name !== named.current) { const to = named.current; await nameSound(uid, file.current.archiveId, to); file.current.name = to; }
+    if (file.current.name !== named.current) {
+      const to = named.current, is = await nameSound(uid, file.current.archiveId, to, !typed.current);
+      file.current.name = is;
+      if (named.current === to && is !== to) { named.current = is; if (alive.current) setName(is); }
+    }
     if (lines.current.length) { await saveScript(uid, 'user:' + uid, file.current.mediaId, file.current.archiveId, lines.current); lines.current = []; }
     const x = wish.current;
     if (x && x !== keptAs.current) {
@@ -187,6 +192,9 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       const heard = await writeProject(made.current), said = recordingScript(heard);
       if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); begin(heard); }
       lines.current = said;
+      // Named after its first words, unless the teacher has named it.
+      const words = firstWords(said);
+      if (words && !typed.current) { named.current = words; if (alive.current) setName(words); }
       if (said.length) void keeper.flush();
     } catch { if (alive.current) { setWriting('We couldn’t write the script. Your recording is safe.'); begin(); } }
   };
@@ -238,7 +246,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
 
   if (step === 'done') return (
     <>
-      <ListenView name={name} onName={(to) => { named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
+      <ListenView name={name} onName={(to) => { typed.current = true; named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
         card={<SoundCard url={url} length={shape?.duration ?? made.current?.duration ?? 0} />}
         changes={inLesson || !shape ? [] : [
           ...(failed ? [{ words: failed }] : []),

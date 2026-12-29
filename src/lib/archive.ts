@@ -82,8 +82,9 @@ export async function archiveGet(uid: string, id: string): Promise<ArchiveItem |
 }
 
 // Rename, move to a folder, tag, or change the script. A new script reaches every class that uses it.
-export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Partial<Pick<ArchiveItem, 'name' | 'folder' | 'tags' | 'script' | 'duration'>>) {
-  if (patch.name !== undefined || patch.folder !== undefined) await writeNamedFile(doc(col(uid), item.id), { owner: uid, path: patch.folder ?? item.folder }, patch.name ?? item.name, { ...patch, ...(Object.keys(patch).every((k) => k === 'name' || k === 'folder') ? {} : { updatedAt: Date.now() }) }, false, patch.name === undefined);
+export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Partial<Pick<ArchiveItem, 'name' | 'folder' | 'tags' | 'script' | 'duration'>>, /** A name nobody typed gets a number when the folder has it already. */ numbered = false) {
+  let name = patch.name;
+  if (patch.name !== undefined || patch.folder !== undefined) name = await writeNamedFile(doc(col(uid), item.id), { owner: uid, path: patch.folder ?? item.folder }, patch.name ?? item.name, { ...patch, ...(Object.keys(patch).every((k) => k === 'name' || k === 'folder') ? {} : { updatedAt: Date.now() }) }, false, numbered || patch.name === undefined);
   else await updateDoc(doc(col(uid), item.id), { ...patch, updatedAt: Date.now() });
   if (patch.script !== undefined || patch.name !== undefined) {
     const places = [...(item.home ? [[item.home.classId, item.home.mediaId] as const] : []), ...Object.entries(item.copies ?? {})];
@@ -100,11 +101,12 @@ export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Parti
               const current = await loadManifest(c, m);
               if (current?.script !== undefined) await setManifestScript(c, m, current.script);
             }
-            await updateDoc(mediaRef(c, m), { title: patch.name });
+            await updateDoc(mediaRef(c, m), { title: name });
           }
         }),
     );
   }
+  return name;
 }
 
 // Removing from the archive leaves the media in the lessons that already use it.
