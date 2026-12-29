@@ -1,7 +1,7 @@
 import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
 import { BrokenLine, Marked, TheAnswer } from './TheAnswer';
-import { carry } from '../lib/touch';
+import { carry, mayCarry } from '../lib/touch';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, NO_SOUND, scorePack, unheard, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
@@ -280,7 +280,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, hideAnswers
         {num(id)}
         <span className="hint">Put the sentences in the right order.</span>
       </span>
-      <ol className="pq-sent-list">
+      <ol className="pq-sent-list" ref={mayCarry}>
         {order.map((it, pos) => {
           const st = result && theirs ? (want[pos] === it ? ' right' : ' wrong') : '', place = want.indexOf(it) + 1;
           return (
@@ -292,6 +292,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, hideAnswers
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => drag !== null && (move(drag, pos), setDrag(null))}
               onDragEnd={() => setDrag(null)}
+              onPointerDown={(e) => !locked && !(e.target as Element).closest('button') && carry(e, { hold: (e.target as Element).closest('.pq-sent-n') ? 0 : 200, onto: '.pq-sent', within: e.currentTarget.parentElement, drop: (to) => to && move(pos, [...to.parentElement!.children].indexOf(to)) })}
             >
               <span className="pq-sent-n">{pos + 1}</span>
               <span className="pq-sent-text"><ListWords attrs={attrs} list="item" text={items[it] ?? ''} classId={classId} /></span>
@@ -449,7 +450,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
           </p>
         ))}
       </div>
-      <ol className="pq-options">
+      <ol className="pq-options" ref={mayCarry}>
         {opts.map((o, i) => (
           <li key={i}>
             <button

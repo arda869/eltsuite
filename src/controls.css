@@ -77,10 +77,22 @@
   .foot-acts .nav-arrow { position: relative; } .foot-acts .nav-arrow::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
   /* What is carried by a finger (src/lib/touch.ts, carry). */
   .bank-word[draggable='true'] { touch-action: none !important; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .pq-option[draggable='true'] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  :is(.match-item:not(:disabled) :is(.letter, .match-slot.filled), .pq-sent[draggable='true'] .pq-sent-n, .ca-strip-grip, .ca-rank-item[draggable='true'] .ca-rank-n, [data-lift][draggable='true'] > .n) { touch-action: none; }
+  :is(.pq-option, .pq-sent, .ft-tile, [data-lift])[draggable='true'], .match-item:not(:disabled), .ttb-ev.can, .ttb-chip.can { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 }
-.is-carried.is-carried.is-carried.is-carried { border: 1px solid var(--accent) !important; box-shadow: 0 10px 24px -8px var(--shadow, #0006) !important; opacity: 1; animation: none !important; transition: none !important; background: var(--paper) !important; }
+.is-carried.is-carried.is-carried.is-carried { box-sizing: border-box; rotate: 1.2deg; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--hair-strong)) !important; box-shadow: 0 28px 48px -18px rgba(51, 48, 44, .42), 0 8px 16px -8px rgba(51, 48, 44, .3) !important; opacity: 1; animation: none !important; transition: none !important; background: var(--paper) !important; }
+.match-item.is-carried.is-carried.is-carried.is-carried { padding: 10px 14px; border-radius: 14px; width: max-content !important; max-width: min(340px, calc(100vw - 32px)); height: auto !important; min-height: 44px; }
 [data-lifted] { opacity: .35; }
+/* An answer taken from its line: the line stays, the answer leaves it. */
+.match-left .match-item[data-lifted]:has(.match-slot.filled) { opacity: 1; } .match-left .match-item[data-lifted] .match-slot.filled { opacity: .3; }
+.match-q li[data-over] > .match-item.match-item { box-shadow: inset 0 0 0 2px var(--accent) !important; background: color-mix(in srgb, var(--accent) 12%, var(--paper)) !important; }
+.match-q .match-right[data-over] { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 10px; }
+/* Things in order: a line where it will land, above the one it takes the place of, or under it on the way down. */
+:is(.ca-strip, .ca-rank-item, .ca-domino)[data-over]:not([data-lifted]) { box-shadow: inset 0 3px 0 var(--accent) !important; }
+[data-lifted] ~ :is(.ca-strip, .ca-rank-item, .ca-domino)[data-over] { box-shadow: inset 0 -3px 0 var(--accent) !important; }
+.pq-sent[data-over]:not([data-lifted]) { position: relative; } .pq-sent[data-over]:not([data-lifted])::after { content: ''; position: absolute; inset: -7px 0 auto; height: 4px; border-radius: 2px; background: var(--accent); } [data-lifted] ~ .pq-sent[data-over]::after { inset: auto 0 -7px; }
+.is-carried > :is(.pq-sent-move, .ca-move-tools) { visibility: hidden; }
+.ft-tile[data-over]:not([data-lifted]) { box-shadow: 0 0 0 3px var(--accent) !important; z-index: 1; } .ft-cell:has([data-carried]) { z-index: 5; }
 :is(.drop-slot, .pq-gslot, .pq-pin)[data-over] { box-shadow: 0 0 0 3px var(--accent) !important; }
 :is(.pq-col, .pq-pool)[data-over] { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* On a computer the bar floats bottom left: the task list and, when that is hidden, the row under the

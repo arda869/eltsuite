@@ -8,6 +8,8 @@ const field = (el: HTMLElement) => said((el as HTMLInputElement).labels?.[0]) ||
 /** `el`: the button that opened it, or what a finger was held on. */
 export function sheetName(el: Element | null): string {
   if (!el) return '';
+  const called = el.closest<HTMLElement>('[data-called]')?.dataset.called; // a row that also shows other things
+  if (called) return called;
   const page = said((el.closest('.chat-head') ?? document.querySelector('.suite-mark'))?.querySelector('b'));
   const written = el.closest<HTMLElement>('input, textarea, [contenteditable=true]');
   if (written) return field(written).slice(0, 80) || page;

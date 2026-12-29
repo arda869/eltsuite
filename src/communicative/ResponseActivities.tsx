@@ -1,3 +1,4 @@
+import { DateField } from '../components/DateField';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hasActivityKey, type ActivityConfig, type ActivityItem } from './model';
 export { LanguageMaze } from './MazeBoard';
@@ -31,7 +32,8 @@ export function FormCompletion({ c, s, person, teacher, canAct, send, body }: Pr
       return <fieldset key={`${person}:${item.id}`} className={`${item.fullWidth || kind === 'long' ? 'full' : ''} ${wrong ? 'wrong' : ''}`}><legend>{item.title}{item.required === false && <small>Optional</small>}</legend>{item.picture && <div className="ca-form-picture">{body({ ...item, title: '', content: [] })}</div>}
         {kind === 'long' ? <textarea aria-label={item.title} id={inputId} rows={4} maxLength={5000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && save(item.id, value)} />
           : ['choice', 'tick', 'rating'].includes(kind) ? <div className={`ca-form-options ${kind === 'rating' ? 'rating' : ''}`}>{(kind === 'rating' ? ['1', '2', '3', '4', '5'] : item.options ?? []).map(option => <label key={option}><input type={kind === 'tick' ? 'checkbox' : 'radio'} name={inputId} value={option} checked={kind === 'tick' ? selected.includes(option) : value === option} disabled={locked} onChange={e => change(item, kind === 'tick' ? JSON.stringify(e.target.checked ? [...selected, option] : selected.filter(x => x !== option)) : option)} /><span>{option}</span></label>)}</div>
-          : <input aria-label={item.title} id={inputId} type={kind === 'date' ? 'date' : 'text'} maxLength={1000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && save(item.id, value)} />}
+          : kind === 'date' ? <DateField label={item.title} id={inputId} quick="none" value={value} disabled={locked} onChange={d => change(item, d)} />
+          : <input aria-label={item.title} id={inputId} type="text" maxLength={1000} value={value} disabled={locked} onChange={e => change(item, e.target.value, false)} onBlur={() => !teacher && save(item.id, value)} />}
         {item.question && <small>{item.question}</small>}{wrong && <small className="ca-field-feedback">Check this answer.</small>}
       </fieldset>;
     })}</div><div className="ca-response-footer">{!teacher && <button type="submit" className="btn primary small-btn" disabled={!canAct} onMouseDown={e => e.preventDefault()}>{hasActivityKey(c) ? 'Check' : 'Send my answers'}</button>}<span role="status">{result?.message ?? ''}</span></div>

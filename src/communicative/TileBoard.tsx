@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ActivityConfig } from './model';
 import type { ActivityAction, ActivityState } from './state';
 import { shownEdges, tileFaces, tileGrid, touchingEdges } from './tiles';
+import { carry, mayCarry } from '../lib/touch';
 import './writing-puzzles.css';
 
 type Props = { c: ActivityConfig; s: ActivityState; teacher: boolean; canAct: boolean; send: (action: ActivityAction) => void };
@@ -17,7 +18,7 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
   const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
   const [picked, setPicked] = useState('');
   const [dragging, setDragging] = useState('');
-  const grid = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!picked) return;
     const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setPicked(''); };
@@ -32,6 +33,8 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
   const swap = (id: string, at: number) => { if (canAct && id && places[at] !== id) send({ type: 'moveTile', tileId: id, to: at }); setPicked(''); };
   const choose = (id: string, at: number) => { if (!canAct) return; if (!picked) setPicked(id); else if (picked === id) turn(id); else swap(picked, at); };
   const turn = (id: string) => { if (canAct && id) send({ type: 'turnTile', tileId: id }); };
+  const swapNow = useRef(swap);
+  swapNow.current = swap;
   const focusAt = (at: number) => grid.current?.querySelectorAll<HTMLButtonElement>('.ft-tile')[at]?.focus();
   const key = (e: KeyboardEvent, id: string, at: number) => {
     const r = Math.floor(at / cols), k = at % cols;
@@ -43,13 +46,14 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
   const checks = s.tileChecks ?? {}, checked = s.checked && Object.keys(checks).length > 0;
   const matching = Object.values(checks).filter(Boolean).length, edges = touchingEdges(rows, cols);
   const words = (id: string) => shownEdges(faces, s, id).map((w, n) => `${SIDES[n]} ${w || 'blank'}`).join(', ');
-  return <div className="ft" ref={root} style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
+  return <div className="ft" ref={(el) => { root.current = el; mayCarry(el); }} style={{ ['--cols' as string]: cols, ['--rows' as string]: rows }}>
     <p className="hint">{picked ? 'Choose another tile to swap them, or choose this one again to turn it.' : 'Choose a tile, then choose another to swap them. Choose the same tile again to turn it.'}</p>
     <div className="ft-grid" ref={grid} role="grid" aria-label={`Tiles, ${rows} rows by ${cols} columns`}>
       {Array.from({ length: rows }, (_, r) => <div role="row" key={r} className="ft-row">{Array.from({ length: cols }, (_, k) => {
         const at = r * cols + k, id = places[at] ?? '', face = faces[id] ?? ['', '', '', ''];
         return <div role="gridcell" key={k} className="ft-cell"><button type="button" className={`ft-tile ${picked === id ? 'picked' : ''} ${dragging === id ? 'lift' : ''}`} draggable={canAct} disabled={!id}
           aria-label={`Row ${r + 1}, column ${k + 1}: ${words(id)}`} aria-pressed={picked === id}
+          data-at={at} onPointerDown={e => canAct && !!id && carry(e, { hold: 200, onto: '.ft-tile', within: grid.current, start: () => setPicked(''), drop: to => to && swapNow.current(id, Number(to.dataset.at)) })}
           onClick={() => choose(id, at)} onKeyDown={e => key(e, id, at)}
           onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => setDragging('')}
           onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); swap(e.dataTransfer.getData('text/plain'), at); setDragging(''); }}>

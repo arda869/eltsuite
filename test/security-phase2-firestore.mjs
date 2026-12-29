@@ -393,6 +393,19 @@ try {
     await setDoc(draft(teacher), writes('Half a comm')); await setDoc(draft(teacher), writes('Half a comment.'), { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
     await denied('learner cannot read a mark being written', () => getDoc(draft(learner)));
     await denied('learner cannot write one', () => setDoc(draft(learner, 'learner'), writes('Mine', 'learner')));
+    // The notes and codes on the writing wait in the same record (src/lib/noteKeeping.ts), until Done puts them with the learner's.
+    {
+      const note = { id: 'n', qid: 'w', start: 0, end: 4, quote: 'goed', kind: 'code', code: 'T', replies: [], version: 0 }, given = { 'the notes': { notes: [note], asks: { w: { status: 'open', before: 'goed', at: 1 } } } };
+      await setDoc(draft(teacher), { ...writes(''), given }, { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
+      assert.equal((await getDoc(draft(teacher))).data().given['the notes'].notes[0].code, 'T');
+      await denied('learner cannot read notes being written', () => getDoc(draft(learner)));
+      await denied('learner cannot find them by asking for their own', () => getDocs(query(collection(learner, 'classes/c1/examMarks'), where('learnerUid', '==', 'learner'))));
+      await denied('learner cannot change them', () => updateDoc(draft(learner), { given: {} }));
+      const sent = by => doc(by, 'classes/c1/annotations/n-learner'), { id: _, version: __, ...rest } = note;
+      await writeBatch(teacher).set(sent(teacher), { ...rest, taskId: 'lesson', target: 'answer', visibility: 'private', learnerUid: 'learner', at: serverTimestamp() }).commit();
+      assert.equal((await getDoc(sent(learner))).data().code, 'T', 'after Done the learner reads it');
+      await admin.doc('classes/c1/annotations/n-learner').delete();
+    }
     await setDoc(draft(teacher), { ...writes(''), given: {} }, { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
     await admin.doc('classes/c1/examMarks/t_lesson~teacher_learner').delete();
     // The trainer's part of a training form (src/training/whoFills.ts): private until Done, then the trainee's to read only.

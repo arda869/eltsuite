@@ -9,6 +9,7 @@ import { messageRules } from '../lib/classRules';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
+import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
@@ -95,7 +96,7 @@ export function ClassPage() {
   const visit = useLocation().key;
   useEffect(() => { if (wanted === 'notebook') setTab('notebook'); }, [visit, wanted]);
   // Marks given without a connection, in a page closed since, go in now.
-  useEffect(() => { void sendKeptMarks(); }, []);
+  useEffect(() => { void sendKeptMarks(); void sendKeptNotes(); }, []);
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
@@ -270,7 +271,7 @@ export function ClassPage() {
             <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={openLearner} from={cameFrom === 'reports' ? 'Reports' : tr('Learners')} onInside={phone ? setInside : undefined} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
               {!over && <ClassRecordings classId={c.id} />}
             </>
           ) : tab === 'discussion' ? (

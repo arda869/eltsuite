@@ -11,6 +11,7 @@ import { acknowledge, chime, lessonOver, useAnnouncements } from '../lib/announc
 import { clearSignal, setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
+import { OVER_FOR, useLastMinute } from '../lib/liveTimer';
 import { Icon } from '../editor/Icons';
 
 // Live extras learners and the teacher see during a lesson.
@@ -44,7 +45,9 @@ function BigTime({ children, tone, onClose }: { children: string; tone: string; 
     </dialog>, document.body);
 }
 
-// Countdown everyone sees. The teacher's, on the board, fills the board when it is clicked.
+const MinuteSaid = ({ said }: { said: boolean }) => <span className="sr-only" role="status">{said ? 'One minute left' : ''}</span>;
+
+// Countdown everyone sees. A calm change says its last minute has come. The teacher's, on the board, fills the board when it is clicked.
 export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']; onStop?: () => void; onAdd?: () => void }) {
   const [now, setNow] = useState(serverNow());
   const rang = useRef(false);
@@ -58,6 +61,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
     const t = window.setInterval(() => setNow(serverNow()), 250);
     return () => window.clearInterval(t);
   }, [timer?.endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const minute = useLastMinute(timer?.total ?? 0, timer && !timer.up ? timer.endsAt - now : null, () => chime(true));
   if (!timer) return null;
   if (timer.up) {
     const el = Math.max(0, Math.floor((now - (timer.startedAt ?? now)) / 1000));
@@ -68,7 +72,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
       <div className="timer-card up" role="timer" aria-live="off" aria-label={`${mm} minutes ${el % 60} seconds so far`}>
         {small(
           <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
-            <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
+            <circle cx="24" cy="24" r="20" fill="none" stroke="var(--track)" strokeWidth="5" />
             <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${((el % 60) / 60) * C2} ${C2}`} transform="rotate(-90 24 24)" strokeLinecap="round" />
           </svg>,
           <span className="timer-body">
@@ -92,29 +96,31 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
     rang.current = true;
     chime();
   }
-  if (left === 0 && now - timer.endsAt > 15000) return null;
+  // The teacher's stays a little longer, to give a minute more.
+  if (left === 0 && now - timer.endsAt > (onAdd ? OVER_FOR : 15000)) return null;
   const s = Math.ceil(left / 1000);
   const pct = timer.total ? Math.min(1, left / (timer.total * 1000)) : 0;
   const C = 2 * Math.PI * 20;
   return (
-    <div className={'timer-card' + (left === 0 ? ' done' : s <= 10 ? ' soon' : '')} role="timer" aria-live="off" aria-label={left === 0 ? 'Time is up' : `${Math.floor(s / 60)} minutes ${s % 60} seconds left`}>
+    <div className={'timer-card' + (left === 0 ? ' done' : s <= 10 ? ' soon' : minute.on ? ' minute' : '')} role="timer" aria-live="off" aria-label={left === 0 ? 'Time is up' : `${Math.floor(s / 60)} minutes ${s % 60} seconds left`}>
       {small(
         <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
+          <circle cx="24" cy="24" r="20" fill="none" stroke="var(--track)" strokeWidth="5" />
           <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${pct * C} ${C}`} transform="rotate(-90 24 24)" strokeLinecap="round" style={{ transition: 'stroke-dasharray 0.25s linear' }} />
           {left === 0 && <path d="M17 24.5l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
         </svg>,
         <span className="timer-body">
           <span className="timer-text">{left === 0 ? 'Time’s up' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>
-          <span className="timer-sub">{left === 0 ? 'Well done' : `of ${Math.round(timer.total / 60) >= 1 ? `${Math.round(timer.total / 60)} min` : `${timer.total} s`}`}</span>
+          <span className="timer-sub">{left === 0 ? 'Well done' : minute.on ? 'last minute' : `of ${Math.round(timer.total / 60) >= 1 ? `${Math.round(timer.total / 60)} min` : `${timer.total} s`}`}</span>
         </span>,
       )}
-      {large(left === 0 ? 'Time’s up' : clockText(left), left === 0 ? ' done' : s <= 10 ? ' soon' : '')}
+      {large(left === 0 ? 'Time’s up' : clockText(left), left === 0 ? ' done' : s <= 10 ? ' soon' : minute.on ? ' minute' : '')}
+      <MinuteSaid said={minute.said} />
       {(onAdd || onStop) && (
         <span className="timer-acts">
-          {onAdd && left > 0 && (
-            <button type="button" onClick={onAdd} data-tip="Add a minute">
-              +1
+          {onAdd && (
+            <button type="button" className="timer-more" onClick={onAdd} aria-label="+1 minute" data-tip={left > 0 ? 'Give everyone a minute more' : 'Start again with one minute'}>
+              +1 min
             </button>
           )}
           {onStop && (
@@ -262,6 +268,7 @@ export function SpotlightCard({ spotlight, taskId, onClose }: { spotlight?: Live
 
 // The time for the teacher: on the Tools tab, or on the Class tools button when the pane is put away. It rings
 // at the end, as it does for the class (`quiet` where the large timer on the class's screen rings already).
+/** The time left in the teacher's own bars and panes. `quiet`: another clock on this screen rings and speaks. */
 export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?: boolean }) {
   const [now, setNow] = useState(serverNow());
   const rang = useRef<number | null>(null);
@@ -275,10 +282,11 @@ export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?
     const t = window.setInterval(() => setNow(serverNow()), 500);
     return () => window.clearInterval(t);
   }, []);
+  const minute = useLastMinute(timer?.total ?? 0, timer && !timer.up ? timer.endsAt - now : null, () => { if (!quiet) chime(true); });
   if (!timer) return null;
-  if (over) return now - timer.endsAt < 15000 ? <b className="timer-left last" role="timer">Time’s up</b> : null;
+  if (over) return now - timer.endsAt < OVER_FOR ? <b className="timer-left last" role="timer">Time’s up</b> : null;
   const text = clockText(timer.up ? now - (timer.startedAt ?? now) : timer.endsAt - now);
-  return <b className={'timer-left' + (!timer.up && timer.endsAt - now <= 60_000 ? ' last' : '')} role="timer" aria-label={timer.up ? `${text} so far` : `${text} left`}>{text}</b>;
+  return <><b className={'timer-left' + (!timer.up && timer.endsAt - now <= 10_000 ? ' last' : minute.on ? ' minute' : '')} role="timer" aria-label={timer.up ? `${text} so far` : `${text} left`}>{text}</b>{!quiet && <MinuteSaid said={minute.said} />}</>;
 }
 
 // Learner: raise a hand, say "I'm stuck", or send a quick reaction.

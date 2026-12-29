@@ -1,3 +1,4 @@
+import { DateField } from '../../components/DateField';
 import { WinActions } from '../../components/Window';
 import { copyText } from '../../lib/copyText';
 import { useEffect, useState } from 'react';
@@ -247,11 +248,11 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
         )}
         <label className="field">
           <span>Starts</span>
-          <input className="hq-in" type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
+          <DateField label="Starts" quick="today" value={start} max={end || undefined} onChange={setStart} />
         </label>
         <label className="field">
           <span>Finishes</span>
-          <input className="hq-in" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+          <DateField label="Finishes" quick="none" value={end} min={start || undefined} onChange={setEnd} />
         </label>
       </div>
       {kind === 'language' && <AgesField value={ages} org={org} onChange={setAges} admin />}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { E, T, lessMotion } from './motion';
 import { buzz } from './buzz';
+import { zoomOf } from './zoom';
 export { useBackCloses } from './backStep';
 export { usePullDown } from './pullDown';
 export { usePageSwipe, PageSwipe } from './pageSwipe';
@@ -11,7 +12,8 @@ export { usePageSwipe, PageSwipe } from './pageSwipe';
      pinch(el, …)      two fingers: zoom about the point between them, and move about; the last finger may go on moving
      doubleTap(el, …)  two quick taps in one place
      carry(e, …)       from onPointerDown: a thing is picked up, goes with the finger and is put down on a place.
-                       With `hold` it is picked up after that long (a line of a list), so a quick move still scrolls
+                       With `hold` it is picked up after that long (a line of a list), so a quick move still scrolls:
+                       what holds it has ref={mayCarry}
      glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
      useBackCloses()   the phone's Back closes what is open over the page, the newest first, not the page (backStep.ts)
      usePullDown()     a sheet at the foot of the screen goes down with the finger and closes (pullDown.ts)
@@ -112,6 +114,7 @@ export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
   const stop = (way: Way) => { const was = ours; id = -1; ours = false; passes(false); away?.(); away = null; if (was) { noTap(); o.end(way, d); } };
   const move = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
+    if (lifting) return stop(0); // the finger has picked something up
     const dx = e.clientX - from.x, dy = e.clientY - from.y, along = o.axis === 'x' ? dx : dy, can = (n: number) => !!n && (o.can?.(n > 0 ? 1 : -1) ?? true);
     if (!ours) {
       const way = heading(dx, dy);
@@ -189,28 +192,50 @@ export function doubleTap(el: HTMLElement, then: (x: number, y: number) => void)
 }
 
 export type CarryOpts = {
-  /** The places it can be put down on: a selector. The one under the finger has data-over. */
-  onto: string;
+  /** The places it can be put down on: a selector, or what is at a point. The one under the finger has data-over. */
+  onto: string | ((x: number, y: number) => HTMLElement | null);
   /** Only places in here (the task, the question). */
   within?: Element | null;
-  /** Picked up. */
+  /** Picked up, and on its way. */
   start?: () => void;
+  /** Each step of the way, over a place or none, also while the page scrolls under a finger that rests. */
+  move?: (place: HTMLElement | null, x: number, y: number) => void;
   /** Put down: on a place, or on none of them (null). */
   drop: (place: HTMLElement | null) => void;
+  /** Ms to rest on it before it is picked up. What holds it needs `ref={mayCarry}`. */
   hold?: number;
+  /** What the finger takes, when it isn't the thing pressed: a copy of this… */
+  of?: Element | null;
+  /** …or this card, made for it. */
+  card?: HTMLElement;
+  /** How far above the finger its foot is, so the finger doesn't hide it. */
+  rise?: number;
+  /** It has a menu too: held still, it opens when the finger is lifted, or after this long. Moving on closes it and carries. */
+  menu?: { after: number; open: (x: number, y: number) => void };
 };
+let lifting = false; // something is carried, or about to be: the page doesn't scroll or swipe with that finger
+const stay = (e: TouchEvent) => { if (lifting && e.cancelable) e.preventDefault(); };
+/** ref of what holds things picked up after a hold. A phone has to know before the finger comes down that scrolling may be stopped. */
+export const mayCarry = (el: HTMLElement | null) => { el?.addEventListener('touchmove', stay, { passive: false }); };
 /** From onPointerDown, for a finger only. What can be carried straight away needs `touch-action: none` in its CSS. */
 export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget }, o: CarryOpts) {
   const ev = e.nativeEvent, el = e.currentTarget as HTMLElement;
-  if (ev.pointerType !== 'touch' || !ev.isPrimary || ev.clientX < 8 || ev.clientX > window.innerWidth - 8) return;
+  if (ev.pointerType !== 'touch' || !ev.isPrimary || lifting || atEdge(ev.clientX, window.innerWidth)) return;
   const x0 = ev.clientX, y0 = ev.clientY, id = ev.pointerId, native = el.draggable;
-  let ready = !o.hold, ghost: HTMLElement | null = null, over: HTMLElement | null = null, x = x0, y = y0, frame = 0;
+  let ready = !o.hold, ghost: HTMLElement | null = null, over: HTMLElement | null = null, x = x0, y = y0, frame = 0, wait = 0;
+  let gone = false, shown = false, asking = false; // it has moved; its menu is open; its menu is being asked for
+  let home = { x: 0, y: 0 }, up = 0, wide = 0, zoom = 1; // on the screen, whatever the size of the page it is on
   el.draggable = false; // the browser's own dragging would take the finger away
+  if (o.menu) el.setAttribute('data-own-hold', ''); // longPress.ts leaves it to us
   const box = scrollerOf(el);
+  const shift = (dx: number, dy: number) => `${dx / zoom}px ${dy / zoom}px`;
+  // A wide one stays on the screen.
+  const at = () => shift(Math.max(Math.min(0, 8 - home.x), Math.min(Math.max(0, window.innerWidth - wide - 8 - home.x), x - x0)), Math.max(y - y0 - up, 8 - home.y));
   const look = () => {
-    ghost!.style.translate = `${x - x0}px ${y - y0}px`;
-    const at = document.elementFromPoint(x, y)?.closest<HTMLElement>(o.onto) ?? null, place = at && (!o.within || o.within.contains(at)) ? at : null;
+    ghost!.style.translate = at();
+    const hit = typeof o.onto === 'string' ? document.elementFromPoint(x, y)?.closest<HTMLElement>(o.onto) ?? null : o.onto(x, y), place = hit && (!o.within || o.within.contains(hit)) ? hit : null;
     if (place !== over) { over?.removeAttribute('data-over'); place?.setAttribute('data-over', ''); over = place; if (place) buzz('tick'); }
+    o.move?.(place, x, y);
   };
   // Near the top or the bottom, the page comes along.
   const along = () => {
@@ -220,46 +245,76 @@ export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget
     frame = requestAnimationFrame(along);
   };
   const lift = () => {
-    const r = el.getBoundingClientRect();
-    ghost = el.cloneNode(true) as HTMLElement;
-    ghost.removeAttribute('id'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('data-carried', ''); ghost.classList.add('is-carried');
+    const from = o.of ?? el, r = from.getBoundingClientRect();
+    ghost = o.card ?? (from.cloneNode(true) as HTMLElement);
+    for (const a of ['id', 'data-flip', 'data-own-hold', 'data-held']) ghost.removeAttribute(a);
+    ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('data-carried', ''); ghost.classList.add('is-carried'); ghost.inert = true;
     // Beside the thing itself, so it is dressed the same.
-    (el.closest('.task-body') ?? document.body).append(ghost);
-    Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '1000', pointerEvents: 'none' });
-    const g = ghost.getBoundingClientRect();
-    ghost.style.left = `${2 * r.left - g.left}px`; ghost.style.top = `${2 * r.top - g.top}px`;
+    (o.card ? document.body : from.closest('.ft-cell, .ca, .task-body') ?? document.body).append(ghost);
+    Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', margin: '0', zIndex: '1000', pointerEvents: 'none', rotate: '0deg' });
+    zoom = zoomOf(ghost.parentElement);
+    Object.assign(ghost.style, o.card ? { width: '' } : { width: `${r.width / zoom}px`, height: `${r.height / zoom}px` });
+    const g = ghost.getBoundingClientRect(), h = g.height;
+    wide = g.width;
+    // Another thing than the one pressed comes to the finger.
+    home = from === el && !o.card ? { x: r.left, y: r.top } : { x: Math.max(8, Math.min(x0 - wide / 2, window.innerWidth - wide - 8)), y: y0 - h };
+    ghost.style.left = `${(home.x - g.left) / zoom}px`; ghost.style.top = `${(home.y - g.top) / zoom}px`; ghost.style.rotate = '';
+    up = home.y + h - y0 + (o.rise ?? 14);
+    ghost.style.translate = at();
+    if (!lessMotion(ghost)) ghost.animate?.([{ transform: `translateY(${Math.min(up, 40)}px) scale(.96)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: T.show, easing: E.out });
     el.setAttribute('data-lifted', '');
+    lifting = true;
     buzz('pick');
-    o.start?.();
-    frame = requestAnimationFrame(along);
+    if (o.menu) wait = window.setTimeout(() => { if (gone) return; shown = true; ghost!.style.visibility = 'hidden'; el.removeAttribute('data-lifted'); ask(); }, Math.max(0, o.menu.after - (o.hold ?? 0)));
   };
+  const ask = () => { asking = true; o.menu!.open(x0, y0); asking = false; };
+  // On a busy phone the finger is heard before the time that was up: it rested long enough all the same.
+  const rested = (m: PointerEvent) => !!o.hold && m.timeStamp - ev.timeStamp >= o.hold;
   const move = (m: PointerEvent) => {
     if (m.pointerId !== id) return;
     x = m.clientX; y = m.clientY;
-    if (!ghost) {
-      if (Math.hypot(x - x0, y - y0) < 6) return;
-      if (!ready) return finish(); // it was a scroll
-      lift();
+    if (!gone) {
+      if (Math.hypot(x - x0, y - y0) < (shown ? 12 : 6)) return;
+      if (!ready && !rested(m)) return finish(); // it was a scroll
+      ready = true;
+      if (!ghost) lift();
+      if (shown) { ghost!.style.visibility = ''; el.setAttribute('data-lifted', ''); shown = false; }
+      gone = true;
+      o.start?.();
+      frame = requestAnimationFrame(along);
     }
     look();
   };
-  const finish = (place?: HTMLElement | null) => {
-    window.clearTimeout(timer); cancelAnimationFrame(frame); offs.forEach((f) => f());
+  const finish = (place?: HTMLElement | null, let_go = false) => {
+    window.clearTimeout(timer); window.clearTimeout(wait); cancelAnimationFrame(frame); offs.forEach((f) => f());
     if (native) el.draggable = true;
-    over?.removeAttribute('data-over'); el.removeAttribute('data-lifted');
+    over?.removeAttribute('data-over'); el.removeAttribute('data-lifted'); el.removeAttribute('data-own-hold');
     if (!ghost) return;
     const g = ghost;
-    noTap();
+    lifting = false;
+    // Only rested on: a slow tap is a tap, or it opens the menu.
+    if (!gone) { g.remove(); if (o.menu && let_go) { noTap(); noMouse(el); if (!shown) ask(); } return; }
+    noTap(); noMouse(el);
     if (place) buzz('tick');
-    if (place) g.remove(); else glide(g, { from: { translate: g.style.translate }, to: { translate: '0px 0px' } }, () => g.remove());
+    const to = el.isConnected ? el.getBoundingClientRect() : null, mid = o.of || o.card;
+    if (place || !to) g.remove(); else glide(g, { from: { translate: g.style.translate }, to: { translate: shift(to.left + (mid ? (to.width - wide) / 2 : 0) - home.x, to.top - home.y), opacity: mid ? 0 : 1 } }, () => g.remove());
     o.drop(place ?? null);
   };
-  const timer = o.hold ? window.setTimeout(() => { ready = true; lift(); look(); }, o.hold) : 0;
+  const timer = o.hold ? window.setTimeout(() => { ready = true; lift(); }, o.hold) : 0;
   const offs = [
-    on([['pointermove', move], ['pointerup', (m: PointerEvent) => { if (m.pointerId === id) finish(over); }], ['pointercancel', (m: PointerEvent) => { if (m.pointerId === id) finish(); }]], window),
+    on([['pointermove', move], ['pointerup', (m: PointerEvent) => { if (m.pointerId !== id) return; if (o.menu && !ghost && rested(m)) lift(); finish(over, true); }], ['pointercancel', (m: PointerEvent) => { if (m.pointerId === id) finish(); }],
+      // A second finger puts it back.
+      ['pointerdown', (m: PointerEvent) => { if (m.pointerId !== id) finish(); }]], window, { capture: true }),
     on([['touchmove', (m: TouchEvent) => { if (ready && m.cancelable) m.preventDefault(); }]], el, { passive: false }),
-    on([['contextmenu', (m: Event) => { m.preventDefault(); m.stopPropagation(); }]], window, { capture: true }),
+    // A finger that shakes a little doesn't close the menu it has just opened.
+    on([['touchmove', (m: TouchEvent) => { if (shown) { if (m.cancelable) m.preventDefault(); m.stopImmediatePropagation(); } }]], window, { capture: true, passive: false }),
+    on([['contextmenu', (m: Event) => { if (asking) return; m.preventDefault(); m.stopPropagation(); }]], window, { capture: true }),
   ];
+}
+/** No mouse is made of the finger that is just being lifted: its press would close what it opened. */
+function noMouse(el: HTMLElement) {
+  const end = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); off(); }, off = on([['touchend', end], ['touchcancel', end]], el, { passive: false });
+  window.setTimeout(off, 80);
 }
 function scrollerOf(el: Element): Element {
   for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;

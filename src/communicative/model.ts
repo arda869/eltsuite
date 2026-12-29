@@ -121,7 +121,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   }
   if (['dominoes', 'memory'].includes(c.kind)) {
     if (c.items.length < 2) issue('items', 'Add at least two matching pairs.');
-    c.items.forEach((i, n) => { if (!i.match?.trim() && !i.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the word or picture it matches under “Pairs”.`); });
+    c.items.forEach((i, n) => { if (!i.match?.trim() && !i.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs a second half. Add the matching word or picture under “Pairs”.`); });
   }
   if (c.kind === 'strips' && c.items.length < 2) issue('items', 'Add at least two strips in their correct order.');
   if (c.kind === 'ranking') {

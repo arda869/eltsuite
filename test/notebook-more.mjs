@@ -142,7 +142,8 @@ try {
   await old.waitFor({ state: 'detached' });
   await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
   await m.locator('.cnb-page', { hasText: 'Class notes' }).click(); await m.locator('.cnb-note', { hasText: 'a stopover, a layover' }).waitFor();
-  await t.locator('.cnb-sheet').focus(); await t.keyboard.press('Control+z');
+  // The window of old versions is still fading out, with its own copy of the page.
+  await t.locator('.cnb-main .cnb-sheet').focus(); await t.keyboard.press('Control+z');
   await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor({ state: 'detached' });
   await t.keyboard.press('Control+y'); await t.locator('.cnb-main .cnb-note', { hasText: 'a stopover' }).waitFor();
 

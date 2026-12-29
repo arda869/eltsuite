@@ -10,6 +10,7 @@ import { TableHandles } from '../editor/TableHandles';
 import { useEditorKeys } from '../editor/editorKeys';
 import { DOC_GROUPS } from '../collab/docKit';
 import { BUILD } from '../collab/guard';
+import { CaretKept } from '../collab/caretKept';
 import type { NoteItem, PageDoc, Person } from './pageDoc';
 import { drawCursor, drawSelection } from './cursors';
 import { useWholeRows } from './rows';
@@ -36,6 +37,7 @@ export const NoteBox = memo(function NoteBox({ page, item, user, writes, mayMove
     extensions: text ? [
       ...NOTE_NODES, NoteTags, noteSync(text, page.undo),
       Placeholder.configure({ placeholder: 'Write, or type / for more', showOnlyWhenEditable: true }),
+      CaretKept.configure({ awareness: page.provider.awareness }),
       CollaborationCursor.configure({ provider: page.provider, user: { ...user, build: BUILD }, render: drawCursor, selectionRender: drawSelection }),
     ] : [],
     editable: writes,

@@ -119,6 +119,7 @@ html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:ro
 .mark-block.is-say { grid-template-columns: minmax(0, 1fr); }
 .mark-block + .mark-block { padding-top: 24px; border-top: 1px solid var(--hair); }
 .mark-paper, .mk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+[data-mark-first]:focus { outline: none; } /* where marking opens: nothing to press */
 .mk-asks { margin: 0; font: 500 16px/1.5 var(--serif); }
 .mk-asks b { margin-right: 8px; color: var(--accent-text); }
 .mark-paper .am-text { min-height: 180px; padding: 16px 20px; border-radius: 12px; font-size: 18px; }
@@ -142,7 +143,7 @@ html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:ro
 .mk-codes.letters-only .mk-codes-all { display: flex; flex-wrap: wrap; }
 .mk-codes-all button { display: flex; align-items: center; gap: 8px; min-width: 36px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--muted); font: 13px/1 var(--sans); text-align: left; cursor: pointer; }
 .mk-codes-all button > b { color: #b04a33; font-weight: 700; } .mk-codes-all button.good > b { color: var(--right); }
-.mk-codes-all button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-codes-all button > span { min-width: 0; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-codes-all button.plain { justify-content: center; background: rgba(250, 221, 90, .4); } .mk-codes-all button.plain > b { color: var(--ink); font-weight: 600; }
 .mk-codes.letters-only .mk-codes-all button { justify-content: center; }
 .mk-codes:not(.is-ready) button { opacity: .8; }

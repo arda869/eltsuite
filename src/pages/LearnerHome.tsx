@@ -12,7 +12,7 @@ import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
@@ -28,7 +28,7 @@ import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { miniLookOf, strongAccent } from '../lib/lessonStyle';
 import { onGamePhone } from '../minigames/phone/phone';
-import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
+import { dueText, shownItems, whatNext } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
@@ -42,7 +42,9 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
-import { itemResult, learnerStatusText, isIn, useMyAnswersState, type ItemResult } from '../lib/reports';
+import { useOf } from '../flash/deck';
+import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
+import { itemResult, learnerStatusText, isIn, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
 import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
 import { UiIcon } from '../components/UiIcon';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
@@ -163,7 +165,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .filter(({ i, r }) => isIn(r.status) || finished(i, r))
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
-  const carryOn = carryOnOf(visible.filter((i) => !i.givenPdf && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: finished(i, r) ? 'submitted' as const : r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
+  // The one thing to do next, from everything they can open and do on their own. A lesson planned for later waits for its day.
+  const decks = useMyDecks(classId, user?.uid, visible), madeAt = (i: Item) => i.schedule?.at ?? (i as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
+  const work = visible.filter((i) => !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
+    const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id] : finished(i, r) ? 'submitted' as const : r.status;
+    return { i, r, status, due: i.givenPdf || todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
+  });
+  const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
+  const allDone = !nextUp && !!decks && work.some((w) => isIn(w.status));
   // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
   const toRead = visible.filter((i) => !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
@@ -253,17 +262,18 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   );
   // What to do now comes first: the class that is about to start, else the work they have begun.
   const classSoon = !!nextSession && isNow(nextSession, 15);
-  const carryCard = carryOn && !liveNow && (
-            <Link className="lh-carry" to={`/learn/${carryOn.i.id}`}>
-              <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
-              <span className="lh-carry-title">{carryOn.i.title}</span>
-              <span className="hint">
-                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : countOf(carryOn.i)?.of ? tasksSay(countOf(carryOn.i)!) : learnerStatusText(carryOn.i, carryOn.r)}
-                {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
-              </span>
-              <span className="lh-carry-go" aria-hidden="true">→</span>
+  const nextWhy = nextUp && [
+    nextUp.i.type === 'exam' && 'Exam', nextUp.due ? dueText(nextUp.due, serverNow()) : nextUp.status === 'not-started' && 'New',
+    nextUp.r.again ? learnerStatusText(nextUp.i, nextUp.r) : nextUp.status === 'in-progress' && (countOf(nextUp.i)?.of ? tasksSay(countOf(nextUp.i)!) : 'You’ve started this'),
+  ].filter(Boolean).join(' · ');
+  const nextCard = liveNow ? null : nextUp ? (
+            <Link className="lh-carry" to={`/learn/${nextUp.i.id}`}>
+              <span className="eyebrow">What’s next?</span>
+              <span className="lh-carry-title">{nextUp.i.title}</span>
+              <span className="hint">{nextWhy}</span>
+              <span className="lh-carry-go">{nextUp.i.type === 'exam' ? 'Open the exam' : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
             </Link>
-          );
+          ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text, ['--accent-strong' as string]: strongAccent(t.accent) }}>
       {toRead.map((i) => <ReadUnits key={i.id} classId={classId} item={i} learnerId={learnerId ?? ''} onRead={(id, units) => setRead((was) => ({ ...was, [id]: units }))} />)}
@@ -313,7 +323,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {!classSoon && carryCard}
+          {!classSoon && nextCard}
 
           {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
@@ -381,7 +391,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} tagged={tagged} onClose={() => setPractising(null)} />
           )}
 
-          {classSoon && carryCard}
+          {classSoon && nextCard}
 
           {answersLoaded && fromTeacher.length > 0 && (
             <section className="lh-card gv-from">
@@ -501,6 +511,25 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       )}
     </div>
   );
+}
+
+/** How far the learner is with each flashcard set they study on their own, read once; null until it is known. */
+function useMyDecks(classId: string, uid: string | undefined, shown: Item[]): Record<string, Status> | null {
+  const sets = shown.filter((i) => i.type === 'flashcards' && i.deck && useOf(i.deckUse).who === 'individual'), any = sets.length > 0;
+  const [mine, setMine] = useState<Record<string, LearnerRecord> | null>(null);
+  useEffect(() => {
+    setMine(null);
+    if (!any || !uid) return;
+    let on = true;
+    getDocs(query(collection(db, 'classes', classId, 'deckProgress'), where('uid', '==', uid)))
+      .then((s) => { if (on) setMine(Object.fromEntries(s.docs.map((d) => [String(d.data().deckKey), d.data() as LearnerRecord]))); }, (e) => console.error('flashcards so far', e));
+    return () => { on = false; };
+  }, [classId, uid, any]);
+  if (!any) return {};
+  return mine && Object.fromEntries(sets.map((i) => {
+    const s = learnerStatus(useOf(i.deckUse).done ?? DEFAULT_DONE, mine[`i_${i.id}`], i.deck!.cards.map((c) => c.id));
+    return [i.id, s === 'done' ? 'submitted' : s === 'started' ? 'in-progress' : 'not-started'];
+  }));
 }
 
 // Words tagged “New word” on the notebook's pages, as cards beside the older notebook's.

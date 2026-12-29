@@ -3,7 +3,7 @@ import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, onSnapshot
 import { db } from './firebase';
 
 // Messages on a message board or notes on a post-it wall, shared live with the class.
-export type Post = {
+export type Post = { tagged?: string[]; /* who the @names in it are for */
   id: string;
   itemId?: string; // the lesson it is in: a closed one takes no new posts
   text: string;

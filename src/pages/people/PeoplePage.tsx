@@ -1,5 +1,7 @@
 import { listLine } from '../../lib/chatLast';
 import { ReportNews } from '../../components/ReportNews';
+import { pinItem, usePins } from '../../messages/pins';
+import { LaterLeft } from '../../messages/later/Waiting';
 import { safetyRows } from '../../components/ReportWindow';
 import { useBlocked } from '../../lib/safety';
 import { useClassChats } from '../../messages/classChat/useClassChats';
@@ -280,10 +282,13 @@ function People() {
   const readOr = (c: Chat): { does: string; short: string; run: () => void } | undefined => !me || c.shut ? undefined
     : unreadIn(c, me.key) ? { does: 'Mark as read', short: 'Read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
     : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', short: 'Unread', run: () => void markUnread(c, me.key) } : undefined;
+  const pins = usePins(withChats ? me?.key : undefined), pinned = (c: Chat) => pins.includes(c.id);
+  const pin = (c: Chat) => pinItem(c, me!.key, pins, chats ?? []);
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) && !c.shut && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
     ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
+    ...pin(c),
     ...dmSafety(c),
     ...lose(c),
   ];
@@ -318,6 +323,7 @@ function People() {
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: faceOf(c),
     fresh: freshOf(c),
+    pinned: pinned(c),
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
@@ -363,9 +369,10 @@ function People() {
       if (canInvite && links.length) add('links', `Invitations · ${links.length}`, [{ key: 'links', name: links.length === 1 ? 'An invitation link is open' : `${links.length} invitation links are open`, sub: 'Anyone who opens the link can become your colleague', face: <span className="pp-add-ic is-row" aria-hidden="true"><UiIcon name="link" size={18} /></span>, on: inviting, open: () => goto({ invite: '' }) }]);
     } else {
       const mine = chats.filter((c) => show === 'all' || (show === 'groups' ? c.kind === 'group' : c.kind === 'dm' && c.members.some((k) => k !== me.key && c.roles[k] === 'learner')));
-      const wait = mine.filter((c) => isNew(c) || c.id === stay.current);
+      add('pinned', 'Pinned', mine.filter(pinned).map(chatRow));
+      const wait = mine.filter((c) => !pinned(c) && (isNew(c) || c.id === stay.current));
       add('wait', teacher ? 'Waiting for you' : 'New', wait.map(chatRow));
-      add('recent', teacher ? 'Recent' : 'Chats', mine.filter((c) => !wait.includes(c)).map(chatRow));
+      add('recent', teacher ? 'Recent' : 'Chats', mine.filter((c) => !pinned(c) && !wait.includes(c)).map(chatRow));
       const talked = new Set(mine.flatMap((c) => (c.kind === 'dm' ? c.members : [])));
       if (show === 'learners') for (const g of learnersOf) add('g-' + g.id, g.label, g.people.filter((p) => !talked.has(p.key)).map((p) => learnerRow(p, 'No messages yet')));
       if (!teacher) add('teachers', 'Your teachers', (dir?.groups.find((g) => g.id === 'teachers')?.people ?? []).filter((p) => !talked.has(p.key)).map((p) => learnerRow(p, 'Start a chat', true)));
@@ -410,6 +417,7 @@ function People() {
   const more = (c: Chat): MenuItem[] => ([
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
     ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
+    ...pin(c),
     ...dmSafety(c),
     ...lose(c),
   ] as MenuItem[]).filter((x, i) => i || x !== 'sep');
@@ -462,6 +470,7 @@ function People() {
               <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s online, and shared files</span><UiIcon name="next" size={16} /></button>
             )}
             {me && <ReportNews me={me.key} />}
+            {me && <LaterLeft me={me.key} chats={every} />}
             {sections.length || folded ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} folded={folded} empty={<p className="pp-none" role="status">{nobody}</p>} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
           </Side>

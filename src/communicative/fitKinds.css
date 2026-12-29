@@ -96,7 +96,7 @@
 .fb-on.fb-teacher .ca-form-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 .fb-on.fb-teacher .ca-form-fields fieldset.full { grid-column: span 2; }
 .fb-on.fb-teacher .ca-form-fields legend { padding: 0 0 2px; }
-.fb-on.fb-teacher .ca-form-fields fieldset > input, .fb-on.fb-teacher .ca-form-fields textarea { min-height: 30px; height: 30px; padding: 4px 8px; font-size: 14px; }
+.fb-on.fb-teacher .ca-form-fields :is(fieldset > input, .df input), .fb-on.fb-teacher .ca-form-fields textarea { min-height: 30px; height: 30px; padding: 4px 8px; font-size: 14px; }
 .fb-on.fb-teacher .ca-form-options { gap: 4px 12px; }
 .fb-on.fb-teacher .ca-form-options.rating label { padding: 4px 8px; }
 .fb-on.fb-teacher .ca-form > .ca-go, .fb-on.fb-teacher .ca-form > .btn { margin-top: 8px; }

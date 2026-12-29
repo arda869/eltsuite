@@ -20,6 +20,8 @@ const ALLOWED = [
   ['src/notebook/notebook.css', /\.cnb-caret/], ['src/components/pointing.css', /\.pt-/], ['src/start/start.css', /\.gs-ring/],
   // Waits before it starts, so a passing pointer or a quick save shows nothing.
   ['src/cohesion.css', /\.row-actions/], ['src/windows.css', /\.cd-save-status|\.wn-toast/], ['src/styles.css', /\.frame-veil|\.bub-tools/], ['src/pages/timetable.css', /\.ttb-nothing/], ['src/components/later.css', /\.later-wait/],
+  // The timer's last minute: a slow change of colour, so nobody is startled. Nothing moves.
+  ['src/styles.css', /\.timer-fill\.minute|^\.timer-card$/],
 ];
 const TIME = /(?<![\w.#-])\d*\.?\d+m?s\b/g;
 const quiet = (t) => parseFloat(t) === 0;

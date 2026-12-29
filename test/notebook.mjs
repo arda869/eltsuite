@@ -57,15 +57,25 @@ try {
   await m.locator('.cnb-note', { hasText: 'Used to is for' }).waitFor({ timeout: 60000 });
   assert.equal(await m.getByRole('button', { name: 'Add a section' }).count(), 0);
   const mNote = m.locator('.cnb-note', { hasText: 'Used to is for' }).locator('.ProseMirror');
-  await mNote.click(); await m.keyboard.press('Control+End');
+  await mNote.click(); await m.waitForTimeout(150); await m.keyboard.press('Control+End');
   const tNote = t.locator('.cnb-note', { hasText: 'Used to is for' }).locator('.ProseMirror');
-  await tNote.click(); await t.keyboard.press('Control+Home');
+  // What the cursor did, told only when the words end up in the wrong place.
+  await t.evaluate(() => {
+    const log = window.__caret = [], from = performance.now(), el = [...document.querySelectorAll('.cnb-note .ProseMirror')].find((x) => /Used to is for/.test(x.textContent)), view = el.editor.view, put = view.updateState.bind(view);
+    const at = () => { const s = getSelection(); return `${s.focusNode?.nodeName}@${s.focusOffset}`; }, say = (...a) => { if (log.length < 60) log.push(`${Math.round(performance.now() - from)} ms ${a.join(' ')}`); };
+    view.updateState = (s) => { const was = view.state.selection.from, page = at(); put(s); say('drawn', was, '->', s.selection.from, page, '->', at(), Error().stack.split('\n').slice(3, 7).map((x) => x.trim().split(' ')[1]).join(' < ')); };
+    document.addEventListener('selectionchange', () => say('the browser says', at()), true);
+    for (const k of ['keydown', 'mousedown', 'mouseup', 'focusin', 'focusout']) el.addEventListener(k, (e) => say(k, e.key ?? '', at()), true);
+  });
+  // The editor sets the cursor once more 20 ms after a click; no hand gets from the mouse to a key in that time.
+  await tNote.click(); await t.waitForTimeout(150); await t.keyboard.press('Control+Home');
   await t.waitForTimeout(150); // a person’s hands take a moment; the caret must stay at the start through the other’s arrival
   await Promise.all([m.keyboard.type(' and are not now.', { delay: 25 }), t.keyboard.type('Grammar: ', { delay: 40 })]);
   const said = 'Grammar: Used to is for things that were true before and are not now.';
   const words = (p) => p.locator('.cnb-note').first().locator('.ProseMirror').evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('[class*=collaboration-cursor]').forEach((x) => x.remove()); return c.textContent.replace(/\u2060/g, ''); });
   for (const p of [t, m]) await p.waitForFunction(() => /not now\./.test(document.querySelector('.cnb-note')?.textContent ?? '') && /Grammar:/.test(document.querySelector('.cnb-note')?.textContent ?? ''));
   await t.waitForTimeout(500);
+  if (await words(t) !== said) console.log((await t.evaluate(() => window.__caret)).join('\n'));
   assert.equal(await words(t), said); assert.equal(await words(m), said);
   assert.equal(await t.locator('.cnb-people > span').count(), 1);
   assert.ok(await t.locator('[class*=collaboration-cursor]').count(), 'the learner’s cursor shows');

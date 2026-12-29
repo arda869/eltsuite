@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { LiveState } from '../../lib/live';
 import { INK_COLORS, HIGHLIGHTS, InkBar, PresentInk, type InkMode } from '../../components/PresentInk';
+import { moreTime } from '../../lib/liveTimer';
 import { TimerChip, TimerMenu } from '../../components/LiveExtras';
 import { openPdf } from '../pdfData';
 import { learnersCopy, type CopyOf } from './copies';
@@ -51,7 +52,7 @@ export function ShowInClass({ of, list, start, title, onClose }: { of: CopyOf; l
   const count = ex?.gaps.length ?? 0;
   return createPortal(
     <div ref={root} className="sic" role="dialog" aria-modal="true" aria-label="Show in class" tabIndex={-1}>
-      <header><span className="sic-t"><b>{title}</b><span>{ex ? (ex.n ? `${ex.name}${ex.title ? ` · ${ex.title}` : ''}` : ex.name) : ''}</span></span><TimerChip timer={timer} onStop={() => setTimer(undefined)} onAdd={timer?.up ? undefined : () => setTimer((t) => t && { ...t, endsAt: Math.max(t.endsAt, Date.now()) + 60_000 })} /></header>
+      <header><span className="sic-t"><b>{title}</b><span>{ex ? (ex.n ? `${ex.name}${ex.title ? ` · ${ex.title}` : ''}` : ex.name) : ''}</span></span><TimerChip timer={timer} onStop={() => setTimer(undefined)} onAdd={timer?.up ? undefined : () => setTimer((t) => t && moreTime(t, 60, Date.now()))} /></header>
       <main ref={board} className="sic-stage">
         {error ? <p className="sic-say">We couldn’t open this exercise. Close it and try again. Your PDF is safe.</p> : !ex ? <p className="sic-say">There’s nothing to show yet. This PDF has no words we can read.</p> : <Board pdf={pdf} ex={ex} size={of.pages[ex.page]} shown={shown} next={next >= 0 ? ex.gaps[next].id : ''} show={(id) => setSome((s) => ({ ...s, [ex.key]: (s[ex.key] ?? []).includes(id) ? (s[ex.key] ?? []).filter((x) => x !== id) : [...(s[ex.key] ?? []), id] }))} ink={<PresentInk container={board} mode={ink} color={colour} highlight={mark} clearKey={`${ex.key}:${clear}`} />} />}
       </main>
@@ -63,7 +64,7 @@ export function ShowInClass({ of, list, start, title, onClose }: { of: CopyOf; l
         {count > 0 && <><i /><button type="button" className="main" disabled={next < 0} onClick={() => show(next)}><span>{next < 0 ? 'All shown' : `Show answer ${next + 1}`}</span></button><button type="button" disabled={next < 0} onClick={() => setOpen((s) => ({ ...s, [ex.key]: count }))}><span>Show all</span></button><button type="button" disabled={!shown.size} onClick={cover}><span>Cover again</span></button></>}
         <i />
         <button type="button" aria-pressed={ink !== 'off'} className={ink !== 'off' ? 'on' : ''} onClick={() => setInk(ink === 'off' ? 'pen' : 'off')}><Ic n="draw" /> <span>Draw</span></button>
-        <span className="sic-timer"><button type="button" aria-expanded={menu} className={menu || timer ? 'on' : ''} onClick={() => setMenu(!menu)}><Ic n="clock" /> <span>Timer</span></button>{menu && <TimerMenu timer={timer} running={!!timer} up={!!timer?.up} onStart={(s) => { setTimer({ endsAt: Date.now() + s * 1000, total: s } as LiveState['timer']); setMenu(false); }} onCountUp={() => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setMenu(false); }} onAdd={() => setTimer((t) => t && { ...t, endsAt: t.endsAt + 60_000 })} onStop={() => { setTimer(undefined); setMenu(false); }} />}</span>
+        <span className="sic-timer"><button type="button" aria-expanded={menu} className={menu || timer ? 'on' : ''} onClick={() => setMenu(!menu)}><Ic n="clock" /> <span>Timer</span></button>{menu && <TimerMenu timer={timer} running={!!timer} up={!!timer?.up} onStart={(s) => { setTimer({ endsAt: Date.now() + s * 1000, total: s } as LiveState['timer']); setMenu(false); }} onCountUp={() => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setMenu(false); }} onAdd={() => setTimer((t) => t && moreTime(t, 60, Date.now()))} onStop={() => { setTimer(undefined); setMenu(false); }} />}</span>
         <i />
         <button type="button" onClick={onClose}><span>Stop showing</span></button>
       </footer>

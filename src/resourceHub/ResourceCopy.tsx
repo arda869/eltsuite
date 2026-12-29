@@ -1,5 +1,6 @@
 import { ClassPic, ClassRows, classLine } from '../components/ClassPick';
 import { DateTimeField } from '../components/DateTimeField';
+import { useNextLesson } from '../lib/sessions';
 import { useEffect, useMemo, useState } from 'react';
 import { WinActions, Window } from '../components/Window';
 import { collection, getDocs } from 'firebase/firestore';
@@ -39,7 +40,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const availableParts = learnerParts(activity);
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
   const hasVersions = (activity.editorSections ?? []).some(s => s.audience === 'learner' && s.versionLabel && parts.has(s.id));
-  const [when, setWhen] = useState('');
+  const [when, setWhen] = useState(''), next = useNextLesson(classId || undefined);
   const [showNow, setShowNow] = useState(true);
   const [error, setError] = useState('');
   const selectedClass = classes?.find(c => c.id === classId);
@@ -118,7 +119,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
               </div>
               {destination === 'new' && <div className="rh-field"><label htmlFor="rh-new-lesson-title">New lesson name</label><input id="rh-new-lesson-title" value={newTitle} onChange={event => setNewTitle(event.target.value)} maxLength={120} /></div>}
               {destination === 'new' && <TopicChoice className="rh-field" topics={topics} value={topicId} onChange={setTopicId} />}
-              {destination === 'new' && <DateTimeField className="rh-field" label="Teaching date and time (optional)" value={when} onChange={setWhen} />}
+              {destination === 'new' && <DateTimeField className="rh-field" label="Teaching date and time (optional)" value={when} onChange={setWhen} next={next} />}
               {destination === 'new' && <label className="check-row"><input type="checkbox" checked={showNow} onChange={event => setShowNow(event.target.checked)} />Show it to learners now</label>}
               <p className="rh-muted">{destination !== 'new' ? 'The tasks are added at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
             </div>

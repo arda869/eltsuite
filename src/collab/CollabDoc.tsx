@@ -66,6 +66,7 @@ import { keyHint } from '../lib/keys';
 import { keyFor, useShortcutPlace } from '../lib/shortcuts';
 import Collaboration from '@tiptap/extension-collaboration';
 import { Cursors } from './cursors';
+import { CaretKept } from './caretKept';
 import * as Y from 'yjs';
 import { push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
@@ -442,6 +443,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         Placeholder.configure({ placeholder: ({ node }) => (node.childCount ? '' /* a picture on its own has no words, but the line isn’t empty */ : node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
         Collaboration.configure({ document: session.doc, field: fieldOf(tabId) }),
         KeepRedo,
+        CaretKept.configure({ awareness: session.provider.awareness }),
         Cursors.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
         NewerGuard,
         ShowMarks,

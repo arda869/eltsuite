@@ -102,6 +102,8 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 .pp-row.new .pp-row-t > span { font-weight: 600; color: var(--ink); }
 .pp-tag { margin-right: 4px; font-style: normal; font-weight: 700; color: var(--accent-text); }
 .pp-row-m { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.pp-row-w { display: flex; align-items: center; gap: 4px; }
+.pp-pin { display: grid; color: var(--muted); }
 .pp-row-m time { font-size: 12px; line-height: 1.4; color: var(--muted); }
 .pp-new { display: block; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--app-deep, var(--accent-text)); color: #fff; font: 700 12px/18px var(--sans); text-align: center; }
 .pp-new.is-dot { min-width: 9px; width: 9px; height: 9px; margin: 4px; padding: 0; }

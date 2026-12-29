@@ -7,6 +7,7 @@ import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPane
 import { ActivitySide, usePhone, FitBox, MainAction, PlayerPiece, PlayersRow, PromptCard, callName, pieceLetters, playerColour, playerColours, useFitFrame } from './players';
 import { whatNow } from './whatNow';
 import { KEYS_SAY, notForGame, useGameKeys } from '../lib/gameKeys';
+import { carry, mayCarry } from '../lib/touch';
 import { keyed } from '../minigames/together';
 import { useTaskInteraction } from './wayContext';
 import type { JSONContent } from '@tiptap/core';
@@ -24,6 +25,8 @@ import { BoardIcon, Die3D } from './BoardPieces';
 import { BoardDrawing } from './BoardDrawing';
 import { zoomOf } from '../lib/zoom';
 import { serverNow } from '../lib/serverTime';
+import { chime } from '../lib/announce';
+import { useLastMinute } from '../lib/liveTimer';
 import { useClassTimer, type TimerRun } from './classTimer';
 import { cardWonBy } from './sameCard';
 import { GuessChart } from './GuessChart';
@@ -127,6 +130,8 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
     gain.gain.setValueAtTime(0, context.currentTime); gain.gain.linearRampToValueAtTime(0.12, context.currentTime + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.65);
     tone.connect(gain); gain.connect(context.destination); tone.start(); tone.stop(context.currentTime + 0.7);
   }, [finished, total]);
+  // Its last minute: a calm change and, where the timer has its sound, one soft note.
+  const minute = useLastMinute(total, down && startedAt !== null ? shown * 1000 : null, () => { if (audio.current?.state === 'running') chime(true); });
   useEffect(() => () => { void audio.current?.close(); }, []);
   // The shared timer, on this device's clock: a learner's screen follows it, and the teacher's picks it up again after a reload.
   useEffect(() => {
@@ -141,16 +146,18 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const progress = down ? 100 * shown / Math.max(1, total) : 100 * ((elapsed % 60) / 60);
   const ending = down && shown <= 10 && !finished && startedAt !== null;
   // One line: sits in the flow of a lesson like a sentence. The teacher chooses it in the timer settings.
-  if (c.settings.timerSize === 'inline') return <div className={`ca-timer-line ${finished ? 'done' : ''} ${ending ? 'soon' : ''} ${startedAt !== null ? 'live' : ''}`}>
+  if (c.settings.timerSize === 'inline') return <div className={`ca-timer-line ${finished ? 'done' : ''} ${ending ? 'soon' : minute.on ? 'minute' : ''} ${startedAt !== null ? 'live' : ''}`}>
+    <span className="sr-only" role="status">{minute.said ? 'One minute left' : ''}</span>
     <span className="ca-tl-who">{who}</span>
     <b className="ca-tl-time" role="timer" aria-live="off">{fmt(shown)}</b>
     <span className="ca-tl-track" aria-hidden="true"><span style={vars({ '--p': `${progress}%` })} /></span>
-    {finished ? <span role="status" className="ca-tl-end">Time’s up</span> : <small className="ca-tl-from">{down ? `from ${fmt(total)}` : 'counting up'}</small>}
+    {finished ? <span role="status" className="ca-tl-end">Time’s up</span> : <small className="ca-tl-from">{minute.on ? 'last minute' : down ? `from ${fmt(total)}` : 'counting up'}</small>}
     {!follows && <span className="ca-tl-actions">{startedAt === null ? <button type="button" className="ca-tl-btn primary" onClick={start} aria-label={finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button> : <button type="button" className="ca-tl-btn primary" onClick={pause} aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>}<button type="button" className="ca-tl-btn" disabled={elapsed === 0} onClick={reset} aria-label="Back to the start" data-tip="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M18 6.5v11L10 12z" /></svg></button></span>}
   </div>;
-  return <div className={`ca-timer ${finished ? 'done' : ''} ${ending ? 'soon' : ''}`}>
+  return <div className={`ca-timer ${finished ? 'done' : ''} ${ending ? 'soon' : minute.on ? 'minute' : ''}`}>
+    <span className="sr-only" role="status">{minute.said ? 'One minute left' : ''}</span>
     <span className="eyebrow">{who}</span>
-    <div className="ca-ring-timer ca-timer-face" style={vars({ '--p': progress })}><svg viewBox="0 0 36 36" aria-hidden="true"><circle className="t" cx="18" cy="18" r="15.9155" /><circle className="f" cx="18" cy="18" r="15.9155" /></svg><b role="timer" aria-live="off">{fmt(shown)}</b><small>{down ? `from ${fmt(total)}` : 'counting up'}</small></div>
+    <div className="ca-ring-timer ca-timer-face" style={vars({ '--p': progress })}><svg viewBox="0 0 36 36" aria-hidden="true"><circle className="t" cx="18" cy="18" r="15.9155" /><circle className="f" cx="18" cy="18" r="15.9155" /></svg><b role="timer" aria-live="off">{fmt(shown)}</b><small>{minute.on ? 'last minute' : down ? `from ${fmt(total)}` : 'counting up'}</small></div>
     {finished && <p role="status" className="ca-timer-end">Time’s up.</p>}
     {!follows && <div className="ca-timer-actions">{startedAt === null ? <button type="button" className="btn primary" onClick={start}>{finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}</button> : <button type="button" className="btn primary" onClick={pause}>Pause</button>}<button type="button" className="btn" disabled={elapsed === 0} onClick={reset}>Reset</button></div>}
   </div>;
@@ -266,10 +273,17 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       else if (step && up) { taken(); if (n + step >= 0 && n + step < order.length) { keyed(e.currentTarget, { moved: true }); move(n, n + step); setLiftSaid(`${n + step + 1} of ${order.length}`); } }
       else if (step) { const next = flipBox.current?.querySelector<HTMLElement>(`[data-flip="${CSS.escape(order[n + step] ?? '')}"]`); taken(); next?.focus(); }
     } });
+  // With a finger: the grip or the number goes at once, the rest of it after a moment's hold.
+  const ordering = useRef({ order, move });
+  ordering.current = { order, move };
+  const byFinger = (id: string) => (e: React.PointerEvent<HTMLElement>) => canAct && !(e.target as Element).closest('button, a, input, textarea, audio, video') && carry(e, {
+    hold: (e.target as Element).closest('.ca-strip-grip, .ca-rank-n, .n') ? 0 : 200, onto: '[data-lift]', within: e.currentTarget.parentElement,
+    drop: (to) => { const { order: now, move: go } = ordering.current; if (to) go(now.indexOf(id), now.indexOf(to.dataset.flip ?? '')); },
+  });
   const orderControls = (index: number, label: string) => <span className="ca-move-tools"><button type="button" aria-label={`Move ${label} up`} disabled={!canAct || index === 0} onClick={() => move(index, index - 1)}>↑</button><button type="button" aria-label={`Move ${label} down`} disabled={!canAct || index === order.length - 1} onClick={() => move(index, index + 1)}>↓</button></span>;
-  const ranked = () => <div className={c.settings.layout === 'diamond' ? 'ca-diamond ca-diamond-live' : 'ca-rank'}>{order.map((id, n) => {
+  const ranked = () => <div className={c.settings.layout === 'diamond' ? 'ca-diamond ca-diamond-live' : 'ca-rank'} ref={mayCarry}>{order.map((id, n) => {
     const item = itemById(id); if (!item) return null;
-    return <div key={id} data-flip={id} role="group" {...liftOf(id, n, item.title || plainText(item.content))} className={`ca-rank-item ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''}`} draggable={canAct} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-rank-n">{n + 1}</span><span>{body(item)}</span>{orderControls(n, item.title || `item ${n + 1}`)}</div>;
+    return <div key={id} data-flip={id} role="group" {...liftOf(id, n, item.title || plainText(item.content))} className={`ca-rank-item ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''}`} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-rank-n">{n + 1}</span><span>{body(item)}</span>{orderControls(n, item.title || `item ${n + 1}`)}</div>;
   })}</div>;
   const agreement = <div className="ca-agreement-card"><div className="ca-agree">{s.people.map(p => <span key={p.id} className={s.agreed.includes(p.id) ? 'yes' : 'wait'} title={`${p.name}: ${s.agreed.includes(p.id) ? 'agrees' : 'waiting'}`}>{avatar(p)}</span>)}</div><p role="status">{s.submitted ? 'Everyone has agreed.' : `${s.agreed.length} of ${s.people.length} have agreed.`}</p>{!teacher && <button type="button" className="btn primary small-btn" disabled={!canAct || s.agreed.includes(selfId)} onClick={() => send({ type: 'agree' })}>{s.agreed.includes(selfId) ? 'Agreed' : 'We agree'}</button>}</div>;
   // Whose turn it is shows in the side (the players row and the line under the card), never in a strip above.
@@ -324,9 +338,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     }
     case 'strips':
       // Torn paper strips you drag into order. Keyboard: liftOf, above.
-      inner = <><ol className={`ca-strips ca-torn ${dragging ? 'is-dragging' : ''}`} aria-label="Story strips">{order.map((id, n) => {
+      inner = <><ol className={`ca-strips ca-torn ${dragging ? 'is-dragging' : ''}`} aria-label="Story strips" ref={mayCarry}>{order.map((id, n) => {
         const item = itemById(id); if (!item) return null;
-        return <li key={id} data-flip={id} className={`ca-strip ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''} ${s.checked && s.correct ? 'ok' : ''}`} {...liftOf(id, n, item.title || plainText(item.content))} draggable={canAct} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-strip-grip" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span><span className="ca-strip-text">{body(item)}</span></li>;
+        return <li key={id} data-flip={id} className={`ca-strip ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''} ${s.checked && s.correct ? 'ok' : ''}`} {...liftOf(id, n, item.title || plainText(item.content))} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-strip-grip" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span><span className="ca-strip-text">{body(item)}</span></li>;
       })}</ol>{agreement}<button type="button" className="btn ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Not quite. Move the strips and try again.'}</p>}</>;
       break;
     case 'dominoes':
@@ -351,10 +365,10 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
         </>;
         break;
       }
-      inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'}>{order.map((id, n) => {
+      inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'} ref={mayCarry}>{order.map((id, n) => {
         const item = itemById(id); if (!item) return null;
         const tile = item.dominoRight ? {left:item.title,leftPicture:item.picture,right:item.dominoRight.text,rightPicture:item.dominoRight.picture} : dominoTiles(c.items).find(t => t.id === id)!;
-        return <div data-flip={id} role="group" {...liftOf(id, n, c.kind === 'dominoes' ? `${tile.left} | ${tile.right}` : item.title || plainText(item.content))} className={c.kind === 'dominoes' ? 'ca-domino' : 'ca-strip'} key={id} draggable={canAct} onDragStart={e => e.dataTransfer.setData('text/plain', id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); }}><span className="n">{n + 1}</span>{c.kind === 'dominoes' ? <><span><Picture item={{...item,picture:tile.leftPicture}}/>{tile.left}</span><span><Picture item={{...item,picture:tile.rightPicture}}/>{tile.right}</span></> : <span>{body(item)}</span>}{orderControls(n, item.title || `strip ${n + 1}`)}</div>;
+        return <div data-flip={id} role="group" {...liftOf(id, n, c.kind === 'dominoes' ? `${tile.left} | ${tile.right}` : item.title || plainText(item.content))} className={c.kind === 'dominoes' ? 'ca-domino' : 'ca-strip'} key={id} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => e.dataTransfer.setData('text/plain', id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); }}><span className="n">{n + 1}</span>{c.kind === 'dominoes' ? <><span><Picture item={{...item,picture:tile.leftPicture}}/>{tile.left}</span><span><Picture item={{...item,picture:tile.rightPicture}}/>{tile.right}</span></> : <span>{body(item)}</span>}{orderControls(n, item.title || `strip ${n + 1}`)}</div>;
       })}</div><button type="button" className="btn primary ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Check the order and try again.'}</p>}</>;
       break;
     case 'memory': {

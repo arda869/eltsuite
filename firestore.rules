@@ -732,6 +732,15 @@ service cloud.firestore {
           allow delete: if teachesClass(classId);
         }
       }
+      // A teacher's quick notes to themselves while teaching (src/lib/privateNotes.ts): only the teacher who wrote one
+      // reads it. Learners, colleagues, organisation admins and super admins can't.
+      match /privateNotes/{nid} {
+        allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+        allow create: if teachesClass(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'text', 'at']) && request.resource.data.at == request.time
+          && request.resource.data.itemId is string && request.resource.data.itemId.size() < 200
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+      }
       // A learner's private notebook: only they can read or write it
       match /myNotes/{nid} {
         allow read: if signedIn() && resource.data.uid == request.auth.uid;
@@ -2116,6 +2125,30 @@ service cloud.firestore {
         allow read: if inChat(chatOf(id));
         allow write: if false;
       }
+    }
+    // Messages written to go later (functions/messaging/later.js). They are kept apart from the chat, so nobody in it can
+    // find out that one waits: only the person who wrote it reads it. Our server looks again at the time, and sends it once.
+    match /laterMessages/{id} {
+      function mayWait(m) {
+        let c = chatOf(m.chat);
+        return m.keys().hasOnly(['by', 'chat', 'title', 'name', 'role', 'made', 'at', 'due', 'text', 'content', 'mentions', 'replyTo', 'has'])
+          && m.by == chatKey() && m.by in c.members && !c.keys().hasAny(['shut', 'off'])
+          && m.at is number && m.due == m.at && m.at > request.time.toMillis() && m.at < request.time.toMillis() + 366 * 86400000
+          && m.text is string && m.text.size() > 0 && m.text.size() <= 20000
+          && canReach(c) && mayWrite() && chatWords(c, m.text)
+          && (!learnerAccount() || (m.role == 'learner' && learnerMessage(c, m)));
+      }
+      allow read: if signedIn() && resource.data.by == chatKey();
+      allow create: if working() && mayWait(request.resource.data);
+      allow update: if working() && resource.data.by == chatKey() && request.resource.data.chat == resource.data.chat && mayWait(request.resource.data);
+      allow delete: if signedIn() && resource.data.by == chatKey();
+    }
+    // The chats a person keeps at the top of their list (src/messages/pins.ts): theirs alone.
+    match /chatPins/{key} {
+      allow read: if signedIn() && key == chatKey();
+      allow create, update: if working() && key == chatKey() && request.resource.data.keys().hasOnly(['chats'])
+        && request.resource.data.chats is list && request.resource.data.chats.size() <= 5;
+      allow delete: if signedIn() && key == chatKey();
     }
     // How much of a person's voice notes was written down today: the server's count.
     match /voiceNoteUse/{key} { allow read, write: if false; }

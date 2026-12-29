@@ -15,8 +15,11 @@ async function codes(s, BASE, axe) {
   const M = await ctx.newPage(); await M.goto(`${BASE}/dev.html?as=Mia`); await M.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
   for (const id of ['plain', 'scored']) { await M.goto(`${BASE}/learn/${id}`); await M.locator('.writing-q textarea').fill(STORY); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await M.waitForTimeout(1500); }
   await M.close();
-  const notes = () => T.evaluate((C) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`${C}/annotations/`)).map(([, a]) => `${a.kind}${a.code ? ' ' + a.code : ''}: ${a.quote}${a.replies?.[0]?.text ? ' (' + a.replies[0].text + ')' : ''}`).sort(), C);
-  const kept = (want) => until(T, `kept ${want}`, async () => { const n = await notes(); return JSON.stringify(n) === JSON.stringify([...want].sort()) || n; });
+  // What the learner has, and what the teacher is still putting on (only teachers can read examMarks).
+  const notes = (from) => T.evaluate(([C, from]) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`${C}/${from}/`)).flatMap(([, a]) => (from === 'annotations' ? [a] : a.given?.['the notes']?.notes ?? [])).map((a) => `${a.kind}${a.code ? ' ' + a.code : ''}: ${a.quote}${a.replies?.[0]?.text ? ' (' + a.replies[0].text + ')' : ''}`).sort(), [C, from]);
+  const has = (from, want) => until(T, `${from} ${want}`, async () => { const n = await notes(from); return JSON.stringify(n) === JSON.stringify([...want].sort()) || n; });
+  // Until Done each one is kept as the teacher's own, and the learner has none of them.
+  const kept = async (want) => { await has('examMarks', want); await has('annotations', []); };
   const open = async (title) => { await T.goto(`${BASE}/class/${d.classId}?tab=reports`); await T.getByRole('tab', { name: /^To mark/ }).click({ timeout: 60000 }); await T.locator('.rp-marks button').filter({ hasText: title }).first().click(); await T.locator('.wn .am-text').first().waitFor(); await T.waitForTimeout(700); };
   await T.setViewportSize({ width: 1280, height: 900 }); await open('A journey');
 
@@ -52,8 +55,10 @@ async function codes(s, BASE, axe) {
   await T.keyboard.press('End'); assert.equal(await chosen(), 'sea'); await T.keyboard.press('Escape'); assert.equal(await chosen(), ''); assert.ok(await words.isVisible());
 
   // A learner's long writing: the codes stay in sight as the page moves. With a rubric there are only the codes themselves.
+  const done = () => T.getByRole('dialog').getByRole('button', { name: /^(Next|Done)$/ }).click();
+  await done(); await has('annotations', [...three, 'code Sp: summer I']); await has('examMarks', []);
   await T.setViewportSize({ width: 1280, height: 700 }); await open('A second journey'); await all.waitFor(); assert.doesNotMatch(await all.innerText(), /Tense/); await code('Tense').scrollIntoViewIfNeeded(); await pic(T, 'rubric');
-  await choose('have gone'); await code('Tense').click(); await kept([...three, 'code Sp: summer I', 'code T: have gone']);
+  await choose('have gone'); await code('Tense').click(); await has('examMarks', ['code T: have gone']); await has('annotations', [...three, 'code Sp: summer I']); await done(); await has('annotations', [...three, 'code Sp: summer I', 'code T: have gone']);
 }
 
 export const markingCodeJourneys = { 'Marking codes: always beside the writing, one press after choosing words, with Undo and by keyboard': codes };

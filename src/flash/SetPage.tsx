@@ -1,6 +1,7 @@
 import { Chevron } from '../components/Chevron';
 import { ClassRows } from '../components/ClassPick';
 import { DateTimeField } from '../components/DateTimeField';
+import { useNextLesson } from '../lib/sessions';
 import { Window } from '../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
@@ -65,7 +66,7 @@ export function ShareDialog({ set, title, onResults, onClose }: { set: string; t
   const { classes } = useTeacherClasses(user?.uid);
   const live = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
   const [pick, setPick] = useState<string[]>([]);
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState(''), next = useNextLesson(pick.length === 1 ? pick[0] : undefined);
   const [use, setUse] = useState<DeckUse>(() => useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' }));
   const [how, setHow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,7 +105,7 @@ export function ShareDialog({ set, title, onResults, onClose }: { set: string; t
           <legend>Class</legend>
           {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : <ClassRows many label="Class" classes={live} picked={pick} onPick={toggle} />}
         </fieldset>
-        <DateTimeField label="Practise by (optional)" time="23:59" value={due} onChange={setDue} />
+        <DateTimeField label="Practise by (optional)" time="23:59" value={due} onChange={setDue} next={next} />
         <div className="fsx-how">
           <button type="button" className="fsx-how-h" aria-expanded={how} onClick={(e) => { const at = e.currentTarget; setHow(!how); if (!how) requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><span>How it’s used{!how && <span>{useInWords(use)}</span>}</span><Chevron /></button>
           {how && <DeckUseSettings deck={null} use={use} onUse={setUse} />}

@@ -98,7 +98,9 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
   // Covered pictures must keep their hidden content hidden in teaching and learner views.
   const canEnlarge = !!enlarge && !!url && !cover && !tagEdit;
   const cs = cropStyles(crop, ar);
-  const img = url ? <img src={url} alt={alt ?? ''} draggable={false} style={{ ...cs.img, filter: filterCss(filter) }} /> : <span className="pic-wait" />;
+  // Its shape is known (one sent in a chat): its place is kept until it has loaded.
+  const kept = !cs.box && !h && ar ? { width: '100%', aspectRatio: `auto ${ar}` } : undefined;
+  const img = url ? <img src={url} alt={alt ?? ''} draggable={false} style={{ ...cs.img, ...kept, filter: filterCss(filter) }} /> : <span className="pic-wait" style={kept && { aspectRatio: String(ar) }} />;
   const inner = (
     <>
       {cs.box ? (

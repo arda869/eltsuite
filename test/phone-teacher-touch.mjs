@@ -19,7 +19,7 @@ const settled = async (p) => { for (let calm = 0; calm < 8; await p.waitForTimeo
 const line = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [[x + (dx * i) / n, y + (dy * i) / n]]);
 const swipe = (p, x, y, dx, dy, o) => touch(p, line(x, y, dx, dy), o);
 const spread = (p, x, y, from, to) => touch(p, Array.from({ length: 11 }, (_, i) => { const d = from + ((to - from) * i) / 10; return [[x, y - d], [x, y + d]]; }));
-const hold = (p, x, y) => touch(p, [[[x, y]]], { rest: 750 });
+const hold = async (p, x, y) => { await p.locator('.wait-cover').waitFor({ state: 'detached' }); return touch(p, [[[x, y]]], { rest: 750 }); };
 const middle = async (l) => { await l.scrollIntoViewIfNeeded(); const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 /** The phone's Back. */
 const back = async (p) => { await p.evaluate(() => history.back()); await p.waitForTimeout(500); };

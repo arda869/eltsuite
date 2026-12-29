@@ -21,6 +21,7 @@ await db.doc('classes/owned/learners/t').set({authUid:'trainee',teacherUid:'trai
 await db.doc('classes/owned/items/i/tasks/t/versions/v').set({content:'private'});
 await db.doc('classCodes/OWN').set({teacherId:'teacher'});
 await db.doc('classes/elsewhere').set({teacherId:'other',teacherIds:['other','teacher'],coTeachers:{teacher:{role:'co'}}});
+await db.doc('classes/elsewhere/privateNotes/mine').set({uid:'teacher',text:'Mine'}); await db.doc('classes/elsewhere/privateNotes/theirs').set({uid:'other',text:'Theirs'});
 await db.doc('sharedDocs/mine').set({owner:'teacher',docKey:'owned.doc'});
 await db.doc('sharedDocs/theirs').set({owner:'other',docKey:'their-words'});
 // A second record with the key of somebody else's document: its words stay when this one goes.
@@ -70,6 +71,7 @@ assert.deepEqual(deleted.sort(),['guest','learner','teacher']);
 for(const path of ['teacherNotes/teacher','classes/live','classes/live/learners/g','users/guest','resourceLessonCodes/111111','resourceLessonRuns/old','resourceLessonRuns/old/participants/p','resourceLessonCodes/222222','resourceLessonRuns/reused','users/teacher','users/teacher/media/m','users/teacher/learning/elsewhere','classes/owned','classes/owned/items/i/tasks/t/versions/v','classCodes/OWN','sharedDocs/mine','teachingCoach/teacher/conversations/c/turns/t'])assert.equal((await db.doc(path).get()).exists,false,path);
 for(const path of ['teacherNotes/other','resourceLessonCodes/333333','resourceLessonRuns/theirs','users/trainee','users/other','classes/elsewhere','sharedDocs/theirs'])assert.equal((await db.doc(path).get()).exists,true,path);
 assert.equal((await db.doc('classes/elsewhere').get()).get('coTeachers.teacher'),undefined);
+assert.deepEqual([(await db.doc('classes/elsewhere/privateNotes/mine').get()).exists,(await db.doc('classes/elsewhere/privateNotes/theirs').get()).exists],[false,true]);
 assert.deepEqual((await db.doc('orgs/o').get()).get('adminEmails'),['other@example.com']);
 assert.ok(realRemoved.includes('collab/owned_doc'));
 assert.equal(realRemoved.includes('collab/their-words'),false);

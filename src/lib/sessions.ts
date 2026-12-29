@@ -336,6 +336,12 @@ export function useClassSessions(classId?: string) {
   return useClassSessionsState(classId) ?? NONE;
 }
 const NONE: Session[] = [];
+/** When a class has its next session in the Calendar: “Next lesson” in the date boxes (DateField.tsx). */
+export const nextLessonAt = (sessions: Session[], now = Date.now()) => occurrences(sessions, now, now + 60 * DAY).filter((o) => o.s.kind === 'class' && o.start > now).sort((a, b) => a.start - b.start)[0]?.start;
+export function useNextLesson(classId?: string) {
+  const sessions = useClassSessions(classId);
+  return useMemo(() => nextLessonAt(sessions), [sessions]);
+}
 /** The same, null until they are in (none, when they can't be read). */
 export function useClassSessionsState(classId?: string) {
   const [list, setList] = useState<Session[] | null>(null);

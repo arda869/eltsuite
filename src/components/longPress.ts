@@ -24,6 +24,7 @@ export function useLongPress() {
       if (it.clientHeight < window.innerHeight / 2) soon = window.setTimeout(() => { held = it; it.setAttribute('data-held', ''); }, HELD);
       x = one.clientX;
       y = one.clientY;
+      if (t.closest('[data-own-hold]')) return; // it can be carried too: carry (lib/touch.ts) opens its menu
       if (!it.matches('[data-hold], [data-menu-row]') && !window.matchMedia(PHONE).matches) return;
       since = e.timeStamp;
       open = () => {

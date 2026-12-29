@@ -9,6 +9,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import { CaretKept } from '../collab/caretKept';
 import { useAuth } from '../lib/auth';
 import type { SharedDoc } from '../lib/sharedDocs';
 import type { FileRows } from '../pages/fileRows';
@@ -178,6 +179,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
         ...NODES,
         Placeholder.configure({ placeholder: 'Write here, or type /' }),
         Collaboration.configure({ document: session.doc }),
+        CaretKept.configure({ awareness: session.provider.awareness }),
         CollaborationCursor.configure({ provider: session.provider, user: { name: me.name || 'Someone', color: colorOf(me.uid), uid: me.uid, build: BUILD } }),
         NewerGuard,
         KeepPages,

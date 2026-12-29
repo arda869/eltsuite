@@ -3,6 +3,8 @@ import { useAppOn } from '../../lib/admin';
 import { shownPlural } from './words';
 import { useDirectory } from '../../lib/directory';
 import { placeCard, sendEach } from '../../lib/sendMaterial';
+import { DateField } from '../../components/DateField';
+import { useNextLesson } from '../../lib/sessions';
 import { Window } from '../../components/Window';
 import { UiIcon } from '../../components/UiIcon';
 import { AccessRow } from '../../components/ShareShell';
@@ -14,7 +16,7 @@ const endOf = (d: string) => (d ? new Date(`${d}T23:59:00`).getTime() : null);
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
 export function GiveToClass({ fileId, title, cls, onBack, onGiven }: { fileId: string; title: string; cls: { id: string; name: string }; onBack: () => void; onGiven: (said: string) => void }) {
-  const dir = useDirectory(), messages = useAppOn()('messages');
+  const next = useNextLesson(cls.id), dir = useDirectory(), messages = useAppOn()('messages');
   const [say, setSay] = useState(''), [due, setDue] = useState(''), [tell, setTell] = useState(true), [busy, setBusy] = useState(''), [error, setError] = useState('');
   const learners = (dir?.groups.find((g) => g.id === cls.id)?.people ?? []).filter((p) => p.role === 'learner');
   const give = async () => {
@@ -41,7 +43,7 @@ export function GiveToClass({ fileId, title, cls, onBack, onGiven }: { fileId: s
       </section>
       <div className="gv-give">
         <label className="field"><span>What to do</span><textarea rows={2} maxLength={600} value={say} disabled={!!busy} placeholder="Read the story. Then answer A and B." onChange={(e) => setSay(e.target.value)} /></label>
-        <label className="field"><span>Hand in by</span><input type="date" min={today()} max="2099-12-31" value={due} disabled={!!busy} onChange={(e) => setDue(e.target.value)} /></label>
+        <label className="field"><span>Hand in by</span><DateField label="Hand in by" min={today()} max="2099-12-31" value={due} disabled={!!busy} next={next} onChange={(d) => setDue(d)} /></label>
         <p className="hint">Your answers aren’t in the copies. Your own PDF doesn’t change, and learners can’t see each other’s answers.</p>
       </div>
       {messages && <label className="s2-check"><input type="checkbox" checked={tell} disabled={!!busy} onChange={(e) => setTell(e.target.checked)} />Send the PDF in Messages<span className="s2-msg">in your chat with each learner</span></label>}
