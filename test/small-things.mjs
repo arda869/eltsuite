@@ -51,7 +51,7 @@ async function dates(s, BASE, axe) {
   // On a phone it is a sheet: the whole width, everything within reach, nothing off the screen.
   const f = await phoneTab(s, BASE); await f.context().clock.setSystemTime(new Date('2027-03-10T09:40:00')); await f.goto(`${BASE}/class/${d.classId}`);
   await f.getByRole('button', { name: 'More for A job interview', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Set a date' }).tap(); await f.getByRole('radio', { name: 'Another time…' }).check();
-  const there = f.getByRole('combobox', { name: 'Date and time: day' }); await there.tap(); const sheet = f.locator('.df-sheet'); await sheet.waitFor(); await f.waitForTimeout(500);
+  const there = f.getByRole('combobox', { name: 'Date and time: day' }); await there.tap(); const sheet = f.locator('.df-window'); await sheet.waitFor(); await f.waitForTimeout(500);
   const r = await sheet.boundingBox(); assert.ok(r.x === 0 && r.width === 360 && Math.abs(r.y + r.height - 740) < 1, `the sheet is at ${JSON.stringify(r)}`);
   assert.equal(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   const small = await sheet.locator('td button, .df-quick button, .df-step').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 40).map((b) => b.textContent)); assert.deepEqual(small, []);

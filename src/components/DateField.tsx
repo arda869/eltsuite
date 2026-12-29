@@ -95,7 +95,7 @@ export function DateField({ label, value, onChange, min, max, required, disabled
       </span>
       {said && <span id={uid + 'e'} className="df-err" role="alert">{said}</span>}
       {open && (phone
-        ? <Window size="xs" contained="keys" title={label.replace(/: day$/, '')} className="df-sheet" box={{ id: uid + 'c' }} onClose={close}>{month}</Window>
+        ? <Window size="xs" contained="keys" title={label.replace(/: day$/, '')} className="df-window" box={{ id: uid + 'c' }} onClose={close}>{month}</Window>
         : <Pop at={input} box={pop} id={uid + 'c'} label={`Calendar: ${label}`} onClose={close} onLeave={left}>{month}</Pop>)}
     </span>
   );
