@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { whoPicked } from './tagPicks';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, increment, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { atOnce } from './atOnce';
 import { db } from './firebase';
@@ -86,10 +87,8 @@ export function findMentions(text: string, people: { uid: string; name: string }
   const out = new Set<string>();
   for (const m of text.matchAll(/@([\p{L}][\p{L}']*)/gu)) {
     const q = m[1].toLowerCase();
-    for (const p of people) {
-      const full = p.name.toLowerCase();
-      if (q === full || q === full.split(' ')[0]) out.add(p.uid);
-    }
+    // The one who was picked from the list, when several people have this name.
+    for (const p of whoPicked(text, q, people.filter((x) => q === x.name.toLowerCase() || q === x.name.toLowerCase().split(' ')[0]), (x) => x.uid)) out.add(p.uid);
   }
   return [...out];
 }
@@ -127,10 +126,10 @@ export async function reply(classId: string, c: ClassDoc | null | undefined, me:
   if (approved) await updateDoc(doc(threads(classId), tid), { lastAt: now, replyCount: increment(1) }).catch(() => {});
 }
 /** When the teacher reads learners' posts first, a learner's changed reply waits for them again, like a new one. */
-export async function editPost(classId: string, c: ClassDoc | null | undefined, me: Me, tid: string, p: Pick<Post, 'id' | 'body' | 'approved'>, body: string) {
+export async function editPost(classId: string, c: ClassDoc | null | undefined, me: Me, tid: string, p: Pick<Post, 'id' | 'body' | 'approved'>, body: string, mentions?: string[]) {
   const text = body.trim().slice(0, 4000);
   const again = p.approved && text !== p.body && !me.teacher && discussionSettings(c).approval;
-  await updateDoc(doc(posts(classId, tid), p.id), { body: text, edited: Date.now(), ...(again ? { approved: false } : {}) });
+  await updateDoc(doc(posts(classId, tid), p.id), { body: text, edited: Date.now(), ...(mentions ? { mentions } : {}), ...(again ? { approved: false } : {}) });
   if (again) await updateDoc(doc(threads(classId), tid), { replyCount: increment(-1) }).catch(() => {});
 }
 export const editThread = (classId: string, tid: string, patch: Partial<Pick<Thread, 'title' | 'body' | 'pinned' | 'locked' | 'hidden' | 'approved'>>) => updateDoc(doc(threads(classId), tid), patch);

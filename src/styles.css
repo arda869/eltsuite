@@ -1637,6 +1637,8 @@ body:is(.is-dragging-inline, .is-dragging-block) .ProseMirror.has-el-bar .el-lif
 .mention-menu { z-index: 70; width: 220px; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; box-shadow: 0 16px 36px -12px rgba(0,0,0,0.28); padding: 5px; font-family: var(--sans); }
 .mention-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .mention-item .rf-av { width: 22px; height: 22px; font-size: 9px; }
+.mention-who { display: grid; min-width: 0; } .mention-who small, .bd-tag-opt small, .mention-sug small, .cx-apart { overflow: hidden; color: var(--muted); font: 400 12px var(--sans); text-overflow: ellipsis; white-space: nowrap; } .bd-tag-opt small, .mention-sug small, .cx-apart { margin-left: 6px; }
+.bd-tag-opt, .mention-sug button { display: inline-flex; align-items: center; gap: 4px; }
 .bd-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .bd-tag-opt { border: 1px solid var(--hair-strong); background: var(--paper); border-radius: 999px; padding: 2px 10px; font: 600 12px var(--sans); color: var(--accent-text); cursor: pointer; }
 .bd-tag-opt:first-child { border-color: var(--accent); }

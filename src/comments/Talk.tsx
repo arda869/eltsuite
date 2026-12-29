@@ -1,4 +1,6 @@
 import { inWords } from '../../functions/emoji/teaching.js';
+import { apart, picked, picksSent } from '../lib/tagPicks';
+import { usePicks } from '../lib/usePicks';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
@@ -29,6 +31,7 @@ function Words({ text, people }: { text: string; people: Who[] }) {
 export function Write({ place, value, onChange, onSend, onLeave, label, sendLabel, auto, note, cancel, onEsc }: { place: Pick<Place, 'me' | 'people' | 'setTyping'>; value: string; onChange: (t: string) => void; onSend: (t: string) => void; onLeave: () => void; label: string; sendLabel: string; auto?: boolean; note: string; cancel?: boolean; /** Escape puts it away and keeps the words; without it, it does what Cancel does. */ onEsc?: () => void }) {
   const box = useRef<HTMLTextAreaElement>(null), face = useRef<HTMLButtonElement>(null), list = useId();
   const [emoji, setEmoji] = useState(false), [on, setOn] = useState(0), [shut, setShut] = useState(''), [caret, setCaret] = useState(0), [here, setHere] = useState(false);
+  usePicks(value);
   useEffect(() => { if (auto) box.current?.focus({ preventScroll: true }); }, [auto]);
   useLayoutEffect(() => { const b = box.current; if (b) { b.style.height = 'auto'; b.style.height = Math.min(160, b.scrollHeight + 2) + 'px'; } }, [value]);
   useEffect(() => () => place.setTyping(null), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,10 +40,10 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
   const usual = !who.length && here && shut !== value ? oftenLike(place.me.id, value) : [];
   const n = who.length || usual.length, at = Math.min(on, n - 1);
   const put = (text: string, to = text.length) => { onChange(text); setCaret(to); setOn(0); requestAnimationFrame(() => { box.current?.focus({ preventScroll: true }); box.current?.setSelectionRange(to, to); }); };
-  const name = (p: Who) => { const from = caret - naming![1].length; put(value.slice(0, from) + p.name + ' ' + value.slice(caret), from + p.name.length + 1); };
+  const name = (p: Who) => { picked(p.name, p.id); const from = caret - naming![1].length; put(value.slice(0, from) + p.name + ' ' + value.slice(caret), from + p.name.length + 1); };
   const insert = (emoji: string) => { const x = inWords(emoji); const b = box.current, i = b?.selectionStart ?? value.length, j = b?.selectionEnd ?? i; put(value.slice(0, i) + x + value.slice(j), i + x.length); };
   const take = (i: number) => (who.length ? name(who[i]) : put(usual[i]));
-  const send = () => { const t = value.trim(); if (!t) return; wrote(place.me.id, t); place.setTyping(null); onSend(t); };
+  const send = () => { const t = value.trim(); if (!t) return; wrote(place.me.id, t); place.setTyping(null); picksSent(t); onSend(t); };
   return (
     <div className="cx-write" onClick={(e) => e.stopPropagation()}>
       <div className="cx-box">
@@ -67,7 +70,7 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
       {n > 0 && <ul className={'cx-offer' + (who.length ? '' : ' usual')} role="listbox" id={list} aria-label={who.length ? 'People' : 'Your saved comments'}>
         {!who.length && <li className="cx-offer-h" role="presentation">You often write</li>}
         {(who.length ? who : usual).map((x, i) => <li key={typeof x === 'string' ? x : x.id} id={`${list}-${i}`} role="option" aria-selected={i === at} className={i === at ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); take(i); }} onMouseEnter={() => setOn(i)}>
-          {typeof x === 'string' ? <span>{x}</span> : <><PersonFace id={x.id} name={x.name} size={24} /><span>{x.name}</span></>}
+          {typeof x === 'string' ? <span>{x}</span> : <><PersonFace id={x.id} name={x.name} size={24} /><span>{x.name}</span>{apart(x, place.people, true) && <small className="cx-apart">{apart(x, place.people, true)}</small>}</>}
           {i === at && <kbd>Tab</kbd>}
         </li>)}
       </ul>}

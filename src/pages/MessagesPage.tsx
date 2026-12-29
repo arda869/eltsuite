@@ -275,7 +275,16 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   // On another tab the messages aren't on the page. Coming back is to the newest ones.
   const away = !!page?.instead;
   if (away) nearBottom.current = true;
-  const people = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
+  // Two people with the same name: what each wrote last tells them apart, or whether one is a teacher.
+  const people = useMemo(() => {
+    const all = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
+    return all.map((p) => {
+      const twins = all.filter((x) => x.name.toLowerCase() === p.name.toLowerCase());
+      if (twins.length < 2) return p;
+      const said = msgs && [...msgs].reverse().find((m) => m.by === p.id && !m.deleted && m.text)?.text;
+      return { ...p, note: twins.some((x) => c.roles[x.id] !== c.roles[p.id]) ? (c.roles[p.id] === 'teacher' ? 'Teacher' : 'Learner') : said ? `Wrote “${said.slice(0, 40)}”` : 'Hasn’t written here lately' };
+    });
+  }, [c.members, c.names, c.roles, me.key, msgs]);
   const colleaguesHere = c.members.filter((k) => k !== me.key && c.roles[k] === 'teacher');
   // The class teacher decides whether learners may send task elements.
   const elementsOk = teacher || talk.can('questions');

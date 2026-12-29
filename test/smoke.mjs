@@ -22,6 +22,7 @@ import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
 import { chatPinJourneys } from './chat-pins.mjs';
+import { tagPickJourneys } from './tag-picks.mjs';
 import { sendLaterJourneys } from './send-later.mjs';
 import { messageMotionJourneys } from './message-motion.mjs';
 import { safetyJourneys } from './safety-journeys.mjs';
@@ -12528,6 +12529,7 @@ const J = {
   ...chatJourneys({ session, BASE }),
   ...messageMotionJourneys({ session, BASE }),
   ...sendLaterJourneys({ session, BASE, axe, found: A11Y_FOUND }),
+  ...tagPickJourneys({ session, BASE, axe, found: A11Y_FOUND }),
   ...chatPinJourneys({ session, BASE, axe, found: A11Y_FOUND }),
   ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),

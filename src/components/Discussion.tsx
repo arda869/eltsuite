@@ -1,4 +1,6 @@
 import { openReport } from './ReportWindow';
+import { apart, picked, picksSent } from '../lib/tagPicks';
+import { usePicks } from '../lib/usePicks';
 import { whyRefused } from '../lib/safety';
 import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
@@ -49,7 +51,7 @@ import {
   type Thread,
 } from '../lib/discussion';
 import { AnnotationLayer } from './AnnotationLayer';
-import { Avatar } from './avatars';
+import { Avatar, PersonFace } from './avatars';
 import { MoreButton } from './MoreButton';
 import type { MenuItem } from './ContextMenu';
 import { Window } from './Window';
@@ -73,7 +75,9 @@ const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const IMG = /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i;
 
 // Plain text with links, pictures by URL and @mentions.
-export function PostBody({ text, people, me }: { text: string; people: Person[]; me?: string }) {
+/** `tagged`: who it is for, kept with the post. One from before that means everyone with the name. */
+export function PostBody({ text, people, me, tagged }: { text: string; people: Person[]; me?: string; tagged?: string[] }) {
+  const mine = people.find((p) => p.uid === me), forMe = !tagged?.length || tagged.includes(me ?? '') || (!!mine?.learnerId && tagged.includes('l_' + mine.learnerId));
   const parts = text.split(/(https?:\/\/[^\s<>"']+|@[\p{L}][\p{L}']*)/gu);
   const nodes: ReactNode[] = [];
   parts.forEach((p, i) => {
@@ -94,7 +98,7 @@ export function PostBody({ text, people, me }: { text: string; people: Person[];
       );
     } else if (p.startsWith('@')) {
       const uids = findMentions(p, people);
-      nodes.push(uids.length ? <MentionTag key={i} label={p.slice(1)} me={!!me && uids.includes(me)} /> : p);
+      nodes.push(uids.length ? <MentionTag key={i} label={p.slice(1)} me={!!me && forMe && uids.includes(me)} /> : p);
     } else nodes.push(p);
   });
   return <>{nodes.map((n, i) => <Fragment key={i}>{n}</Fragment>)}</>;
@@ -133,6 +137,7 @@ function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reac
 function Composer({ check, from, onTyped, label, people, placeholder, onSend, busy, autoFocus, submitLabel = 'Post', onCancel, initial = '', draftKey = null }: { /** What stops these words from being posted, or ''. */ check?: (text: string) => string; /** The window's own buttons send and close: `from` is given what sends, `onTyped` whether there is anything to send. */ from?: { current: (() => void) | null }; onTyped?: (some: boolean) => void; label?: string; draftKey?: string | null; people: Person[]; placeholder: string; onSend: (text: string, mentions: string[]) => Promise<void> | void; busy?: boolean; autoFocus?: boolean; submitLabel?: string; onCancel?: () => void; initial?: string }) {
   // What is being written stays until it is posted, also when the page is left.
   const [text, setText] = useDraft(draftKey, initial);
+  usePicks(text, !draftKey);
   const [sug, setSug] = useState<Person[]>([]);
   const ta = useRef<HTMLTextAreaElement>(null);
   const [stop, setStop] = useState('');
@@ -144,6 +149,7 @@ function Composer({ check, from, onTyped, label, people, placeholder, onSend, bu
   };
   const pick = (p: Person) => {
     const pos = ta.current?.selectionStart ?? text.length;
+    picked(p.name.split(' ')[0], p.uid);
     const before = text.slice(0, pos).replace(/@([\p{L}']{0,20})$/u, '@' + p.name.split(' ')[0] + ' ');
     setText(before + text.slice(pos));
     setSug([]);
@@ -156,6 +162,7 @@ function Composer({ check, from, onTyped, label, people, placeholder, onSend, bu
     if (no) return;
     try {
       await onSend(text, findMentions(text, people));
+      picksSent(text);
       setText('');
     } catch (e) {
       console.error(e);
@@ -179,7 +186,7 @@ function Composer({ check, from, onTyped, label, people, placeholder, onSend, bu
         <span className="mention-sug">
           {sug.map((p) => (
             <button key={p.uid} type="button" onClick={() => pick(p)}>
-              @{p.name}
+              {p.learnerId && <PersonFace id={p.learnerId} name={p.name} size={20} />}@{p.name}{apart(p, people) && <small>{apart(p, people)}</small>}
             </button>
           ))}
         </span>
@@ -384,6 +391,8 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   const bodyRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  // Changing a reply starts with the people it was already for.
+  const tagAgain = (p: Post) => people.forEach((x) => { if (p.mentions?.includes(x.uid)) for (const w of [x.name, x.name.split(' ')[0]]) if (p.body.toLowerCase().includes('@' + w.toLowerCase())) picked(w, x.uid); });
   const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const s = discussionSettings(c);
@@ -424,7 +433,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     const id = p?.id ?? 'thread', person = learnerOf(item.by), first = item.byName.split(' ')[0];
     const remove = () => void ask(p ? 'Delete this reply? You can’t undo this.' : 'Delete the whole discussion? All the replies will be deleted too. You can’t undo this.', { ok: 'Delete', danger: true }).then((yes) => { if (yes) void (p ? deletePost(c.id, tid, p) : deleteThread(c.id, tid).then(onBack)); });
     const more: MenuItem[] = [
-      ...(own && p && canPost(c, me) ? [{ label: 'Edit', icon: 'edit', onClick: () => setEditing(p.id) }] : []),
+      ...(own && p && canPost(c, me) ? [{ label: 'Edit', icon: 'edit', onClick: () => (tagAgain(p), setEditing(p.id)) }] : []),
       ...(runs && !p ? [
         { label: t.pinned ? 'Unpin' : 'Pin to the top', icon: 'pin', onClick: () => void editThread(c.id, tid, { pinned: !t.pinned }) },
         { label: t.locked ? 'Open it for replies' : 'Close it to new replies', icon: t.locked ? 'unlock' : 'lock', onClick: () => void editThread(c.id, tid, { locked: !t.locked }) },
@@ -463,10 +472,10 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           </header>
           {!p && <h2 className="thread-title">{t.title}</h2>}
           {p && editing === p.id ? (
-            <Composer check={(x) => cannotAdd(c, me, x)} people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, c, me, tid, p, text), setEditing(null))} />
+            <Composer check={(x) => cannotAdd(c, me, x)} people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text, mentions) => (await editPost(c.id, c, me, tid, p, text, mentions), setEditing(null))} />
           ) : (
             <div className="post-text" data-bk={'post:' + (p ? p.id : 'op')}>
-              <PostBody text={x.body} people={peopleWithTeacher} me={me.uid} />
+              <PostBody text={x.body} people={peopleWithTeacher} me={me.uid} tagged={x.mentions} />
             </div>
           )}
           {!p && t.link && (
