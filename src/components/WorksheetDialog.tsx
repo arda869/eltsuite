@@ -1,6 +1,5 @@
 import { lessonPrinted } from '../schwa/hooks';
 import { notice } from '../schwa/store';
-import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { VersionSign } from './Identity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
@@ -300,15 +299,12 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
                   Word file (.docx)
                 </button>
               )}
-              {/* An online lesson has a PDF to send, and nothing to print (lib/lessonMode). */}
-              <button type="button" className={'btn' + (learner || canPrint(modeOfItem(item)) ? '' : ' primary')} disabled={nothing || !!busy} onClick={() => void makePdf()}>
+              <button type="button" className="btn" disabled={nothing || !!busy} onClick={() => void makePdf()}>
                 PDF
               </button>
-              {(learner || canPrint(modeOfItem(item))) && (
-                <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={print}>
-                  Print
-                </button>
-              )}
+              <button type="button" className="btn primary" disabled={nothing || !!busy} onClick={print}>
+                Print
+              </button>
             </WinActions>
           </>
         )}

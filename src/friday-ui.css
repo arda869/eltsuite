@@ -298,7 +298,8 @@
 .dx-chip-btn, .dx-person { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--surface, #f4f3f0); color: var(--ink); font: 600 .86em/1.5 var(--sans); cursor: pointer; }
 .dx-person { cursor: default; }
 .dx-av { display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.35em; border-radius: 50%; color: #fff; font: 800 .72em var(--sans); }
-.dx-date-in { position: absolute; top: 100%; left: 0; z-index: 30; height: 32px; margin-top: 4px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 13px var(--sans); }
+.dx-date-in { position: absolute; top: 100%; left: 0; z-index: 30; width: 190px; margin-top: 4px; }
+.dx-date-in input { height: 32px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 13px var(--sans); }
 .dx-bm { position: relative; display: inline; }
 .dx-bm-btn { display: inline-flex; padding: 0 2px; border: 0; background: none; color: var(--accent, #c8764a); vertical-align: baseline; cursor: pointer; }
 .dx-pop { position: absolute; top: 100%; left: 0; z-index: 30; display: flex; flex-direction: column; gap: 8px; width: 240px; margin-top: 4px; padding: 10px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); box-shadow: 0 12px 30px -14px rgba(0, 0, 0, .35); font: 13px var(--sans); }

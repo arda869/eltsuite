@@ -1,3 +1,4 @@
+import { DateField } from './DateField';
 import { makeThing } from '../lib/useMaking';
 import { fetchClassPage } from '../lib/fetchAhead';
 import { ClassNameField } from './ClassFields';
@@ -128,12 +129,12 @@ export function ClassDatesFields({ start, end, setStart, setEnd }: { start: stri
       <span className="cdates-row">
         <label>
           <span className="hint">Starts</span>
-          <input type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
+          <DateField label="Starts" quick="today" value={start} max={end || undefined} onChange={setStart} />
         </label>
         <span aria-hidden="true">–</span>
         <label>
           <span className="hint">Finishes</span>
-          <input type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+          <DateField label="Finishes" quick="none" value={end} min={start || undefined} onChange={setEnd} />
         </label>
       </span>
       <span className="hint">Optional. The dates show on the class, and on Home while the course runs.</span>

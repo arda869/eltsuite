@@ -12,6 +12,7 @@ import './document-windows.css';
 import { PeoplePicker, WinCloseIcon, initialsOf, type PersonOption } from '../components/Window';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type Editor, type NodeViewProps } from '@tiptap/react';
+import { DateField } from '../components/DateField';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
 
 // Collab's Insert and Format additions, as in Google Docs: a date chip, a person chip, bookmarks,
@@ -32,7 +33,7 @@ function DateView({ node, updateAttributes, editor }: NodeViewProps) {
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="1.8" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
         {fmtDate(node.attrs.date)}
       </button>
-      {open && <input className="dx-date-in" type="date" autoFocus value={node.attrs.date} aria-label="Date" onChange={(e) => e.target.value && updateAttributes({ date: e.target.value })} onBlur={() => setOpen(false)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') setOpen(false); }} />}
+      {open && <DateField className="dx-date-in" label="Date" autoFocus startOpen required value={node.attrs.date} onChange={(d) => d && updateAttributes({ date: d })} onDone={() => setOpen(false)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') setOpen(false); }} />}
     </NodeViewWrapper>
   );
 }

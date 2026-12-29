@@ -1,3 +1,4 @@
+import { DateField } from '../../components/DateField';
 import {useEffect,useRef,useState} from 'react';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../../lib/firebase';
@@ -48,7 +49,7 @@ export function AiCosts(){
    <Select value={own || !span ? 'own' : span.v} options={[...SPANS.map((x) => ({ v: x.v, label: x.label })), { v: 'own', label: 'Choose the dates' }]} onChange={choose} label="Dates" />
    <MoreButton label="More for AI costs" items={() => [{ label: 'Download these dates for Excel', drawn: 'import', disabled: exporting, onClick: () => void download() }, { label: 'Download everything for Excel', disabled: exporting, onClick: () => void download(true) }]} />
  </>} />
- {(own || !span) && <form className="cost-dates" onSubmit={(e) => { e.preventDefault(); void load(); }}><label>From<input className="hq-in" type="date" required value={start} onChange={(e) => setStart(e.target.value)} /></label><label>To<input className="hq-in" type="date" required value={end} onChange={(e) => setEnd(e.target.value)} /></label><button className="btn" disabled={busy}>{busy ? 'One moment…' : 'Show'}</button></form>}
+ {(own || !span) && <form className="cost-dates" onSubmit={(e) => { e.preventDefault(); void load(); }}><label>From<DateField label="From" quick="today" required value={start} onChange={setStart} /></label><label>To<DateField label="To" quick="today" required value={end} onChange={setEnd} /></label><button className="btn" disabled={busy}>{busy ? 'One moment…' : 'Show'}</button></form>}
  {exporting && <p role="status" className="cost-line"><span>{exportProgress || 'Making the file…'}</span><button type="button" className="btn small-btn" onClick={() => exportController.current?.abort()}>Stop</button></p>}
  {error && <p role="alert" className="cost-error">{error}</p>}{note && <p role="status" className="cost-line">{note}</p>}
  {!report && !error && <p role="status">One moment…</p>}
