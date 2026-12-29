@@ -1,16 +1,16 @@
 import { aiCallable } from '../lib/aiYes';
+import type { Last, Reply } from '../../functions/schwa/reply.js';
 
-// A question our written answers didn't match on the device. The server looks through the same answers and sends
-// back the id of one, or says that none fits: it never writes an answer of its own.
-export type Back = { id?: string; off?: boolean; note?: string };
-const NONE: Back = { note: 'I don’t know the answer.' };
-const RESTED: Back = { note: 'I can’t look up any more questions today. I can still show the answers I know.' };
+// A question no answer on the device was sure of. The server chooses one of our answers, writes a short one from our
+// own facts, says it isn’t sure, or says that the question isn’t about ELT Suite (functions/schwa/reply.js). `last` is
+// the question before this one, for “and on paper?”. It is only in the open window and is never kept.
+export type Back = Reply | { kind: 'none' | 'limit' };
 
-export async function askServer(question: string): Promise<Back> {
+export async function askServer(question: string, last: Last | null): Promise<Back> {
   try {
-    const { data } = await aiCallable<{ question: string }, { kind: 'answer' | 'off' | 'none' | 'limit'; id?: string }>('askSchwa', { timeout: 15_000 })({ question });
-    return data.kind === 'answer' ? { id: data.id } : data.kind === 'off' ? { off: true } : data.kind === 'limit' ? RESTED : NONE;
+    const { data } = await aiCallable<{ question: string; last?: Last }, Back>('askSchwa', { timeout: 20_000 })(last ? { question, last } : { question });
+    return data;
   } catch {
-    return NONE;
+    return { kind: 'none' };
   }
 }

@@ -3,15 +3,15 @@ import type { About } from './store';
 // Where things are: how a step of an answer or a tip finds its button on the page as it is now. A step that finds
 // nothing says so; Schwa never points at an empty place. test/schwa-journeys.mjs walks every written step.
 
-export type Step = { kind: string; name: string; say: string; done?: 'press' | 'one' | 'more' | 'drag' };
+export type Step = { kind: string; name: string; say: string; done?: 'press' | 'one' | 'more' | 'drag' | 'type' };
 
 const plain = (t: string) => t.replace(/…$/, '').replace(/\s+/g, ' ').trim();
 /** 'item:Share…  | words' as the parts Schwa needs. */
 export function readStep(text: string): Step {
   const [what, own] = text.split(/ \| /), at = what.indexOf(':'), kind = what.startsWith('@') ? '@' : what.slice(0, at), name = kind === '@' ? what.slice(1).trim() : what.slice(at + 1).trim();
   const short = plain(name.split('|')[0].replace(/\*$/, ''));
-  const say = own ?? (kind === 'menu' ? `Open ${short}.` : kind === 'lesson' ? 'Open the menu beside a lesson.' : kind === 'session' ? 'Open the session.' : kind === 'names' ? 'Write one name on each line.' : `Press ${short}.`);
-  return { kind, name, say, done: kind === 'pick' ? (name as Step['done']) : kind === 'task' ? 'drag' : 'press' };
+  const say = own ?? (kind === 'menu' ? `Open ${short}.` : kind === 'lesson' ? 'Open the menu beside a lesson.' : kind === 'session' ? 'Open the session.' : kind === 'type' ? `Type “${name}”.` : kind === 'add' ? `Choose ${short}.` : kind === 'names' ? 'Write one name on each line.' : `Press ${short}.`);
+  return { kind, name, say, done: kind === 'pick' ? (name as Step['done']) : kind === 'task' ? 'drag' : kind === 'type' ? 'type' : 'press' };
 }
 
 export const seenOn = (el: Element | null | undefined): el is HTMLElement => {
@@ -41,6 +41,9 @@ export function find(step: Step, about: About = {}): HTMLElement | null {
     for (let el = lessonRow(about)?.parentElement ?? null, up = 0; el && up < 6; el = el.parentElement, up++) { const b = first('button[aria-label^="More for"]', undefined, el); if (b) return b; }
     return null;
   }
+  // In the Add window: the box to search, then the thing itself, in the list of matches or on its card.
+  if (kind === 'type') return first('.add-bar input', undefined, top());
+  if (kind === 'add') return first('.add-result, .gallery-card', like('Add ' + name), top());
   if (kind === 'names') return first('textarea', undefined, top());
   if (kind === 'session') return first(about.item ? `[data-occ^="${CSS.escape(about.item)}"]` : '[data-occ]');
   if (kind === 'task') return first('.task-row.on') ?? first('.task-row');
@@ -61,6 +64,7 @@ export const pickedCount = () => [...document.querySelectorAll('[data-sel]')].fi
 // teacher's own (a class, a lesson, a document), and what to press when there is none yet.
 type Place = { at: () => boolean; to: (about: About) => string; open?: [target: string, say: string, none: string, noneSay: string] };
 const path = () => location.pathname;
+const bar = (label: string) => !!first(`[role=menubar][aria-label="${label}"]`);
 const inFile = (menu: string) => () => /^\/doc\//.test(path()) && !!first('.document-menu-trigger', like(menu));
 const page = (p: string): Place => ({ at: () => path() === p, to: () => p });
 const tile = '[data-sel] [data-main], a[data-sel]';
@@ -73,9 +77,10 @@ export const PLACES: Record<string, Place> = {
     open: ['a[href^="/class/"]:not([href*="/lesson/"])', 'Open a class.', 'button:Make a class', 'Make a class first.'],
   },
   lesson: {
-    at: () => !!first('.document-menu-trigger', like('Teach')), to: (a) => a.path ?? '/lessons',
+    at: () => bar('Lesson menus'), to: (a) => a.path ?? '/lessons',
     open: [tile, 'Double-click a lesson to open it.', 'button:+ New lesson', 'Make a lesson first.'],
   },
   doc: { at: inFile('Table'), to: (a) => a.path ?? '/collab', open: [tile, 'Double-click a document to open it.', 'button:Blank document*', 'Make a document first.'] },
+  pdffile: { at: () => bar('PDF menus'), to: (a) => a.path ?? '/pdf', open: [tile, 'Double-click a PDF to open it.', 'button:Upload a PDF*', 'Upload a PDF first.'] },
   cards: { at: inFile('Practise'), to: (a) => a.path ?? '/flashcards', open: [tile, 'Double-click a set to open it.', 'button:Blank set*', 'Make a set first.'] },
 };

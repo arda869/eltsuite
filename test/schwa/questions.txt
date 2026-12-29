@@ -1,0 +1,602 @@
+# 500 questions as different teachers type them: short, misspelt, in a second language, half sentences.
+# question | the answers that are right (any one of them), or: none (about ELT Suite, but nothing written covers it), off (not about ELT Suite; then where it can help)
+how do I add a timeline | add:timeline
+timeline | add:timeline
+how to put a timeline for present perfect in my lesson | add:timeline
+where is the timeline | add:timeline
+how do i make gap fill | add:gap-fill
+gapfill | add:gap-fill
+cloze test how | add:gap-fill
+add gaps with word bank | add:gap-fill/drop
+fill in the blanks exercise | add:gap-fill
+multiple choise question | add:multiple-choice
+true false questions | add:multiple-choice/truefalse
+how can I do true/false/not given for IELTS | add:multiple-choice/notgiven
+matching exercise please | add:matching
+match headings to paragraphs | add:matching/pq-matching; add:matching
+word order exercise | add:put-in-order
+students put sentences in correct order | add:put-in-order/pq-sentences; add:put-in-order
+sort words into categories | add:categorise
+how to make odd one out | add:odd-one-out; add:mini-odd
+error correction exercise | add:find-and-fix-the-mistake; add:mini-bugs
+key word transformations | add:key-word-transformation
+word formation task | add:gap-fill/wordform
+i need highlight words in text activity | add:highlight
+gapped text cambridge | add:gapped-text
+label a picture | add:label-the-picture
+crossword | add:crossword
+how do i make a crossword puzzle | add:crossword
+wordsearch | add:word-search
+make a word search with my vocab | add:word-search
+is there bingo | add:bingo
+bingo cards | add:bingo; print-games
+dominoes game | add:dominoes
+snakes and ladders | add:board-game
+board game with questions | add:board-game
+memory game pairs | add:pelmanism
+go fish | add:go-fish
+battleship game | add:ships
+taboo cards | add:taboo
+hot seat game | add:taboo
+hot potato | add:mini-potato
+noughts and crosses | add:mini-noughts
+tic tac toe | add:mini-noughts
+hangman | add:mini-bridge
+what is word bridge | add:mini-bridge
+what is top prize | add:mini-ladder
+who wants to be a millionaire style game | add:mini-ladder; kahoot
+what is maze run for | add:mini-maze
+balloon game | add:mini-balloon
+minimal pairs game | add:mini-safari; add:minimal-pairs
+ship sheep practice | add:minimal-pairs
+find someone who activity | add:find-someone-who
+role play cards | add:role-cards
+cue cards | add:role-cards
+information gap | info-gap; add:role-cards/activity-cue-pair
+student A student B different texts | info-gap; add:role-cards/activity-cue-pair
+class survey | add:class-survey; add:questionnaire
+debate activity | add:opinion-line
+ranking task diamond 9 | add:order-and-rank
+spot the difference | add:spot-the-difference
+jigsaw reading | none; add:gapped-text; info-gap
+mind map | add:mind-map
+venn diagram | add:venn-diagram
+flowchart | add:flow-chart
+how to insert a table | add:table
+table in lesson | add:table
+pie chart | add:chart; chart
+bar chart for ielts writing task 1 | add:chart; chart
+add a map of a town | add:map; map
+clock to learn the time | add:clock
+spinning wheel | add:random-pick/wheel
+wheel of names | add:random-pick/wheel; pick-learner
+countdown timer in the task | add:timer; timer
+reading text like an email | add:reading-text/read-email
+whatsapp style messages text | add:reading-text/read-message
+newspaper article look | add:read-cutting
+restaurant menu for roleplay | add:read-menu
+postcard | add:read-postcard
+grammar box | add:information-box
+useful phrases box | add:information-box/b-useful; add:information-box
+word box | add:word-box
+dialogue between two people | add:dialogue
+dictation exercise | add:dictation
+glossary | add:glossary
+how to add discussion questions | add:speaking-prompt/b-discuss; add:speaking-prompt
+speaking questions | add:speaking-prompt; add:speaking-prompt/b-discuss
+long writing answer | add:writing
+essay question | add:writing; writing-task
+students upload their homework photo | add:file-upload
+padlet style wall | add:message-board; add:message-board/postits
+sticky notes | add:message-board/postits; add:reading-text/read-sticky
+exit ticket | add:reflection
+can do statements | add:reflection/b-cando
+phonemic chart | add:sounds
+ipa | ipa; add:ipa-transcription
+where are the phonetic simbols | ipa
+word stress | stress; add:word-stress
+show hidden answer button | add:reveal-box
+heading | add:heading
+bullet list | add:list; menu:Format/Bullets and numbering/Bulleted list
+insert youtube | youtube
+how to put video from youtube in the lesson | youtube
+add link to website | add:web-link; menu:Insert/Link…
+insert picture | picture
+upload photo in task | picture
+how can I put pdf in lesson | add:pdf
+audio in the lesson | sound
+mp3 upload lesson | sound
+cartoon strip with speech bubbles | add:picture-panels/panels-bubbles; add:picture-panels
+what is substitution slot | add:substitution-slot
+what's an opinion line | add:opinion-line
+what is pass and write | add:pass-and-write
+what does sealed bids mean | add:sealed-bids
+grammar auction | add:sealed-bids
+what is a cline | add:cline
+what is the difference between bingo and pelmanism | none; add:bingo; add:pelmanism
+drawing board | add:drawing-board
+whiteboard | add:drawing-board; notebook; words-class; draw-screen
+collaborative writing | add:shared-document; doc-make
+flashcards in lesson | add:flashcards; lesson-cards
+learners make a calendar arrangement | add:calendar/calendar-pair; add:calendar
+quote | add:quote
+page break in worksheet | page-break; add:breaks/pagebreak
+two columns | add:breaks; doc-page; density
+how do i create a class | class-make
+new class | class-make
+make class | class-make
+add students | learners-add
+how to add learner to class | learners-add
+i want to add 25 kids at one time | learners-many; learners-add
+students dont have email can they use | learner-email
+do my students need to register | learner-email; learners-join
+how do students get in | learners-join
+where is class code | learners-join; class-code-change
+qr code for class | class-code-change
+student forgot pin | learner-pin
+reset pin | new-pin
+new password for student | new-pin
+a learner can't sign in | learner-cant-in
+my student cannot log in | learner-cant-in
+sign in problem student | learner-cant-in
+print pins | pin-cards
+change student name | learner-rename
+wrong name of learner how to correct | learner-rename
+move learner to other class | learner-move
+delete student | learner-remove
+remove a learner from class | learner-remove
+one of my students left | learner-remove
+can students sign in with google | learner-email-allow
+is there an app for students | learner-app
+app store | learner-app
+can they use phones | learner-phone
+ipad for students | learner-phone; learner-app
+hide surnames | learner-names
+nicknames for learners | learner-names
+stop students chatting | learner-messages
+can learners message each other | learner-messages
+see what my student sees | as-one-learner; as-learner
+view as student | as-learner; as-one-learner
+student in two classes | two-classes
+can parents log in | parents
+send report to parents | learner-report; parents; recap
+report for one student | learner-report
+portfolio | portfolio
+who is online now | online-now
+try without students | demo-class
+demo class | demo-class
+delete class | class-delete
+i deleted my class by accident | class-restore
+restore class | class-restore; class-archived
+where are my old classes | class-archived
+archive class | class-archive
+difference between archive and delete | archive-or-delete
+rename class | class-rename
+change level of the class | class-rename
+copy a class for next year | class-copy
+duplicate class | class-copy
+add another teacher to my class | co-teacher
+co teacher | co-teacher; co-or-viewer
+difference co-teacher and viewer | co-or-viewer
+i am ill who can take my class | cover-teacher
+substitute teacher | cover-teacher
+director wants to observe my class | observe
+exam prep style | style:Exam Prep; class-style
+what is young learner style | style:Young learner; class-style
+change how lessons look for kids | class-style; style:Young learner; class-look
+class colour | class-look
+pin vs class code | pin-or-code
+send message to whole class | message-class
+announcement | announcement
+schedule announcement | announcement-later
+difference between message and announcement | announcement-or-message
+british or american spelling | spelling-class; set:Spelling
+allow students to print | learner-print
+notebook for class | notebook; words-class
+can students write in the notebook | notebook-learners
+restore notebook page | notebook-page-back
+notebook or collab which one | notebook-or-collab
+discussion board | discussion
+make a lesson | lesson-make
+how do I start a new lesson | lesson-make
+new lesson in class | lesson-make
+where did my lesson go | lesson-gone
+i cant find my lesson | lesson-gone
+my lesson disappeared!!! | lesson-gone
+restore deleted lesson | lesson-back
+deleted lesson by mistake | lesson-back; bin
+what kinds of lessons are there | lesson-types
+online lesson vs face to face | lesson-types; lesson-type
+change lesson to online | lesson-type
+homework | self-practice
+how to set homework | self-practice
+difference homework and lesson | lesson-or-self
+hide a lesson from students | lesson-hide
+make lesson visible | lesson-hide
+lock lesson | lesson-lock
+difference hide and lock | hide-or-lock
+can lesson open automatically on monday | lesson-auto
+schedule lesson to publish later | lesson-auto
+due date homework | due-date
+deadline | due-date
+topics folders in class | topic
+organise lessons by unit | topic
+delete a lesson | lesson-delete; menu:File/Delete lesson
+copy lesson to another class | lesson-copy
+use same lesson with 2 classes | lesson-copy
+import word document to lesson | lesson-import
+turn worksheet into interactive | lesson-import
+take photo of exercise and make task | lesson-import; phone-camera
+use old task again | task-other-lesson; task-copy
+copy task to different lesson | task-copy
+new task | task-new; add-task; menu:File/New task
+add exercise | add-task; task-new
+sections in lesson | task-section
+delete task | task-delete
+i deleted a task how to get back | task-back
+move task up | task-back; task-several; add-task; none
+change order of tasks | none; task-several
+move many tasks at once | task-several
+only print this task not on screen | paper-only
+paper view | paper-view; print
+preview worksheet before print | paper-view
+start on new page | page-break
+two teachers edit same lesson | together-edit
+how to save | lesson-saved
+save button?? | lesson-saved
+not saved message | not-saved
+it says not saved am i losing my work | not-saved
+undo | menu:Edit/Undo
+make picture with ai | spell-out
+free images | free-pictures
+copyright pictures | free-pictures
+merge cells | table-merge
+where I put correct answer | task-answers-key
+set answers for gap | task-answers-key
+two correct answers | task-optional
+accept both don't and do not | task-optional
+download lesson as word | word-lesson
+export to docx | word-lesson; doc-word
+powerpoint | powerpoint
+can i get slides from lesson | powerpoint
+versions for weaker students | easier
+easier version | easier
+differentiation | easier; version-or-who
+who can see this task | who-sees
+different task for some learners | who-sees; easier
+versions vs who sees this | version-or-who
+try again after checking | after-checking
+show correct answers after check | after-checking; teach-show-answers
+notes for me only | notes
+teacher notes | notes
+as learner view | as-learner
+earlier version of task | versions
+version history lesson | versions
+word count | word-count
+format painter | format-copy
+special characters | menu:Insert/Special characters…
+emoji in the text | menu:Insert/Emoji…
+accessibility check | accessibility
+alt text | accessibility
+print lesson | print
+how to print worksheet | print
+print answer key | answer-key-print
+answers on separate page | answer-key-print
+black and white print | print-bw
+bigger letters on worksheet | print-large
+dyslexia font | text-size; print-large
+print doesn't work | print-not
+nothing happens when i press print | print-not
+fit more on a page save paper | density
+dense | density
+what is qr on the paper | print-qr
+logo on worksheet | print-logo
+letter size paper usa | print-paper-size
+a5 | print-paper-size
+lesson plan print | plan
+write lesson plan with ai | plan-write
+send pdf to student | pdf-send
+offline lesson | offline
+work without internet | offline-app; offline
+can I use this offline | offline-app
+no wifi in my school | offline-app; offline
+teach live | teach; pack-up; menu:Teach/Teach live
+what is teach live | pack-up
+start lesson with class | teach
+end lesson | teach-end
+stop live lesson | teach-end
+how do students join live | teach-join
+bring everyone to same task | teach-follow
+follow me | teach-follow
+see answers in real time | teach-answers
+who finished | teach-answers
+hide answers from projector | teach-second-screen
+second screen | teach-second-screen
+reveal answers one by one | teach-show-answers
+timer | timer; add:timer
+stopwatch for class | timer; add:timer
+random student picker | pick-learner
+choose a student randomly | pick-learner
+quick vote | poll
+poll | poll
+raise hand | hand-up
+write on the screen | draw-screen
+pen on projector | draw-screen
+fix mistake during live lesson | edit-live
+full screen | full-screen; menu:View/Full screen
+teach from ipad | teach-phone
+can I start teach live on my phone | teach-phone
+no teach live button on mobile | teach-phone
+continue lesson on phone | teach-phone
+can i write lesson on my phone | write-phone
+why can't I edit on mobile | write-phone
+teach lesson to people without class | teach-no-class
+lesson code | teach-no-class
+groups | groups
+make groups in class | groups; group-lessons
+random pairs | groups; group-lessons
+start video call with class | video-class
+video lesson how | video-class
+breakout rooms | breakout
+share screen | share-screen
+blur background | background
+mute everybody | mute-learners
+microphone not working | no-mic
+camera is black | no-mic
+they cant hear me | no-mic; no-sound
+no sound | no-sound
+sound not playing | no-sound
+use zoom | use-zoom; meeting-link
+google meet link | meeting-link; use-zoom; cls:Meeting link
+guest join call without account | guest-link
+old calls | call-history
+who came to the call | call-history
+record the zoom | record-lesson
+can i record my online lesson | record-lesson
+video room paused | call-minutes
+call a student | call
+call colleague | call
+mark writing | mark-writing
+where do i correct essays | mark-writing; to-mark
+to mark | to-mark
+correction codes | mark-codes
+can AI correct essays | mark-ai
+which tasks are automatic marked | mark-auto
+correct answer marked wrong | answers-wrong
+it says wrong but the answer is right | answers-wrong
+make a test | exam-make
+how to create an exam with time limit | exam-make
+quiz | exam-make; kahoot; add:multiple-choice; add:read-quiz
+extra time for one student in exam | exam-reopen
+open exam again | exam-reopen
+release marks | exam-results
+when can they see the results of the exam | exam-results
+cheating | exam-cheat
+stop copy paste in exam | exam-cheat
+change score | score-change
+give points manually | score-change
+late homework | late-work
+submitted by accident | undo-hand-in
+marks of class | results
+where are grades | results
+attendance | attendance
+register who came | attendance
+wrong attendance change | attendance-edit
+excel marks | results-export
+export gradebook | results-export
+common mistakes | mistakes
+students repeat wrong answers | mistakes-learner
+download report | report-download
+lesson recap | recap; menu:File/Print/Lesson recap…
+summary of the lesson for absent student | recap
+share lesson with colleague | lesson-share
+give my lesson to other teacher | lesson-share
+share with teacher outside elt suite | share-outside
+stop sharing | share-stop
+can they change my lesson if I share | share-copy
+share folder | share-folder
+updated lesson colleagues dont see change | share-update
+what is shared with me | shared
+make document | doc-make
+new collab document | doc-make
+share document with class | doc-learners; doc-share
+suggest changes | doc-suggest
+track changes | doc-suggest; doc-accept
+accept suggestions | doc-accept
+comment on document | doc-comment
+deleted comment | comment-back
+document history | doc-history
+download document pdf | doc-word
+open word file in collab | doc-import
+google docs import | doc-import
+read aloud | doc-read
+voice typing | doc-dictate
+mail merge | doc-merge
+certificates | certificate
+page numbers | doc-header; menu:Insert/Header and footer/Page numbers
+margins | doc-page
+landscape page | menu:Insert/Break/Landscape section from here; doc-page
+table of contents | doc-contents
+footnote | menu:Insert/Footnote
+bibliography apa | doc-cite; add:citation
+equation | menu:Insert/Equation
+synonyms | menu:Tools/Synonyms
+compare two documents | menu:Tools/Compare documents…
+who wrote what | menu:Tools/Who wrote what
+password on pdf document | menu:File/Download/With a password…
+document vs lesson | doc-or-lesson
+tabs in document | doc-tabs; doc-tab-add
+find and replace | doc-find
+record my voice | record; record-lesson-sound
+record voice in lesson | record-lesson-sound
+make listening with ai voices | speech
+text to speech | speech
+make a song | song; menu:Add/Make a song…
+slow down audio | slower
+pause in the listening for questions | pause-points
+add transcript | script
+cut audio | cut-sound
+trim recording | cut-sound
+background noise | noise
+download mp3 | download-sound
+subtitles | captions
+make video | video
+save video mp4 | video-finish
+max video length | video-long
+australian accent | accent
+record with my colleague | record-together
+write on pdf | pdf
+change text in pdf | pdf-edit
+sign pdf | pdf-sign
+delete page from pdf | pdf-pages
+rotate pdf page | pdf-pages
+merge pdf | pdf-join
+students answer on pdf | pdf-gaps
+coursebook page into exercise | pdf-task; lesson-import
+show pdf on projector | pdf-class
+scanned book search | pdf-scan
+pdf too big | pdf-smaller
+pdf locked password | pdf-protected
+make flashcards | cards-make
+import words from excel to flashcards | cards-import
+quizlet | cards-quizlet
+flashcards for class | cards-class; cards-give
+print flashcards | cards-print
+do students know the words results flashcards | cards-results
+ai flashcards | cards-ai
+race game flashcards | cards-race
+ways to practise vocabulary cards | cards-ways
+pronunciation on cards | cards-sound
+make a minigame | minigame
+minigame in lesson | game-lesson
+send game link to students | game-share
+play game without login | game-share
+minigame or communicative activity whats the difference | game-or-activity
+games for 7 year olds | game-young
+is there something like kahoot | kahoot
+calendar add lesson | session
+weekly class timetable | repeat
+connect google calendar | calendar-sync; calendar-google
+cancel class today | session-delete
+holiday next week remove sessions | session-delete
+time difference students in japan | time-zone
+which lesson for the session | session-lesson
+invite colleague | invite
+remove colleague | colleague-remove
+group chat | chat
+voice message | voice-note
+delete message | message-delete
+seen ticks | read-receipts; set:Read receipts
+send file in chat | message-file
+read students chats | learner-chat-see
+message one student | message-learner
+upload file | upload
+which files can i upload | files-types
+move file to folder | file-move
+new folder | folder
+recycle bin | bin
+empty bin | bin-empty
+storage full | space-more
+how much space do i have | space
+lost document | files-lost
+star a file | files-star
+backup all my work | files-download
+join school organisation | org-join; set:Join an organisation
+i have a code from my school | org-join
+invite teachers to my organisation | org-invite
+limit of learners in organisation | org-limits
+what is organisation | org-what
+school library | org-library
+my colleague has app that i dont | app-missing
+cant make class button missing | make-class-off
+price | price
+how much cost | price
+is it free | price
+credits | credits
+i dont want ai | ai-off
+does AI see my students names | ai-data
+gdpr | ai-data; none
+can i use chatgpt | ai-own
+make task with ai | ai-task
+menu language spanish | languages
+teach french with this | other-subjects
+change password | account; set:Password
+forgot my password | account; none
+delete account | account-delete; set:Delete my account
+log out | sign-out; set:Sign out
+add to home screen iphone | home-screen
+change my photo | profile-picture; set:Change your picture
+no notifications | notify-none
+turn off emails | notifications; set:Email me about unread messages
+dark mode | dark
+larger text | text-size; menu:Format/Text/Bigger text
+shortcuts | shortcuts
+shortcut for save | key:save
+what key is for search | key:search
+busy status | status
+talk to human | contact
+report a bug | contact
+page is white nothing loads | slow
+very slow today | slow
+which browser | browser
+new version ready what is it | new-version
+moodle | moodle
+google classroom | moodle
+check plagiarism | plagiarism
+students make their own lesson | learners-make
+invoice students | payments
+ready made lessons | hub
+b1 lesson about travel | hub-level; hub
+change hub lesson | hub-change
+save activity for later | hub-save
+ai make whole lesson | ai-lesson
+what to teach next | suggest-next
+celta trainees | teacher-training
+turn off schwa | schwa
+what is media editor | app:media
+where is map maker | app:maps; map
+what is resource hub | app:resourcehub; hub
+what's collab | app:collab
+writing feedback app | app:feedback; writing-task; mark-ai
+ai conversation | ai-talk; app:feedback; add:ai-conversation
+students speak with robot | ai-talk
+record students reading aloud | pronunciation; add:pronunciation
+what can I import | import:kinds; lesson-import
+how many learners per class max | none; learners-many; org-limits
+can I block a student | block
+does it work with canvas | moodle
+scan students paper answers | none
+capital of france | off
+what is the weather | off
+who won the match yesterday | off
+explain present perfect | off
+give me a game for past simple | off; add:mini-ladder; minigame; hub; game-young
+write me a text about london | off; ai-task
+translate this to spanish | off; languages
+how do I teach pronunciation to beginners | off; pronunciation
+what's the difference between since and for | off
+class chat | class-chat
+turn off class chat | class-chat; learner-messages
+only teacher can write in chat | class-chat-write
+students text me at night | learner-times
+stop gifs | learner-send
+can students call me | learner-call; call
+check posts before others see | discussion-rules
+why age of students | ages
+where is chat from last year class | past-classes
+report bad message | report
+student is bullying in chat | report; learner-messages
+unblock someone | block
+student blocked me | block-learner; block
+join class of my colleague as student | learn-class
+visitor in online lesson | visitor-class; guest-link
+send calendar invitation by email | invite-email
+start video and lesson together | video-alone; video-class; teach
+end lesson end video | teach-end; video-alone
+use phone camera to import worksheet | phone-camera; lesson-import
+play against computer | game-computer; game-ways
+my plan | usage; set:Plan and usage
+how much ai left | usage; set:Plan and usage
+turn off ai | ai-off; set:AI and my work
+picture behind me in video | background
+who reads the report | report; report-where
