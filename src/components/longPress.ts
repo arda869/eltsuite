@@ -12,7 +12,8 @@ export function useLongPress() {
     let held: Element | null = null;
     let sent = 0; // when the menu opened, while the finger is still down
     let eat = 0; // when that finger was lifted
-    const stop = () => { window.clearTimeout(timer); window.clearTimeout(soon); };
+    let since = 0, open: (() => void) | null = null; // when it went down, and what is still to open under it
+    const stop = () => { open = null; window.clearTimeout(timer); window.clearTimeout(soon); };
     const loose = () => { stop(); held?.removeAttribute('data-held'); held = null; };
     const down = (e: TouchEvent) => {
       loose();
@@ -24,10 +25,14 @@ export function useLongPress() {
       x = one.clientX;
       y = one.clientY;
       if (!it.matches('[data-hold], [data-menu-row]') && !window.matchMedia(PHONE).matches) return;
-      timer = window.setTimeout(() => {
-        t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      since = e.timeStamp;
+      open = () => {
+        open = null;
+        // The page may have been drawn again under the finger: then it is what is there now.
+        (t.isConnected ? t : document.elementFromPoint(x, y))?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
         sent = Date.now();
-      }, HOLD);
+      };
+      timer = window.setTimeout(() => open?.(), HOLD);
     };
     // A finger that shakes a little doesn't close the menu it has just opened.
     const move = (e: TouchEvent) => { const p = e.touches[0]; if (sent) e.stopImmediatePropagation(); else if (Math.hypot(p.clientX - x, p.clientY - y) > 8) loose(); };
@@ -37,7 +42,8 @@ export function useLongPress() {
       stop();
       if (sent) (e.preventDefault(), e.stopImmediatePropagation());
     };
-    const up = () => { loose(); if (sent) (sent = 0, eat = Date.now()); };
+    // On a busy phone the finger's lifting is heard before the time that was up: it rested long enough all the same.
+    const up = (e: TouchEvent) => { if (e.type === 'touchend' && open && e.timeStamp - since >= HOLD) { window.clearTimeout(timer); open(); } loose(); if (sent) (sent = 0, eat = Date.now()); };
     // The tap a browser makes of the lifted finger would close the menu, or open what is behind it.
     const tap = (e: MouseEvent) => { if (Date.now() - eat < 400) (e.preventDefault(), e.stopImmediatePropagation()); };
     window.addEventListener('touchstart', down, { passive: true, capture: true });

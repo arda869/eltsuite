@@ -1,7 +1,7 @@
 // A teacher's phone screens: the places along the bottom, teaching with one thumb, a class's page. Real touches.
 // Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { device, teachOnPhone } from './phone-teacher.mjs';
+import { calendarDates, device, onCalendarDays, teachOnPhone } from './phone-teacher.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
@@ -48,7 +48,8 @@ async function places(s, BASE, axe) {
   await place('Calendar').tap(); await f.locator('.ttb-title').waitFor(); await pic(f, 'calendar'); await axe(f, 'Calendar on a teacher’s phone');
   for (const [w, h] of [[390, 844], [360, 640]]) {
     await f.setViewportSize({ width: w, height: h }); await f.waitForTimeout(300); await roomy(f, `Calendar at ${w}`, '.ttb-bar button, .pho-bar > *, .pho-main');
-    const t = await f.locator('.ttb-title').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), box = e.closest('.ttb-bar').getBoundingClientRect(); return [b.height < 30, b.right <= box.right]; }); assert.deepEqual(t, [true, true], `the dates at ${w}`);
+    const said = []; await onCalendarDays(f, async (day) => { const t = await calendarDates(f); said.push(t.say.replace(/\s/g, ' ')); assert.deepEqual([t.high < 30, t.lines, t.out], [true, 1, false], `the dates at ${w} on ${day}: ${t.say}`); });
+    for (const range of ['28 Sept – 25 Oct', '29 Dec – 25 Jan']) assert.ok(said.includes(range), `${range} wasn’t looked at: ${said}`);
   }
   await f.getByRole('button', { name: 'Add', exact: true }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f);
   // On its side: the bar is lower, and everything still has room.

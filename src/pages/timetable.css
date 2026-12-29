@@ -414,7 +414,10 @@ html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
 .ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
 @media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
 html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
-@media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
+@media (max-width: 400px) { html[data-phone] .ttb-bar { column-gap: 0; } html[data-phone] .ttb-bar .ttb-title { margin-left: 0; padding-right: 2px; } }
+@media (max-width: 380px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
+/* No room for “28 Sept – 25 Oct” on one line: the second date goes under the first, beside buttons of the same height. */
+@media (max-width: 358px) { html[data-phone] .ttb-bar .ttb-title { line-height: 1.25; white-space: pre-line; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-phone] .ttb-bar { flex-wrap: nowrap; padding: 4px 8px; }

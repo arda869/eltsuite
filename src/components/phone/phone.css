@@ -64,6 +64,13 @@ html[data-keyboard] .pho-main { display: none; }
 html[data-keyboard] .pho-sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100%) - 24px); }
 @media (orientation: landscape) and (max-height: 500px) { .pho-sheet { max-height: calc(100% - 12px); } }
 html:root body .pho-sheet:focus-visible { outline: none; }
+/* There is more below: the end of what shows fades, with an arrow. A sheet's own buttons at its foot stay in front. */
+.pho-end, .pho-more { flex: none; display: block; height: 0; margin: 0; }
+.pho-more { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); z-index: 0; pointer-events: none; }
+.pho-more::before { content: ''; position: absolute; inset: auto -16px 0; height: 72px; background: linear-gradient(transparent, var(--paper) 72%); opacity: 0; transition: opacity var(--t-show) var(--e-out); }
+.pho-more > svg { position: absolute; bottom: 8px; left: calc(50% - 9px); color: var(--muted); opacity: 0; transition: opacity var(--t-show) var(--e-out); }
+.pho-more[data-more]::before, .pho-more[data-more] > svg { opacity: 1; }
+.mks-sheet > :is(.pho-end, .pho-more) { margin-top: -16px; } /* its own space between parts */
 .pho-sheet > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0 0 4px; padding-top: 13px; background: var(--paper); }
 .pho-grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--hair-strong); }
 .pho-sheet h2 { margin: 0; font: 600 20px/1.3 var(--serif); }
