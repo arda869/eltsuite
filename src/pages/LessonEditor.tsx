@@ -1494,6 +1494,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         if (done.brought || mine !== sent) showTogether(p.taskId, done.known.words, sent);
         return true;
       }
+      leaveUndo(); // “Your words are corrected.” isn't so yet, and it would lie over the question
       const { clash, theirs } = done, said = clashSaid(clash.clash[0]), more = clash.clash.length - 1;
       const uid = savedBy(theirs), there = others.current.find((o) => (uid ? o.uid === uid : !o.you));
       const you = uid ? uid === user?.uid : !there && others.current.some((o) => o.you);
@@ -2058,7 +2059,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const saveFix = () => {
     if (!fix || !fixAt) return;
     const { was } = fix, at = fixAt, now = tidy(fix.text, was);
-    if (now !== was && putWords.current(at, was, now)) {
+    if (now !== was) {
+      // A colleague's words for this line came in and aren't drawn yet: the window stays, with what was typed, and says so in a moment.
+      if (!putWords.current(at, was, now)) return;
       showUndo(navigator.onLine ? 'Your words are corrected.' : 'Your words are corrected here. Learners see them when you’re back online.', () => {
         if (!putWords.current(at, now, was)) showToast('This line has been changed since, so it stays as it is.');
       }, true);
