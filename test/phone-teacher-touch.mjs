@@ -64,7 +64,11 @@ async function lists(s, BASE) {
   const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}`);
   const row = lesson(f); await row.waitFor(); const id = (await row.getAttribute('id')).slice(5), hidden = async () => !!(await store(f, `classes/${d.classId}/items/${id}`)).hidden, was = await hidden();
   const [x, y] = await middle(row);
-  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = () => f.locator('.row-swipe:visible').waitFor({ state: 'detached' }) /* each topic has its own */;
+  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = async () => {
+    await f.locator('.row-swipe:visible').waitFor({ state: 'detached' }); // each topic has its own
+    // With less motion a row is back one frame after its buttons go: no finger is that quick, but this one is.
+    await until(f, 'the row isn’t back', () => f.evaluate(() => [...document.querySelectorAll('[data-swipes] :is([data-sel], [data-row], [data-menu-row])')].every((r) => getComputedStyle(r).translate === 'none')));
+  };
   // A little to the left and back again: nothing. Further: its buttons show and wait, and a touch elsewhere puts the row back.
   await touch(f, [...line(x + 80, y, -120, 0, 8), ...line(x - 40, y, 110, 0, 6)]); assert.equal(await hidden(), was, 'taken back, it changes nothing');
   await swipe(f, x + 80, y, -170, 0); await act('Share').waitFor(); await f.waitForTimeout(400); await pic(f, 'lesson-swiped'); assert.equal(await hidden(), was, 'a look at the buttons does nothing');
