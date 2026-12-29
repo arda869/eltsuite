@@ -1505,11 +1505,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'speakingPractice':
         return <SpeakingActivity key={key} config={node.attrs as SpeakingConfig} classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} teacher={!!teacher} classmates={classmates} disabled={locked} />;
       case 'inlineMedia':
-        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
+        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} caught={node.attrs.caught === true} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
       case 'media':
         return node.attrs?.media ? (
           <div key={key} data-bk={key} className="task-media">
-            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <MomentNotes itemId={itemId} taskId={taskId} classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
+            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} caught={node.attrs.caught === true} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <MomentNotes itemId={itemId} taskId={taskId} classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
           </div>
         ) : null;
       case 'linkCard':

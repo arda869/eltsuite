@@ -24,13 +24,16 @@ export function useSoundsReady(live: boolean) {
   return ready;
 }
 
-type Here = { name: string; learnerId?: string; sound?: string };
+type Here = { id?: string; name: string; learnerId?: string; sound?: string };
 let here: Here[] | null = null;
 const told = new Set<() => void>(), hear = (f: () => void) => { told.add(f); return () => void told.delete(f); };
+/** Who was here, also when they have left. */ const names = new Map<string, string>();
+export const nameHere = (uid: string) => names.get(uid) ?? '';
+export const useHere = () => useSyncExternalStore(hear, () => here);
 /** The teaching screen: the learners in this lesson now. */
 export function useClassHere(list: Here[] | null) {
-  const key = JSON.stringify(list?.map((p) => [p.name, p.sound ?? '']) ?? null);
-  useEffect(() => { here = list; told.forEach((f) => f()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify(list?.map((p) => [p.id ?? '', p.name, p.sound ?? '']) ?? null);
+  useEffect(() => { here = list; list?.forEach((p) => { if (p.id) names.set(p.id, p.name); }); told.forEach((f) => f()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { here = null; told.forEach((f) => f()); }, []);
 }
 

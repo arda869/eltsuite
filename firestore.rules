@@ -819,6 +819,19 @@ service cloud.firestore {
         allow delete: if teachesClass(classId);
       }
 
+      // “I didn’t catch that”: the moments a learner marked in a recording. A learner reads, changes and clears only their
+      // own; the class's teachers read them. Nobody can write another person's.
+      match /caught/{cid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'm', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && cid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.m is map && request.resource.data.m.size() <= 60 && request.resource.data.at == request.time
+          && (resource == null || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'at']));
+        allow delete: if teachesClass(classId) || (memberOf(classId) && resource.data.uid == request.auth.uid);
+      }
+
       // The level a learner chose for a task with level versions
       match /levelChoices/{cid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.uid == request.auth.uid);

@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 
 const WORDS = [{ t: 0, e: 3.8, who: 'Ana', text: 'Where did you go on Sunday?' }, { t: 4, e: 7.8, who: 'Ben', text: 'We went to the harbour.' }, { t: 8, e: 11.8, who: 'Ana', text: 'Was it cold there?' }, { t: 12, e: 15.8, who: 'Ben', text: 'Yes, but the sun came out.' }];
 /** A lesson with a recording above its questions, one inside a line, and a task without any. */
-export async function lesson(p, demo, { type = 'lesson', plays = 0, script = WORDS, mode = 'karaoke', seconds = 16, style = 'adult' } = {}) {
-  return p.evaluate(async ({ demo, type, plays, script, mode, seconds, style }) => {
+export async function lesson(p, demo, { type = 'lesson', plays = 0, script = WORDS, mode = 'karaoke', seconds = 16, style = 'adult', caught = false } = {}) {
+  return p.evaluate(async ({ demo, type, plays, script, mode, seconds, style, caught }) => {
     const { saveSound } = await import('/src/lib/archive.ts'), { encodeMp3 } = await import('/src/lib/audioEncode.ts'), r = 8000;
     const tone = (f) => encodeMp3(Float32Array.from({ length: r * seconds }, (_, i) => Math.sin((i * f) / r) * 0.3), r, 'small');
     const one = (await saveSound(demo.classId, await tone(1400), { title: 'At the harbour', script, duration: seconds })).mediaId, two = (await saveSound(demo.classId, await tone(2100), { title: 'The second talk', script: [], duration: seconds })).mediaId;
     await new Promise((x) => setTimeout(x, 300));
     const fs = JSON.parse(localStorage.mockfs), root = `classes/${demo.classId}/items/heard`, text = (t) => ({ type: 'text', text: t }), para = (...a) => ({ type: 'paragraph', content: a.map((x) => (typeof x === 'string' ? text(x) : x)) }), gap = (id) => ({ type: 'gap', attrs: { id, answers: [] } });
-    const media = (id, title, scriptMode) => ({ type: 'media', attrs: { media: id, kind: 'audio', title, scriptMode, plays } });
+    const media = (id, title, scriptMode) => ({ type: 'media', attrs: { media: id, kind: 'audio', title, scriptMode, plays, ...(caught ? { caught } : {}) } });
     fs[`classes/${demo.classId}`].lessonStyle = style;
     fs[root] = { type, title: 'Sunday', order: 700, hidden: false, locked: false, mode: 'online', taskCount: 3, createdAt: Date.now() };
     const task = (id, order, title, content) => { fs[`${root}/tasks/${id}`] = { kind: 'task', title, instructions: 'Listen and answer.', order, hidden: false, locked: false, content: { type: 'doc', content } }; };
@@ -21,7 +21,7 @@ export async function lesson(p, demo, { type = 'lesson', plays = 0, script = WOR
     fs[`${root}/tasks/one/private/key`] = Object.fromEntries(Array.from({ length: 24 }, (_, i) => ['g' + i, { kind: 'gap', answers: ['x'] }]));
     localStorage.mockfs = JSON.stringify(fs);
     return { one, two };
-  }, { demo, type, plays, script, mode, seconds, style });
+  }, { demo, type, plays, script, mode, seconds, style, caught });
 }
 export const patch = (p, path, more) => p.evaluate(({ path, more }) => { const fs = JSON.parse(localStorage.mockfs); fs[path] = { ...fs[path], ...more }; localStorage.mockfs = JSON.stringify(fs); window.dispatchEvent(new StorageEvent('storage', { key: 'mockfs' })); }, { path, more });
 const secs = (t) => t.split(':').reduce((m, x) => m * 60 + Number(x), 0);
@@ -157,6 +157,64 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await lesson(p, demo, { type: 'exam' }); await patch(p, `classes/${demo.classId}/items/heard`, { exam: { minutes: null } });
       await s.open('one').catch(() => {}); const start = p.getByRole('button', { name: /^Start/ }); if (await start.count()) { await start.first().click(); const sure = p.getByRole('dialog').getByRole('button', { name: /^Start/ }); if (await sure.count()) await sure.click(); }
       await mp.waitFor(); await same('an exam');
+      return s;
+    },
+    'The player: I didn’t catch that, kept for the teacher, and heard again when the answers are in': async (b) => {
+      const s = await as(b, { width: 390, height: 780 }, { plays: 2, caught: true, seconds: 20 }), { p, demo } = s, mp = row(p, 'At the harbour'), c = `classes/${demo.classId}`, id = (k) => `${c}/${k}/one_${s.made.one}_${s.uid}`, saved = (k = 'caught') => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x] ?? null, id(k)), press = mp.getByRole('button', { name: 'I didn’t catch that' });
+      await s.open('one'); assert.equal(await press.count(), 0, 'before Play there is only the row');
+      await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await mp.getByText('Your teacher will see what you mark.').waitFor(); assert.equal(await mp.getByRole('button', { name: 'Say that again' }).count(), 0);
+      await p.waitForFunction(() => /0:0[5-9]/.test(document.querySelector('.mp-now')?.textContent)); const tall = () => mp.locator('.mp-row').evaluate((e) => [e.offsetHeight, e.scrollWidth <= e.clientWidth].join()); assert.equal(await tall(), '44,true'); await axe(p, 'I didn’t catch that, on a phone', out);
+      // Pressed twice by a nervous thumb: one moment. The sound goes on.
+      await press.click(); await mp.getByRole('button', { name: 'Marked' }).click(); await plays(p, 'At the harbour'); assert.equal(await mp.locator('.mp-dot').count(), 1); const one = await saved(); assert.equal(Object.keys(one.m).length, 1); assert.deepEqual(Object.keys(one).sort(), ['at', 'itemId', 'm', 'media', 'taskId', 'uid']); assert.equal(one.uid, s.uid);
+      assert.equal(await mp.getByText('Your teacher will see what you mark.').count(), 0, 'it is said until the first mark');
+      // The learner is at the questions: the button is on the bar at the foot. One sentence later is another moment.
+      await p.waitForFunction(() => /0:1[1-9]/.test(document.querySelector('.mp-now')?.textContent)); await p.locator('.gap-input').last().scrollIntoViewIfNeeded(); await p.locator('.sf').getByRole('button', { name: 'I didn’t catch that' }).click(); assert.equal(Object.keys((await saved()).m).length, 2);
+      const used = (await saved('plays')).n; await plays(p, 'At the harbour', false);
+      // Opened again before the answers are in: the marks are on the wave, and there is nothing to hear yet.
+      await s.open('one'); await mp.waitFor(); assert.equal(await p.getByText('You marked 2 moments').count(), 0);
+      await patch(p, `${c}/answers/one_${s.uid}`, { learnerUid: s.uid, itemId: 'heard', taskId: 'one', responses: { g0: 'x' }, checked: true, score: 1, total: 24, updatedAt: Date.now() }); await s.open('one');
+      const mine = p.getByRole('group', { name: 'What you marked' }); await mine.getByText('You marked 2 moments').waitFor(); const words = mine.getByRole('button', { name: 'Words' }).first(); assert.equal(await words.isDisabled(), true, 'listen first');
+      await mine.getByRole('button', { name: 'Play the part at 0:00' }).click(); await mine.getByRole('button', { name: 'Stop the part at 0:00' }).waitFor(); await words.click(); await mine.getByText('Where did you go on Sunday? We went to the harbour.').waitFor();
+      await mine.getByRole('button', { name: 'Slower' }).first().click(); await p.waitForFunction(() => window.__sounds.some((x) => !x.paused && x.playbackRate === 0.85)); await axe(p, 'What a learner marked', out);
+      // The part ends by itself and the recording is as it was. None of this was one of the plays.
+      await mp.locator('.mp-row .mp-play[aria-label^="Play"]').waitFor(); await mine.getByRole('button', { name: 'Slower', pressed: false }).first().waitFor(); assert.equal((await saved('plays')).n, used); assert.equal(await at(mp), 0);
+      await mine.getByRole('button', { name: 'Got it' }).first().click(); await mine.getByText('You marked 1 moment', { exact: true }).waitFor(); assert.equal(Object.keys((await saved()).m).length, 1); await mine.getByRole('button', { name: 'Got it' }).click(); await mine.waitFor({ state: 'detached' }); assert.equal(await saved(), null);
+      // Not turned on, and in an exam: no such button.
+      await lesson(p, demo, { plays: 2 }); await s.open('one'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await press.count(), 0);
+      await lesson(p, demo, { type: 'exam', plays: 2, caught: true }); await patch(p, `${c}/items/heard`, { exam: { minutes: null } }); await p.goto(`${BASE}/learn/heard?task=one`); const start = p.getByRole('button', { name: /^Start/ }); await start.or(mp).first().waitFor(); if (await start.count()) { await start.first().click(); const sure = p.getByRole('dialog').getByRole('button', { name: /^Start/ }); if (await sure.count()) await sure.click(); }
+      await mp.waitFor(); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(800); assert.equal(await press.count(), 0, 'an exam'); assert.equal(await p.locator('.mp-catch-note').count(), 0);
+      return s;
+    },
+    'The player: what the class didn’t catch, with names only on the teacher’s own screen': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }, { caught: true, seconds: 40 }), { p, demo } = s, c = `classes/${demo.classId}`; await patch(p, c, { liveAudio: 'teacher' });
+      const teacherId = await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c), now = Date.now(); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: teacherId, startedAt: { __ts: now - 60000 }, updatedAt: now });
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(90000); await t.setViewportSize({ width: 1300, height: 800 }); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), teacherId);
+      const marked = (uid, m) => patch(p, `${c}/caught/one_${s.made.one}_${uid}`, { uid, itemId: 'heard', taskId: 'one', media: s.made.one, m });
+      await patch(p, `${c}/presence/leo`, { name: 'Leo Marsh', learnerId: 'zz', itemId: 'heard', taskId: 'one', at: now }); await patch(p, `${c}/presence/ana`, { name: 'Ana Silva', learnerId: 'zy', itemId: 'heard', taskId: 'one', at: now });
+      await marked('ana', { 70: now - 86400000 }); // from another day
+      await s.open('one'); await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); const desk = row(t, 'At the harbour'), mine = row(p, 'At the harbour'), missed = t.getByRole('group', { name: 'What learners didn’t catch' }); await desk.waitFor(); await t.waitForTimeout(1500); assert.equal(await missed.count(), 0, 'nothing marked in this lesson yet');
+      // Only the teacher’s device plays. A learner’s shows where it is, makes no sound, and has the button.
+      const press = mine.getByRole('button', { name: 'I didn’t catch that' }); assert.equal(await press.count(), 0); await desk.locator('.mp-play').click(); await plays(t, 'At the harbour'); await p.bringToFront(); await press.waitFor(); await p.waitForFunction(() => /0:0[5-7]/.test(document.querySelector('.mp-now')?.textContent)); await press.click(); assert.equal(await mine.locator('.mp-dot').count(), 1); assert.equal(await p.evaluate(() => window.__on()), 0, 'a learner’s device made a sound');
+      await marked('leo', { 65: Date.now() }); await t.bringToFront(); await missed.getByText('2 of 3').waitFor(); await missed.getByText('“Where did you go on Sunday? We went to the harbour.”').waitFor();
+      // The names come at a press, and never where the class can see them. A learner’s page has nobody else’s marks.
+      assert.equal(await missed.getByText('Leo Marsh').count(), 0); await missed.getByRole('button', { name: /2 of 3/ }).click(); await missed.getByText('Leo Marsh').waitFor(); assert.equal(await missed.getByText('Ana Silva').count(), 0); await axe(t, 'What learners didn’t catch, for the teacher', out);
+      assert.equal(await p.getByText('didn’t catch this').count(), 0); assert.equal(await p.getByText('Leo Marsh').count(), 0);
+      await t.locator('body').press('f'); await t.waitForFunction(() => !!document.fullscreenElement); await missed.waitFor({ state: 'detached' }); assert.equal(await t.locator('.frame-body').getByText('Leo Marsh').count(), 0); await t.evaluate(() => document.exitFullscreen()); await missed.waitFor(); assert.equal(await missed.getByText('Leo Marsh').count(), 0, 'closed again after full screen');
+      // One press plays that part again, and it stops by itself.
+      if (await desk.locator('.mp-play[aria-label^="Pause"]').count()) await desk.locator('.mp-play').click(); await missed.getByRole('button', { name: 'Play it again' }).click(); await plays(t, 'At the harbour'); assert.ok((await at(desk)) <= 2); await plays(t, 'At the harbour', false); const end = await at(desk); assert.ok(end >= 7 && end <= 8, `stopped at ${end}`);
+      // The live answers in a window of their own: the page may be on the class’s screen, so the window has it.
+      const [pop] = await Promise.all([s.ctx.waitForEvent('page'), t.getByRole('button', { name: /separate window/i }).first().click()]);
+      { await missed.waitFor({ state: 'detached' }); await pop.getByRole('group', { name: 'What learners didn’t catch' }).getByText('2 of 3').waitFor(); await pop.close(); }
+      await t.close(); return s;
+    },
+    'The player: marking is off until the teacher turns it on, and a new recording follows the last choice': async (b) => {
+      const s = await as(b, { width: 1300, height: 800 }), { p, demo } = s, c = `classes/${demo.classId}`, t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.setViewportSize({ width: 1300, height: 900 }); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c));
+      await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); const LABEL = 'Learners can mark what they didn’t catch', saved = () => t.evaluate((x) => { const out = []; const look = (n) => { if (n.attrs?.media) out.push(!!n.attrs.caught); n.content?.forEach(look); }; look(JSON.parse(localStorage.mockfs)[x].content); return out.join(); }, `${c}/items/heard/tasks/one`), keeps = async (v) => { for (let i = 0; i < 40 && (await saved()) !== v; i++) await t.waitForTimeout(250); assert.equal(await saved(), v); };
+      const live = t.locator('[data-setting="listening"]').getByRole('checkbox'); await live.waitFor(); assert.equal(await live.isChecked(), false); await axe(t, 'Teach live, with the Listening setting', out); await live.check(); await keeps('true,true');
+      const fresh = () => t.evaluate(async () => (await import('/src/editor/MediaNode.tsx')).newMedia().attrs.caught); assert.equal(await fresh(), true);
+      // The same setting, in the recording’s own.
+      await t.evaluate(() => { const e = document.querySelector('.ProseMirror:has([data-sound])').editor; let to = -1; e.state.doc.descendants((n, pos) => { if (n.type.name === 'media') to = pos; }); e.chain().focus().setNodeSelection(to).run(); });
+      const own = t.getByRole('checkbox', { name: LABEL }).last(); await t.getByText('Number of plays', { exact: true }).waitFor(); assert.equal(await own.isChecked(), true); await own.uncheck(); await keeps('true,false'); assert.equal(await fresh(), false); await t.close();
       return s;
     },
   };

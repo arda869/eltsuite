@@ -20,6 +20,7 @@ export class Rules {
   loop = false;
   /** Played from outside, up to here, once. */ until: number | null = null;
   /** The teacher’s own player: its name, while the class follows it. */ tells = '';
+  /** Learners can mark what they didn’t catch, so they are told the moment also when only the teacher’s device plays. */ quietly = false;
   private passed = new Set<string>();
   private last: { t: number; at: number } | null = null;
   private nextLine: number | null = null;
@@ -27,7 +28,7 @@ export class Rules {
   private timer: ReturnType<typeof setInterval> | undefined;
   constructor(private s: Played, private changed: () => void) {}
 
-  set(x: Partial<Pick<Rules, 'points' | 'said' | 'lineStop' | 'muted' | 'range' | 'loop' | 'tells'>>) {
+  set(x: Partial<Pick<Rules, 'points' | 'said' | 'lineStop' | 'muted' | 'range' | 'loop' | 'tells' | 'quietly'>>) {
     const lines = x.said !== undefined || x.lineStop !== undefined;
     Object.assign(this, x);
     if (lines) this.nextLine = this.lineAfter();
@@ -41,7 +42,7 @@ export class Rules {
     this.last = null;
     if (this.open) { this.open = null; this.changed(); }
     const t = this.s.now(), r = this.range;
-    if (r && (t < r.a - 0.05 || t >= r.b - 0.05)) this.s.seek(r.a);
+    if (r && this.until === null && (t < r.a - 0.05 || t >= r.b - 0.05)) this.s.seek(r.a);
     this.nextLine = this.lineAfter();
     if (this.tells) { this.tell(true); clearInterval(this.timer); this.timer = setInterval(() => this.tell(true), 4000); }
   }
@@ -51,6 +52,7 @@ export class Rules {
   tick(t: number): boolean {
     this.hush(t);
     if (this.until !== null && t >= this.until) { const b = this.until; this.until = null; this.stopAt(b); return true; }
+    if (this.until !== null) return false; // one part, heard as it is
     const r = this.range;
     if (r && t >= r.b) { this.s.seek(r.a); if (!this.loop) this.s.pause(); return !this.loop; }
     if (this.lineStop && this.nextLine !== null && t >= this.nextLine - 0.05) {
@@ -87,5 +89,5 @@ export class Rules {
     const quiet = this.muted.length > 0 && this.said.some((x) => !x.inside && !!x.who && this.muted.includes(x.who) && t >= x.a - 0.02 && t < x.b);
     if (quiet !== this.quiet) this.s.duck((this.quiet = quiet));
   }
-  private tell(playing: boolean) { broadcast({ k: 'media', media: this.tells, t: this.s.now(), playing }); }
+  private tell(playing: boolean) { broadcast({ k: 'media', media: this.tells, t: this.s.now(), playing }, this.quietly); }
 }

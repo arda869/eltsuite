@@ -6,10 +6,10 @@ import { clearSafety } from '../safety/reports.js';
 import { clearChecks } from '../learning/feedback-checks.js';
 import { getAuth } from 'firebase-admin/auth';
 
-/** Their recordings from Pronunciation, and what was suggested about them. A voice doesn't outlast the learner's place in the class. */
+/** Their recordings from Pronunciation, and what was suggested about them; what they marked in recordings, and how often they played them. A voice doesn't outlast the learner's place in the class. */
 export async function clearVoices(db, classId, uid) {
   const root = `classes/${classId}/`;
-  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid)])
+  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid), ...['caught', 'plays'].map((x) => db.collection(root + x).where('uid', '==', uid))])
     for (const d of (await q.get()).docs) await d.ref.delete();
 }
 

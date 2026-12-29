@@ -4,6 +4,7 @@ import type { ScriptLine } from '../lib/archive';
 import { fmtTime } from '../lib/sound';
 import { FloatBy } from '../components/FloatBy';
 import { canSetVolume, type Engine } from './engine';
+import { CatchButton, type Catch } from './CaughtUi';
 
 // The one player for sound: a row 44 px high. At rest Play, the name and the length; while it plays the wave takes the
 // name’s place and the row stays the same height. Everything used now and then is behind •••. In a line of text it is
@@ -41,6 +42,7 @@ export type RowTools = {
   script?: { open: boolean; toggle: () => void };
   /** The class screen: a larger Play. */ big?: { on: boolean; set: (on: boolean) => void };
   again?: () => void;
+  /** Where it can’t go back: “I didn’t catch that”. */ caught?: Catch;
   lines?: ScriptLine[];
 };
 
@@ -130,6 +132,7 @@ export function SlimRow({ e, name, tools, locked, started, wave, plays, left, ex
     <span className="mp-row" ref={box}>
       <PlayButton e={e} name={name} locked={locked} />
       <span className="mp-time">{started ? <TimeNow e={e} from={e.from} /> : long ? fmtTime(long) : ''}</span>
+      {started && tools.caught && <CatchButton {...tools.caught} />}
       <MoreMenu e={e} tools={tools}>
         <span className="mp-in">
           <b className="mp-title">{name}</b>
@@ -151,6 +154,7 @@ export function SlimRow({ e, name, tools, locked, started, wave, plays, left, ex
       <span className={'mp-time' + (carry ? ' is-carry' : '')}>{started ? <><TimeNow e={e} from={e.from} /><span className="mp-long"> / {fmtTime(long)}</span></> : carry ? `Carry on from ${fmtTime(e.now() - e.from)}` : long ? fmtTime(long) : ''}</span>
       {started && !fixed && <Back e={e} />}
       {started && again && <Again go={again} />}
+      {started && tools.caught && <CatchButton {...tools.caught} />}
       {extra}
       {script && <button type="button" className={'mp-b mp-script-b' + (script.open ? ' on' : '')} aria-expanded={script.open} aria-label={script.open ? 'Hide the script' : 'Show the script'} data-tip={script.open ? 'Hide the script' : 'Show the script'} onClick={script.toggle}><ScriptIcon /></button>}
       <MoreMenu e={e} tools={tools} />

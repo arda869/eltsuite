@@ -1,3 +1,4 @@
+import { lastCaught } from '../lib/caughtChoice';
 import type { JSONContent } from '@tiptap/react';
 import type { ChartFigure, Figure, MapFigure } from '../figures/figures';
 import { cloneFigure } from '../figures/figureTemplates';
@@ -32,7 +33,7 @@ export const talkNode = (title: string, t: TalkContent): Made => ({ type: 'speak
 
 /** A minigame, and a recording or a video, as the lesson editor makes them (MiniGameNode, MediaNode). */
 export const gameNode = (game: MiniGame): Made => ({ type: 'miniGame', attrs: { id: 'm' + id(), mini: game, board: false } });
-export const mediaNode = (item: Pick<ArchiveItem, 'id' | 'kind' | 'name'>, media: string): JSONContent => ({ type: 'media', attrs: { media, archiveId: item.id, kind: item.kind === 'video' ? 'video' : 'audio', title: item.name, scriptMode: 'karaoke', plays: 0 } });
+export const mediaNode = (item: Pick<ArchiveItem, 'id' | 'kind' | 'name'>, media: string): JSONContent => ({ type: 'media', attrs: { media, archiveId: item.id, kind: item.kind === 'video' ? 'video' : 'audio', title: item.name, scriptMode: 'karaoke', plays: 0, ...(item.kind !== 'video' && lastCaught() ? { caught: true } : {}) } });
 
 /** The letters on a map, in order: what learners can name. */
 export const lettersOn = (f: MapFigure) => [...new Set(f.items.filter((i) => i.kind === 'marker' && /^[A-Z]$/.test((i.label ?? '').trim())).map((i) => i.label!.trim()))].sort();

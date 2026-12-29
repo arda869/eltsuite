@@ -42,6 +42,8 @@ export class PlayCount {
     this.heard += step;
     if (this.heard >= heardEnough(this.long)) this.count();
   };
+  /** A part heard on its own is no play. */
+  skip = (t: number) => { this.last = t; };
   over = () => { if (!this.st.on && this.heard > 0 && learnerMayPlay()) this.count(); this.heard = 0; this.set({ on: false }); };
   private count() {
     if (this.left <= 0) return this.stop();
@@ -83,7 +85,7 @@ export function usePlays(e: Engine, allowed: number, itemId = '', taskId = '', c
     if (sound.memo.plays === c) return;
     (sound.memo.playsOff as (() => void) | undefined)?.();
     let ends = sound.st.ends;
-    const offs = [sound.on(c.hear), sound.subscribe(() => { if (sound.st.ends !== ends) { ends = sound.st.ends; c.over(); } })];
+    const offs = [sound.on((t) => (sound.apart ? c.skip(t) : c.hear(t))), sound.subscribe(() => { if (sound.st.ends !== ends) { ends = sound.st.ends; c.over(); } })];
     Object.assign(sound.memo, { plays: c, playsOff: () => offs.forEach((f) => f()) });
   }, [c, sound, on, allowed]);
   useEffect(() => { if (!sound && e.ends !== film.current) c.over(); film.current = e.ends; }, [c, sound, e.ends]);

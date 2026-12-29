@@ -4,6 +4,7 @@
 // instead. They can preview, try again or replace before they use it. The finished asset is saved to
 // My Files like any other upload and takes the placeholder's place. Learners never see the placeholder
 // or its brief.
+import { lastCaught } from '../lib/caughtChoice';
 import { SoundPlayer } from '../media/Player';
 import { Window } from '../components/Window';
 import { RowRemove } from './rowKeys';
@@ -309,7 +310,7 @@ function BriefView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     } else {
       const { mediaId, bytes } = await saveSound(classId, m.blob, { title: m.title, script: m.script, duration: m.duration });
       const archiveId = await archiveAdd(user.uid, { kind: 'audio', name: m.title, folder, tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: m.script, duration: m.duration });
-      replacement = { type: 'inlineMedia', attrs: { media: mediaId, archiveId, kind: 'audio', title: m.title, scriptMode: m.script.length ? 'show' : 'none', size: 'm' } };
+      replacement = { type: 'inlineMedia', attrs: { media: mediaId, archiveId, kind: 'audio', title: m.title, scriptMode: m.script.length ? 'show' : 'none', size: 'm', caught: lastCaught() } };
     }
     const $pos = editor.state.doc.resolve(pos);
     const alone = $pos.parent.type.name === 'paragraph' && $pos.parent.childCount === 1;

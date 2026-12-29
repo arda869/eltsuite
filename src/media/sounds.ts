@@ -86,6 +86,7 @@ export class Sound {
   /** The part of the recording that is played: all of it without one. */ part: { a: number; b: number } | undefined;
   /** For the player that comes back to it. */ memo: Record<string, unknown> = {};
   readonly rules: Rules;
+  /** A part is heard on its own: where the recording was, and how fast. */ apart: { at: number; rate: number } | null = null;
   private asking: Promise<void> | null = null;
   private wants = false;
   private quiet = false;
@@ -207,6 +208,8 @@ export class Sound {
   };
   /** From one moment to another: a sentence, a question’s place. Without an end it goes on. */
   playFrom = (a: number, b?: number) => { this.seek(a); this.rules.until = b ?? null; const u = this.rules.until; this.play(); this.rules.until = u; };
+  /** A part on its own, slower if asked. It isn’t one of the plays that are counted, and then the recording is back where it was. */
+  playApart = (a: number, b: number, rate = 1) => { this.pause(); this.apart = { at: this.at, rate: this.st.rate }; this.setRate(rate); this.playFrom(a, b); };
   setRate = (rate: number) => { this.set({ rate }); if (current === this && el) el.defaultPlaybackRate = el.playbackRate = rate; };
   setVocals = (on: boolean) => { const was = this.st.playing || this.st.starting; this.pause(); this.drop(); this.set({ vocalsOn: on, error: '' }); if (was) this.play(); else void this.prepare(); };
   duck(quiet: boolean) { this.quiet = quiet; if (current === this && el && el.muted !== quiet) el.muted = quiet; }
@@ -218,7 +221,7 @@ export class Sound {
   heard(t: number) {
     if (this.part && t >= this.part.b) { this.over(); return; }
     this.tell(t);
-    if (Math.abs(t - this.marked) > 5) this.mark();
+    if (!this.apart && Math.abs(t - this.marked) > 5) this.mark();
     this.rules.tick(t);
   }
   settle(t: number) {
@@ -228,14 +231,16 @@ export class Sound {
     this.stoppedAt = Date.now();
     this.tell(t);
     if (was || this.st.starting) this.set({ playing: false, starting: false });
-    if (was) { this.rules.stopped(); this.mark(); showPaused(this); }
+    if (was) { this.rules.stopped(); if (!this.apart) this.mark(); showPaused(this); }
+    if (this.apart) { const { at, rate } = this.apart; this.rules.until = null; this.setRate(rate); this.seek(at); this.apart = null; this.set({}); }
     if (!soundIsHeld()) releaseSound(this);
   }
   over() {
     if (el && !el.paused) el.pause();
+    const { apart } = this;
     this.settle(this.end || this.at);
     endPlaying(this);
-    this.set({ ends: this.st.ends + 1 });
+    if (!apart) this.set({ ends: this.st.ends + 1 });
   }
 
   /** The last player that showed it has gone from the page. */
@@ -302,7 +307,7 @@ if (typeof window !== 'undefined') window.addEventListener('ll:live-play', (ev) 
   const mine = soundsOf(v.media).filter((s) => s.follows && (s.owners || s === current)), s = mine.find((x) => x === current) ?? mine[0];
   if (!s) return;
   const t = (v.t ?? 0) + (v.playing ? (Date.now() - v.at) / 1000 : 0);
-  if (!v.playing) s.pause();
+  if (!v.playing || s.apart) s.pause();
   if (Math.abs(s.now() - t) > 0.6) s.seek(t);
   if (v.playing) s.play(); else s.rules.follow(v.t ?? -9);
 });

@@ -10,6 +10,7 @@ import { useEditorClass } from './context';
 import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '../lib/archive';
 import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { caughtLabel, caughtTip, keepCaught, lastCaught } from '../lib/caughtChoice';
 import { MediaPlayer, SCRIPT_MODES, type ScriptMode } from '../media/Player';
 import type { MediaTab } from '../media/MediaDialog';
 import { useMaker } from '../media/make/maker';
@@ -123,7 +124,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
 }
 
 function MediaPanel({ node, update }: ElementProps) {
-  const a = node.attrs as MediaAttrs & { notes?: boolean };
+  const a = node.attrs as MediaAttrs & { notes?: boolean; caught?: boolean };
   const inline = node.type.name === 'inlineMedia';
   if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
   return (
@@ -149,6 +150,7 @@ function MediaPanel({ node, update }: ElementProps) {
               <option value={3}>Three times</option>
             </NSelect>
           </label>
+          {a.kind !== 'video' && <PCheck on={!!a.caught} set={(on) => { keepCaught(on); update({ caught: on }); }} tip={caughtTip()}>{caughtLabel()}</PCheck>}
         </>
       }
       more={<PCheck on={!!a.notes} set={(on) => update({ notes: on })}>Allow comments at a moment in the sound or video, for feedback</PCheck>}
@@ -177,7 +179,7 @@ registerElement('media', { name: mediaName, choices: mediaChoices, Panel: MediaP
 registerElement('inlineMedia', { name: mediaName, choices: mediaChoices, Panel: MediaPanel });
 export const MediaBlock = MediaBlockSchema.extend({addNodeView:()=>ReactNodeViewRenderer(MediaView)});
 
-export const newMedia = () => ({ type: 'media', attrs: { media: '', archiveId: '', kind: 'audio', title: '', scriptMode: 'karaoke', plays: 0 } });
+export const newMedia = () => ({ type: 'media', attrs: { media: '', archiveId: '', kind: 'audio', title: '', scriptMode: 'karaoke', plays: 0, caught: lastCaught() } });
 
 // Atomic inline node: can be placed inside any rich paragraph, including nested elements.
 export const InlineMedia = InlineMediaSchema.extend({addNodeView:()=>ReactNodeViewRenderer(MediaView,{as:'span'})});
