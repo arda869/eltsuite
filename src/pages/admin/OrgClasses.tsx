@@ -332,7 +332,7 @@ function GiveClass({ d, c }: { d: OrgData; c: OrgClass }) {
   };
   return (
     <section className="lv-none" aria-label="This class has no teacher">
-      <h2 className="hq-sub">This class has no teacher</h2>
+      <h2>This class has no teacher</h2>
       <p>{teachers.length ? `The lessons and learners’ work are all still here. Choose who teaches ${c.name} now.` : `The lessons and learners’ work are all still here. Nobody is a teacher in ${d.org.name} yet. Invite one, then choose who teaches ${c.name} here.`}</p>
       {teachers.length > 0 && (
         <div className="lv-pick">

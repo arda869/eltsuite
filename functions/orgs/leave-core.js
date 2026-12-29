@@ -151,6 +151,8 @@ async function takeOver(db, tx, at, c, from, to, org, more = {}) {
 /** One class: the teacher who leaves is out of it, in one write, with who has it now in the note. */
 async function leaveClass(db, rtdb, ref, note, classId) {
   const at = db.doc(`classes/${classId}`), state = db.doc(`classes/${classId}/live/state`);
+  // Lessons shared with them one by one, first: after the class itself, a run that stopped here would leave these open.
+  await inTens((await at.collection('items').get()).docs.filter((d) => d.data().editors?.[note.uid]), (d) => d.ref.update({ [`editors.${note.uid}`]: FieldValue.delete() }));
   for (let tries = 0; tries < 5; tries += 1) {
     const [c, org] = [(await at.get()).data(), await read(db, `orgs/${note.org}`)];
     if (!c || c.org !== note.org) return;
@@ -188,7 +190,6 @@ async function follow(db, tools, note, classId, went) {
   if ((await cls.get()).exists) await tools.access?.(classId);
   if (went.ended) { for (const part of ['groupRooms', 'ready']) await inTens((await cls.collection(part).get()).docs, (d) => d.ref.delete()); }
   if (from !== NO_TEACHER) {
-    await inTens((await cls.collection('items').get()).docs.filter((d) => d.data().editors?.[from]), (d) => d.ref.update({ [`editors.${from}`]: FieldValue.delete() }));
     await tools.call?.({ classId, uid: from, name: note.name, ended: went.ended });
   }
   // What was theirs in the class is the class's teacher's now, also when they were a co-teacher.

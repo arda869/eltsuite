@@ -57,7 +57,7 @@ async function start(teachers = { sam: teacher('Sam Lee'), ana: teacher('Ana Rui
     const c = await read(`classes/${id}`);
     await put(`classCodes/${c.classCode}`, { classId: id, teacherId: c.teacherId, roster: [] });
     await put(`classes/${id}/members/l-${id}`, { learnerId: 'k1', displayName: 'Lina' });
-    await put(`classes/${id}/items/one`, { title: 'Lesson', editors: { sam: { name: 'Sam' }, out: { name: 'Out' } } });
+    await put(`classes/${id}/items/one`, { title: 'Lesson', hidden: false, editors: { sam: { name: 'Sam' }, out: { name: 'Out' } } });
     await put(`classes/${id}/items/one/tasks/t1`, { title: 'Task' });
     await put(`classes/${id}/collabs/doc-${id}`, { scope: 'class', modes: ['edit'] });
     await put(`sessions/s-${id}`, { classId: id, owner: 'sam', attendees: ['sam', 'ana'], title: 'Lesson' });
@@ -65,8 +65,8 @@ async function start(teachers = { sam: teacher('Sam Lee'), ana: teacher('Ana Rui
     await put(`callLogs/c-${id}`, { classId: id, readers: ['sam'] }); await put(`quizRuns/q-${id}`, { classId: id, owner: 'sam' });
     await at().tools.access(id);
   }
-  // The class's document is used in the co-teacher's class too, and one of theirs in a class of Sam's own.
-  await put('classes/help/collabs/doc-solo', { scope: 'class', modes: ['edit'] }); await put('classes/help/members/l-help', { learnerId: 'k1', displayName: 'Lina' });
+  // One class's document is used in another class of Sam's too. The two classes get different teachers.
+  await put('classes/pair/collabs/doc-solo', { scope: 'class', modes: ['edit'] }); await at().tools.access('pair');
   await put('sharedFolders/lib', { org: 'hill', owner: 'head', name: 'Library', members: { sam: { role: 'edit' }, ana: { role: 'view' } }, memberIds: ['sam', 'ana'] });
   await put('sharedFolders/hers', { org: 'hill', owner: 'sam', name: 'Sam’s', members: { ana: { role: 'view' } }, memberIds: ['ana'] });
   await put('sharedDocs/f1', { owner: 'head', folder: 'lib', title: 'File', members: { sam: { role: 'edit' } }, memberIds: ['sam'] });
@@ -106,7 +106,7 @@ try {
 
   await test('several classes: each goes on, and nothing in them is lost', async () => {
     const before = await works();
-    await assertSucceeds(getDoc(doc(as('sam'), 'classes/solo'))); await assertSucceeds(get(ref(live('sam'), 'collab/doc-solo')));
+    await assertSucceeds(getDoc(doc(as('sam'), 'classes/solo'))); await assertSucceeds(get(ref(live('sam'), 'collab/doc-solo'))); await assertSucceeds(get(ref(live('l-pair'), 'collab/doc-solo')));
     await put('classes/solo/live/state', { teaching: true, teacherUid: 'sam', itemId: 'one', updatedAt: Timestamp.now() });
     await put('classes/help/live/state', { teaching: true, teacherUid: 'ana', itemId: 'one', updatedAt: Timestamp.now() });
     const r = await ask('head', { action: 'leave', uid: 'sam', give: { solo: 'ben', bin: 'ben' } });
@@ -127,7 +127,7 @@ try {
     // live tools and shared documents
     assert.equal(await val('classOwners/solo'), 'ben'); assert.equal(await val('classTeachers/help/sam'), null);
     for (const id of ['solo', 'pair', 'help']) await assertFails(get(ref(live('sam'), `collab/doc-${id}`)));
-    for (const [who, key] of [['ben', 'doc-solo'], ['l-solo', 'doc-solo'], ['l-help', 'doc-solo'], ['ana', 'doc-pair'], ['l-pair', 'doc-pair'], ['l-mine', 'doc-mine'], ['sam', 'doc-mine']]) await assertSucceeds(get(ref(live(who), `collab/${key}`)));
+    for (const [who, key] of [['ben', 'doc-solo'], ['l-solo', 'doc-solo'], ['l-pair', 'doc-solo'], ['ana', 'doc-solo'], ['l-help', 'doc-help'], ['ana', 'doc-pair'], ['l-pair', 'doc-pair'], ['l-mine', 'doc-mine'], ['sam', 'doc-mine']]) await assertSucceeds(get(ref(live(who), `collab/${key}`))).catch((e) => assert.fail(`${who} can’t open ${key}: ${e.message}`));
     // what goes with the class
     assert.equal((await read('sessions/s-solo')).owner, 'ben'); assert.deepEqual((await read('sessions/s-help')).attendees, ['ana']); assert.equal((await read('sessions/s-help')).owner, 'ana'); assert.equal((await read('sessions/s-mine')).owner, 'sam');
     assert.equal((await read('miniShares/m-solo')).owner, 'ben'); assert.equal((await read('miniPlays/p-solo')).owner, 'ben'); assert.equal((await read('miniPlays/p-mine')).owner, 'sam');

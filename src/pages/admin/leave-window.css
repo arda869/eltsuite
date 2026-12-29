@@ -10,6 +10,7 @@
 .lv-c { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .lv-c > span { color: var(--muted); font-size: 13px; }
 .lv-none { padding: 16px; border-radius: 12px; background: color-mix(in srgb, #c07a12 12%, var(--paper)); }
+.lv-none h2 { margin: 0; color: var(--ink); font: 600 15px var(--serif); }
 .lv-none p { margin-top: 4px; line-height: 1.5; }
 .lv-none .lv-list li:last-child { border-bottom: 0; padding-bottom: 0; }
 .lv-facts { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); line-height: 1.5; }

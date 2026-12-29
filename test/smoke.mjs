@@ -68,7 +68,7 @@ import { gridJourneys } from './grid-journeys.mjs';
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
 // With --a11y, each main screen is also checked for accessibility problems (axe-core).
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync as fsWrite } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { pointingLive } from './pointing-live.mjs';
@@ -10152,7 +10152,7 @@ const J = {
   },
   'A teacher leaves an organisation: who takes over each class, and what they can open after': async (b) => {
     const s = await session(b);
-    const shots = process.env.ELT_LEAVER_SHOTS, shot = async (name) => { if (!shots) return; for (const theme of ['light', 'dark']) { await s.p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await s.p.waitForTimeout(250); await s.p.screenshot({ path: `${shots}/${name}-${theme}.png` }); } await s.p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); };
+    const shots = process.env.ELT_LEAVER_SHOTS, shot = async (name) => { if (!shots) return; for (const theme of ['light', 'dark']) { await s.p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await s.p.waitForTimeout(400); const cdp = await s.ctx.newCDPSession(s.p), v = s.p.viewportSize(), k = v.width < 500 ? 3 : 2; await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: k, mobile: false }); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); fsWrite(`${shots}/${name}-${theme}.png`, Buffer.from(data, 'base64')); await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: false }); await cdp.detach(); } await s.p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); };
     const change = (fn) => s.p.evaluate(`(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); (${fn})(fs); localStorage.setItem('mockfs', JSON.stringify(fs)); })()`);
     const db = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
     await change((fs) => {
@@ -10180,19 +10180,20 @@ const J = {
     await s.p.getByRole('option', { name: /^Ben Cole/ }).click();
     await w.getByRole('button', { name: 'New teacher for Exam group' }).click(); await s.p.getByRole('option', { name: /^Ana Ruiz/ }).click();
     await shot('remove-ready');
-    await s.p.evaluate(() => sessionStorage.setItem('mockLeaverDown', '1')); await remove.click(); await w.getByText(/^We couldn’t (remove Sam Lee|check the classes)/).first().waitFor();
+    await s.p.evaluate(() => sessionStorage.setItem('mockLeaverDown', '1')); await remove.click(); await w.getByText(/^We couldn’t check the classes/).waitFor();
     if (!(await db())['orgs/hill'].teachers.sam) throw Error('Sam left although the server didn’t answer');
-    await s.p.evaluate(() => sessionStorage.removeItem('mockLeaverDown')); await w.getByRole('button', { name: 'Try again' }).click();
+    refusedOnly(s, /internal/); await s.p.evaluate(() => sessionStorage.removeItem('mockLeaverDown')); await w.getByRole('button', { name: 'Try again' }).click();
     await remove.click(); await s.p.getByText('Sam Lee has left Hill School.').waitFor();
     const now = await db(), of = (id) => now['classes/' + id];
     if (of('mon').teacherId !== 'ben' || of('fce').teacherId !== 'ana' || of('kid').teacherId !== 'ana' || of('kid').coTeachers.ana || of('sat').coTeachers.sam || of('own').teacherId !== 'sam' || !now['classes/mon/items/one']) throw Error('A class didn’t go where it should: ' + JSON.stringify(['mon', 'fce', 'kid', 'sat', 'own'].map((id) => [id, of(id).teacherId, of(id).coTeachers])));
     // Nobody else is a teacher there: the window says so, and the classes wait for one.
     await change((fs) => { fs['orgs/hill'].teachers = { ben: fs['orgs/hill'].teachers.ben }; fs['classes/kid'].teacherId = 'ben'; });
-    await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`);
+    // On a phone too.
+    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`); await s.p.getByRole('button', { name: 'Open it anyway' }).click();
     await s.p.getByRole('button', { name: 'Remove from Hill School' }).click();
     const last = s.p.getByRole('dialog', { name: 'Remove Ben Cole from Hill School?' });
     await last.getByText('These classes will have no teacher').waitFor(); await axe(s.p, 'Removing an organisation’s last teacher', A11Y_FOUND); await shot('remove-nobody');
-    await last.getByRole('button', { name: 'Remove', exact: true }).click(); await s.p.getByText('Ben Cole has left Hill School. 2 classes have no teacher now.').waitFor();
+    await last.getByRole('button', { name: 'Remove', exact: true }).click(); await s.p.getByText('Ben Cole has left Hill School. 2 classes have no teacher now.').waitFor(); await s.p.setViewportSize({ width: 1300, height: 900 });
     // The admins see them, and give one a teacher.
     await change((fs) => { fs['orgs/hill'].teachers = { cem: { name: 'Cem Aydin', email: 'cem@hill.example', title: 'Teacher' } }; });
     await s.p.goto(`${BASE}/org-admin?org=hill`); await see(s.p, '.hq-ledger:has-text("classes without a teacher")', 'the classes that need a teacher');
@@ -10207,7 +10208,7 @@ const J = {
       fs['orgs/dale'] = { name: 'Dale School', plan: 'school', limitGb: 50, adminEmails: [], teachers: {} };
       fs['orgInvites/go'] = { org: 'dale', orgName: 'Dale School', email: 'teacher@example.com', name: 'Arda', by: 'x', byName: 'Deniz', status: 'pending', at: Date.now() };
     });
-    await s.p.goto(`${BASE}/invite/go`); await s.p.getByText(/One class of Hill School: Monday evening\. You can’t open that class any more\..*the admins choose a new teacher for Monday evening\./).waitFor(); await axe(s.p, 'Leaving one organisation for another', A11Y_FOUND); await shot('invitation');
+    await s.p.goto(`${BASE}/invite/go`); await s.p.getByText(/One class of Hill School: Monday evening\. You can’t open that class any more\..*the admins choose a new teacher for Monday evening\./).waitFor(); await axe(s.p, 'Leaving one organisation for another', A11Y_FOUND); await shot('invitation'); await s.p.setViewportSize({ width: 390, height: 780 }); await shot('invitation-phone');
     await s.p.getByRole('button', { name: 'Leave and join Dale School' }).click();
     await s.p.waitForFunction(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return fs['orgLeavers/hill_teacher1']?.state === 'done' && fs['orgs/dale'].teachers.teacher1; });
     const gone = await db(); if (gone['classes/mon'].teacherId !== 'no-teacher' || gone['orgLeavers/hill_teacher1'].tell !== 'waiting' || gone['accounts/teacher1'].org !== 'dale') throw Error('Leaving for another organisation: ' + JSON.stringify([gone['classes/mon'].teacherId, gone['orgLeavers/hill_teacher1'], gone['accounts/teacher1']]));

@@ -15,11 +15,11 @@ const about = (c: LeavingClass) => [c.level, plural(c.learners, 'learner'), c.st
 
 /** What leaving means, besides the classes. */
 function facts(plans: [Leaver, LeavingPlan][], to: Org | null): string[] {
-  const one = plans.length === 1, [who, p] = plans[0], name = one ? who.name : 'They', their = one ? `${who.name}’s` : 'Their';
+  const one = plans.length === 1, [who, p] = plans[0], name = one ? who.name : 'They';
   const own = plans.reduce((n, [, x]) => n + x.own, 0), over = plans.filter(([, x]) => x.usedBytes >= FREE_GB * GB), admins = plans.filter(([, x]) => x.admin), made = plans.reduce((n, [, x]) => n + x.folders, 0);
   const orgs = [...new Map(plans.map(([l]) => [l.from.id, l.from])).values()];
   return [
-    `${their} own files${own ? ` and ${plural(own, 'class', 'classes')} outside ${orgs.length === 1 ? orgs[0].name : 'their organisation'}` : ''} stay ${one ? 'theirs' : 'their own'}.`,
+    `${one ? who.name : 'They'} ${one ? 'keeps' : 'keep'} their own files${own ? ` and ${plural(own, 'class', 'classes')} outside ${orgs.length === 1 ? orgs[0].name : 'the organisation'}` : ''}.`,
     to ? `${name} ${one ? 'gets' : 'get'} ${to.name}’s plan and space.` : `${name} ${one ? 'goes' : 'go'} on the free plan, with ${FREE_GB} GB${one ? '' : ' each'}.`,
     !to && over.length ? (one ? `${who.name} uses ${fmtBytes(p.usedBytes)}, so ${who.name} can’t add files until there’s room.` : `${list(over.map(([l]) => l.name))} ${over.length === 1 ? 'uses' : 'use'} more than that, and can’t add files until there’s room.`) : '',
     admins.length ? `${list(admins.map(([l]) => l.name))} ${admins.length === 1 ? 'stops being an admin' : 'stop being admins'} of ${list([...new Set(admins.map(([l]) => l.from.name))])}${to ? `, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${to.name}` : ''}.` : '',
@@ -57,6 +57,7 @@ export function LeaveWindow({ who, to = null, byName, onClose, onDone }: { who: 
   const all = [...new Map(ready.flatMap(([, p]) => p.classes).map((c) => [c.id, c])).values()];
   const over = ready.flatMap(([l, p]) => p.classes.filter((c) => c.owns).map((c) => ({ c, l, p })));
   const choose = over.filter((x) => !x.p.alone), nobody = over.filter((x) => x.p.alone);
+  const goOn = all.filter((c) => !over.some((x) => x.c.id === c.id));
   const missing = choose.filter((x) => !give[x.c.id]).length;
   const options = (p: LeavingPlan, c?: LeavingClass) => p.others.map((o) => ({ v: o.uid, label: o.name, hint: c?.helpers.some((h) => h.uid === o.uid) ? 'Co-teacher of this class' : o.title }));
   const go = async () => {
@@ -90,7 +91,7 @@ export function LeaveWindow({ who, to = null, byName, onClose, onDone }: { who: 
         <div className="lv">
           <p className="lv-say">
             {all.length
-              ? `${one ? name : 'They'} ${one ? 'leaves' : 'leave'} ${plural(all.length, 'class', 'classes')} of ${place} and can’t open ${all.length === 1 ? 'that class' : 'those classes'} any more. A lesson ${one ? name : 'one of them'} is teaching there now ends. The classes, lessons and learners’ work stay.`
+              ? `${one ? name : 'They'} ${one ? 'leaves' : 'leave'} ${plural(all.length, 'class', 'classes')} of ${place} and can’t open ${all.length === 1 ? 'that class' : 'those classes'} any more. If ${one ? `${name} is` : 'one of them is'} teaching a lesson there now, the lesson ends. The classes, lessons and learners’ work stay.`
               : `${one ? `${name} isn’t` : 'None of them is'} in a class of ${place}.`}{' '}
             You can’t undo this.
           </p>
@@ -113,6 +114,7 @@ export function LeaveWindow({ who, to = null, byName, onClose, onDone }: { who: 
               </ul>
             </section>
           )}
+          {goOn.length > 0 && <p className="hint">{list(goOn.map((c) => c.name))} already {goOn.length === 1 ? 'has' : 'have'} another teacher.</p>}
           {nobody.length > 0 && (
             <section className="lv-none" aria-label="Classes that will have no teacher">
               <h3>{nobody.length === 1 ? 'This class will have no teacher' : 'These classes will have no teacher'}</h3>

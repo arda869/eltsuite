@@ -111,7 +111,10 @@ export async function schoolFaults(s, BASE) {
   need(!await logo(), 'The logo was not removed.');
   await p.getByRole('button', { name: 'Undo', exact: true }).click();
   await p.waitForFunction((x) => JSON.parse(localStorage.mockfs)['orgs/o1'].brand.logo === x, was);
-  // Before an admin removes a teacher, the window says what it means.
+  // One admin can't remove another. Before an admin removes a teacher, the window says what it means.
+  await p.goto(`${BASE}/org-admin?tab=teachers&t=t-lena`);
+  await p.getByRole('heading', { name: 'Lena Park' }).first().waitFor(); need(!await p.getByRole('button', { name: /^Remove from / }).count(), 'An admin can remove another admin.');
+  await change(p, `fs['orgs/o1'].adminEmails = ['teacher@example.com'];`);
   await p.goto(`${BASE}/org-admin?tab=teachers&t=t-lena`);
   await p.getByRole('button', { name: /^Remove from / }).click();
   await p.getByText(/ leaves 1 class of .* The classes, lessons and learners’ work stay\. You can’t undo this\./).waitFor();
