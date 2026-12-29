@@ -27,6 +27,7 @@ import type { ClassDoc } from './classes';
 import { inOrder } from './atOnce';
 import { LEARNER_NAME_MAX } from './joining';
 import { countOne, LimitError } from './limitError';
+import { knowNames } from '../spelling/keptWords';
 
 export const LEARNER_DOMAIN = 'learners.lesson-lit.firebaseapp.com';
 
@@ -182,13 +183,15 @@ export function useLearners(classId: string) {
   useEffect(() => (classId ? onSnapshot(collection(db, 'classes', classId, 'learners'), (s) => setGot({ classId, list: s.docs.map((d) => ({ ...(d.data() as Omit<Learner, 'id'>), id: d.id })) }), () => setGot({ classId, list: [] })) : undefined), [classId]);
   return got?.classId === classId ? got.list : null;
 }
+// The typo fixer leaves their names alone.
+const named = <T extends { name: string }[]>(list: T) => { knowNames(list); return list; };
 export function useClassmates(classCode?: string) {
   const [list, setList] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (!classCode) return;
     // Live, so someone who joins after the lesson has started shows at once.
     return onSnapshot(doc(db, 'classCodes', classCode),
-      (s) => setList([...((s.data()?.roster ?? []) as { id: string; name: string }[])].sort((a, b) => a.name.localeCompare(b.name))),
+      (s) => setList([...named((s.data()?.roster ?? []) as { id: string; name: string }[])].sort((a, b) => a.name.localeCompare(b.name))),
       () => setList([]));
   }, [classCode]);
   return list;

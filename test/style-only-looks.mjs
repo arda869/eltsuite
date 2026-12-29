@@ -168,7 +168,7 @@ try {
     same(`${s}: where the keyboard is`, runs[s].focus, A.focus); same(`${s}: what is saved`, Object.entries(runs[s].saved), Object.entries(A.saved));
     say(n, `${s}: answering, checking and moving on say and save the same, and the foot’s buttons keep their places`);
   }
-  assert.ok(Object.keys(A.saved).some((k) => k.includes('/answers/')), 'answers were saved'); assert.match(A.foot.checked, /of \d+ correct/);
+  assert.ok(Object.keys(A.saved).some((k) => k.includes('/answers/')), 'answers were saved'); assert.match(A.foot.checked, /of \d+ right/);
   const exams = {}; for (const s of STYLES) exams[s] = await exam(s);
   for (const s of ['young', 'exam']) { const n = wrong.length; for (const k of Object.keys(exams.adult)) same(`${s}: an exam made before, ${k}`, k === 'saved' ? Object.entries(exams[s][k]) : exams[s][k], k === 'saved' ? Object.entries(exams.adult[k]) : exams.adult[k]); say(n, `${s}: an exam made before has the same foot, timer and Hand in`); }
   assert.deepEqual(wrong, [], wrong.join('\n\n')); assert.deepEqual(errors, []); ok('No page errors');

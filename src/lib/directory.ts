@@ -6,6 +6,7 @@ import { messageRules, shutState, type MessageRules, type Shown } from './classR
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
+import { knowNames } from '../spelling/keptWords';
 import { useAuth } from './auth';
 import { allTeacherClasses } from './coteach';
 import type { ClassDoc } from './classes';
@@ -23,6 +24,8 @@ const teacherDirectoryCache = new Map<string, { groups: Directory['groups']; at:
 export function useDirectory(): Directory | null {
   const { user, profile } = useAuth();
   const [dir, setDir] = useState<Directory | null>(null);
+  // The typo fixer leaves the names of the people you write to alone.
+  useEffect(() => { if (dir) knowNames([dir.me, ...dir.groups.flatMap((g) => g.people)]); }, [dir]);
   const [attempt, setAttempt] = useState(0);
   // The learners of a class that was archived or deleted here leave with it.
   useEffect(() => {
