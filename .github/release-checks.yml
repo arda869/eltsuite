@@ -136,6 +136,9 @@ steps:
   - name: Class notebook journeys (Firebase simulated)
     timeout-minutes: 10
     run: bash test/notebook-ui.sh
+  - name: Two people in one shared text, each cursor stays where it was put
+    timeout-minutes: 5
+    run: node test/caret-kept.mjs
   - name: Collab like a word processor, out to Word and PDF and back (Firebase simulated)
     timeout-minutes: 10
     run: |

@@ -9,7 +9,7 @@ const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForT
 const back = async (p) => { await p.evaluate(() => void setTimeout(() => history.back(), 0)); await p.waitForTimeout(500); };
 const where = (p) => p.evaluate(() => location.pathname);
 /** A finger held on something. */
-const hold = async (f, on, x = 0.2) => { await on.scrollIntoViewIfNeeded(); const b = await on.boundingBox(), cdp = await f.context().newCDPSession(f); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height / 2 }] }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+const hold = async (f, on, x = 0.2) => { await f.locator('.wait-cover').waitFor({ state: 'detached' }); await on.scrollIntoViewIfNeeded(); const b = await on.boundingBox(), cdp = await f.context().newCDPSession(f); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height / 2 }] }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(docs)) fs[k] = { ...fs[k], ...v }; localStorage.mockfs = JSON.stringify(fs); }, docs);
 const keyboard = (p, px) => p.evaluate((px) => { const h = document.documentElement; h.style.setProperty('--kb', `${px}px`); h.style.setProperty('--vv-h', `${innerHeight - px}px`); h.toggleAttribute('data-keyboard', px > 0); }, px);
 
