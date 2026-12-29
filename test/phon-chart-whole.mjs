@@ -55,7 +55,12 @@ for (const style of ['adult', 'young', 'exam']) for (const density of ['cozy', '
     localStorage.mockfs = JSON.stringify(fs);
     return id;
   }, { cls: demo.classId, style, density, lines, long, content: [words('Say these words.'), chart(), words('Now say them again.')] });
-  await t.goto(`${B}/class/${demo.classId}/lesson/${id}`); await t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(async (e) => { throw Error(`${style}, ${density}, ${lines} lines, ${t.url()} never opened. ${wrong.slice(-5).join(' | ')} On the page: ${(await t.locator('body').innerText()).slice(0, 400)}`, { cause: e }); }); // the first lesson is slow to open on a busy machine
+  const at = `${B}/class/${demo.classId}/lesson/${id}`, before = wrong.length;
+  await t.goto(at);
+  // A busy test server now and then fails to hand over the app's first file; then nothing starts, and the page is asked for again.
+  await Promise.race([t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(() => {}), t.waitForTimeout(15000)]);
+  if (wrong.slice(before).some((w) => /Failed to fetch dynamically imported module: \S+\/src\/main\.tsx/.test(w))) await t.goto(at);
+  await t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(async (e) => { throw Error(`${style}, ${density}, ${lines} lines, ${t.url()} never opened. ${wrong.slice(-5).join(' | ')} On the page: ${(await t.locator('body').innerText()).slice(0, 400)}`, { cause: e }); }); // the first lesson is slow to open on a busy machine
   await t.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
   await t.locator('.sh-block .ph-chart').first().waitFor({ state: 'attached' }); await t.waitForTimeout(1200);
   const got = await t.evaluate(() => {

@@ -3,6 +3,7 @@
 
   python3 scripts/release-checks.py 1/4       a quarter of them (GitHub runs four at once)
   python3 scripts/release-checks.py 1/1       all of them
+  python3 scripts/release-checks.py --only=PDF  those with this in their name, without building the app first
   python3 scripts/release-checks.py --names   only their names
 
 A check that fails doesn't stop the ones after it. None of them has a key."""
@@ -15,9 +16,13 @@ checks = yaml.safe_load(open(f'{HERE}/.github/release-checks.yml'))['steps']
 assert not any('secrets.' in str(s) for s in checks), 'A check here needs a key'
 if sys.argv[1:] == ['--names']:
     print('\n'.join(s['name'] for s in checks)); sys.exit()
-part, parts = map(int, (sys.argv[1] if len(sys.argv) > 1 else '1/1').split('/'))
+only = next((a[7:] for a in sys.argv[1:] if a.startswith('--only=')), '')
+part, parts = map(int, (sys.argv[1] if len(sys.argv) > 1 and not only else '1/1').split('/'))
 rest = [s for s in checks if s['name'] not in EVERY]
 mine = [s for s in checks if s['name'] in EVERY] + rest[part - 1::parts]
+if only:
+    mine = [s for s in rest if only.lower() in s['name'].lower()]
+    assert mine, f'No check has “{only}” in its name'
 on_github = os.environ.get('GITHUB_ACTIONS') == 'true'
 failed = []
 for s in mine:

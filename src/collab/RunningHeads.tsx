@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import Collaboration from '@tiptap/extension-collaboration';
 import { Cursors } from './cursors';
+import { CaretKept } from './caretKept';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { Glyph } from '../components/CommandIcons';
@@ -249,6 +250,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
       Placeholder.configure({ placeholder: part === 'header' ? 'Write the header' : 'Write the footer' }),
       Collaboration.configure({ document: hf.session.doc, field: runField(field) }),
       KeepRedo,
+      CaretKept.configure({ awareness: hf.session.provider.awareness }),
       Cursors.configure({ provider: hf.session.provider, user: { name: hf.me.name || 'Someone', color: hf.color, uid: hf.me.uid, build: BUILD } }),
     ],
     editorProps: {

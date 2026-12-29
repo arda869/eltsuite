@@ -9,6 +9,10 @@ on:
         description: Only this screen journey (part of its name), five times over
         required: false
         default: ''
+      check:
+        description: Only this release check (part of its name), five times over
+        required: false
+        default: ''
       screens:
         description: Every screen journey, a quarter on each of four machines, as a release runs them
         type: boolean
@@ -50,6 +54,30 @@ jobs:
         run: |
           failed=0
           for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
+          echo "$failed of 5 runs failed"
+          test "$failed" = 0
+
+  # One of the other checks by itself, for the same reason.
+  check:
+    name: One release check, five times
+    if: ${{ inputs.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The check
+        env:
+          CHECK: ${{ inputs.check }}
+        run: |
+          failed=0
+          for n in 1 2 3 4 5; do python3 scripts/release-checks.py "--only=$CHECK" || failed=$((failed+1)); done
           echo "$failed of 5 runs failed"
           test "$failed" = 0
 
@@ -146,7 +174,7 @@ jobs:
 
   verify:
     name: Build, smoke and accessibility
-    if: ${{ !inputs.journey && !inputs.screens && !inputs.release && !inputs.calls }}
+    if: ${{ !inputs.journey && !inputs.check && !inputs.screens && !inputs.release && !inputs.calls }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

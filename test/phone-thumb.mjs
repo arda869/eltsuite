@@ -16,7 +16,7 @@ const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForT
 const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(docs)) fs[k] = { ...fs[k], ...v }; localStorage.mockfs = JSON.stringify(fs); }, docs);
 const middle = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 /** A finger rests on something, and is lifted. */
-const hold = async (p, l, ms = 750) => { const [x, y] = await middle(l), c = await p.context().newCDPSession(p), T = (type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await T('touchStart'); await p.waitForTimeout(ms); await T('touchEnd'); await c.detach(); await p.waitForTimeout(350); };
+const hold = async (p, l, ms = 750) => { await p.locator('.wait-cover').waitFor({ state: 'detached' }); const [x, y] = await middle(l), c = await p.context().newCDPSession(p), T = (type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await T('touchStart'); await p.waitForTimeout(ms); await T('touchEnd'); await c.detach(); await p.waitForTimeout(350); };
 /** What can't be pressed 21 px from its middle, each way: where a finger lands. Half off the screen or under a bar doesn't count. */
 const small = (p, where) => p.locator(where).evaluateAll((all) => all.flatMap((e) => {
   const r = e.getBoundingClientRect(); if (r.width < 2 || e.disabled || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
