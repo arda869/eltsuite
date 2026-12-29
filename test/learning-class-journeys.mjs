@@ -151,7 +151,7 @@ export const learningClassJourneys = ({ session, BASE, axe, FOUND }) => {
       const { s, p, made } = await fresh(b);
       await join(p, 'turkish'); await win(p).getByRole('button', { name: 'Close' }).click(); await join(p, 'stories'); await win(p).getByRole('button', { name: 'Close' }).click();
       await card(p, 'Teaching with stories').getByText('2 lessons to do').waitFor();
-      const tab = async (name) => { const [t] = await Promise.all([s.ctx.waitForEvent('page'), card(p, name).getByRole('link').click({ modifiers: ['ControlOrMeta'] })]); await t.evaluate(() => sessionStorage.getItem('mockuid')); return t; };
+      const tab = async (name) => { const [t] = await Promise.all([s.ctx.waitForEvent('page'), card(p, name).getByRole('link').click({ modifiers: ['ControlOrMeta'] })]); return t; };
       // A new tab here has no sign-in of its own until the stand-in gives it one: the teacher's is kept for the whole browser on the real site.
       await p.evaluate(() => localStorage.setItem('mockuid', 'teacher1'));
       const one = await tab('Turkish for beginners'), two = await tab('Teaching with stories');
