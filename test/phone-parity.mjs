@@ -96,6 +96,43 @@ async function links(s, BASE) {
   assert.equal(await s.p.getByRole('button', { name: 'Share in another app…' }).count(), 0); await d.context().close();
 }
 
+// “Share in another app…” with a call's link and on the class's join screen: closing the phone's sheet says nothing, and a
+// sheet that fails copies the link and says so. Copy link is beside it, and is all there is where the browser has no sheet.
+async function shareOut(s, BASE) {
+  const { demo: { classId } } = s, FAILED = 'We couldn’t share the link, so we copied it. You can paste it in a message.';
+  const call = await s.p.evaluate(async () => (await import('/src/lib/calls.ts')).makeCallLink({ url: 'mock:/guest', title: 'Speaking club', kind: 'video', byName: 'Arda' }));
+  for (const [width, height, sheet] of [[390, 844, true], [320, 568, true], [320, 568, false]]) {
+    const d = await phone(s, width, height), out = d.getByRole('button', { name: 'Share in another app…' });
+    await d.context().addInitScript((sheet) => {
+      if (sheet) navigator.share = async (what) => { window.shared = what; if (window.fails) throw new DOMException('', window.fails); }; else Object.defineProperty(navigator, 'share', { value: undefined });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } });
+    }, sheet);
+    const has = (k) => d.evaluate((k) => window[k] ?? null, k), when = (fails) => d.evaluate((x) => { window.fails = x; window.shared = window.copied = null; }, fails);
+    const ways = async (what, link, copy, title) => {
+      await copy.waitFor(); if (!sheet) return assert.equal(await out.count(), 0, `${what}: a button for a sheet the phone hasn’t got`);
+      const box = await Promise.all([copy, out].map((b) => b.boundingBox())); assert.ok(box.every((r) => r.x >= 0 && r.x + r.width <= width && r.height >= 36) && Math.abs(box[0].y - box[1].y) < 80, `${what}: Copy link isn’t beside it`);
+      await when(''); await out.tap(); await until(d, `${what}: nothing is shared`, async () => !!(await has('shared'))); const got = await has('shared'); assert.match(got.url, link); assert.equal(got.title, title);
+      await when('AbortError'); await out.tap(); await until(d, `${what}: the sheet`, async () => !!(await has('shared'))); await d.waitForTimeout(500);
+      assert.equal(await has('copied'), null, `${what}: closing the sheet copies the link`); assert.equal(await d.getByText(/We couldn’t|copied/).count(), 0, `${what}: closing the sheet says something`); assert.ok(await out.isEnabled());
+      for (const why of ['DataError', 'NotAllowedError']) {
+        await when(why); await out.tap(); const said = d.getByText(FAILED); await said.waitFor(); assert.match(await has('copied'), link);
+        assert.ok(await said.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), `${what}: the words are off the screen`);
+        if (why === 'DataError') await pic(d, `share-failed-${what}-${width}`);
+      }
+    };
+    await d.goto(`${BASE}/call/${call}`); await d.getByRole('button', { name: 'Join', exact: true }).waitFor();
+    await ways('call', new RegExp(`/call/${call}$`), d.getByRole('button', { name: 'Copy link', exact: true }), 'Speaking club');
+    await when(''); await d.getByRole('button', { name: 'Copy link', exact: true }).tap(); await d.getByText('Link copied', { exact: true }).waitFor(); assert.match(await has('copied'), new RegExp(`/call/${call}$`));
+    await d.goto(`${BASE}/class/${classId}`); await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Invite learners' }).tap(); await d.getByRole('button', { name: 'Show the QR code' }).tap();
+    const join = d.locator('.join-projector'); await join.locator('img').waitFor(); await d.waitForTimeout(500); await wide(d, 'the class’s join screen'); assert.ok(await join.evaluate((e) => e.querySelector('header').getBoundingClientRect().bottom <= e.querySelector('.join-projector-qr').getBoundingClientRect().top), 'the QR code covers the class’s name'); await pic(d, `join-screen-${width}${sheet ? '' : '-no-sheet'}`);
+    await ways('join-screen', /\/join\?code=/, join.getByRole('button', { name: 'Copy join link' }), (await s.p.evaluate((k) => JSON.parse(localStorage.mockfs)[k].name, `classes/${classId}`)));
+    await d.context().close();
+  }
+  // A computer keeps its join page and join screen as they were.
+  await s.p.goto(`${BASE}/call/${call}`); await s.p.getByRole('button', { name: 'Join', exact: true }).waitFor();
+  assert.equal(await s.p.getByRole('button', { name: /^(Copy link|Share in another app…)$/ }).count(), 0);
+}
+
 // A task on a phone: hide, lock, move, delete and Undo, with the words of a computer.
 async function tasks(s, BASE) {
   const { demo: { classId, itemId } } = s, d = await phone(s, 360, 740), more = d.locator('.task-more button'), title = () => d.locator('.task-frame .task-title').first().innerText();
@@ -148,6 +185,7 @@ export const phoneParityJourneys = () => ({
   'Phone parity: every button of a lesson’s bar is on the screen, whatever its name': (s, BASE) => lessonBar(s, BASE),
   'Phone parity: the menus of files, a class, its lessons and its learners have what a computer’s have': (s, BASE) => menus(s, BASE),
   'Phone parity: links are copied, said and shared, and learners get one only for a lesson they can open': (s, BASE) => links(s, BASE),
+  'Phone parity: a call’s link and the class’s join screen go to the phone’s own share sheet, or are copied': (s, BASE) => shareOut(s, BASE),
   'Phone parity: a task is hidden, locked, moved and deleted from its own menu, with Undo': (s, BASE) => tasks(s, BASE),
   'Phone parity: a message’s menu has what a computer’s has': (s, BASE) => messages(s, BASE),
   'Phone parity: a chart opens larger, and a task is hidden during a lesson started on a computer': (s, BASE) => larger(s, BASE),

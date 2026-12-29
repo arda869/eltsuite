@@ -14,3 +14,9 @@ html .join-projector .join-projector-qr img[src] { display: block; width: 100%; 
 .join-projector-instructions p { max-width: 27ch; text-wrap: balance; font-size: clamp(18px, 2vw, 29px); line-height: 1.3; }
 .join-projector footer { text-align: center; color: #716e68; }
 @media (max-width: 760px) { .join-projector-main { flex-direction: column; gap: 24px; padding: 24px 0; }.join-projector-qr { width: min(55vw, 45vh); min-width: 180px; }.join-projector-instructions { align-items: center; text-align: center; gap: 8px; }.join-projector-instructions strong { font-size: 48px; }.join-projector-instructions p { font-size: 16px; } }
+/* On a phone: everything has its own room and the screen scrolls, and there is no Esc to press. */
+html[data-phone] .join-projector { padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+html[data-phone] .join-projector-main { flex: 1 0 auto; padding: 16px 0 0; }
+html[data-phone] .join-projector-instructions { width: 100%; max-width: 360px; }
+html[data-phone] .join-projector-instructions .btn { width: 100%; min-height: 44px; }
+html[data-phone] .join-projector footer { display: none; }
