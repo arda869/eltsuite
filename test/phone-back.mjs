@@ -60,6 +60,7 @@ async function wordsStay(s, BASE) {
   const f = await device(s, 390, 844), url = `/class/${d.classId}/lesson/${d.itemId}`, ask = f.getByRole('dialog', { name: 'Discard what you typed?' });
   // A word being corrected.
   await f.goto(`${BASE}/class/${d.classId}`); await f.goto(`${BASE}${url}?task=back-one`); const sheet = f.getByRole('dialog', { name: 'Correct these words' }), words = f.locator('.frame-inner').getByText('questoins');
+  await f.locator('.fix-spot').first().waitFor(); // the lesson is open and its words can be corrected
   await hold(f, words); await sheet.waitFor(); await back(f); assert.deepEqual([await sheet.count(), await ask.count()], [0, 0], 'nothing changed: Back closes it'); assert.equal(await where(f), url);
   await hold(f, words); await sheet.waitFor(); await sheet.getByRole('textbox').fill('Ask follow-up questions.'); await back(f); await ask.waitFor({ timeout: 3000 }); await pic(f, 'words-asked');
   await ask.getByRole('button', { name: 'Keep writing' }).tap(); await ask.waitFor({ state: 'detached' }); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Ask follow-up questions.');
