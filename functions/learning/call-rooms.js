@@ -5,6 +5,7 @@ import { mayCall } from '../messaging/class-rules.js';
 import { callKeys } from '../calls/keys.js';
 import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
 import { classOnOwn, openGroups } from '../calls/classCall.js';
+import { mayStartVideo } from '../calls/week-limit.js';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
@@ -19,6 +20,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     if (many > 12) throw new HttpsError('resource-exhausted', 'Finish your other call before you start another.');
     if (!cls || new Set(forWhats).size !== many || forWhats.some(what => one(what)?.[1] !== cls)) throw new HttpsError('invalid-argument', 'Choose a call to start.');
   }
+  const said = e => { throw e instanceof CallRefused ? new HttpsError(e.code, e.message, e.details) : e; };
   const user = (await db.doc(`users/${uid}`).get()).data();
   const teacher = user?.role === 'teacher';
   const learner = user?.role === 'learner';
@@ -46,6 +48,8 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
       throw new HttpsError('permission-denied', 'This class’s room isn’t available.');
     if (['archived', 'deleted'].includes(cls.status)) throw new HttpsError('failed-precondition', `This class is ${cls.status}, so its video room is closed.`);
     if (callKeys().classes && await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too
+    // Groups are part of a lesson that is on. Without one, they don't open when the week's video is used.
+    if (ownClass || cls.video?.weekUntil > Date.now()) await mayStartVideo({ db, classId: id, cls }).catch(said);
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
   const account = (await db.doc(`accounts/${uid}`).get()).data();
@@ -56,7 +60,6 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     if (typeof cap === 'number' && cap >= 0 && (org?.usage?.callMinutes ?? 0) >= cap)
       throw new HttpsError('resource-exhausted', 'Your organisation has used its call minutes for this month.');
   }
-  const said = e => { throw e instanceof CallRefused ? new HttpsError(e.code, e.message) : e; };
   if (ownClass) return openGroups(db, { uid, classId: id, cls: ownClass, groups: forWhats.map(what => what.split(':')[2]) }).catch(said);
   // Two people in a chat, where a super admin chose our own tool. A call that is on keeps the tool it started with.
   const own = chat && many === 1 ? await reserveOwnCall(db, { uid, key: chatKey, learner, chatId: id, chat, connected }).catch(said) : null;

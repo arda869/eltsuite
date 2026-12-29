@@ -12,6 +12,7 @@
 //     on/{uid}/{kind}        what each person sends now, as a short name that changes when they start again
 //     sfu/{uid}/…            their sessions and tracks at Cloudflare (nobody can read it)
 import { CALL_MS, caller, CallRefused, ENDED, finishOwnCall, live, newId, num, OWN, okId, PASS_SECONDS, read, refuse } from './own-core.js';
+import { mayStartVideo } from './week-limit.js';
 
 export const MOST = 15;
 export const BACK_AFTER = 3 * 3600e3; // a class that moved to Daily in a lesson is back on ours for the next one
@@ -52,6 +53,7 @@ export async function joinClassCall({ db, rtdb, sfu, turn, uid, data, now = Date
   const room = await read(db, `ownRooms/${classId}`);
   if (cls.video?.own && now - num(room?.out?.[me.key]) < OUT) refuse('permission-denied', NOT_AGAIN);
   if (group) return joinGroup({ db, rtdb, sfu, turn, uid, cls, classId, group, room, me, host, now });
+  await mayStartVideo({ db, classId, cls, learner: me.user.role === 'learner', now });
   if (cls.video?.own !== roomOf(classId)) return { moved: cls.video?.url ?? refuse('failed-precondition', 'This class’s video room is closed.') };
   if (!sfu || !(await classOnOwn(db, classId, cls))) return { moved: await classToDaily({ db, rtdb, classId, now }) };
   const org = cls.org ?? (await read(db, `accounts/${cls.teacherId}`))?.org ?? null;
@@ -267,7 +269,7 @@ export async function leaveClassCall({ db, rtdb, sfu, uid, data, now = Date.now(
   if (Object.entries((await live(rtdb, s.id, 'who').get()).val() ?? {}).some(([k, w]) => k !== uid && now - num(w.at) < 20000)) return { over: false };
   if (here.some(([k, x]) => k !== uid || (data.sid && x.sid !== data.sid))) return { over: false };
   await finishOwnCall({ db, rtdb, id: s.id, now });
-  if (!group) await db.doc(`ownRooms/${classId}`).set({ call: null }, { merge: true });
+  if (!group) await db.doc(`ownRooms/${classId}`).set({ call: null, overAt: now }, { merge: true });
   return { over: true };
 }
 

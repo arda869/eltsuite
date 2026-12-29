@@ -1,6 +1,6 @@
 import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { engineState, isOwn, isOwnClass, onEngineEnded, onEngineMoved, startEngine, stopEngine } from './callEngine';
+import { engineState, isOwn, isOwnClass, onEngineEnded, onEngineMoved, onNoVideo, startEngine, stopEngine } from './callEngine';
 import { setActivity } from './status';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { app, auth, db } from './firebase';
@@ -136,6 +136,7 @@ const goOn = (url: string) => {
   void startEngine(current);
 };
 onEngineMoved(goOn);
+onNoVideo((why) => { leaveCall(); void import('./ask').then((m) => m.tell(why)); });
 /** A class on our own tool goes to its Daily room, everyone in it together, for the rest of the lesson. Returns when this page is in it. */
 export async function moveToSpareRoom() {
   const c = current;

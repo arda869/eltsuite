@@ -4,6 +4,8 @@ import { db } from '../lib/firebase';
 import { UiIcon } from './UiIcon';
 import type { ClassDoc } from '../lib/classes';
 import { openCall, openCallNow, useOpenCall, wasInVideo, type OpenCall } from '../lib/calls';
+import { tell } from '../lib/ask';
+import { noVideoUntil, NO_VIDEO_LEARNER, startsAgain, videoUsedText } from '../lib/videoStop';
 import { isLive, liveRef, micsStartOff, type LiveState } from '../lib/live';
 
 // Where the class meets now: our own tool while a super admin has chosen it for this class, and its Daily room
@@ -13,6 +15,9 @@ export const classRoomUrl = (c: Pick<ClassDoc, 'video'>) => c.video?.own || c.vi
 // The class's own video room (made by scripts/video.mjs). Teachers join as hosts: mute, remove,
 // share the screen. It opens in the Rooms call window, beside the lesson or the whole screen.
 export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}) {
+  // The week's group video is used: the lesson opens without it. Someone already in the call can always move in it.
+  const until = noVideoUntil(c);
+  if (until && teacher && openCallNow()?.classId !== c.id) return void tell(videoUsedText(until));
   if (room || c.video?.url) openCall(await classCall(c, teacher, room, start));
 }
 async function classCall(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}): Promise<OpenCall> {
@@ -51,6 +56,9 @@ export function joinLiveLesson(c: ClassDoc | null | undefined, live: LiveState, 
 export function VideoButton({ c, teacher }: { c: ClassDoc; name?: string; teacher?: boolean }) {
   const open = useOpenCall();
   if (!c.video?.url) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="We’re making this class’s video room. It takes a few minutes. You can start teaching without it."><UiIcon name="video" size={15} /> Start video</button> : null;
+  const until = noVideoUntil(c);
+  if (until && open?.classId !== c.id)
+    return teacher ? <button type="button" className="btn small-btn vc-join" onClick={() => void tell(videoUsedText(until))}><UiIcon name="video" size={15} /> Video {startsAgain(until).replace('S', 's')}</button> : <span className="hint vc-soon">{NO_VIDEO_LEARNER}</span>;
   // The organisation has used its call minutes for this month: the room opens again on the 1st.
   if (c.video?.paused)
     return (

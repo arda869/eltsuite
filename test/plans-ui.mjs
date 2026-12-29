@@ -1,5 +1,6 @@
 // A teacher's plan and use: the super admin's panel for one teacher, and the teacher's own Plan and usage. Run through smoke.mjs.
 import { videoUseSeed } from './video-use-seed.mjs';
+import { learner, lesson, teach } from './rooms-journeys.mjs';
 const need = (ok, words) => { if (!ok) throw Error(words); };
 const GB = 1024 ** 3, BOSS = { 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: 1 } };
 const put = (p, more) => p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), more);
@@ -69,11 +70,12 @@ export async function teacherPanel(s, BASE, axe, found) {
   return s;
 }
 
+// Group lessons this week, in rooms of their own at the same time, so there are enough hours early on a Monday too.
+const use = (hours, learners = 3) => { const now = Date.now(), d = new Date(now), monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const start = Math.max(monday, now - 36e5), long = (now - start) / 36e5, out = {}; for (let n = 0, left = hours; left > 1e-9; n++, left -= long) { const span = [{ in: start, out: start + Math.min(left, long) * 36e5 }]; out[`callLogs/mine${n}`] = { kind: 'class', title: 'B1', room: 'mine' + n, startedAt: start, endedAt: span[0].out, savedAt: now, readers: ['teacher1'], people: { teacher1: { name: 'x', role: 'teacher', spans: span }, ...Object.fromEntries(Array.from({ length: learners }, (_, i) => ['l' + i, { name: 'x', role: 'learner', spans: span }])) } }; } return out; };
+
 export async function planAndUsage(s, BASE, axe, found) {
-  const { p } = s, now = Date.now(), d = new Date(now), monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const { p } = s;
   const menu = async () => { await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Account', exact: true }).click(); await p.getByRole('menuitem', { name: 'Settings', exact: true }).waitFor(); };
-  // Group lessons this week, in rooms of their own at the same time, so there are enough hours early on a Monday too.
-  const use = (hours, learners = 3) => { const start = Math.max(monday, now - 36e5), long = (now - start) / 36e5, out = {}; for (let n = 0, left = hours; left > 1e-9; n++, left -= long) { const span = [{ in: start, out: start + Math.min(left, long) * 36e5 }]; out[`callLogs/mine${n}`] = { kind: 'class', title: 'B1', room: 'mine' + n, startedAt: start, endedAt: span[0].out, savedAt: now, readers: ['teacher1'], people: { teacher1: { name: 'x', role: 'teacher', spans: span }, ...Object.fromEntries(Array.from({ length: learners }, (_, i) => ['l' + i, { name: 'x', role: 'learner', spans: span }])) } }; } return out; };
   await put(p, { 'accounts/teacher1': { plan: 'free' } });
   await menu(); need(!await p.locator('.menu-week').count(), 'A plan with no week’s amounts has something new in the menu.');
   await put(p, { 'accounts/teacher1': { plan: 'video' }, ...use(2) });
@@ -94,5 +96,30 @@ export async function planAndUsage(s, BASE, axe, found) {
   // In an organisation: its own words, no plan to choose, no bar.
   await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });
   await p.reload(); await part.getByText('Your organisation decides these amounts.').waitFor(); need(!await part.getByRole('link', { name: 'Compare the plans' }).count() && !await part.locator('.wk-when').count(), 'An organisation’s teacher is shown plans to choose.');
+  return s;
+}
+
+// The week's group video is used and the switch is on: the server refuses the next group lesson's call, and every
+// page says so. The call's own code runs on the stand-in databases.
+export async function groupVideoUsed(s, BASE, axe, found) {
+  const { p } = s, d = await lesson(s, BASE), said = /This week’s group video is used\. Starts again on \w+day\. You can teach this lesson without video\. One-to-one lessons still have video\./;
+  const own = { url: 'mock:/class', room: 'class', at: 1, own: `own:class-${d.classId}` };
+  await put(p, { ...use(5.2), 'accounts/teacher1': { plan: 'video' }, 'admin/calls': { classes: [d.classId], weekLimit: true }, [d.C]: { ...(await at(p, d.C)), video: own } });
+  await p.evaluate(() => localStorage.setItem('mocksfu', 'http://127.0.0.1:9')); // our own tool is there; nothing gets as far as calling it
+  await teach(p, s.at); await p.getByRole('button', { name: 'Start video', exact: true }).click();
+  const box = p.getByRole('dialog').filter({ hasText: said }).or(p.getByRole('alertdialog').filter({ hasText: said })); await box.waitFor(); await axe(p, 'Group video is used', found);
+  await box.getByRole('button').last().click(); await box.waitFor({ state: 'detached' });
+  need((await at(p, d.C)).video.weekUntil > Date.now(), 'The class doesn’t know when video starts again.');
+  // The lesson goes on, with no call window, and the bar says when video starts again.
+  const again = p.getByRole('button', { name: /^Video starts again on \w+day$/ }); await again.waitFor(); await p.locator('.live-panel').waitFor(); need(!await p.locator('.rm-host .rm-pane').count(), 'A call window is open with no call in it.');
+  await again.click(); await box.waitFor(); await box.getByRole('button').last().click();
+  // A learner sees a calm line, with no amounts, while the lesson is on.
+  const l = await learner(s, BASE, 'Mia'); await l.goto(BASE + '/'); await l.getByText('No video in this lesson').waitFor(); need(!/this week|used|hours/i.test(await l.locator('.live-card').first().innerText()), 'A learner is told about amounts.'); await axe(l, 'A learner’s home without video', found); await l.close();
+  // The class's page, and the same class with one learner: video as always.
+  await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: /^(More|Class actions|More actions)/ }).first().click(); const row = p.getByRole('menuitem', { name: /Start the video room/ }); await row.waitFor(); need(/This week’s group video is used/.test(await row.innerText()) && await row.isDisabled(), 'The class’s menu doesn’t say why.');
+  await put(p, { [d.C]: { ...(await at(p, d.C)), learnerCount: 1, video: own } });
+  await p.evaluate(() => localStorage.removeItem('mocksfu')); // Daily's stand-in carries it
+  await teach(p, s.at); await p.getByRole('button', { name: 'Start video', exact: true }).click(); await p.locator('.rm-host .rm-pane').waitFor();
+  need(!(await at(p, d.C)).video.weekUntil, 'A one-to-one lesson was stopped.');
   return s;
 }
