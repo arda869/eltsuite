@@ -474,6 +474,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const started = e.begun || e.playing || !!e.starting;
   const tools: RowTools = {
     fixed,
+    again: !fixed && sentences.length ? sayAgain : undefined,
     lineStop: said.length > 1 ? { on: lineStop, set: setLineStop } : undefined,
     cast: teacher && cast.length > 1 ? { names: cast, muted, set: setMuted } : undefined,
     script: canToggleScript ? { open: showScript, toggle: () => setOpen(!showScript) } : undefined,
