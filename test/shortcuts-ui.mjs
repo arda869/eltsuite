@@ -21,6 +21,15 @@ export async function lists(s, base, axe, found) {
   await p.keyboard.press('g'); await menu(p, 'Go to…').waitFor(); await p.keyboard.press('f'); await p.waitForURL('**/my-files**');
   // The arrows and Enter do the same. The first row has the keyboard.
   await toClasses(p, base); await p.keyboard.press('g'); await menu(p, 'Go to…').waitFor(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForURL('**/my-files**');
+  // Pressed at once, before the list has the keyboard, they still count from the first row.
+  await toClasses(p, base);
+  const at = await p.evaluate(async () => {
+    const press = (key, code) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true }));
+    press('g', 'KeyG'); while (!document.querySelector('.ctx-letters')) await Promise.resolve();
+    for (let i = 0; i < 5; i++) await Promise.resolve(); // no key can come sooner than this
+    press('ArrowDown', 'ArrowDown'); return document.activeElement?.textContent ?? '';
+  });
+  assert.match(at, /^Classes/, `one press down went to ${at.slice(0, 40)}`); await p.keyboard.press('Escape'); await menu(p, 'Go to…').waitFor({ state: 'detached' });
   // N: a page's own things (in Classes, a class and joining one) come first, then the four that are everywhere.
   await toClasses(p, base); await p.keyboard.press('n'); await menu(p, 'New…').waitFor(); await shot(p, 'n-list'); if (axe) await axe(p, 'Shortcuts: the N list', found);
   const rows = await menu(p, 'New…').getByRole('menuitem').allInnerTexts(); assert.match(rows[0], /^Class\b/); assert.match(rows[1], /^Join a class\b/); assert.equal(rows.length, 6);

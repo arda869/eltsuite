@@ -37,7 +37,11 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     if (!list.hasAttribute('tabindex')) list.tabIndex = -1;
     // After the menu has its place on screen (it is measured hidden first).
     // Focus that is in the menu by then stays where it is.
-    const t = window.setTimeout(() => { if (!menu.contains(page.activeElement)) (first ? items()[0] ?? list : list).focus({ preventScroll: true }); }, 0);
+    const arrive = () => { if (!menu.contains(page.activeElement)) (first ? items()[0] ?? list : list).focus({ preventScroll: true }); };
+    // Opened from the keyboard, as soon as it is placed: the next key is the menu's, however quickly it comes.
+    let gone = false;
+    if (first) queueMicrotask(() => { if (!gone) arrive(); });
+    const t = window.setTimeout(arrive, 0);
     const ROWS = '.clip-row, .hl-swatches', cells = new Map<Element, HTMLElement>(); // the one last used in each row
     const key = (e: KeyboardEvent) => {
       const all = items();
@@ -91,6 +95,7 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     menu.addEventListener('pointermove', over);
     menu.addEventListener('wheel', wheel, { passive: true });
     return () => {
+      gone = true;
       window.clearTimeout(t);
       menu.removeEventListener('keydown', key);
       menu.removeEventListener('pointerover', over);
