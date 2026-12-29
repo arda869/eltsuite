@@ -11,3 +11,7 @@
 .tc-caret.is-here.is-off { opacity: 0; }
 @media print { .tc-layer { display: none; } }
 @media (forced-colors: active) { .tc-layer { display: none; } [data-caret='ours'] > .ProseMirror { caret-color: auto; } }
+
+/* Words put in for the teacher (easeWordsIn in marks.ts) turn from grey to ink where they stand. */
+.words-in { animation: words-in var(--t-move) var(--e-out); }
+@keyframes words-in { from { color: var(--muted); opacity: .6; } }

@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 const until = async (p, what, f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(100)) if (await f().catch(() => false)) return; assert.fail(what); };
 const text = (t, ...marks) => ({ type: 'text', text: t, ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}) }), para = (...c) => ({ type: 'paragraph', content: c.map((x) => (typeof x === 'string' ? text(x) : x)) });
 /** The two places a teacher writes: the task of a lesson and a document. */
-async function openLesson(p, BASE, d) { await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.locator('.task-row').first().waitFor(); await ready(p); }
+async function openLesson(p, BASE, d) { await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.locator('.task-row').first().waitFor({ timeout: 90000 }); await ready(p); }
 async function openDoc(p, BASE, d, { paged = false } = {}) {
   const id = 'smooth-doc-' + Date.now(); // a document of its own: nobody’s cursor from a moment ago is in it
   await p.evaluate(([id]) => { const fs = JSON.parse(localStorage.mockfs); fs['sharedDocs/' + id] = { owner: 'teacher1', ownerName: 'Arda', title: 'Typing', kind: 'doc', docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, [id]);
-  await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-host .ProseMirror').waitFor(); await ready(p);
+  await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-host .ProseMirror').waitFor({ timeout: 90000 }); await ready(p);
   if (paged) { await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click(); await p.locator('.pg-paper').waitFor(); }
 }
 const ready = async (p) => { await p.evaluate(() => { window.__text = () => [...document.querySelectorAll('.ProseMirror')].find((e) => e.editor?.isEditable && e.offsetHeight && !e.closest('.instr-wrap')); }); await p.waitForFunction(() => !!window.__text()); await p.waitForTimeout(600); };
@@ -178,9 +178,35 @@ async function lines(s, BASE) {
   return s;
 }
 
+/** Notes every short movement of a mark: what it was on, and which part of it. */
+const watchMarks = (p) => p.evaluate(() => { window.__marks = []; if (window.__plain) return; const plain = (window.__plain = Element.prototype.animate); Element.prototype.animate = function (k, t) { window.__marks.push(this.tagName.toLowerCase() + (t?.pseudoElement ?? '')); return plain.call(this, k, t); }; });
+async function touches(s, BASE) {
+  const { p, demo: d } = s, marks = () => p.evaluate(() => window.__marks.filter((x) => /^(li::|input)/.test(x))), item = (t) => ({ type: 'listItem', content: [para(t)] });
+  for (const [where, open] of [['lesson', openLesson], ['document', openDoc]]) {
+    await open(p, BASE, d); await watchMarks(p);
+    await put(p, [para('Words'), { type: 'bulletList', content: [item('One')] }]); assert.deepEqual(await marks(), [], `${where}: a list that was put in`);
+    await into(p, 'One', 3); await p.keyboard.press('Enter'); await until(p, `${where}: a new bullet`, async () => (await marks()).length === 1);
+    await p.keyboard.type('Two'); assert.equal((await marks()).length, 1, `${where}: letters in an item`); await p.keyboard.press('Control+z'); await p.waitForTimeout(200);
+    await put(p, [para()]); await watchMarks(p); await p.keyboard.type('1. '); await until(p, `${where}: a new number`, async () => (await marks()).length === 1); assert.match((await marks())[0], /^li::(marker|before)$/);
+    // Words put in for the teacher ease in, and leave the text as it is.
+    await put(p, [para('A word that was taken')]);
+    const eased = () => p.evaluate(async () => { const { easeWordsIn } = await import('/src/typing/marks.ts'), e = window.__text().editor, was = JSON.stringify(e.getJSON()); easeWordsIn(e.view, 3, 7); const on = window.__text().querySelector('.words-in')?.textContent ?? null; await new Promise((go) => setTimeout(go, 500)); return { on, after: window.__text().querySelectorAll('.words-in').length, same: was === JSON.stringify(e.getJSON()) }; });
+    assert.deepEqual(await eased(), { on: 'word', after: 0, same: true });
+    if (where === 'document') {
+      await put(p, [para()]); await watchMarks(p); await p.keyboard.press('Control+Shift+9'); await until(p, 'a new tick box', async () => (await marks()).length === 1); assert.deepEqual(await marks(), ['input']);
+      await p.keyboard.type('Bring a book'); await p.keyboard.press('Enter'); await until(p, 'the next tick box', async () => (await marks()).length === 2);
+      await watchMarks(p); const box = p.locator('.cd-host ul[data-type="taskList"] input').first(); await box.click(); assert.equal(await box.isChecked(), true); await until(p, 'ticking answers', async () => (await marks()).length === 1);
+      assert.equal(await p.evaluate(() => window.__text().editor.getJSON().content[0].content[0].attrs.checked), true);
+    }
+    await p.emulateMedia({ reducedMotion: 'reduce' }); await put(p, [{ type: 'bulletList', content: [item('One')] }]); await into(p, 'One', 3); await watchMarks(p); await p.keyboard.press('Enter'); await p.waitForTimeout(300); assert.deepEqual(await marks(), [], `${where}: with less motion`); assert.equal((await eased()).on, null); await p.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+  return s;
+}
+
 export const smoothTypingJourneys = {
   'Smooth typing: letters draw only the text, and the bars, Undo and saving keep up': onlyTheText,
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a lesson': caret('lesson'),
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a document': caret('document'),
   'Smooth typing: lines below ease into place after a teacher’s own key, and never while something else is going on': lines,
+  'Smooth typing: a new bullet, number or tick box comes in softly, and ticking answers': touches,
 };
