@@ -23,7 +23,6 @@ import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
 import { closeUnlessTyped, tell } from '../lib/ask';
 import { useBackCloses } from '../lib/touch';
-import { usePhone } from '../lib/useMedia';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
