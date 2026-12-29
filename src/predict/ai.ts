@@ -4,6 +4,7 @@ import { currentOrg } from '../lib/admin';
 import { app, auth } from '../lib/firebase';
 import { rest } from './cut';
 import type { Brain } from './brain';
+import { peopleOf } from './own';
 import type { Elsewhere, Writer } from './live';
 
 // AI suggestions, for a teacher who has turned them on (Settings → Writing lessons). Asked only when the predictor in the
@@ -47,9 +48,13 @@ export const askAi = (brain: Brain): Elsewhere => async (before, w: Writer, sign
   if (signal.aborted) return null;
   const late = had(place, before);
   if (late !== undefined) return late;
+  // Nothing is sent before the names in their classes are known.
+  const people = await peopleOf(w.uid, true).catch(() => null);
+  if (!people) { quietUntil = Date.now() + 30000; return null; }
+  if (signal.aborted) return null;
   const all = `${w.ctx.prev ? w.ctx.prev.trim().replace(/([^.?!:])$/, '$1.') + ' ' : ''}${before}`, org = currentOrg();
-  // Their own name, their class, their organisation and everybody in it, and any capital word that isn't one we know.
-  const names = [auth.currentUser?.displayName, org?.name, ...Object.values(org?.teachers ?? {}).map((t) => t.name), ...(w.names ?? []), ...(w.about?.names ?? []), ...brain.p.strangers(all)].filter((x): x is string => !!x);
+  // Their own name, the learners in all their classes, their colleagues, this class, their organisation and everybody in it, and any capital word that isn't one we know.
+  const names = [auth.currentUser?.displayName, org?.name, ...Object.values(org?.teachers ?? {}).map((t) => t.name), ...people, ...(w.names ?? []), ...(w.about?.names ?? []), ...brain.p.strangers(all)].filter((x): x is string => !!x);
   const text = mayBeSent(all, names);
   // The words so far have to be from this line.
   if (!text || !mayBeSent(before, names)) { keep(place + before, null); return null; }

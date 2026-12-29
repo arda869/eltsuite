@@ -18,8 +18,13 @@ export const wanted = (uid: string) => !!uid && !touchOnly() && predictOn(uid);
 export function wake(uid: string) {
   if (!wanted(uid) || coming === uid) return;
   coming = uid;
-  const go = () => void import('./brain').then((m) => m.brainOf(uid)).then((b) => { if (coming === uid) { brain = b; who = uid; } }).catch(() => { coming = ''; });
+  const go = () => void import('./brain').then((m) => m.brainOf(uid)).then((b) => { if (coming === uid) { brain = b; who = uid; readOld(uid, b); } }).catch(() => { coming = ''; });
   if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 600 }); else setTimeout(go, 60);
+}
+/** Their own recent lessons and documents, once a week, well after the page has opened (own.ts). */
+function readOld(uid: string, b: Brain) {
+  const mine = () => brain === b && wanted(uid);
+  window.setTimeout(() => { if (mine()) void import('./own').then((m) => m.readOwn(uid, b, mine)).catch(() => {}); }, 4000);
 }
 export const brainFor = (uid: string) => (who === uid && wanted(uid) ? brain : null);
 

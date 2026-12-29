@@ -1,5 +1,5 @@
 import { TitleField } from '../predict/TitleField';
-import { questionIn } from '../predict/useOwnTasks';
+import { questionIn } from '../predict/reading';
 import { PictureCredits } from '../components/PictureCredits';
 import { Window } from '../components/Window';
 import { LocalActivityMode } from '../communicative/LocalActivity';

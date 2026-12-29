@@ -100,7 +100,7 @@ export function predictJourneys(session, BASE) {
       assert.deepEqual(await sent(), [], 'off by default, nothing is sent'); assert.equal(await ghost(p), '');
       // Turned on in Settings, and saved with the account.
       await p.goto(`${BASE}/settings#set-group-lessons`); const ai = p.getByRole('switch', { name: 'AI suggestions', exact: true }); await ai.waitFor(); assert.equal(await ai.getAttribute('aria-checked'), 'false');
-      await p.getByText(/The words just before the cursor go to our AI provider as you type.*less than 1% of your week’s AI/).waitFor();
+      await p.getByText(/The words just before the cursor go to our AI provider as you type.*A name we don’t recognise may be included.*less than 1% of your week’s AI/).waitFor();
       await ai.click(); const agree = p.getByRole('dialog').getByRole('button', { name: /^(Yes|I agree|Agree)/ }); if (await agree.count()) await agree.first().click();
       await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1']?.typing?.ai === true); assert.equal(await ai.getAttribute('aria-checked'), 'true');
       field = await lesson(); await clear();
@@ -115,12 +115,38 @@ export function predictJourneys(session, BASE) {
       await clear(); await type(p, 'Everybody writes one long letter about '); const now = (await sent()).length; await type(p, 'going to sea'); await p.waitForTimeout(800); assert.equal((await sent()).length, now);
       await set('mockTypingWait', '900'); await clear(); await type(p, 'Somebody draws the kitchen from '); await p.waitForFunction((n) => JSON.parse(localStorage.getItem('mockTyping')).length > n, now); await type(p, 'memory'); await p.waitForTimeout(1300); assert.equal(await ghost(p), '', 'a late answer that doesn’t fit is dropped'); await set('mockTypingWait', '60');
       // A learner's name is never sent, and what the browser knows comes first and asks nobody.
-      const before = (await sent()).length; await clear(); await type(p, 'Tell Mia to sit '); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer '); await shows(p, /^the questions/, 'the browser’s own'); await p.waitForTimeout(900);
-      all = await sent(); assert.equal(all.length, before); assert.ok(!JSON.stringify(all).includes('Mia'));
+      const before = (await sent()).length; await clear(); await type(p, 'tell mia to sit '); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer '); await shows(p, /^the questions/, 'the browser’s own'); await p.waitForTimeout(900);
+      all = await sent(); assert.equal(all.length, before); assert.ok(!JSON.stringify(all).toLowerCase().includes('mia'));
       // Used up: it goes quiet, and says nothing.
       await set('mockTypingOut', '1'); await clear(); await type(p, 'Partners sketch the old bridge '); await p.waitForTimeout(1200); const out = (await sent()).length; assert.ok(out <= before + 1); await clear(); await type(p, 'Partners sketch the tall tower '); await p.waitForTimeout(1200); assert.equal((await sent()).length, out, 'it isn’t asked again'); assert.equal(await ghost(p), '');
       // No AI in the organisation: Settings says so in place of the switch.
       await set('mockTypingCan', 'org'); await p.goto(`${BASE}/settings#set-group-lessons`); await p.getByText('Your organisation doesn’t include AI for its teachers', { exact: false }).waitFor(); assert.equal(await p.getByRole('switch', { name: 'AI suggestions', exact: true }).count(), 0);
+      return s;
+    },
+    'Predictive typing: it reads a teacher’s own recent lessons and documents, and nobody else’s words': async (b) => {
+      const s = await session(b), { p, demo } = s;
+      await p.evaluate(() => {
+        const fs = JSON.parse(localStorage.mockfs), now = Date.now(), mine = Object.values(fs).length;
+        const klass = (id, more) => { fs['classes/' + id] = { teacherId: 'teacher1', name: id, level: 'B1', createdAt: now, ...more }; };
+        const lesson = (c, id, instructions, more = {}) => { fs[`classes/${c}/items/${id}`] = { type: 'lesson', title: id, order: 0, hidden: true, locked: false, createdAt: now, topicId: null }; fs[`classes/${c}/items/${id}/tasks/t1`] = { kind: 'task', title: 'Before the trip', instructions, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'The lighthouse keeper waited.' }] }] }, order: 0, hidden: false, locked: false, ...more }; };
+        const file = (id, title, text, more = {}) => { fs['sharedDocs/' + id] = { owner: 'teacher1', ownerName: 'Arda', title, kind: 'doc', docKey: id, members: {}, memberIds: [], createdAt: now, updatedAt: now, searchAt: now, ...more }; fs[`sharedDocs/${id}/index/text`] = { text, at: now }; };
+        klass('own-class', {}); lesson('own-class', 'old', 'Interview two classmates about their pets and report back to the group.'); lesson('own-class', 'hub', 'Swap hats with somebody wearing blue socks today.', { fromHub: true });
+        fs['classes/own-class/learners/l9'] = { displayName: 'Tamsin Vell' };
+        klass('two-teachers', { teacherIds: ['t2'], coTeachers: { t2: { role: 'co', name: 'Orla Finch', email: 'o@example.com' } } }); lesson('two-teachers', 'both', 'Juggle three oranges while your partner counts aloud.');
+        file('own-doc', 'Week 3', 'Ask your group to invent a festival for the town.\nTamsin was late.'); file('shared-doc', 'Week 4', 'Ask everyone to borrow a ladder from the school.', { members: { t2: { role: 'edit', name: 'Orla Finch', kind: 'teacher' } }, memberIds: ['t2'] }); file('people-doc', 'Notes about learners', 'Ask her parents to come to the office soon.');
+        localStorage.mockfs = JSON.stringify(fs); return mine;
+      });
+      await p.goto(`${BASE}/settings`); await p.waitForTimeout(1500);
+      const got = await p.evaluate(async () => {
+        const [{ brainOf }, { readOwn, peopleOf, WRITING }] = await Promise.all([import('/src/predict/brain.ts'), import('/src/predict/own.ts')]), b = await brainOf('teacher1');
+        const reads = await readOwn('teacher1', b, () => true), again = await readOwn('teacher1', b, () => true);
+        return { reads, again, most: WRITING, kept: JSON.stringify(b.p.save()), next: b.p.offer('Interview two classmates ', { kind: 'instruction' })?.text, people: await peopleOf('teacher1', true) };
+      });
+      assert.ok(got.reads > 0 && got.reads <= got.most, `${got.reads} read`); assert.equal(got.again, 0, 'once a week');
+      assert.match(got.next ?? '', /^about their pets/, 'offered on the first day, from an older lesson'); assert.match(got.kept, /invent a festival/, 'and a document of theirs');
+      for (const no of ['Swap hats', 'Juggle', 'ladder', 'parents', 'Tamsin', 'lighthouse keeper']) assert.ok(!got.kept.includes(no), no);
+      for (const name of ['Tamsin Vell', 'Orla Finch']) assert.ok(got.people.includes(name), name);
+      console.log(`      ${got.reads} documents read from the server`);
       return s;
     },
     'Predictive typing: a learner never has it': async (b) => {

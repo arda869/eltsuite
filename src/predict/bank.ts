@@ -264,6 +264,181 @@ Do you agree with the writer?
 Why do you think so?
 Which of these things do you do every day?
 Which picture do you like best and why?
+Work in pairs. Take turns to {ask and answer|speak|ask the questions}.
+Work in pairs. Ask and answer the questions.
+Work in groups of {three|four}. Take turns to speak.
+Work in groups. {Discuss|Answer} the questions.
+Work in groups and choose {one idea|the best answer|the three most important things}.
+Work together to {complete the table|write a story|solve the problem|make a list}.
+Work with a partner. Take turns to ask and answer the questions.
+Work with a different partner and {compare your answers|do the task again}.
+Find a new partner and {tell them what you learned|ask the questions again|compare your answers}.
+Join another pair and {compare your answers|share your ideas|compare your lists}.
+Sit back to back with your partner.
+Take turns to {ask a question|choose a card|guess|throw the dice|tell the story}.
+Take turns. {Choose a card and answer the question|Describe a picture for your partner to guess}.
+Ask your partner for the missing information.
+Ask your partner questions to complete the {table|text|form}.
+Ask three people in your class and write down their answers.
+Ask as many people as you can.
+Ask at least one more question each time.
+Ask follow-up questions to find out more.
+Answer your partner’s questions.
+Answer the questions for yourself first, then ask your partner.
+Answer the questions with a partner.
+Read your {card|role card|part of the text} and prepare what to say.
+Read your card and don’t show it to your partner.
+Read your text, then tell your partner what it says.
+Read your partner’s {answers|story|work} and write a comment.
+Read the {instructions|rules} before you start.
+Read the {adverts|messages|reviews|posts} and answer the questions.
+Read the sentences and tick the ones that are true for you.
+Read the problem and give some advice.
+Don’t show your {picture|card|text|answers} to your partner.
+Don’t look at your partner’s {picture|card|text|answers}.
+Don’t write your name on the paper.
+Don’t worry about mistakes.
+Don’t say the word on the card.
+Look at your picture and describe it to your partner.
+Look at the pictures and tell the story.
+Look at the pictures and put them in the correct order.
+Look at the {examples|list|questions|title} first.
+Look at the list and choose the three most important things.
+Find {five|six|ten} differences between the two pictures.
+Find out what you have in common with your partner.
+Find out {who|which person} has the most in common with you.
+Find out as much as you can about your partner.
+Find a person in the class who {can swim|has a pet|speaks three languages}.
+Find another pair and compare your {answers|lists|ideas}.
+Find three things you both like.
+Tell your partner what you {think|chose and why|did at the weekend|remember}.
+Tell your partner about your {day|week|picture|plans}.
+Tell your group about {your answers|your idea|a time when you were lucky}.
+Tell the group your story.
+Tell the class one thing you learned about your partner.
+Tell another {pair|group} about your {ideas|answers|plan|story}.
+Choose a {card|role|topic|picture|question} and tell your partner about it.
+Choose one person to {write the answers|speak for the group|start}.
+Choose three things and explain your choice.
+Decide together which one is best.
+Decide who will {speak first|write|present your ideas}.
+Decide on the three most important ideas.
+Agree on {one answer|the best idea|a plan} with your group.
+Agree on an order from the most to the least important.
+Put the ideas in order from the most to the least important.
+Put the cards face down on the table.
+Cut out the cards and {match them|put them in order|give one to each learner}.
+Pick a card and {answer the question|talk about it for one minute|describe the word}.
+Turn over your paper and {tell your partner what you remember|write what you can remember}.
+Turn over the page and don’t look back.
+Cover the {text|words|pictures} and test your partner.
+Guess {your partner’s answers|the meaning of the words from the context|which sentence is false}.
+Guess the answers first, then check.
+Your partner will ask you some questions.
+Your partner has {different information|the missing information|the other half of the text}.
+Your partner has a {different picture|different text|different card}.
+Your partner has the answers.
+You have {two minutes|five minutes|ten minutes} to {prepare|discuss your ideas|write your answers}.
+You are going to {read a text about|listen to a conversation about|watch a video about|talk about|write about}
+You are going to interview your partner.
+You will hear {two people|a conversation|a short talk|an interview}.
+Play the game in {pairs|groups|groups of three or four}.
+Play the game with your partner.
+Roll the dice and move your counter.
+Roll the dice and answer the question.
+The first person to finish is the winner.
+The person with the most points wins.
+Get one point for each correct answer.
+Give your partner {some advice|feedback on their work|directions}.
+Give one reason for each answer.
+Talk for one minute about {your topic|the picture|one of the questions}.
+Talk about the questions together.
+Tick the {boxes|answers|things} that are true for you.
+Tick the correct {box|answer|column|picture}.
+Circle the {things|words|answers} that are true for you.
+Cross out the word that doesn’t belong.
+Number the {pictures|sentences|events|steps} in the correct order.
+Label the {picture|diagram|map|parts of the body} with the words from the box.
+Draw a line to match the {words and pictures|questions and answers}.
+Draw a picture and describe it to your partner.
+Draw your {family tree|ideal home|bedroom} and label it.
+Highlight the {new words|key words|verbs in the past simple} in the text.
+Add {two more questions|three more words|your own ideas} to the list.
+Write two true sentences and one false sentence about yourself.
+Write down {three things|five words|the answers} and {show|tell} your partner.
+Write three things you {did yesterday|like about your town|would like to change}.
+Write your {name|answer|answers|ideas} in the {box|table|gaps}.
+Write your answers in the {boxes|gaps|table}.
+Write a list of {questions|things you need|rules for your class}.
+Write a short {message|post|review|report|letter} for {a friend|your class|a website}.
+Write a {review|report|story|letter|blog post} of about {100|150|200} words.
+Write between {100|140} and {150|190} words.
+Write the {words|verbs|names|numbers} in the correct {column|box|order}.
+Write the {ending|next part} of the story.
+Write a {dialogue|conversation} between two {friends|people in a shop|neighbours}.
+Write an {opinion|informal|formal} {essay|email|letter}.
+Say {how often you do these things|why you agree or disagree|what is different}.
+Say which one you {like|prefer|agree with} and why.
+Say the word and your partner says the opposite.
+Imagine you {have won some money|live in another country|can travel in time}.
+Make a {poster|presentation|short video|plan} with your group.
+Make true sentences about yourself.
+Make a sentence with each word.
+Make a dialogue and practise it with your partner.
+Swap cards and find a new partner.
+Swap your {cards|lists|papers} with another {pair|group}.
+Change roles and {do it again|start again|repeat the activity}.
+Explain the meaning of the {word|words} in English.
+Explain your choices to another pair.
+Prepare your answers and then {record yourself|speak to your partner}.
+Prepare three questions for {your partner|the interview|the speaker}.
+Record yourself for {one minute|two minutes} and listen back.
+Use at least {three|five} of the {words|phrases} from the box.
+Use at least five new words in your {story|text|answer}.
+Use the {pictures|questions|notes} to tell the story.
+Use the questions to interview your partner.
+Try to use {the new words|full sentences|the present perfect}.
+Try to speak for {one minute|two minutes} without stopping.
+Think of a {question|word|person|place} and don’t tell your partner.
+Think about {these questions|what you want to say} before you start.
+Remember to {use full sentences|give reasons|ask questions|listen to your partner}.
+Be ready to share your {ideas|answers} with the class.
+Listen to the {story|text|dialogue|song} and {fill in the gaps|answer the questions|put the pictures in order}.
+Listen to the {words|sentences} and repeat.
+Listen for {the main idea|the numbers|these words}.
+Listen again. What else did you hear?
+Listen to the {recording|audio} twice.
+Complete the {sentence|sentences} about the {text|picture|story}.
+Complete the {first|second|last} column {before|while|after} you read.
+Complete the story with your own ideas.
+Compare the two {pictures|texts|people} and say what is {different|the same}.
+Compare your {plan|list|story} with another {pair|group}.
+Which {answer|picture|sentence} is correct?
+Which {word|sentence|one} is different and why?
+Which one would you choose and why?
+Which of these have you tried?
+Who do you agree with and why?
+Who said these things?
+Where do you think the people are?
+When did you last {go to the cinema|cook a meal|write a letter}?
+Why did you choose this answer?
+How do you feel about this?
+How many words can you remember?
+How many differences can you find?
+How are the two pictures different?
+What is happening in the {picture|photo|story}?
+What happened next?
+What do you usually do {at the weekend|in the evening|in the morning}?
+What do you and your partner have in common?
+What did you learn today?
+What did your partner say?
+What would you say in these situations?
+What advice would you give?
+Have you ever {been abroad|broken a bone|met someone famous}?
+Do the task {on your own|in pairs|in groups} first.
+Do you have the same answers as your partner?
+Can you think of {any more|any other examples|another word for this}?
+Can you remember the {words|story|questions}?
 `;
 
 const TITLES = `
@@ -297,6 +472,94 @@ First conditional practice
 Second conditional practice
 Homework task
 End of lesson quiz
+Before you start
+Before the lesson
+Get ready to {read|listen|watch|speak|write}
+Think about it
+Look and say
+Look at the pictures
+Read and {answer|match|choose|check}
+Read and answer the questions
+Listen and {answer|match|choose|check|repeat}
+Watch and answer the questions
+Read the {text|story|article|email}
+Read it again
+Listen again
+First reading
+Second reading
+Reading for {gist|detail}
+Listening for {gist|detail}
+Work it out
+Find out more
+Find the differences
+Find a partner
+Find the right word
+Find your partner
+Tell your partner
+Tell the class
+Tell a story
+Talk to your partner
+Talk for one minute
+Ask the questions
+Ask and answer in pairs
+Compare your answers
+Compare with a partner
+Choose the best answer
+Choose the correct {word|answer}
+Fill in the gaps
+Complete the {table|story|email}
+Put the story in order
+Put it in order
+Put it all together
+Play the game together
+Guess the word
+Guess the answer
+Two truths and a lie
+Write your own {story|questions|sentences}
+Write about it
+Write a {story|review|short story|postcard}
+Write an email
+Plan your writing
+Check your writing
+Useful {language|phrases|words}
+Useful language for speaking
+Key {words|vocabulary|language}
+Vocabulary {check|warm-up|revision}
+Grammar {focus|check|revision}
+Speaking {game|task|activity}
+Group {discussion|work|project}
+Pair work
+Class {survey|discussion|debate}
+Discuss in groups
+Agree or disagree?
+Share your ideas
+What did you learn?
+What happens next?
+What would you do?
+What about you?
+How about you?
+Now you try
+Now it’s your turn
+Over to you
+Let’s talk
+Let’s practise
+Your {opinion|ideas|story|answers}
+Quick quiz
+Exam practice
+Extra practice
+Extra homework
+Going further
+Look back
+Word building
+Phrasal verbs
+Comparatives and superlatives
+Reported speech practice
+Countable and uncountable nouns
+Used to and would
+Articles and quantifiers
+Modal verbs practice
+Question forms
+Irregular verbs
 `;
 
 const DOC = `
@@ -343,6 +606,59 @@ I look forward to hearing from you.
 I look forward to seeing you in class.
 Best wishes
 Kind regards
+Learners should be able to
+Learners take turns to {speak|ask and answer questions}.
+Learners write their answers {on their own|in full sentences}.
+Learners swap {partners|papers} and do the activity again.
+Ask learners to {read the instructions|think of three examples|write down their ideas|discuss the questions in pairs}.
+Ask a few learners to {share their answers|tell the class about their partner}.
+Ask one or two learners to {read their answers aloud|report back to the class}.
+Give each learner a {card|copy of the worksheet|number}.
+Give learners two minutes to {read the text|think about their answers|compare with a partner}.
+Give an example of your own first.
+Divide the class into {pairs|two teams|groups of four}.
+Explain that they are going to {read|listen|write}
+Set a time limit of {two|five|ten} minutes.
+Check that everyone understands the {task|instructions|words}.
+Check understanding of the new words.
+Check answers as a class.
+Encourage learners to {speak in English|ask each other questions|give full answers|use the new language}.
+Elicit {the answers|ideas from the class|the rule}.
+Drill the pronunciation of the new words.
+Introduce the topic by {asking a question|showing a picture}.
+Finish the lesson by {asking learners what they learned|playing a short game}.
+If there is time, {ask learners to change partners|play the game again}.
+If learners finish early, ask them to {write more sentences|help another pair}.
+For homework, learners {write a paragraph|complete the worksheet|learn the new words}.
+Lesson overview
+Lesson summary
+Learning outcomes
+Main aims
+Language focus
+Time needed
+Resources and materials
+Before the lesson
+During the lesson
+After the lesson
+Lead-in
+Homework
+Assessment criteria
+Task achievement
+Range of vocabulary and grammar
+Uses a wide range of vocabulary.
+Uses a range of grammar with few mistakes.
+Speaks clearly and is easy to understand.
+Answers all parts of the question.
+The writing is well organised and easy to follow.
+Some mistakes, but the meaning is clear.
+Needs more practice with {tenses|spelling|word order|pronunciation}.
+Well done, this is a clear and interesting {text|answer|story}.
+Thank you for your {message|reply|help}.
+I am writing to {let you know that|ask about|confirm}
+Please find attached
+Please bring {your book|a pen and paper|your homework} to the next lesson.
+Our next lesson is on
+If you have any questions, please let me know.
 `;
 
 /** Words that may stand with a capital and still be learnt: they are not somebody’s name. */

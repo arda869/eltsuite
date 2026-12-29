@@ -9,11 +9,17 @@ export function showIn(el: HTMLElement, text: string, key: boolean) {
   rest.dataset.rest = text;
   if (key) rest.dataset.key = 'Tab'; else delete rest.dataset.key;
 }
-/** As many of its words as there is room for before `right`, so nothing on the page moves. '' when not even one fits. */
+/** As many of its words as there is room for before `right`, with the Tab key when it has one, so nothing on the page
+ *  moves. Where the key would leave one word or none of several (a narrow cell), the key goes. '' when there is no room at all. */
 export function fitTo(el: HTMLElement, text: string, right: number): string {
+  const rest = el.firstElementChild as HTMLElement, fits = cutTo(el, text, right);
+  if (!rest.dataset.key || fits === text || /\S\s+\S/.test(fits)) return fits;
+  delete rest.dataset.key; rest.dataset.rest = text;
+  return cutTo(el, text, right);
+}
+function cutTo(el: HTMLElement, text: string, right: number): string {
   const rest = el.firstElementChild as HTMLElement, room = right - el.getBoundingClientRect().left;
   let now = text, wide = rest.getBoundingClientRect().width;
-  if (wide > room && rest.dataset.key) { delete rest.dataset.key; wide = rest.getBoundingClientRect().width; }
   for (let i = 0; i < 6 && wide > room; i++) {
     const n = now.trim().split(/\s+/).length;
     now = fewer(now, Math.min(n - 1, Math.max(0, Math.round((n * room) / wide))));

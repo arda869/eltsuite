@@ -1,5 +1,6 @@
 import { TitleField } from '../predict/TitleField';
-import { questionIn, useOwnTasks } from '../predict/useOwnTasks';
+import { onlyMine, onlyMyClass, questionIn } from '../predict/reading';
+import { useOwnTasks } from '../predict/useOwnTasks';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -2231,7 +2232,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // Predictive typing in the title, the instruction and the task's own text (src/predict). It learns how they write from
   // the lessons of their own that they open.
-  const mayPredict = !!user && !viewer, ownLesson = isFile ? file?.owner === user?.uid : c?.teacherId === user?.uid;
+  const mayPredict = !!user && !viewer, ownLesson = !!user && (isFile ? !!file && onlyMine(user.uid, file) : !!c && onlyMyClass(user.uid, c));
   const predictIn = (kind: 'title' | 'instruction' | 'text') => (mayPredict && draft ? { uid: user!.uid, names: classmates.map((x) => x.name), about: { topic: kind === 'title' ? '' : draft.title, names: [c?.name] }, ctx: { kind, level: c?.level, ...(kind === 'title' ? {} : { prev: kind === 'text' ? draft.instructions : draft.title, task: questionIn(draft.content) }) } } : null);
   const predictInstr = () => predictIn('instruction'), predictText = () => predictIn('text');
   useOwnTasks(mayPredict && ownLesson ? user!.uid : '', itemId, rawTasks, c?.level, classmates.map((x) => x.name));

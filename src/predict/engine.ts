@@ -1,4 +1,5 @@
 import { ALSO_NAMES, PLAIN_WORDS, bankLines } from './bank';
+import { commonWords } from './words';
 
 // Predictive typing: what a teacher is likely to write next. It runs in the browser and nothing typed leaves the device.
 //
@@ -12,13 +13,18 @@ import { ALSO_NAMES, PLAIN_WORDS, bankLines } from './bank';
 export type Kind = 'title' | 'instruction' | 'text' | 'doc' | 'heading';
 export type Ctx = { kind: Kind; /** The text just before this one: the title above an instruction, the line above this line. */ prev?: string; /** The first question in the task. */ task?: string; level?: string };
 export type Offer = { /** What Tab adds, with its space. */ text: string; sure: number; key: string };
-export type Kept = { v: 1; seq: number; rows: KeptRow[]; no: [string, number, number][]; hints: number; score?: [number, number] };
+export type Kept = { v: 1; seq: number; rows: KeptRow[]; no: [string, number, number][]; hints: number; score?: [number, number]; words?: [string, number][] };
 type KeptRow = [text: string, flags: number, n: number, ok: number, seq: number, at: number, tags: Record<string, number>];
 
 export const TUNE = {
   sure: 0.7,
   /** Turned down more than it is taken, it asks more of itself for this teacher, up to this. */
   most: 0.92,
+  /** How much surer it has to be to go on past the first word with what was written only once,
+   *  while every word so far could start many sentences (“You have…”). */
+  onOnce: 0.15,
+  /** A title or an instruction in a lesson made before, against one written now: below 1, so it counts once however often it is opened. */
+  read: 0.99,
   strict: 1.2,
   /** A bank sentence against one the teacher has written once, after 0, 1, 2… whole words of it. */
   bank: [0.1, 0.1, 0.15, 0.25, 0.35, 0.45],
@@ -42,9 +48,17 @@ export const TUNE = {
   /** Rare words so far make the sentence plain to see. */
   rare: 0.5,
   /** A sentence that tells a story (“Your class wants…”) is said again less often than one that asks for something. */
-  tale: 3,
+  tale: 4,
+  /** A line in a task or a document is newer than an instruction or a title. */
+  line: 2.5,
   /** Suggestions with fewer letters than this are not worth a look. */
   least: 5,
+  /** The rest of a word (when no more than that is sure): how sure, from how many letters, and how many must be left. */
+  word: { sure: 0.65, from: 2, least: 3,
+    /** A word this teacher has used, for each time; one from the text being written; one that has followed this word before. */
+    own: 20, here: 25, after: 10,
+    /** Words that are in no list, and how much less likely each letter makes one. */
+    other: 12, letter: 0.55, capital: 8 },
 };
 
 type Tok = { w: string; s: string; sp: boolean };
@@ -57,7 +71,7 @@ const TOPIC = new Set(['about', ':', 'called', 'on']);
 const ORDERS = new Set('the a an your each every all these those this some any one two three four five more only'.split(' '));
 const NUMBERED = /^\s*(?:\d{1,3}|[a-zA-Z])[.)]\s+/;
 export const MOST = 1500;
-const LONGEST = 40;
+const LONGEST = 40, MET = 1000;
 
 export function tokens(text: string): Tok[] {
   const out: Tok[] = [];
@@ -100,6 +114,12 @@ export class Predictor {
   private names = new Set<string>();
   private refused = new Map<string, { n: number; at: number }>();
   private taken: string[] = [];
+  /** How often each word is used, by its first two letters: everyone’s, then this teacher’s own. */
+  private words = new Map<string, Map<string, number>>();
+  private own = new Map<string, number>();
+  private met = new Map<string, number>();
+  /** The words that have come after a word. */
+  private after = new Map<string, Map<string, number>>();
   seq = 0;
   /** Lately: suggestions that were right, and that were not. */
   private score: [number, number] = [0, 0];
@@ -108,18 +128,43 @@ export class Predictor {
 
   constructor(bank = true, private now: () => number = Date.now) {
     for (const w of PLAIN_WORDS) this.vocab.set(flat(w), 1);
+    for (const [w, n] of commonWords()) this.common(w, n);
     if (bank) for (const b of bankLines()) {
       const t = tokens(b.text);
       for (const x of t) if (isWord(x.w)) this.vocab.set(x.w, (this.vocab.get(x.w) ?? 0) + b.share);
       if (b.kind === 'instruction' && !/\?$/.test(b.text) && !/^(?:the|there|you|do|when|if|before)\b/i.test(b.text)) this.orders.add(t[0].w);
-      this.put({ t, start: true, end: !/ (to|about)$/.test(b.text), n: 0, ok: 0, seq: 0, at: 0, tags: { ['k:' + b.kind]: 1 }, bank: /\?$/.test(b.text) ? b.share * 0.4 : b.share });
+      this.put({ t, start: true, end: !/ (?:to|about|that|on|confirm|attached|read|listen|write)$/.test(b.text), n: 0, ok: 0, seq: 0, at: 0, tags: { ['k:' + b.kind]: 1 }, bank: /\?$/.test(b.text) ? b.share * 0.4 : b.share });
     }
   }
 
   // ------------------------------------------------------------------ remembering
   private key = (r: Pick<Row, 't' | 'start' | 'end'>) => (r.start ? '^' : '~') + r.t.map((x) => x.w).join(' ') + (r.end ? '$' : '');
+  private common(w: string, n: number) {
+    const k = w.slice(0, 2), list = this.words.get(k);
+    if (!list) this.words.set(k, new Map([[w, n]])); else if (!list.has(w) || n) list.set(w, Math.max(n, list.get(w) ?? 0));
+  }
+  /** Counts a sentence’s words. Names never get here: parts() has cut them out. */
+  private count1(t: Tok[], n: number, own: boolean) {
+    t.forEach((x, i) => {
+      if (!isWord(x.w) || (i && /^\p{Lu}/u.test(x.s))) return;
+      if (own) this.own.set(x.w, (this.own.get(x.w) ?? 0) + n);
+      this.common(x.w, 0);
+      const last = i ? t[i - 1].w : '^', list = this.after.get(last);
+      if (list) list.set(x.w, (list.get(x.w) ?? 0) + n); else this.after.set(last, new Map([[x.w, n]]));
+    });
+  }
+  /** The words of a line that is only read: they may be wanted again, the sentence isn’t kept. */
+  private meet(t: Tok[]) {
+    t.forEach((x, i) => {
+      if (!isWord(x.w) || x.w.length < 5 || (i && /^\p{Lu}/u.test(x.s))) return;
+      const n = this.met.get(x.w) ?? 0;
+      this.met.delete(x.w); this.met.set(x.w, Math.min(4, n + 0.5)); this.common(x.w, 0);
+    });
+    while (this.met.size > MET) this.met.delete(this.met.keys().next().value!);
+  }
   private put(r: Row) {
     this.rows.push(r);
+    if (r.bank) this.count1(r.t, r.bank, false); else if (r.n) this.count1(r.t, r.n, true);
     this.byKey.set(this.key(r), r);
     // Every place a word can be next, by the two words before it.
     for (let i = r.start ? 0 : 2; i <= r.t.length; i++) {
@@ -188,6 +233,7 @@ export class Predictor {
         this.seq += weight < 1 ? 0 : 1;
         if (!r) this.put(r = { ...p, n: 0, ok: 0, seq: 0, at: 0, tags: {}, bank: 0 });
         r.n += weight;
+        this.count1(p.t, weight, true);
         r.seq = this.seq;
         r.at = this.now();
         for (const g of this.tags(ctx, before)) r.tags[g] = (r.tags[g] ?? 0) + 1;
@@ -213,9 +259,9 @@ export class Predictor {
   }
   /** What a teacher's own task says when they open it. Only its words for learners: a reading text is not how they write. */
   read(text: string, ctx: Ctx, all = true) {
-    if (all) return void this.learn(text, ctx, undefined, 0.5);
+    if (all) return void this.learn(text, ctx, undefined, TUNE.read);
     let prev = ctx.prev ?? '';
-    for (const s of sentences(text)) { const first = tokens(bare(s))[0]?.w ?? ''; if (this.orders.has(first)) this.learn(s, { ...ctx, prev }, undefined, 0.5); prev = s; }
+    for (const s of sentences(text)) { const first = tokens(bare(s))[0]?.w ?? ''; if (this.orders.has(first)) this.learn(s, { ...ctx, prev }, undefined, 0.5); else for (const p of this.parts(s, ctx.kind)) this.meet(p.t); prev = s; }
   }
   /** The labels of the sentences in a text, to tell later which are new. */
   labels = (text: string) => new Set(sentences(text).map(label).filter(Boolean));
@@ -255,9 +301,31 @@ export class Predictor {
   private place = (two: string, word: string) => two + ' › ' + word;
 
   private name = (r: Row) => (r.name ??= r.t.filter((t) => isWord(t.w)).slice(0, 12).map((t) => t.w).join(' '));
-  /** What comes next after these words, or null when it isn't sure. */
+  /** What comes next after these words, or null when it isn't sure: the rest of the sentence, or of the word at least. */
   offer(before: string, ctx: Ctx): Offer | null {
     if (before.length > 1200) before = before.slice(-1200);
+    return this.line(before, ctx) ?? this.word(before, ctx);
+  }
+  /** The rest of the word being typed, and what follows it where that is sure too. */
+  private word(before: string, ctx: Ctx): Offer | null {
+    const W = TUNE.word, part = /[\p{L}]+(?:['’-][\p{L}]+)*$/u.exec(before)?.[0] ?? '';
+    if (part.length < W.from || /[\p{N}@/\\_.#-]$/u.test(before.slice(0, -part.length)) || /^\p{Lu}{2}/u.test(part)) return null;
+    const p = flat(part), t = tokens(writing(before).now), first = t.length < 2, capital = /^\p{Lu}/u.test(part);
+    if (capital && !first) return null; // a name, as likely as not
+    const here = new Set(tokens(before.slice(0, -part.length)).map((x) => x.w)), next = this.after.get(first ? '^' : t[t.length - 2].w);
+    let total = W.other * W.letter ** (p.length - 2) * (capital ? W.capital : 1), best = '', most = 0;
+    for (const [w, n] of this.words.get(p.slice(0, 2)) ?? []) {
+      if (!w.startsWith(p) || this.names.has(w)) continue;
+      const v = (n + ((this.own.get(w) ?? 0) + (this.met.get(w) ?? 0)) * W.own + (here.has(w) ? W.here : 0)) * (1 + W.after * Math.min(3, next?.get(w) ?? 0));
+      total += v;
+      if (v > most) { most = v; best = w; }
+    }
+    const sure = most / total, key = 'w ' + best, no = this.refused.get(key);
+    if (best.length - p.length < W.least || sure < (W.sure + this.sure - TUNE.sure) * (no ? 1 + 0.15 * no.n : 1)) return null;
+    const text = best.slice(p.length).replace(/'/g, '’'), more = this.line(before + text, ctx);
+    return more && more.sure * sure >= this.sure ? { text: text + more.text, sure: more.sure * sure, key } : { text, sure, key };
+  }
+  private line(before: string, ctx: Ctx): Offer | null {
     const { now, prev: last, said } = writing(before), prev = label(last || ctx.prev || '');
     const all = tokens(now), open = !!now && !/\s$/.test(now), part = open ? all.pop() : undefined, m = all.length;
     // Nothing yet, or too little to go on; a new sentence is offered only for what has followed the last one before.
@@ -291,8 +359,10 @@ export class Predictor {
     // Where the whole sentence so far is known, what follows its last few words elsewhere says little.
     if (anywhole) for (const v of votes) if (!v.whole) v.w *= TUNE.beside;
     if (opening) fresh = TUNE.freshNext;
+    if (ctx.kind === 'text') fresh *= TUNE.line;
     // Some of these words are only ever met in one or two sentences, and then it is one of those.
     const plain = (w: string) => (this.vocab.get(w) ?? 0) >= 1;
+    const usual = !all.some((t) => isWord(t.w) && !plain(t.w));
     fresh *= TUNE.rare ** Math.min(2, all.filter((t) => isWord(t.w) && !plain(t.w)).length);
     if (all.length && plain(all[0].w) && !this.orders.has(all[0].w) && !votes.some((v) => v.whole && v.r.bank)) fresh *= TUNE.tale;
     if (part) {
@@ -303,7 +373,7 @@ export class Predictor {
     const total = votes.reduce((a, v) => a + v.w, 0) + fresh;
 
     const enough = this.sure;
-    let turn = 1, text = '', best: { text: string; sure: number } | null = null, first = '', step = 0;
+    let turn = 1, text = '', best: { text: string; sure: number } | null = null, first = '', sofar = '', step = 0;
     for (; step < 24; step++) {
       const by = new Map<string, { w: number; own: number; top: { r: Row; i: number; w: number } }>();
       for (const v of votes) {
@@ -325,7 +395,10 @@ export class Predictor {
       text += step === 0 && part ? tok.s.slice(part.s.length) : (tok.sp && !(step === 0 && (!now || /\s$/.test(now))) ? ' ' : '') + tok.s;
       first ||= word;
       votes = votes.filter((v) => v.r.t[v.i + step]?.w === word);
-      if (sure >= enough && text) best = { text, sure };
+      const more = step && usual && win.own && win.own < 1.5 ? TUNE.onOnce : 0;
+      // The full stop comes with a sentence that is finished.
+      const stop = /^[.?]$/.test(word) && !!sofar && sofar === text.slice(0, -1);
+      if (text && sure >= (stop ? enough * 0.9 : enough + more)) { best = { text, sure: stop ? Math.max(sure, enough) : sure }; sofar = text; }
     }
     if (!best) return null;
     // Turned down here before: it has to be surer, and soon it says nothing.
@@ -342,7 +415,7 @@ export class Predictor {
   // ------------------------------------------------------------------ what became of a suggestion
   private count(right: boolean) { this.score = [this.score[0] * 0.97 + (right ? 1 : 0), this.score[1] * 0.97 + (right ? 0 : 1)]; }
   /** How sure it has to be for this teacher. */
-  get sure() { const [yes, no] = this.score, right = (yes + 8) / (yes + no + 10); return Math.min(TUNE.most, TUNE.sure + Math.max(0, 0.8 - right) * TUNE.strict); }
+  get sure() { const [yes, no] = this.score, right = (yes + 16) / (yes + no + 20); return Math.min(TUNE.most, TUNE.sure + Math.max(0, 0.78 - right) * TUNE.strict); }
   /** Typed to its end by hand: it was right. */
   cameTrue(offer: Offer) { this.count(true); this.refused.delete(offer.key); }
   took(offer: Offer) {
@@ -363,16 +436,17 @@ export class Predictor {
   get size() { return this.rows.reduce((n, r) => n + (r.n && !r.dead ? 1 : 0), 0); }
   save(): Kept {
     const rows = this.rows.filter((r) => r.n > 0 && !r.dead).map((r): KeptRow => [r.t.map((x) => (x.sp ? ' ' : '') + x.s).join(''), (r.start ? 1 : 0) + (r.end ? 2 : 0), r.n, r.ok, r.seq, r.at, r.tags]);
-    return { v: 1, seq: this.seq, rows, no: [...this.refused].map(([k, x]) => [k, x.n, x.at]), hints: this.hints, score: this.score };
+    return { v: 1, seq: this.seq, rows, no: [...this.refused].map(([k, x]) => [k, x.n, x.at]), hints: this.hints, score: this.score, words: [...this.met] };
   }
   load(k: Kept | undefined) {
     if (k?.v !== 1) return;
     this.seq = k.seq; this.hints = k.hints ?? 0; this.score = k.score ?? [0, 0];
     for (const [text, flags, n, ok, seq, at, tags] of k.rows) {
       const t = tokens(text), start = !!(flags & 1), end = !!(flags & 2), had = this.byKey.get(this.key({ t, start, end }));
-      if (had) Object.assign(had, { n, ok, seq, at, tags: { ...had.tags, ...tags } }); else this.put({ t, start, end, n, ok, seq, at, tags, bank: 0 });
+      if (had) { Object.assign(had, { n, ok, seq, at, tags: { ...had.tags, ...tags } }); this.count1(t, n, true); } else this.put({ t, start, end, n, ok, seq, at, tags, bank: 0 });
       for (const x of t) if (/^\p{Ll}/u.test(x.s)) this.vocab.set(x.w, Math.max(this.vocab.get(x.w) ?? 0, 0.4));
     }
+    for (const [w, n] of k.words ?? []) { this.met.set(w, n); this.common(w, 0); }
     for (const [w, n, at] of k.no) this.refused.set(w, { n, at });
   }
 }

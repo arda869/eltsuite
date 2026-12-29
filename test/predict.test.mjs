@@ -1,10 +1,10 @@
 // Predictive typing without a browser: how fast it learns, when it says nothing, and what it never keeps.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { engine, heldOut, teachers } from './predict-measure.mjs';
+import { engine, firstDay, heldOut, lessons, teachers } from './predict-measure.mjs';
 import { TEACHERS } from './predict-teachers.mjs';
 
-const { Predictor, bankLines, sentences, fewer, rest, TUNE, MOST } = await engine();
+const all = await engine(), { Predictor, commonWords, onlyMine, onlyMyClass, tasksToRead, bankLines, sentences, fewer, rest, TUNE, MOST } = all;
 const ctx = { kind: 'instruction' }, says = (p, text, c = ctx) => p.offer(text, c)?.text ?? null;
 const kept = (p) => p.save().rows.map((r) => r[0]).join(' | ');
 
@@ -61,7 +61,7 @@ test('a name learnt before the class was known is not offered once it is', () =>
   assert.ok(!/rose/i.test(says(p, 'Ros') ?? ''));
 });
 test('opened tasks count once however often they are opened', () => {
-  const p = new Predictor(); for (let i = 0; i < 5; i++) p.read('Interview two classmates about their pets.', ctx); assert.equal(p.size, 1); assert.equal(p.save().rows[0][2], 0.5);
+  const p = new Predictor(); for (let i = 0; i < 5; i++) p.read('Interview two classmates about their pets.', ctx); assert.equal(p.size, 1); assert.equal(p.save().rows[0][2], TUNE.read); assert.ok(TUNE.read < 1);
   p.read('The old lighthouse stood on the cliff for a hundred years.', { kind: 'text' }, false); assert.equal(p.size, 1, 'a reading text is not an instruction');
 });
 test('sentences are told apart, and “e.g.” and “1.” do not end one', () => {
@@ -86,4 +86,25 @@ test('the bank holds nothing from our prepared lessons, no learner called a stud
 });
 test('for simulated teachers it is right most of the time', () => {
   for (const [n, s] of Object.entries(teachers(Predictor, TEACHERS, [3]))) assert.ok(s.right / s.shown > 0.75, `after ${n} tasks: ${s.right} of ${s.shown}`);
+});
+test('the rest of a long word is offered from the first day, never where a name may be', () => {
+  const p = new Predictor(); assert.match(says(p, 'Find the right inform') ?? '', /^ation/); assert.match(says(p, 'Do it again tomor') ?? '', /^row/);
+  for (const s of ['Ask Christ', 'They met Alexan', 'Write to info@exam', 'The code is AB', 'Look at x_inform']) assert.equal(says(p, s), null, s);
+  p.setNames(['Chris Tomato']); assert.equal(says(p, 'We ate a toma'), null);
+});
+test('every common word is spelled as it is in Britain', async () => {
+  const { default: nspell } = await import('nspell'), { readFileSync } = await import('node:fs'), at = (x) => readFileSync('node_modules/dictionary-en-gb/index.' + x), d = nspell(at('aff'), at('dic'));
+  assert.deepEqual([...commonWords().keys()].filter((w) => !d.correct(w) && !d.correct(w[0].toUpperCase() + w.slice(1))), []);
+});
+test('lessons made already are read, but only a teacher’s own words', () => {
+  const p = new Predictor(), doc = (text) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+  for (const x of tasksToRead([{ title: 'Before the trip', instructions: 'Sketch the harbour from memory.', content: doc('The lighthouse keeper waited for spring.') }, { title: 'x', instructions: 'Juggle three oranges quickly.', fromHub: true }])) p.read(x.text, x.ctx, x.all);
+  assert.match(says(p, 'Sketch the harbour ') ?? '', /^from memory/); assert.ok(!/lighthouse keeper|Juggle/.test(kept(p)));
+  const again = new Predictor(); again.load(JSON.parse(JSON.stringify(p.save()))); assert.equal(says(again, 'They saw a lightho', { kind: 'text' }), 'use', 'its long words are remembered');
+  const f = { owner: 'me', members: {} }; assert.ok(onlyMine('me', f)); assert.ok(onlyMine('me', { ...f, members: { a: { role: 'view' } } }));
+  for (const other of [{ owner: 'you' }, { createdBy: 'you' }, { members: { a: { role: 'edit' } } }, { members: { a: { role: 'suggest' } } }, { classes: { c: { role: 'edit' } } }, { link: { role: 'edit' } }]) assert.equal(onlyMine('me', { ...f, ...other }), false, JSON.stringify(other));
+  assert.ok(onlyMyClass('me', { teacherId: 'me', coTeachers: { a: { role: 'viewer' } } })); assert.equal(onlyMyClass('me', { teacherId: 'me', coTeachers: { a: { role: 'co' } } }), false); assert.equal(onlyMyClass('me', { teacherId: 'you' }), false);
+});
+test('on the first day, in real lessons nobody looked at, seven in ten or more are right', () => {
+  for (const n of [0, 5]) { const { heads, lines } = firstDay(all, lessons(true), n, 1); for (const s of [heads, lines]) assert.ok(s.right / s.shown >= 0.7, `${n} lessons: ${s.right} of ${s.shown}`); assert.ok(heads.withOne / heads.texts >= 0.35, `${n} lessons: in ${heads.withOne} of ${heads.texts}`); }
 });

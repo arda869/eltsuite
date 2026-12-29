@@ -16,6 +16,11 @@ const SECRET = /\S*(?=\S*\d)(?=\S*\p{L})[\p{L}\d]{6,}\S*|\b(?:password|passcode|
 // Words with a capital in the middle of a sentence that are nobody's name.
 const KNOWN = new Set(('I I’m I’ve I’ll I’d English British American Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December '
   + 'French Spanish Italian German Turkish Chinese Japanese Arabic Portuguese Russian Polish CEFR A1 A2 B1 B2 C1 C2 Student Learner Teacher Part Task Exercise Unit Text Picture Section Group Team Pair Step Stage Class Lesson A B C D E Yes No True False OK TV UK USA IPA PDF QR').split(' '));
+// Names that are everyday words too (“will”, “may”, “long”). Alone, they are a name only with a capital; a whole name
+// is one in any case.
+const EVERYDAY = new Set(('will mark may rose grace hope joy faith bill pat sue dawn april june july august summer autumn winter grant lance penny ruby amber ivy iris violet heather holly olive eve dean guy max miles nick drew ray rich peg hunter cooper parker taylor carter mason star sky jade pearl crystal daisy lily '
+  + 'art jack frank gene chase angel victor page read price good new old best short long little small young green brown white black grey gray gold silver day days week night hill hills wood woods stone field fields bush rice cook baker king queen prince knight west north south east lake river brook ford banks bank bell ball case cross cole park parks church castle house hall street wells pool bridge power rush love friend major chance moon sun rain snow fox wolf bird fish lamb bishop pope '
+  + 'an so to do he she ho be in on my me see can as at or by is it no go we us up if am all any and the for from with one two three four five six seven eight nine ten').split(' '));
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -30,7 +35,8 @@ export function mayBeSent(before, names = []) {
   const after = (re) => { for (const m of text.matchAll(re)) if (m[0]) from = Math.max(from, m.index + m[0].length); };
   after(LINK); after(DIGITS); after(SECRET);
   const known = [...new Set(names.flatMap((n) => [String(n), ...String(n).split(/\s+/)]))].map((n) => n.trim()).filter((n) => n.length > 1);
-  if (known.length) after(new RegExp(`(?<![\\p{L}\\p{N}])(?:${known.sort((a, b) => b.length - a.length).map(escape).join('|')})(?:['’]s)?(?![\\p{L}\\p{N}])`, 'giu'));
+  if (known.length) for (const m of text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(${known.sort((a, b) => b.length - a.length).map(escape).join('|')})(?:['’]s)?(?![\\p{L}\\p{N}])`, 'giu')))
+    if (m[1] !== m[1].toLowerCase() || !EVERYDAY.has(m[1])) from = Math.max(from, m.index + m[0].length);
   // Any other word with a capital inside a sentence may be a person or a place, so what stands up to it stays here.
   for (const m of text.matchAll(/(?<=[^\s.?!:“"‘(•–-][)”"’]*[,;]? )[“"‘(]?(\p{Lu}[\p{L}’'-]*)/gu)) if (!KNOWN.has(m[1].replace(/['’]s$/, '').replace(/'/g, '’'))) from = Math.max(from, m.index + m[0].length);
   text = text.slice(from).replace(/^['’]s\b/, '').replace(/^[\s.,;:?!)”"’-]+/, '');

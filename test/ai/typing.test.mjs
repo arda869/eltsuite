@@ -30,6 +30,16 @@ test('names, addresses, links, long numbers and passwords are never sent, nor wh
   assert.equal(mayBeSent('Choose a word \uFFFC from the box and write '), 'from the box and write ', 'nothing before a gap');
   assert.equal(topicFor('Holidays and travel', names), 'Holidays and travel'); assert.equal(topicFor('Zeynep’s homework', names), ''); assert.equal(topicFor('Call 07700900123', names), ''); assert.equal(topicFor('A day with Omar', names), '');
 });
+test('the names of learners and colleagues are left out in any case; an everyday word that is a name too needs its capital', () => {
+  const names = ['Zeynep Kaya', 'Will Long', 'Sam O’Neil', 'Can', 'José María Ruiz'];
+  for (const [text, want] of [
+    ['give the card to zeynep and then ask the ', 'and then ask the '], ['give the card to KAYA and then ask the ', 'and then ask the '],
+    ['work with sam and then write a ', 'and then write a '], ['work with maría and then write a ', 'and then write a '],
+    ['tell will long about the plan for the ', 'about the plan for the '], ['Ask Will to read the first ', 'to read the first '],
+    ['they will read a long story about ', 'they will read a long story about '], ['now you can choose a card and ', 'now you can choose a card and '],
+    ['They work with Can on the next ', 'on the next '],
+  ]) assert.equal(mayBeSent(text, names), want, text);
+});
 test('the server takes only the text, the kind of writing, the level and the topic, and checks them again', () => {
   assert.deepEqual(typingInput({ text: 'Work in pairs and ', kind: 'instruction', level: 'B1', topic: 'Travel', classId: 'c1', name: 'Zeynep' }), { text: 'Work in pairs and ', writing: 'an instruction to learners', level: 'B1', topic: 'Travel' });
   assert.deepEqual(typingInput({ text: 'Write to a@b.com and say that you ', kind: 'doc', level: 'mine', topic: 'x@y.com' }), { text: 'and say that you ', writing: 'a teacher’s own document' });
