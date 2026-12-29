@@ -1,0 +1,5 @@
+/* A finger has 44 px; what is seen is smaller, so it hides little of the page. */
+.pdf-size-b { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pdf-size-b > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(38, 36, 32, .84); color: #fff; }
+.pdf-size-b:focus-visible { outline: none; } .pdf-size-b:focus-visible > span { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media print { .pdf-size-b { display: none; } }

@@ -53,6 +53,7 @@ import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { glide, useSwipe, type Way } from '../lib/touch';
+import { NoGestures } from '../pdf/given/PhonePages';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
@@ -1200,7 +1201,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1236,7 +1237,7 @@ export function LearnerLesson() {
                   notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>

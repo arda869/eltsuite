@@ -1,0 +1,25 @@
+/* The pages of a PDF that is written on, on a phone (PhonePages.tsx). On a larger screen these boxes aren't there. */
+.gv-hold { display: contents; }
+html[data-phone] .gv-hold { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; position: relative; }
+.gv-size { position: absolute; z-index: 9; top: 2px; right: 12px; }
+/* In a lesson the page is as wide as the task, and the lesson moves up and down. The button goes along at the top. */
+html[data-phone] .gv-hold.in-lesson { display: block; }
+.in-lesson > .gv-size { position: sticky; top: 4px; right: auto; width: 44px; height: 0; margin: 0 4px 0 auto; }
+.gv-inline { overflow-y: hidden; overflow-x: auto; overscroll-behavior-x: contain; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--hair); touch-action: pan-x pan-y; }
+.gv-inline:not([data-larger]) { overflow-x: hidden; }
+.gv-inline > .gv-zoom > .pdf-stack { overflow: visible; border-radius: 0; box-shadow: none; }
+.pdf-block.answers:has(> .gv-hold) { overflow: visible; }
+.pdf-block:has(> .gv-hold)::after { content: none; }
+.gv-zoom { transform-origin: 0 0; }
+/* A place to write as wide as the page: its words are 16 px, and it is tall enough for some lines of them. */
+.pdf-box[data-grown] { z-index: 7; min-height: calc(144px / var(--pdf-k, 1)) !important; background: #fff; }
+.pdf-box[data-grown] :is(.pdf-ans-in, .pdf-ans-said) { font-size: calc(16px / var(--pdf-k, 1)) !important; }
+/* A field that can’t be written in any more takes no taps; its box does. */
+html[data-phone] .gv-zoom .pdf-box:not([data-grown]) .pdf-ans-in:disabled { pointer-events: none; }
+/* While an answer is being written nothing is over its box. */
+.gv-hold[data-writing] > .gv-size { visibility: hidden; }
+@media print { .gv-size { display: none; } }
+/* The browser’s own way of keeping a place would move the page a second time. */
+html[data-phone] .gv-page, .gv-inline { overflow-anchor: none; }
+/* The new size is there at once, also with less motion, where every change is otherwise a very short transition: the place on the page is worked out from it. */
+html[data-phone] :is(.gv-inline, .gv-zoom, .gv-zoom .pdf-box, .gv-zoom :is(.pdf-ans-in, .pdf-ans-said)) { transition: none !important; }
