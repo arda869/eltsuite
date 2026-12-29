@@ -9,8 +9,9 @@ import { ask, tell } from '../lib/ask';
 import { callLinkUrl, leaveCall, moveToSpareRoom, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { BACKGROUNDS, callMe, clearAsk, clearError, host, isOwn, isOwnClass, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
+import { callMe, clearAsk, clearError, host, isOwn, isOwnClass, pictureAt, raiseHand, removeOther, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
+import { Backgrounds } from './Backgrounds';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
 import './call.css';
@@ -420,7 +421,6 @@ async function moveClass() {
   await moveToSpareRoom().catch(() => tell('We couldn’t move the class just now. Check your connection and try again. Your lesson is safe.'));
 }
 export function MoreMenu({ s, call, close, children }: { s: EngineState; call: OpenCall; close: () => void; children?: ReactNode }) {
-  const ownRef = useRef<HTMLInputElement>(null);
   const mics = s.devices.filter((d) => d.kind === 'audioinput');
   const cams = s.devices.filter((d) => d.kind === 'videoinput');
   return (
@@ -445,35 +445,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
         Reduce background noise
       </button>
-      {!isOwn(call.url) && <>
-      <span className="ks-k">Background</span>
-      <div className="ks-bgs" role="group" aria-label="Background">
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
-          <span>None</span>
-        </button>
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
-          <span>Blur</span>
-        </button>
-        {BACKGROUNDS.map((b) => (
-          <button key={b.k} type="button" role="menuitemradio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
-        ))}
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="Your own picture">
-          <span>+</span>
-        </button>
-        <input
-          ref={ownRef}
-          type="file"
-          accept="image/jpeg,image/png"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void f.arrayBuffer().then((buf) => setBackground('own', buf));
-          }}
-        />
-      </div>
-      {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
-      </>}
+      {!isOwn(call.url) && <Backgrounds s={s} call={call} close={close} />}
       {isOwnClass(call.url) && !call.group && s.tiles.some((t) => t.local && t.owner) && (
         <>
           <span className="ks-k">If the call isn’t working well</span>
