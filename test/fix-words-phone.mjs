@@ -173,6 +173,7 @@ async function keeps(s, BASE) {
   const hold = (z, op, path) => z.f.evaluate(([op, path]) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op, path, count: 1, hold: true }])), [op, path]);
   const held = (z) => until(z.f, 'nothing is held at the database', () => z.f.evaluate(() => !!sessionStorage.getItem('mockfs-held'))), letGo = (z) => z.f.evaluate(() => sessionStorage.removeItem('mockfs-held'));
   const type = async (z, line, now) => { await z.f.getByText(line, { exact: true }).waitFor(); await holdOn(z.f, line); await z.sheet.waitFor(); await z.sheet.getByRole('textbox').fill(now); };
+  // With a finger, as a teacher does: a click without one, in the 400 ms after a finger that held was lifted, is taken for that finger's own (longPress.ts) and nothing is saved.
   const press = async (z) => { await z.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await z.sheet.waitFor({ state: 'detached' }); };
   const line = async () => words((await x.task()).content.content[0].content[0].content[0]), versions = async () => Object.entries(await x.store()).filter(([k]) => k.startsWith(`${x.at}/one/`) && k !== `${x.at}/one/private/key`).map(([, v]) => JSON.stringify(v)).join();
   let now = 'talk about good experiences';
@@ -193,7 +194,7 @@ async function keeps(s, BASE) {
   await B.evaluate(() => {
     // React draws through a message to itself. The first one after the words are read is that drawing: Save is pressed just before it.
     const post = MessagePort.prototype.postMessage;
-    MessagePort.prototype.postMessage = function (...a) { MessagePort.prototype.postMessage = post; window.__pressedIn = document.querySelector('.fix-gone') ? 'late' : 'time'; document.querySelector('.fix-sheet button[type=submit]').click(); return post.apply(this, a); };
+    MessagePort.prototype.postMessage = function (...a) { MessagePort.prototype.postMessage = post; document.addEventListener('submit', () => { window.__pressedIn = document.querySelector('.fix-gone') ? 'late' : 'time'; }, { capture: true, once: true }); document.querySelector('.fix-sheet button[type=submit]').click(); return post.apply(this, a); };
     sessionStorage.removeItem('mockfs-held');
   });
   await until(B, 'Save was not pressed before the words were drawn', () => B.evaluate(() => window.__pressedIn === 'time'));
