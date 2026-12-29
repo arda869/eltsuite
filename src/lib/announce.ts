@@ -10,7 +10,8 @@ import { serverNow, useServerOffset } from './serverTime';
 // with an earlier time than it was sent, see AT_ONCE; useAnnouncements gives back the time it was really sent.
 // pinned: stays at the top of the class home screen until unpinned.
 // inLesson: sent while teaching live, so it leaves learners' screens when that lesson ends (it stays in Announcements).
-// deck: a reminder about a flashcard set (its deck key), so its teacher's view can say when it was sent.
+// deck: a reminder to learners who haven't started a flashcard set (its deck key) or other set work (`aboutItem`, lib/reminders.ts),
+// so the teacher's view can say when it was sent.
 export type AnnounceEmail = { subject: string; content: unknown; byUid: string; byName: string };
 export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string; deck?: string; inLesson?: boolean };
 

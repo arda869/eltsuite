@@ -460,20 +460,23 @@ const cases = {
     await saveRecord(s.p, c, 'i_' + item, 'Leo', right2('c0'));
     await saveRecord(s.p, c, 'i_' + item, 'Mia', [['c0', 'self', 'none', 'know']]);
     await teacherPage(s, item);
-    const remind = s.p.locator('.deck-remind-b');
+    const remind = s.p.locator('.remind-b');
     await remind.waitFor();
     const fs0 = await fsOf(s.p);
     const learners = Object.entries(fs0).filter(([k]) => k.startsWith(`classes/${c}/learners/`)).map(([k, v]) => ({ id: k.split('/').pop(), name: v.displayName }));
     const idOf = (first) => learners.find((l) => l.name.startsWith(first)).id;
     const before = Object.keys(fs0).filter((k) => k.startsWith(`classes/${c}/announcements/`)).length;
-    assert.equal(clean(await remind.innerText()), 'Remind 4 learners');
-    assert.equal(await remind.getAttribute('data-tip'), 'Only the 4 learners who haven’t opened it');
+    assert.equal(clean(await remind.innerText()), 'Remind the 4 who haven’t started');
     assert.equal(await s.p.locator('.deck-row-none', { hasText: 'Not opened yet' }).count(), 4);
     await shot(s.p, '3.05-reminder-before-sending');
     await remind.click();
+    const win = s.p.getByRole('dialog', { name: 'Remind learners' });
+    assert.equal(await win.locator('.an-people button[aria-pressed="true"]').count(), 4, 'the four names are shown first');
+    await win.getByRole('button', { name: 'Send to 4 learners', exact: true }).click();
     await s.p.locator('.wn-toast', { hasText: 'Reminder sent to 4 learners.' }).waitFor();
-    assert.equal(clean(await remind.innerText()), 'Reminder sent');
-    assert.ok(await remind.isDisabled(), 'one press, one reminder');
+    await s.p.locator('.remind .hint', { hasText: /^Last reminder: today, / }).waitFor();
+    assert.equal(clean(await remind.innerText()), 'Remind them again…');
+    await remind.click(); assert.ok(await win.getByRole('button', { name: 'Send to nobody', exact: true }).isDisabled(), 'nobody is reminded twice in a day by accident'); await s.p.keyboard.press('Escape');
     await accessible(s.p, 'The reminder, sent');
     await shot(s.p, '3.05-reminder-sent');
     const fs = await fsOf(s.p);
@@ -503,10 +506,10 @@ const cases = {
     } finally { await mia.close(); }
     // When the teacher comes back, the page says a reminder was sent.
     await teacherPage(s, item);
-    await s.p.locator('.deck-remind-b[data-tip^="You last sent a reminder on "]').waitFor();
+    await s.p.locator('.remind .hint', { hasText: /^Last reminder: / }).waitFor();
     // Hidden cards can't be opened, so no reminder goes out for them.
     await s.p.evaluate(async ({ c, item }) => { const { updateItem } = await import('/src/lib/classes.ts'); await updateItem(c, item, { hidden: true }); }, { c, item });
-    await s.p.locator('.deck-remind-b[data-tip="Learners can’t see these cards. Show them first, then send a reminder."]').waitFor();
+    await s.p.locator('.remind-b[data-tip="Learners can’t see these cards. Show them first, then send a reminder."]').waitFor();
     assert.ok(await remind.isDisabled());
   },
 

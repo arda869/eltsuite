@@ -1,6 +1,6 @@
 import { NSelect } from './Select';
 import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ClassDoc, Item } from '../lib/classes';
+import type { ClassDoc, Item, Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
@@ -14,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
 import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
-import { hasReports, modeOfItem } from '../lib/lessonMode';
+import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { textOf } from '../lib/tasks';
@@ -27,6 +27,11 @@ import { theme } from '../lib/themes';
 import { usePhone } from '../lib/useMedia';
 import { useLearnerAvatars } from '../lib/avatars';
 import { ReportSheet } from './ReportDownload';
+import { RemindLearners } from './RemindLearners';
+import { aboutItem, reminderText } from '../lib/reminders';
+import { whyShut } from '../lib/lessonOpen';
+import { learnerCount } from '../lib/learnerCount';
+import { serverNow } from '../lib/serverTime';
 import { dayWord, PhoneMore, PhoneResults, useInside, type Inside } from './PhoneClass';
 
 // How minigames went, and what learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
@@ -37,6 +42,9 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 // one item across the class, attendance, and the mistake areas. Scores are percentages so
 // versions and tasks of different lengths compare.
 
+// Set work with a date that learners do on screen. Flashcards and a PDF given to the class have their own page with this on it;
+// an exam whose results are out is over.
+const canRemind = (i: Item) => !!i.due && i.type !== 'flashcards' && !i.givenPdf && !i.examReleased && learnersOpenIt(modeOfItem(i));
 const typeName = (i: Item) => GROUP_ONE[groupOf(i.type)];
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 // Work still in progress has a last answer, never a day it was handed in.
@@ -61,7 +69,7 @@ function Cell({ v, late, status, toMark, game }: { /** What a minigame's score s
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: all, learners, moved = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: all, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   // Speaking leaves no answer to read or mark: it counts in the results only.
@@ -404,6 +412,9 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
                     <span>
                       Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
                     </span>
+                    {canMark && !c.session && canRemind(item) && <RemindLearners key={item.id} classId={c.id} about={aboutItem(item.id)} closed={whyShut(item, topics)}
+                      people={rs.filter(({ l, r }) => r.status === 'not-started' && learnerCount(item, answers, l.id)?.of !== 0).map(({ l }) => ({ id: l.id, name: l.displayName }))}
+                      text={reminderText(item.title, item.due, serverNow())} link={location.protocol === 'https:' ? `${location.origin}/learn/${item.id}` : ''} />}
                   </span>
                   <table className="rp-table">
                     <thead>

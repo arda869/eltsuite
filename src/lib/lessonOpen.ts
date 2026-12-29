@@ -20,6 +20,12 @@ export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
 export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');
 
+/** Why learners can't open this now, for their teacher, or nothing when they can. */
+export function whyShut(i: Pick<Item, 'hidden' | 'locked' | 'topicId'>, topics: Pick<Topic, 'id' | 'hidden' | 'locked'>[]): string | undefined {
+  const t = topics.find((x) => x.id === i.topicId);
+  return i.hidden || t?.hidden ? 'Learners can’t see this. Show it first, then send a reminder.' : i.locked || t?.locked ? 'This is locked. Unlock it first, then send a reminder.' : undefined;
+}
+
 // The time is always said: 23:59 for the teacher can be the middle of the next morning for a learner.
 export function dueText(ms: number, now = Date.now()) {
   const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = dayDiff(now, ms);
