@@ -46,10 +46,9 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
       r.sent(take);
       after();
     } catch (e) {
-      console.error(e);
-      // One line above the bar says why, as for a written message: no window over the note, and Send works again at once.
-      const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, why = await whyRefused(e, '', other ? c.names[other].split(' ')[0] : '');
-      r.failed(why?.replace('Your message', 'Your voice note'));
+      console.error(e); r.failed();
+      const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, why = await whyRefused(e, '', other ? c.names[other] : '');
+      if (why) void tell(why.replace('Your message', 'Your voice note'));
     }
   };
   const sendSoon = async () => {

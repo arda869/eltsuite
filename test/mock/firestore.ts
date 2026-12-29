@@ -172,11 +172,13 @@ async function trip(op: string, path: string) {
 }
 async function beforeOperation(op: string, path: string, far = true) {
   if (far) await trip(op, path);
-  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string }[];
+  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string; hold?: boolean }[];
   const fault = faults.find((f) => f.op === op && path.startsWith(f.path) && f.count > 0);
   if (!fault) return;
   fault.count--;
   sessionStorage.setItem('mockfs-faults', JSON.stringify(faults));
+  // Held until the test lets it go: 'mockfs-held' is there while it waits, and the test takes it away.
+  if (fault.hold) { sessionStorage.setItem('mockfs-held', path); while (sessionStorage.getItem('mockfs-held')) await new Promise((r) => setTimeout(r, 20)); }
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }

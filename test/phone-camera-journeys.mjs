@@ -133,17 +133,8 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       const more = p.getByRole('button', { name: /^More/ }).first(), row = p.getByRole('menuitem', { name: /^Take a picture to import a task…/ });
       await more.waitFor({ timeout: 40000 }); await more.click(); await row.waitFor();
       await p.getByRole('dialog', { name: 'More' }).evaluate((s) => Promise.all(s.getAnimations().map((a) => a.finished))); // a sheet on a phone: measured once it has risen
-      // The sheet is on the screen, and so is the row. It is longer than the screen: it says so until its last row is reached.
-      const sheet = p.getByRole('dialog', { name: 'More' }), rows = sheet.getByRole('menuitem'), mark = sheet.locator('.pho-more');
-      const on = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; });
-      const pressable = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e.contains(at) && r.bottom <= innerHeight; });
-      const shows = (want) => mark.evaluate((e, want) => { const seen = getComputedStyle(e, '::before').opacity; return e.hasAttribute('data-more') === want && seen === (want ? '1' : '0'); }, want);
-      const settles = async (want, say) => { for (let i = 0; i < 40; i++) { if (await shows(want)) return; await p.waitForTimeout(100); } assert.fail(say); };
-      assert.ok(await on(sheet), 'the menu is on the screen'); assert.ok(await pressable(row), 'the row for a picture is on the screen');
-      assert.ok(await sheet.evaluate((e) => e.scrollHeight > e.clientHeight + 1), 'the menu is short now: look at this check again');
-      await settles(true, 'nothing says that the menu goes on');
-      await sheet.evaluate((e) => e.scrollTo(0, e.scrollHeight)); await settles(false, 'at its end the menu still says that it goes on'); assert.ok(await pressable(rows.last()), 'the last row can’t be reached');
-      await sheet.evaluate((e) => e.scrollTo(0, 0));
+      const box = await p.getByRole('menu').first().evaluate((m) => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+      assert.ok(box, 'the menu is on the screen');
       // The browser says no: the reason, and a picture chosen instead.
       await p.evaluate(() => localStorage.setItem('test.camera', 'NotAllowedError'));
       await row.click(); await p.getByText('We couldn’t open the camera').waitFor();

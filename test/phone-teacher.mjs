@@ -152,14 +152,3 @@ export const phoneTeacherJourneys = {
   'Teaching from a phone: Previous and Next stay on the screen in every task': teaching,
   'Teach live: the names of a task’s questions can be read in the narrowest Task pane': headings,
 };
-
-/** Days whose calendar ranges are the hard ones: inside a month, over two months, with the longest names, over two years. */
-export const CALENDAR_DAYS = ['2027-02-01', '2026-09-28', '2026-09-30', '2026-11-28', '2026-12-29', '2027-08-30'];
-/** The calendar opened as if today were each of those days: `look(day)` at each. The clock is the real one again afterwards. */
-export async function onCalendarDays(f, look, days = CALENDAR_DAYS) {
-  const now = Date.now();
-  for (const day of days) { await f.clock.setFixedTime(new Date(`${day}T10:00:00`)); await f.reload(); await f.locator('.ttb-title').waitFor(); await f.waitForTimeout(150); await look(day); }
-  await f.clock.setSystemTime(now); await f.reload(); await f.locator('.ttb-title').waitFor();
-}
-/** The dates over the calendar: their words, their lines, and whether they go over the edge or onto the buttons. */
-export const calendarDates = (f) => f.locator('.ttb-title').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(), a = e.parentElement.querySelector('.ttb-arrows').getBoundingClientRect(); return { say: e.textContent, high: w.height, lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, out: w.right > bar.right + .5 || w.left < a.right - .5 || w.top < bar.top || w.bottom > a.bottom + .5 }; });

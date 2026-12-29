@@ -236,7 +236,7 @@ export function DocPage() {
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
         <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : phone && kind === 'minigame' && adds ? (
             <button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
-              { label: 'Add to a lesson…', icon: 'plus', onClick: () => setAdding(true) }, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) },
+              { label: 'Add to a lesson', icon: 'plus', onClick: () => setAdding(true) }, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) },
             ])}><UiIcon name="more" size={24} /></button>
           ) : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" next={'.editor-host .ProseMirror[contenteditable="true"]'} value={title} suggest={kind === 'doc' && /^Untitled (collab )?document\b/.test(title) ? firstHeading : isTool(kind) && noName(title) ? () => ownName(kind, d?.tool) : undefined} onType={setTitle} onSave={rename} />

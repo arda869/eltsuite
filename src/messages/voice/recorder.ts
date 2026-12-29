@@ -117,7 +117,7 @@ export function useRecording(chatId: string, me: string, name: string) {
       return { take: id.current, made: { blob: await encodeMp3(x, RATE, 'small'), secs: x.length / RATE, levels: Array.from(p, (v) => Math.round((v / top) * 100)) } };
     } catch (e) { console.error(e); if (alive.current) { if (length()) { setSound(done.current); setState('paused'); } else clear(); setError(LOST); } return null; }
   };
-  const failed = (why?: string | null) => { setSound(done.current); setSecs(length()); setState('paused'); setError(why || 'We couldn’t send your voice note. Check your connection and try again. It’s still here.'); };
+  const failed = () => { setSound(done.current); setSecs(length()); setState('paused'); setError('We couldn’t send your voice note. Check your connection and try again. It’s still here.'); };
   const sent = (take: string) => { void drop(take); if (id.current === take) clear(); refresh(); };
 
   /** Made, and about to be sent: the microphone is free for the next one. Until `gone` it stays kept, `back` opens it here again

@@ -295,6 +295,10 @@ function RecordingsItem({ classId, onOpen, role = 'menuitem', icon }: { classId:
 /** How much larger the task is in full screen. Its foot stays near its usual size (styles.css, [data-big]). */
 const FULL_SCREEN_SCALE = 1.5;
 
+/** DIAGNOSIS ONLY, never merged: what happened, in the page, for test/fix-words-phone.mjs to read. */
+const note = (what: string, more?: unknown) => { ((window as unknown as { __ev: unknown[] }).__ev ??= []).push([Date.now(), what, more]); };
+const lineIn = (w: Pick<Words, 'content'> | null | undefined) => { const one = (n: JSONContent | undefined): string => n?.text ?? (n?.content ?? []).map(one).join(''); let li: JSONContent | undefined; const find = (n: JSONContent) => { if (li) return; if (n.type === 'listItem') { li = n; return; } n.content?.forEach(find); }; if (w?.content) find(w.content); return li ? one(li) : 'no list'; };
+
 export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuSlot, besideSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null } = {}) {
   const routeParams = useParams();
   const isFile = !!file;
@@ -1353,6 +1357,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const asWritten = () => asEditorWrites(openEditor() ?? lastEditor.current);
   /** The open task as it is now with a colleague's changes in it. `sent`: how it was here when they were put together. */
   const showTogether = (taskId: string, words: Words, sent: Words) => {
+    note('showTogether', { words: lineIn(words), sent: lineIn(sent), here: lineIn(draftRef.current), pending: pending.current.has(taskId) });
     const p = pending.current.get(taskId), here = openId.current === taskId;
     const now: Words | null = here ? draftRef.current : { ...sent, ...p };
     if (!now) return;
@@ -1378,12 +1383,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!task || viewer || !openId.current) return;
     const id = task.id, seen = seenSave.current.get(id), now = { save: task.save, at: savedAt };
     if (seen && seen.save === now.save && seen.at === now.at) return;
+    note('snapshot', { save: task.save, line: lineIn({ content: task.content ?? { type: 'doc' } }), own: known.current.get(id)?.save === task.save, knownSave: known.current.get(id)?.save, known: lineIn(known.current.get(id)?.words), here: lineIn(draftRef.current) });
     if (task.save && known.current.get(id)?.save === task.save && seen?.save !== task.save) return void seenSave.current.set(id, now); // this page's own
     const t = window.setTimeout(async () => {
+      note('look', { unsaved: unsaved(id), undecided: undecided.current.has(id) });
       if (unsaved(id) || undecided.current.has(id)) return;
       const sent = draftRef.current, before = known.current.get(id);
       if (!sent || !before || openId.current !== id) return;
       const got = await whatIsNew(classId, itemId, id, before, sent, asWritten()).catch(() => null);
+      note('looked', { got: !!got, clash: got?.merged.clash.length, merged: lineIn(got?.merged.mine), base: lineIn(before.words), first: lineIn(before.first), theirs: lineIn(got?.known.words), theirSave: got?.known.save, unsaved: unsaved(id), knownSame: known.current.get(id) === before });
       if (!got || got.merged.clash.length || openId.current !== id || unsaved(id) || known.current.get(id) !== before) return;
       known.current.set(id, got.known);
       seenSave.current.set(id, now);
@@ -1534,7 +1542,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const sent: Words = { ...was.words, ...p.patch };
     let mine = sent, from = was;
     for (;;) {
+      note('save starts', { mine: lineIn(mine), base: lineIn(from.words), first: lineIn(from.first), baseSave: from.save });
       const done = await saveTogether(classId, itemId, p.taskId, mine, from, user?.uid ?? '', norm, !!p.reworded && from === was);
+      note('save ends', done.clash ? { clash: done.clash.clash, theirs: lineIn(done.theirs.words), theirSave: done.theirs.save } : { in: lineIn(done.known.words), save: done.known.save, brought: done.brought });
       if (!done.clash) {
         olderSaves.current.set(p.taskId, (olderSaves.current.get(p.taskId) ?? new Set()).add(was.save));
         known.current.set(p.taskId, done.known);
@@ -1562,6 +1572,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
 
   function change(patch: Partial<Draft>, reworded = false) {
+    note('change', { line: lineIn(patch.content ? { content: patch.content } : null), reworded, open: !!task && !!draft && editorKey.startsWith(task.id + ':') });
     // Selection changes before the next task's answer key finishes loading. Never
     // apply an event from the previous editor to the newly selected task.
     if (!task || !draft || !editorKey.startsWith(task.id + ':')) return;
@@ -2079,12 +2090,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const openFix = (at: string, quiet: boolean) => {
     const was = draftRef.current && linesOf(draftRef.current).find((l) => l.at === at)?.text;
     // At once, inside the tap: a phone opens its keyboard only then.
+    note('open', { at, was, had: fix && { was: fix.was, text: fix.text } });
     if (was) flushSync(() => setFix({ at, was, text: was, quiet }));
     setFixPick(false);
   };
   const fixing: Fixing | null = useMemo(() => (mayFix && draft ? { open: fix?.at ?? '', words: new Map(linesOf(draft).map((l) => [l.at, l.text])), press: (at) => openFix(at, false) } : null), [mayFix, draft, fix?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const fixAt = fix && draft && mayFix ? findLine(draft, fix.at, fix.was) : null;
   const closeFix = () => {
+    note('close', { was: fix?.was, text: fix?.text });
     const at = fixAt ?? fix?.at, quiet = !!fix?.quiet;
     setFix(null);
     requestAnimationFrame(() => {
@@ -2098,12 +2111,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const putWords = useRef<(at: string, was: string, text: string) => boolean>(() => false);
   putWords.current = (at, was, text) => {
     const now = draftRef.current, place = now && findLine(now, at, was), patch = place ? correct(now, place, text) : null;
+    if (!patch) note('putWords: the line is not there', { was, text, place, now: lineIn(now) });
     if (!patch) return false;
     change(patch, true);
     if (openEditor()) setEditorKey(task!.id + ':' + Date.now()); // the phone was turned, and the editor is here now
     return true;
   };
   const saveFix = () => {
+    note('Save', { was: fix?.was, text: fix?.text, fixAt, drawn: lineIn(draft), now: lineIn(draftRef.current) });
     if (!fix || !fixAt) return;
     const { was } = fix, at = fixAt, now = tidy(fix.text, was);
     if (now !== was && putWords.current(at, was, now)) {
@@ -2113,6 +2128,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }
     closeFix();
   };
+  useEffect(() => { if (fix) note('window drawn', { was: fix.was, text: fix.text, gone: !fixAt, draft: lineIn(draft) }); });
   useEffect(() => { if (fix && !preview) setFix(null); }, [fix, preview]);
   useEffect(() => setFix(null), [classId, itemId, selected]);
   useEffect(() => setFixPick(false), [classId, itemId, selected, mayFix]);

@@ -87,8 +87,6 @@ export function step(view: View, anchor: number, dir: number) {
   return addDays(anchor, SCHEDULE_DAYS * dir);
 }
 const f = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', o);
-// On the smallest phones a range is on two lines, and only between its dates: a day stays with its month, and the dash with the first.
-const whole = (range: string) => range.replace(/(\d) (?=\p{L})/gu, '$1\u00a0').replace(/\s–/, '\u00a0–');
 // The heading for what is on screen.
 export function spanTitle(view: View, anchor: number, short = false) {
   const { from, to } = span(view, anchor);
@@ -98,8 +96,8 @@ export function spanTitle(view: View, anchor: number, short = false) {
   if (view === 'month') return f(anchor, { month: 'long', year: 'numeric' });
   const last = addDays(to, -1);
   // Nor for two years: the days under it say which.
-  if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return whole(`${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`);
-  if (short) return whole(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).formatRange(new Date(from), new Date(last))) + far;
+  if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return `${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`;
+  if (short) return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).formatRange(new Date(from), new Date(last)) + far;
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(new Date(from), new Date(last));
 }
 export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', month: 'long' });

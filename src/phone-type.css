@@ -34,6 +34,7 @@ html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot
 html:root[data-phone][data-phone] :is(.ch-head .ch-acts, .lesson-layout:not(.learner) .foot-acts) > .btn { height: 44px; min-height: 44px; }
 html:root[data-phone][data-phone] .hm-desk > *, html:root[data-phone][data-phone] .hm-later > li, html:root[data-phone][data-phone] .hm-later a { min-width: 0; }
 html:root[data-phone][data-phone] .hm-later a > :not(b, svg) { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 380px) { html:root[data-phone][data-phone] body .ttb-title { font-size: var(--t14); } }
 /* Get started: its × is beside its words, so the round button has a free corner beside the other two. */
 @media (max-width: 560px) {
   html:root[data-phone][data-phone] .gs-line { position: relative; }

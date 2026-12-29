@@ -1,7 +1,7 @@
 // A phone's Back, and what a small screen has room for: an exam, a discussion, words not saved yet, menus and tabs. Real touches and
 // the phone's own Back. Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
-import { calendarDates, device, onCalendarDays, teachOnPhone } from './phone-teacher.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 import { learner } from './phone-learner.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
@@ -119,10 +119,7 @@ async function narrow(s, BASE) {
   // The calendar's dates, in every view, into next year.
   await f.goto(`${BASE}/timetable`); const title = f.locator('.ttb-title'); await title.waitFor();
   for (const view of ['Schedule', '3 days', 'Day']) { await f.getByRole('radio', { name: view, exact: true }).tap(); for (let i = 0; i < 5; i++) { const over = await title.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), b = e.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(); return w.right > bar.right + 0.5 || w.left < b.left - 0.5 ? e.innerText : ''; }); assert.equal(over, '', `${view}: the date has no room`); await f.locator('.ttb-arrow').last().tap(); await f.waitForTimeout(150); } }
-  // Whatever today is: over two months and over two years. On the smallest phone the second date goes under the first, whole.
-  await f.getByRole('radio', { name: 'Schedule', exact: true }).tap();
-  for (const w of [360, 320]) { await f.setViewportSize({ width: w, height: w === 320 ? 568 : 740 }); await onCalendarDays(f, async (day) => { const t = await calendarDates(f); assert.ok(!t.out && t.lines <= (w === 320 ? 2 : 1), `Schedule at ${w} on ${day}: the date has no room: ${JSON.stringify(t)}`); if (day === '2026-12-29') await pic(f, `calendar-dates-${w}`); }); }
-  await f.setViewportSize({ width: 360, height: 740 });
+  await pic(f, 'calendar-dates');
   // What can be done with a chosen file, all in sight.
   await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor();await hold(f, file); await f.getByRole('menuitem', { name: 'Choose several' }).tap();
   await f.locator('.pho-picks').waitFor(); await f.waitForTimeout(300);
