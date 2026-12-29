@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { GROUP_ONE, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
