@@ -34,6 +34,7 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
   const open = async (uid, address, who) => { const q = await ctx.newPage(); q.on('pageerror', (e) => s.errors.push(`${who}: ${e.message}`)); q.setDefaultTimeout(30000); await q.goto(`${BASE}/test/mock/store.ts`); await q.evaluate(([x, uid]) => { for (const k in x) sessionStorage.setItem(k, x[k]); if (uid) sessionStorage.setItem('mockuid', uid); }, [kept[1], uid]); await q.goto(address); return q; };
   const url = `${BASE}/class/${d.classId}/lesson/${d.itemId}?task=one`, f = await open('', url, `Phone ${width}`);
   await f.locator('.frame-body').getByText('talk about experiences').waitFor();
+  await f.locator('.wait-cover').waitFor({ state: 'detached' }); // nobody presses words through “One moment…”
   const store = () => f.evaluate(() => JSON.parse(localStorage.mockfs));
   return { f, ctx, open, url, at, store, sheet: f.getByRole('dialog', { name: 'Correct these words' }), task: async () => (await store())[at + '/one'], key: async () => (await store())[at + '/one/private/key'], undo: f.locator('.undo-toast') };
 }
