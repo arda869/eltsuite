@@ -2224,7 +2224,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // “Print…” in the right-click menus: the worksheet window, never a picture of the editor. Teaching live and as a
   // learner there is nothing to print.
-  const printLesson = canSendPdf(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
+  const printLesson = canPrint(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
   // The task being edited, in the digital view or on its worksheet page.
@@ -2421,11 +2421,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </button>
       )}
       {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} icon={ic('videoPlay')} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
-      {/* An online lesson has a PDF to send; the others print too (lib/lessonMode). */}
-      {canSendPdf(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
+      {canPrint(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
         Worksheet…
         <span className="hint" style={{ display: 'block' }}>
-          {canPrint(lessonMode) ? 'Print, PDF or Word, with an answer key' : 'Download the lesson as a PDF or Word file'}
+          Print, PDF or Word, with an answer key
         </span>
       </button>}
       {canPrint(lessonMode) && <button role={role} disabled={offlineBusy} onClick={() => { setExportOpen(false); void downloadOffline(); }}>{ic('download')}Offline lesson<span className="hint" style={{display:'block'}}>One file that opens in a browser without the internet</span></button>}

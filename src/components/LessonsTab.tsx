@@ -5,7 +5,7 @@ import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
-import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -109,7 +109,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
@@ -126,7 +126,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     'sep',
     { label: 'Copy…', icon: 'copyall', onClick: further(b, [
       { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },

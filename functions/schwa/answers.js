@@ -56,7 +56,7 @@ const A = [
   ['lesson-date', 'How do I set a date for a lesson?', 'due deadline schedule when day plan', 'Open the class. The menu beside a lesson has Set a date.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Set a date|Change the date|Set a due date|Change the due date']],
   ['lesson-delete', 'How do I delete a lesson?', 'remove bin get rid', 'Open the class. Delete is in the menu beside the lesson.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Delete']],
   ['recap', 'How do I send a lesson recap?', 'summary parents after lesson learners send words homework review of the absent', 'Open the class. The menu beside a lesson has Lesson recap. You check each recap before it’s sent.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Lesson recap…']],
-  ['pdf-send', 'How do I send learners a PDF of the lesson?', 'email file worksheet online lesson share pdf send', 'Open the class. The menu beside an online lesson has PDF to send.', ['@class', 'button:Lessons*', 'lesson:More', 'item:PDF to send…']],
+  ['pdf-send', 'How do I send learners a PDF of the lesson?', 'email file worksheet online lesson share pdf send', 'Open the class. The menu beside the lesson has Print. Choose PDF there, then send the file.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Print…']],
 
   // Writing a lesson
   ['lesson-copy', 'How do I copy this lesson?', 'duplicate another class reuse move lesson use again same two classes 2', 'Open the lesson, then File, and choose Copy to another class. The copy is hidden until you show it.', ['@lesson', 'menu:File', 'item:Copy to another class…']],

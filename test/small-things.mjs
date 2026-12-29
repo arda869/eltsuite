@@ -78,7 +78,25 @@ async function names(s, BASE, axe) {
   await open(); await box.fill('Rui; Eva; Kim'); await p.setViewportSize({ width: 360, height: 740 }); await add(); await q.waitFor(); await p.waitForTimeout(400); assert.equal(await whole(q), true); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await pic(p, 'new-names-narrow'); await p.keyboard.press('Escape'); await q.waitFor({ state: 'detached' });
 }
 
+async function printing(s, BASE, axe) {
+  const { p, demo: d } = s, C = `classes/${d.classId}`, sheet = p.getByRole('dialog', { name: 'Worksheet', exact: true });
+  // The lesson is tomorrow, online, and learners may not print it.
+  const title = await p.evaluate(({ C, id }) => { const fs = JSON.parse(localStorage.mockfs), i = fs[`${C}/items/${id}`]; Object.assign(i, { mode: 'online', hidden: false, schedule: { at: Date.now() + 864e5 } }); localStorage.mockfs = JSON.stringify(fs); return i.title; }, { C, id: d.itemId });
+  // From the class page, a menu away.
+  await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: `More for ${title}`, exact: true }).click(); await p.getByRole('menuitem', { name: 'Print…', exact: true }).click();
+  const button = sheet.getByRole('button', { name: 'Print', exact: true }); await until(p, 'Print is ready', () => button.isEnabled()); assert.match(await button.getAttribute('class'), /primary/); assert.ok(await sheet.getByRole('button', { name: 'PDF', exact: true }).isEnabled());
+  await sheet.locator('iframe, .ws-prev img, .pp-page').first().waitFor().catch(() => {}); await p.waitForTimeout(1500); await pic(p, 'new-print'); await axe(p, 'Printing an online lesson'); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
+  // From Home, on the card of the next lesson.
+  await p.goto(`${BASE}/`); await p.locator('.hm-acts').first().getByRole('link', { name: 'Print', exact: true }).waitFor(); await pic(p, 'new-print-home'); await p.locator('.hm-acts').first().getByRole('link', { name: 'Print', exact: true }).click(); await until(p, 'Print from Home', () => button.isEnabled()); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
+  // In the lesson: File, Print, and the window prints with its one main button.
+  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click(); await p.getByRole('menuitem', { name: /^Worksheet…/ }).click(); await button.waitFor(); await p.keyboard.press('Escape');
+  assert.equal((await read(p, `${C}/items/${d.itemId}`)).mode, 'online', 'it is still an online lesson');
+  // Learners print only where the class allows it, as before.
+  const m = await s.ctx.newPage(); await m.goto(`${BASE}/dev.html?as=Mia`); await m.waitForFunction(() => window.__mockDone); await m.goto(`${BASE}/learn/${d.itemId}`); await m.locator('.task-body, .ls-task, main').first().waitFor(); await m.waitForTimeout(1500); assert.equal(await m.getByRole('button', { name: /^Print/ }).count(), 0); await m.close();
+}
+
 export const smallThings = {
   'Small things: dates are in words, typed or chosen from a calendar, with the next lesson one tap away': dates,
   'Small things: names in one line become one learner each, after asking': names,
+  'Small things: an online lesson prints from the class, Home and the lesson, and learners’ printing is unchanged': printing,
 };
