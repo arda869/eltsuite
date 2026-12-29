@@ -48,7 +48,8 @@ async function look(style) {
         return { looks, head: `title ${at('.task-title').split(' ')[0]}, instruction ${at('.task-instr').split(' ')[0]}, head ${at('.frame-head')}, task ${at('.frame-body').split(' ')[0]}` };
       }, style);
       // Until two looks at the page agree: a frame still being fitted has another height, and with it another size of card.
-      for (let n = 0, was = ''; n < 12; n++) { seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = !x.id.startsWith('ca-') || x.id === 'ca-speaking' || await m.locator('.task-body .ca[data-fit]').count() > 0; if (now === was && placed) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
+      const isPlaced = async () => !x.id.startsWith('ca-') || x.id === 'ca-speaking' || await m.locator('.task-body .ca[data-fit]').count() > 0;
+      for (let n = 0, was = ''; n < 12; n++) { const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); if (now === was && placed) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
   }
   await c.close();
 }
