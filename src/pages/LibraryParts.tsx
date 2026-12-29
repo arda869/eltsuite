@@ -1,3 +1,5 @@
+import { TitleField } from '../predict/TitleField';
+import { questionIn } from '../predict/reading';
 import { PictureCredits } from '../components/PictureCredits';
 import { Window } from '../components/Window';
 import { LocalActivityMode } from '../communicative/LocalActivity';
@@ -54,6 +56,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     timer.current = window.setTimeout(() => void flush(), 800);
   };
   useEffect(() => () => void flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const predictIn = (kind: 'title' | 'instruction' | 'text') => ({ uid, about: { topic: kind === 'title' ? '' : title }, ctx: { kind, ...(kind === 'title' ? {} : { prev: kind === 'text' ? instr.text : title, task: questionIn(content) }) } });
   const close = async () => {
     await flush();
     onClose();
@@ -70,11 +73,11 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     >
         <div className="lt-body">
           <div className="frame-head">
-            <input className="task-title input" value={title} placeholder="Task title" aria-label="Task title" onChange={(e) => (setTitle(e.target.value), change({ title: e.target.value }))} />
-            <InstrEditor classId={'user:' + uid} doc={instr.doc} text={instr.text} onChange={(d, t) => (setInstr({ doc: d, text: t }), change({ instrDoc: d, instructions: t }))} />
+            <TitleField writer={() => predictIn('title')} className="task-title input" value={title} placeholder="Task title" aria-label="Task title" onChange={(e) => (setTitle(e.target.value), change({ title: e.target.value }))} />
+            <InstrEditor predict={() => predictIn('instruction')} classId={'user:' + uid} doc={instr.doc} text={instr.text} onChange={(d, t) => (setInstr({ doc: d, text: t }), change({ instrDoc: d, instructions: t }))} />
           </div>
           <div className="frame-body">
-            <TaskEditor content={content} onChange={(c) => (setContent(c), change({ content: c }))} classId={'user:' + uid} />
+            <TaskEditor predict={() => predictIn('text')} content={content} onChange={(c) => (setContent(c), change({ content: c }))} classId={'user:' + uid} />
           </div>
         </div>
     </Window>

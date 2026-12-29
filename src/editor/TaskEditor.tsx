@@ -1,3 +1,5 @@
+import { Predict } from '../predict/ghost';
+import type { Writer } from '../predict/live';
 import { AddIcon } from './AddIcon';
 import { later } from '../components/later';
 import { Toast } from '../components/Window';
@@ -827,7 +829,7 @@ function copied(sel: Selection): Slice {
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null; /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens for this text.
   const [ownAi, setOwnAi] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -837,6 +839,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   changeRef.current = onChange;
   const tasksRef = useRef(onTasks);
   tasksRef.current = onTasks;
+  const predictRef = useRef(predict);
+  predictRef.current = predict;
 
   const editor = useEditor({
     extensions: [
@@ -886,6 +890,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       TextColor,
       IconNode,
       EmojiText,
+      ...(predict ? [Predict.configure({ writer: () => (teacherRef.current ? predictRef.current?.() ?? null : null) })] : []),
       SymNode,
       BoardNode,
       DrawBoardNode,

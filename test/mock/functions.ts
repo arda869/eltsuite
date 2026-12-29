@@ -474,6 +474,18 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       : { kind: 'unsure', near: [] };
     return { data: checkReply(value, sent) };
   }
+  if (name === 'typingSuggestion') {
+    // A stand-in for the model, with the real choice of what is taken and the real trimming. Everything sent is kept, in order.
+    const typing = (await getDoc(doc(db, 'users', sessionStorage.getItem('mockuid')!))).data()?.typing;
+    if (d.check) return { data: { can: localStorage.getItem('mockTypingCan') ?? 'yes', hundred: 0.65 } };
+    localStorage.setItem('mockTyping', JSON.stringify([...JSON.parse(localStorage.getItem('mockTyping') ?? '[]'), d]));
+    const refuse = (code: string) => { throw Object.assign(new Error('No.'), { code: 'functions/' + code }); };
+    if (typing?.ai !== true || typing.on === false) refuse('permission-denied');
+    if (localStorage.getItem('mockTypingOut')) refuse('resource-exhausted');
+    const { fitNext, typingInput } = await import('../../functions/ai/typing-core.js'), input = typingInput(d);
+    await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockTypingWait') ?? 60)));
+    return { data: { next: input && !/zebra/.test(input.text) ? fitNext('where they would most like to live and why.', input.text) : null } };
+  }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
     localStorage.setItem('mockPaperInstruction', JSON.stringify(d));

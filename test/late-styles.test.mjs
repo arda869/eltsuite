@@ -71,6 +71,7 @@ const ALLOWED = [
   [/^src\/public\/HubPagePreview\.tsx$/, /^is-loading$/, 'it has a style of its own on the pages that need one'],
   [/^src\/public\/LanguageMoment\.tsx$/, /^pub-/, 'only on the public home page, which brings home.css'],
   [/^src\/public\/PublicHub\.tsx$/, /^pa-ask$/, 'the rule is for paper; the page has its own'],
+  [/^src\/components\/LearnerBar\.tsx$/, /^cnb-open$/, 'the rule quietens a teacher’s bar while they type, and comes with the editor'],
   [/^src\/quiz\/LearnerQuizBanner\.tsx$/, /^(lq|qz)-/, 'nothing starts these quizzes any more'],
   [/^src\/resourceHub\/ResourceLivePreview\.tsx$/, /^rhe-/, 'rules for the Publishing page, on top of its own (resource-live-preview.css)'],
 ];

@@ -73,6 +73,8 @@ import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
 import { NodeSelection } from '@tiptap/pm/state';
 import { ChosenAgain } from './chosenAgain';
+import type { Writer } from '../predict/live';
+import { Predict } from '../predict/ghost';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
 import { useThesaurus } from './thesaurus/Thesaurus';
@@ -432,12 +434,16 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const places = useRef<{ tab: string; threads: Record<string, Thread & { spot?: Spot }> | null }>({ tab: tabId, threads: null });
   places.current = { tab: tabId, threads: threadsIn.current ? threads : null };
   const barRef = useRef<Editor | null>(null);
+  // Predictive typing, for a teacher who is editing: never while suggesting, and never for learners.
+  const predictRef = useRef<() => Writer | null>(() => null);
+  predictRef.current = () => (profileTeacher && eff === 'edit' && !reading && !suggests ? { uid: me.uid, ctx: { kind: 'doc' }, about: { names: Object.values(everyone).map((x) => x.name) } } : null);
   const editor = useEditor(
     {
       extensions: [
         ...DOC_NODES,
         ChosenAgain,
         AutoCorrect.configure({ suggesting: () => (live.current.mode === 'suggest' ? live.current.author.by : null) }),
+        Predict.configure({ writer: () => predictRef.current() }),
         SuggestIns,
         SuggestDel,
         CommentMark,

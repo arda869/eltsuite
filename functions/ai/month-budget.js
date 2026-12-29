@@ -63,7 +63,7 @@ export async function settleKept(db, { budget, amount, since, generations, actio
 }
 // The features whose calls no monthly budget counted while the week was off. Pictures share one with lesson media,
 // which did have a budget, so those are told apart by what the call was for.
-const UNCOUNTED = new Set(['designerImage', 'videoImage', 'videoPlan', 'videoScene', 'song', 'lyrics', 'speech', 'transcription', 'dialogue', 'writingFeedback', 'pronunciation', 'speakingPractice', 'speakingFeedback']);
+const UNCOUNTED = new Set(['designerImage', 'videoImage', 'videoPlan', 'videoScene', 'song', 'lyrics', 'speech', 'transcription', 'dialogue', 'writingFeedback', 'pronunciation', 'speakingPractice', 'speakingFeedback', 'typing']);
 const uncounted = a => UNCOUNTED.has(a.feature) || (a.feature === 'lessonImage' && a.action === 'brief_image');
 /** At the switch: what those cost teachers so far this month, so the limit starts from everything already spent. Calls
  *  held in the shared budget, when the week was on earlier in the month, are in it already. */

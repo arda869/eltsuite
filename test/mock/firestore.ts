@@ -186,6 +186,8 @@ export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); 
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
+// Nothing of a list is on this device yet, as on a teacher's first day.
+export const getDocsFromCache = async (_q: Q | CollRef) => ({ docs: [] as ReturnType<typeof snapDoc>[], empty: true, size: 0 });
 export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];

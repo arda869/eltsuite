@@ -1,3 +1,4 @@
+import { TypingSettings } from '../predict/TypingSettings';
 import { byTouch } from '../lib/touch';
 import { usePhone } from '../lib/useMedia';
 import { SchwaSettings } from '../schwa/SchwaSettings';
@@ -299,6 +300,7 @@ export function SettingsPage() {
 
         {teacher && user && <OrgProfile uid={user.uid} />}
 
+        {teacher && user && <Section icon="edit" title="Predictive typing"><TypingSettings uid={user.uid} Row={Row} Toggle={Toggle} /></Section>}
         {teacher && <Section icon="task" title="Editing">
           <Row title="Ways to start a blank lesson" hint="Show ideas under task 1 of a new lesson: make a task with AI, import one, or use an activity from the Resource Hub">
             <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />

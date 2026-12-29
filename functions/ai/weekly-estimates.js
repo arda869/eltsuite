@@ -9,7 +9,7 @@ import {calculateCost} from '../costs/pricing.js';
 // job cheaper. `sure` says how far to trust a figure: 'good' (the provider sells it by the piece or the minute),
 // 'fair' (most of it is measured), 'rough' (mostly judged). scripts/ai-estimates.mjs works all of it out again from
 // what was really spent; put its figures here when there are enough jobs.
-const SOL='gpt-6.1-sol',TERRA='gpt-6.1-terra';
+const SOL='gpt-6.1-sol',TERRA='gpt-6.1-terra',LUNA='gpt-6-luna';
 const text=(textInput,textOutput,model=SOL)=>[model,{textInput,textOutput}];
 // A picture: low quality is about 300 tokens of picture, medium at 1536 × 1024 about 1,600.
 const picture=(imageOutput,textInput=300,model='gpt-image-2.5-flare')=>[model,{textInput,imageOutput}];
@@ -35,6 +35,7 @@ export const AI_JOBS={
  videoImage:{feature:'videoImage',kind:'Videos',label:'A picture for a video',sure:'fair',why:'Medium quality.',calls:[picture(1600,900,'gpt-image-2.5-sunburst')]},
  definitions:{feature:'definitions',kind:'Definitions and flashcards',label:'A definition',sure:'fair',why:'One short call.',calls:[text(2200,900)]},
  paperInstructions:{feature:'paperInstructions',kind:'Tasks',label:'An instruction for paper',sure:'good',why:'A sentence in, a sentence out.',calls:[text(1300,200)]},
+ typing:{feature:'typing',kind:'Predictive typing',label:'25 typing suggestions',sure:'fair',why:'A short prompt and a few words back, 25 times. They are held and settled together (typing.js).',calls:[text(25*600,25*30,LUNA)]},
  flashcards:{feature:'flashcards',kind:'Definitions and flashcards',label:'A set of flashcards',sure:'fair',why:'One call.',calls:[text(1600,2600)]},
  linguistics:{feature:'linguistics',kind:'Language analysis',label:'A language analysis',sure:'rough',why:'One call; the examples can be long.',calls:[text(6000,2500)]},
  coach:{feature:'coach',kind:'Reports on learners',label:'A report on how learners did',sure:'rough',why:'Up to 300 answers are read.',calls:[text(12000,1800)]},
