@@ -1,4 +1,4 @@
-import { BESIDE, besideAt, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
+import { BESIDE_SIZE, besideAt, besideX, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
 import type { Mood } from '../rival';
 import type { World } from '../world';
@@ -87,15 +87,15 @@ export function track(s: Sheet): World {
   /** The computer, a paper robot that flies over the pavement (../rival.ts): as far in front as its score is. */
   const robot = (dt: number, g: number, list: Up[]) => {
     const foe = api.rival(); if (!foe) return; if (foe.mood !== botMood) { botMood = foe.mood; botAt = g; }
-    const goes = besideAt(foe.lead); botZ = calm || Number.isNaN(botZ) ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6);
-    const t = g - botAt, glad = botMood === 'right' && !calm && t < 1.1 ? Math.sin((t / 1.1) * Math.PI) : 0, sad = botMood === 'missed' && !calm && t < 1.2 ? Math.sin((t / 1.2) * Math.PI) : 0, shut = botMood === 'missed' && t < 1.6, z = botZ, y = 0.72 + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad * 0.5 - sad * 0.3;
+    const goes = besideAt(foe.lead, api.zones().how === 'tall'), X = besideX(camX); botZ = calm || Number.isNaN(botZ) ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6);
+    const t = g - botAt, glad = botMood === 'right' && !calm && t < 1.1 ? Math.sin((t / 1.1) * Math.PI) : 0, sad = botMood === 'missed' && !calm && t < 1.2 ? Math.sin((t / 1.2) * Math.PI) : 0, shut = botMood === 'missed' && t < 1.6, z = botZ, y = 0.5 + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad * 0.5 - sad * 0.3;
     // In front of the trees it goes by, so it is always seen.
-    list.push({ z: z + 2.99, draw: () => stand(s.piece('botshade', [-50, -12, 50, 12], (c) => { c.g.globalAlpha = 0.2; c.disc(0, 0, 44, C.ink, 0, 10); c.g.globalAlpha = 1; }), BESIDE.x, 0, z) });
+    list.push({ z: z + 2.99, draw: () => stand(s.piece('botshade', [-50, -12, 50, 12], (c) => { c.g.globalAlpha = 0.2; c.disc(0, 0, 44, C.ink, 0, 10); c.g.globalAlpha = 1; }), X, 0, z, { size: BESIDE_SIZE }) });
     list.push({ z: z + 3, draw: () => stand(s.piece('bot' + (shut ? 1 : 0), [-74, -170, 74, 34], (c) => {
       c.cut('M-14-4Q0 40 14-4Z', C.yellow, 1).rect(-62, -58, 18, 44, C.clay, 9, 1).rect(44, -58, 18, 44, C.clay, 9, 1).rect(-40, -66, 80, 66, C.off, 26, 2).rect(-22, -46, 44, 26, C.slate, 8, 1).disc(0, -33, 7, C.yellow, 0);
       c.rect(-4, -156, 8, 22, C.slate, 2, 1).disc(0, -156, 9, C.red, 1).rect(-50, -138, 100, 76, C.off, 24, 2).rect(-38, -124, 76, 48, C.slate, 16, 0);
       if (shut) c.rect(-26, -103, 18, 6, C.cream, 3, 0).rect(8, -103, 18, 6, C.cream, 3, 0); else c.disc(-17, -101, 8, C.cream, 0).disc(17, -101, 8, C.cream, 0);
-    }), BESIDE.x, y, z, { turn: sad * Math.sin(g * 22) * 0.1 + glad * 0.18 }) });
+    }), X, y, z, { size: BESIDE_SIZE, turn: sad * Math.sin(g * 22) * 0.1 + glad * 0.18 }) });
   };
   return {
     load: (i, from, mark) => {

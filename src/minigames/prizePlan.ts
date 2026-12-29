@@ -55,10 +55,10 @@ type Make = (x: number, y: number, w: number, h: number) => Box;
 function wideSpots(W: number, H: number, { pic, long, pics, rival }: Now, b: Make, u: number): Spots {
   const ctl = Math.round(Math.max(38, 7.4 * u)), rows = long && !pic && !pics;
   // In a wide box the words use the width, and the strip stays in the middle, no higher than it was.
-  const k = Math.min(1, (H * 1.42) / W), t = ((ctl * 3 + 16) / W) * 100, r = ((ctl * ((W > H ? 5.2 : 4.5) + (rival ? 3.1 : 0))) / W) * 100, s = 100 * STRIP * (W / H) * k, top = 100 - s;
+  const k = Math.min(1, (H * 1.42) / W), t = ((ctl * 3 + 16) / W) * 100, r = ((ctl * ((W > H ? 5.2 : 4.5) + (rival ? 2.9 : 0))) / W) * 100, s = 100 * STRIP * (W / H) * k, top = 100 - s;
   // A picture beside the question takes its room from the rows of answers, and four rows take theirs from the question.
   const q = pic ? 33 : rows ? 21 : 27, a = 12.5 + q + (pic ? 3.2 : 2.5), foot = top - 6.2;
-  return { ctl, u, small: Math.max(15, 3 * u), few: W < 600, icons: W >= 800 && W > H, cols: pics ? 4 : rows ? 1 : 2, tools: b(4, 3, 20, 7.4), helps: b(4 + t, 3, 92 - t - r, 7.4), time: b(46, 3, 50, 7.4), ask: b(5, 12.5, 90, q), answers: b(4, a, 92, foot - a), note: b(4, foot + 0.4, 92, 5.4), climb: b(50 - 50 * k, top, 100 * k, s), ground: [b(-200, -20, 500, top + 20)], told: b(10, 12, 80, 13), ask1: (pic ? 8 : 9.6) * u, ans1: (rows ? 4.9 : 6.9) * u };
+  return { ctl, u, small: Math.max(15, 3 * u), few: W < 600, icons: W >= 800 && W > H && !rival, cols: pics ? 4 : rows ? 1 : 2, tools: b(4, 3, 20, 7.4), helps: b(4 + t, 3, 92 - t - r, 7.4), time: b(46, 3, 50, 7.4), ask: b(5, 12.5, 90, q), answers: b(4, a, 92, foot - a), note: b(4, foot + 0.4, 92, 5.4), climb: b(50 - 50 * k, top, 100 * k, s), ground: [b(-200, -20, 500, top + 20)], told: b(10, 12, 80, 13), ask1: (pic ? 8 : 9.6) * u, ans1: (rows ? 4.9 : 6.9) * u };
 }
 /** What Double or nothing has in other places: the button that keeps the coins is on the table, beside its pile. */
 function purse(s: Spots, how: Shape['how'], W: number, H: number, { rise, pic, pics, rival }: Now, b: Make) {

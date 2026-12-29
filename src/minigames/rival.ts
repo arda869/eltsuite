@@ -128,7 +128,10 @@ export type Versus = { won: 'you' | 'computer' | 'draw'; title: string; /** Some
 export function versusOf(game: MiniGame, play: MiniPlay | null, people: Here[]): Versus | null {
   if (!play || !rivalPlays(game, people)) return null;
   const card = kindOf(game.game).card, you = card ? moneyOf(game, play) : scoreOf(play, game), it = rivalScore(game, play), won = you > it ? 'you' : you < it ? 'computer' : 'draw', close = !card && it - you <= 20;
-  return { won, you, it, title: won === 'you' ? 'You win' : won === 'draw' ? 'A draw' : 'The computer wins', line: won === 'computer' ? (close ? 'So close. Try again and you might win.' : 'Good try. You can beat it next time.') : won === 'draw' && you ? 'You were both as good.' : '' };
+  const kind = won === 'computer' ? (close ? 'So close. Try again and you might win.' : 'Good try. You can beat the computer next time.') : won === 'draw' && you ? 'You were both as good.' : '';
+  // Why it has more than it had a moment ago.
+  const went = game.game === 'ladder' && rivalClimb(game, play).done > roundsOver(play) ? 'The computer went on climbing.' : '';
+  return { won, you, it, title: won === 'you' ? 'You win' : won === 'draw' ? 'A draw' : 'The computer wins', line: [went, kind].filter(Boolean).join(' ') };
 }
 /** Both scores, in one sentence. */
 export const bothSaid = (v: Pick<Versus, 'you' | 'it'>, coins = false) => `You ${full(v.you)}, the computer ${full(v.it)}${coins ? ' coins' : ''}.`;

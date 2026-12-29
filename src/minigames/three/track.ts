@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { BESIDE, besideAt, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
+import { BESIDE_SIZE, besideAt, besideX, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
 import type { Mood } from '../rival';
 import type { World } from '../world';
@@ -51,7 +51,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
   let now = 0, seen = 0, now3: Steer3 | null = null, steered = 0, key3 = '', course: Course | null = null, ahead: Course | null = null, old: Course | null = null;
   let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, told = false, asked = false;
   let far = 0, speed = 0, stride = 0, stars = 0, hurt = 9, joy = 9, camX = 0, lean = 0, bodyY = 0, through: Lane = 1, step = 0, here = -1;
-  let bot: Bot | null = null, botZ = besideAt(0), botMood: Mood = 'ready', botAt = 0, botCame = 0;
+  let bot: Bot | null = null, botZ = 0, botMood: Mood = 'ready', botAt = 0, botCame = 0;
 
   const play = () => api.now()?.play ?? null;
   const build = (i: number, from: number): Course | null => {
@@ -64,6 +64,9 @@ export function trackWorld(stage: Stage, dress: Dress): World {
     };
   };
   const pose = (t: number): Pose => poseAt(now3, steered, t);
+  const lay = () => dress.stretches.forEach((s, n) => { const whole = dress.long * dress.stretches.length; let z = (far - n * dress.long) % whole; if (z > dress.long + 16) z -= whole; if (z < dress.long + 16 - whole) z += whole; s.position.z = z; });
+  // Before the first question, and behind the result of a game that was over when it was opened: the way as it is at the start.
+  lay(); cam.position.set(0, 3.75, 7.3); cam.lookAt(0, 2.0, -6); cam.updateMatrixWorld(); dress.runner.pose({ stride: 0, pace: 0, y: 0, jump: null, low: 0, lean: 0, hurt: 9, joy: 9, now: 0 });
   const send = (to: Parameters<typeof steer3>[3]) => {
     if (owed) return;
     const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return;
@@ -133,7 +136,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       const slow = hurt < 0.9 ? 1 - Math.sin((hurt / 0.9) * Math.PI) * 0.55 : 1, quick = joy < 1.3 ? 1 + Math.sin((joy / 1.3) * Math.PI) * 0.35 : 1, sofar = g - overAt;
       const want = calm ? (over && sofar < 1 ? 11 : 0) : leg.v * slow * quick; speed += (want - speed) * Math.min(1, dt * 7); far += speed * dt; stride += (speed * dt) / 3.1;
       const lagging = hurt < 0.9 ? Math.sin((hurt / 0.9) * Math.PI) * 1.1 : 0, zAt = (t: number) => (t - g) * -leg.v - lagging;
-      dress.stretches.forEach((s, n) => { const whole = dress.long * dress.stretches.length; let z = (far - n * dress.long) % whole; if (z > dress.long + 16) z -= whole; if (z < dress.long + 16 - whole) z += whole; s.position.z = z; });
+      lay();
       dress.tick?.(dt, far, g);
       // The runner.
       const X = (at.x - 1) * WIDE; bodyY = at.jump === null && bodyY > at.y ? Math.max(at.y, bodyY - dt * 9) : at.y;
@@ -144,12 +147,12 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       const bob = calm ? 0 : Math.sin(stride * Math.PI * 4) * 0.025 * Math.min(1, speed / 9);
       cam.position.set(camX, 3.75 + bob + bodyY * 0.12, 7.3); cam.lookAt(camX * 0.86, 2.0, -6); cam.rotateZ(calm ? 0 : -lean * 0.035); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       // The computer flies beside the way, as far in front as its score is.
-      const foe = api.rival();
-      if (foe && !bot) { bot = dress.bot(); scene.add(bot.g); botZ = besideAt(foe.lead); botCame = g; }
+      const foe = api.rival(), tall = api.zones().how === 'tall';
+      if (foe && !bot) { bot = dress.bot(); bot.g.scale.setScalar(BESIDE_SIZE); scene.add(bot.g); botZ = besideAt(foe.lead, tall); botCame = g; }
       if (bot) {
-        bot.g.visible = !!foe; if (foe) { if (foe.mood !== botMood) { botMood = foe.mood; botAt = g; } const goes = besideAt(foe.lead); botZ = calm ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6); }
+        bot.g.visible = !!foe; if (foe) { if (foe.mood !== botMood) { botMood = foe.mood; botAt = g; } const goes = besideAt(foe.lead, tall); botZ = calm ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6); }
         const glad = botMood === 'right' && !calm && g - botAt < 1.1 ? Math.sin(((g - botAt) / 1.1) * Math.PI) * 0.5 : 0, drop = botMood === 'missed' && !calm && g - botAt < 1.2 ? Math.sin(((g - botAt) / 1.2) * Math.PI) * 0.45 : 0;
-        bot.g.position.set(BESIDE.x, BESIDE.high + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad - drop, botZ + (calm ? 0 : (1 - ease((g - botCame) / 0.9)) * 9)); bot.pose({ mood: botMood, since: g - botAt, now: g, pace: Math.min(1, speed / 9), calm });
+        bot.g.position.set(besideX(camX), 0.72 + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad - drop, botZ + (calm ? 0 : (1 - ease((g - botCame) / 0.9)) * 9)); bot.pose({ mood: botMood, since: g - botAt, now: g, pace: Math.min(1, speed / 9), calm });
       }
       // What lies on the tracks.
       for (const q of [old, c, ahead]) {
