@@ -7,6 +7,7 @@
 .mini.is-planned .mini-facts { display: contents; }
 .mini.is-planned .pp-mid { justify-content: center; }
 .mini.is-planned .pp-right { justify-content: flex-end; }
+.mini.is-planned .pp-right.is-left { justify-content: flex-start; }
 .mini.is-planned :is(.pp-mid, .pp-right) .mini-pill { height: var(--ctl); margin: 0; padding: 0 calc(var(--ctl) * 0.3); gap: calc(var(--ctl) * 0.16); border-radius: calc(var(--ctl) * 0.32); font: 800 calc(var(--small) * 1.12)/1 Karla, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0; white-space: nowrap; text-shadow: none; }
 .mini.is-planned :is(.pp-mid, .pp-right) .mini-pill :is(svg, .mini-coin) { width: 1.2em; height: 1.2em; }
 .mini.is-planned .mini-turn { min-width: 0; }
@@ -14,7 +15,7 @@
 .mini.is-planned .pp-clock circle:first-child { opacity: 0.25; }
 .mini.is-planned .pp-clock.is-late { color: #fff; background: #b3261e; }
 /* A phone held upright: hearts, time and stars share the row with the buttons. */
-.mini.is-planned.is-tall .pp-clock svg { display: none; }
+.mini.is-planned:is(.is-tall, .is-side) .pp-clock svg { display: none; }
 .mini.is-planned.is-tall :is(.mini-tools, .pp-mid, .pp-right) { gap: 6px; }
 .mini.is-planned:not(.is-wide) :is(.pp-mid, .pp-right) .mini-pill { padding: 0 9px; }
 .mini.is-planned.is-tall .pp-mid .mini-lives { padding: 0 7px; gap: 3px; }

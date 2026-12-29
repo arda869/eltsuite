@@ -98,7 +98,7 @@ export function ComputerFields({ game, onChange }: Whole) {
   const id = useId(); if (!hasRival(game.game)) return null;
   return <>
     <div><label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!game.settings.computer} aria-describedby={id} onChange={(e) => onChange({ ...game, settings: { ...game.settings, computer: e.target.checked } })} /></label>
-      <p className="hint" id={id}>For a learner on their own. The computer answers the same questions. Its points never count for the learner.</p></div>
+      <p className="hint" id={id}>For a learner on their own. The computer answers the same questions. The computer’s points never count as the learner’s.</p></div>
     {game.settings.computer && <ComputerLevel game={game} onChange={onChange} />}
   </>;
 }

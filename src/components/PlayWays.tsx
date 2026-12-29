@@ -12,5 +12,5 @@ export const PlayWayIcon = ({ way }: { way: WhoPlays }) => <svg width="14" heigh
 
 /** How a game can be played, under its name: a small icon and its words for each way. */
 export const PlayWays = ({ ways }: { ways: readonly WhoPlays[] }) => (
-  <span className="play-ways">{ways.map((w, i) => <span key={w}><PlayWayIcon way={w} />{PLAY_WAY_NAME[w]}{i < ways.length - 1 && <span className="sr-only">, </span>}</span>)}</span>
+  <span className="play-ways">{ways.map((w, i) => <span key={w}><PlayWayIcon way={w} />{PLAY_WAY_NAME[w]}{i < ways.length - 1 && <span className="play-ways-and">, </span>}</span>)}</span>
 );

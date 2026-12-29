@@ -5,7 +5,8 @@ import { build } from 'esbuild';
 const b = await build({ stdin: { contents: `
   export * from './src/minigames/rival.ts'; export * as r from './src/minigames/rules.ts'; export { MINI_GAMES, newMini } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts';
   export { sampleSet } from './src/startPages/wordSets.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { playFrom } from './src/minigames/saved.ts'; export { bonusFor, streakOf } from './src/minigames/classicRules.ts'; export { besideAt } from './src/minigames/dashRules.ts';
-  export * as prize from './src/minigames/prizeRules.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+  export * as prize from './src/minigames/prizeRules.ts';
+  export { playShape, arranged } from './src/minigames/playPlan.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64')), { r } = m;
 const me = [{ id: 'mia', name: 'Mia' }], two = [...me, { id: 'leo', name: 'Leo' }], teacher = [...me, { id: 't', name: 'Ann', teacher: true }];
 const gameOf = (k, settings = {}) => { const s = m.MINI_SETS.find((x) => x.game === k), g = s ? m.setGame(s) : { ...m.newMini(k), items: m.sampleSet(k).items }; return { ...g, settings: { ...g.settings, time: 0, computer: true, level: 1, ...settings } }; };
@@ -92,4 +93,14 @@ test('the end is said clearly, and kindly to somebody who loses', () => {
   const g = gameOf('balloon'), base = r.newPlay('q', 0, null, g), a = { 0: { r: 1, t: 5 }, 1: { r: 1, t: 9 } }, end = (vs) => m.versusOf(g, { ...base, a, vs }, me);
   assert.equal(end('20').title, 'You win'); assert.equal(end('22').title, 'A draw'); assert.equal(end('222').title, 'The computer wins'); assert.match(end('222').line, /So close/); assert.match(end('222222').line, /Good try/); assert.equal(m.bothSaid(end('20')), 'You 40, the computer 20.');
   assert.ok(m.besideAt(60) < m.besideAt(0) && m.besideAt(-60) > m.besideAt(0) && m.besideAt(9999) === m.besideAt(999), 'in Track dash whoever is in front is in front');
+});
+test('on a phone on its side the hearts, the time, the stars, the computer and the question never lie on each other', () => {
+  const HEARTS = 84, STARS = 72, TIMED = 130, off = { top: 0, right: 0, bottom: 0, left: 0 }, games = m.MINI_GAMES.map((g) => g.k).filter(m.arranged); assert.ok(games.length > 12);
+  for (const k of games) for (const [w, h] of [[568, 320], [667, 375], [780, 390], [932, 429]]) for (const rival of [false, true]) for (const timed of [false, true]) {
+    if (rival && !m.hasRival(k)) continue;
+    const { how, play: p } = m.playShape(k, w, h, off, { pic: false, rival, timed }), needs = k === 'potato' ? 56 : timed ? TIMED : STARS, at = `${k}, ${w} by ${h}${rival ? ', the computer' : ''}${timed ? ', a time' : ''}`; assert.equal(how, 'side', at);
+    // The hearts begin at the left of their box; the time and the stars end at the right of theirs, except where they stand under the hearts.
+    const left = p.two || ['track', 'safari'].includes(k), all = { tools: { ...p.tools, w: 84 }, clue: p.clue, hearts: { ...p.mid, w: p.one ? 50 : HEARTS }, stars: { ...p.right, x: left ? p.right.x : p.right.x + p.right.w - needs, w: needs }, ...(rival ? { computer: p.versus } : {}) }, list = Object.entries(all);
+    for (const [i, [a, x]] of list.entries()) { assert.ok(x.x >= 0 && x.x + x.w <= w && x.y + x.h <= h, `${at}: ${a} is outside`); for (const [b, z] of list.slice(i + 1)) assert.ok(x.x + x.w <= z.x + 0.5 || z.x + z.w <= x.x + 0.5 || x.y + x.h <= z.y + 0.5 || z.y + z.h <= x.y + 0.5, `${at}: ${a} lies on ${b}`); }
+  }
 });

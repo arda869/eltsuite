@@ -11,7 +11,7 @@ import { planNow, prizeShape, type PrizeShape } from './prizePlan';
 import { arranged, clueSize, filled, placeIn, playShape, type PlayShape } from './playPlan';
 import { Coin, QuizCard } from './QuizCard';
 import { wornBy } from './characters';
-import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, tidy, timeLeft, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
+import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, hasClock, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, tidy, timeLeft, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
 import { beforePlay, besideResult, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { musicWanted, Sounds, wantMusic, type Sound } from './sound';
 import { saysOf } from '../../functions/minigames/play.js';
@@ -262,7 +262,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, clues = useMemo(() => { const all = closet.look ? words.map((w) => askedOf(game.game, w, kind.ask(w), closet.look)) : [], up = Math.max(0, ...all.map((d) => raised(d?.nodes))); return { pic: all.some((d) => d?.pic) && !(kind.shown && state !== 'plain'), line: [1.2, 1.8, 2.4][up] }; }, [words, closet, state === 'plain']), word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0, ...clues }), [upright, ear, word, kind.plain, flat, clues]); // eslint-disable-line react-hooks/exhaustive-deps
   // Top prize and Double or nothing stand as prizePlan.ts says, some of the others as playPlan.ts does, and the rest as shape.ts does.
   const over = !!play?.d && momentOf(game, play, g()) === null, quiz = !!kind.card, plays = arranged(game.game), asks = plays && play ? momentOf(game, play, g()) : null, rivals = rivalPlays(game, people), chosen = !!asks && ASKS.has(game.game) && !asks.ended && markOf(play!, asks.i).q !== undefined, moments = JSON.stringify(quiz ? { ...planNow(game, play, g(), inside && !over && (state === 'world' || state === 'plain'), state === 'world'), ...(rivals ? { rival: true } : {}) } : null);
-  const shape = useMemo((): Shape | PlayShape | PrizeShape => { const w = Math.max(size.w, 200), h = Math.max(size.h, 200); return quiz ? prizeShape(w, h, size.safe, JSON.parse(moments)) : plays ? playShape(game.game, w, h, size.safe, { pic: clues.pic, asking: chosen, look, rival: rivals }) : shapeOf(w, h, letters, size.safe, wants); }, [size, letters, wants, quiz, moments, plays, clues.pic, chosen, look, rivals, game.game]), spots = 'spots' in shape ? shape.spots : null, set = 'play' in shape ? shape.play : null;
+  const timed = hasClock(game);
+  const shape = useMemo((): Shape | PlayShape | PrizeShape => { const w = Math.max(size.w, 200), h = Math.max(size.h, 200); return quiz ? prizeShape(w, h, size.safe, JSON.parse(moments)) : plays ? playShape(game.game, w, h, size.safe, { pic: clues.pic, asking: chosen, look, rival: rivals, timed }) : shapeOf(w, h, letters, size.safe, wants); }, [size, letters, wants, quiz, moments, plays, clues.pic, chosen, look, rivals, timed, game.game]), spots = 'spots' in shape ? shape.spots : null, set = 'play' in shape ? shape.play : null;
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
   // At the end of a game on a board, the board stands beside the result.
@@ -621,13 +622,13 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           </div>}
           {set && <div className="mini-facts"><div className={'pp-mid' + (rival ? ' has-riv' : '')} style={put(set.mid)}>
               {signs ? sides : <>
-              {lives !== null && <Tries left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
+              {lives !== null && <Tries one={set?.one} left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
               <span className="mini-pill pp-count"><b className="mini-said">{cap(kind.noun[0])} </b>{count} / {words.length}</span>
               {kind.talk && <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>}
               {facts.map((f, i) => <span key={i} className="mini-pill pp-count">{f.text}</span>)}</>}
               {who}
             </div>
-            <div className="pp-right" style={put(set.right)}>{clockFace}{!signs && !kind.talk && <Score value={play ? scoreOf(play) + extra : 0} feel={feel.current} still={calmNow()} />}{!apart && rival}</div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
+            <div className={'pp-right' + (set.two ? ' is-left' : '')} style={put(set.right)}>{clockFace}{!signs && !kind.talk && <Score value={play ? scoreOf(play) + extra : 0} feel={feel.current} still={calmNow()} />}{!apart && rival}</div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {kind.talk && set?.panel && running && !moment?.ended && (hits.some((h) => h.id === 'potato') ? <button type="button" className="pp-go" style={put(set.panel)} onClick={() => world.current?.press('potato')}>Pass the potato</button> : <p className="pp-wait" style={put(set.panel)}>Wait for your turn</p>)}
           {spots && <div className="mini-facts"><div className="pp-right" style={put(spots.time)}>{who}{clockFace}{!apart && rival}<PurseBox game={game} play={play} g={at} /><b className="mini-said">Question {count} of {words.length}</b></div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {!planned && left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
@@ -639,7 +640,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
               : <Score value={play ? scoreOf(play) + extra : 0} feel={feel.current} still={calmNow()} />}
             {rival}
             {facts.map((f, i) => <span key={i} className="mini-pill mini-more">{f.text}</span>)}</>}
-            {lives !== null && !kind.talk && <Tries left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
+            {lives !== null && !kind.talk && <Tries one={set?.one} left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
             {who}
           </div>}
         </>}
