@@ -420,6 +420,9 @@ html:root[data-phone] .suite-topbar.is-start .sp-pill { width: 44px; height: 44p
 html:root[data-phone] .suite-topbar.is-start .sp-pill > .ui-icon { width: 20px; height: 20px; color: var(--ink); }
 html:root[data-phone] .suite-topbar.is-start :is(.sw-spot, .sw-btn) { width: 44px; height: 44px; }
 html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar { margin: 4px; }
-html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar::before { content: ''; position: absolute; inset: -4px; }
 html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon { position: relative; }
 html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon::before { content: ''; position: absolute; inset: -8px; }
+
+/* In every other bar of a phone ••• and you are drawn 36 px, and take 44: the room between them is theirs. */
+html:root[data-phone] .suite-topbar :is(.account-anchor > .avatar, .menu-anchor > .icon-tool)::before { content: ''; position: absolute; inset: -4px; }
+html:root[data-phone] .suite-topbar .menu-anchor > .icon-tool::before { inset: -5px; } /* past its border too */

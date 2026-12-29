@@ -34,9 +34,9 @@ function same(what, wide, narrow, onlyWide = []) {
   assert.deepEqual(onlyWide.filter((x) => narrow.includes(x)), [], `${what}: named as only on a computer, and the phone has them`);
 }
 
-// Writing a lesson, laying it out and starting to teach it are for a computer or a tablet: the phone shows the lesson, and says so.
+// Writing a lesson and laying it out are for a computer or a tablet. So is starting to teach it: the phone has the row, and it says so (test/rooms-journeys.mjs).
 const WRITING = ['New task', 'Lesson type', 'Rename lesson', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
-  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Teach live', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Word count',
+  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Word count',
   'Search the menus', 'Keyboard shortcuts', 'Make flashcards from this lesson…', 'Make a copy of this lesson'];
 // Rename, type and delete are in the lesson’s menu in its class. The rest has another name on a phone, or another place.
 const NAMED = { 'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
