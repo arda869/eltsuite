@@ -1,4 +1,6 @@
 import { mergeAttributes, Node } from '@tiptap/core';
+import { PersonFace } from '../components/avatars';
+import { apart } from '../lib/tagPicks';
 import type { Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { useHeldHeight } from '../components/heldHeight';
@@ -27,8 +29,12 @@ export function MentionTag({ label, me }: { label: string; me?: boolean }) {
   return <span className={'mention' + (me ? ' me' : '')}>@{label}</span>;
 }
 
+// The first name, or the whole one when somebody else has the same first name.
+const firstName = (n: string) => n.split(' ')[0];
+const callThem = (p: { id: string; name: string }, people: { id: string; name: string }[]) => (people.some((x) => x.id !== p.id && firstName(x.name).toLowerCase() === firstName(p.name).toLowerCase()) ? p.name : firstName(p.name));
+
 // Suggestion list while typing @ in the editor.
-export function useMentionMenu(editor: Editor | null, people: { id: string; name: string }[], teacherTag = true) {
+export function useMentionMenu(editor: Editor | null, people: { id: string; name: string; /** Beside a name that two people have. */ note?: string }[], teacherTag = true) {
   const [state, setState] = useState<{ from: number; query: string; top: number; left: number } | null>(null);
   const [index, setIndex] = useState(0);
   // Closed with Escape: it stays closed for this @ until a new one is typed.
@@ -56,13 +62,13 @@ export function useMentionMenu(editor: Editor | null, people: { id: string; name
     };
   }, [editor]);
   // In a lesson, @Teacher reaches the class teacher; in a chat everyone is named.
-  const all = teacherTag ? [{ id: TEACHER_TAG, name: 'Teacher' }, ...people] : people;
+  const all: typeof people = teacherTag ? [{ id: TEACHER_TAG, name: 'Teacher' }, ...people] : people;
   const q = state?.query.trim().toLowerCase() ?? '';
   const items = state ? all.filter((p) => p.name.toLowerCase().split(' ').some((w) => w.startsWith(q)) || p.name.toLowerCase().startsWith(q)).slice(0, 8) : [];
   const choose = (p: { id: string; name: string }) => {
     if (!editor || !state) return;
     const to = editor.state.selection.from;
-    editor.chain().focus().insertContentAt({ from: state.from, to }, [{ type: 'mention', attrs: { id: p.id, label: p.id === TEACHER_TAG ? 'Teacher' : p.name.split(' ')[0] } }, { type: 'text', text: ' ' }]).run();
+    editor.chain().focus().insertContentAt({ from: state.from, to }, [{ type: 'mention', attrs: { id: p.id, label: p.id === TEACHER_TAG ? 'Teacher' : callThem(p, people) } }, { type: 'text', text: ' ' }]).run();
     setState(null);
   };
   useEffect(() => {
@@ -87,12 +93,12 @@ export function useMentionMenu(editor: Editor | null, people: { id: string; name
     if (state && items.length) dom.setAttribute('aria-activedescendant', 'mention-o-' + index);
     else if (dom.getAttribute('aria-activedescendant')?.startsWith('mention-')) dom.removeAttribute('aria-activedescendant');
   });
-  return { state, items, index, choose, setIndex };
+  return { state, items, people, index, choose, setIndex };
 }
 
 export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> }) {
   const mouse = useRef(false);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null), people = menu.people;
   const from = menu.state?.from, open = from !== undefined && menu.items.length > 0;
   useHeldHeight(list, open && from + 1);
   // As many as it opened with: it keeps that height and place while you type.
@@ -101,10 +107,11 @@ export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> 
   if (!open) first.current.from = -1;
   if (!menu.state || !menu.items.length) return null;
   // Below the @, or above it when there is no room below.
-  const h = 34 + first.current.n * 36;
-  const top = menu.state.top + h > window.innerHeight - 8 ? Math.max(8, menu.state.top - h - 30) : menu.state.top;
+  // Rows can be taller (a second line, a finger's room), so above it stands on the line being written.
+  const h = 34 + first.current.n * 46;
+  const place = menu.state.top + h > window.innerHeight - 8 ? { bottom: window.innerHeight - menu.state.top + 30 } : { top: menu.state.top };
   return (
-    <div ref={list} className="mention-menu" id="mention-list" style={{ position: 'fixed', top, left: Math.max(8, Math.min(menu.state.left, window.innerWidth - 238)) }} role="listbox" aria-label="Tag someone" onMouseMove={() => (mouse.current = true)}>
+    <div ref={list} className="mention-menu" id="mention-list" style={{ position: 'fixed', ...place, left: Math.max(8, Math.min(menu.state.left, window.innerWidth - 238)) }} role="listbox" aria-label="Tag someone" onMouseMove={() => (mouse.current = true)}>
       <span className="slash-group" aria-hidden="true">Tag someone</span>
       {menu.items.map((p, i) => (
         <div
@@ -119,8 +126,8 @@ export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> 
           }}
           onMouseMove={() => mouse.current && i !== menu.index && menu.setIndex(i)}
         >
-          <span className="rf-av" aria-hidden="true">{p.id === TEACHER_TAG ? 'T' : p.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
-          {p.name}
+          {p.id === TEACHER_TAG ? <span className="rf-av" aria-hidden="true">T</span> : <span aria-hidden="true"><PersonFace id={p.id} name={p.name} size={24} /></span>}
+          <span className="mention-who">{p.name}{(p.note || apart(p, people)) && <small>{p.note || apart(p, people)}</small>}</span>
         </div>
       ))}
     </div>

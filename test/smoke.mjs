@@ -22,6 +22,10 @@ import { practiseJourneys } from './practise-again-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { chatPinJourneys } from './chat-pins.mjs';
+import { tagPickJourneys } from './tag-picks.mjs';
+import { sendLaterJourneys } from './send-later.mjs';
+import { messageMotionJourneys } from './message-motion.mjs';
 import { safetyJourneys } from './safety-journeys.mjs';
 import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
@@ -335,8 +339,9 @@ async function axe(p, name, out) {
   const r = await p.evaluate(async () => {
     // Measure the page as people see it, not halfway through a dialog fading in or a toast fading out
     // (a toast stays two and a half seconds).
-    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
-    await Promise.race([Promise.allSettled(finite.map((a) => a.finished)), new Promise((r) => setTimeout(r, 3000))]);
+    // One may start while another ends (a tip under the pointer), so look again until nothing moves.
+    const until = performance.now() + 5000, moving = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);
+    for (let m = moving(); m.length && performance.now() < until; m = moving()) await Promise.race([Promise.allSettled(m.map((a) => a.finished)), new Promise((r) => setTimeout(r, 3000))]);
     const res = await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
     return res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, n: v.nodes.length, where: v.nodes.slice(0, 3).map((x) => x.target.join(' ')), details: v.nodes.slice(0, 3).map((x) => x.failureSummary) }));
   });
@@ -12552,6 +12557,10 @@ const J = {
   ...learnerChangeJourneys({ session, BASE }),
   ...learningClassJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...chatJourneys({ session, BASE }),
+  ...messageMotionJourneys({ session, BASE }),
+  ...sendLaterJourneys({ session, BASE, axe, found: A11Y_FOUND }),
+  ...tagPickJourneys({ session, BASE, axe, found: A11Y_FOUND }),
+  ...chatPinJourneys({ session, BASE, axe, found: A11Y_FOUND }),
   ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
