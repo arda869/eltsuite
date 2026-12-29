@@ -84,8 +84,8 @@ export function MissedNow({ classId, taskId, media, since, title }: { classId: s
         {parts.length > 1 && <span className="cau-of"><button type="button" className="cau-b" onClick={() => setK((k + 1) % parts.length)} aria-label={`Next part, ${Math.min(k, parts.length - 1) + 1} of ${parts.length}`}>{Math.min(k, parts.length - 1) + 1} of {parts.length}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button></span>}
       </div>
       <div className="cau-line">
-        <button type="button" className="cau-n" aria-expanded={open} onClick={() => setOpen(!open)}><b>{p.who.length} of {all}</b> didn’t catch this</button>
-        <button type="button" className="btn small-btn" onClick={() => { playFrom(media, p.a, p.b, taskId); }}>Play it again</button>
+        <button type="button" className="cau-n" aria-expanded={open} onClick={() => setOpen(!open)}><b>{p.who.length} of {all}</b> didn’t catch this {p.text ? 'sentence' : 'part'}</button>
+        <button type="button" className="btn small-btn" onClick={() => { playFrom(media, p.a, p.b, taskId); }} aria-label={`Play this ${p.text ? 'sentence' : 'part'} again: ${p.text || range(p)}`}>Play again</button>
       </div>
       {open && <p className="cau-names">{p.who.map((u) => nameHere(u) || tr('A learner who has left')).sort((a, b) => a.localeCompare(b)).join(', ')}</p>}
     </div>
