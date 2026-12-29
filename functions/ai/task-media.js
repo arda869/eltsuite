@@ -1,4 +1,5 @@
 // Only teacher-authored media from the current class and pictures in the caller's own Resources.
+import { fixedText } from './cached-text.js';
 import { sameWords } from './media-contract.js';
 const validId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -160,3 +161,5 @@ export async function prepareActivityAssets(tx,env,requests){
     return {...request,...entry.asset,status:'ready'};
   });
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(taskMediaGuidance);

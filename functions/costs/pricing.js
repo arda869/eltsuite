@@ -170,7 +170,9 @@ export function normaliseAnthropicUsage(body) {
  return {textInput:input,textCached:cached,textOutput:output};
 }
 // Flatten only billing fields; no prompts, transcripts, images, names or credentials.
-export function normaliseUsage(model, body) {
+// `cacheTtl`: how long the request asked for what it wrote to be kept. The provider may leave out the split between its
+// two prices; when we asked for one only, it is known. Otherwise the call stays unpriced.
+export function normaliseUsage(model, body, { cacheTtl } = {}) {
  model=normaliseGoogleModel(model);
  if(GOOGLE_SPEECH_MODELS.includes(model))return googleSpeechUsage(body);
  if(model==='gpt-audio-1.5')return openaiAudioUsage(body);
@@ -196,7 +198,7 @@ export function normaliseUsage(model, body) {
   if(!tokens(reasoning)||reasoning>u.output_tokens||(u.total_tokens!=null&&u.total_tokens!==u.input_tokens+u.output_tokens))return {};
   const cached=u.input_tokens_details?.cached_tokens??0,written=u.input_tokens_details?.cache_write_tokens??0;
   if(![cached,written].every(tokens)||cached+written>u.input_tokens)return {};
-  const split=u.input_tokens_details?.cache_write_tokens_details;
+  const split=u.input_tokens_details?.cache_write_tokens_details??(written&&cacheTtl==='30m'?{ttl_30m_tokens:written,ttl_12h_tokens:0}:undefined);
   if(written||split) {
    if(!split||![split.ttl_30m_tokens,split.ttl_12h_tokens].every(tokens)||split.ttl_30m_tokens+split.ttl_12h_tokens!==written)return {};
   }

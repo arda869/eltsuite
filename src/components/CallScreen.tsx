@@ -1,3 +1,4 @@
+import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { copyText } from '../lib/copyText';
 import { ShareOut } from './ShareOut';
 import { useBackCloses } from '../lib/touch';
@@ -305,7 +306,7 @@ function useClassMembers(classId?: string, on = true) {
       const c = (await getDoc(doc(db, 'classes', classId)).catch(() => null))?.data() ?? {};
       const ls = await getDocs(collection(db, 'classes', classId, 'learners')).catch(() => null);
       const teachers: Member[] = [
-        ...(c.teacherId ? [{ key: String(c.teacherId), name: String(c.teacherName ?? 'Class teacher'), role: 'teacher' as const }] : []),
+        ...(hasTeacher(c) ? [{ key: String(c.teacherId), name: String(c.teacherName ?? 'Class teacher'), role: 'teacher' as const }] : []),
         ...Object.entries((c.coTeachers ?? {}) as Record<string, { name?: string; role?: string }>).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Co-teacher', role: 'teacher' as const })),
       ];
       const learners: Member[] = (ls?.docs ?? []).map((d) => ({ key: d.id, name: String(d.data().displayName ?? 'Learner'), role: 'learner' as const })).sort((a, b) => a.name.localeCompare(b.name));

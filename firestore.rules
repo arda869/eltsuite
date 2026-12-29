@@ -407,6 +407,8 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
+        // a class of an organisation is for one of its teachers
+        && (request.resource.data.get('org', null) == null || request.resource.data.teacherId in orgDoc(request.resource.data.org).get('teachers', {}))
         // within the organisation's limit of classes, counted in the same write
         && countedIn(request.resource.data.get('org', null), 'classes');
       allow update: if active()
@@ -1691,7 +1693,9 @@ service cloud.firestore {
         && codeData(newTeacherCode(uid)).get('org', null) == null
         && request.resource.data.get('plan', 'free') == codeData(newTeacherCode(uid)).get('plan', 'free')
         && request.resource.data.get('teacherTrainer', false) == codeData(newTeacherCode(uid)).get('teacherTrainer', false);
-      allow update: if isSelf(uid) && active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org);
+      allow update: if isSelf(uid) && active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org)
+        // a teacher who is in an organisation leaves it first, on the server
+        && (request.resource.data.org == resource.data.get('org', null) || !(resource.data.get('org', null) is string) || !(request.auth.uid in orgDoc(resource.data.org).get('teachers', {})));
       // The same with its invitation code, for a teacher in no organisation yet.
       allow update: if isSelf(uid) && active() && resource.data.get('org', null) == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'code'])
@@ -1853,6 +1857,8 @@ service cloud.firestore {
         && request.resource.data.owner == resource.data.owner && request.resource.data.org == resource.data.org;
       allow delete: if signedIn() && isTeacher() && keeps(resource.data);
     }
+    // A teacher on the way out of an organisation: what is still to do (functions/orgs/leave-core.js). Server only.
+    match /orgLeavers/{id} { allow read, write: if false; }
     // Invitations to join an organisation. The link carries the id, so anyone with it can read it.
     match /orgInvites/{id} {
       allow get: if true;
@@ -1870,8 +1876,10 @@ service cloud.firestore {
       function orgAdmin() { return signedIn() && request.auth.token.get('email', '').lower() in resource.data.adminEmails; }
       allow read: if isOwner() || orgAdmin() || (signedIn() && request.auth.uid in resource.data.get('teachers', {}));
       allow create, delete: if isOwner();
-      // Admins choose the branding and who their teachers may work with.
-      allow update: if isOwner() || (active() && orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().hasOnly(resource.data.teachers.keys()));
+      // Admins choose the branding and who their teachers may work with. Nobody takes a teacher out from a browser, a
+      // super admin and the teacher included: the server does it, with their classes (functions/orgs/leave-core.js).
+      allow update: if (isOwner() && request.resource.data.get('teachers', {}).keys().hasAll(resource.data.get('teachers', {}).keys()))
+        || (active() && orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().toSet() == resource.data.teachers.keys().toSet());
       // A teacher saying yes to an invitation, or making their account with the organisation's
       // invitation code, adds themselves, and only themselves, within its limit of teachers.
       allow update: if active() && !(request.auth.uid in resource.data.get('teachers', {}))
@@ -1888,15 +1896,6 @@ service cloud.firestore {
                 || (get(/databases/$(database)/documents/orgInvites/$(request.resource.data.teachers[request.auth.uid].invite)).data.get('admin', false) == true
                     && request.resource.data.adminEmails == resource.data.get('adminEmails', []).concat([request.auth.token.get('email', '').lower()]))))
         );
-      // A teacher moving to another organisation (its invitation, accepted in the same write) takes
-      // themselves out of this one, and out of its admins. Its only admin can't: someone has to run it.
-      allow update: if active() && request.auth.uid in resource.data.get('teachers', {})
-        && !(request.auth.uid in request.resource.data.teachers)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teachers', 'adminEmails'])
-        && request.resource.data.teachers.diff(resource.data.teachers).affectedKeys().hasOnly([request.auth.uid])
-        && request.resource.data.get('adminEmails', []) == resource.data.get('adminEmails', []).removeAll([request.auth.token.get('email', '').lower()])
-        && (!orgAdmin() || request.resource.data.adminEmails.size() > 0)
-        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.get('org', id) != id;
       // Counting a class or learner as it is added (see countedIn): its teachers and admins add one
       // at a time, within the limit. scripts/space.mjs recounts every 15 minutes.
       allow update: if active() && (request.auth.uid in resource.data.get('teachers', {}) || request.auth.token.get('email', '').lower() in resource.data.get('adminEmails', []))

@@ -226,10 +226,12 @@ export class StandInCall {
   async updateInputSettings(s: { video?: { processor: { type: string; config?: { source?: ArrayBuffer } } } }) {
     if (!s.video) return;
     const p = s.video.processor, how = localStorage.getItem('mockbg');
+    this.put({ bg: '' }); // the worst that can happen: nothing is behind them until the new one is there
     if (how === 'slow') await new Promise((r) => setTimeout(r, 1500));
     if (how === 'fails' && p.type !== 'none') throw Error('not supported');
     this.put({ bg: p.config?.source ? await smaller(p.config.source) : p.type === 'none' ? '' : 'blur' });
   }
-  async setInputDevicesAsync() { /* one of each */ }
+  // One of each. Another camera starts with nothing behind the person.
+  async setInputDevicesAsync(d: { videoDeviceId?: string }) { if (d.videoDeviceId) this.put({ bg: '' }); }
   meetingSessionSummary() { return { id: 'standin' }; }
 }

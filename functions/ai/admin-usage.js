@@ -4,7 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { AI_FEATURES, isAdminAccount, validateLimits } from './feature-usage.js';
 import { isGenerationAdmin } from './allowance.js';
-import { MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD } from './budget.js';
+import { MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD, PRICE_REVIEW_AFTER } from './budget.js';
 import { validateReleases, validateTestingAccess } from './feature-release.js';
 import { MAX_WEEKLY_MICRO_USD, START_WEEKLY_MICRO_USD, WEEKLY_PLANS, amountFor, kindsOf, lookBack, onRef, shownPercent, shownRef, planOf, readWeeklySettings, weekEnd, weekId, weeklySettings, weeklySettingsRef } from './weekly.js';
 import { JOB_RATES } from './weekly-estimates.js';
@@ -22,7 +22,7 @@ export const capAfter=(now,on,typed)=>!on?undefined:!now.on?WEEKLY_MONTHLY_LIMIT
 const worth={task:JOB_RATES.taskMake.base,picture:JOB_RATES.picture.base,plan:JOB_RATES.lessonPlan.base};
 async function weekSettings(db){
  const settings=await readWeeklySettings(db),used=await monthUse(db,settings.on);
- return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared,monthOut:monthIsOut(settings.monthCapMicroUsd-used.all),monthStartsAgainAt:nextMonth()};
+ return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared,monthOut:monthIsOut(settings.monthCapMicroUsd-used.all),monthStartsAgainAt:nextMonth(),pricesGoodUntil:PRICE_REVIEW_AFTER};
 }
 export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSeconds:60},async req=>{
  if(!req.auth)throw new HttpsError('unauthenticated','Sign in with your own super-admin account.');

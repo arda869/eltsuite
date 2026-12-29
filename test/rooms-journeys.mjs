@@ -456,13 +456,16 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // The same list in the call.
     await l.locator('.rm-strip').getByRole('button', { name: 'More' }).click(); g = await list(l); await g.locator('[aria-checked=true]').getByText('Waves').waitFor(); await g.getByRole('menuitemradio', { name: 'Garden window' }).click(); await g.locator('[aria-checked=true]').getByText('Garden window').waitFor(); need(await l.evaluate(() => localStorage['ll.callBg']) === 'garden-window', 'The choice isn’t remembered');
     await l.getByRole('menuitemradio', { name: 'Quiet library' }).click(); await l.locator('.ks-bg[aria-checked=true]').getByText('Quiet library').waitFor(); need(got.filter((u) => u.includes('/rooms/') && !u.includes('/small/')).length === 1, 'Only the room she chose should be fetched whole');
+    // One background after another, and another camera: still nobody saw her room.
+    await until(() => seen(l, 'learner'), 'Her camera didn’t come back after a change of background'); await l.evaluate(async () => (await import('/src/lib/callEngine.ts')).useDevice('videoinput', 'c2')); await until(() => seen(l, 'learner'), 'Her camera didn’t come back after a change of camera'); need(/^data:image/.test(await bg(l, 'learner')) && !(await bare(l)).includes('Mia'), 'Her room was seen while something changed');
     await l.keyboard.press('Escape'); await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click(); await ask.waitFor();
     // A device where backgrounds don't work: said before joining, and then it is up to her.
     await l.evaluate(() => localStorage.setItem('mockbg', 'fails')); await ask.click(); await look.getByText('Your background doesn’t work on this device. People will see your room when your camera is on.').waitFor(); await axe(l, 'Rooms: no background', out);
     await look.getByRole('button', { name: 'Join', exact: true }).click(); await until(() => seen(l, 'learner'), 'She was told, and her camera should be on'); await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click();
     // The teacher, straight in there: the camera stays off until they say.
     const pane = p.locator('.rm-pane'), mine = () => p.evaluate(async () => (await import('/src/lib/callEngine.ts')).engineState());
-    await p.evaluate(async () => { const e = await import('/src/lib/callEngine.ts'); window.__bare = []; await e.setBackground('blur'); e.toggleCam(); e.toggleCam(); }); // it is off, on this device
+    await p.evaluate(async () => { const e = await import('/src/lib/callEngine.ts'); window.__bare = []; await e.setBackground('blur'); }); need(!(await seen(p, 'teacher')) && !(await bare(p)), 'The teacher’s room was seen when the background failed: ' + await bare(p));
+    await p.evaluate(async () => { const e = await import('/src/lib/callEngine.ts'); e.toggleCam(); e.toggleCam(); }); // on, as they say, and off
     await pane.getByText('Your background doesn’t work on this device.').or(p.getByText('People will see your room')).first().waitFor(); await p.evaluate(() => localStorage.removeItem('mockbg'));
     // The teacher's own picture comes from the picture window, over the lesson, and stays after the menu has gone.
     await pane.getByRole('button', { name: 'More', exact: true }).first().click(); g = await list(p); await axe(p, 'Rooms: the backgrounds in a call', out); await g.getByRole('menuitemradio', { name: 'Your own picture' }).click();

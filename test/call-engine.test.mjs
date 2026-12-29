@@ -33,7 +33,7 @@ globalThis.localStorage = { m: { 'll.callNoise': '1', 'll.callBg': 'none' }, get
 globalThis.location = { origin: 'https://example.test' };
 class Fake {
   static live = null; static made = 0; static log = []; static sizes = []; static others = {}; static bad = {};
-  static supportedBrowser() { return { supportsVideoProcessing: Fake.can }; } static can = true; static inputs = null; static seen = [];
+  static supportedBrowser() { return { supportsVideoProcessing: Fake.can }; } static can = true; static inputs = null; static camera = null; static seen = [];
   static getCallInstance() { return Fake.live ?? undefined; }
   static createCallObject() { if (Fake.live) throw Error('Duplicate DailyIframe instances are not allowed'); Fake.made++; return (Fake.live = new Fake()); }
   h = {}; room = ''; mic = false; cam = false;
@@ -50,10 +50,12 @@ class Fake {
   async destroy() { Fake.live = null; Fake.log.push('destroy'); }
   participants() { return this.room ? { local: { session_id: 'me', user_name: 'Mia', local: true, owner: false, tracks: { audio: { state: this.mic ? 'playable' : 'off' }, video: { state: this.cam ? 'playable' : 'off' } } }, ...Fake.others } : {}; }
   localAudio() { return this.mic; } localVideo() { return this.cam; }
-  setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; if (v && this.room) Fake.seen.push(this.behind ?? 'room'); }
-  async startCamera(o) { this.mic = !o.startAudioOff; this.cam = !o.startVideoOff; this.emit('started-camera'); } async setInputDevicesAsync() {}
+  setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; this.sent(); }
+  // What the others see, each time anything about the camera changes. The worst case: nothing is behind the person while a background is put on, and on another camera.
+  sent() { if (this.cam && this.room) Fake.seen.push(this.behind && this.behind !== 'none' ? this.behind : 'room'); }
+  async startCamera(o) { this.mic = !o.startAudioOff; this.cam = !o.startVideoOff; this.emit('started-camera'); } async setInputDevicesAsync(d) { if (d.videoDeviceId) { this.behind = undefined; this.sent(); await Fake.camera?.(); this.sent(); } }
   async updateReceiveSettings(w) { Fake.sizes.push(w); }
-  async updateInputSettings(s) { if (!Fake.inputs) throw Error('unsupported'); if (s.video) { await Fake.inputs(s.video.processor); this.behind = s.video.processor.type; } }
+  async updateInputSettings(s) { if (!Fake.inputs) throw Error('unsupported'); if (s.video) { this.behind = undefined; this.sent(); await Fake.inputs(s.video.processor); this.behind = s.video.processor.type; this.sent(); } }
   async enumerateDevices() { throw Error('unsupported'); }
 }
 globalThis.__FakeDaily = Fake;
@@ -69,7 +71,7 @@ const real = setTimeout;
 const quick = async (f) => { globalThis.setTimeout = (g, ms, ...a) => real(g, Math.min(ms, 20), ...a); try { return await f(); } finally { globalThis.setTimeout = real; } };
 const warn = console.warn, err = console.error;
 let n = 0;
-const fresh = async () => { Fake.live = null; Fake.made = 0; Fake.log = []; Fake.bad = {}; Fake.can = true; Fake.inputs = null; Fake.seen = []; localStorage.m = { 'll.callNoise': '1', 'll.callBg': 'none' }; console.warn = console.error = () => {}; return import(pathToFileURL(join(out, 'engine.mjs')) + '?' + n++); };
+const fresh = async () => { Fake.live = null; Fake.made = 0; Fake.log = []; Fake.bad = {}; Fake.can = true; Fake.inputs = null; Fake.camera = null; Fake.seen = []; localStorage.m = { 'll.callNoise': '1', 'll.callBg': 'none' }; console.warn = console.error = () => {}; return import(pathToFileURL(join(out, 'engine.mjs')) + '?' + n++); };
 test.afterEach(() => { console.warn = warn; console.error = err; });
 const main = { url: 'https://d/class', title: 'Class', kind: 'video', classId: 'c1' };
 const group = (x = 'g1') => ({ url: 'https://d/' + x, title: x, kind: 'video', classId: 'c1', group: x, camOff: true });
@@ -143,6 +145,50 @@ test('a background goes with the person to a group and back, and one that can’
   globalThis.fetch = async () => { throw Error('offline'); }; await e.setBackground('garden-window');
   assert.equal(e.engineState().bg, 'blur'); assert.equal(localStorage.m['ll.callBg'], 'blur'); assert.equal(Fake.live.cam, true); assert.match(e.engineState().error, /We couldn’t get that background/);
   await e.setBackground('none'); assert.equal(put.at(-1).type, 'none'); assert.equal(e.engineState().error, undefined); assert.equal(localStorage.m['ll.callBg'], 'none');
+});
+// Backgrounds that are put on when the test says so.
+const byHand = () => { const put = picture(), gates = []; Fake.inputs = (p) => new Promise((yes, no) => { put.push(p); gates.push({ yes, no: () => no(Error('x')) }); }); return { put, gates }; };
+const unseen = (why) => assert.ok(!Fake.seen.includes('room'), `${why}: ${Fake.seen}`);
+test('None and then a background, pressed quickly with Join: the room isn’t seen while the first is still going', async () => {
+  const e = await fresh(), { put, gates } = byHand(); localStorage.m['ll.callBg'] = 'blur';
+  e.startPreview(main); await soon(); gates[0].yes(); await soon(); assert.equal(e.engineState().bg, 'blur');
+  void e.setBackground('none'); await soon(); void e.setBackground('garden-window'); await soon();
+  await e.startEngine(main); await soon(); assert.equal(Fake.live.cam, false); unseen('Joined');
+  gates[1].yes(); await soon(); assert.equal(Fake.live.cam, false); unseen('None has come through'); assert.equal(put.at(-1).type, 'background-image');
+  gates[2].yes(); await soon(); assert.equal(Fake.live.cam, true); assert.equal(e.engineState().bg, 'garden-window'); unseen('At the end'); assert.deepEqual([...new Set(Fake.seen)], ['background-image']);
+});
+test('in a call, the room isn’t seen while a background loads, is changed for another, or fails', async () => {
+  const e = await fresh(), { gates } = byHand();
+  await e.startEngine(main); await soon(); assert.equal(Fake.live.cam, true); Fake.seen = []; // no background: they are seen, as they chose
+  // The first one: the camera waits from the moment it is chosen, also while its picture is fetched.
+  let come; globalThis.fetch = (u) => new Promise((r) => (come = () => r({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new TextEncoder().encode(u).buffer })));
+  void e.setBackground('garden-window'); assert.equal(Fake.live.cam, false); await soon(); come(); await soon(); assert.equal(Fake.live.cam, false); gates[0].yes(); await soon(); assert.equal(Fake.live.cam, true); unseen('The first');
+  // Another: the one before stays until the new picture is here.
+  void e.setBackground('classroom'); await soon(); assert.equal(Fake.live.cam, true); come(); await soon(); assert.equal(Fake.live.cam, false); gates[1].yes(); await soon(); assert.equal(Fake.live.cam, true); assert.equal(e.engineState().bg, 'classroom'); unseen('Another');
+  // One that fails, twice: the camera stays off, and they are told.
+  void e.setBackground('blur'); await soon(); gates[2].no(); await soon(); gates[3].no(); await soon(); assert.equal(Fake.live.cam, false); assert.match(e.engineState().error, /Your camera is off/); unseen('Failed');
+  // Trying again after that, with the camera turned on knowingly in between.
+  e.toggleCam(); assert.equal(Fake.live.cam, true); Fake.seen = []; void e.setBackground('blur'); assert.equal(Fake.live.cam, false); await soon(); gates[4].yes(); await soon(); assert.equal(Fake.live.cam, true); unseen('Tried again');
+  // Turned off, by them or by the teacher, while it waits: it stays off.
+  void e.setBackground('garden-window'); await soon(); come(); await soon(); e.toggleCam(); gates[5].yes(); await soon(); assert.equal(Fake.live.cam, false);
+});
+test('a background is put on again for another camera before it is seen', async () => {
+  const e = await fresh(), { gates } = byHand(); let ready; Fake.camera = () => new Promise((r) => (ready = r)); localStorage.m['ll.callBg'] = 'blur';
+  await e.startEngine(main); await soon(); gates[0].yes(); await soon(); assert.equal(Fake.live.cam, true);
+  void e.useDevice('videoinput', 'c2'); await soon(); assert.equal(Fake.live.cam, false); ready(); await soon(); assert.equal(Fake.live.cam, false); gates[1].yes(); await soon(); assert.equal(Fake.live.cam, true); assert.equal(e.engineState().bg, 'blur'); assert.equal(e.engineState().cams, 'c2'); unseen('Another camera');
+  // Before joining too, with Join pressed at once.
+  const f = await fresh(), two = byHand(); Fake.camera = () => new Promise((r) => (ready = r)); localStorage.m['ll.callBg'] = 'blur';
+  f.startPreview(main); await soon(); two.gates[0].yes(); await soon(); void f.useDevice('videoinput', 'c2'); await soon(); await f.startEngine(main); await soon(); assert.equal(Fake.live.cam, false); ready(); await soon(); two.gates[1].yes(); await soon(); assert.equal(Fake.live.cam, true); unseen('Another camera in the preview');
+  // Without a background nothing waits.
+  const g = await fresh(); await g.startEngine(main); await soon(); await g.useDevice('videoinput', 'c2'); assert.equal(Fake.live.cam, true);
+});
+test('to a group and back, and from one tool to the other, with a background still on its way', async () => {
+  const e = await fresh(), { gates } = byHand(); localStorage.m['ll.callBg'] = 'blur';
+  await e.startEngine(main); await soon(); await e.startEngine(group()); await soon(); assert.equal(Fake.live.cam, false); await e.startEngine(main); await soon(); assert.equal(Fake.live.cam, false); unseen('Moving');
+  for (const g of gates) g.yes(); await soon(); assert.equal(Fake.live.cam, true, 'The camera was on, so it comes back'); unseen('Back');
+  // To our own tool, which has none, and to Daily again.
+  const own = { url: 'own:class-c1', title: 'Class', kind: 'video', classId: 'c1' }; await e.startEngine(own); await soon(); assert.equal(globalThis.__own.cam, false); assert.match(e.engineState().error, /Backgrounds don’t work in this call\. Your camera is off/); unseen('Our own tool');
+  await e.startEngine(main); for (let i = 0; i < 3; i++) { await soon(); gates.at(-1).yes(); } await soon(); unseen('Daily again');
 });
 test('our own tool has no backgrounds: said before joining, and without a preview the camera waits', async () => {
   const own = { url: 'own:class-1', title: 'Class', kind: 'video', classId: 'c9' }, e = await fresh(); localStorage.m['ll.callBg'] = 'sage';

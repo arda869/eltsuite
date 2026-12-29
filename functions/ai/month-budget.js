@@ -49,6 +49,18 @@ export function realCost(calls, held) {
   const known = calls.reduce((sum, a) => sum + (Number.isSafeInteger(a.costMicroUsd) ? a.costMicroUsd : 0), 0);
   return calls.some(a => !Number.isSafeInteger(a.costMicroUsd)) ? Math.max(held, known) : known;
 }
+/**
+ * The end of work whose calls each settle nothing themselves (a picture, a recording): what they really cost takes the
+ * place of what was kept back. `generations`: the ledger's names for this run's calls (costs/context.js); `action`: only
+ * the calls of this kind, when others in the same run settle their own. A fault here leaves what was kept back.
+ */
+export async function settleKept(db, { budget, amount, since, generations, action }) {
+  const calls = (await Promise.all([...generations].map(id => db.collection('aiCostAttempts').where('generationId', '==', id).get()))).flatMap(found => found.docs.map(d => d.data()))
+    .filter(a => a.startedAt >= since && (!action || a.action === action));
+  const real = realCost(calls, amount);
+  await db.runTransaction(async tx => { const now = committed(await tx.get(budget)); tx.update(budget, { committedMicroUsd: Math.max(0, now - amount + real) }); });
+  return real;
+}
 // The features whose calls no monthly budget counted while the week was off. Pictures share one with lesson media,
 // which did have a budget, so those are told apart by what the call was for.
 const UNCOUNTED = new Set(['designerImage', 'videoImage', 'videoPlan', 'videoScene', 'song', 'lyrics', 'speech', 'transcription', 'dialogue', 'writingFeedback', 'pronunciation', 'speakingPractice', 'speakingFeedback']);

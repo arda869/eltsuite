@@ -1,5 +1,5 @@
-import { monthCap } from './month-budget.js';
-import {markCostFailure} from '../costs/context.js';
+import { monthCap, settleKept } from './month-budget.js';
+import {costContext,markCostFailure} from '../costs/context.js';
 import {routedImageResponse} from './image-provider.js';
 import {liveMediaModelFor} from './live-routing.js';
 import {HttpsError} from 'firebase-functions/v2/https';
@@ -33,6 +33,7 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
  if(source.answerKeyImageStart!==undefined&&spec.sourceImage>source.answerKeyImageStart)throw new HttpsError('invalid-argument','Choose an illustration from the worksheet, not an answer-key page.');
  const policy=await usageContext(db,req.auth),month=new Date().toISOString().slice(0,7),budget=db.doc((policy.isAdmin?'aiAdminBudgets/':'aiBudgets/')+month),deadline=Date.now()+350000;
  const imageModel=await liveMediaModelFor('import_picture','gpt-image-2.5-flare',{db});
+ let kept=0;const since=Date.now();
  const acquired=await db.runTransaction(async tx=>{
   const [p,b,u,a,g]=await Promise.all([tx.get(ref),tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
   if(p.exists)return false;
@@ -40,14 +41,14 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
   const cap=await monthCap(tx,db,policy);
   await chargeFeature(tx,db,policy,'lessonImage',{job:'importPicture'});
   const r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin,cap);
-  tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});tx.create(ref,{status:'running',spec,createdAt:Timestamp.now(),reservedMicroUsd:r.amount});return true;
+  tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});tx.create(ref,{status:'running',spec,createdAt:Timestamp.now(),reservedMicroUsd:r.amount});kept=r.amount;return true;
  });
  if(!acquired)return result(id,(await ref.get()).data());
  const run=meteredImportReview({db,budget,job,policy,apiKey,model});
  let jpeg='',quality={passed:false,summary:'The illustration has not passed its source comparison.',issues:[]};
  try{
   for(let attempt=0;attempt<2;attempt++){
-   if(attempt){if(Date.now()+45000>=deadline)break;await db.runTransaction(async tx=>{const b=await tx.get(budget),r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin,await monthCap(tx,db,policy));tx.update(budget,{committedMicroUsd:r.balance});tx.update(ref,{reservedMicroUsd:2*r.amount});});}
+   if(attempt){if(Date.now()+45000>=deadline)break;kept=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin,await monthCap(tx,db,policy));tx.update(budget,{committedMicroUsd:r.balance});tx.update(ref,{reservedMicroUsd:2*r.amount});return 2*r.amount;});}
    const prompt=`Recreate ONLY the illustration inside this source-page region: x=${spec.x}%, y=${spec.y}%, width=${spec.width}%, height=${spec.height}%. The supplied image is the original reference, not a new creative brief. Match the original illustration as closely as possible. Preserve exact object counts, identity, colours, relative positions, actions, facial expressions and any labels needed to answer the activity. Clean scan noise and paper shadows while retaining the illustration's content and style. Do not draw a whole worksheet, surrounding questions, answer key, unrelated page content, borders or extra objects. Do not infer unreadable details. Retain attribution separately in the task text. Illustration details: ${spec.recreationPrompt}. ${attempt?'The previous version failed comparison. Correct these differences: '+quality.issues.join('; '):''}`;
    const sourceSize=jpegSize(Buffer.from(original.split(',')[1],'base64')),ratio=sourceSize.width*spec.width/(sourceSize.height*spec.height),size=ratio>1.25?'1536x1024':ratio<.8?'1024x1536':'1024x1024';
    const response=await routedImageResponse('import_picture',{apiKey,resolvedModel:imageModel,timeoutMs:Math.min(180000,deadline-Date.now()-30000),request:{model:'gpt-image-2.5-flare',images:[{image_url:original}],prompt,n:1,size,quality:'low',output_format:'jpeg',output_compression:65}});
@@ -63,4 +64,6 @@ export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
   }
   const saved={status:'ready',jpeg,qualityPassed:quality.passed,summary:quality.summary,issues:quality.issues,completedAt:Timestamp.now()};await ref.update(saved);return result(id,saved);
  }catch{if(!jpeg)markCostFailure();const failed={status:jpeg?'ready':'failed',jpeg,qualityPassed:false,summary:jpeg?'The first recreation is available, but its correction could not finish.':'The source illustration could not be recreated.',issues:['Review the source crop and description. Adjust them before trying another recreation, or attach the source picture in the task editor.']};await ref.update(failed);return result(id,failed);}
+ // The checks settle themselves; the pictures give back what they didn't cost, whether or not one was made.
+ finally{await settleKept(db,{budget,amount:kept,since,generations:costContext.getStore()?.generations??[],action:'import_picture'}).then(real=>ref.update({reservedMicroUsd:real})).catch(()=>console.error('ai_media_settlement_failed'));}
 }

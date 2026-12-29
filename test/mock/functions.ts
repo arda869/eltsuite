@@ -519,6 +519,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
+  // Out of an organisation and its classes: the real service, against the mock databases. `mockLeaverDown`: no answer from it.
+  if (name === 'organisationTeacher') {
+    if (sessionStorage.getItem('mockLeaverDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ organisationTeacherService }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/orgs/leave-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await organisationTeacherService({ db: adminDb, rtdb: null, tools: {} } as never, (u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
+  }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
     const match = learnerNamed(record?.roster ?? [], d.name);
@@ -790,7 +798,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
       Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
     }
-    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth() }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth(), pricesGoodUntil: Date.now() + Number(localStorage.getItem('mockPriceDays') ?? 90) * 864e5 }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
     if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 

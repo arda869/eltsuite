@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { chatsFollowClass, teachersIn } from './class-shut.js';
+import { hasTeacher } from '../orgs/no-teacher.js';
 import { CLASS_CHAT, messageRules, isClassChat, shutState } from './class-rules.js';
 
 // The chat every class has while its messages and its class chat are on. Only this file makes one or changes who is in
@@ -15,9 +16,10 @@ const validId = (v) => typeof v === 'string' && v.length > 0 && v.length < 150 &
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const open = (c) => !!c && c.status !== 'deleted' && c.status !== 'session' && !c.session;
 
-/** The class's teachers, in its chat: key → name. One who can only look stays if they were in it already. */
+/** The class's teachers, in its chat: key → name. One who can only look stays if they were in it already. A class that
+ *  waits for a teacher has nobody: its chat goes on for its learners, and whoever takes it over is let in. */
 function teachersOf(c, was = []) {
-  return new Map([[c.teacherId, c.teacherName || ''], ...Object.entries(c.coTeachers ?? {}).filter(([k, t]) => t?.role === 'co' || was.includes(k)).map(([k, t]) => [k, t?.name || ''])]);
+  return new Map([...(hasTeacher(c) ? [[c.teacherId, c.teacherName || '']] : []), ...Object.entries(c.coTeachers ?? {}).filter(([k, t]) => t?.role === 'co' || was.includes(k)).map(([k, t]) => [k, t?.name || ''])]);
 }
 const chatOfClass = (db, classId) => db.collection('chats').where('classId', '==', classId).where('createdBy', '==', CLASS_CHAT).limit(1);
 const orgPolicy = async (tx, db, c) => (validId(c.org) ? (await tx.get(db.doc(`orgs/${c.org}`))).data()?.policy : null) ?? null;
@@ -40,7 +42,7 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
     if (!open(c)) return '';
     const r = messageRules(c, await orgPolicy(tx, db, c));
     let there = (await tx.get(chatOfClass(db, classId))).docs[0], adopt = false;
-    if (!there && (!make || !r.chat || c.status === 'archived')) return '';
+    if (!there && (!make || !r.chat || c.status === 'archived' || !teachersOf(c).size)) return ''; // no new chat without a teacher in it
     if (!there) {
       const own = teachersOf(c), all = (await tx.get(root.collection('learners'))).docs;
       there = (await tx.get(db.collection('chats').where('classId', '==', classId))).docs

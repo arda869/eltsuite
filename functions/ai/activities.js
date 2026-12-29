@@ -1,3 +1,4 @@
+import { fixedSchema, fixedText } from './cached-text.js';
 import { splitKey, mergeKey } from './import-question-core.js';
 import { nativeImportedElements, importRequirements } from './import-elements.js';
 import { IMPORT_ELEMENT_SCHEMA, IMPORT_TYPES } from './import-types.js';
@@ -284,3 +285,6 @@ export function nativeVersions(task,index,enabled=true,type='lesson') {
 }
 
 // The response remains trusted data; new native elements are constructed above, never supplied as arbitrary JSON.
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(activityInstructions, taskCreationCatalogue(false), taskCreationCatalogue(true));
+fixedSchema(activitySchema, taskCreationSchema(false), taskCreationSchema(true));

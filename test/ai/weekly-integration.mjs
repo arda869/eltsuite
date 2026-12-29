@@ -31,7 +31,7 @@ assert.equal((await holds('wk_ayla')).length,0,'the week is off');
 await assert.rejects(call(ayla,{action:'weekGet'}),{code:'permission-denied'});
 await assert.rejects(call(ayla,{action:'weekSave',on:true,plans:{free:9e8,teacher:9e8,ai:9e8,video:9e8,school:9e8},version:0}),{code:'permission-denied'});
 await assert.rejects(call(ayla,{action:'weekLookBack'}),{code:'permission-denied'});
-let settings=await call(boss,{action:'weekGet'});assert.equal(settings.on,false);assert.equal(settings.plans.teacher,1150000);
+let settings=await call(boss,{action:'weekGet'});assert.equal(settings.on,false);assert.equal(settings.pricesGoodUntil,(await import('../../functions/ai/budget.js')).PRICE_REVIEW_AFTER);assert.equal(settings.plans.teacher,1150000);
 // The limit for all teachers together moves with the switch, in the same write: 20 off, 100 on, whatever is sent.
 const capNow=async()=>(await usageContext(db,ayla)).monthCapMicroUsd??20_000_000,control=async()=>(await db.doc('aiWeeklySettings/control').get()).data();
 assert.equal(settings.monthCapMicroUsd,20_000_000);assert.equal(await capNow(),20_000_000);
