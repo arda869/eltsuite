@@ -2,10 +2,11 @@ import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
+import { readNames } from '../lib/nameList';
 import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
 import { LimitError } from '../lib/limitError';
-import { ask, tell } from '../lib/ask';
+import { ask, askChoice, tell } from '../lib/ask';
 import { openAsLearner, openAsUser } from '../lib/proxy';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useClassAnswers } from '../lib/reports';
@@ -68,7 +69,8 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const pickable = org ? Object.entries(org.teachers).filter(([uid]) => uid !== user?.uid && !inClass.has(uid)) : [];
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const nPicked = Object.values(picked).filter(Boolean).length;
-  const nTyped = outsideOk ? names.split('\n').filter((n) => n.trim()).length : 0;
+  const typing = useMemo(() => readNames(outsideOk ? names : ''), [names, outsideOk]), nTyped = typing.lines.length;
+  const asked = useRef(''); // these words were asked about: trying again doesn't ask twice
   const addForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!adding) return;
@@ -112,7 +114,20 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     if (busy === 'add') return;
     const chosen = pickable.filter(([uid]) => picked[uid]);
     const from = Object.fromEntries(chosen.map(([uid, t]) => [t.name || t.email, uid]));
-    const list = [...(outsideOk ? names.split('\n').map((n) => n.trim()).filter(Boolean) : []), ...Object.keys(from)];
+    const { lines, split } = typing;
+    let typed = lines;
+    // “Mia, Leo, Ana” in one line, or numbers before the names: one learner each, if the teacher says so.
+    if (split && asked.current !== names) {
+      const say = await askChoice(tr(split.length === 1 ? 'Is this 1 learner?' : `Is this ${split.length} learners?`), {
+        list: split, ok: tr(split.length === 1 ? 'Yes, 1 learner' : `Yes, ${split.length} learners`), alt: lines.length === 1 ? 'Keep as one name' : 'Keep each line as one name',
+        after: lines.length === 1 ? 'If this is one person, like “Smith, Anna”, keep it as one name.' : undefined,
+      });
+      if (say === 'cancel') return;
+      typed = say === 'ok' ? split : lines;
+      asked.current = typed.join('\n');
+      setNames(asked.current);
+    }
+    const list = [...typed, ...Object.keys(from)];
     const existing = new Set(learners.map((l) => looseName(l.displayName)));
     const dupes = list.filter((n) => {
       const key = looseName(n);
@@ -150,8 +165,9 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     } catch (err) {
       console.error(err);
       // Whoever was added leaves the box, so trying again adds only the others.
-      const done = new Set(added.map((a) => a.name)), left = names.split('\n').filter((n) => n.trim() && !done.has(n.trim().slice(0, LEARNER_NAME_MAX)));
-      setNames(left.join('\n'));
+      const done = new Set(added.map((a) => a.name)), left = typed.filter((n) => !done.has(n.slice(0, LEARNER_NAME_MAX)));
+      asked.current = left.join('\n');
+      setNames(asked.current);
       setPicked((p) => Object.fromEntries(Object.entries(p).filter(([uid]) => !added.some((a) => from[a.name] === uid))));
       setError(err instanceof LimitError ? err.message + (added.length ? ' The learners added before the limit are in the list.' : '')
         : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones listed here. Check your connection and try again.`) : tr('We couldn’t add these learners. Check your connection and try again.'));
@@ -317,7 +333,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       ) : (
         <Window size="sm" steady title={tr('Add learners')} onClose={close} className="lr-adding" note={error ? <span className="error" role="alert">{error}</span> : undefined} actions={<>
           <button type="button" className="btn" disabled={busy === 'add'} onClick={close}>Cancel</button>
-          <button type="submit" form="lr-add" className="btn primary" disabled={busy === 'add' || nTyped + nPicked === 0}>{busy === 'add' ? 'Adding…' : tr(nTyped + nPicked === 1 ? 'Add 1 learner' : `Add ${nTyped + nPicked || ''} learners`).replace('  ', ' ')}</button>
+          <button type="submit" form="lr-add" className="btn primary" disabled={busy === 'add' || nTyped + nPicked === 0}>{busy === 'add' ? 'Adding…' : tr(typing.split ? 'Add learners' : nTyped + nPicked === 1 ? 'Add 1 learner' : `Add ${nTyped + nPicked || ''} learners`).replace('  ', ' ')}</button>
         </>}>
           <form id="lr-add" className="lr-form" ref={addForm} onSubmit={add}>
             {org && (

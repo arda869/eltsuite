@@ -1,3 +1,4 @@
+import { DateField } from '../components/DateField';
 import { tapWords } from '../lib/tapWords';
 import { localDay } from '../lib/days';
 import { learnerHtml } from '../lib/identity';
@@ -138,7 +139,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
       <div className="cal-settings">
         <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
         <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? localDay() : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
-        {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<input type="date" value={a.start} onChange={e => set({ start: e.target.value })} onKeyDown={stop} /></label>}
+        {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<DateField label={a.view === 'month' ? 'Month of' : 'Starts on'} required quick="today" value={a.start} onChange={d => d && set({ start: d })} onKeyDown={stop} /></label>}
         {pair && <label className="cal-pair-len">Meeting<span>{pairLength(a.step)}, one slot</span></label>}
         {a.view === 'week' && <label>Days<NSelect value={String(a.days)} onChange={e => set({ days: Number(e.target.value) })}><option value="5">Five (Monday to Friday)</option><option value="7">Seven</option></NSelect></label>}
         {a.view === 'day' && !a.start && <label>Day<NSelect value={String(a.weekday)} onChange={e => set({ weekday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</NSelect></label>}

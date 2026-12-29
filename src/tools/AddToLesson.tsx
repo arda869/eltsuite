@@ -32,7 +32,7 @@ const day = (at: number) => {
 };
 type Rows = { items: Item[]; topics: Record<string, string>; when: Record<string, number> };
 
-type Kind = ToolKind | 'flash' | 'minigame' | 'pdf' | 'recording' | 'video';
+type Kind = ToolKind | 'task' | 'flash' | 'minigame' | 'pdf' | 'recording' | 'video';
 const NOTE: Partial<Record<Kind, string>> = {
   write: 'You get a writing task in the lesson. When learners hand in, you’ll find their texts here and in the lesson.',
   say: 'The lesson gets the practice, with your examples. When learners send their recordings, you’ll find them here and in the lesson.',
@@ -41,15 +41,16 @@ const NOTE: Partial<Record<Kind, string>> = {
   minigame: 'The lesson gets a copy of the game, with the pictures and sounds. When you change the game here later, the lesson stays as it was.',
   pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
   recording: 'The lesson gets the recording, with the script. When you change the recording later, the lesson changes only when you choose Update lessons.',
+  task: 'The task goes at the end of the lesson. Learners can do the task when they can see the lesson.',
   video: 'The lesson gets the video, with the script.',
 };
 
-export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing = '', named, put, onClose }: { d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
+export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, onClose }: { d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
   const { user } = useAuth();
   const [taskName, setTaskName] = useState(file?.title ?? '');
-  const kind = (media ? (media.kind === 'video' ? 'video' : 'recording') : file!.kind) as Kind;
+  const kind = (task ? 'task' : media ? (media.kind === 'video' ? 'video' : 'recording') : file!.kind) as Kind;
   // A file nobody has named goes in under its own title, not as “Untitled chart”.
-  const d = media ? { id: media.id, title: media.name } : named ? { ...file!, title: taskName.trim() || file!.title } : isTool(kind) ? { ...file!, title: shownName(file!.title, kind, tool) } : file!;
+  const d = task ? { id: '', title: task.title } : media ? { id: media.id, title: media.name } : named ? { ...file!, title: taskName.trim() || file!.title } : isTool(kind) ? { ...file!, title: shownName(file!.title, kind, tool) } : file!;
   // “Open the lesson” is chosen after this window has gone, so it goes there itself.
   const navigate = useNavigate(), here = placeOf(useLocation(), d.title);
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
@@ -61,7 +62,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
   const [error, setError] = useState('');
   useEffect(() => {
     if (user) void allTeacherClasses(user.uid).then((l) => {
-      const live = l.filter((c) => c.status === 'active').sort((a, b) => a.name.localeCompare(b.name));
+      const live = l.filter((c) => (task ? c.id === task.classId : c.status === 'active')).sort((a, b) => a.name.localeCompare(b.name));
       setClasses(live);
       setClassId(live.find((c) => c.id === localStorage.getItem(LAST))?.id ?? live[0]?.id ?? '');
     }, () => { setClasses([]); setError('We couldn’t open your classes. Check your connection and try again.'); });
@@ -72,7 +73,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
     setRows(null);
     void Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics')).catch(() => null)]).then(([items, topics]) => {
       if (!on) return;
-      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'flashcards' && !x.givenPdf);
+      const list = items.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<Item, 'id'>) })).filter((x) => x.type !== 'flashcards' && !x.givenPdf && x.id !== task?.not);
       const when = Object.fromEntries(list.flatMap((x) => (x.schedule?.at ? [[x.id, x.schedule.at]] : [])));
       // The next lesson first, then the newest.
       const now = Date.now() - 12 * 3600_000, next = (x: Item) => (when[x.id] >= now ? when[x.id] : Infinity);
@@ -100,8 +101,8 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
       const item = rows?.items.find((x) => x.id === to);
       const place: Place = { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null };
       const { itemId, ready } = put ? { ...await put(place, d.title), ready: true } : await addToLesson(media ? { media, uid: user!.uid } : { ...file!, title: d.title }, media ? 'media' : kind as ToolKind | 'flash' | 'minigame', tool, place, way);
-      try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
-      onClose();
+      if (!task) try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
+      onClose(); onAdded?.();
       const name = item?.title ?? d.title;
       showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet. Open the lesson and choose “Let learners start”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
     } catch (e) {
@@ -111,7 +112,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
     }
   };
   // A PDF can’t be pasted: only the server makes the learner’s copy.
-  const copied: Thing | null = kind === 'pdf' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
+  const copied: Thing | null = kind === 'pdf' || kind === 'task' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
     <Window title="Add to a lesson" sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
@@ -119,9 +120,9 @@ export function AddToLesson({ d: file, tool = file?.tool, media, lack: missing =
       actions={<button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>
       {lack ? <p className="xt-lack">{lack}</p> : classes && !classes.length && !error ? <p className="xt-lack">No classes yet. Make a class in Classes, then add “{d.title}” to one of its lessons.</p> : <>
         {named && <label className="field"><span>Task title</span><input value={taskName} maxLength={120} disabled={busy} onChange={(e) => setTaskName(e.target.value)} /></label>}
-        <label className="field"><span>Class</span>
+        {!task && <label className="field"><span>Class</span>
           <ClassSelect value={classId} disabled={!classes || busy} classes={classes ?? []} placeholder="One moment…" onChange={setClassId} />
-        </label>
+        </label>}
         <div className="field"><span id="xt-lessons">Lesson</span>
           <div className="xt-lessons" role="radiogroup" aria-labelledby="xt-lessons" tabIndex={-1}>
             {!rows ? <p className="xt-wait" role="status">One moment…</p> : <>

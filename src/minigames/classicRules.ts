@@ -163,8 +163,6 @@ export function setTime(s: MiniSettings, n: number, found: boolean): number | nu
   if (!each || (found && s.why === WHY.say)) return null;
   return Math.round(each * (s.rush === false ? 1 : Math.max(0.5, 1 - n * 0.07)) + (found ? 15 : 0));
 }
-/** What the computer has, when it plays along: it answered some of the sets that are over. */
-export const computerScore = (game: MiniGame, play: MiniPlay) => Object.entries(play.a).reduce((n, [i, m]) => n + (m.r || m.x ? (chance(`${seedOf(play)}:${i}:computer`) < [0.45, 0.65, 0.85][levelOf(game.settings)] ? 20 : 0) : 0), 0);
 /** How many in a row were right first time, up to the last one answered. */
 export function streakOf(play: MiniPlay): number {
   const done = Object.values(play.a).filter((m) => m.r || m.x).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));

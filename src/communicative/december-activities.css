@@ -105,10 +105,10 @@
 .ca-form-fields fieldset.full { grid-column: 1 / -1; }
 .ca-form-fields legend { padding: 0 0 7px; font: 600 14px/1.4 var(--sans); }
 .ca-form-fields legend small { margin-left: 8px; font-weight: 400; color: var(--muted); }
-.ca-form-fields fieldset > input, .ca-form-fields textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--hair-strong); border-radius: 7px; padding: 9px 10px; background: var(--paper); color: var(--ink); font: 400 16px/1.4 var(--serif); }
-.ca-form-fields fieldset > input { min-height: 40px; }
+.ca-form-fields fieldset > input, .ca-form-fields .df input, .ca-form-fields textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--hair-strong); border-radius: 7px; padding: 9px 10px; background: var(--paper); color: var(--ink); font: 400 16px/1.4 var(--serif); }
+.ca-form-fields :is(fieldset > input, .df input) { min-height: 40px; }
 .ca-form-fields fieldset > small { display: block; margin-top: 5px; font: 400 12px/1.4 var(--sans); color: var(--muted); }
-.ca-form-fields fieldset.wrong > input, .ca-form-fields fieldset.wrong textarea { border-color: var(--wrong); }
+.ca-form-fields fieldset.wrong :is(input, .df input), .ca-form-fields fieldset.wrong textarea { border-color: var(--wrong); }
 .ca-form-fields fieldset.wrong .ca-field-feedback { color: var(--wrong); }
 .ca-form-options { display: flex; flex-wrap: wrap; gap: calc(10px * var(--dn-space, 1)) 16px; }
 .ca-form-options label { display: flex; align-items: center; gap: 6px; font: 400 15px var(--serif); }

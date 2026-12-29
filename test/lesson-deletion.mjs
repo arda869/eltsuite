@@ -14,12 +14,12 @@ try {
   const seed = async (id) => {
     await put(`items/${id}/tasks/${id}t`); await put(`items/${id}/tasks/${id}t/private/key`); await put(`items/${id}/private/plan`);
     for (let n = 0; n < (id === 'one' ? 230 : 2); n++) await put(`answers/${id}t_${n}`, { itemId: id });
-    await put(`mistakes/${id}m`, { itemId: id }); await put(`plays/${id}t_m_x`, { itemId: id }); await put(`surveyResponses/${id}s`, { itemId: id }); await put(`activities/${id}a`, { itemId: id }); await put(`activities/${id}a/views/x`);
+    await put(`mistakes/${id}m`, { itemId: id }); await put(`plays/${id}t_m_x`, { itemId: id }); await put(`privateNotes/${id}n`, { itemId: id, uid: 't' }); await put(`privateNotes/${id}co`, { itemId: id, uid: 'a colleague' }); await put(`surveyResponses/${id}s`, { itemId: id }); await put(`activities/${id}a`, { itemId: id }); await put(`activities/${id}a/views/x`);
     await put(`deckProgress/i_${id}_x`, { deckKey: `i_${id}` }); await put(`examRuns/t_${id}t_x`, { scope: `t_${id}t` }); await put(`examMarks/i_${id}_x`, { scope: `i_${id}` }); await put(`examMarks/t_${id}t~t_x`, { scope: `t_${id}t~t`, itemId: id });
     await put(`sayChecks/${id}c`, { itemId: id }); await put(`files/${id}v`, { itemId: id, use: 'say' }); await put(`files/${id}v_p0`, { itemId: id, use: 'say' }); await put(`files/${id}f`, { itemId: id });
     await put(`attendance/${id}_x`, { itemId: id }); await put(`recaps/${id}_x`, { itemId: id });
   };
-  const goes = (id) => [`items/${id}/tasks/${id}t`, `items/${id}/tasks/${id}t/private/key`, `items/${id}/private/plan`, `answers/${id}t_0`, `mistakes/${id}m`, `plays/${id}t_m_x`, `surveyResponses/${id}s`, `activities/${id}a`, `activities/${id}a/views/x`, `sayChecks/${id}c`, `files/${id}v`, `files/${id}v_p0`, `deckProgress/i_${id}_x`, `examRuns/t_${id}t_x`, `examMarks/i_${id}_x`, `examMarks/t_${id}t~t_x`];
+  const goes = (id) => [`items/${id}/tasks/${id}t`, `items/${id}/tasks/${id}t/private/key`, `items/${id}/private/plan`, `answers/${id}t_0`, `mistakes/${id}m`, `plays/${id}t_m_x`, `privateNotes/${id}n`, `privateNotes/${id}co`, `surveyResponses/${id}s`, `activities/${id}a`, `activities/${id}a/views/x`, `sayChecks/${id}c`, `files/${id}v`, `files/${id}v_p0`, `deckProgress/i_${id}_x`, `examRuns/t_${id}t_x`, `examMarks/i_${id}_x`, `examMarks/t_${id}t~t_x`];
   for (const id of ['one', 'kept', 'before']) await seed(id);
   await put('items/one', { title: 'One' }); await put('items/kept', { title: 'Kept' }); // “before” was deleted long ago
   assert.equal(await clearDeletedLesson(db, 'c', 'one'), false, 'never while the lesson is there');

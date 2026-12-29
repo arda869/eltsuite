@@ -304,7 +304,7 @@ try {
   await classHeight();
   assert.equal(new Set(classHeights).size, 1, 'New class keeps one height: ' + classHeights.join(', '));
   await moreDetails.click();
-  assert.equal(await newClass.getByLabel('Starts', { exact: true }).inputValue(), '2027-01-11', 'The date is kept while More details is closed');
+  assert.equal(await newClass.getByLabel('Starts', { exact: true }).getAttribute('data-day'), '2027-01-11', 'The date is kept while More details is closed');
   assert.equal(await className.inputValue(), 'B1 Evening', 'and so is the name');
   assert.equal(await colours.nth(2).getAttribute('aria-checked'), 'true', 'and the colour');
   await shot(p, '5.03-new-class');

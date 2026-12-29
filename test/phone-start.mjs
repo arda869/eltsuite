@@ -40,7 +40,7 @@ async function starts(s, BASE, axe) {
   // A computer has its row of templates, its stars and no phone parts.
   await s.p.goto(`${BASE}/collab`); await s.p.locator('.mk-make').waitFor(); await s.p.locator('.af-star').first().waitFor(); assert.equal(await s.p.locator('.pho-main, .row-swipe').count(), 0);
 }
-async function hold(p, x, y) { const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(650); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+async function hold(p, x, y) { await p.locator('.wait-cover').waitFor({ state: 'detached' }); const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(650); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
 
 async function hub(s, BASE, axe) {
   await s.p.evaluate(() => {

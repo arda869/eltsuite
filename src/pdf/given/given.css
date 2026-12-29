@@ -27,7 +27,7 @@
 
 .gv-give { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: 12px; }
 .gv-give .field { display: flex; flex-direction: column; gap: 4px; }
-.gv-give input[type='date'] { max-width: 200px; height: 36px; }
+.gv-give .df { max-width: 220px; }
 
 .gv-learners { display: flex; flex-direction: column; gap: 12px; }
 .gv-cls { margin: 0 0 4px; font-size: 16px; }

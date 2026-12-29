@@ -467,6 +467,8 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-timer-face { --size: min(240px, 60vw); }
 .ca-timer-face b { font-size: calc(var(--size) * .2); }
 .ca-timer-face small { position: absolute; bottom: 26%; color: var(--muted); font: 500 12px var(--sans); }
+.ca-timer.minute .ca-timer-face :is(b, small), .ca-timer-line.minute :is(.ca-tl-time, .ca-tl-from) { color: var(--accent-text); }
+.ca-timer.minute .ca-ring-timer .t { stroke: color-mix(in srgb, var(--accent) 30%, var(--card)); }
 .ca-timer.soon .ca-ring-timer .f { stroke: #c46a3c; }
 .ca-timer.done .ca-timer-face b { color: var(--accent-text); animation: ca-pop .3s var(--ca-ease); }
 .ca-timer-end { margin: 0; font: 600 16px var(--sans); }

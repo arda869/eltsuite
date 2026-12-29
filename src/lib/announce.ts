@@ -10,7 +10,8 @@ import { serverNow, useServerOffset } from './serverTime';
 // with an earlier time than it was sent, see AT_ONCE; useAnnouncements gives back the time it was really sent.
 // pinned: stays at the top of the class home screen until unpinned.
 // inLesson: sent while teaching live, so it leaves learners' screens when that lesson ends (it stays in Announcements).
-// deck: a reminder about a flashcard set (its deck key), so its teacher's view can say when it was sent.
+// deck: a reminder to learners who haven't started a flashcard set (its deck key) or other set work (`aboutItem`, lib/reminders.ts),
+// so the teacher's view can say when it was sent.
 export type AnnounceEmail = { subject: string; content: unknown; byUid: string; byName: string };
 export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string; deck?: string; inLesson?: boolean };
 
@@ -63,19 +64,19 @@ export function useAnnouncements(classId: string, learner = false) {
   return list;
 }
 
-// A soft two-note chime made in the browser (no sound file needed).
-export function chime() {
+// A soft two-note chime made in the browser (no sound file needed). `soft`: one quiet note, for the last minute of a timer.
+export function chime(soft = false) {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
-    [660, 880].forEach((f, i) => {
+    (soft ? [523] : [660, 880]).forEach((f, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
       o.frequency.value = f;
       const t = ctx.currentTime + i * 0.18;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+      g.gain.linearRampToValueAtTime(soft ? 0.05 : 0.12, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
       o.connect(g).connect(ctx.destination);
       o.start(t);

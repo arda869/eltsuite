@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { dayAndTime } from '../lib/days';
-import { letGo, lessonOf, occurrences, type Session } from '../lib/sessions';
+import { letGo, lessonOf, nextLessonAt, occurrences, type Session } from '../lib/sessions';
 import { DateTimeField } from './DateTimeField';
 import { Window } from './Window';
 
@@ -21,6 +21,7 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
   // Worked out once, when the window opens: a choice never moves while the teacher reads it.
   const [times] = useState(() => (lesson ? freeTimes(sessions, items, item) : [])), name = useId();
   const [pick, setPick] = useState<number | 'other'>(() => (item.schedule?.at ? times.find((t) => toLocal(t) === toLocal(item.schedule!.at)) ?? 'other' : times[0] ?? 'other'));
+  const [next] = useState(() => nextLessonAt(sessions));
   const [url, setUrl] = useState(item.schedule?.url ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -70,7 +71,7 @@ export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: Class
           ))}
         </fieldset>
       )}
-      {pick === 'other' && <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus={!times.length} />}
+      {pick === 'other' && <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus={!times.length} next={next} />}
       {withLink && (
         <label className="field"><span>Video link (optional)</span>
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'Leave this empty to use the class link' : 'For example, a Zoom or Meet link'} />

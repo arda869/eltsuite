@@ -1,4 +1,5 @@
 import { isClassChat, shutState } from './class-rules.js';
+import { clearLater } from './later-clear.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
 
 // The chats that belong to a class: its class chat, the groups with its learners, and the chats of one teacher and one
@@ -83,6 +84,7 @@ export async function messagesKeptForReports(_db, _chatId) { return []; }
 /** Erases a chat with everything in it: messages, answers, scores, pictures, files, voice notes and their words. A
  *  message kept for a report stays, with its sound or file, where nobody in the chat can open it. Safe to run again. */
 export async function eraseChat(db, ref) {
+  await clearLater(db, 'chat', ref.id); // what waits to be sent there goes with it
   const kept = await messagesKeptForReports(db, ref.id);
   // The chat itself goes last, so a run that stopped half way finds it again.
   if (!kept.length) {

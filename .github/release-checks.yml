@@ -4,7 +4,7 @@ steps:
   - name: Lesson AI checks
     run: node --test test/ai/*.test.mjs test/survey-integrity.mjs
   - name: Copies, sharing, menus, sounds and PDFs keep working
-    run: node --test test/one-sound.test.mjs test/sentence-times.test.mjs test/sound-places.test.mjs test/errors.test.mjs test/web-pictures.test.mjs test/ask-question.test.mjs test/back-step.test.mjs test/chat-privacy.test.mjs test/safety-words.test.mjs test/ai-permission.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/communicative-same-card.test.mjs test/play-teams.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/schwa-known.test.mjs test/paper-notes.test.mjs test/schwa-engine.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/calendar-text.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/buzz.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs test/clip-count.test.mjs test/things.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs test/jpeg.test.mjs test/right-say.test.mjs
+    run: node --test test/one-sound.test.mjs test/sentence-times.test.mjs test/sound-places.test.mjs test/message-motion.test.mjs test/send-later.test.mjs test/chat-pins.test.mjs test/tag-picks.test.mjs test/errors.test.mjs test/web-pictures.test.mjs test/ask-question.test.mjs test/back-step.test.mjs test/chat-privacy.test.mjs test/safety-words.test.mjs test/ai-permission.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/communicative-same-card.test.mjs test/play-teams.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/schwa-known.test.mjs test/paper-notes.test.mjs test/schwa-engine.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/calendar-text.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/buzz.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs test/clip-count.test.mjs test/things.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs test/jpeg.test.mjs test/right-say.test.mjs test/reminders.test.mjs test/last-time.test.mjs
   - name: Recording and speaking checks
     run: node --test test/speech/*.test.mjs
   - name: Push registration and delivery regression checks
@@ -28,8 +28,8 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs test/hub-lesson-copy.test.mjs test/organisation-join.test.mjs
   - name: Lesson plan logic, AI draft and who may read it
     run: |
-      node --test test/lesson-plan.test.mjs test/ai/lesson-plan.test.mjs
-      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-plan "node test/lesson-plan-rules.mjs"
+      node --test test/lesson-plan.test.mjs test/lesson-check.test.mjs test/lesson-find.test.mjs test/live-timer.test.mjs test/ai/lesson-plan.test.mjs
+      npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-lesson-plan "node test/lesson-plan-rules.mjs && node test/private-notes-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-give-pdf "node test/give-pdf-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-guides "node test/guides-rules.mjs && node test/schwa-rules.mjs && node test/errors-rules.mjs"
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feedback-checks "node test/feedback-checks.mjs"
@@ -43,6 +43,8 @@ steps:
     run: |
       npx playwright install --with-deps chromium
       node --test test/resource-lesson-live-ui.mjs
+  - name: Practice made from mistakes, who may ask, what is sent and where the task goes (fake provider)
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ai-access "node test/ai/practice-task-integration.mjs && node test/ai/task-tools-integration.mjs"
   - name: Standalone Lesson AI draft and apply (fake provider)
     run: |
       node --test test/ai/file-task-tools.test.mjs
@@ -51,7 +53,7 @@ steps:
   - name: Watching the AI work, with changes, Stop, less movement and a lost connection
     run: node test/live-ai-ui.mjs
   - name: Assessment and messaging security boundaries
-    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/safety-access.mjs && node test/chat-groups.mjs && node test/class-rules-access.mjs && node test/class-chat.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/later-access.mjs && node test/chat-pins-access.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/safety-access.mjs && node test/chat-groups.mjs && node test/class-rules-access.mjs && node test/class-chat.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
   - name: Recording a lesson, off until it is turned on
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
   - name: Calls on our own tool, who may be in one and what is counted
@@ -136,6 +138,9 @@ steps:
   - name: Class notebook journeys (Firebase simulated)
     timeout-minutes: 10
     run: bash test/notebook-ui.sh
+  - name: Two people in one shared text, each cursor stays where it was put
+    timeout-minutes: 5
+    run: node test/caret-kept.mjs
   - name: Collab like a word processor, out to Word and PDF and back (Firebase simulated)
     timeout-minutes: 10
     run: |
@@ -178,7 +183,7 @@ steps:
     run: node test/admin-trainer-ui.mjs
 
   - name: Spelling and scoped teaching controls
-    run: node --test test/class-rules.test.mjs test/waiting.test.mjs test/file-names.test.mjs test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/side-by-side.test.mjs test/first-visit.test.mjs test/late-styles.test.mjs test/task-ahead.test.mjs test/shortcuts.test.mjs test/lesson-open.test.mjs test/lesson-work.test.mjs test/class-settings-save.test.mjs test/discussion.test.mjs test/easier-version.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/dense-plan.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/feedback-choice.test.mjs test/extra-tools.test.mjs test/task-check.test.mjs test/class-mistakes.test.mjs test/writing-feedback.test.mjs test/pronunciation.test.mjs test/pronunciation-ipa.test.mjs test/pronunciation-check.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/play-ways.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-prize.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs test/minigame-drawing.test.mjs
+    run: node --test test/minigame-rival.test.mjs test/date-words.test.mjs test/name-list.test.mjs test/note-keeping.test.mjs test/class-rules.test.mjs test/practise-again.test.mjs test/waiting.test.mjs test/file-names.test.mjs test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/side-by-side.test.mjs test/first-visit.test.mjs test/late-styles.test.mjs test/task-ahead.test.mjs test/shortcuts.test.mjs test/lesson-open.test.mjs test/lesson-work.test.mjs test/class-settings-save.test.mjs test/discussion.test.mjs test/easier-version.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/dense-plan.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/feedback-choice.test.mjs test/extra-tools.test.mjs test/task-check.test.mjs test/class-mistakes.test.mjs test/writing-feedback.test.mjs test/pronunciation.test.mjs test/pronunciation-ipa.test.mjs test/pronunciation-check.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/play-ways.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-prize.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs test/minigame-drawing.test.mjs
   - name: Task insertion and spelling journey (Firebase simulated)
     run: node test/tuesday-teaching-ui.mjs
   - name: Gallery, table controls and print layout (Firebase simulated)

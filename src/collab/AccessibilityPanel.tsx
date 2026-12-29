@@ -111,7 +111,7 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
             </form>
           ) : (
             <span className="document-check-actions">
-              <button type="button" onClick={() => goTo(i)}>Go to</button>
+              <button type="button" onClick={() => goTo(i)}>Show me</button>
               {editable && i.rule === 'image' && <><button type="button" onClick={() => setWriting({ id: i.id, text: '' })}>Describe it…</button><button type="button" onClick={() => fix(() => setAttrs(i.from!, { decorative: true, alt: '' }), 'Marked as decorative. Screen readers will skip it.')}>Mark as decorative</button></>}
               {editable && i.rule === 'heading' && i.level && <button type="button" onClick={() => level(i)}>Make it heading {i.level}</button>}
               {editable && i.rule === 'table' && <button type="button" onClick={() => headingRow(i)}>Make the first row headings</button>}

@@ -5,8 +5,8 @@ import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
-import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
@@ -14,6 +14,7 @@ import { useAppOn } from '../lib/admin';
 import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
 import { ask, tell } from '../lib/ask';
+import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
@@ -37,6 +38,8 @@ import { canEdit } from '../lib/coteach';
 import { useWaitingChecks, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
+import { LastTime } from './LastTime';
+import { lastTime } from '../lib/lastTime';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
@@ -61,6 +64,7 @@ const failed = (what: string) => void tell(`We couldn’t ${what}. Check your co
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
 
 function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; items: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
+  const { user } = useAuth();
   const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print'>('');
   const [msg, setMsg] = useState('');
   const busy = useRef(false);
@@ -103,13 +107,13 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     if (!made) say(''); // the panel says why, with Try again
     busy.current = false;
   };
-  const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards will be deleted too.' : 'The tasks and your learners’ answers will be deleted too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
+  const remove = () => void askDelete(c.id, item, user?.uid)
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
@@ -126,7 +130,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
     ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     'sep',
     { label: 'Copy…', icon: 'copyall', onClick: further(b, [
       { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
@@ -233,6 +237,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     const other = sortedTopics[sortedTopics.findIndex((x) => x.id === t.id) + d];
     if (other) rowsWillMove(LIST), void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
   };
+  // The lesson being taught, and once it is over, the last one that was.
+  const [live, setLive] = useState<LiveState | null>(null);
+  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   // Learners' answers and who is here now, for each row and the line that says what waits.
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
@@ -286,12 +293,14 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   };
   const rows = (list: Item[]) => list.map((i) => <ItemRow key={i.id} c={c} item={i} list={list} items={items} topics={sortedTopics} onResults={onResults} data={data} />);
   const nothing = !items.length && !topics.length;
+  // What waits to be marked is said once: under the last lesson when there is one.
+  const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
     <div className="lessons">
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
-      <NextLesson c={c} items={items} topics={topics} sessions={sessions} edits={teaches} />
-      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
+      <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
+      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
@@ -352,10 +361,8 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 
 // The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
-function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
+function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const [live, setLive] = useState<LiveState | null>(null);
-  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;

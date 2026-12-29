@@ -1637,6 +1637,8 @@ body:is(.is-dragging-inline, .is-dragging-block) .ProseMirror.has-el-bar .el-lif
 .mention-menu { z-index: 70; width: 220px; background: var(--paper); border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; box-shadow: 0 16px 36px -12px rgba(0,0,0,0.28); padding: 5px; font-family: var(--sans); }
 .mention-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .mention-item .rf-av { width: 22px; height: 22px; font-size: 9px; }
+.mention-who { display: grid; min-width: 0; } .mention-who small, .bd-tag-opt small, .mention-sug small, .cx-apart { overflow: hidden; color: var(--muted); font: 400 12px var(--sans); text-overflow: ellipsis; white-space: nowrap; } .bd-tag-opt small, .mention-sug small, .cx-apart { margin-left: 6px; }
+.bd-tag-opt, .mention-sug button { display: inline-flex; align-items: center; gap: 4px; }
 .bd-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .bd-tag-opt { border: 1px solid var(--hair-strong); background: var(--paper); border-radius: 999px; padding: 2px 10px; font: 600 12px var(--sans); color: var(--accent-text); cursor: pointer; }
 .bd-tag-opt:first-child { border-color: var(--accent); }
@@ -1899,6 +1901,12 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .wr-review { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--paper-soft); border: 1px solid var(--hair); }
 .ver-old { border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); }
 .writing-q > .ver-old { margin-bottom: 8px; }
+.btn.wr-last-b { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-family: var(--sans); } @media (pointer: coarse), (max-width: 640px) { .btn.wr-last-b { min-height: 44px; } }
+/* Their new words, and beside them what they wrote last time: under them where there isn't room for two. */
+.wr-now { display: grid; gap: 12px; } .wr-now > * { min-width: 0; }
+.wr-last { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); align-self: start; }
+.wr-last-head { font: 14px/1.4 var(--sans); color: var(--muted); } .wr-last-head b { color: var(--ink); font-weight: 600; } .wr-last .am-text { min-height: 0; }
+.wr-now.has-last { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
 .ver-old-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--ink); font: 600 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
 .ver-old-head .ui-chevron { flex: none; }
 .ver-old-body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
@@ -3115,7 +3123,12 @@ html, body { background: var(--page); }
 .lh-carry:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .lh-carry-title { font: 17px var(--serif); }
 .lh-carry { background: var(--accent-strong); border-color: transparent; box-shadow: none; } .lh-carry, .lh-carry :is(.eyebrow, .hint, .lh-carry-title) { color: #fff; } .lh-carry:hover { border-color: transparent; filter: brightness(1.06); }
-.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--accent-strong); font-size: 15px; }
+.lh-carry { padding-right: 160px; }
+.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--accent-strong); font: 700 14px/1 var(--sans); }
+.lh-carry-title, .lh-carry .hint { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .lh-carry { padding: 16px; } .lh-carry-go { position: static; transform: none; justify-content: center; height: 44px; margin-top: 12px; } }
+.lh-alldone { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); font: 15px/1.4 var(--sans); }
+.lh-alldone .ui-icon, .lh-alldone svg { flex: none; color: var(--right); }
 .lh-threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lh-threads a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; text-decoration: none; color: inherit; font: 14px var(--serif); }
 .lh-threads a:hover { background: var(--tint); }
@@ -3219,6 +3232,7 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-fill > button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-out; }
 .timer-fill > button:focus-visible { outline: none; }
 .timer-fill span { font: 600 min(56vh, calc(150vw / var(--n, 4))) / 1 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer-fill.minute { background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent-text); transition: background-color 1.2s, color 1.2s; }
 .timer-fill.soon { color: #c0573f; } .timer-fill.done { color: var(--right); }
 .timer-card { position: sticky; top: 8px; z-index: 20; float: right; display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--card); border: 1px solid var(--hair); box-shadow: 0 10px 26px -14px rgba(51, 48, 44, 0.45); color: var(--accent); }
 .timer-ring { display: block; }
@@ -3227,7 +3241,12 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-sub { font: 11px var(--sans); color: var(--soft); }
 .timer-acts { display: inline-flex; gap: 4px; margin-left: 2px; }
 .timer-acts button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
+.timer-acts .timer-more { width: auto; padding: 0 10px; border-radius: 15px; white-space: nowrap; }
 .timer-acts button:hover { background: var(--tint); color: var(--accent-text); }
+/* The last minute: the card fills softly with the class colour, and nothing moves. */
+.timer-card { transition: background-color 1.2s, border-color 1.2s; }
+.timer-card.minute { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); }
+.timer-card.minute :is(.timer-text, .timer-sub) { color: var(--accent-text); }
 .timer-card.soon { color: #c0573f; animation: rec 1s ease-in-out infinite; }
 .timer-card.soon .timer-text { color: #c0573f; }
 .timer-card.done { color: var(--right); }
@@ -7404,7 +7423,7 @@ input.dg-cell-label:focus { outline: none; }
 .sel-q { width: calc(100% - 8px); margin: 2px 4px 6px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 14px var(--sans); background: var(--paper); color: var(--ink); box-sizing: border-box; }
 .sel-none { display: block; padding: 8px 12px; font-size: 13px; color: var(--muted); }
 .oc-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
-.oc-form input[type=date] { height: 40px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
+.oc-form .df input { height: 40px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
 .adm-row > .adm-who, .adm-table .adm-who { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 10px; }
 .adm-row > .adm-who > span:last-child, .adm-table .adm-who > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
 

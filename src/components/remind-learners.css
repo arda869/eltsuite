@@ -1,0 +1,11 @@
+/* Remind the learners who haven't started (RemindLearners.tsx). */
+.remind { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.remind .hint { font-size: 13px; }
+.remind .remind-b.btn:not(.link) { color: var(--ink); }
+.rp-summary > .remind { margin-left: auto; }
+.remind-win .wn-body { display: flex; flex-direction: column; gap: 16px; }
+.remind-win p { margin: 0; }
+.remind-win .an-people small { color: var(--muted); font: 400 12px/1 var(--sans); }
+.remind-says { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); overflow-wrap: anywhere; }
+.remind-says p { font: 15px/1.5 var(--sans); }
+@media (max-width: 640px) { .rp-summary > .remind { margin-left: 0; width: 100%; } .remind .remind-b.btn:not(.link) { width: 100%; min-height: 44px; justify-content: center; } }

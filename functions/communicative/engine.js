@@ -658,7 +658,7 @@ function validatePairActivity(c2, issue) {
   if (c2.kind === "findPartner") {
     if (c2.items.length < 2 || c2.items.length > 50) issue("items", "Add between 2 and 50 pairs.");
     c2.items.forEach((item, n) => {
-      if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner\u2019s card under \u201CPairs\u201D.`);
+      if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs a second half. Add the partner\u2019s card under \u201CPairs\u201D.`);
     });
     if (new Set(c2.items.map((item) => [textOf(item).toLowerCase(), item.picture?.src ?? "", (item.match ?? "").trim().toLowerCase(), item.matchPicture?.src ?? ""].join("\0"))).size !== c2.items.length) issue("items", "Make each pair different, so every card has one right partner.");
   }
@@ -1906,7 +1906,7 @@ function validateActivity(c2) {
   if (["dominoes", "memory"].includes(c2.kind)) {
     if (c2.items.length < 2) issue("items", "Add at least two matching pairs.");
     c2.items.forEach((i, n) => {
-      if (!i.match?.trim() && !i.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the word or picture it matches under \u201CPairs\u201D.`);
+      if (!i.match?.trim() && !i.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs a second half. Add the matching word or picture under \u201CPairs\u201D.`);
     });
   }
   if (c2.kind === "strips" && c2.items.length < 2) issue("items", "Add at least two strips in their correct order.");

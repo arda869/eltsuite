@@ -38,7 +38,7 @@
 .cal-settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: calc(8px * var(--dn-space, 1)) 12px; }
 .cal-settings label { display: grid; gap: 3px; color: var(--muted); font: 600 12px var(--sans); }
 .cal-settings label.check-row { display: flex; align-items: center; gap: 6px; height: 34px; color: var(--ink); font-size: 13px; }
-.cal-settings input[type="date"] { height: 34px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--ink); font: 500 13px var(--sans); }
+.cal-settings .df input { height: 34px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--card, #fff); color: var(--ink); font: 500 13px var(--sans); }
 .cal-tabs { justify-self: start; }
 .cal-editing .cal-add { color: var(--soft, #9a958d); border-color: var(--hair); }
 .cal-edit-ev { display: flex; flex-direction: column; align-items: flex-start; border: 0; text-align: left; cursor: pointer; }

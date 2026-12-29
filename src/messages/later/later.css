@@ -1,0 +1,18 @@
+/* Send later: the window, and what waits at the foot of a chat. */
+.later-win .later-words { margin: 0 0 16px; max-height: 120px; overflow: auto; padding: 8px 12px; border-radius: 12px; background: var(--menu-hover); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.later-win .later-words.is-box { max-height: 200px; padding: 4px 8px; border: 1px solid var(--hair-strong); background: none; white-space: normal; }
+.later-times { display: grid; gap: 8px; margin-bottom: 16px; }
+.later-times .btn { justify-content: center; min-height: 36px; }
+.later-win .hint { margin: 12px 0 0; }
+
+.chat-later { flex: none; max-height: 34%; overflow: auto; margin: 0 16px 8px; padding: 8px 12px; border: 1px dashed var(--hair-strong); border-radius: 12px; }
+.later-one + .later-one { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.later-one p { margin: 0; }
+.later-when { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.later-one.is-not .later-when { color: var(--wrong); }
+.later-when svg { flex: none; }
+.later-text { display: -webkit-box; overflow: hidden; margin-top: 2px !important; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.later-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+.later-more { margin-top: 8px; }
+.later-left { flex-wrap: wrap; }
+@media (pointer: coarse) { .later-acts .btn, .later-more { min-height: 36px; } .later-times .btn { min-height: 44px; } }

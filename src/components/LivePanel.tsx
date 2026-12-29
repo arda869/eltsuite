@@ -30,14 +30,16 @@ import type { ExamScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
 import { giveMark } from '../lib/giveMarks';
 import { keepDrafts, readDrafts } from '../lib/markDrafts';
+import { giveNotes } from '../lib/giveNotes';
+import { NO_NOTES, asNote, forgetNotes, hasNotes, joinNotes, notIn, notesKept, settled, type NoteDraft, type NotesDraft } from '../lib/noteKeeping';
 import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
 import { setCorrection, type Correction, type Mark } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
-import { addAnnotation, removeAnnotation, removeMark, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
+import { removeMark, replyTo, DEFAULT_CODES, type Annotation, type Code, type Reply } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { CodesHere, MarkBlock } from './CodesPanel';
-import { showUndo } from './UndoToast';
+import { showUndo, undone } from './UndoToast';
 import { usePhone } from '../lib/useMedia';
 import { packLabel } from '../lib/pack';
 import { Link } from 'react-router-dom';
@@ -497,6 +499,23 @@ const isTimer = (n: JSONContent) => n.type === 'communicativeActivity' && n.attr
 /** Nothing in the task but writing or files to mark (a timer beside them has nothing to show), so its page would only show them a second time. */
 const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => isMarkedByHand({ type: n.type ?? '' }) || (n.type === 'paragraph' && !n.content?.length) || isTimer(n));
 
+/** The window opens with the piece to mark at its top. Pictures and forms above it may still be loading, so it is held
+ * there until the teacher does anything: from then on the page is theirs and nothing moves it. */
+function useOpensAt(find: () => HTMLElement | null | undefined, on: boolean) {
+  useLayoutEffect(() => {
+    const first = on ? find() : null, body = first?.closest<HTMLElement>('.wn-body');
+    if (!first || !body) return;
+    const put = () => { const by = Math.round(first.getBoundingClientRect().top - body.getBoundingClientRect().top - 16); if (Math.abs(by) > 1) body.scrollTop += by; };
+    put();
+    const size = new ResizeObserver(put), theirs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const, doc = body.ownerDocument;
+    for (const el of body.children) size.observe(el);
+    const stop = () => { size.disconnect(); window.clearTimeout(later); for (const what of theirs) doc.removeEventListener(what, stop, true); };
+    const later = window.setTimeout(stop, 5000);
+    for (const what of theirs) doc.addEventListener(what, stop, { capture: true, passive: true });
+    return stop;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 // The mark keeps the words being typed, so “3.” can become 3.5.
 function MarkInput({ out, score, readOnly, onChange }: { out: number; score: number | null; readOnly: boolean; onChange: (score: number | null) => void }) {
   const [typed, setTyped] = useState('');
@@ -527,23 +546,33 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   // What is still being written is this teacher's alone (markDrafts.ts) until they press Done: it stays when they close the window.
   const unsaved = useRef(new Set<string>()), lead = [...uids].sort()[0] ?? '', timer = useRef(0), kept = useRef(false);
   const keepNow = useRef(() => {});
+  // Notes, codes and requests to correct wait for Done in the same way (noteKeeping.ts).
+  const me = auth.currentUser?.uid ?? '', notes = useRef<NotesDraft>(NO_NOTES), [, drawn] = useState(0);
+  const readNow = (qid: string) => ({ text: answer?.corrections?.[qid]?.before ?? textOf(handedIn(qid)), version: versionOf(answer, qid) });
+  const putNotes = (next: NotesDraft) => { notes.current = next; drawn((n) => n + 1); };
+  const changeNotes = (next: (d: NotesDraft) => NotesDraft) => { putNotes(next(notes.current)); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => keepNow.current(), 50); };
   keepNow.current = () => {
     window.clearTimeout(timer.current); timer.current = 0;
     if (!answer || !lead) return;
     const now = Object.fromEntries([...unsaved.current].map((qid) => [qid, { mark: draft[qid], was: was.current[qid] ?? null, version: read.current[qid] ?? 0 }]));
-    if (!kept.current && !Object.keys(now).length) return;
-    kept.current = Object.keys(now).length > 0;
-    void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t save the mark you were writing. Check your connection, then open the work and write it again.'); });
+    const any = Object.keys(now).length > 0 || hasNotes(notes.current);
+    if (!kept.current && !any) return;
+    kept.current = any;
+    void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now, notes.current).catch((e) => { console.error(e); void tell('We couldn’t save what you were writing on this work. Check your connection, then open the work and write it again.'); });
   };
   useEffect(() => () => { if (timer.current) keepNow.current(); }, []);
-  // On a phone what the task asked can fill the screen, so marking starts at what the learner wrote. The task is above it.
-  const markBox = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (about && byTouch()) markBox.current?.querySelector('.mark-paper')?.scrollIntoView({ block: 'start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the task asked can fill the screen, so marking starts at the first piece to mark. The task is above it.
+  const markBox = useRef<HTMLDivElement>(null), formBox = useRef<HTMLDivElement>(null);
+  const [startAt] = useState(() => (writing.find((q) => !isMarked(answer?.marks?.[q.id])) ?? writing[0])?.id);
+  useOpensAt(() => markBox.current?.querySelector('[data-mark-first]') ?? formBox.current?.querySelector(`[data-form="${forms[0]}"]`), !!about);
   useEffect(() => {
     if (!lead) return;
     let on = true;
-    void readDrafts({ classId, taskId, learnerUid: lead }).then((found) => {
+    void readDrafts({ classId, taskId, learnerUid: lead }).then(({ marks: found, notes: had }) => {
       if (!on) return;
+      const waiting = notesKept(localStorage, me).filter((g) => g.classId === classId && g.taskId === taskId && g.seen === answer?.learnerUid);
+      const all = settled([had, ...waiting].reduce(joinNotes, notes.current), readNow);
+      if (hasNotes(all)) { kept.current = true; putNotes({ ...all, notes: notIn(all.notes, annotations) }); }
       const mine = Object.entries(found).filter(([qid]) => !unsaved.current.has(qid));
       kept.current ||= mine.length > 0;
       // A newer version was handed in since: the words stay for the teacher to look at, and the points don't.
@@ -558,14 +587,33 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     unsaved.current.add(qid); setDraft(next);
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => keepNow.current(), 600);
   };
+  // A newer version came in, or a note is in already: the drafts follow.
+  const versionsNow = writing.map((q) => readNow(q.id).version).join();
+  useEffect(() => {
+    const next = settled(notes.current, readNow), left = notIn(next.notes, annotations);
+    if (left.length !== next.notes.length || next.notes.some((n, i) => n !== notes.current.notes[i])) changeNotes(() => ({ ...next, notes: left }));
+  }, [versionsNow, annotations]); // eslint-disable-line react-hooks/exhaustive-deps
   // Done, or Next: now the learner gets it. The draft goes once the mark is in, or is kept on this device to be sent.
   const send = () => {
     window.clearTimeout(timer.current); timer.current = 0;
     // A form handed in again keeps the trainer's answers: Done says they still stand.
     const again = forms.filter((id) => !unsaved.current.has(id) && answer?.marks?.[id]?.fields && !isMarked(answer.marks[id]));
     for (const id of again) was.current[id] = answer!.marks![id];
-    const given = [...unsaved.current, ...again].map(save);
+    const given = [...[...unsaved.current, ...again].map(save), ...sendNotes()];
     if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark. Check your connection, then open the work and mark it again.'); });
+  };
+  // Notes on words that have gone stay with the teacher. The rest go together.
+  function sendNotes(): Promise<void>[] {
+    const all = notes.current, going = all.notes.filter((n) => n.version === readNow(n.qid).version), mine = { notes: going, asks: Object.fromEntries(Object.entries(all.asks).map(([qid, c]) => [qid, { ...c, before: textOf(handedIn(qid)) }])) };
+    if (!answer || !hasNotes(mine)) return [];
+    notes.current = { notes: all.notes.filter((n) => !going.includes(n)), asks: {} };
+    return [giveNotes({ ...mine, classId, itemId: answer.itemId, taskId, uids, seen: answer.learnerUid, learnerId: answer.learnerId, about: who }).then((back) => { if (hasNotes(back)) putNotes(joinNotes(notes.current, back)); })];
+  }
+  const noted = {
+    add: (n: NoteDraft) => changeNotes((d) => ({ ...d, notes: [...d.notes, n] })),
+    change: (n: NoteDraft) => changeNotes((d) => ({ ...d, notes: d.notes.map((x) => (x.id === n.id ? n : x)) })),
+    remove: (id: string) => { if (answer) forgetNotes(localStorage, me, { classId, taskId, seen: answer.learnerUid }, { notes: [id], asks: [] }); changeNotes((d) => ({ ...d, notes: d.notes.filter((x) => x.id !== id) })); },
+    ask: (qid: string, c: Correction | null) => { if (answer && !c) forgetNotes(localStorage, me, { classId, taskId, seen: answer.learnerUid }, { notes: [], asks: [qid] }); changeNotes((d) => { const { [qid]: _, ...rest } = d.asks; return { ...d, asks: c ? { ...rest, [qid]: c } : rest }; }); },
   };
   async function save(qid: string) {
     if (!answer) return;
@@ -576,15 +624,15 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
   const toMark = [...writing.map((q) => q.id), ...forms];
-  const unmarked = !!answer && toMark.length > 0 && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
+  const unmarked = !!answer && toMark.length > 0 && !hasNotes(notes.current) && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
   return (
-    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked)} actions={actions?.(send, unmarked)}
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={startAt && answer ? '[data-mark-first]' : byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked)} actions={actions?.(send, unmarked)}
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
       {!group && <PlaysGiven classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
       {task && <p className="mark-task">{task}</p>}
-      {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
+      {!(about && writingOnly(content)) && <div ref={formBox} className={'detail-body' + (about ? ' is-marking' : '')}>
           <KeepPlays.Provider value={null}><TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
             trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></KeepPlays.Provider>
@@ -610,13 +658,13 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(handedIn(q.id))), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
-              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
+              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say" {...(q.id === startAt ? { 'data-mark-first': '', tabIndex: -1, role: 'group', 'aria-label': `${who}’s recording` } : {})}>{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <MarkBlock key={q.id} on={!phone} short={!!criteriaOf(nodes[q.id]?.attrs)}>
-                <div className="mark-paper">
+                <div className="mark-paper" {...(q.id === startAt ? { 'data-mark-first': '', tabIndex: -1, role: 'group', 'aria-label': `${who}’s ${files ? 'files' : 'writing'}` } : {})}>
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
-                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} />}
+                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} drafts={notIn(notes.current.notes, annotations).filter((n) => n.qid === q.id)} asked={notes.current.asks[q.id]} noted={noted} version={versionOf(answer, q.id)} />}
                   {(changing || answer.changing) && <p className="hint">{who} is changing their answers. You can see the version they handed in.</p>}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
@@ -683,36 +731,28 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
 const ReadIt = ({ to, live, handedIn, done }: { to: string; live: boolean; handedIn: boolean; done: boolean }) => <div className="mk-label"><p className="hint">{!handedIn ? 'You can read the work after it’s handed in.' : done ? 'You have sent your feedback.' : 'Learners see your feedback when you send it.'}</p>{handedIn && (live ? <a className="btn" href={to} target="_blank" rel="noreferrer">Read this text</a> : <Link className={'btn' + (done ? '' : ' primary')} to={to}>Read this text</Link>)}</div>;
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
-function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; itemId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
+type Noted = { add: (n: NoteDraft) => void; change: (n: NoteDraft) => void; remove: (id: string) => void; ask: (qid: string, c: Correction | null) => void };
+function WritingReview({ drafts, asked, noted, version, who, classId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[]; /** This teacher's own, until Done. */ drafts: NoteDraft[]; asked?: Correction; noted: Noted; version: number }) {
   const { user } = useAuth();
-  const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = mine.filter((a) => a.learnerUid === learnerUid);
+  const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = [...mine.filter((a) => a.learnerUid === learnerUid), ...drafts.map((n) => asNote(n, taskId, learnerUid))];
+  const draftOf = (id: string) => drafts.find((n) => n.id === id);
   // A group has one set of codes, kept for each learner.
   const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code && a.replies[0]?.text === one.replies[0]?.text) : []; };
   const correct = (c: Correction) => void Promise.all(uids.map((uid) => setCorrection(classId, taskId, uid, qid, c)));
-  const base = corr?.before ?? text;
+  // The offer to undo goes with the window: by then the note is sent, or waits in the draft.
+  const offer = useRef(() => {});
+  useEffect(() => () => undone(offer.current), []);
+  const base = corr?.before ?? text, said1 = (words: string): Reply => ({ by: 'teacher', name: 'Teacher', text: words, at: Date.now(), teacher: true });
   const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => {
-    const put = uids.map((uid) => addAnnotation(classId, {
-      taskId,
-      target: 'answer',
-      qid,
-      learnerUid: uid,
-      start: a.start,
-      end: a.end,
-      quote: a.quote,
-      kind: a.kind,
-      ...(a.code ? { code: a.code } : {}),
-      ...(a.kind === 'highlight' ? { color: 'yellow' as const } : {}),
-      visibility: 'private',
-      replies: a.comment ? [{ by: 'teacher', name: 'Teacher', text: a.comment, at: Date.now(), teacher: true }] : [],
-    }, itemId));
-    void Promise.all(put).catch((e) => { console.error(e); void tell('We couldn’t save your mark. Check your connection and try again.'); });
+    const id = crypto.randomUUID();
+    noted.add({ id, qid, version, start: a.start, end: a.end, quote: a.quote, kind: a.kind, ...(a.code ? { code: a.code } : {}), ...(a.kind === 'highlight' ? { color: 'yellow' as const } : {}), replies: a.comment ? [said1(a.comment)] : [] });
     const said = a.quote.length > 40 ? `${a.quote.slice(0, 40).trim()}…` : a.quote;
-    if (a.kind !== 'comment') showUndo(a.kind === 'highlight' ? `Highlighted “${said}”.` : `Put ${a.code} on “${said}”.`, async () => { await Promise.all((await Promise.all(put)).map((x) => removeAnnotation(classId, x.id))); });
+    if (a.kind !== 'comment') showUndo(a.kind === 'highlight' ? `Highlighted “${said}”.` : `Put ${a.code} on “${said}”.`, offer.current = () => noted.remove(id));
   };
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
-      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { const all = twins(id); if (all.length) removeMark(classId, all[0], all.map((a) => a.id)); }} />
+      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: async (id, t) => { const n = draftOf(id); if (n) noted.change({ ...n, replies: [...n.replies, said1(t)] }); else await Promise.all(twins(id).map((a) => replyTo(classId, a.id, said1(t)))); } }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { const n = draftOf(id); if (n) { noted.remove(id); showUndo(`Deleted the ${n.kind === 'comment' ? 'comment' : n.kind === 'code' ? 'mark' : 'highlight'}.`, offer.current = () => noted.add(n)); return; } const all = twins(id); if (all.length) removeMark(classId, all[0], all.map((a) => a.id)); }} />
       {corr?.status === 'resubmitted' && (
         <>
           <span className="mk-k">After</span>
@@ -721,8 +761,9 @@ function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, te
       )}
       <span className="wr-actions">
         {!corr && !anns.length && <span className="hint">Select words to add a code or a comment.</span>}
-        {!corr && anns.length > 0 && (
-          <button type="button" className="btn small-btn" onClick={() => correct({ status: 'open', before: text, at: Date.now() })}>
+        {!corr && asked && <><span className="hint">We’ll ask {who} to correct it when you send your notes.</span><button type="button" className="btn link" onClick={() => noted.ask(qid, null)}>Don’t ask</button></>}
+        {!corr && !asked && anns.length > 0 && (
+          <button type="button" className="btn small-btn" onClick={() => noted.ask(qid, { status: 'open', before: text, at: Date.now() })}>
             Ask {who} to correct it
           </button>
         )}
