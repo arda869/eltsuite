@@ -340,13 +340,15 @@ try {
   await t.locator('.task-editor .ProseMirror').first().focus();
   const trigger = t.locator('.lesson-tools-row .tb-add').first(), dialog = t.getByRole('dialog', { name: 'Add to task' });
   // 4.13 The Crossword element has the paired option: it adds a Paired crossword with the same words and clues.
-  await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
+  await trigger.click(); await dialog.waitFor();
   await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill('Crossword');
   await dialog.getByRole('option', { name: ADD_NAME.Crossword, exact: true }).click();
-  const puzzle = t.locator('.pq-node[data-kind="crossword"]').last(); await puzzle.waitFor();
+  const puzzle = t.locator('.task-editor .ar-rest').last(); await puzzle.waitFor();
   const typed = [['airport', 'A place where planes land.'], ['train', 'It runs on rails.'], ['port', 'Ships stop here.']];
-  for (const [n, [word, clue]] of typed.entries()) { await puzzle.getByLabel('Word', { exact: true }).nth(n).fill(word); await puzzle.getByLabel('Clue', { exact: true }).nth(n).fill(clue); }
-  await puzzle.getByRole('button', { name: 'Make a paired crossword', exact: true }).click();
+  // Its words and clues, and the paired crossword made from them, are in the pane at the right.
+  const pane = t.locator('.el-win'); await t.locator('.el-tabs [role="tab"][aria-selected="true"]').getByText('Crossword', { exact: true }).waitFor();
+  for (const [n, [word, clue]] of typed.entries()) { await pane.getByLabel('Word', { exact: true }).nth(n).fill(word); await pane.getByLabel('Clue', { exact: true }).nth(n).fill(clue); }
+  await pane.getByRole('button', { name: 'Make a paired crossword', exact: true }).click();
   await t.locator('.ca-editor-node').last().waitFor();
   const made = await t.evaluate(async () => { const doc = document.querySelector('.task-editor .ProseMirror').editor.getJSON(); const node = doc.content.find(n => n.type === 'communicativeActivity'); const { wayOf } = await import('/src/communicative/way.ts'); return node && { kind: node.attrs.kind, mode: node.attrs.settings.mode ?? null, way: wayOf(node.attrs.kind, undefined, node.attrs.settings.mode), cards: node.content.map(c => [c.attrs.title, c.attrs.clue]), after: doc.content.findIndex(n => n.type === 'communicativeActivity') > doc.content.findIndex(n => n.type === 'pq') }; });
   // A new activity saves no way of its own: it is done in pairs because that is how a paired crossword starts.
@@ -354,7 +356,7 @@ try {
   await puzzle.scrollIntoViewIfNeeded();
   await shot(t, '4.13-paired-crossword-from-crossword');
   await t.locator('.task-editor .ProseMirror').first().evaluate(el => el.editor.commands.focus('end'));
-  await trigger.click(); if (!await dialog.isVisible()) await trigger.click();
+  await trigger.click(); await dialog.waitFor();
   for (const label of ['Back to the board', 'Paired crossword']) {
     await dialog.getByRole('searchbox', { name: 'Search items to add' }).fill(label);
     await dialog.getByRole('option', { name: ADD_NAME[label], exact: true }).waitFor();
@@ -368,10 +370,11 @@ try {
   await dialog.waitFor({ state: 'hidden' });
   await t.locator('.task-editor .ProseMirror').first().evaluate(async (el) => { const { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts'), e = el.editor; e.chain().insertContentAt(e.state.doc.content.size, [newCommunicativeActivity('hangman'), { type: 'paragraph' }]).run(); });
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
-  if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
-  await node.getByLabel('Wrong guesses allowed').waitFor();
+  // Its settings are in the pane at the right, once it is chosen.
+  await node.locator('.ca-typing').click({ position: { x: 4, y: 4 } });
+  await pane.getByLabel('Wrong guesses allowed').waitFor();
   // Who plays is the task's Interaction (Teach live), not a list in the game's editor. Hangman can be done all three ways.
-  assert.equal(await node.getByRole('button', { name: 'Play with', exact: true }).count(), 0, 'the editor still asks who plays');
+  assert.equal(await node.getByRole('button', { name: 'Play with', exact: true }).count() + await pane.getByRole('button', { name: 'Play with', exact: true }).count(), 0, 'the editor still asks who plays');
   const ways = await t.evaluate(async () => (await import('/src/communicative/interactionRules.ts')).KIND_INTERACTION.hangman.allowed);
   assert.deepEqual(ways, ['own', 'groups', 'class'], 'hangman can be done on their own, in pairs or groups, and as a class');
   await node.scrollIntoViewIfNeeded();
