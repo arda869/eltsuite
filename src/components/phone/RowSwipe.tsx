@@ -1,51 +1,74 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { buzz } from '../../lib/buzz';
 import { glide, swipe } from '../../lib/touch';
-import type { MenuItem } from '../ContextMenu';
+import { rowMenu, type MenuItem } from '../ContextMenu';
 import { UiIcon } from '../UiIcon';
 import './row-swipe.css';
 
-// A file's row, moved to the left with a finger, shows its Share and Delete. They are the same two rows of the menu its
-// ••• opens, so nothing is only a swipe. Put it inside the box that holds the rows (each has data-sel).
+// One rule for every list of rows: a row moved to the left with a finger shows its buttons and waits. All the way across
+// does the first one, and letting go before that only shows them. The buttons are rows of the menu its ••• opens (the
+// ones with `swipe`, a short word), so nothing is only a swipe. One that deletes is never done by going all the way.
+// Put it inside the box that holds the rows: files (data-sel), rows with a ••• (data-menu-row), or rows with data-row,
+// for which `menu` gives the rows of the menu.
 const WIDE = 84;
-type Row = { label: string; icon?: string; onClick: () => void; danger?: boolean };
+const ROW = '[data-sel], [data-row], [data-menu-row]';
+type Act = Exclude<MenuItem, 'sep'> & { swipe: string };
+type Shown = { el: HTMLElement; acts: Act[]; at: { top: number; height: number } };
 
-export function RowSwipe({ menu }: { menu: (key: string) => MenuItem[] }) {
-  const me = useRef<HTMLSpanElement>(null), asked = useRef(menu), [open, setOpen] = useState<{ el: HTMLElement; rows: Row[]; at: { top: number; height: number } } | null>(null);
+export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
+  const me = useRef<HTMLSpanElement>(null), asked = useRef(menu), [open, setOpen] = useState<Shown | null>(null);
   const row = useRef<HTMLElement | null>(null), shut = useRef(() => {});
   asked.current = menu;
   useEffect(() => {
-    const box = me.current!.parentElement!;
-    let rows: Row[] = [], from = 0, x = 0;
+    const box = me.current!.parentElement!, tray = me.current!;
+    let acts: Act[] = [], from = 0, x = 0, all = false;
+    // The buttons fill the room the row leaves; from the point where letting go does the first one, that one has all of it.
+    const room = (full: boolean) => {
+      tray.style.width = `${Math.max(acts.length * WIDE, -x)}px`;
+      tray.toggleAttribute('data-all', full);
+      if (full !== all) { all = full; buzz('tick'); }
+    };
     const put = (el: HTMLElement, to: number) => {
       el.style.translate = '';
-      glide(el, { from: { translate: `${x}px 0` }, to: { translate: `${to}px 0` } }, () => { if (!to) { if (row.current === el) { row.current = null; setOpen(null); } } });
-      el.style.translate = to ? `${to}px 0` : ''; x = to;
+      glide(el, { from: { translate: `${x}px 0` }, to: { translate: `${to}px 0` } }, () => { if (!to && row.current === el) { el.removeAttribute('data-moved'); row.current = null; setOpen(null); } });
+      el.style.translate = to ? `${to}px 0` : ''; x = to; all = false;
+      tray.style.width = `${acts.length * WIDE}px`; tray.removeAttribute('data-all');
     };
     shut.current = () => { if (row.current) put(row.current, 0); };
+    const far = () => !acts[0].danger && -x > box.offsetWidth * .6;
     return swipe(box, {
       axis: 'x',
+      quiet: true,
       may: (e) => {
-        const el = (e.target as Element).closest<HTMLElement>('[data-sel]');
-        if (!el || (e.target as Element).closest('input') || box.querySelector('.chosen')) return false;
+        const t = e.target as Element, el = t.closest<HTMLElement>(ROW);
+        if (!el || t.closest('input, .row-swipe') || box.querySelector('.chosen')) return false;
         if (el !== row.current) {
           shut.current(); x = 0;
-          rows = asked.current(el.dataset.sel!).filter((r): r is Exclude<MenuItem, 'sep'> => r !== 'sep' && /^(Share…|Delete)$/.test(r.label)).map((r) => ({ label: r.label, icon: r.icon, danger: r.danger, onClick: r.onClick }));
-          if (!rows.length) return false;
+          const key = el.dataset.sel ?? el.dataset.row, items = key !== undefined ? asked.current?.(key) : rowMenu(el)?.items;
+          acts = (items ?? []).filter((r): r is Act => r !== 'sep' && !!r.swipe && !r.disabled);
+          if (!acts.length) return false;
+          row.current?.removeAttribute('data-moved');
           row.current = el;
         }
         from = x;
         return true;
       },
-      can: (way) => (way < 0 ? !from : !!from),
+      can: (way) => way < 0 || !!from,
       move: (d) => {
         const el = row.current;
         if (!el) return;
-        x = Math.min(0, Math.max(-rows.length * WIDE - 24, from + d));
-        el.style.translate = `${x}px 0`;
+        x = Math.min(0, Math.max(acts[0].danger ? -acts.length * WIDE - 24 : -box.offsetWidth, from + d));
+        el.style.translate = `${x}px 0`; el.setAttribute('data-moved', '');
+        room(far());
         const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-        setOpen((o) => (o?.el === el ? o : { el, rows, at: { top: r.top - b.top + box.scrollTop - box.clientTop, height: r.height } }));
+        setOpen((o) => (o?.el === el ? o : { el, acts, at: { top: r.top - b.top + box.scrollTop - box.clientTop, height: r.height } }));
       },
-      end: (way) => { if (row.current) put(row.current, way < 0 || (!way && from) ? -rows.length * WIDE : 0); },
+      end: (way) => {
+        const el = row.current;
+        if (!el) return;
+        if (way < 0 && far()) { put(el, 0); acts[0].onClick(); }
+        else put(el, way < 0 || (!way && from) ? -acts.length * WIDE : 0);
+      },
     });
   }, []);
   // Said on the list and on the page, for the styles (row-swipe.css).
@@ -77,7 +100,7 @@ export function RowSwipe({ menu }: { menu: (key: string) => MenuItem[] }) {
   }, [open]);
   return (
     <span ref={me} className="row-swipe" style={open ? { top: open.at.top, height: open.at.height } : undefined} hidden={!open}>
-      {open?.rows.map((r) => <button key={r.label} type="button" className={r.danger ? 'danger' : ''} style={{ width: WIDE }} onClick={() => { shut.current(); r.onClick(); }}><UiIcon name={r.icon ?? 'more'} size={20} />{r.label.replace('…', '')}</button>)}
+      {open?.acts.map((r) => <button key={r.swipe} type="button" className={r.danger ? 'danger' : ''} onClick={() => { shut.current(); r.onClick(); }}><UiIcon name={r.icon ?? 'more'} size={20} />{r.swipe}</button>)}
     </span>
   );
 }

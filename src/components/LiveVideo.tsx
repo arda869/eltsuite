@@ -8,8 +8,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isLive, liveRef, setLive, type LiveState } from '../lib/live';
 import { callStartError, NoRoomError, takeRooms, useOpenCall } from '../lib/calls';
-import { isNow, isSeries, occurrences, useClassSessions } from '../lib/sessions';
-import { classRoomUrl, joinClassVideo, previewClassVideo, VideoButton } from './VideoCall';
+import { classRoomUrl, joinClassVideo, joinLiveLesson, previewClassVideo, VideoButton } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { UiIcon } from './UiIcon';
@@ -21,25 +20,14 @@ import type { GroupSet } from '../lib/groups';
 // each group can have its own room, and learners move there and back with the teacher.
 
 // Teacher: the video button in the lesson, and the group rooms.
-export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, docked, only }: { c: ClassDoc; live: LiveState | null; teachingHere: boolean; groupSets: GroupSet[]; itemId: string; docked?: boolean; only?: 'buttons' }) {
+export function TeacherLiveVideo({ c, live, teachingHere, groupSets, docked, only }: { c: ClassDoc; live: LiveState | null; teachingHere: boolean; groupSets: GroupSet[]; docked?: boolean; only?: 'buttons' }) {
   const open = useOpenCall();
   const inVideo = open?.classId === c.id;
-  const sessions = useClassSessions(c.id);
   const [menu, setMenu] = useState(false);
   const menuEl = useRef<HTMLDivElement>(null);
   useLeaving(menuEl, menu);
   useBackCloses(menu, () => setMenu(false));
   const [busy, setBusy] = useState(false);
-  // An online class in the timetable: going live opens the video room too.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (only || !teachingHere || opened.current || !c.video?.url) return; // the one in the bar does the work
-    const now = occurrences(sessions, Date.now() - 6 * 3600e3, Date.now() + 3600e3).find((o) => isNow(o, 20) && o.s.online && (isSeries(o.s) || !o.s.itemId || o.s.itemId === itemId));
-    if (now && !open) {
-      opened.current = true;
-      void joinClassVideo(c, true);
-    }
-  }, [teachingHere, sessions.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Learners are asked to join while the teacher is in the room.
   useEffect(() => {
     if (only || !teachingHere) return;
@@ -173,8 +161,7 @@ export function LiveStartWatch() {
       <button type="button" className="btn small-btn" onClick={() => setShown('')}>Later</button>
       <button type="button" className="btn small-btn primary" onClick={() => {
         setShown('');
-        navigate(`/learn/${item.id}`);
-        if (c && live?.video && item.video) void previewClassVideo(c);
+        joinLiveLesson(c, live!, !!item.video, navigate);
       }}>Join</button>
     </>}>
       <b>{(live?.teacherName || 'Your teacher').split(' ')[0]} started “{item.title}”</b>

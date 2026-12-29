@@ -104,6 +104,7 @@ export function openCall(c: OpenCall | null) {
   if (!c) return void leaveCall();
   if (current?.url === c.url && current.token === c.token) return;
   set(c);
+  if (c.classId && !c.group) keepLast(c.classId);
   // Any other tab with a call open lets this one have it.
   say({ t: 'claim', url: c.url });
   void startEngine(c);
@@ -113,6 +114,7 @@ export function leaveCall() {
   const c = current;
   if (!c) return;
   set(null);
+  keepLast();
   const others = stopEngine();
   say({ t: 'gone' });
   if (others > 0) return;
@@ -123,6 +125,7 @@ export function leaveCall() {
 onEngineEnded(() => {
   if (current && !current.group) finishReservedRoom(current.url);
   set(null);
+  keepLast();
   say({ t: 'gone' });
 });
 // The same call, in another room: nobody has to do anything.
@@ -143,6 +146,24 @@ export async function moveToSpareRoom() {
   if (engineState().status !== 'joined') throw Error('The other room did not open');
 }
 export const openCallNow = () => current;
+// The class video this person was in, kept on the device until they leave it: after a reload or a closed tab,
+// the lesson offers the way back.
+const keepLast = (classId?: string) => {
+  try {
+    if (classId) localStorage.setItem('ll.lastVideo', JSON.stringify({ classId, at: Date.now() }));
+    else localStorage.removeItem('ll.lastVideo');
+  } catch {
+    /* kept on this page only */
+  }
+};
+export function wasInVideo(classId: string) {
+  try {
+    const x = JSON.parse(localStorage.getItem('ll.lastVideo') || 'null') as { classId: string; at: number } | null;
+    return x?.classId === classId && Date.now() - x.at < CALL_MAX_MS;
+  } catch {
+    return false;
+  }
+}
 declare const __BUILD__: string;
 if (__BUILD__ === 'dev') (window as unknown as { __openCall: typeof openCall }).__openCall = openCall;
 export function useOpenCall() {

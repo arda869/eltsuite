@@ -12,7 +12,7 @@ import { db } from '../lib/firebase';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import type { ClassDoc } from '../lib/classes';
 import { JoinVideo } from './JoinPreview';
-import { askToJoin, previewClassVideo, useJoinAsk } from './VideoCall';
+import { askToJoin, joinLiveLesson, previewClassVideo, useJoinAsk } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { isSupportTab } from '../lib/proxy';
@@ -44,7 +44,7 @@ function Calls() {
   const learner = profile?.role === 'learner';
   // The lesson's video ends when the lesson does, on every screen that is in it: whoever ended it, from any
   // tab, in the main room or a group's, and as soon as a page that was offline hears of it.
-  useLessonEnds(open?.classId ?? joining?.call.classId, user?.uid, () => (askToJoin(null), leaveCall()));
+  useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()));
   const docked = useDocked();
   const [, tick] = useState(0);
   useEffect(() => {
@@ -65,8 +65,9 @@ function Calls() {
     if (learner && r.classId) {
       const [c, l] = await Promise.all([getDoc(doc(db, 'classes', r.classId)), getDoc(liveRef(r.classId))].map((x) => x.catch(() => null)));
       const live = l?.data() as LiveState | undefined;
-      if (isLive(live)) navigate(`/learn/${live!.itemId}`);
-      if (c?.data()?.video?.url) return void previewClassVideo({ ...(c.data() as ClassDoc), id: r.classId });
+      const cls = c?.data()?.video?.url ? { ...(c.data() as ClassDoc), id: r.classId } : null;
+      if (cls && isLive(live) && !loc.pathname.startsWith('/learn/' + live!.itemId)) return joinLiveLesson(cls, { ...live!, video: true }, true, navigate);
+      if (cls) return void previewClassVideo(cls);
     }
     openCall({ url: r.url, title: r.title, kind: r.kind, classId: r.classId ?? undefined, code: r.code ?? undefined, sub: r.classId ? 'Class video room' : undefined });
   };
@@ -92,7 +93,7 @@ function Calls() {
     <>
       {open && !loc.pathname.startsWith('/call/') && !(docked && open.classId === docked) && <CallScreen />}
       {!open && <CallElsewhere />}
-      {joining && <JoinVideo key={joining.call.url} call={joining.call} quiet={joining.quiet} onClose={() => askToJoin(null)} />}
+      {joining && <JoinVideo key={joining.call.url} ask={joining} onClose={() => askToJoin(null)} />}
       {rung && me && <Ring by={rung.by} name={rung.byName} about={rung.title} kind={rung.kind} yes="Join" no="Not now" onYes={() => void joinRung(rung)} onNo={() => void clearRing(me)} />}
       {meetings.slice(0, 1).map((x) => (
         <Ring key={x.id} by={x.live!.by} name={x.live!.byName} about={x.title} kind="video" yes="Join" no="Not now" onNo={() => setWaved((w) => [...w, x.id + x.live!.at])}

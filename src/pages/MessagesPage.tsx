@@ -771,7 +771,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   ];
   // On a phone all of it is in a sheet from below, by holding the message or tapping it.
   const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
-  const act = () => { if (!past || rows.length) setActing(true); }; // in a past class there may be nothing to do with it
+  const act = () => { if (past && !rows.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
   return (
     <div
       data-mid={m.id}

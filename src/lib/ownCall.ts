@@ -244,10 +244,22 @@ export class OwnCall {
     if (pass.call) this.id = pass.call;
     this.passAt = Date.now();
     this.at = Date.now();
-    this.want = { audio: !o.startAudioOff, video: !o.startVideoOff };
+    void this.begin(o);
     this.follow();
-    for (const kind of ['audio', 'video'] as const) if (this.want[kind]) void this.use(kind); else if (this.mine[kind === 'audio' ? 'mic' : 'cam']) this.shut(kind); // on in the preview, and turned off there
     this.emit('joined-meeting');
+  }
+  private looking = false; // this person's own camera and microphone are on before joining
+  /** Before joining: only this browser is asked. Nothing goes to the server or to anyone else, and join() goes on with what is open. */
+  async startCamera(o: { startVideoOff?: boolean; startAudioOff?: boolean } = {}) {
+    this.looking = true;
+    await this.begin(o);
+    if (!this.over) this.emit('started-camera');
+  }
+  private begin(o: { startVideoOff?: boolean; startAudioOff?: boolean }) {
+    this.want = { audio: !o.startAudioOff, video: !o.startVideoOff };
+    const both = Promise.all((['audio', 'video'] as const).map((k) => (this.want[k] ? this.use(k) : this.mine[k === 'audio' ? 'mic' : 'cam'] && this.shut(k))));
+    this.changed();
+    return both;
   }
   protected move(url: string) { if (this.moved || this.over) return; this.moved = true; this.onMoved?.(url); }
   protected moved = false;
@@ -330,17 +342,9 @@ export class OwnCall {
   protected state() { return { mic: this.want.audio && !!this.mine.mic, cam: this.want.video && !!this.mine.cam, screen: !!this.mine.screen }; }
   // When the microphone and camera were last turned on, by the database's clock.
   protected marks() { const h = this.here[this.pass!.uid], own = h?.sid === this.sid ? h : undefined, s = this.state(); return { ...(s.mic || own?.micAt ? { micAt: own?.micAt ?? serverTimestamp() } : {}), ...(s.cam || own?.camAt ? { camAt: own?.camAt ?? serverTimestamp() } : {}) }; }
-  // Before joining: our own camera and microphone, for this page only. Joining goes on with them.
-  protected looking = false;
-  async startCamera(o: { startVideoOff?: boolean; startAudioOff?: boolean } = {}) {
-    this.looking = true;
-    this.want = { audio: !o.startAudioOff, video: !o.startVideoOff };
-    await Promise.all((['audio', 'video'] as const).map((k) => this.want[k] && this.use(k)));
-  }
   protected show(marks: object = {}) {
-    if (!this.over && !this.pass && this.looking) this.changed();
-    if (this.over || !this.pass) return;
-    if (this.seat !== undefined) void update(this.path(`here/${this.pass.uid}`), { ...this.state(), ...marks }).catch(() => {});
+    if (this.over) return;
+    if (this.pass && this.seat !== undefined) void update(this.path(`here/${this.pass.uid}`), { ...this.state(), ...marks }).catch(() => {});
     this.changed();
   }
   protected stand() {
@@ -526,11 +530,11 @@ export class OwnCall {
   // ---- what the engine asks for
   participants(): Record<string, unknown> {
     const p = this.pass;
-    if (this.over || (!p && !this.looking)) return {};
+    if ((!p && !this.looking) || this.over) return {};
     const m = this.mine;
     const all: Record<string, unknown> = {
       local: {
-        session_id: this.sid, user_name: p?.name ?? '', local: true, owner: !!p?.host, userData: { ...this.userData, ...(p && { key: p.key, role: p.role }) }, networkQualityState: this.lost ? 'bad' : this.net, joined_at: new Date(this.at),
+        session_id: this.sid, user_name: p?.name ?? 'You', local: true, owner: !!p?.host, userData: { ...this.userData, ...(p && { key: p.key, role: p.role }) }, networkQualityState: this.lost ? 'bad' : this.net, joined_at: new Date(this.at || Date.now()),
         tracks: { audio: { state: this.want.audio ? 'playable' : 'off' }, video: line(this.want.video, m.cam), screenVideo: line(!!m.screen, m.screen), screenAudio: { state: 'off' } },
       },
     };

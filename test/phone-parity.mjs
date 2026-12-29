@@ -83,6 +83,9 @@ async function links(s, BASE) {
   await d.goto(BASE + cls); await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Copy link' }).tap(); await said('Link copied'); assert.equal(await copied(), BASE + cls);
   await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Invite learners' }).tap();
   await d.getByRole('button', { name: 'Share in another app…' }).tap(); assert.match((await d.evaluate(() => window.shared)).url, /\/join\?code=/); await d.goBack();
+  // A call's link: before joining, and in the call's More.
+  const call = await d.evaluate(async () => (await import('/src/lib/calls.ts')).makeCallLink({ url: 'mock:/guest', title: 'Speaking club', kind: 'video', byName: 'Arda' })), sent = async (where) => { await d.evaluate(() => { window.shared = null; }); await d.getByText('Share in another app…', { exact: true }).tap(); assert.ok((await d.evaluate(() => window.shared))?.url.endsWith('/call/' + call), where); };
+  await d.goto(`${BASE}/call/${call}`); await d.getByRole('button', { name: 'Join the call' }).waitFor(); await sent('The join screen'); await d.getByRole('button', { name: 'Join the call' }).tap(); await d.locator('.ks').waitFor(); await d.getByRole('button', { name: 'More', exact: true }).last().tap(); await sent('The call’s More');
   await d.goto(`${BASE}/people?invite`); await d.getByRole('button', { name: 'Make an invitation link' }).tap(); await d.getByRole('button', { name: 'Share in another app…' }).waitFor(); await d.goto(BASE + cls);
   // The lesson’s link for learners, only while they can open the lesson.
   const row = d.locator('.cw-row').filter({ has: d.locator(`a[href$="${itemId}"]`) }).first().locator('[data-more]'), link = d.getByRole('menuitem', { name: 'Copy link for learners' });

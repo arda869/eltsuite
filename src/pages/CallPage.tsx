@@ -3,9 +3,10 @@ import { APP_COLOURS } from '../components/suiteIcons';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
+import { callLinkUrl, openCall, readCallLink, takeHandoff, useOpenCall, type CallLink, type OpenCall } from '../lib/calls';
 import { callMe, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
+import { ShareOut } from '../components/ShareOut';
 import { PreviewPicture, usePreview } from '../components/JoinPreview';
 import { Mark, SuiteMark } from '../components/Wordmark';
 
@@ -82,6 +83,7 @@ export function CallPage() {
     );
   return shell(
     <Lobby
+      code={code}
       link={link}
       name={user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || user.email?.split('@')[0] || '' : ''}
       signedIn={!!user}
@@ -114,7 +116,7 @@ function Waiting({ code, title, by, onReady }: { code: string; title: string; by
 }
 
 // Before joining: your camera and microphone, and your name.
-function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
+function Lobby({ code, link, name: known, signedIn, onJoin }: { code: string; link: CallLink; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
   const [name, setName] = useState(() => {
     try {
       return known || localStorage.getItem('ll.guestName') || '';
@@ -122,7 +124,7 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
       return known;
     }
   });
-  const p = usePreview({ url: link.url, title: link.title, kind: link.kind });
+  const p = usePreview({ url: link.url, title: link.title, kind: link.kind, code });
   const join = () => {
     try {
       if (!signedIn) localStorage.setItem('ll.guestName', name.trim());
@@ -151,6 +153,7 @@ function Lobby({ link, name: known, signedIn, onJoin }: { link: CallLink; name: 
         <button type="submit" className="btn primary kp-go" disabled={!name.trim()}>
           Join the call
         </button>
+        <ShareOut link={callLinkUrl(code)} title={link.title} />
         <p className="kp-rec">This call keeps a record of who was there.</p>
       </form>
     </div>

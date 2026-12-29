@@ -1,4 +1,5 @@
 import { copyText } from '../lib/copyText';
+import { ShareOut } from './ShareOut';
 import { useBackCloses } from '../lib/touch';
 import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -491,6 +492,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
             </span>
             Copy the call’s link
           </button>
+          <ShareOut link={callLinkUrl(call.code)} title={call.title} role="menuitem" className="ks-sendlink" />
         </>
       )}
     </span>
@@ -574,7 +576,7 @@ export function useCallKeys(call: OpenCall | null, s: EngineState) {
 }
 
 // Calling one person: what is happening until they are here, in words, and since when they are.
-function useCalling(call: OpenCall | null, s: EngineState, now: number): { waiting?: string; since?: number } {
+function useCalling(call: OpenCall | null, s: EngineState, now: number): { waiting?: string; since?: number; left?: string } {
   const [chat, setChat] = useState<{ kind?: string; members?: string[]; names?: Record<string, string>; call?: ChatCall } | null>(null);
   const id = call?.chatId;
   useEffect(() => {
@@ -588,9 +590,11 @@ function useCalling(call: OpenCall | null, s: EngineState, now: number): { waiti
   const mine = callMe().key, them = chat?.kind === 'dm' ? chat.members?.find((k) => k !== mine) : undefined;
   if (!them) return { since: s.startedAt };
   const first = (chat?.names?.[them] ?? call!.title).split(' ')[0], k = chat?.call;
-  if (since || k?.by !== mine) return { since, waiting: since ? `${first} left the call` : undefined };
+  if (since || k?.by !== mine) return { since, waiting: since ? `${first} has left the call` : undefined, left: since && k && !other && s.status === 'joined' && !s.lost && s.tiles.length ? first : undefined };
   return { waiting: k?.declined?.includes(them) ? `${first} can’t talk now` : now - k!.at > RING_MS ? `${first} didn’t answer` : `Calling ${first}…` };
 }
+
+const ALONE_MS = 15_000; // how long a call between two people stays open after one of them leaves
 
 // The whole call screen. In the app it floats; on its own page (mode 'page') it fills the page.
 export function CallScreen({ page }: { page?: boolean }) {
@@ -653,6 +657,14 @@ export function CallScreen({ page }: { page?: boolean }) {
   };
   const people_ = useMemo(() => s.tiles.length, [s.tiles.length]);
   const calling = useCalling(call, s, now);
+  // One person called another, who has left: the call says so and closes, unless they come back or this person stays.
+  const [stay, setStay] = useState(false);
+  useEffect(() => {
+    if (!calling.left) return setStay(false);
+    if (stay) return;
+    const t = window.setTimeout(leaveCall, ALONE_MS);
+    return () => window.clearTimeout(t);
+  }, [calling.left, stay]);
   const phone = phoneNow();
   if (!call) return null;
   const sub = s.status === 'joining' ? 'Joining…' : s.status === 'error' ? 'Not connected' : people_ < 2 && calling.waiting ? calling.waiting : `${people_} ${people_ === 1 ? 'person' : 'people'}${calling.since ? ' · ' + clock(now - calling.since) : ''}`;
@@ -724,6 +736,12 @@ export function CallScreen({ page }: { page?: boolean }) {
               <button type="button" className="ks-pill primary" onClick={() => turnOn(s.ask!.what)}>
                 Turn it on
               </button>
+            </div>
+          )}
+          {calling.left && !stay && (
+            <div className="ks-ask" role="status">
+              <span><b>{calling.left} has left the call.</b> The call closes in 15 seconds.</span>
+              <button type="button" className="ks-pill primary" onClick={() => setStay(true)}>Stay</button>
             </div>
           )}
           {(note || (s.error && s.status === 'joined')) && (

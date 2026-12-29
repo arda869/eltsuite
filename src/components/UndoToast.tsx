@@ -50,7 +50,7 @@ export function UndoHost() {
   const phone = usePhone(), row = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!phone) return;
-    const down = (e: Event) => { const at = e.target as Element, el = at.closest<HTMLElement>('[data-sel], .cw-row, li'); if (el || !at.closest('.ctx-sheet, .ctx-scrim, .pho-over, .undo-toast-wrap')) row.current = el; };
+    const down = (e: Event) => { const at = e.target as Element, el = at.closest<HTMLElement>('[data-sel], [data-row], .cw-row, li'); if (el || !at.closest('.ctx-sheet, .ctx-scrim, .pho-over, .undo-toast-wrap, .row-swipe')) row.current = el; };
     window.addEventListener('pointerdown', down, true);
     return () => window.removeEventListener('pointerdown', down, true);
   }, [phone]);

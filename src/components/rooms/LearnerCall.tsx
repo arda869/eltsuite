@@ -155,8 +155,11 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
             <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
               {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
-            <CallControls s={s} call={open} small onLeave={leaveCall}
-              extra={<>{wholeClass && !folded && <button type="button" className={all ? 'on' : ''} aria-pressed={all} aria-label="See everyone" data-tip={all ? 'See fewer' : 'See everyone'} onClick={setAll}><Ic n="grid" s={17} /></button>}<button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button></>}
+            <CallControls s={s} call={open} small
+              extra={<>
+                {wholeClass && !folded && <button type="button" className={all ? 'on' : ''} aria-pressed={all} aria-label="See everyone" data-tip={all ? 'See fewer' : 'See everyone'} onClick={setAll}><Ic n="grid" s={17} /></button>}
+                <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>
+              </>}
               more={<button type="button" role="menuitemcheckbox" aria-checked={all} onClick={setAll}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>} />
           </div>
           <FoldPictures folded={folded} onFold={setFolded} />

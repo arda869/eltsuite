@@ -80,7 +80,7 @@ const JOBS = {
       for (const l of learners) await f.setDoc(f.doc({}, 'classes', main, 'presence', l.uid), { name: l.name, learnerId: l.id, itemId: items[3].id, taskId: items[3].task, at: f.Timestamp.fromMillis(Date.now() + 72e5) });
     }, made);
     await go(`/class/${made.main}/lesson/${made.items[3].id}`, 3000);
-    await t.getByRole('button', { name: 'Teach live', exact: true }).click(); await t.locator('.live-panel').first().waitFor(); await ctx.clock.setSystemTime(new Date(new Date(NOW).getTime() + 8 * 6e4)); await t.reload(); await t.locator('.live-panel').first().waitFor(); await rest(3500); await save('live');
+    await t.getByRole('button', { name: 'Teach live', exact: true }).click(); await t.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click(); await t.locator('.live-panel').first().waitFor(); await ctx.clock.setSystemTime(new Date(new Date(NOW).getTime() + 8 * 6e4)); await t.reload(); await t.locator('.live-panel').first().waitFor(); await rest(3500); await save('live');
   },
   async team() {
     await t.evaluate(async () => {

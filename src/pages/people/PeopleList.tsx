@@ -1,6 +1,7 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { openMenu, type MenuItem } from '../../components/ContextMenu';
-import { useRowSwipe } from '../../lib/touch';
+import { RowSwipe } from '../../components/phone';
+import { byTouch } from '../../lib/touch';
 import { Marked } from './parts';
 import { Chevron } from '../../components/Chevron';
 
@@ -19,8 +20,6 @@ export type Row = {
   busy?: boolean;
   open: () => void;
   menu?: () => MenuItem[];
-  /** What the row does when a finger takes it to the left: one of the menu's rows. */
-  swipe?: { does: string; run: () => void };
 };
 export type Section = { id: string; label: string; rows: Row[] };
 
@@ -36,6 +35,8 @@ export function PeopleList({ sections, q, label, id = 'pp', empty, folded }: { s
     if (all[to]) (e.preventDefault(), all[to].focus());
   };
   return (
+    <div className="pp-swipes">
+    {byTouch() && <RowSwipe menu={(k) => [...sections.flatMap((s) => s.rows), ...(folded?.rows ?? [])].find((r) => r.key === k)?.menu?.() ?? []} />}
     <div className="pp-list" onKeyDown={keys}>
       {!sections.length && empty}
       {!!sections.length && <div role="listbox" aria-label={label}>{sections.map((s) => (
@@ -53,14 +54,13 @@ export function PeopleList({ sections, q, label, id = 'pp', empty, folded }: { s
         {folded.open && <div role="listbox" aria-label={folded.label}>{folded.rows.map((r) => <PeopleRow key={r.key} r={r} q={q} />)}</div>}
       </>}
     </div>
+    </div>
   );
 }
 
 function PeopleRow({ r, q }: { r: Row; q: string }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useRowSwipe(ref, r.swipe?.does, () => r.swipe?.run());
   return (
-    <button ref={ref} type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={r.open} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} data-hold={r.menu ? '' : undefined}>
+    <button type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={r.open} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} data-hold={r.menu ? '' : undefined} data-row={r.menu ? r.key : undefined}>
       {r.face}
       <span className="pp-row-t">
         <b><Marked text={r.name} q={q} /></b>

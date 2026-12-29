@@ -35,6 +35,7 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     await p.locator('.task-list .task-row').first().waitFor();
     await p.locator('.mode-btn').click();
     const live = p.getByRole('menuitemradio', { name: /Teaching/ }); if (await live.count()) await live.click();
+    await p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click();
     await p.locator('.live-panel').waitFor();
     need(!(await p.locator('.cv').count()), 'There is a class video before there is a call');
     await p.getByRole('button', { name: 'Start video', exact: true }).click();

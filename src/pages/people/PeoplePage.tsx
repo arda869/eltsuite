@@ -251,7 +251,7 @@ function People() {
       void tell('We couldn’t delete the chat. Try again.');
     }
   };
-  const dropItem = (c: Chat): MenuItem => ({ label: c.shut && forGood(c) ? 'Delete for good…' : deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
+  const dropItem = (c: Chat): MenuItem => ({ label: c.shut && forGood(c) ? 'Delete for good…' : deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void drop(c) });
   const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   // Someone in the list: writing to them, and calling them, as the buttons beside them do.
   const callsTo = (p: Person): MenuItem[] => {
@@ -267,13 +267,13 @@ function People() {
   const lose = (c: Chat): MenuItem[] => (isClassChat(c) && !c.shut ? [] : ['sep', dropItem(c)]);
   const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
   // In the chat's menu, and what the row does under a finger.
-  const readOr = (c: Chat): Row['swipe'] => !me || c.shut ? undefined
-    : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
-    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
+  const readOr = (c: Chat): { does: string; short: string; run: () => void } | undefined => !me || c.shut ? undefined
+    : unreadIn(c, me.key) ? { does: 'Mark as read', short: 'Read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
+    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', short: 'Unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) && !c.shut ? callRows(c, me!, onCall?.chatId, async () => c) : []),
-    ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
+    ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     ...lose(c),
   ];
 
@@ -301,7 +301,6 @@ function People() {
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
-    swipe: readOr(c),
   });
   const pastRow = (c: Chat): Row => ({ key: c.id, name: chatTitle(c, me!.key), sub: isClassChat(c) ? 'Class chat' : c.shut!.name || classOf(c.classId)?.name || 'Class', time: c.last ? rowTime(c.lastAt) : undefined, face: faceOf(c), on: c.id === cur?.id, open: () => (setQ(''), openC(c.id)), menu: () => rowMenu(c) });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {

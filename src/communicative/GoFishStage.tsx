@@ -248,9 +248,9 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   else if (mine && step === 'please') doing = <div className="gf-build">
     <div className="gf-acts">
       <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button>
-      {talk && canHear() && <TalkButton label="Tap and say it" disabled={!canAct || saying} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardPlease} />}
+      {talk && canHear() && <TalkButton label="Tap and ask" disabled={!canAct || saying} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardPlease} />}
     </div>
-    <p className="gf-tell" role="status">{tell || (talk && canHear() ? 'Say it, or tap it.' : 'Say it, then tap it.')}</p>
+    <p className="gf-tell" role="status">{tell || (talk && canHear() ? 'Say the question, or tap it.' : 'Say the question, then tap it.')}</p>
   </div>;
   else if (mine && step === 'give') doing = <div className="gf-build">
     <p className="gf-line">Now give {asked ? firstNameOf(asked) : 'them'} one of your cards.</p>
@@ -265,20 +265,19 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   if (!plain) {
     // The 3D table: the same moves and words, laid over it.
     const winning = step === 'won' ? fishSetOf(c.items, f.set) : [], family = new Set(winning.map(i => i.id)), selfWon = f.winner === me?.id, give = mine && step === 'give';
-    const pick = canAct && mine && (step === 'ask' || step === 'give'), about2 = f.ask && selfAsks ? f.ask.card : '', shownHand = hand.filter(id => !(selfWon && family.has(id)));
-    const cards: TableCard[] | null = me && step !== 'wait' ? shownHand.map(id => { const i = item(id)!, fresh = give && f.last?.card === id; return { item: i, fresh, label: i.title + (fresh ? ', the card you got' : ''), press: pick && !fresh ? (small: string) => choose(picked === id && !small ? '' : id, small) : undefined, rest: fishOthers(c.items, i).map(o => ({ item: o, have: hand.includes(o.id), want: (building ? want : about2) === o.id })) }; }) : null;
-    const seats: TableSeat[] = others.map(x => ({ id: x.id, name: x.id === me?.id ? 'You' : firstNameOf(x), note: x.computer ? 'Computer' : x.who.length > 2 ? `${x.who.length} learners` : '', wins: f.wins[x.computer ? x.id : x.who[0]] ?? 0, cards: Math.max(0, handSize(f, x.id) - (f.winner === x.id && step === 'won' ? 4 : 0)), now: mover?.id === x.id, asked: (building ? to : f.ask?.to) === x.id,
+    const pick = canAct && mine && (step === 'ask' || step === 'give'), shownHand = hand.filter(id => !(selfWon && family.has(id)));
+    const cards: TableCard[] | null = me && step !== 'wait' ? shownHand.map(id => { const i = item(id)!, fresh = give && f.last?.card === id; return { item: i, fresh, label: i.title + (fresh ? ', the card you got' : ''), press: pick && !fresh ? () => choose(picked === id ? '' : id, '') : undefined }; }) : null;
+    const seats: TableSeat[] = others.map(x => ({ id: x.id, name: x.id === me?.id ? 'You' : firstNameOf(x), note: x.who.length > 2 ? `${x.who.length} learners` : '', wins: f.wins[x.computer ? x.id : x.who[0]] ?? 0, cards: Math.max(0, handSize(f, x.id) - (f.winner === x.id && step === 'won' ? 4 : 0)), now: mover?.id === x.id, asked: (building ? to : f.ask?.to) === x.id,
       colour: x.computer ? ['#7a5aa8', '#2f7f86', '#b0603a', '#8a4a6e', '#4a6ea8'][computerNumber(x.id) % 5] : playerColour(colours[x.who[0]]), colourNo: colours[x.who[0]], person: x.who.length === 1 ? s.people.find(q => q.id === x.who[0]) : undefined,
       label: building ? `Ask ${firstNameOf(x)}` : `${firstNameOf(x)}${x.computer ? ', computer' : ''}`, press: building && canAct ? () => { setTo(x.id); setTell(''); } : undefined }));
     const who = seatById(f, to), ready = !!wanted && !!who && !maybe.length, w = seatById(f, f.winner ?? undefined);
     const plate = step === 'won' ? (selfWon ? 'You win this round' : `${w ? nameOf(w) : 'Somebody'} wins this round`) : step === 'wait' ? 'The game starts when there are enough players.'
-      : building ? (help > 0 && wanted ? (help === 1 ? <>It starts like this: {firstLetters(wanted.title)}</> : fishQuestion(c, wanted)) : maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Your turn. Choose a card.' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : talk ? `Ask ${firstNameOf(who)} for it.` : `Ask ${firstNameOf(who)} out loud. Then tap.`)
-      : mine && step === 'answer' ? `${words.ask} it?` : mine && step === 'please' ? 'Ask for it politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
+      : building ? (help > 0 && wanted ? (help === 1 ? <>It starts like this: {firstLetters(wanted.title)}</> : fishQuestion(c, wanted)) : maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Choose a card' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : `Ask ${firstNameOf(who)} for this.`)
+      : mine && step === 'answer' ? `${words.ask} it?` : mine && step === 'please' ? 'Now ask politely.' : give ? `Give ${asked ? firstNameOf(asked) : 'them'} one of your cards.`
       : mover ? (step === 'answer' ? `${nameOf(mover)} is answering.` : step === 'please' ? `${nameOf(mover)} asks for it politely.` : step === 'give' ? `${nameOf(mover)} is choosing a card to give back.` : `${nameOf(mover)}’s turn.`) : '';
     const speak3 = (label: string, onHeard: (said: string[]) => void, instead?: 'type') => <TalkButton label={label} instead={instead} disabled={!canAct || saying} onCannot={instead ? () => setTyping(true) : undefined} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={onHeard} />;
     const say3 = tell || (note ? `You can say: “${note}”` : '');
     const acts = <>
-      {say3 && <p className="gft-tell" role="status">{say3}</p>}
       {step === 'won' && (me || teacher) && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
       {building && <>
         {talk && !byHand && speak3(who && wanted ? `Ask ${firstNameOf(who)}` : 'Tap and ask', heardAsk, 'type')}
@@ -293,22 +292,24 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
         <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Y 1" onClick={() => answerWith(true)}>{words.yes}</button>
         <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="N 2" onClick={() => answerWith(false)}>{words.no}</button>
       </>}
-      {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
+      {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and ask', heardPlease)}<button type="button" className={`${talk ? 'mini-other' : 'mini-go'} is-long`} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
       {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" data-next="" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
-      {!mine && mover && !me && !teacher && <p className="gft-tell">You’ll get cards in the next deal.</p>}
       {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
     </>;
-    const said = step === 'won' ? null : saidBy && !(building && pickedItem) && !(give && pickedItem) ? { by: saidBy.id === me?.id ? '' : saidBy.id, key: `${key}:said`, node: <>
-      {showPicture && about && (f.ask || step === 'please') && <FishPicture item={about} classId={classId} />}
-      {(saidText || listen || f.ask) && <p>{saidText || (listen ? `Listen to ${nameOf(asker)}.` : `${nameOf(asker)} asks ${them(asked)}.`)}</p>}
-      {saidBy.computer && soundOn && !building && <button type="button" className="gft-hear" aria-label="Hear it again" title="Hear it again" onClick={() => { warm(); void speak([{ by: saidBy.id, text: line?.text ?? saidText }]); }}>{SOUND(true)}</button>}
-    </> } : null;
+    // The ask card: what somebody says, or what to do now.
+    const said = step !== 'won' && saidBy && !(building && pickedItem) && !(give && pickedItem), again = said && saidBy.computer && soundOn && !building;
+    const ask3 = { key, note: say3 || (!mine && mover && !me && !teacher ? 'You’ll get cards in the next deal.' : undefined), ...(said ? {
+      by: `${plate}`, text: saidText || (listen ? `Listen to ${nameOf(asker)}.` : `${nameOf(asker)} asks ${them(asked)}.`),
+      picture: showPicture && about && (f.ask || step === 'please') ? <FishPicture item={about} classId={classId} /> : undefined,
+      hear: again ? <button type="button" className="gft-hear" aria-label="Hear it again" title="Hear it again" onClick={() => { warm(); void speak([{ by: saidBy.id, text: line?.text ?? saidText }]); }}>{SOUND(true)}</button> : undefined,
+    } : { text: plate }) };
+    const wanted3 = (i: ActivityItem) => ({ item: i, have: hand.includes(i.id), on: want === i.id, press: choices.some(x => x.id === i.id) ? () => { setTell(''); setHelp(0); setWant(i.id); } : undefined });
+    const choose3 = !building ? null : maybe.length ? { label: 'Which one do you mean?', of: maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i).map(i => ({ item: i, press: canAct ? () => meant(i.id, to) : undefined })) } : pickedItem ? { label: 'What you need', of: fishOthers(c.items, pickedItem).map(wanted3) } : null;
     return <div className="gf-3d gf" ref={root} onPointerDownCapture={alone && drive ? warm : undefined} onKeyDownCapture={alone && drive ? warm : undefined}>
       <Suspense fallback={null}><FishTable look={look} classId={classId} accent={accentOf(root.current)} words={labels} items={c.items} round={f.round} dealt={!f.ask && !f.last} seats={seats} hand={cards} chosen={step === 'answer' || step === 'please' ? '' : picked} family={winning} winner={f.winner ?? ''}
         speaker={line ? (line.by === me?.id ? '' : line.by) : mover ? (mover.id === me?.id ? '' : mover.id) : null}
         mood={step === 'won' && f.winner ? { key: `${key}:win`, seat: f.winner, is: 'win' } : f.last && step === 'please' ? { key: `${f.round}:${f.last.n}:yes`, seat: f.last.to, is: 'yes' } : f.last && !f.last.yes && !f.ask ? { key: `${f.round}:${f.last.n}:no`, seat: f.last.to, is: 'no' } : null}
-        minis={building && pickedItem ? choices.map(i => ({ item: i, on: want === i.id, press: () => { setTell(''); setHelp(0); setWant(i.id); } })) : []}
-        plate={plate} bubble={said} acts={acts} extra={maybe.length > 0 ? <>{maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i).map(i => <button type="button" key={i.id} aria-label={i.title} disabled={!canAct} onClick={() => meant(i.id, to)}><FishPicture item={i} classId={classId} /></button>)}</> : undefined}
+        turn={step === 'wait' || step === 'won' ? undefined : mine ? 'Your turn' : mover ? `${firstNameOf(mover)}’s turn` : undefined} won={me ? f.wins[me.computer ? me.id : selfId] ?? 0 : undefined} ask={ask3} choices={choose3} acts={acts}
         pause={alone && drive ? { on: paused, set: v => { setPaused(v); if (v) aloud.current?.stop(); } } : undefined} sound={soundOn} setSound={setSoundOn} onFail={() => { if (look !== 'simple') can3D = false; setPlain(true); }} /></Suspense>
       <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
     </div>;

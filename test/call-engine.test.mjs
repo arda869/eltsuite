@@ -137,3 +137,32 @@ test('the call asks for each picture at the size it is drawn: small in a row, fu
   sized(); await new Promise((r) => real(r, 450)); assert.equal(Fake.sizes.length, 2);
   stop(); Fake.others = {};
 });
+test('our own tool before joining: only this browser is asked, and the call goes on with what is open there', async () => {
+  const has = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  const asked = globalThis.__asked = [], opened = [], bad = {};
+  const getUserMedia = async (c) => {
+    const kind = c.audio ? 'audio' : 'video';
+    if (bad[kind]) throw Object.assign(Error('no'), { name: 'NotAllowedError' });
+    const t = { kind, readyState: 'live', enabled: true, addEventListener() {}, getSettings: () => ({}), stop() { this.readyState = 'ended'; }, applyConstraints: async () => {} };
+    opened.push(t); return { getTracks: () => [t] };
+  };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: Object.assign(new EventTarget(), { getUserMedia }) } });
+  globalThis.document = new EventTarget(); globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () => {};
+  const stub = "const no=()=>()=>{};export const getFunctions=()=>({}),httpsCallable=()=>async(d)=>(globalThis.__asked.push(d.do),{data:{uid:'u',name:'Mia',role:'learner',key:'k',host:false,relay:true,ice:[],seconds:9000}}),ref=()=>({}),onValue=no,onChildAdded=no,onDisconnect=()=>({remove(){},cancel(){}}),push=async()=>{},remove=async()=>{},set=async()=>{},update=async()=>{},serverTimestamp=()=>1,app={},rtdb={}";
+  try {
+    await build({ entryPoints: ['src/lib/ownCall.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'own.mjs'), plugins: [{ name: 'stubs', setup(b) { b.onResolve({ filter: /^(firebase\/.*|\.\/firebase)$/ }, (a) => ({ path: a.path, namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: stub })); } }] });
+    const { OwnCall } = await import(pathToFileURL(join(out, 'own.mjs'))), make = () => { const c = new OwnCall(), said = []; for (const e of ['camera-error', 'started-camera', 'joined-meeting', 'left-meeting']) c.on(e, (x) => said.push([e, x.error?.blockedMedia?.[0]].filter(Boolean).join(' '))); return { c, said }; };
+    const { c, said } = make();
+    assert.deepEqual(c.participants(), {}); await c.startCamera({});
+    let me = c.participants().local; assert.equal(me.local, true); assert.equal(me.tracks.video.persistentTrack, opened.find((t) => t.kind === 'video')); assert.deepEqual(asked, [], 'Nobody else knows yet');
+    c.setLocalVideo(false); assert.equal(opened.find((t) => t.kind === 'video').readyState, 'ended', 'The camera’s light goes out'); assert.equal(c.participants().local.tracks.video.state, 'off');
+    await c.join({ url: 'own:o-1', startVideoOff: true }); await new Promise((r) => real(r, 5));
+    assert.deepEqual(asked, ['join']); assert.equal(opened.length, 2, 'The microphone isn’t asked for again'); assert.equal(c.localAudio(), true); assert.equal(c.localVideo(), false); assert.equal(c.participants().local.user_name, 'Mia');
+    await c.leave(); assert.ok(opened.every((t) => t.readyState === 'ended')); assert.deepEqual(said, ['started-camera', 'joined-meeting', 'left-meeting']);
+    // On in the preview and off when joining: both are let go of.
+    const o = make(); await o.c.startCamera({}); await o.c.join({ url: 'own:o-1', startVideoOff: true, startAudioOff: true }); const [mic, cam] = opened.slice(-2); assert.equal(mic.enabled, false); assert.equal(cam.readyState, 'ended'); await o.c.leave(); asked.pop();
+    // Blocked: said as it is, and closing without joining lets go of the rest without a word to the server.
+    bad.video = true; const b = make(); await b.c.startCamera({}); assert.deepEqual(b.said, ['camera-error video', 'started-camera']); assert.equal(b.c.localVideo(), false); assert.equal(b.c.localAudio(), true);
+    await b.c.leave(); await b.c.destroy(); assert.ok(opened.every((t) => t.readyState === 'ended')); assert.deepEqual(asked.filter((x) => x !== 'left'), ['join']); assert.ok(!b.said.includes('left-meeting'));
+  } finally { for (const [k, d] of Object.entries(has)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+});

@@ -134,6 +134,9 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 
 /* The plan */
 .rm-plan { margin-top: -4px; }
+.rm-body.more { box-shadow: 0 1px 0 var(--rm-line); } /* more groups below */
+.rm-time svg { flex: none; }
+.rm-time > button { padding: 0 10px; }
 .rm-group { border-top: 1px solid var(--rm-line); padding: 7px 0 6px; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 6px; }
 .rm-group.over { background: var(--rm-tint); border-radius: 10px; }
 .rm-group > .n { font: 600 15px var(--serif); color: var(--accent-text); padding-top: 5px; }
@@ -165,6 +168,8 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 34px; height: 34px; border-radius: 10px; }
 @media (hover: none) and (pointer: coarse) { .rm-ctl > button, .rm-more > button { height: 44px; } .rm-ctl.small > button, .rm-ctl.small .rm-more > button { width: 44px; height: 44px; border-radius: 12px; } }
 .rm-strip:not(.teacher) .rm-ctl.small > .leave { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); }
+/* On a phone, with See everyone beside it (our own tool), all of them fit in one row. */
+@media (max-width: 480px) { .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave { width: 44px; padding: 0; justify-content: center; } .rm-strip:not(.teacher) .rm-ctl.small > [aria-label="See everyone"] ~ .leave > span { display: none; } }
 .rm-more { position: relative; display: inline-flex; }
 .ks-light { --ks-panel: var(--paper); --ks-text: var(--ink); --ks-line: var(--hair); --ks-soft: var(--muted); --ks-btn: var(--rm-soft); --ks-btn-h: color-mix(in srgb, var(--ink) 10%, var(--rm-soft)); }
 .ks-light .ks-menu { --menu-hover: var(--rm-hover); }
@@ -259,3 +264,7 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 .timer-left.last { color: var(--wrong); }
 .timer-ctl:has(.timer-left) { display: inline-flex; align-items: center; }
 .live-popout-shell .rm-window { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 14px 10px; }
+
+/* A teacher's phone, opened again in the middle of the lesson: one press back to the video, where its strip was */
+.rm-back { display: flex; padding: 8px 12px; }
+.rm-back .btn { flex: 1; justify-content: center; }

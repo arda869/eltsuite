@@ -27,6 +27,8 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
+import { RowSwipe } from './phone';
+import { byTouch } from '../lib/touch';
 import type { Inside } from './PhoneClass';
 import { useAuth } from '../lib/auth';
 import { useMyOrg, useSuper } from '../lib/admin';
@@ -218,12 +220,12 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     return [
       ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : 'They chose their own PIN', disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
       ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show PIN and copy it yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
-      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: 'New PIN', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
       ...(manage ? [] : ['sep' as const,
         { label: 'Change the name…', icon: 'rename', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'name', l }) },
         { label: 'Move to another class…', icon: 'folder', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'class', l }) }]),
       'sep' as const,
-      { label: tr('Remove from the class…'), icon: 'trash', danger: true, onClick: () => void remove(l) },
+      { label: tr('Remove from the class…'), icon: 'trash', swipe: 'Remove', danger: true, onClick: () => void remove(l) },
     ];
   };
   const close = () => { if (busy !== 'add') { setAdding(false); setJoined([]); setMovedTo(null); setError(''); } };
@@ -246,7 +248,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
           <p><b>{tr('No learners yet.')}</b> {edits ? tr(HOW_LEARNERS_JOIN) : 'They’ll appear here when the teacher adds them.'}</p>
         </section>
       ) : (
-        <ul className="cw-topic lr-list" aria-label={tr('Learners')}>
+        <div className="cw-topic">{edits && byTouch() && <RowSwipe />}<ul className="lr-list" aria-label={tr('Learners')}>
           {sorted.map((l) => {
             const p = presence.find((x) => x.id === l.authUid);
             const on = p ? isOnline(p) : false;
@@ -276,7 +278,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
             );
           })}
           {!sorted.length && <li className="cw-empty">{tr('No learner has that name.')}</li>}
-        </ul>
+        </ul></div>
       )}
 
       {!manage && moved.length > 0 && (

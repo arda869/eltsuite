@@ -305,7 +305,7 @@ export function startEngine(call: OpenCall) {
     // Coming back to the class from a group: the camera is as this person had it, never on by itself.
     if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
     // From the preview: the same call object, with the camera, microphone and background as they are there.
-    const kept = co && st.status === 'preview' ? st : null;
+    const kept = co && st.status === 'preview' && trying === call.url ? st : null;
     if (!kept) await stopNow();
     emit({ ...blank(), ...(kept && { bg: kept.bg, noise: kept.noise, devices: kept.devices, mics: kept.mics, cams: kept.cams, micBlocked: kept.micBlocked }), status: 'joining', call });
     try {

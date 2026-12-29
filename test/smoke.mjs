@@ -59,6 +59,7 @@ import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
 import { makeSoundJourneys } from './make-sound-journeys.mjs';
+import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
@@ -331,6 +332,7 @@ const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...phoneCameraJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
@@ -2536,7 +2538,7 @@ const J = {
     await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
     if(await dialog.getByText(/hidden/i).count())throw Error('A lesson file has no learners, so nothing in it is hidden: '+await dialog.getByText(/hidden/i).first().innerText());
     await dialog.getByText('The task is added to your lesson.').waitFor();
-    await dialog.getByRole('button',{name:'Add reviewed task'}).click();
+    await dialog.getByRole('button',{name:'Add to the lesson'}).click();
     await s.p.locator('.task-row.on').filter({hasText:'Read the invitation'}).waitFor({timeout:30000});
     // It took the empty task's place, with its answers and notes in the file.
     await s.p.waitForFunction(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),own=Object.keys(fs).filter(k=>/^sharedDocs\/import-file\/tasks\/[^/]+$/.test(k));return own.length===1&&JSON.stringify(fs[own[0]].content).includes('Saturday')&&Object.keys(fs).some(k=>k.startsWith('sharedDocs/import-file/taskNotes/import-task'));},null,{timeout:15000});
@@ -3106,11 +3108,11 @@ const J = {
     f.on('pageerror', (e) => s.errors.push('phone: ' + e.message));
     await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
-    const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await f.waitForTimeout(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
+    const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sheet.waitFor({ timeout: 10000 }); await f.waitForTimeout(300); /* the finger stays until the menu is there: a busy computer is slow to open it */ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Start teaching', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here', 'Cancel'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
@@ -9091,10 +9093,10 @@ const J = {
     await s.p.waitForTimeout(400);
     await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start teaching', exact: true }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}`); await s.p.locator('.live-panel').waitFor();
     if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
-    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
-    // this lesson opens its video, as it should.
+    // Face to face: teaching, no video. The online lesson is over first.
     const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
     await s.p.goto(`${BASE}/timetable`);
     await s.p.locator('.ttb-room').first().waitFor();
@@ -9103,8 +9105,9 @@ const J = {
     await card.getByText('Face to face, so there’s no video').waitFor();
     if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
-    await s.p.waitForTimeout(500);
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}**`);
+    await s.p.waitForTimeout(1500);
+    if (await s.p.getByRole('dialog', { name: 'Start teaching' }).count()) throw Error('A face-to-face lesson should not ask about video.');
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
     await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
     // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
@@ -9154,6 +9157,7 @@ const J = {
     await put('publicSettings/rooms', { lessonScreen: false });
     const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
     await T.goto(teach);
+    await T.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click();
     await T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/state`]?.teaching === true, demo.classId);
     await openRoom(T);
     await T.locator('.ks .ks-leave').waitFor();

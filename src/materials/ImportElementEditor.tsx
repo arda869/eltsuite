@@ -1,9 +1,10 @@
+import {Chevron} from '../components/Chevron';
 import {Select} from '../components/Select';
 import {IMPORT_TYPES,IMPORT_TYPE_BY_KIND,defaultSchemaValue,newImportElement,type ImportElement,type ImportValue,type ImportSchema} from '../../functions/ai/import-types.js';
 const human=(s:string)=>s.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());
 export function ImportElementEditor({element,name,onChange,training}:{element:ImportElement;name:string;onChange:(e:ImportElement)=>void;training:boolean}){
  const current=IMPORT_TYPE_BY_KIND.get(element.kind);
- return <details className="mi-inline-element"><summary>{current?.label||element.kind}{element.prompt?' · '+element.prompt.slice(0,100):''}</summary>
+ return <details className="mi-inline-element"><summary className="has-chevron"><Chevron side />{current?.label||element.kind}{element.prompt?' · '+element.prompt.slice(0,100):''}</summary>
   <div className="mi-inline-type"><strong>{name}</strong><Select value={element.kind} options={IMPORT_TYPES.filter(t=>training||!t.kind.startsWith('tt-')).map(t=>({v:t.kind,label:t.label,hint:t.hint,icon:'task'}))} onChange={kind=>{const next=newImportElement(kind,element.prompt),schema=IMPORT_TYPE_BY_KIND.get(kind)?.dataSchema;next.needs=element.needs??[];next.feedback=element.feedback;next.example=element.example;for(const [key,value]of Object.entries(element.data))if(schema?.properties?.[key]&&JSON.stringify(schema.properties[key])===JSON.stringify(current?.dataSchema.properties?.[key]))next.data[key]=structuredClone(value);onChange(next);}} label={`${name} · Task in the text`} search /></div>
   <p className="hint">{element.reason}</p>
   <ImportValueEditor name={`${name} · Prompt`} value={element.prompt} onChange={v=>onChange({...element,prompt:String(v)})}/>
