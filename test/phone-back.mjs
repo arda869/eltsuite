@@ -8,6 +8,8 @@ const until = async (p, what, f, ms = 20000) => { let last; for (const end = Dat
 const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${process.env.PHONE_SHOTS}/${name}.png` }); } };
 const back = async (p) => { await p.evaluate(() => void setTimeout(() => history.back(), 0)); await p.waitForTimeout(500); };
 const where = (p) => p.evaluate(() => location.pathname);
+/** A finger held on something. */
+const hold = async (f, on, x = 0.2) => { await on.scrollIntoViewIfNeeded(); const b = await on.boundingBox(), cdp = await f.context().newCDPSession(f); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width * x, y: b.y + b.height / 2 }] }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(docs)) fs[k] = { ...fs[k], ...v }; localStorage.mockfs = JSON.stringify(fs); }, docs);
 const keyboard = (p, px) => p.evaluate((px) => { const h = document.documentElement; h.style.setProperty('--kb', `${px}px`); h.style.setProperty('--vv-h', `${innerHeight - px}px`); h.toggleAttribute('data-keyboard', px > 0); }, px);
 
@@ -58,8 +60,8 @@ async function wordsStay(s, BASE) {
   const f = await device(s, 390, 844), url = `/class/${d.classId}/lesson/${d.itemId}`, ask = f.getByRole('dialog', { name: 'Discard what you typed?' });
   // A word being corrected.
   await f.goto(`${BASE}/class/${d.classId}`); await f.goto(`${BASE}${url}?task=back-one`); const sheet = f.getByRole('dialog', { name: 'Correct these words' }), words = f.locator('.frame-inner').getByText('questoins');
-  await words.tap(); await sheet.waitFor(); await back(f); assert.deepEqual([await sheet.count(), await ask.count()], [0, 0], 'nothing changed: Back closes it'); assert.equal(await where(f), url);
-  await words.tap(); await sheet.waitFor(); await sheet.getByRole('textbox').fill('Ask follow-up questions.'); await back(f); await ask.waitFor({ timeout: 3000 }); await pic(f, 'words-asked');
+  await hold(f, words); await sheet.waitFor(); await back(f); assert.deepEqual([await sheet.count(), await ask.count()], [0, 0], 'nothing changed: Back closes it'); assert.equal(await where(f), url);
+  await hold(f, words); await sheet.waitFor(); await sheet.getByRole('textbox').fill('Ask follow-up questions.'); await back(f); await ask.waitFor({ timeout: 3000 }); await pic(f, 'words-asked');
   await ask.getByRole('button', { name: 'Keep writing' }).tap(); await ask.waitFor({ state: 'detached' }); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Ask follow-up questions.');
   await f.waitForTimeout(400); await back(f); await ask.getByRole('button', { name: 'Discard' }).tap(); await sheet.waitFor({ state: 'detached' }); assert.equal(await where(f), url);
   // A reply, and a message being changed.
@@ -119,8 +121,7 @@ async function narrow(s, BASE) {
   for (const view of ['Schedule', '3 days', 'Day']) { await f.getByRole('radio', { name: view, exact: true }).tap(); for (let i = 0; i < 5; i++) { const over = await title.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), b = e.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(); return w.right > bar.right + 0.5 || w.left < b.left - 0.5 ? e.innerText : ''; }); assert.equal(over, '', `${view}: the date has no room`); await f.locator('.ttb-arrow').last().tap(); await f.waitForTimeout(150); } }
   await pic(f, 'calendar-dates');
   // What can be done with a chosen file, all in sight.
-  await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor(); await file.scrollIntoViewIfNeeded();
-  const box = await file.boundingBox(), cdp = await f.context().newCDPSession(f); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 60, y: box.y + box.height / 2 }] }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor();await hold(f, file); await f.getByRole('menuitem', { name: 'Choose several' }).tap();
   await f.locator('.pho-picks').waitFor(); await f.waitForTimeout(300);
   const acts = await f.locator('.pho-picks-acts > button').evaluateAll((l) => l.map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width >= 44, r.left >= 0 && r.right <= innerWidth, b.scrollWidth <= b.clientWidth + 1]; }));
   assert.ok(acts.length >= 5, JSON.stringify(acts)); assert.deepEqual(acts.filter((a) => !a[1] || !a[2] || !a[3]), [], 'an action is cut off'); await pic(f, 'file-actions');
@@ -188,8 +189,8 @@ async function theArrow(s, BASE) {
 async function layers(s, BASE) {
   const { demo: d } = s, url = `/class/${d.classId}/lesson/${d.itemId}`, f = await device(s, 390, 844), plan = f.getByRole('region', { name: 'Lesson plan' });
   await f.goto(`${BASE}/class/${d.classId}`); await f.goto(`${BASE}${url}`); const more = f.locator('.suite-topbar').getByRole('button', { name: /^(More|File)/ }).last(); await more.waitFor({ timeout: 60000 });
-  // Its two menus are sheets, and go first too.
-  for (const [button, name] of [[more, 'More'], [f.getByRole('button', { name: 'Other ways to use this lesson' }), null]]) { const box = f.getByRole('dialog', name ? { name, exact: true } : {}).first(); await button.tap(); await box.waitFor(); await f.waitForTimeout(400); await back(f); await box.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, `Back closes ${name ?? 'the other ways'}`); }
+  // The menu itself is a sheet, and goes first too.
+  const box = f.getByRole('dialog', { name: 'More', exact: true }); await more.tap(); await box.waitFor(); await f.waitForTimeout(400); await back(f); await box.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, 'Back closes More');
   for (const leave of [() => back(f), () => arrow(f, 'the task')]) { await more.tap(); await f.getByRole('button', { name: /^Lesson plan/ }).or(f.getByRole('menuitem', { name: /^Lesson plan/ })).first().tap(); await plan.waitFor(); await f.waitForTimeout(400); await leave(); await plan.waitFor({ state: 'detached', timeout: 3000 }); assert.equal(await where(f), url, 'the lesson stays'); }
   // How a task is done, in a live lesson.
   await teachOnPhone(f, `${BASE}${url}`); const way = f.locator('.tp-pick[aria-haspopup]').first(), list = f.getByRole('listbox', { name: 'Interaction' }); await way.waitFor({ timeout: 60000 }); await f.waitForTimeout(600); await way.tap(); await list.waitFor(); await pic(f, 'live-way');
