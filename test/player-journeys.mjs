@@ -109,6 +109,22 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await s.open('two'); await p.locator('.mp-inline .mp-play').click(); await p.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Recording');
       return s;
     },
+    'The player: the number of plays is kept after a reload, a slip costs nothing, and a teacher gives one more': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }, { plays: 2, seconds: 12 }), { p, demo } = s; const mp = row(p, 'At the harbour'), left = (t) => mp.locator('.mp-plays', { hasText: t }).waitFor(), id = `classes/${demo.classId}/plays/one_${s.made.one}_${s.uid}`, saved = () => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x]?.n ?? 0, id);
+      await s.open('one'); await left('2 plays left');
+      // A slip of the finger.
+      await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(1500); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await left('2 plays left'); assert.equal(await saved(), 0);
+      // Heard for five seconds: it counts, once, and pausing doesn’t use another.
+      await mp.locator('.mp-play').click(); await left('1 play left'); assert.equal(await saved(), 1); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await saved(), 1);
+      await p.reload(); await left('1 play left'); await mp.locator('.mp-play').click(); await left('Last play'); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true); assert.equal(await saved(), 2);
+      await p.reload(); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true);
+      // The teacher, at this learner’s answers.
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await t.evaluate((c) => JSON.parse(localStorage.mockfs)[`classes/${c}`].teacherId, demo.classId));
+      await patch(p, `classes/${demo.classId}/answers/one_${s.uid}`, { learnerUid: s.uid, learnerId: await p.evaluate(({ c, u }) => JSON.parse(localStorage.mockfs)[`classes/${c}/members/${u}`].learnerId, { c: demo.classId, u: s.uid }), itemId: 'heard', taskId: 'one', responses: { g0: 'x' }, checked: true, score: 1, total: 24, updatedAt: Date.now() });
+      await t.goto(`${BASE}/class/${demo.classId}?tab=reports`); await t.getByRole('button', { name: /^Mia.*’s answers in “Sunday”/ }).first().click(); const box = t.locator('.detail-dialog'); await box.getByText('2 of 2 plays used').waitFor(); await axe(t, 'The plays a learner has used, for the teacher', out);
+      await box.getByRole('button', { name: 'Give one more play of At the harbour' }).click(); await box.getByText('2 of 3 plays used').waitFor(); await t.close();
+      await left('1 play left'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); return s;
+    },
     'The player: in an exam and with a number of plays, everyone hears the same': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { plays: 2 }), { p, demo } = s; await s.open('one');
       const mp = row(p, 'At the harbour'), slider = mp.getByRole('slider', { name: 'Place in the recording' });

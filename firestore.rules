@@ -792,6 +792,24 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['given']) && request.resource.data.get('given', {}) is map;
       }
 
+      // How often a learner has played a recording that has a number of plays. They can only add one to their own;
+      // the class's teachers read it and can give one more.
+      match /plays/{pid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'n', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && pid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.n == 1 && request.resource.data.at == request.time;
+        allow update: if memberOf(classId) && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'at'])
+          && request.resource.data.n == resource.data.n + 1 && request.resource.data.at == request.time;
+        allow update: if teachesClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['more'])
+          && request.resource.data.more == resource.data.get('more', 0) + 1;
+        allow delete: if teachesClass(classId);
+      }
+
       // The level a learner chose for a task with level versions
       match /levelChoices/{cid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.uid == request.auth.uid);

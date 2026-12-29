@@ -1,3 +1,4 @@
+import { PlaysGiven } from './PlaysGiven';
 import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
@@ -580,6 +581,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
+      {!group && <PlaysGiven classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}

@@ -76,6 +76,7 @@ export class Sound {
   /** What the lesson calls it, where the lesson shows that. */ name = '';
   /** All hear the same: no going back or moving. */ fixed = false;
   /** No plays left. */ spent = false;
+  /** It has a number of plays: one that is not finished goes on where it was. */ counted = false;
   /** Its place is kept for the next time: not in an exam, with a number of plays, or on the teaching screen. */ private recalled = false;
   private marked = 0;
   /** When it was last paused. */ stoppedAt = 0;
@@ -250,6 +251,7 @@ export class Sound {
     this.recalled = false;
     endPlaying(this);
     this.rules.fresh();
+    if (this.counted) return;
     this.tell(this.from);
     if (this.st.begun) this.set({ begun: false });
   }

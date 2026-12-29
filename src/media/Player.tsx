@@ -13,6 +13,7 @@ import { useLiveAudio } from '../lib/liveAudio';
 import { useEngine, type Engine } from './engine';
 import { HearAlike } from './HearAlike';
 import { NotUpYet, SoundComing } from './SoundComing';
+import { usePlays } from './plays';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
@@ -418,13 +419,13 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // What stops it and what it tells goes with the sound, so it holds while its player is out of sight.
   const tells = teaching ? mediaId : '', silent = muted.join('|');
   useLayoutEffect(() => { rules.set({ said, muted, tells }); }, [rules, said, silent, tells]); // eslint-disable-line react-hooks/exhaustive-deps
-  const used = plays > 0 && !teacher && e.ends >= plays && !e.playing;
+  const count = usePlays(e, teacher ? 0 : plays, itemId, taskId, classId, mediaId), used = plays > 0 && !teacher && count.spent, left = Math.max(0, count.left);
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();
   const waiting = !teacher && !la.mayPlay;
   // With a number of plays, in an exam, and while the teacher plays it, it is heard from start to end as it is.
   const fixed = !teacher && (plays > 0 || alike || waiting), still = used || waiting || fixed;
-  if (e.sound) e.sound.spent = used;
+  if (e.sound) { e.sound.spent = used; e.sound.counted = plays > 0 && !teacher; }
   useEffect(() => { if (fixed && e.rate !== 1) e.setRate(1); if (fixed && lineStop) rules.set({ lineStop: false }); }, [fixed, e.rate, lineStop]); // eslint-disable-line react-hooks/exhaustive-deps
   const stops = usePausePoints(e, !!pauses);
   const stopCard = pauses && stops.points.length > 0 && <PauseCard points={stops.points} open={stops.open} mediaId={mediaId} use={pauses} teacher={!!teacher} waiting={waiting} blocked={used} onPlayOn={stops.playOn} />;
@@ -467,7 +468,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   if (inline && e.video) return <span className="mp mp-inline is-video vs-host">
     <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} inline lineStop={lineStop} onLineStop={setLineStop} />
     {waiting && <span className="mp-note">Your teacher plays this for the class.</span>}
-    {plays>0&&<span className="mp-note">{used?'No plays left':teacher?`Learners can play ${plays} times`:`${plays-e.ends} plays left`}</span>}
+    {plays>0&&<span className="mp-note">{used?'No plays left':!teacher&&!left?'Last play':teacher?tr(`Learners: ${plays===1?'1 play':plays+' plays'}`):`${left} ${left===1?'play':'plays'} left`}</span>}
     {scriptStatus}
   </span>;
   // A row has the wave once it has been played, and keeps it: it goes back to its name only when it is somewhere new.
@@ -481,7 +482,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   };
   const ticks = stops.points.length > 0 && <PauseTicks points={stops.points} duration={e.duration || e.m.duration || 0} open={stops.open} onShow={stops.show} />;
   const wave = <RowWave e={e} classId={classId} mediaId={mediaId} lines={teacher && !inline ? lines : undefined} locked={still} range={teacher ? range : null} onRange={teacher && !inline ? (r) => rules.set({ range: r }) : undefined}>{ticks}</RowWave>;
-  const playsLeft = plays > 0 ? (teacher ? tr(`Learners: ${plays === 1 ? '1 play' : plays + ' plays'}`) : used ? 'No plays left' : `${plays - e.ends} ${plays - e.ends === 1 ? 'play' : 'plays'} left`) : undefined;
+  const playsLeft = plays > 0 ? (teacher ? tr(`Learners: ${plays === 1 ? '1 play' : plays + ' plays'}`) : !left ? (used ? 'No plays left' : 'Last play') : `${left} ${left === 1 ? 'play' : 'plays'} left`) : undefined;
   const selected = range && <>
     <button type="button" className={'mp-b mp-loop' + (loop ? ' on' : '')} onClick={() => rules.set({ loop: !loop })} aria-pressed={loop} aria-label="Loop the selected part" data-tip={loop ? 'Looping the selected part' : 'Loop the selected part'}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" /></svg>
