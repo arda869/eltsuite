@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, deleteDoc, collection, collectionGroup, getDocs, updateDoc } from 'firebase/firestore';
 import { learningClassService, MOST } from '../functions/learning/learning-core.js';
+import { classChatFor, classChatLearner, openClassChatsFor } from '../functions/messaging/class-chat.js';
 import { resolveLearner } from '../functions/learning/join.js';
 import { moveLearnerTo } from '../functions/learners/change.js';
 import { deleteLearnerIdentityForClass } from '../functions/learners/delete.js';
@@ -116,6 +117,15 @@ try {
   await assert.rejects(ask('join', { proof: await signIn('L1', 'KTR-482', '5555') }), says('not-found'));
   await db.doc('classes/tr').update({ status: 'active' });
 
+  // In the class chat they are its learner, by the learner's own account. Their teacher's account is never in it.
+  const chatId = await classChatFor(db, 'tr', { make: true }), chat = () => read(`chats/${chatId}`);
+  assert.deepEqual([(await chat()).members.sort(), (await chat()).roles], [['L1', 'L2', 'elif'], { elif: 'teacher', L1: 'learner', L2: 'learner' }]);
+  assert.deepEqual((await openClassChatsFor(db, me, { classIds: ['tr'] })).chats, {}); assert.deepEqual((await openClassChatsFor(db, { uid: 'u1', token: { learningFor: 'arda' } }, { classIds: ['tr'] })).chats, { tr: chatId });
+  assert.ok(!(await chat()).members.includes('arda') && !JSON.stringify(await chat()).includes('arda'));
+  const own = env.authenticatedContext('arda', { email: 'arda@example.com' }).firestore(), asLearner = env.authenticatedContext('u1', { email: `l_L1${DOMAIN}`, learningFor: 'arda' }).firestore();
+  await assertFails(getDoc(doc(own, `chats/${chatId}`))); await assertSucceeds(getDoc(doc(asLearner, `chats/${chatId}`)));
+  const said = (role) => ({ by: 'L1', name: 'Arda', role, at: Date.now(), text: 'Merhaba', content: { type: 'doc', content: [] }, blocks: 0, mentions: [] });
+  await assertFails(setDoc(doc(asLearner, `chats/${chatId}/msgs/as-teacher`), said('teacher'))); await assertSucceeds(setDoc(doc(asLearner, `chats/${chatId}/msgs/hello`), said('learner')));
   // Taking it off the page removes the link and nothing else.
   await ask('leave', { classId: 'tr' }, stranger); assert.ok(await read('users/arda/learning/tr'));
   await ask('leave', { classId: 'tr' }); assert.equal(await read('users/arda/learning/tr'), undefined);
@@ -127,6 +137,7 @@ try {
   const { pin } = await moveLearnerTo(db, auth, other, { classId: 'tr', learnerId: 'L1', toClassId: 'tr2' });
   await assert.rejects(ask('open', { classId: 'tr' }), says('failed-precondition', 'gone'));
   assert.equal((await ask('join', { proof: await signIn('L1', 'KTS-482', pin) })).classId, 'tr2'); assert.ok((await ask('open', { classId: 'tr2' })).pass);
+  await classChatLearner(db, 'tr', 'L1'); assert.ok(!(await chat()).members.includes('L1'), 'they left the class, and its chat with it'); await assertFails(getDoc(doc(asLearner, `chats/${chatId}`)));
   // Removed by their teacher.
   await deleteLearnerIdentityForClass(db, auth, other, { classId: 'tr2', learnerId: 'L1' });
   await assert.rejects(ask('open', { classId: 'tr2' }), says('failed-precondition', 'gone'));

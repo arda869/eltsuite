@@ -186,6 +186,16 @@ try {
     // Opened again: in the same call, once.
     await x.l.Leo.reload(); await joinVideo(x.l.Leo); await till(x.l.Leo, 'Leo is in', (s) => s.status === 'joined'); await on(x.l.Leo, (e) => e.setMic(true)); await till(x.l.Leo, 'Leo is back', (s) => s.status === 'joined' && s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await till(x.p, 'and there once', (s) => s.tiles.length === 3 && s.tiles.every((t) => t.local || t.audio)); await flows(x.p, ['Leo']);
   });
+  await part('the class chat open beside the call: both write, and everyone is still heard and seen', async () => {
+    const x = await classCall(['Mia', 'Leo']), { p, l: { Mia } } = x, asks = 'Which page is it?', says = 'Page 12, please.'; await everyone(x, 3);
+    const write = async (q, box, words) => { await box.locator('.ProseMirror').first().click(); await q.keyboard.type(words); await box.locator('.chat-send').click(); await box.locator('.bub.mine').filter({ hasText: words }).waitFor(); };
+    await Mia.bringToFront(); await Mia.getByRole('button', { name: /^Class chat/ }).click(); const sheet = Mia.locator('.lc-sheet'); await write(Mia, sheet, asks);
+    await p.bringToFront(); await p.locator('.rm-tablist [aria-label="Chat, 1 new"]').click(); const pane = p.locator('.lc-chat'); await pane.getByText(asks).waitFor(); await write(p, pane, says); await sheet.getByText(says).waitFor();
+    assert.equal(await p.locator('.rm-large').count(), 0, 'The chat has the room under the faces'); await shot(p, 'class chat teacher'); await shot(Mia, 'class chat learner');
+    await everyone(x, 3); await flows(p, ['Mia', 'Leo']); await flows(Mia, ['Arda', 'Leo']);
+    await on(Mia, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await flows(p, ['Mia'], 'pictures');
+    await Mia.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); assert.equal((await state(Mia)).status, 'joined');
+  });
   await part('groups: each in a room of its own, back again, and a shared screen in the class', async () => {
     const x = await classCall(['Mia', 'Leo', 'Sara', 'Ken']); await everyone(x, 5);
     await on(x.p, (e) => e.toggleShare()); await flows(x.l.Mia, ['Arda'], 'shown'); await till(x.l.Ken, 'Ken sees the screen', (s) => s.tiles.some((t) => t.screen)); await shot(x.p, 'small class screen');

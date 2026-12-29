@@ -29,17 +29,18 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     if (!open) return;
     const menu = ref.current;
     if (!menu) return;
-    back.current = document.activeElement as HTMLElement | null;
+    const page = menu.ownerDocument; // the lesson pane can be in a window of its own
+    back.current = page.activeElement as HTMLElement | null;
     const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[role=menuitem]:not([disabled]), [role=menuitemradio]:not([disabled])'));
     if (!menu.hasAttribute('tabindex')) menu.tabIndex = -1;
     // After the menu has its place on screen (it is measured hidden first).
     // Focus that is in the menu by then stays where it is.
-    const t = window.setTimeout(() => { if (!menu.contains(document.activeElement)) (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }); }, 0);
+    const t = window.setTimeout(() => { if (!menu.contains(page.activeElement)) (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }); }, 0);
     const ROWS = '.clip-row, .hl-swatches', cells = new Map<Element, HTMLElement>(); // the one last used in each row
     const key = (e: KeyboardEvent) => {
       const all = items();
       if (!all.length) return;
-      const now = document.activeElement as HTMLElement, at = all.includes(now) ? now.closest(ROWS) : null, row = at ? all.filter((x) => x.closest(ROWS) === at) : [];
+      const now = page.activeElement as HTMLElement, at = all.includes(now) ? now.closest(ROWS) : null, row = at ? all.filter((x) => x.closest(ROWS) === at) : [];
       if (at) cells.set(at, now);
       const kept = (r: Element) => { const c = cells.get(r); return c && all.includes(c) ? c : all.find((x) => x.closest(ROWS) === r); };
       if (row.includes(now) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
@@ -78,9 +79,9 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
       if (still && e.clientX === still.x && e.clientY === still.y) return;
       still = null;
       const item = (e.target as Element | null)?.closest?.<HTMLElement>('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]');
-      const now = document.activeElement;
+      const now = page.activeElement;
       if (!item || !menu.contains(item) || item === now || item.matches(':disabled, [aria-disabled=true]')) return;
-      if (now instanceof HTMLElement && menu.contains(now) && now.matches('input, textarea, [contenteditable=true]')) return;
+      if (now && menu.contains(now) && now.matches('input, textarea, [contenteditable=true]')) return;
       item.focus({ preventScroll: true });
     };
     menu.addEventListener('keydown', key);
@@ -94,13 +95,13 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
       menu.removeEventListener('pointermove', over);
       menu.removeEventListener('wheel', wheel);
       // Back to where the cursor was, unless the click that closed the menu put it somewhere else.
-      const el = back.current, had = document.activeElement;
+      const el = back.current, had = page.activeElement;
       back.current = null;
       window.setTimeout(() => {
-        const now = document.activeElement;
+        const now = page.activeElement;
         // A second list has come in its place and the keyboard is already on one of its rows: it stays there.
         if (now !== had && menu.isConnected && menu.contains(now)) return;
-        if (el?.isConnected && (!now || now === document.body || menu.contains(now) || !now.isConnected)) refocus(el);
+        if (el?.isConnected && (!now || now === page.body || menu.contains(now) || !now.isConnected)) refocus(el);
       }, 0);
     };
   }, [open, ref, first]);

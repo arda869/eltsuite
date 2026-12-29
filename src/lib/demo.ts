@@ -96,7 +96,7 @@ ${raw({ type: 'reflect', attrs: { id: newId(), about: 'peer', title: 'Feedback o
 
 export async function createDemoClass(teacherId: string, onStep?: (s: string) => void, teacherName?: string | null) {
   onStep?.('Making the class');
-  const id = await createClass(teacherId, { teacherName, name: 'Demo class', level: 'B1', themeColor: 'flame' });
+  const id = await createClass(teacherId, { teacherName, name: 'Demo class', level: 'B1', ages: 'adults', themeColor: 'flame' });
   const c = await getClass(id);
   if (!c) throw new Error('missing');
   onStep?.('Adding 6 learners');

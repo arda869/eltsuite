@@ -3,6 +3,8 @@ import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, do
 import { atOnce } from './atOnce';
 import { db } from './firebase';
 import { shownName, type ClassDoc } from './classes';
+import { serverNow } from './serverTime';
+import { discussionRules, fromWhen, isOpen, kindsInPost, opensAt, type ClassDiscussion, type Shown } from './classRules';
 
 // Discussion board: one per class. Threads (a prompt from the teacher, or a learner's own
 // thread) with one level of replies. Reactions, @mentions, moderation and private language
@@ -30,8 +32,8 @@ export type Thread = {
   reported?: Record<string, number>;
 };
 export type Post = { id: string; body: string; by: string; byName: string; learnerId?: string; teacher: boolean; at: number; hidden?: boolean; approved: boolean; reactions?: Reactions; mentions?: string[]; reported?: Record<string, number>; edited?: number };
-export type DiscussionSettings = { learnersStart: boolean; approval: boolean; muted: string[]; track: boolean };
-export const discussionSettings = (c?: ClassDoc | null): DiscussionSettings => ({ learnersStart: true, approval: false, muted: [], track: true, ...(c?.discussion ?? {}) });
+export type DiscussionSettings = { learnersStart: boolean; approval: boolean; replies: boolean; muted: string[]; track: boolean };
+export const discussionSettings = (c?: ClassDoc | null): DiscussionSettings => { const r = discussionRules(c); return { learnersStart: r.starts, approval: r.approval, replies: r.replies, muted: c?.discussion?.muted ?? [], track: c?.discussion?.track !== false }; };
 export const REACTIONS = ['👍', '❤️', '😂', '💡', '👏'];
 
 const threads = (classId: string) => collection(db, 'classes', classId, 'threads');
@@ -58,8 +60,26 @@ export function whoToTell(uids: string[], from: Me, people: { uid: string; learn
     return [{ to, uid, fromName: nameInNotice(from, to, c) }];
   });
 }
-export const canPost = (c: ClassDoc | null | undefined, me: Me) => !me.look && (me.teacher || !discussionSettings(c).muted.includes(me.learnerId ?? ''));
-export const canStart = (c: ClassDoc | null | undefined, me: Me) => (me.teacher && !me.look) || (discussionSettings(c).learnersStart && canPost(c, me));
+const paused = (c: ClassDoc | null | undefined, me: Me) => !me.teacher && discussionSettings(c).muted.includes(me.learnerId ?? '');
+const inTime = (c: ClassDoc | null | undefined, me: Me) => me.teacher || isOpen(discussionRules(c).hours, serverNow());
+export const canPost = (c: ClassDoc | null | undefined, me: Me) => !me.look && !paused(c, me) && inTime(c, me);
+export const canStart = (c: ClassDoc | null | undefined, me: Me) => canPost(c, me) && (me.teacher || discussionSettings(c).learnersStart);
+/** Learners answer a teacher's discussion and their own; one a classmate started, when the class allows it. */
+export const canReplyTo = (c: ClassDoc | null | undefined, me: Me, t: Pick<Thread, 'teacher' | 'by' | 'locked'>) => canPost(c, me) && (me.teacher || (!t.locked && (t.teacher || t.by === me.uid || discussionSettings(c).replies)));
+/** Why I can't post now, in a learner's words. */
+export const noPostWords = (c: ClassDoc | null | undefined, me: Me) => {
+  if (me.look || canPost(c, me)) return '';
+  if (paused(c, me)) return 'You can read the board, but your teacher has paused your posting for now.';
+  const now = serverNow();
+  return `You can read the board. ${fromWhen(opensAt(discussionRules(c).hours, now), now)}`;
+};
+/** What is in this post that learners can't add in this class, as they are told; '' when it is fine. */
+export const cannotAdd = (c: ClassDoc | null | undefined, me: Me, text: string) => {
+  const bad = me.teacher ? [] : kindsInPost(text).filter((k) => discussionRules(c).no.includes(k));
+  return bad.length ? `You can’t add ${bad.join(' or ')} here. Take ${bad.length > 1 ? 'them' : bad[0] === 'links' ? 'the link' : 'the picture'} out, then post again.` : '';
+};
+/** Whether learners see Discussion. `org`: what their organisation allows. */
+export const discussionIsOn = (c: ClassDoc | null | undefined, org?: Shown | null) => discussionRules(c, org).on;
 
 // @Name mentions: names from the roster (first name or full name), plus "teacher".
 export function findMentions(text: string, people: { uid: string; name: string }[]): string[] {
@@ -139,7 +159,7 @@ export function clearReports(classId: string, tid: string, pid: string | null) {
   return updateDoc(ref, { reported: deleteField() });
 }
 export const muteLearner = (c: ClassDoc, learnerId: string, mute: boolean) => updateDoc(doc(db, 'classes', c.id), { 'discussion.muted': mute ? arrayUnion(learnerId) : arrayRemove(learnerId) });
-export const saveDiscussionSettings = (c: ClassDoc, s: Partial<DiscussionSettings>) => updateDoc(doc(db, 'classes', c.id), Object.fromEntries(Object.entries(s).map(([k, v]) => [`discussion.${k}`, v])));
+export const saveDiscussionSettings = (c: ClassDoc, s: Partial<ClassDiscussion>) => updateDoc(doc(db, 'classes', c.id), Object.fromEntries(Object.entries(s).map(([k, v]) => [`discussion.${k}`, v])));
 
 // Threads: teachers see everything; learners see approved, visible ones plus their own.
 export function useThreads(classId: string, me: Me | null) {
@@ -153,8 +173,8 @@ export function useThreads(classId: string, me: Me | null) {
     let a: Thread[] = [];
     let b: Thread[] = [];
     const merge = () => setList(sort([...a, ...b.filter((x) => !a.some((y) => y.id === x.id))]));
-    const u1 = onSnapshot(query(threads(classId), where('approved', '==', true), where('hidden', '==', false)), (s) => ((a = map(s)), merge()), () => {});
-    const u2 = onSnapshot(query(threads(classId), where('by', '==', me.uid)), (s) => ((b = map(s)), merge()), () => {});
+    const u1 = onSnapshot(query(threads(classId), where('approved', '==', true), where('hidden', '==', false)), (s) => ((a = map(s)), merge()), () => ((a = []), merge()));
+    const u2 = onSnapshot(query(threads(classId), where('by', '==', me.uid)), (s) => ((b = map(s)), merge()), () => ((b = []), merge()));
     return () => (u1(), u2());
   }, [classId, me?.uid, me?.teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;
@@ -178,8 +198,8 @@ export function usePosts(classId: string, tid: string, me: Me | null) {
     let a: Post[] = [];
     let b: Post[] = [];
     const merge = () => setList(sort([...a, ...b.filter((x) => !a.some((y) => y.id === x.id))]));
-    const u1 = onSnapshot(query(posts(classId, tid), where('approved', '==', true), where('hidden', '==', false)), (s) => ((a = map(s)), merge()), () => {});
-    const u2 = onSnapshot(query(posts(classId, tid), where('by', '==', me.uid)), (s) => ((b = map(s)), merge()), () => {});
+    const u1 = onSnapshot(query(posts(classId, tid), where('approved', '==', true), where('hidden', '==', false)), (s) => ((a = map(s)), merge()), () => ((a = []), merge()));
+    const u2 = onSnapshot(query(posts(classId, tid), where('by', '==', me.uid)), (s) => ((b = map(s)), merge()), () => ((b = []), merge()));
     return () => (u1(), u2());
   }, [classId, tid, me?.uid, me?.teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;

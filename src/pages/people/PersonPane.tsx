@@ -20,6 +20,7 @@ import type { Status } from '../../lib/status';
 import { answersOf, since, type Mate, type Thing } from './book';
 import { Face, GroupFace, ThingRow } from './parts';
 import { groupLine } from './PeopleHome';
+import { isClassChat } from '../../lib/classRules';
 
 const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGroup));
 
@@ -152,7 +153,9 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
   const [adding, setAdding] = useState(false);
   const people = c.members.filter((k) => k !== me).sort((a, b) => (c.names[a] ?? '').localeCompare(c.names[b] ?? ''));
   const manages = managesGroup(c, me);
-  const about = (k: string) => whoLine(dir, k, c.roles[k]).replace(/^(Teacher|Learner) · /, '');
+  const ofClass = isClassChat(c);
+  // In a class's own chat everyone is in that class, so only the teachers are named as such.
+  const about = (k: string) => ofClass ? (c.roles[k] === 'teacher' ? 'Teacher' : '') : whoLine(dir, k, c.roles[k]).replace(/^(Teacher|Learner) · /, '');
   const remove = async (k: string) => {
     const name = c.names[k] ?? 'this person';
     if (!(await ask(`Remove ${name} from “${chatTitle(c, me)}”? They won’t get any new messages. What they wrote stays.`, { ok: 'Remove' }))) return;
@@ -160,7 +163,7 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
   };
   const rename = <button type="button" className="pp-who-edit" aria-label="Rename the group" data-tip="Rename the group" onClick={() => void renameTheGroup(c)}><UiIcon name="edit" size={15} /></button>;
   return (
-    <Pane label="About this group" face={<GroupFace c={c} cls={cls} me={me} size={72} />} name={chatTitle(c, me)} edit={rename} lines={[groupLine(c, me)]} onClose={onClose}>
+    <Pane label="About this group" face={<GroupFace c={c} cls={cls} me={me} size={72} />} name={chatTitle(c, me)} edit={ofClass ? undefined : rename} lines={[groupLine(c, me)]} onClose={onClose}>
       <section aria-labelledby="pp-p-in">
         <h3 className="pp-k" id="pp-p-in">In this group</h3>
         <ul className="pp-things">
@@ -174,14 +177,14 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
             <li key={k} className="pp-thing" data-menu-row>
               <button type="button" className="pp-thing-main" onClick={() => onPerson(k)}>
                 <Face m={{ id: k, name: c.names[k] ?? '?' }} size={30} st={st[k]} />
-                <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{about(k)}</span></span>
+                <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b>{about(k) && <span className="pp-thing-meta">{about(k)}</span>}</span>
               </button>
               {manages && <MoreButton label={`More for ${c.names[k] ?? 'this person'}`} items={() => [{ label: 'Open the chat with them', icon: 'message', onClick: () => onPerson(k) }, { label: 'Remove from the group…', icon: 'signOut', onClick: () => void remove(k) }]} />}
             </li>
           ))}
         </ul>
         {cls && <Link className="pp-link" to={`/class/${cls.id}`}>Open {cls.name}</Link>}
-        <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>
+        {ofClass ? <p className="hint">Everyone in the class is in this chat. People join and leave with the class. To change the chat’s name, rename the class.</p> : <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>}
       </section>
       {adding && <AddToGroup c={c} dir={dir} onClose={() => setAdding(false)} />}
     </Pane>

@@ -11,6 +11,8 @@ import { tr } from '../lib/terms';
 import { theme } from '../lib/themes';
 import { useClassmates } from '../lib/learners';
 import { LearnerBar } from '../components/LearnerBar';
+import { discussionIsOn } from '../lib/discussion';
+import { useOrgShown } from '../lib/classRules';
 import { DiscussionBoard } from '../components/Discussion';
 import { NoticeToasts } from '../components/NoticeToasts';
 
@@ -21,7 +23,7 @@ export function LearnerDiscussion() {
   const navigate = useNavigate();
   const classId = profile?.role === 'learner' ? profile.classId : '';
   const [c, setC] = useState<ClassDoc | null>(null);
-  const classmates = useClassmates(c?.classCode);
+  const classmates = useClassmates(c?.classCode), org = useOrgShown(c?.org), on = discussionIsOn(c, org);
   useEffect(() => {
     if (!classId) return;
     return onSnapshot(doc(db, 'classes', classId), (s) => s.exists() && setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }), () => {});
@@ -37,7 +39,8 @@ export function LearnerDiscussion() {
       <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" back={{ label: 'Home', to: '/' }} />
       <PageFrame kind="read">
         {c?.status === 'deleted' && <p className="placeholder">{tr(NOT_IN_CLASS)}</p>}
-        {c && c.status !== 'deleted' && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => { if (id) navigate(`/discuss/${id}`); else if (!stepUp('/discuss')) navigate('/discuss', { replace: true }); }} threadLink={(id) => `/discuss/${id}`} />}
+        {c && c.status !== 'deleted' && !on && <p className="placeholder">Discussion is off in your class now. Your teacher can turn it on again.</p>}
+        {c && c.status !== 'deleted' && on && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => { if (id) navigate(`/discuss/${id}`); else if (!stepUp('/discuss')) navigate('/discuss', { replace: true }); }} threadLink={(id) => `/discuss/${id}`} />}
       </PageFrame>
     </div>
   );

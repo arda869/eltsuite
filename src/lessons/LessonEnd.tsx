@@ -53,7 +53,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
     // What a finished task got. A score the teacher keeps back isn't said, and an exam's waits for its results.
     const got = (t: Task, handIn: boolean) => {
       const a = mine.find((x) => x.taskId === t.id && x.checked), p = a && t.showScore !== false && (!t.exam || t.examReleased) ? pointsOf([a]) : null;
-      return p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, tidy(p.total + p.blank))) : handIn ? 'Handed in' : 'Done';
+      return p && p.total + p.blank > 0 ? (p.byHand ? `${tidy(p.score)} of ${tidy(p.total + p.blank)} points` : rightSay(p.score, Math.round((p.total + p.blank) * 10) / 10)) : handIn ? 'Handed in' : 'Done';
     };
     return { count: tasksDone(units, mine, learnerId), todo: rows.filter((r) => !r.done), did: rows.filter((r) => r.done).map((r) => ({ t: r.t, says: got(r.t, r.end.handIn) })), answered: rows.some((r) => r.end.answered > 0) };
   }, [ids, tasks, list, runs]); // eslint-disable-line react-hooks/exhaustive-deps

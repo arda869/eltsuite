@@ -148,7 +148,7 @@ scale: 1-5 | Not yet | Very confident
 }
 
 export async function seedLanding(teacherId = 'teacher1') {
-  const classId = await createClass(teacherId, { name: 'B1 English for Communication', level: 'B1', themeColor: 'flame' });
+  const classId = await createClass(teacherId, { name: 'B1 English for Communication', level: 'B1', ages: 'adults', themeColor: 'flame' });
   // The class's own room, as scripts/video.mjs gives every class. The link is never opened.
   await updateDoc(doc(db, 'classes', classId), { video: { url: 'https://eltsuite.daily.co/b1-english-for-communication' } });
   const c = await getClass(classId);

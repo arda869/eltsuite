@@ -106,6 +106,7 @@ import { AnnouncementCards, LiveDock, PickedBanner, SignalBar, SpotlightCard, Ti
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
+import { useLearnerLessonChat } from '../messages/classChat/LessonChat';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
 import { TEXT_SCALE } from '../lib/auth';
 import { drawShared, useSharedPicks } from '../lib/picks';
@@ -804,6 +805,7 @@ export function LearnerLesson() {
   // Opened again after the results, this learner's wait until they are released once more.
   const examShared = !!scope && sharedWith(scope.released, run);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
+  const lessonChat = useLearnerLessonChat(classId, live, liveHere && !session && examState !== 'running');
   examStateNow.current = examState;
   // The clock doesn't wait, so one press of a phone's Back is never enough to leave (as while teaching live).
   useBackCloses(examState === 'running', () => showToast(left === null ? 'Press Back again to leave. Your answers are kept.' : 'Press Back again to leave. Your time keeps running.', true), 3000);
@@ -1060,7 +1062,7 @@ export function LearnerLesson() {
     <RefsContext.Provider value={refsValue}>
     <div className="shell wide lesson-shell" data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} title={item?.title ?? '…'} note={liveHere ? <LiveLine classId={classId} itemId={itemId} teacherName={live?.teacherName} selfId={learnerId} /> : undefined}
-        inside back={{ label: 'Home', to: '/' }} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} print={printing.print ? () => setPrintOpen(true) : undefined}>
+        inside back={{ label: 'Home', to: '/' }} noNotebook={!canNotebook} notebook={{ open: nb.open, there: nb.teacherThere, disabled: synced ? tr('Your teacher is moving the class') : undefined, toggle: nb.toggle }} chat={lessonChat.bar} print={printing.print ? () => setPrintOpen(true) : undefined}>
           {!session && hasVideoRoom(modeOfItem(item)) && c?.meeting?.url && c.meeting.visibility === 'always' && <IconLink icon="call" label="Join the call" href={c.meeting.url} />}
           {/* The row at the foot goes while the keyboard is open; the time doesn't. */}
           {phone && scope && examState === 'running' && left !== null && <span className={'exam-left' + (left < 60000 ? ' soon' : '')} role="timer" aria-label={`${fmt(left)} left`}>{fmt(left)}</span>}
@@ -1413,7 +1415,9 @@ export function LearnerLesson() {
           </LiveDock>
         )}
         </div>
+        {lessonChat.side}
       </div>
+      {lessonChat.sheet({ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) })}
       {printOpen && printing.print && <WorksheetDialog classId={classId} itemId={itemId} learner={printCopy} onClose={() => setPrintOpen(false)} />}
     </div>
     </RefsContext.Provider>

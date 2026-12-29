@@ -14,6 +14,9 @@ import { TAGGED_THERE, notify, repliedIn } from '../lib/notices';
 import {
   approvePost,
   canPost,
+  canReplyTo,
+  cannotAdd,
+  noPostWords,
   canStart,
   clearReports,
   deletePost,
@@ -49,6 +52,8 @@ import { Avatar } from './avatars';
 import { MoreButton } from './MoreButton';
 import type { MenuItem } from './ContextMenu';
 import { Window } from './Window';
+import { DiscussionFields } from './ClassTalk';
+import { useOrgShown } from '../lib/classRules';
 import './class-page.css';
 import './files-bar.css';
 import { useLearnerAvatars } from '../lib/avatars';
@@ -124,13 +129,15 @@ function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reac
 }
 
 // A box for writing a post, with @mention suggestions.
-function Composer({ from, onTyped, label, people, placeholder, onSend, busy, autoFocus, submitLabel = 'Post', onCancel, initial = '', draftKey = null }: { /** The window's own buttons send and close: `from` is given what sends, `onTyped` whether there is anything to send. */ from?: { current: (() => void) | null }; onTyped?: (some: boolean) => void; label?: string; draftKey?: string | null; people: Person[]; placeholder: string; onSend: (text: string, mentions: string[]) => Promise<void> | void; busy?: boolean; autoFocus?: boolean; submitLabel?: string; onCancel?: () => void; initial?: string }) {
+function Composer({ check, from, onTyped, label, people, placeholder, onSend, busy, autoFocus, submitLabel = 'Post', onCancel, initial = '', draftKey = null }: { /** What stops these words from being posted, or ''. */ check?: (text: string) => string; /** The window's own buttons send and close: `from` is given what sends, `onTyped` whether there is anything to send. */ from?: { current: (() => void) | null }; onTyped?: (some: boolean) => void; label?: string; draftKey?: string | null; people: Person[]; placeholder: string; onSend: (text: string, mentions: string[]) => Promise<void> | void; busy?: boolean; autoFocus?: boolean; submitLabel?: string; onCancel?: () => void; initial?: string }) {
   // What is being written stays until it is posted, also when the page is left.
   const [text, setText] = useDraft(draftKey, initial);
   const [sug, setSug] = useState<Person[]>([]);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const [stop, setStop] = useState('');
   const onChange = (v: string) => {
     setText(v);
+    setStop('');
     const m = /@([\p{L}']{0,20})$/u.exec(v.slice(0, ta.current?.selectionStart ?? v.length));
     setSug(m ? people.filter((p) => p.name.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 6) : []);
   };
@@ -143,6 +150,9 @@ function Composer({ from, onTyped, label, people, placeholder, onSend, busy, aut
   };
   const send = async () => {
     if (!text.trim()) return;
+    const no = check?.(text) ?? '';
+    setStop(no);
+    if (no) return;
     await onSend(text, findMentions(text, people));
     setText('');
   };
@@ -168,8 +178,9 @@ function Composer({ from, onTyped, label, people, placeholder, onSend, busy, aut
           ))}
         </span>
       )}
+      {stop && <span className="error" role="alert">{stop}</span>}
       <span className="composer-foot">
-        <span className="hint">Type @ to mention someone. A link to a picture shows the picture.</span>
+        <span className="hint">Type @ to mention someone.{check?.('https://example.com/a.png') ? '' : ' A link to a picture shows the picture.'}</span>
         {!from && <span className="composer-acts">
           {onCancel && (
             <button type="button" className="btn" onClick={onCancel}>
@@ -287,7 +298,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
           {canStart(c, me) && <button type="button" className="btn primary" onClick={() => setStarting(true)}><UiIcon name="plus" size={16} /> Start a discussion</button>}
         </span>
       </div>
-      {!me.look && !canPost(c, me) && <span className="hint">You can read the board, but your teacher has paused your posting for now.</span>}
+      {noPostWords(c, me) && <span className="hint">{noPostWords(c, me)}</span>}
       {starting && (
         <Window size="md" title="Start a discussion" onClose={() => setStarting(false)} className="disc-new" actions={<>
           <button type="button" className="btn" onClick={() => setStarting(false)}>Cancel</button>
@@ -297,12 +308,12 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What’s the best meal you’ve ever had?" maxLength={140} autoFocus />
           </label>
           {me.teacher && <TaskLinkPicker classId={c.id} value={link} onChange={setLink} />}
-          <Composer draftKey={`disc:${c.id}:new`} people={people} label={me.teacher ? 'What learners should do' : 'Your message'} placeholder={me.teacher ? 'Say where you were and who you were with.' : 'Write a few sentences.'} onSend={start} from={post} onTyped={setTyped} busy={busy} />
+          <Composer draftKey={`disc:${c.id}:new`} people={people} label={me.teacher ? 'What learners should do' : 'Your message'} placeholder={me.teacher ? 'Say where you were and who you were with.' : 'Write a few sentences.'} check={(x) => cannotAdd(c, me, `${title} ${x}`)} onSend={start} from={post} onTyped={setTyped} busy={busy} />
           {!me.teacher && s.approval && <p className="hint">Your teacher reads your post first, then your classmates see it.</p>}
         </Window>
       )}
       {settings && (
-        <Window size="sm" title="Discussion settings" onClose={() => setSettings(false)} actions={<button type="button" className="btn primary" onClick={() => setSettings(false)}>Done</button>}>
+        <Window size="md" title="Discussion settings" onClose={() => setSettings(false)} actions={<button type="button" className="btn primary" onClick={() => setSettings(false)}>Done</button>}>
           <DiscussionSettingsPanel c={c} people={people} />
         </Window>
       )}
@@ -377,7 +388,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   if (live === null || (t?.hidden && !me.teacher && t.by !== me.uid)) return <p className="hint">We couldn’t find this discussion. It may have been deleted.</p>;
   if (!t) return <p className="hint">Loading…</p>;
   const runs = me.teacher && !me.look; // a colleague who can only look has none of the teacher's tools
-  const canReply = canPost(c, me) && (!t.locked || me.teacher);
+  const canReply = canReplyTo(c, me, t);
   const visiblePosts = posts.filter((p) => me.teacher || ((!p.hidden || p.by === me.uid) && (p.approved || p.by === me.uid)));
   // The people mentioned in a reply, and whoever started the discussion.
   const tell = (text: string, mentions: string[], from: Me, when: 'now' | 'waits' | 'later') => {
@@ -446,7 +457,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
           </header>
           {!p && <h2 className="thread-title">{t.title}</h2>}
           {p && editing === p.id ? (
-            <Composer people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, c, me, tid, p, text), setEditing(null))} />
+            <Composer check={(x) => cannotAdd(c, me, x)} people={people} placeholder="Your reply" initial={p.body} submitLabel="Save" onCancel={() => setEditing(null)} onSend={async (text) => (await editPost(c.id, c, me, tid, p, text), setEditing(null))} />
           ) : (
             <div className="post-text" data-bk={'post:' + (p ? p.id : 'op')}>
               <PostBody text={x.body} people={peopleWithTeacher} me={me.uid} />
@@ -478,36 +489,13 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
         <AnnotationLayer container={bodyRef} annotations={anns} classId={c.id} taskId={'disc:' + tid} canAnnotate={runs && !!feedbackFor} me={me} codes={c.codes ?? DEFAULT_CODES} forceVisibility="private" learnerUidFor={(bk) => (bk === 'post:op' ? (t.teacher ? undefined : t.by) : posts.find((p) => 'post:' + p.id === bk)?.by)} />
       </div>
       {msg && <span className="hint">{msg}</span>}
-      {canReply ? <Composer draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={t.teacher && !me.teacher ? 'Your answer…' : 'Reply…'} onSend={send} busy={busy} submitLabel="Reply" /> : me.look ? null : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : 'Your teacher has paused your posting for now.'}</span>}
+      {canReply ? <Composer draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={t.teacher && !me.teacher ? 'Your answer…' : 'Reply…'} check={(x) => cannotAdd(c, me, x)} onSend={send} busy={busy} submitLabel="Reply" /> : me.look ? null : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : noPostWords(c, me) || 'You can only reply to your teachers’ discussions and your own.'}</span>}
     </div>
   );
 }
 
-// Teacher settings for the board.
+// Teacher settings for the board: the ones in Class settings, saved as they are chosen.
 export function DiscussionSettingsPanel({ c, people }: { c: ClassDoc; people: Person[] }) {
-  const s = discussionSettings(c);
-  return (
-    <div className="disc-settings">
-      <label className="pop-check">
-        <input type="checkbox" checked={s.learnersStart} onChange={() => saveDiscussionSettings(c, { learnersStart: !s.learnersStart })} />
-        Learners can start discussions
-      </label>
-      <label className="pop-check">
-        <input type="checkbox" checked={s.approval} onChange={() => saveDiscussionSettings(c, { approval: !s.approval })} />
-        I read learners’ posts before others see them
-      </label>
-      <label className="pop-check">
-        <input type="checkbox" checked={s.track} onChange={() => saveDiscussionSettings(c, { track: !s.track })} />
-        Count posts and replies in Reports
-      </label>
-      {s.muted.length > 0 && (
-        <span className="hint">
-          Muted: {s.muted.map((id) => people.find((p) => p.learnerId === id)?.name ?? id).join(', ')} ·{' '}
-          <button type="button" className="btn link small" onClick={() => saveDiscussionSettings(c, { muted: [] })}>
-            Unmute all
-          </button>
-        </span>
-      )}
-    </div>
-  );
+  const org = useOrgShown(c.org);
+  return <DiscussionFields value={c.discussion ?? {}} org={org} onChange={(x) => void saveDiscussionSettings(c, x)} nameOf={(id) => people.find((p) => p.learnerId === id)?.name ?? 'Someone who left'} />;
 }

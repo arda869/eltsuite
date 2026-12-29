@@ -3,6 +3,7 @@
 // with Escape (a list inside it closes first), gives focus back to what opened it, keeps one height
 // in a steady dialog, and fits a phone.
 // Run: node test/windows-ui.mjs (WINDOWS_PORT to change the port, SHOTS=<folder> for pictures).
+import { fillNewClass } from './make-class.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -282,7 +283,8 @@ try {
   const classHeights = [];
   const classHeight = async () => classHeights.push(Math.round((await newClass.boundingBox()).height));
   await classHeight();
-  await className.fill('B1 Evening');
+  await fillNewClass(newClass, 'B1 Evening', '13 to 17');
+  await classHeight(); // The same size, whatever is chosen.
   assert.equal(await makeClass.isEnabled(), true);
   await newClass.locator('.nc-look').getByText('B1 Evening', { exact: true }).waitFor(); // The class as it will look.
   const colours = newClass.getByRole('radiogroup', { name: 'Colour', exact: true }).getByRole('radio');
@@ -577,7 +579,7 @@ try {
   await q.goto(base + '/classes');
   await q.getByRole('button', { name: /New class|Make a class/ }).first().click();
   const phoneClass = q.getByRole('dialog', { name: 'Make a class', exact: true });
-  await phoneClass.getByLabel('Class name', { exact: true }).fill('B1 Evening');
+  await fillNewClass(phoneClass, 'B1 Evening', 'Under 13');
   assert.equal(await fits(phoneClass), true, 'New class fits a phone');
   await shot(q, '5.03-new-class-phone');
   await phoneClass.getByRole('button', { name: /^More details/ }).click();

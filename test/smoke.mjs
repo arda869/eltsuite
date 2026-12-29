@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { fillNewClass } from './make-class.mjs';
 import { chatGames } from './chat-games.mjs';
 import { gameShare } from './game-share.mjs';
 import { peoplePanes } from './people-panes.mjs';
@@ -14,11 +15,13 @@ import {documentSharing} from './document-sharing.mjs';
 import {shareSends} from './share-sends.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
+import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
@@ -8877,7 +8880,8 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.getByRole('button', { name: 'React', exact: true, includeHidden: true }).dispatchEvent('click'); await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    // On a phone the reactions are in the message's sheet.
+    await sent.getByRole('button', { name: 'More for this message', exact: true }).dispatchEvent('click'); await s.p.getByRole('dialog', { name: 'Your message' }).locator('.bub-emo button').first().click();
     await sent.locator('.bub-reacts').waitFor();
     if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
@@ -9055,7 +9059,7 @@ const J = {
     await s.p.goto(`${BASE}/dev.html?as=teacher`); await s.p.waitForFunction(() => window.__mockDone);
     await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); fs['classes/' + classId].status = 'archived'; localStorage.mockfs = JSON.stringify(fs); }, demo);
     await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('button', { name: 'Make a class' }).click();
-    const make = s.p.getByRole('dialog'); await make.locator('input').first().fill('Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
+    const make = s.p.getByRole('dialog'); await fillNewClass(make, 'Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
     await s.p.waitForURL('**/class/**');
     const named = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).find((x) => x?.name === 'Morning group' && x.classCode)?.teacherName);
     if (named !== 'Arda') throw Error('A class made from Home should have its teacher’s name: ' + named);
@@ -9569,7 +9573,7 @@ const J = {
     const wait = s.p.getByRole('group', { name: 'Waiting for you' });
     await wait.getByRole('option', { name: /Lena Park.*2 new/ }).waitFor();
     if (await wait.getByRole('option').count() !== 2) throw Error('Only unread chats belong under Waiting for you');
-    await s.p.getByRole('group', { name: 'Recent' }).getByRole('option', { name: /Demo class/ }).waitFor();
+    await s.p.getByRole('group', { name: 'Recent' }).getByRole('option', { name: /Demo class.*Six o’clock/ }).waitFor();
     await axe(s.p, 'People: home', A11Y_FOUND);
     await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await axe(s.p, 'People: home, dark', A11Y_FOUND);
@@ -9727,7 +9731,7 @@ const J = {
     await p.evaluate(async () => {
       const { saveAnswer } = await import('/src/lib/chat.ts'), { questionIds, scoreTask } = await import('/src/lib/questions.ts');
       const fs = JSON.parse(localStorage.mockfs), [path, m] = Object.entries(fs).find(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks), c = fs['chats/g-class'], qs = questionIds(m.content);
-      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner').slice(1, 4).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
+      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner' && !/^Leo/.test(c.names[x])).slice(0, 3).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
     });
     await mine.getByText('3 of 5 answered · 2 right', { exact: true }).waitFor();
     const counts = await mine.locator('.opt .opt-n').evaluateAll((l) => l.map((x) => x.firstChild.textContent)); if (counts.join() !== '1,2,0') throw Error(`Counts beside the options: ${counts}`);
@@ -9882,7 +9886,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
     await s.p.goto(`${BASE}/messages`);
     await s.p.getByRole('heading', { level: 1, name: 'Messages' }).waitFor();
-    await s.p.getByRole('option', { name: /Arda/ }).click();
+    await s.p.getByRole('option', { name: /^Arda/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.miaChat);
     await see(s.p, '.bub-doc:has-text("Your survey questions are clear")', 'the teacher’s message');
     if (await s.p.locator('.pp-chips, .pp-pan, .chat-about, .pp-home').count()) throw Error('A learner sees the teacher’s parts');
@@ -10135,7 +10139,7 @@ const J = {
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
     await s.p.click('.hq-head button:has-text("Make a class")');
-    await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
+    await fillNewClass(s.p.locator('.hq-sheet'), 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
     await s.p.click('.hq-sheet button:has-text("Make the class")');
@@ -12353,11 +12357,13 @@ const J = {
     return s;
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
   ...learningClassJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...chatJourneys({ session, BASE }),
+  ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...teamsJourneys({ session, axe, BASE, found: A11Y_FOUND }),

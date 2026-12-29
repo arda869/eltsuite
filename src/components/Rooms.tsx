@@ -1,3 +1,4 @@
+import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
@@ -5,6 +6,7 @@ import { chatError, chatTitle, useChats, type Chat, type Person } from '../lib/c
 import { callOn, clearRing, leaveCall, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind, type CallRing } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
+import { Doorkeeper } from './DoorList';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -91,6 +93,7 @@ function Calls() {
   return (
     <>
       {open && !loc.pathname.startsWith('/call/') && !(docked && open.classId === docked) && <CallScreen />}
+      {open?.classId && !open.group && !learner && <Doorkeeper classId={open.classId} />}
       {!open && <CallElsewhere />}
       {joining && <JoinVideo key={joining.call.url} ask={joining} onClose={() => askToJoin(null)} />}
       {rung && me && <Ring by={rung.by} name={rung.byName} about={rung.title} kind={rung.kind} yes="Join" no="Not now" onYes={() => void joinRung(rung)} onNo={() => void clearRing(me)} />}
@@ -218,7 +221,7 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const open = useOpenCall();
-  const on = callOn(c);
+  const on = callOn(c), may = useMayCall(c);
   const go = async (kind: CallKind) => {
     if (busy) return;
     setBusy(true);
@@ -234,7 +237,7 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
         <span className="vc-live" aria-hidden="true" /> Join
       </button>
     );
-  if (on) return null;
+  if (on || !may) return null;
   const cls = compact ? 'icon-btn dock-ic' : 'icon-btn call-ic';
   return (
     <>

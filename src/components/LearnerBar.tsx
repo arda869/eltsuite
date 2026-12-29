@@ -21,7 +21,8 @@ import { initials } from './TopBar';
 import { IconBtn, UiIcon } from './UiIcon';
 import { Mark } from './Wordmark';
 import { useUnread } from '../lib/chat';
-import { useThreads, useUnreadThreads } from '../lib/discussion';
+import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion';
+import { useOrgShown } from '../lib/classRules';
 import { db } from '../lib/firebase';
 import { theme } from '../lib/themes';
 import { openSearch } from '../search/SearchLauncher';
@@ -36,10 +37,11 @@ import '../notebook/inLesson.css';
 // lesson, a set of cards, an open chat (`inside`) has the whole screen, and the way back at the top left.
 export type Place = 'home' | 'lessons' | 'messages' | 'notebook' | 'discuss' | null;
 export type InLesson = { open: boolean; there?: boolean; disabled?: string; toggle: () => void };
-export function LearnerBar({ classId, c: given, title, on = null, note, notebook, noNotebook, inside, back, more, print, children }: {
+export function LearnerBar({ classId, c: given, title, on = null, note, notebook, noNotebook, chat, inside, back, more, print, children }: {
   classId: string; c?: ClassDoc | null; title: ReactNode; on?: Place;
   /** What the small line says in place of the class. */ note?: ReactNode;
   /** In a lesson the notebook opens beside it. */ notebook?: InLesson; noNotebook?: boolean;
+  /** In an online lesson: the class chat beside it, from the Messages button. */ chat?: { open: boolean; count: number; toggle: () => void };
   /** On a phone: no bar along the bottom. */ inside?: boolean;
   /** On a phone: the arrow in place of the mark, and where it goes. */ back?: { label: string; to?: string; onClick?: () => void };
   /** On a phone, at the right in place of everything there. */ more?: ReactNode;
@@ -49,8 +51,9 @@ export function LearnerBar({ classId, c: given, title, on = null, note, notebook
   const { user, profile } = useAuth();
   const c = useMyClass(classId, given);
   const me = profile?.role === 'learner' ? profile : null;
+  const talks = discussionIsOn(c, useOrgShown(guest ? '' : c?.org));
   const unread = useUnread(!guest && !isProxyTab() ? me?.learnerId : undefined);
-  const threads = useThreads(guest ? '' : classId, !guest && user && me ? { uid: user.uid, name: me.displayName, learnerId: me.learnerId, teacher: false } : null);
+  const threads = useThreads(guest || !talks ? '' : classId, !guest && user && me ? { uid: user.uid, name: me.displayName, learnerId: me.learnerId, teacher: false } : null);
   const fresh = useUnreadThreads(classId, threads, user?.uid);
   const t = theme(c?.themeColor);
   const phone = usePhone(), { pathname, search } = useLocation(), inChat = pathname === '/people' && new URLSearchParams(search).has('c');
@@ -78,21 +81,23 @@ export function LearnerBar({ classId, c: given, title, on = null, note, notebook
       {!guest && !phone && (
         <nav aria-label="Main" className="lb-places">
           {place('/', 'home', 'home', 'Home')}
-          {place('/people', 'messages', 'message', 'Messages', unread)}
+          {chat ? <button type="button" className={'lb-place' + (chat.open ? ' on' : '')} aria-pressed={chat.open} aria-label={chat.count ? `Class chat, ${chat.count} new` : 'Class chat'} data-tip="Class chat" onClick={chat.toggle}><UiIcon name="message" size={18} /><span className="lb-word">Class chat</span>{chat.count > 0 && <span className="nav-badge">{chat.count}</span>}</button>
+            : place('/people', 'messages', 'message', 'Messages', unread)}
           {!noNotebook && (notebook ? (
             <button type="button" className={'lb-place cnb-open' + (notebook.open ? ' on' : '') + (notebook.there && !notebook.open ? ' cnb-there' : '')} aria-pressed={notebook.open} disabled={!!notebook.disabled} aria-label={notebook.there && !notebook.open ? 'Notebook. Your teacher has it open' : 'Notebook'} data-tip={notebook.disabled || (notebook.there && !notebook.open ? 'Your teacher has the notebook open' : 'Notebook')} onClick={notebook.toggle}>
               <UiIcon name="notebook" size={18} />
               <span className="lb-word">Notebook</span>
             </button>
           ) : place('/notebook', 'notebook', 'notebook', 'Notebook'))}
-          {place('/discuss', 'discuss', 'discuss', 'Discussion', fresh)}
+          {talks && place('/discuss', 'discuss', 'discuss', 'Discussion', fresh)}
         </nav>
       )}
       <div className="right">
         {phone && more ? more : <>
         {children}
         {phone && inside && nb && <button type="button" className={'lb-in' + (nb.open ? ' on' : '')} aria-pressed={nb.open} disabled={!!nb.disabled} aria-label={nbThere ? 'Notebook. Your teacher has it open' : 'Notebook'} onClick={nb.toggle}><UiIcon name="notebook" size={22} />{nbThere && <i aria-hidden="true" />}</button>}
-        {phone && inside && !guest && <Link className="lb-in" to="/people" aria-label={unread ? `Messages, ${unread} new` : 'Messages'}><UiIcon name="message" size={22} />{unread > 0 && <i aria-hidden="true" />}</Link>}
+        {phone && inside && chat && <button type="button" className={'lb-in' + (chat.open ? ' on' : '')} aria-haspopup="dialog" aria-label={chat.count ? `Class chat, ${chat.count} new` : 'Class chat'} onClick={chat.toggle}><UiIcon name="message" size={22} />{chat.count > 0 && <i aria-hidden="true" />}</button>}
+        {phone && inside && !guest && !chat && <Link className="lb-in" to="/people" aria-label={unread ? `Messages, ${unread} new` : 'Messages'}><UiIcon name="message" size={22} />{unread > 0 && <i aria-hidden="true" />}</Link>}
         {print && <IconBtn icon="print" label="Print this lesson" className="lb-print" onClick={print} />}
         <LearnerMenu classId={classId} c={c} print={print} />
         </>}
