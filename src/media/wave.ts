@@ -23,6 +23,14 @@ export function sourcePeaks(x: Float32Array, done: (idx: PeakIndex) => void): ()
   return () => window.clearTimeout(timer);
 }
 
+// How loud each step of it is: its highest point, up or down. What finds a voice in a sound goes by this.
+const louds = new WeakMap<PeakIndex, Float32Array>();
+export const loudOf = (idx: PeakIndex) => {
+  let y = louds.get(idx);
+  if (!y) louds.set(idx, (y = idx.max.map((v, i) => Math.max(v, -idx.min[i]))));
+  return y;
+};
+
 // The wave of a clip. y is the raw sound, drawn with the clip’s own trims, fades and volume; or, when done, the clip
 // as its voice effect left it, which has its fades in it already.
 export function drawWave(g: CanvasRenderingContext2D, o: { width: number; height: number; from: number; pps: number; rate: number; clip: Clip; y: Float32Array; idx: PeakIndex; done?: boolean }) {

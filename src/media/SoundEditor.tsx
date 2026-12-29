@@ -32,11 +32,12 @@ import { songTimeline } from '../lib/songTimeline';
 import { useEditorLeft } from './returnFocus';
 import { EffectMenu } from './EffectMenu';
 import { CountIn, letGo as letMicGo, MicInput, MicMeter, micError, openMic, Prompter, useCountChoice, useCountIn, useMicCheck, type Mic } from './TakeCheck';
-import { addTime, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '../lib/timelineEdits';
-import { addRepeats, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
+import { addTime, clearPart, closeGap, cutTime, fitStretch, keepPlace, takeSilence } from '../lib/timelineEdits';
+import { addRepeats, canEven, MOST_POINTS, nextMarker, pausePoints, savedPoints, shortenPauses, slower, slowName, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
+import { nothingToTidy, tidied, tidyPlan, tidyUp, toTidy } from '../lib/tidy';
 import { exactMp3, fileName, scriptFile, srtFile, vttFile, wavFile } from '../lib/soundFiles';
-import { BeforeAfter, canEven, DipLine, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, type FileKind, type Level, type Sample } from './ListeningTools';
+import { BeforeAfter, DipLine, lengthWords, Levels, levelKey, ListeningTools, MarkerCard, NoiseFiner, SlowerWindow, useVoices, type FileKind, type Level, type Sample } from './ListeningTools';
 import { speechTimeline, type SpeechInsertion } from '../lib/speechTimeline';
 import { Fragment, lazy, Suspense, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 const ShareMedia = lazy(() => import('../components/ShareDialog').then((m) => ({ default: (p: { item: ArchiveItem; onClose: () => void }) => <m.ShareDialog what={m.shareOfMedia(p.item)} onClose={p.onClose} /> })));
@@ -89,6 +90,8 @@ const PLAIN = ' We couldn’t put the voices over each other, so people take tur
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
 type Progress = { stage: string; p: number };
 type Picked = { kind: 'clip'; track: string; id: string } | { kind: 'line'; id: string } | { kind: 'track'; id: string } | { kind: 'marker'; id: string } | null;
+
+const SCRIPT_READY = 'The script is ready. Check the names and the words.';
 
 const newTrack = (name: string, kind: Track['kind'] = 'voice'): Track => ({ id: newId(), name, kind, clips: [], gain: 1, mute: false, solo: false, noise: 0, echo: 0 });
 
@@ -499,13 +502,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const [note, setNoteText] = useState('');
   const [noteAct, setNoteAct] = useState<{ label: string; go: () => void } | null>(null);
   const noteTimer = useRef(0);
-  const setNote = (text: string, act: { label: string; go: () => void } | null = null) => {
+  const noteOf = useRef<Project | null>(null); // the project a note is about: it goes with the next change
+  const setNote = (text: string, act: { label: string; go: () => void } | null = null, about: Project | null = null) => {
     window.clearTimeout(noteTimer.current);
+    noteOf.current = about;
     setNoteText(text);
     setNoteAct(act);
     if (!act) noteTimer.current = window.setTimeout(() => setNoteText(''), 12000);
   };
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+  useEffect(() => { if (noteOf.current && noteOf.current !== p) setNote(''); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   // The selection, cut out of every track, and said.
   const cutOut = (a: number, b: number) => {
     if (b - a < 0.02 || recordingNow()) return;
@@ -627,6 +633,23 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     window.addEventListener('pointerup', up);
   };
   const dragged = useRef(false); // the click that ends a drag doesn’t open the card
+  // Tidy up: the silence at both ends goes and the voices are evened out, in one step, so one Undo puts it all back.
+  const voicesIn = useVoices(clean.project, clean.sources, rate);
+  const plan = useMemo(() => (voicesIn && p.tracks.some((t) => t.clips.length) ? tidyPlan(clean.project, voicesIn) : null), [clean, voicesIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tidyNow = () => {
+    if (!plan || nothingToTidy(plan) || transcribing || recordingNow()) return;
+    stop();
+    const next = tidyUp(p, plan, newId);
+    edit(() => next);
+    setHead(0);
+    setSel(null);
+    if (pick?.kind === 'clip') setPick(null); // its clip has a new id
+    setNote(tidied(plan), { label: 'Undo', go: () => tidyLatest.current.undo() }, next);
+  };
+  const tidyLatest = useRef({ tidyNow, undo });
+  tidyLatest.current = { tidyNow, undo };
+  // Offered once, when a take has just ended and its script is there. The note goes with the next change.
+  const [offer, setOffer] = useState(false);
   const evenAll = (on: boolean) => edit((x) => ({ ...x, tracks: x.tracks.map((t) => (canEven(t) ? { ...t, even: on } : t)) }));
   const repeats = (how: 'line' | number) => {
     needSilence();
@@ -851,7 +874,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       edit(x => transcriptTimeline(x, clip.id, segments, newId, clip));
       setPick(null);
       if (scriptChoice() !== 'closed') setTranscriptOpen(true);
-      setRecError('The script is ready. Check the names and the words.');
+      setRecError(SCRIPT_READY);
     } catch (e) { setRecError((e as Error).message + tapWords(' Your recording is safe. To try again, click the clip and choose Write a script from this clip.')); }
     finally { transcriptionLock.current = false; setTranscribing(false); }
   };
@@ -986,21 +1009,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             const lines2 = [...x.lines.filter((l) => !gone.has(l.id)).map((l) => timed.get(l.id) ?? l), ...(lines.length ? timed.values() : [])];
             // Over an earlier take, the new one replaces just the part it covers.
             const end = at + len;
-            const cut = (cs: Clip[]) =>
-              cs.flatMap((c): Clip[] => {
-                const s0 = c.at, e0 = c.at + (c.b - c.a);
-                if (e0 <= at || s0 >= end) return [c];
-                const out: Clip[] = [];
-                if (s0 < at) out.push({ ...c, b: c.a + (at - s0), fadeOut: 0 });
-                if (e0 > end) out.push({ ...c, id: newId(), a: c.a + (end - s0), at: end, fadeIn: 0 });
-                return out;
-              });
             const tracks = empty
-              ? x.tracks.map((t) => (t.id === empty.id ? { ...t, mute: false, clips: [...cut(t.clips), clip].sort((u, v) => u.at - v.at) } : t))
+              ? x.tracks.map((t) => (t.id === empty.id ? { ...t, mute: false, clips: [...clearPart(t.clips, at, end, newId), clip].sort((u, v) => u.at - v.at) } : t))
               : [...x.tracks.filter((t) => t.kind === 'voice'), { ...newTr, clips: [clip] }, ...x.tracks.filter((t) => t.kind !== 'voice')];
             return { ...x, tracks, lines: lines2 };
           });
           if (autoScript && !open.size && !lines.length && !target?.music) void makeTranscript(clip);
+          setOffer(!target?.music);
         } catch {
           setRecError('We couldn’t read the recording. Try again.');
         }
@@ -1030,6 +1045,13 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     stop();
     say('Recording stopped.');
   };
+  useEffect(() => {
+    if (!offer || rec || keeping || transcribing || !plan) return;
+    setOffer(false);
+    if ((recError && recError !== SCRIPT_READY) || nothingToTidy(plan)) return; // what went wrong is read first
+    setRecError('');
+    setNote(`${recError ? 'The script is ready. ' : ''}${toTidy(plan)}`, { label: 'Tidy up', go: () => tidyLatest.current.tidyNow() }, p);
+  }, [offer, rec, keeping, transcribing, plan]); // eslint-disable-line react-hooks/exhaustive-deps
   useEditorLeft();
   // Closed while it records: the microphone is let go.
   useEffect(() => () => {
@@ -2247,11 +2269,15 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const whole = (
     <>
       {way && <WayNow way={way} />}
+      <div className="sx-tidy">
+        <button type="button" className="btn" disabled={!plan || nothingToTidy(plan) || transcribing || !!rec || !!saving} onClick={tidyNow}>Tidy up</button>
+        <span className="hint">{transcribing ? 'You can tidy up when the script is ready.' : plan ? toTidy(plan) : 'Looking for silence…'}</span>
+      </div>
       {row('Volume', `${Math.round(p.gain * 100)}%`, <input type="range" min={0.2} max={3} step={0.05} value={p.gain} onChange={(e) => edit((x) => ({ ...x, gain: Number(e.target.value) }), 'mg')} aria-label="Volume" />)}
       {flip('Maximum volume', p.loud, (loud) => edit((x) => ({ ...x, loud })))}
       {overlaps(p) && seg('Talking over each other', ['Full', 'Less', 'Off'], OVERLAPS.indexOf(p.over ?? 'full'), (i) => edit((x) => setOverlap(x, OVERLAPS[i], newId)))}
       {room && seg('Room sound', ['Full', 'Quieter', 'Off'], room.mute || !room.gain ? 2 : room.gain < 1 ? 1 : 0, (i) => setTrack(room.id, { gain: ROOM_GAINS[i] || 1, mute: !ROOM_GAINS[i] }))}
-      <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onPausePoint={() => addMarker(true)} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} onAgain={voiced.length ? () => { stop(); setAgain({}); } : undefined} />
+      <ListeningTools p={p} heard={clean} voicesIn={voicesIn} levels={levels} onPausePoint={() => addMarker(true)} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} onAgain={voiced.length ? () => { stop(); setAgain({}); } : undefined} />
     </>
   );
   const pane = (
@@ -2461,7 +2487,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
 
       <span className="sr" role="status">{said}</span>
       {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Esc to stop." />}
-      {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && !notKept && transcribing)} act={foot === note ? noteAct : foot === notKept && (stuck === 'changed' || stuck === 'gone') ? { label: 'Save as a new recording', go: () => void asNew() } : null} />}
+      {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && !notKept && transcribing)} act={foot === note ? noteAct : foot === notKept && (stuck === 'changed' || stuck === 'gone') ? { label: 'Save as a new recording', go: () => void asNew() } : null} onClose={foot === note && noteAct ? () => setNote('') : undefined} />}
       {saving && <EditorBusy words="Saving in My Files…" done={saving.p} />}
       {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
       {readOpen && <ReadWindow value={scriptText} onUse={(t) => { setScriptText(t); takeScript(t); setReadOpen(false); }} onClose={() => setReadOpen(false)} />}

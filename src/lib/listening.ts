@@ -14,6 +14,8 @@ export const savedPoints = (p: Project): PausePoint[] =>
   pausePoints(p).slice(0, MOST_POINTS).map((m) => ({ id: m.id, t: +m.t.toFixed(2), name: m.name.trim().slice(0, 80), ...(m.ask?.trim() ? { ask: m.ask.trim().slice(0, 500) } : {}), ...(m.wait ? { wait: m.wait } : {}), ...(m.answer ? { answer: true } : {}) }));
 
 export const isCue = (l: Line) => /^\([^)]*\)$/.test(l.text.trim());
+/** A voice whose loudness can be evened out: not music, and not a part of a song. */
+export const canEven = (t: Track) => t.kind === 'voice' && !t.music && !t.songRole;
 export const isSilence = (c: Clip) => c.src === 'silence';
 const trackOf = (p: Project, l: Line) => (l.track && p.tracks.some((t) => t.id === l.track && t.kind === 'voice') ? l.track : p.tracks.find((t) => t.kind === 'voice')?.id);
 export const spokenLines = (p: Project) => p.lines.filter((l) => l.text.trim() && !isCue(l) && trackOf(p, l) && !p.tracks.find((t) => t.id === trackOf(p, l))?.music).sort((a, b) => a.a - b.a || a.b - b.b);

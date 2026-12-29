@@ -64,6 +64,17 @@ export function cutTime(p: Project, a: number, b: number, id: () => string, fade
   };
 }
 
+// One track with a stretch of it empty. What is around the stretch stays where it is.
+export const clearPart = (clips: Clip[], a: number, b: number, id: () => string, fade = 0): Clip[] =>
+  clips.flatMap((c): Clip[] => {
+    const s = c.at, e = clipEnd(c);
+    if (e <= a + NEAR || s >= b - NEAR) return [c];
+    const out: Clip[] = [];
+    if (s < a - NEAR) out.push({ ...c, b: c.a + (a - s), fadeOut: fade });
+    if (e > b + NEAR) out.push({ ...c, id: id(), a: c.a + (b - s), at: b, fadeIn: fade });
+    return out;
+  });
+
 // Take a clip out and pull back everything that starts after it, on every track. The script lines inside it go
 // with it. When something on a track runs across the gap, the pull is only as long as leaves nothing on top of
 // something else. by: how far everything moved.

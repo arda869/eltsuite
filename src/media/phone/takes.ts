@@ -1,14 +1,20 @@
-import { archiveAdd, archiveGet, archiveUpdate, resourceFolderForClass, saveSound, type ScriptLine } from '../../lib/archive';
+import { archiveAdd, archiveGet, archiveUpdate, replaceSound, resourceFolderForClass, saveSound, usesOf, type ScriptLine } from '../../lib/archive';
 import { doc, getDoc } from 'firebase/firestore';
 import { encodeMp3, savedQ } from '../../lib/audioEncode';
 import { db } from '../../lib/firebase';
 import type { Project, Track } from '../../lib/mix';
 import { recordingScript } from '../../lib/recordingScript';
-import { decodeSound, toMono } from '../../lib/sound';
+import { decodeSound, peakIndex, toMono } from '../../lib/sound';
+import { voiceSpans } from '../../lib/listening';
+import { openMixer } from '../../lib/soundJobs';
+import { tidyPlan, tidyUp, type TidyPlan } from '../../lib/tidy';
 import { transcribeRecording } from '../../lib/speech';
 import { newId } from '../../lib/tasks';
 import { transcriptTimeline } from '../../lib/transcriptTimeline';
 import { drafts, type KeptTake } from '../draftStore';
+import { heardOf } from '../heardOf';
+import { saveTracks, type TrackRef } from '../trackStore';
+import { loudOf } from '../wave';
 import { Stuck } from '../keeper';
 
 // A voice recorded on a phone. While it is being recorded it is written to this browser every few seconds, and it stays
@@ -61,9 +67,36 @@ export const nameSound = (uid: string, archiveId: string, name: string) => sent(
   if (row.name !== name) await archiveUpdate(uid, row, { name });
 });
 
-/** What was said, written down as the Recording editor does it: a name for each speaker. */
-export async function writeScript(made: Made): Promise<ScriptLine[]> {
+// The take as the Recording editor has it: one voice, one clip.
+const asProject = (made: Made): Project => {
   const track: Track = { id: newId(), name: 'Speaker 1', kind: 'voice', clips: [{ id: newId(), src: 'main', a: 0, b: made.duration, at: 0, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }], gain: 1, mute: false, solo: false, noise: 0, echo: 0 };
-  const p: Project = { tracks: [track], lines: [], gain: 1, loud: false };
-  return recordingScript(transcriptTimeline(p, track.clips[0].id, await transcribeRecording(made.samples, made.rate), newId));
+  return { tracks: [track], lines: [], gain: 1, loud: false };
+};
+/** What was said, written down as the Recording editor does it: a name for each speaker. */
+export async function writeProject(made: Made): Promise<Project> {
+  const p = asProject(made);
+  return transcriptTimeline(p, p.tracks[0].clips[0].id, await transcribeRecording(made.samples, made.rate), newId);
 }
+export const writeScript = async (made: Made): Promise<ScriptLine[]> => recordingScript(await writeProject(made));
+
+/** Tidy up on a phone, as in the Recording editor: the same plan, the same project, and the take itself kept whole as its track. */
+export type Tidied = { plan: TidyPlan; before: Project; after: Project; blob: Blob; duration: number };
+export function planOf(made: Made, script: Project | null): { project: Project; plan: TidyPlan } {
+  const project = script ?? asProject(made), idx = peakIndex(made.samples);
+  return { project, plan: tidyPlan(project, (c) => voiceSpans(c, loudOf(idx), idx.block / made.rate)) };
+}
+export async function tidyTake(made: Made, before: Project, plan: TidyPlan): Promise<Tidied> {
+  const after = tidyUp(before, plan, newId), mixer = openMixer(made.rate);
+  try {
+    const raw = { main: made.samples }, heard = await heardOf(after, { ...raw }, raw, made.rate, mixer), out = await mixer.once(heard.project, heard.sources);
+    return { plan, before, after, blob: await encodeMp3(out, made.rate, savedQ()), duration: +(out.length / made.rate).toFixed(2) };
+  } finally { mixer.close(); }
+}
+/** The tidied sound, or the take as it was, in place of the one in My Files. 'used': a lesson plays it, so it stays. */
+export const putShape = (uid: string, archiveId: string, made: Made, x: Tidied, tidy: boolean, saved: Map<string, TrackRef>) => sent(uid, async () => {
+  const classId = 'user:' + uid, row = await archiveGet(uid, archiveId);
+  if (!row || row.deletedAt) throw new Stuck('gone');
+  if ((await usesOf(uid, row)).length) throw new Stuck('used');
+  const p = tidy ? x.after : x.before, project = await saveTracks(classId, p, { main: made.samples }, { main: 'Recording' }, made.rate, saved);
+  await replaceSound(uid, row, tidy ? x.blob : made.blob, { script: recordingScript(p), duration: tidy ? x.duration : made.duration, project }, undefined, { tracks: [...saved.values()].map((t) => ({ classId: t.classId, mediaId: t.mediaId })) });
+});

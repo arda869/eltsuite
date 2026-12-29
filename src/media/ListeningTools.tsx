@@ -6,30 +6,23 @@ import { NSelect } from '../components/Select';
 import { Fold } from '../components/Fold';
 import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
-import { longPauses, MOST_POINTS, pausePoints, slowLength, slowName, spokenLines, voiceSpans, type Span } from '../lib/listening';
+import { canEven, longPauses, MOST_POINTS, pausePoints, slowLength, slowName, spokenLines, voiceSpans, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
 import { type Clip, type Marker, type Project, type Track } from '../lib/mix';
 import type { PeakIndex } from '../lib/sound';
 import { short } from './Timeline';
-import { sourcePeaks } from './wave';
+import { loudOf, sourcePeaks } from './wave';
 
 // The listening tools of the Recording editor: pause points, even voices, gaps to repeat, long pauses and a slower
 // copy, in the settings under “The whole sound”; and the small windows they open. SoundEditor.tsx does the work.
 
 export type Level = { key: string; lufs: number | null };
-export const canEven = (t: Track) => t.kind === 'voice' && !t.music && !t.songRole;
 // What a track’s loudness depends on: its clips, not its own volume.
 export const levelKey = (t: Track) => JSON.stringify(t.clips.map((c) => [c.src, c.a, c.b, c.at, c.gain, c.fx, c.fadeIn, c.fadeOut]));
 const lufs = (n: number) => `${n < 0 ? '−' : ''}${Math.abs(n).toFixed(0)}`;
 
-const louds = new WeakMap<PeakIndex, Float32Array>();
-const loudOf = (idx: PeakIndex) => {
-  let y = louds.get(idx);
-  if (!y) louds.set(idx, (y = idx.max.map((v, i) => Math.max(v, -idx.min[i]))));
-  return y;
-};
 // Where each clip has a voice in it, found from the highest points of its sound; null until those are worked out.
-function useVoices(p: Project, sources: Record<string, Float32Array>, rate: number) {
+export function useVoices(p: Project, sources: Record<string, Float32Array>, rate: number) {
   const [peaks, setPeaks] = useState<Map<Float32Array, PeakIndex>>(new Map());
   const need = useMemo(() => [...new Set(p.tracks.filter((t) => t.kind === 'voice' && !t.music).flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && sources[s]).map((s) => sources[s]), [p, sources]);
   useEffect(() => {
@@ -52,10 +45,10 @@ function useVoices(p: Project, sources: Record<string, Float32Array>, rate: numb
   }, [need, peaks, sources, rate]);
 }
 
-export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMarker, onEven, onRepeats, onShorten, onSlower, onAgain }: {
+export function ListeningTools({ p, heard, voicesIn, levels, onPausePoint, onOpenMarker, onEven, onRepeats, onShorten, onSlower, onAgain }: {
   p: Project;
-  heard: { project: Project; sources: Record<string, Float32Array> };
-  rate: number;
+  heard: { project: Project };
+  /** Where each clip has a voice in it (useVoices). */ voicesIn: ((c: Clip) => Span[]) | null;
   levels: Record<string, Level>;
   onPausePoint: () => void;
   onOpenMarker: (m: Marker) => void;
@@ -69,7 +62,6 @@ export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMar
   const spoken = spokenLines(p).length > 0;
   const [gap, setGap] = useState('3');
   const [keep, setKeep] = useState(0.5);
-  const voicesIn = useVoices(heard.project, heard.sources, rate);
   const pauses = useMemo(() => (voicesIn ? longPauses(heard.project, voicesIn, keep) : null), [heard.project, voicesIn, keep]);
   const evens = voices.filter((t) => t.even);
   const [open, setOpen] = useState('');

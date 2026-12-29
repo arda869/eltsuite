@@ -11,12 +11,16 @@ import { saveScript } from '../../editor/MediaNode';
 import { drafts, flagDrafts, type KeptTake } from '../draftStore';
 import { encodeAhead } from '../encodeAhead';
 import { downloadTake } from '../keptTakes';
-import { makeKeeper, type Why } from '../keeper';
+import { makeKeeper, Stuck, type Why } from '../keeper';
 import { letGo, micError, openMic } from '../TakeCheck';
 import { NOT_KEPT } from '../unsavedWork';
 import { ListenView, PhoneMediaBar, SoundCard } from './ListenView';
 import { clock, everyMs, spoken } from './takeTimes';
-import { holdTake, keepSound, makeSound, nameSound, today, LEFT, WHERE, writeScript, type Kept, type Made } from './takes';
+import { holdTake, keepSound, makeSound, nameSound, planOf, putShape, tidyTake, today, LEFT, WHERE, writeProject, type Kept, type Made, type Tidied } from './takes';
+import { recordingScript } from '../../lib/recordingScript';
+import { nothingToTidy, tidied, toTidy, type TidyPlan } from '../../lib/tidy';
+import type { Project } from '../../lib/mix';
+import type { TrackRef } from '../trackStore';
 import { useRecordingMenu } from './useRecordingMenu';
 
 // Recording on a phone: Record, Pause, Stop, and it is in My Files. There is no Save.
@@ -93,6 +97,23 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   // ------------------------------------------------------------ what was said, in My Files
   const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]);
   const [url, setUrl] = useState<string | null>(null), [name, setName] = useState(''), [script, setScript] = useState<ScriptLine[]>([]), [writing, setWriting] = useState(''), [stuck, setStuck] = useState<Why | null>(null), [item, setItem] = useState<ArchiveItem | null>(null);
+  // Tidy up: offered once the script is there. shape is what the teacher wants, keptAs what My Files has; the take stays whole.
+  const [offer, setOffer] = useState<{ project: Project; plan: TidyPlan } | null>(null), [tidy, setTidy] = useState<'' | 'busy' | 'done' | 'failed'>(''), [inLesson, setInLesson] = useState(false);
+  const shape = useRef<{ x: Tidied; on: boolean } | null>(null), keptAs = useRef(false), tracks = useRef(new Map<string, TrackRef>());
+  const show = (blob: Blob) => setUrl((was) => { if (was) URL.revokeObjectURL(was); return URL.createObjectURL(blob); });
+  const wear = (x: Tidied, on: boolean) => {
+    shape.current = { x, on };
+    show(on ? x.blob : made.current!.blob);
+    setScript(recordingScript(on ? x.after : x.before));
+    setTidy(on ? 'done' : '');
+    void keeper.flush();
+  };
+  const tidyNow = async () => {
+    if (!offer || !made.current || tidy === 'busy') return;
+    setTidy('busy');
+    try { const x = shape.current?.x ?? (await tidyTake(made.current, offer.project, offer.plan)); if (alive.current) wear(x, true); }
+    catch (e) { console.warn(e); if (alive.current) setTidy('failed'); }
+  };
   const keepNow = useRef<() => Promise<void>>(async () => {});
   keepNow.current = async () => {
     const n = now.current!, want = named.current;
@@ -107,10 +128,19 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     }
     if (file.current.name !== named.current) { const to = named.current; await nameSound(uid, file.current.archiveId, to); file.current.name = to; }
     if (lines.current.length) { await saveScript(uid, 'user:' + uid, file.current.mediaId, file.current.archiveId, lines.current); lines.current = []; }
+    const s = shape.current;
+    if (s && s.on !== keptAs.current) {
+      try { await putShape(uid, file.current.archiveId, made.current!, s.x, s.on, tracks.current); keptAs.current = s.on; }
+      catch (e) {
+        if (!(e instanceof Stuck) || e.why !== 'used') throw e;
+        // It went in a lesson meanwhile: learners hear it, so what is on the screen goes back to what they hear.
+        if (alive.current) { wear(s.x, keptAs.current); setInLesson(true); } else shape.current = null;
+      }
+    }
     const row = await archiveGet(uid, file.current.archiveId).catch(() => null);
     if (alive.current && row) setItem(row);
   };
-  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
+  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length || (!!shape.current && shape.current.on !== keptAs.current)), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
   const finish = async (n: Now) => {
     shut(n);
     if (n.thrown) return;
@@ -132,11 +162,11 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     void keeper.flush();
     setWriting('Writing the script…');
     try {
-      const said = await writeScript(made.current);
-      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); }
+      const heard = await writeProject(made.current), said = recordingScript(heard);
+      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); setOffer(planOf(made.current, heard)); }
       lines.current = said;
       if (said.length) void keeper.flush();
-    } catch { if (alive.current) setWriting('We couldn’t write the script. Your recording is safe.'); }
+    } catch { if (alive.current) { setWriting('We couldn’t write the script. Your recording is safe.'); setOffer(planOf(made.current, null)); } }
   };
 
   // ------------------------------------------------------------ the page
@@ -187,8 +217,9 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   if (step === 'done') return (
     <>
       <ListenView name={name} onName={(to) => { named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
-        card={<SoundCard url={url} length={made.current?.duration ?? 0} />} script={script} writing={writing}
-        note={stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'This recording is in My Files. To cut the recording or add sounds, use a computer.' : 'One moment…'}
+        card={<SoundCard url={url} length={(tidy === 'done' ? shape.current?.x.duration : made.current?.duration) ?? 0} />}
+        tidy={offer && !nothingToTidy(offer.plan) && !inLesson ? { words: tidy === 'done' ? tidied(offer.plan) : tidy === 'failed' ? 'We couldn’t tidy up the recording. Try again. Your recording is as it was.' : toTidy(offer.plan), label: tidy === 'done' ? 'Undo' : 'Tidy up', busy: tidy === 'busy', go: () => (tidy === 'done' ? wear(shape.current!.x, false) : void tidyNow()) } : undefined} script={script} writing={writing}
+        note={inLesson ? 'A lesson plays this recording now. To change the recording, use a computer.' : stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'This recording is in My Files. To cut the recording or add sounds, use a computer.' : 'One moment…'}
         onMenu={item ? extra.open : undefined} back={back} onAnother={another} onAdd={item ? extra.add : undefined} />
       {extra.windows}
     </>

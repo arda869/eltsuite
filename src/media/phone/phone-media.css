@@ -59,6 +59,7 @@
 .pm-play { display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 8px; }
 .pm-play button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; } .pm-skip { width: 52px; height: 52px; background: none; color: var(--ink); } .pm-go { width: 70px; height: 70px; background: var(--pm); color: #fff; } .pm-play button:disabled { opacity: .5; }
 .pm-script h2 { margin-bottom: 8px; font: 600 15px/1.3 var(--sans); } .pm-script p { margin-top: 6px; font: 16.5px/1.5 var(--serif); } .pm-script b { color: var(--pm-text); } .pm-script .pm-writing { color: var(--muted); font: 15px/1.5 var(--sans); }
+.pm-tidy { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; } .pm-tidy p { margin: 0; font: 16px/1.4 var(--sans); } .pm-tidy .btn { flex: none; min-width: 96px; height: 44px; justify-content: center; }
 .pm-note { padding: 0 12px; color: var(--muted); font: 15px/1.5 var(--sans); text-align: center; }
 .pm-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 12px max(24px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: var(--page, var(--bg)); }
 html[data-keyboard] .pm-foot { display: none; }

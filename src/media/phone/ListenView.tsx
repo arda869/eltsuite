@@ -68,8 +68,8 @@ export function SoundCard({ url, length, begin, failed, onAgain }: { url: string
   );
 }
 
-export function ListenView({ name, onName, card, script, writing, note, onMenu, back, onAnother, onAdd }: {
-  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** What is being done about the script, or why there isn't one. */ writing?: string;
+export function ListenView({ name, onName, card, script, tidy, writing, note, onMenu, back, onAnother, onAdd }: {
+  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** Tidy up, and Undo in its place afterwards. */ tidy?: { words: string; label: string; busy: boolean; go: () => void }; /** What is being done about the script, or why there isn't one. */ writing?: string;
   note: string; onMenu?: (el: HTMLElement) => void; back: { label: string; to: string; state?: unknown }; onAnother: () => void; onAdd?: () => void;
 }) {
   const [text, setText] = useState(name), typing = useRef(false);
@@ -81,6 +81,7 @@ export function ListenView({ name, onName, card, script, writing, note, onMenu, 
       <main className="pm-listen">
         <label className="pm-name"><span>Name</span><input value={text} maxLength={160} enterKeyHint="done" onFocus={() => { typing.current = true; }} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         {card}
+        {tidy && <section className="pm-card pm-tidy" aria-label="Tidy up"><p role="status">{tidy.words}</p><button type="button" className="btn" disabled={tidy.busy} onClick={tidy.go}>{tidy.label}</button></section>}
         {(script.length > 0 || writing) && <section className="pm-card pm-script" aria-label="Script">
           <h2>Script</h2>
           {script.length ? script.map((l, i) => <p key={i}>{l.who && <b>{l.who} </b>}{l.text}</p>) : <p className="pm-writing" role="status">{writing}</p>}
