@@ -1,6 +1,7 @@
 import { PlaysGiven } from './PlaysGiven';
 import { KeepPlays } from '../media/HearAlike';
 import { MarkedBy } from '../media/CaughtUi';
+import { ReplayedMost } from '../media/ReplayedMost';
 import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
@@ -356,6 +357,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
         </div>
       )}
       {missed}
+      {!exam && <ReplayedMost classId={classId} taskId={taskId} content={saved} />}
       {/* A task with nothing to answer (a timer, a text) has no one to count. */}
       {qs.length > 0 && way !== 'class' && <>
       <div className="lp-status" role="group" aria-label={way === 'groups' ? 'Show groups' : 'Show learners'}>

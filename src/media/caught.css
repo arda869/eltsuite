@@ -27,4 +27,5 @@
 .cau-names { padding-bottom: 4px; color: var(--muted); }
 html:root[data-phone] .cau :is(.cau-b, .cau-n, .btn) { height: 44px; } html:root[data-phone] .cau-b { padding: 0 8px; }
 .cau-part { display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 4px 0; border: 0; background: none; color: var(--ink); font: 14px/1.4 var(--sans); text-align: left; cursor: pointer; } .cau-part svg { flex: none; color: var(--accent-text); } .cau-part:hover .cau-said { text-decoration: underline; text-underline-offset: 3px; }
+.cau-again { align-items: flex-start; } .cau-again > svg { flex: none; margin-top: 3px; } .cau-again .cau-said { display: -webkit-box; flex: 1; padding: 0 4px; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .cau-many { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; } .cau p.cau-foot { padding-top: 4px; color: var(--muted); font-size: 12.5px; }
 @media print { .cau { display: none; } }

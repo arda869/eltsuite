@@ -17,6 +17,7 @@ import { useCaught } from './caught';
 import { CatchNote, CaughtDots, CaughtReview, MissedNow } from './CaughtUi';
 import { NotUpYet, SoundComing } from './SoundComing';
 import { usePlays } from './plays';
+import { useReplays } from './replays';
 import { ClassReady, GetReady, useBigPlay } from './soundReady';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
@@ -468,6 +469,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const tells = teaching ? mediaId : '', silent = muted.join('|');
   useLayoutEffect(() => { rules.set({ said, muted, tells, quietly: !!caught }); }, [rules, said, silent, tells, caught]); // eslint-disable-line react-hooks/exhaustive-deps
   const [big, setBig] = useBigPlay();
+  useReplays(e, !teacher && !alike && plays === 0 && !e.video, itemId, taskId, classId, place);
   const count = usePlays(e, teacher ? 0 : plays, itemId, taskId, classId, place), used = plays > 0 && !teacher && count.spent, left = Math.max(0, count.left);
   // Live lessons: the class setting may have the teacher play sounds for everyone.
   const la = useLiveAudio();

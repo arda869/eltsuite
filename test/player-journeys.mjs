@@ -157,6 +157,9 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await lesson(p, demo, { type: 'exam' }); await patch(p, `classes/${demo.classId}/items/heard`, { exam: { minutes: null } });
       await s.open('one').catch(() => {}); const start = p.getByRole('button', { name: /^Start/ }); if (await start.count()) { await start.first().click(); const sure = p.getByRole('dialog').getByRole('button', { name: /^Start/ }); if (await sure.count()) await sure.click(); }
       await mp.waitFor(); await same('an exam');
+      // As often as they like, but still an exam: nothing is counted for the class.
+      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); fs[k].content.content[0].attrs.plays = 0; localStorage.mockfs = JSON.stringify(fs); }, `classes/${demo.classId}/items/heard/tasks/one`); await s.open('one'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(9500);
+      assert.deepEqual(await p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => k.includes('/replays/'))), []);
       return s;
     },
     'The player: I didn’t catch that, kept for the teacher, and heard again when the answers are in': async (b) => {
@@ -232,6 +235,20 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await word('Was').click(); await p.waitForFunction(() => { const t = window.__sounds.find((x) => !x.paused)?.currentTime; return t >= 7.9 && t < 10; });
       await r.getByRole('button', { name: /^Pause/ }).click(); await k.focus(); for (const x of ['ArrowRight', 'ArrowUp', 'ArrowRight']) await p.keyboard.press(x);
       assert.equal(await k.locator('.kl-w.at').innerText(), 'went'); await axe(p, 'A word chosen in the script', out); await p.keyboard.press('Enter'); await plays(p, 'At the harbour'); const c = await now(); assert.ok(c >= 4 && c < 6, String(c));
+      return s;
+    },
+    'The player: what the class played again is a total without names, and never counted in an exam': async (b) => {
+      const s = await as(b, { width: 1200, height: 800 }, { seconds: 16 }), { p, demo } = s, c = `classes/${demo.classId}`, id = `${c}/replays/one_${s.made.one}_0`, read = () => p.evaluate((k) => JSON.parse(localStorage.mockfs)[k] ?? null, id);
+      await s.open('one'); const r = row(p, 'At the harbour'); await r.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForFunction(() => window.__sounds.some((x) => !x.paused && x.currentTime > 7)); await r.getByRole('button', { name: 'Show the script' }).click(); await r.locator('.kl-w', { hasText: 'harbour.' }).click();
+      await p.waitForFunction((k) => Object.keys(JSON.parse(localStorage.mockfs)[k]?.n ?? {}).length > 0, id); const kept = await read(); assert.equal(kept.all, 1); assert.ok(Object.values(kept.n).every((n) => n === 1) && kept.n[3] === 1, JSON.stringify(kept)); assert.ok(!JSON.stringify(kept).includes(s.uid)); assert.deepEqual(Object.keys(kept).sort(), ['all', 'itemId', 'media', 'n', 'now', 'taskId', 'v']);
+      // The same words a third time, and after a reload: still one learner.
+      await r.locator('.kl-w', { hasText: 'harbour.' }).click(); await p.waitForTimeout(6500); await s.open('one'); await row(p, 'At the harbour').locator('.mp-play').click(); await p.waitForTimeout(8500); const later = await read(); assert.equal(later.all, 1); assert.equal(later.n[3], 1);
+      // The teacher: nothing about one learner on their own, then the totals.
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await t.evaluate((k) => JSON.parse(localStorage.mockfs)[k].teacherId, c)); await t.setViewportSize({ width: 1300, height: 800 });
+      await patch(p, c, { liveAudio: 'teacher' }); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: await t.evaluate((k) => JSON.parse(localStorage.mockfs)[k].teacherId, c), startedAt: { __ts: Date.now() - 60000 }, updatedAt: Date.now() });
+      await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); await row(t, 'At the harbour').waitFor(); const box = t.getByRole('group', { name: 'Played again most' }); await t.waitForTimeout(1500); assert.equal(await box.count(), 0);
+      await patch(p, id, { all: 12, n: { 2: 9, 3: 8, 4: 2 } }); await box.getByText('We went to the harbour.').waitFor(); await box.getByText('9 of 12').waitFor(); await axe(t, 'What the class played again', out);
+      await box.getByRole('button', { name: /We went to the harbour/ }).click(); await plays(t, 'At the harbour'); assert.equal((await read()).all, 12, 'the teacher isn’t counted');
       return s;
     },
     'The player: what the class didn’t catch, with names only on the teacher’s own screen': async (b) => {
