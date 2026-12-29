@@ -33,6 +33,7 @@ const pic = async (p, name) => { if (SHOTS) { await p.waitForTimeout(500); await
 const tools = async (p, row) => { await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await p.getByRole('menu', { name: 'Tools', exact: true }).getByRole('menuitem', { name: row, exact: true }).click(); };
 const urlOf = (s) => `/class/${s.demo.classId}/lesson/${s.demo.itemId}`;
 
+const learnerUrl = (s) => `/learn/${s.demo.itemId}`;
 
 async function checks(s, BASE) {
   const at = await lesson(s, [
@@ -124,7 +125,31 @@ async function finds(s, BASE) {
   await ctx.close();
 }
 
+async function time(s, BASE) {
+  const task = (id, title) => ({ id, title, instructions: 'Talk together.', content: docOf(para(t('What do you do at weekends?'))) });
+  const at = await lesson(s, [task('one', 'Warm-up'), task('two', 'Read about it'), task('three', 'Talk')]);
+  const { p, ctx } = await view(s, BASE, urlOf(s)), box = p.getByRole('textbox', { name: 'Minutes for this task' }), line = p.locator('.lesson-time'), saved = async () => (await store(p))[at + '/private/plan']?.stages ?? {};
+  await box.waitFor(); assert.equal(await line.count(), 0, 'nothing until a task has minutes'); assert.equal((await store(p))[at + '/private/plan'], undefined, 'and nothing is saved by looking');
+  await box.fill('10'); await line.getByText('About 10 minutes').waitFor(); await line.getByText('2 tasks have no time yet').waitFor();
+  await p.locator('.task-row').nth(1).locator('.task-pick').click(); await until(p, 'the next task has none', async () => (await box.inputValue()) === ''); await box.fill('45 min');
+  await line.getByText('About 55 minutes').waitFor(); await line.getByText('1 task has no time yet').waitFor();
+  await until(p, 'saved with the plan', async () => { const x = await saved(); return x.one?.minutes === 10 && x.two?.minutes === 45; });
+  await pic(p, '3-lesson-time');
+  // The lesson plan has the same minutes.
+  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menu', { name: 'View', exact: true }).getByText('Lesson plan').click();
+  assert.equal(await p.locator('.lplan').getByRole('textbox', { name: 'Minutes for Read about it' }).inputValue(), '45');
+  await p.locator('.lplan').getByRole('textbox', { name: 'Minutes for Read about it' }).fill('20'); await line.getByText('About 30 minutes').waitFor();
+  await p.locator('.task-row').nth(1).locator('.task-pick').click(); await p.locator('.lplan').getByRole('button', { name: 'Back to the task' }).click(); await until(p, 'changed in the plan, changed here', async () => (await box.inputValue()) === '20');
+  await box.fill(''); await line.getByText('About 10 minutes').waitFor();
+  await ctx.close();
+  // A learner never sees it.
+  await s.p.evaluate(([k, v]) => { const fs = JSON.parse(localStorage.mockfs); fs[k] = v; localStorage.mockfs = JSON.stringify(fs); }, [at + '/private/plan', { stages: { one: { minutes: 10 } } }]);
+  const l = await view(s, BASE, learnerUrl(s), { as: 'Mia' }); await l.p.getByText('What do you do at weekends?').first().waitFor(); assert.ok(!/About 10 minutes|no time yet/.test(await l.p.locator('body').innerText()));
+  await l.ctx.close();
+}
+
 export const readyJourneys = {
+  'Lesson time: a task’s minutes in its settings and in the lesson plan are the same, and only the teacher sees what they come to': time,
   'Find and replace in a lesson: every task’s title, instruction, text and questions, answers with them, and one Undo': finds,
   'Check this lesson: what isn’t ready is listed in the pane, opens where it is, goes as it is put right, and can be dismissed': checks,
 };

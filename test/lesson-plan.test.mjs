@@ -91,3 +91,9 @@ test('materials come from the lesson, each once', () => {
   assert.deepEqual(m, ['Worksheet 1: Role cards (one set for each group)', 'Recording: At the airport']);
   assert.deepEqual(P.materialsIn([task('a')], [{ no: 2, taskId: 'a', title: 'Roles', each: '', letter: 'B' }]), ['Worksheet 2 (Version B): Roles'], 'one that only Version B prints says so');
 });
+test('the time under the list of tasks: only when a task has minutes, and saying which have none', () => {
+  const stages = P.stagesOf([head('s1', 'Reading'), task('a'), task('b', { family: 'b', variants: ['b2'] }), task('b2', { family: 'b' }), task('c')]);
+  assert.deepEqual(P.timeSaid(P.lessonTime(plan(), stages)), []);
+  assert.deepEqual(P.timeSaid(P.lessonTime(plan({ stages: { a: { minutes: 10 }, b: { minutes: 45 }, gone: { minutes: 5 } } }), stages)), ['About 55 minutes', '1 task has no time yet']);
+  assert.deepEqual(P.timeSaid(P.lessonTime(plan({ stages: { a: { minutes: 10 }, b: { minutes: 5 }, c: { minutes: 5 } } }), stages)), ['About 20 minutes']);
+});

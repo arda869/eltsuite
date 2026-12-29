@@ -77,6 +77,7 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
+import { useLessonTime } from '../editor/LessonTime';
 import { placeInDoc, selectPlace, showSpot, spanInDoc, useLessonCheck } from '../editor/LessonCheck';
 import type { LessonFind } from '../collab/DocumentEditingTools';
 import { replacementFor, replaceRange } from '../collab/findText';
@@ -1109,6 +1110,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const mode: Mode = preview ? 'preview' : teachingHere && !editWhileTeaching ? (present ? 'present' : 'teach') : 'edit';
   // The lesson plan takes the task's place while it is open; anything that changes what you are doing closes it.
   const planOffered = !!item && item.type === 'lesson' && !session && !teachingHere;
+  const lessonTime = useLessonTime(classId, itemId, tasks, planOffered && canEdit && !viewer && !phone && mode === 'edit');
   const planShown = planOpen && planOffered && !boardView && !nb.open && (mode === 'edit' || phone || viewer);
   const showPlan = (on: boolean) => {
     if (!on) return setPlanOpen(false);
@@ -2991,6 +2993,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </Fragment>))}
             {draftInList==='end'&&fileDraft&&<DraftLine draft={fileDraft}/>}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={canMakeHere} ownAi={canPutText()} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
+            {lessonTime.line}
             {/* What to do with the tasks chosen, over “Add a task”, so no row moves. In a long list it stays in view. */}
             {canPick && picks.sel.size > 0 && <div className="ma-toolwrap task-picks">
               <SelectionBar picks={picks} here>
@@ -3030,6 +3033,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
+                time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
                 paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
               />}
             </SettingsPane>
