@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const outfile = join(await mkdtemp(join(tmpdir(), 'better-recordings-')), 'm.mjs');
-await build({ stdin: { contents: ['tidy', 'mix'].map((f) => `export * from './src/lib/${f}';`).join('\n') + "\nexport { voiceSpans } from './src/lib/listening';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'silent', plugins: [{ name: 'no-firebase', setup(b) { b.onResolve({ filter: /firebase/ }, (a) => ({ path: a.path, namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = new Proxy({}, { get: () => () => undefined })', loader: 'js' })); } }] });
+await build({ stdin: { contents: ['tidy', 'resay', 'mix'].map((f) => `export * from './src/lib/${f}';`).join('\n') + "\nexport { voiceSpans } from './src/lib/listening';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile, logLevel: 'silent', plugins: [{ name: 'no-firebase', setup(b) { b.onResolve({ filter: /firebase/ }, (a) => ({ path: a.path, namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = new Proxy({}, { get: () => () => undefined })', loader: 'js' })); } }] });
 const M = await import(pathToFileURL(outfile));
 
 let n = 0;
@@ -44,4 +44,35 @@ test('it says only what it did', () => {
   assert.equal(M.tidied({ start: 1, end: 0, even: [] }), 'Cut 1 second of silence.'); assert.equal(M.tidied({ start: 0, end: 0.4, even: [] }), 'Cut less than a second of silence.'); assert.equal(M.tidied({ start: 0, end: 0, even: ['v'] }), 'The volume is even now.');
   assert.equal(M.tidied({ start: 60, end: 5, even: [] }), 'Cut 1 minute 5 seconds of silence.'); assert.equal(M.toTidy({ start: 0, end: 0, even: [] }), 'The recording has no silence at the ends, and the volume is even.');
   assert.deepEqual(M.tidyPlan(project([track('v', [clip('c', 0, 3)])]), () => []), { start: 0, end: 0, even: ['v'] }, 'a recording with no voice in it is left whole');
+});
+
+// ------------------------------------------------------------ one sentence recorded again
+const r2 = (x) => +x.toFixed(2);
+test('a new take that is longer pushes what comes after it along, on every voice, with the script and the markers', () => {
+  const p = project([track('v', [clip('c', 0, 10, { fx: 'phone' })]), track('w', [clip('d', 6, 2)]), track('m', [clip('e', 0, 12)], { music: true }), track('s', [clip('f', 7, 1)], { kind: 'sfx' })], [line('one', 'v', 0, 2), line('two', 'v', 3, 5), line('three', 'v', 6, 8), line('other', 'w', 6, 8)], [1, 4, 7]);
+  const q = M.replacePart(p, 'v', 3, 5, { src: 'new', a: 0.5, b: 4, gain: 1.4 }, id), v = q.tracks[0].clips;
+  assert.deepEqual(v.map((c) => [c.src, r2(c.at), r2(c.a), r2(c.b)]), [['x', 0, 0, 3], ['new', 3, 0.5, 4], ['x', 6.5, 5, 10]]); assert.equal(v[1].fx, 'phone'); assert.equal(v[1].gain, 1.4);
+  assert.equal(new Set(v.map((c) => c.id)).size, 3); assert.equal(q.tracks[1].clips[0].at, 7.5); assert.equal(q.tracks[2].clips[0].at, 0, 'music across it plays on'); assert.equal(q.tracks[3].clips[0].at, 8.5);
+  assert.deepEqual(q.lines.map((l) => [r2(l.a), r2(l.b)]), [[0, 2], [3, 6.5], [7.5, 9.5], [7.5, 9.5]]); assert.deepEqual(q.markers.map((m) => r2(m.t)), [1, 4.75, 8.5]);
+  assert.equal(p.tracks[0].clips.length, 1, 'the project before it is untouched');
+});
+test('a shorter take closes the gap, and nobody on another track talks over themselves', () => {
+  const p = project([track('v', [clip('c', 0, 10)]), track('w', [clip('d', 2, 6)])], [line('two', 'v', 3, 5), line('o', 'w', 2, 8)]), q = M.replacePart(p, 'v', 3, 5, { src: 'new', a: 0, b: 1, gain: 1 }, id);
+  assert.deepEqual(q.tracks[0].clips.map((c) => [r2(c.at), r2(M.clipEnd(c))]), [[0, 3], [3, 4], [4, 9]]); const w = q.tracks[1].clips; for (let i = 1; i < w.length; i++) assert.ok(w[i].at >= M.clipEnd(w[i - 1]) - 1e-6);
+  assert.equal(r2(M.clipEnd(w[w.length - 1])), 7); assert.deepEqual(q.lines.map((l) => [r2(l.a), r2(l.b)]), [[3, 4], [2, 7]]);
+});
+test('a line with two sentences is told apart at its pause, and stays whole without one', () => {
+  const l = { text: 'The tour starts at ten. Please wait by the door.', a: 0, b: 6 };
+  assert.deepEqual(M.sentencesOf(l, [[0.2, 1.4], [1.55, 2.8], [3.3, 5.8]]).map((x) => [x.text, r2(x.a), r2(x.b)]), [['The tour starts at ten.', 0, 2.8], ['Please wait by the door.', 3.3, 6]]);
+  assert.equal(M.sentencesOf(l, [[0.2, 5.8]]).length, 1); assert.equal(M.sentencesOf({ ...l, text: 'Ask Dr. Brown at 9 a.m. Monday, please.' }, [[0, 2], [3, 6]]).length, 1); assert.equal(M.sentencesOf({ ...l, text: 'Just one.' }, []).length, 1);
+});
+test('the pauses around a sentence stay, and the wait before and after a take goes', () => {
+  assert.deepEqual(M.spokenPart([[0, 2], [3, 4], [4.1, 5], [6, 7]], 2.5, 5.5).map(r2), [2.95, 5.08]); assert.deepEqual(M.spokenPart([[0, 2], [2.02, 4]], 2, 4, 2).map(r2), [2, 4.08]); assert.deepEqual(M.spokenPart([], 2, 4), [2, 4]);
+  assert.deepEqual(M.takePart([[0, 0.03], [1, 2], [2.1, 3]], 5).map(r2), [0.95, 3.08]); assert.equal(M.takePart([[1, 1.02]], 5), null); assert.equal(M.takePart([], 5), null);
+});
+test('a new take is as loud as the voice around it, and never breaks up', () => {
+  assert.equal(M.matchGain(-20, -26, 0.2), 1.995); near(M.matchGain(-10, -30, 0.7), 1.4, 0.001); assert.equal(M.matchGain(null, -20, 0.5), 1); assert.equal(M.matchGain(-20, null, 0.5), 1); assert.equal(M.matchGain(-30, -20, 0.5), 0.316);
+});
+test('one stretch by itself starts at nothing and keeps every track', () => {
+  const q = M.onlyPart(project([track('v', [clip('c', 0, 10, { fadeIn: 1 })]), track('w', [clip('d', 8, 2)])], [line('l', 'v', 0, 1)], [3]), 4, 6); assert.deepEqual(q.tracks[0].clips.map((c) => [c.at, c.a, c.b, c.fadeIn]), [[0, 4, 6, 0]]); assert.equal(q.tracks[1].clips.length, 0); assert.deepEqual(q.lines, []);
 });

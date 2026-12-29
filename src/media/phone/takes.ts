@@ -2,12 +2,11 @@ import { archiveAdd, archiveGet, archiveUpdate, replaceSound, resourceFolderForC
 import { doc, getDoc } from 'firebase/firestore';
 import { encodeMp3, savedQ } from '../../lib/audioEncode';
 import { db } from '../../lib/firebase';
-import type { Project, Track } from '../../lib/mix';
+import type { Clip, Project, Track } from '../../lib/mix';
 import { recordingScript } from '../../lib/recordingScript';
 import { decodeSound, peakIndex, toMono } from '../../lib/sound';
 import { voiceSpans } from '../../lib/listening';
-import { openMixer } from '../../lib/soundJobs';
-import { tidyPlan, tidyUp, type TidyPlan } from '../../lib/tidy';
+import type { Mixer } from '../../lib/soundJobs';
 import { transcribeRecording } from '../../lib/speech';
 import { newId } from '../../lib/tasks';
 import { transcriptTimeline } from '../../lib/transcriptTimeline';
@@ -79,24 +78,28 @@ export async function writeProject(made: Made): Promise<Project> {
 }
 export const writeScript = async (made: Made): Promise<ScriptLine[]> => recordingScript(await writeProject(made));
 
-/** Tidy up on a phone, as in the Recording editor: the same plan, the same project, and the take itself kept whole as its track. */
-export type Tidied = { plan: TidyPlan; before: Project; after: Project; blob: Blob; duration: number };
-export function planOf(made: Made, script: Project | null): { project: Project; plan: TidyPlan } {
-  const project = script ?? asProject(made), idx = peakIndex(made.samples);
-  return { project, plan: tidyPlan(project, (c) => voiceSpans(c, loudOf(idx), idx.block / made.rate)) };
+/** The recording as it is now on a phone: its project, its sounds as they were recorded, and what learners would hear. Each
+ *  change makes a new one, so Undo is the one before. */
+export type Shape = { p: Project; raw: Record<string, Float32Array>; names: Record<string, string>; heard: { project: Project; sources: Record<string, Float32Array> }; mix: Float32Array; blob: Blob; duration: number };
+export const firstShape = (made: Made, p = asProject(made)): Shape => ({ p, raw: { main: made.samples }, names: { main: 'Recording' }, heard: { project: p, sources: { main: made.samples } }, mix: made.samples, blob: made.blob, duration: made.duration });
+export async function reshape(from: Shape, p: Project, rate: number, mixer: Mixer, more: { id: string; samples: Float32Array; name: string } | null = null): Promise<Shape> {
+  const raw = more ? { ...from.raw, [more.id]: more.samples } : from.raw, heard = await heardOf(p, { ...raw }, raw, rate, mixer), mix = await mixer.once(heard.project, heard.sources);
+  return { p, raw, names: more ? { ...from.names, [more.id]: more.name } : from.names, heard, mix, blob: await encodeMp3(mix, rate, savedQ()), duration: +(mix.length / rate).toFixed(2) };
 }
-export async function tidyTake(made: Made, before: Project, plan: TidyPlan): Promise<Tidied> {
-  const after = tidyUp(before, plan, newId), mixer = openMixer(made.rate);
-  try {
-    const raw = { main: made.samples }, heard = await heardOf(after, { ...raw }, raw, made.rate, mixer), out = await mixer.once(heard.project, heard.sources);
-    return { plan, before, after, blob: await encodeMp3(out, made.rate, savedQ()), duration: +(out.length / made.rate).toFixed(2) };
-  } finally { mixer.close(); }
-}
-/** The tidied sound, or the take as it was, in place of the one in My Files. 'used': a lesson plays it, so it stays. */
-export const putShape = (uid: string, archiveId: string, made: Made, x: Tidied, tidy: boolean, saved: Map<string, TrackRef>) => sent(uid, async () => {
-  const classId = 'user:' + uid, row = await archiveGet(uid, archiveId);
+const loud = new WeakMap<Float32Array, { y: Float32Array; step: number }>();
+/** Where a clip has a voice in it. */
+export const voiceIn = (s: Shape, rate: number) => (c: Clip) => {
+  const x = s.raw[c.src];
+  if (!x) return [];
+  let l = loud.get(x);
+  if (!l) { const idx = peakIndex(x); loud.set(x, (l = { y: loudOf(idx), step: idx.block / rate })); }
+  return voiceSpans(c, l.y, l.step);
+};
+/** The recording as it is now, in place of the one in My Files, with its tracks. 'used': a lesson plays it, so it stays. */
+export const putShape = (uid: string, archiveId: string, s: Shape, rate: number, saved: Map<string, TrackRef>) => sent(uid, async () => {
+  const row = await archiveGet(uid, archiveId);
   if (!row || row.deletedAt) throw new Stuck('gone');
   if ((await usesOf(uid, row)).length) throw new Stuck('used');
-  const p = tidy ? x.after : x.before, project = await saveTracks(classId, p, { main: made.samples }, { main: 'Recording' }, made.rate, saved);
-  await replaceSound(uid, row, tidy ? x.blob : made.blob, { script: recordingScript(p), duration: tidy ? x.duration : made.duration, project }, undefined, { tracks: [...saved.values()].map((t) => ({ classId: t.classId, mediaId: t.mediaId })) });
+  const project = await saveTracks('user:' + uid, s.p, s.raw, s.names, rate, saved);
+  await replaceSound(uid, row, s.blob, { script: recordingScript(s.p), duration: s.duration, project }, undefined, { tracks: [...saved.values()].map((t) => ({ classId: t.classId, mediaId: t.mediaId })) });
 });

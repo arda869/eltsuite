@@ -3,6 +3,7 @@ import type { ScriptLine } from '../../lib/archive';
 import { decodeSound, peaks, toMono } from '../../lib/sound';
 import { PhoneBack } from '../../components/phone';
 import { UiIcon } from '../../components/UiIcon';
+import { SayAgainButton } from '../SayAgain';
 import { clock } from './takeTimes';
 import './phone-media.css';
 
@@ -68,8 +69,8 @@ export function SoundCard({ url, length, begin, failed, onAgain }: { url: string
   );
 }
 
-export function ListenView({ name, onName, card, script, tidy, writing, note, onMenu, back, onAnother, onAdd }: {
-  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** Tidy up, and Undo in its place afterwards. */ tidy?: { words: string; label: string; busy: boolean; go: () => void }; /** What is being done about the script, or why there isn't one. */ writing?: string;
+export function ListenView({ name, onName, card, script, changes = [], onAgain, writing, note, onMenu, back, onAnother, onAdd }: {
+  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** What was done to the recording, with Undo, and what Tidy up would do. */ changes?: { words: string; label?: string; go?: () => void }[]; /** Record a line of the script again. */ onAgain?: (i: number) => void; /** What is being done about the script, or why there isn't one. */ writing?: string;
   note: string; onMenu?: (el: HTMLElement) => void; back: { label: string; to: string; state?: unknown }; onAnother: () => void; onAdd?: () => void;
 }) {
   const [text, setText] = useState(name), typing = useRef(false);
@@ -81,10 +82,10 @@ export function ListenView({ name, onName, card, script, tidy, writing, note, on
       <main className="pm-listen">
         <label className="pm-name"><span>Name</span><input value={text} maxLength={160} enterKeyHint="done" onFocus={() => { typing.current = true; }} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         {card}
-        {tidy && <section className="pm-card pm-tidy" aria-label="Tidy up"><p role="status">{tidy.words}</p><button type="button" className="btn" disabled={tidy.busy} onClick={tidy.go}>{tidy.label}</button></section>}
+{changes.map((x) => <section key={x.label ?? x.words} className="pm-card pm-tidy" aria-label={x.label}><p role="status">{x.words}</p>{x.label && <button type="button" className="btn" onClick={x.go}>{x.label}</button>}</section>)}
         {(script.length > 0 || writing) && <section className="pm-card pm-script" aria-label="Script">
           <h2>Script</h2>
-          {script.length ? script.map((l, i) => <p key={i}>{l.who && <b>{l.who} </b>}{l.text}</p>) : <p className="pm-writing" role="status">{writing}</p>}
+          {script.length ? script.map((l, i) => <div key={i} className={onAgain ? 'pm-line' : undefined}><p>{l.who && <b>{l.who} </b>}{l.text}</p>{onAgain && <SayAgainButton label="Record this sentence again" onClick={() => onAgain(i)} />}</div>) : <p className="pm-writing" role="status">{writing}</p>}
         </section>}
         <p className="pm-note" role="status">{note}</p>
       </main>

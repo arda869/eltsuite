@@ -16,11 +16,12 @@ export const Do = ({ children, icon, off, danger, onClick }: { children: ReactNo
   <button type="button" className={'sx-do' + (danger ? ' danger' : '')} disabled={off} onClick={onClick}>{typeof icon === 'string' ? <UiIcon name={icon} size={16} /> : icon}{children}</button>
 );
 // What a stretch chosen on the ruler offers, in a recording and in a video.
-export const StretchActions = ({ a, b, off, onPlay, onKeep, onCut }: { a: number; b: number; off?: boolean; onPlay: () => void; onKeep: () => void; onCut: () => void }) => (
+export const StretchActions = ({ a, b, off, onPlay, onKeep, onCut, more }: { a: number; b: number; off?: boolean; onPlay: () => void; onKeep: () => void; onCut: () => void; more?: ReactNode }) => (
   <>
     <h4>{short(a)} to {short(b)}</h4>
     <div className="sx-dos">
       <Do icon={<PlayIcon size={16} />} onClick={onPlay}>Play this part</Do>
+      {more}
       <Do icon="pick" off={off} onClick={onKeep}>Keep only this part</Do>
       <Do icon="trash" danger off={off} onClick={onCut}>Cut this part</Do>
     </div>

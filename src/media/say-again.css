@@ -1,0 +1,41 @@
+/* One sentence recorded again (SayAgain.tsx). The window keeps one size through every stage. */
+.ra-body { display: grid; grid-template-rows: auto 1fr; gap: 24px; }
+.wn.ra { --wn-h: 440px; }
+/* Over the phone's own recording page, which is Media Editor's green with no top bar to say so. */
+html[data-phone] .wn.ra { --win-c: #3f7a50; --win-deep: #2f6b3f; --accent: #3f7a50; --accent-text: #2b6139; }
+html[data-phone][data-theme='dark'] .wn.ra { --accent-text: #9bcfa8; }
+html:root[data-phone][data-phone][data-phone] .ra .btn.primary:is(:not(:disabled), :hover, :focus) { border-color: #2f6b3f; background: #2f6b3f; color: #fff; }
+.ra-say { margin: 0; color: var(--ink); font: 22px/1.4 var(--serif); }
+.ra-say.none { font: 16px/1.5 var(--sans); }
+.ra-which { display: grid; gap: 4px; }
+.ra-which button { min-height: 44px; padding: 8px 12px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted); font: 18px/1.4 var(--serif); text-align: left; cursor: pointer; }
+.ra-which button:hover:not(:disabled) { background: var(--menu-hover); }
+.ra-which button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+.ra-now { display: grid; align-content: start; gap: 16px; min-height: 176px; }
+.ra-now p { margin: 0; }
+.ra-now p:not(.hint) { font: 16px/1.5 var(--sans); }
+.ra-now p.ra-big { display: flex; align-items: center; gap: 12px; min-height: 48px; font: 600 20px/1.4 var(--sans); }
+.ra-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--danger, #c8372d); }
+.ra-mic { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+.ra-mic .field { flex: 1; min-width: 0; margin: 0; }
+.ra-mic .sx-level { flex: 1; min-width: 0; min-height: 36px; }
+.ra-mic time { font: 600 16px/36px var(--sans); font-variant-numeric: tabular-nums; }
+.ra-both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ra-take { display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; align-items: center; min-height: 72px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; cursor: pointer; transition: background var(--t-show), border-color var(--t-show); }
+.ra-take:hover { background: var(--menu-hover); }
+.ra-take[aria-pressed="true"] { border-color: var(--accent); }
+.ra-take span { grid-row: 1 / 3; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); }
+.ra-take b { font: 600 16px/1.3 var(--sans); }
+.ra-take i { color: var(--muted); font: 14px/1.3 var(--sans); }
+@media (max-width: 640px) {
+  .ra-both { grid-template-columns: 1fr; }
+  .ra-mic { flex-wrap: wrap; gap: 12px; }
+  .ra-mic .field { flex-basis: 100%; }
+  .ra .wn-acts { flex-wrap: wrap; } .ra .wn-acts > .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* The microphone on a line of the script. */
+.sx-sayagain { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.sx-sayagain:hover:not(:disabled) { background: var(--menu-hover); color: var(--accent-text); }
+.sx-sayagain:disabled { opacity: .4; cursor: default; }
+@media (pointer: coarse) { .sx-sayagain { width: 44px; height: 44px; } }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PhoneSheet } from '../../components/phone';
 import { archiveGet, type ArchiveItem, type ScriptLine } from '../../lib/archive';
@@ -16,10 +16,13 @@ import { letGo, micError, openMic } from '../TakeCheck';
 import { NOT_KEPT } from '../unsavedWork';
 import { ListenView, PhoneMediaBar, SoundCard } from './ListenView';
 import { clock, everyMs, spoken } from './takeTimes';
-import { holdTake, keepSound, makeSound, nameSound, planOf, putShape, tidyTake, today, LEFT, WHERE, writeProject, type Kept, type Made, type Tidied } from './takes';
+import { holdTake, keepSound, firstShape, makeSound, nameSound, putShape, reshape, voiceIn, today, LEFT, WHERE, writeProject, type Kept, type Made, type Shape } from './takes';
 import { recordingScript } from '../../lib/recordingScript';
-import { nothingToTidy, tidied, toTidy, type TidyPlan } from '../../lib/tidy';
-import type { Project } from '../../lib/mix';
+import { nothingToTidy, tidied, tidyPlan, tidyUp, toTidy } from '../../lib/tidy';
+import { replacePart, sayParts, type SayPart } from '../../lib/resay';
+import { openMixer, type Mixer } from '../../lib/soundJobs';
+import { SayAgain, type NewTake } from '../SayAgain';
+import type { Mic } from '../TakeCheck';
 import type { TrackRef } from '../trackStore';
 import { useRecordingMenu } from './useRecordingMenu';
 
@@ -97,22 +100,39 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   // ------------------------------------------------------------ what was said, in My Files
   const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]);
   const [url, setUrl] = useState<string | null>(null), [name, setName] = useState(''), [script, setScript] = useState<ScriptLine[]>([]), [writing, setWriting] = useState(''), [stuck, setStuck] = useState<Why | null>(null), [item, setItem] = useState<ArchiveItem | null>(null);
-  // Tidy up: offered once the script is there. shape is what the teacher wants, keptAs what My Files has; the take stays whole.
-  const [offer, setOffer] = useState<{ project: Project; plan: TidyPlan } | null>(null), [tidy, setTidy] = useState<'' | 'busy' | 'done' | 'failed'>(''), [inLesson, setInLesson] = useState(false);
-  const shape = useRef<{ x: Tidied; on: boolean } | null>(null), keptAs = useRef(false), tracks = useRef(new Map<string, TrackRef>());
-  const show = (blob: Blob) => setUrl((was) => { if (was) URL.revokeObjectURL(was); return URL.createObjectURL(blob); });
-  const wear = (x: Tidied, on: boolean) => {
-    shape.current = { x, on };
-    show(on ? x.blob : made.current!.blob);
-    setScript(recordingScript(on ? x.after : x.before));
-    setTidy(on ? 'done' : '');
-    void keeper.flush();
+  // What the teacher changes here, once the script is there: Tidy up, and a sentence recorded again. Each change can be undone.
+  // shape is the recording as it is now, keptAs what My Files has. Every sound that was recorded stays whole.
+  const [shape, setShape] = useState<Shape | null>(null), [undo, setUndo] = useState<{ words: string; was: Shape }[]>([]), [busy, setBusy] = useState(false), [failed, setFailed] = useState(''), [inLesson, setInLesson] = useState(false);
+  const wish = useRef<Shape | null>(null), keptAs = useRef<Shape | null>(null), tracks = useRef(new Map<string, TrackRef>());
+  const mixer = useRef<Mixer | null>(null), ctx = useRef<AudioContext | null>(null);
+  useEffect(() => () => { mixer.current?.close(); mixer.current = null; void ctx.current?.close(); ctx.current = null; }, []);
+  const theMixer = () => (mixer.current ??= openMixer(made.current!.rate));
+  const wear = (x: Shape) => {
+    wish.current = x;
+    setShape(x); setScript(recordingScript(x.p));
+    setUrl((was) => { if (was) URL.revokeObjectURL(was); return URL.createObjectURL(x.blob); });
   };
-  const tidyNow = async () => {
-    if (!offer || !made.current || tidy === 'busy') return;
-    setTidy('busy');
-    try { const x = shape.current?.x ?? (await tidyTake(made.current, offer.project, offer.plan)); if (alive.current) wear(x, true); }
-    catch (e) { console.warn(e); if (alive.current) setTidy('failed'); }
+  const change = async (p: Shape['p'], words: string, sorry: string, more?: { id: string; samples: Float32Array; name: string }) => {
+    if (!shape || busy) return;
+    setBusy(true); setFailed('');
+    try { const x = await reshape(shape, p, made.current!.rate, theMixer(), more); if (alive.current) { setUndo((u) => [...u, { words, was: shape }]); wear(x); void keeper.flush(); } }
+    catch (e) { console.warn(e); if (alive.current) setFailed(sorry); }
+    if (alive.current) setBusy(false);
+  };
+  const plan = useMemo(() => (shape ? tidyPlan(shape.p, voiceIn(shape, made.current!.rate)) : null), [shape]);
+  const [saying, setSaying] = useState<{ track: string; parts: SayPart[]; voice: [number, number][] } | null>(null);
+  const [micOf, setMicOf] = useState<Mic>({ device: '', noise: true, echo: true, auto: false }), [mics, setMics] = useState<MediaDeviceInfo[]>([]);
+  const sayLine = (i: number) => {
+    const p = shape!.p, l = p.lines.filter((x) => x.text.trim()).sort((x, y) => x.a - y.a)[i], first = p.tracks[0].id, of = (x: typeof l) => x.track ?? first, t = l && p.tracks.find((x) => x.id === of(l));
+    if (!t) return;
+    const voice = t.clips.flatMap(voiceIn(shape!, made.current!.rate)).sort((x, y) => x[0] - y[0]);
+    void navigator.mediaDevices.enumerateDevices().then((d) => { if (alive.current) setMics(d.filter((x) => x.kind === 'audioinput')); }).catch(() => {});
+    setSaying({ track: t.id, voice, parts: sayParts(l, p.lines.filter((x) => of(x) === t.id), voice) });
+  };
+  const keepSaid = ([a, b]: [number, number], take: NewTake) => {
+    const id = newId(), at = saying!.track;
+    setSaying(null);
+    void change(replacePart(shape!.p, at, a, b, { src: id, a: take.a, b: take.b, gain: take.gain }, newId), 'The new sentence is in the recording.', 'We couldn’t put the new sentence in the recording. Try again. Your recording is as it was.', { id, samples: take.samples, name: 'Recorded again' });
   };
   const keepNow = useRef<() => Promise<void>>(async () => {});
   keepNow.current = async () => {
@@ -128,19 +148,21 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     }
     if (file.current.name !== named.current) { const to = named.current; await nameSound(uid, file.current.archiveId, to); file.current.name = to; }
     if (lines.current.length) { await saveScript(uid, 'user:' + uid, file.current.mediaId, file.current.archiveId, lines.current); lines.current = []; }
-    const s = shape.current;
-    if (s && s.on !== keptAs.current) {
-      try { await putShape(uid, file.current.archiveId, made.current!, s.x, s.on, tracks.current); keptAs.current = s.on; }
+    const x = wish.current;
+    if (x && x !== keptAs.current) {
+      try { await putShape(uid, file.current.archiveId, x, made.current!.rate, tracks.current); keptAs.current = x; }
       catch (e) {
         if (!(e instanceof Stuck) || e.why !== 'used') throw e;
         // It went in a lesson meanwhile: learners hear it, so what is on the screen goes back to what they hear.
-        if (alive.current) { wear(s.x, keptAs.current); setInLesson(true); } else shape.current = null;
+        wish.current = keptAs.current;
+        if (alive.current && keptAs.current) { wear(keptAs.current); setUndo([]); setInLesson(true); }
       }
     }
     const row = await archiveGet(uid, file.current.archiveId).catch(() => null);
     if (alive.current && row) setItem(row);
   };
-  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length || (!!shape.current && shape.current.on !== keptAs.current)), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
+  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length || wish.current !== keptAs.current), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
+  const begin = (p?: Shape['p']) => { const x = firstShape(made.current!, p); wish.current = keptAs.current = x; setShape(x); };
   const finish = async (n: Now) => {
     shut(n);
     if (n.thrown) return;
@@ -163,10 +185,10 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     setWriting('Writing the script…');
     try {
       const heard = await writeProject(made.current), said = recordingScript(heard);
-      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); setOffer(planOf(made.current, heard)); }
+      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); begin(heard); }
       lines.current = said;
       if (said.length) void keeper.flush();
-    } catch { if (alive.current) { setWriting('We couldn’t write the script. Your recording is safe.'); setOffer(planOf(made.current, null)); } }
+    } catch { if (alive.current) { setWriting('We couldn’t write the script. Your recording is safe.'); begin(); } }
   };
 
   // ------------------------------------------------------------ the page
@@ -217,11 +239,17 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   if (step === 'done') return (
     <>
       <ListenView name={name} onName={(to) => { named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
-        card={<SoundCard url={url} length={(tidy === 'done' ? shape.current?.x.duration : made.current?.duration) ?? 0} />}
-        tidy={offer && !nothingToTidy(offer.plan) && !inLesson ? { words: tidy === 'done' ? tidied(offer.plan) : tidy === 'failed' ? 'We couldn’t tidy up the recording. Try again. Your recording is as it was.' : toTidy(offer.plan), label: tidy === 'done' ? 'Undo' : 'Tidy up', busy: tidy === 'busy', go: () => (tidy === 'done' ? wear(shape.current!.x, false) : void tidyNow()) } : undefined} script={script} writing={writing}
+        card={<SoundCard url={url} length={shape?.duration ?? made.current?.duration ?? 0} />}
+        changes={inLesson || !shape ? [] : [
+          ...(failed ? [{ words: failed }] : []),
+          ...(busy ? [{ words: 'Changing the recording…' }] : undo.length ? [{ words: undo[undo.length - 1].words, label: 'Undo', go: () => { wear(undo[undo.length - 1].was); setUndo(undo.slice(0, -1)); setFailed(''); void keeper.flush(); } }] : []),
+          ...(!busy && plan && !nothingToTidy(plan) ? [{ words: toTidy(plan), label: 'Tidy up', go: () => void change(tidyUp(shape.p, plan, newId), tidied(plan), 'We couldn’t tidy up the recording. Try again. Your recording is as it was.') }] : []),
+        ]} onAgain={inLesson || !shape || busy ? undefined : sayLine}
+        script={script} writing={writing}
         note={inLesson ? 'A lesson plays this recording now. To change the recording, use a computer.' : stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'This recording is in My Files. To cut the recording or add sounds, use a computer.' : 'One moment…'}
         onMenu={item ? extra.open : undefined} back={back} onAnother={another} onAdd={item ? extra.add : undefined} />
       {extra.windows}
+      {saying && shape && <SayAgain {...saying} project={shape.heard.project} sources={shape.heard.sources} mix={shape.mix} rate={made.current!.rate} mixer={theMixer} ac={() => (ctx.current ??= new AudioContext())} mic={micOf} mics={mics} onMic={setMicOf} onKeep={keepSaid} onClose={() => setSaying(null)} />}
     </>
   );
   if (step === 'unread') return (
