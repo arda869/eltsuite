@@ -28,7 +28,7 @@ export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onT
     </div>
   );
   if (sheet) return (
-    <div className={'lesson-editor-shell lesson-layout no-left no-right' + (panels.right ? ' under-sheet' : '')}>
+    <div className="lesson-editor-shell lesson-layout no-left no-right" data-sheet-open={panels.right || undefined}>
       <div className="center-col">{children}</div>
       {panels.right && (
         <PhoneSheet title={label} clear className="side-sheet" style={high ? { ['--sheet-h' as string]: high } : undefined} onClose={panels.toggleRight}>

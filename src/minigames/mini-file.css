@@ -32,7 +32,7 @@ html:root :is(.mini-needs, .mini-standin) .btn.primary { margin-top: 8px; height
   :is(.mini-needs, .mini-standin) { padding: 16px; }
 }
 /* On a phone the game has the whole page above the foot; with the settings open, the part above their sheet. */
-html[data-phone] .mini-file > .under-sheet .center-col { flex: none; height: calc(42dvh - 60px - env(safe-area-inset-top)); }
+html[data-phone] .mini-file > [data-sheet-open] .center-col { flex: none; height: calc(42dvh - 60px - env(safe-area-inset-top)); }
 /* Only when something couldn't be saved: over the top of the game, wherever it is held. */
 .mini-unsaved { position: absolute; }
 .mini-unsaved.problem { z-index: 5; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 8px 8px 8px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); font: 500 13px/1.4 var(--sans); box-shadow: 0 8px 24px rgba(30, 28, 60, .18); }
