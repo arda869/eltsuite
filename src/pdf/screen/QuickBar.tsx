@@ -89,6 +89,7 @@ function PageNumber({ cur, count, go }: { cur: number; count: number; go: (i: nu
   return <button ref={back} type="button" className="qb-n" data-tip="Go to a page" aria-label={count ? `Page ${cur + 1} of ${count}. Go to a page` : 'Pages'} disabled={!count} onClick={() => { away.current = false; setTyping(true); }}><b>{count ? cur + 1 : '–'}</b> of {count || '–'}</button>;
 }
 export const zoomItems = (z: ReturnType<typeof useZoom>): Exclude<MenuItem, 'sep'>[] => [
+  ...(z.phone ? [{ label: 'Without the margins', checked: z.zoom === 'words', onClick: () => z.set('words') }] : []),
   { label: 'Whole page', checked: z.zoom === 'page', onClick: () => z.set('page') },
   { label: 'Page width', checked: z.zoom === 'width', onClick: () => z.set('width') },
   ...SIZES.filter((s) => s !== 80).map((s) => ({ label: `${s}%`, checked: z.zoom === s, onClick: () => z.set(s) })),

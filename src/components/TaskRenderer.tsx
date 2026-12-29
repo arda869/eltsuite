@@ -35,6 +35,7 @@ import type { SpeakingConfig } from '../speaking/types';
 import { useCiteStyle } from '../lib/citeContext';
 import { inText, orderFor, reference, refsTitle, type Source } from '../lib/cite';
 import { PdfStack, toStack } from '../pdf/PdfStack';
+import { PhonePages } from '../pdf/given/PhonePages';
 import { OnPdf } from '../pdf/given/onPdf';
 import { InkSvg, MARK_COLORS, ShapeSvg, answerSize, boxClass, boxStyle } from '../pdf/PdfNodes';
 import { AnswerField } from '../pdf/AnswerField';
@@ -1172,7 +1173,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const said2 = asked.filter((q) => q.type === 'writing' && (markOf(q) || versions?.[q.attrs!.id]?.length || writingReview?.corrections?.[q.attrs!.id] || writingReview?.anns.some((x) => x.target === 'answer' && x.qid === q.attrs!.id)));
         return (
           <div key={key} className={'pdf-block' + (hasAnswers(node) ? ' answers' : '')} data-bk={key}>
-            <PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
+            <PhonePages lesson><PdfStack src={String(node.attrs?.src ?? '')} pics={node.attrs?.pics as string[] | undefined} classId={classId ?? ''} pages={pages} first={Number(node.attrs?.first) || 0}>
               <div className="pdf-layer">
                 {(node.content ?? []).map((c, i) => {
                   const a = c.attrs ?? {};
@@ -1198,7 +1199,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 })}
               </div>
               {onPdf?.(pages)}
-            </PdfStack>
+            </PdfStack></PhonePages>
             {notes}
             {said2.map((q) => <Fragment key={q.attrs!.id}>{writing(q, `${key}-said-${q.attrs!.id}`)}</Fragment>)}
           </div>

@@ -183,7 +183,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
         if (again) { c.width = to.width; c.height = to.height; c.getContext('2d')!.drawImage(to, 0, 0); }
         c.dataset.drawn = '1';
         setDrawn(true);
-        window.dispatchEvent(new CustomEvent(PAGE_DRAWN, { detail: { page: n, sig: changed.sig } }));
+        window.dispatchEvent(new CustomEvent(PAGE_DRAWN, { detail: { page: n, sig: changed.sig, canvas: ref.current } }));
       }).catch(() => {});
       // The words, invisible over the picture of the page, so they can be tapped.
       const host = textRef.current;
