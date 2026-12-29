@@ -36,12 +36,12 @@ export function opened(game: MiniGame, play: MiniPlay, m: { i: number; ended: bo
 
 export type PrizeShape = Shape & { spots: Spots } & Pick<Now, 'open' | 'coins' | 'rise'>;
 /** Where everything stands. wide: a frame of 4 by 3 in the middle, with the scene or its colours at its sides. */
-export function prizeShape(w: number, h: number, safe: Edges, now: Now): PrizeShape {
+export function prizeShape(w: number, h: number, safe: Edges, now: Now, /** On a phone, as an app: every button is large enough for a thumb. */ app = false): PrizeShape {
   const X = safe.left, Y = safe.top, W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, tall = W < 620 && H > W * 1.02, side = !tall && H < 430 && W > 560;
   const how: Shape['how'] = tall ? 'tall' : side ? 'side' : 'wide', bw = how === 'wide' ? Math.min(W, H * 1.9) : W, bx = X + (W - bw) / 2, u = H / 100;
   const box = (x: number, y: number, bw2: number, bh: number): Box => ({ x: Math.round(bx + (x * bw) / 100), y: Math.round(Y + y * u), w: Math.round((bw2 * bw) / 100), h: Math.round(bh * u) });
   const px = (x: number, y: number, bw2: number, bh: number): Box => ({ x: Math.round(X + x), y: Math.round(Y + y), w: Math.round(bw2), h: Math.round(bh) });
-  const s = tall ? tallSpots(W, H, now, px) : side ? sideSpots(W, H, now, px) : wideSpots(bw, H, now, box, Math.min(u, bw * 0.0084));
+  const s = tall ? tallSpots(W, H, now, px, app) : side ? sideSpots(W, H, now, px, app) : wideSpots(bw, H, now, box, Math.min(u, bw * 0.0084));
   if (now.coins) purse(s, how, W, H, now, how === 'wide' ? box : px);
   // The frame the scene is drawn in, 4 by 3. As a strip, it is as wide as the strip and its middle is the strip's.
   const mid = (b: Box, wide: number): Box => { const fh = (wide * 3) / 4; return { x: Math.round(b.x + (b.w - wide) / 2), y: Math.round(b.y + b.h / 2 - fh / 2), w: Math.round(wide), h: Math.round(fh) }; };
@@ -76,18 +76,18 @@ function purse(s: Spots, how: Shape['how'], W: number, H: number, { rise, pic, p
     if (rise) { const y = H * 0.5; s.climb = b(0, y, W, H - y); s.ground = [b(-100, -50, W + 200, y + 50)]; s.note = b(m, y - 70, I, 60); s.keep = b(m, H - 84, I, 58); s.stand = b(10, y + 6, W - 20, H - y - 96); }
     return;
   }
-  const m = 14, L = Math.round(W * 0.47), I = L - m * 2 - 4, h = Math.max(78, H * 0.24), foot = H - h; s.climb = b(0, foot, L - 8, h); s.ground = [b(-60, -20, W + 200, foot + 20), b(L - 8, -20, W, H + 60)];
-  s.ask = b(m, 54, I, foot - 54 - 30); s.pips = b(m, foot - 25, I, 18); s.note = { ...s.pips, y: s.pips.y - 8, h: 32 };
+  const m = 14, L = Math.round(W * 0.47), I = L - m * 2 - 4, over = 16 + s.ctl, h = Math.max(78, H * 0.24), foot = H - h; s.climb = b(0, foot, L - 8, h); s.ground = [b(-60, -20, W + 200, foot + 20), b(L - 8, -20, W, H + 60)];
+  s.ask = b(m, over, I, foot - over - 30); s.pips = b(m, foot - 25, I, 18); s.note = { ...s.pips, y: s.pips.y - 8, h: 32 };
   s.answers = { ...s.answers, h: s.answers.h + s.ctl + 8 }; s.keep = b(m, foot + (h - 50) / 2 + 2, I * 0.46, 50); s.stand = b(m + I * 0.48, foot, I * 0.53, h);
-  if (rise) { const y = H * 0.52; s.climb = b(0, y, L - 8, H - y); s.ground = [b(-60, -20, W + 200, y + 20), s.ground[1]]; s.ask = b(m, 50, I, y - 54 - 32); s.note = b(m, y - 34, I, 30); s.stand = b(m + I * 0.48, y, I * 0.53, H - y); s.keep = b(m, H - 64, I * 0.47, 50); }
+  if (rise) { const y = H * 0.52; s.climb = b(0, y, L - 8, H - y); s.ground = [b(-60, -20, W + 200, y + 20), s.ground[1]]; s.ask = b(m, over - 4, I, y - over - 32); s.note = b(m, y - 34, I, 30); s.stand = b(m + I * 0.48, y, I * 0.53, H - y); s.keep = b(m, H - 64, I * 0.47, 50); }
 }
-function tallSpots(W: number, H: number, { pic, pics }: Now, b: Make): Spots {
-  const m = W < 360 ? 12 : 16, I = W - m * 2, ctl = H < 600 ? 40 : 44, s = Math.max(W * STRIP * 1.08, Math.min(H * 0.105, 96)), cols = pics ? 2 : 1, foot = H - s, h = foot - 12 - ctl, y0 = 10 + ctl + 8, high = h - 10 - y0;
+function tallSpots(W: number, H: number, { pic, pics }: Now, b: Make, app: boolean): Spots {
+  const m = W < 360 ? 12 : 16, I = W - m * 2, ctl = app ? 48 : H < 600 ? 40 : 44, s = Math.max(W * STRIP * 1.08, Math.min(H * 0.105, 96)), cols = pics ? 2 : 1, foot = H - s, h = foot - 12 - ctl, y0 = 10 + ctl + 8, high = h - 10 - y0;
   // The question has what four rows leave.
   const a = Math.min(cols === 2 ? high * 0.6 : high * (pic ? 0.5 : 0.6), 4 * 78), q = high - a - 10;
   return { ctl, u: H / 100, small: 15, cols, few: true, icons: false, ask1: Math.min(W * 0.1, H * 0.066), ans1: Math.min(W * 0.074, 32), tools: b(m, 10, I, ctl), time: b(m, 10, I, ctl), ask: b(m, y0, I, q), answers: b(m, y0 + q + 10, I, a), helps: b(m, h, I, ctl), note: b(m, h - 4, I, ctl + 8), climb: b(0, foot, W, s), ground: [b(-100, -50, W + 200, foot + 50)], told: b(m, H * 0.12, I, H * 0.12) };
 }
-function sideSpots(W: number, H: number, { pics }: Now, b: Make): Spots {
-  const m = 14, ctl = 38, L = Math.round(W * 0.47), R = W - L - m, s = L * STRIP + 4, I = L - m * 2 - 4, y = 10 + ctl + 8;
-  return { ctl, u: H / 100, small: 15, cols: pics ? 2 : 1, few: true, icons: true, ask1: H * 0.105, ans1: H * 0.078, told: b(W * 0.15, 14, W * 0.7, 60), answers: b(L, y, R, H - y * 2 + 2), helps: b(L, H - 10 - ctl, R, ctl), note: b(L, H - 12 - ctl, R, ctl + 4), time: b(L, 10, R, ctl), tools: b(m, 10, L, ctl), ask: b(m, 56, I, H - s - 62), climb: b(0, H - s, L - 8, s), ground: [b(-60, -20, W + 200, H - s + 20), b(L - 8, -20, W, H + 60)] };
+function sideSpots(W: number, H: number, { pics }: Now, b: Make, app: boolean): Spots {
+  const m = 14, ctl = app ? 46 : 38, L = Math.round(W * 0.47), R = W - L - m, s = L * STRIP + 4, I = L - m * 2 - 4, y = 10 + ctl + 8;
+  return { ctl, u: H / 100, small: 15, cols: pics ? 2 : 1, few: true, icons: true, ask1: H * 0.105, ans1: H * 0.078, told: b(W * 0.15, 14, W * 0.7, 60), answers: b(L, y, R, H - y * 2 + 2), helps: b(L, H - 10 - ctl, R, ctl), note: b(L, H - 12 - ctl, R, ctl + 4), time: b(L, 10, R, ctl), tools: b(m, 10, L, ctl), ask: b(m, y, I, H - s - y - 6), climb: b(0, H - s, L - 8, s), ground: [b(-60, -20, W + 200, H - s + 20), b(L - 8, -20, W, H + 60)] };
 }
