@@ -12,9 +12,15 @@
 .fbs .btn.primary:hover { background: color-mix(in srgb, var(--app) 75%, #000) !important; }
 
 .fbs-due { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 24px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); }
-.fbs-due h2 { flex: none; margin: 0; font: 600 16px/24px var(--sans); }
+/* As high as its button, which comes with the counts. */
+.fbs-due h2 { flex: none; display: flex; align-items: center; min-height: 36px; margin: 0; font: 600 16px/24px var(--sans); }
 .fbs-due p { flex: 1; min-width: 0; margin: 0; font: 400 15px/24px var(--sans); }
-.fbs-due .btn { flex: none; }
+.fbs-due p.quiet { color: var(--muted); }
+.fbs-due .btn { flex: none; min-height: 36px; height: 36px; padding-block: 0; }
+/* The choice, with room at its end for what came since the last visit */
+.fbs-show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* As high as the choice, so the row doesn’t grow */
+.fbs-show .btn { flex: none; min-height: 30px; height: 30px; padding-block: 0; }
 
 /* How many wait, in a task's row */
 .fbs-n { flex: none; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--app) 85%, #000); color: #fff; font: 600 12px/20px var(--sans); white-space: nowrap; }
@@ -31,9 +37,11 @@
   .fbs p { margin: 0 0 4px; }
   .fbs .btn { justify-self: stretch; justify-content: center; }
   .fbs-due { flex-wrap: wrap; padding: 12px 16px; }
-  .fbs-due p { flex: 1 0 100%; order: 1; }
+  /* On one line at 360 px up to 99 of each, so the row is as high before the counts come: long words may reach into its edge */
+  .fbs-due p { flex: 1 0 calc(100% + 14px); order: 1; margin-right: -14px; font-size: 14px; }
   .fbs-due h2 { flex: 1; }
 }
-html[data-phone] .fbs .btn, html[data-phone] .fbs-due .btn { min-height: 44px; }
+html[data-phone] .fbs .btn, html[data-phone] .fbs-due .btn, html[data-phone] .fbs-show .btn, html[data-phone] .fbs-due h2 { min-height: 44px; }
+html:root[data-phone] .af .fbs-show .af-show { width: fit-content; } html:root[data-phone] .af .fbs-show .af-show > button { flex: none; }
 html[data-phone] .af-table.is-tasks { --af-cols: minmax(0, 1fr) auto; }
 html[data-phone] .is-tasks .af-open { height: 84px; }

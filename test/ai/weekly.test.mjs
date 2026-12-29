@@ -101,24 +101,50 @@ test('the cap for all teachers together moves with the switch, and every job but
   assert.equal(reserveBudget(20_000_000, 1, false, 100_000_000).balance, 20_440_000); assert.throws(() => reserveBudget(99_900_000, 1, false, 100_000_000));
   const image = { kind: 'image', source: 'generated' }, now = Date.parse('2026-12-28');
   assert.throws(() => mediaReservation(image, 20_000_000, now)); assert.ok(mediaReservation(image, 20_000_000, now, false, 100_000_000)); assert.throws(() => mediaReservation(image, 100_000_000, now, false, 100_000_000));
-  // Every monthly reservation asks for the shared limit, except Schwa's.
+  // Every monthly reservation asks for the shared limit, except Schwa's, and lesson media's, made only while the week is off.
   const files = ['ai', 'definitions', 'games', 'learning', 'linguistics', 'schwa', 'songs', 'speech', 'speaking', 'video', 'writing'].flatMap((d) => readdirSync(`functions/${d}`).filter((f) => f.endsWith('.js')).map((f) => `functions/${d}/${f}`));
   let shared = 0;
   for (const file of files) {
     const code = readFileSync(file, 'utf8'); if (/export function (reserveBudget|mediaReservation)/.test(code)) continue;
-    for (const c of code.match(/(?:=|return )\s*(?:reserveBudget|mediaReservation)\(.*?sAdmin.*?\)(?=[;,\s]|$)/gm) ?? []) { const own = file === 'functions/schwa/index.js'; assert.equal(/sAdmin, ?(?:await monthCap\(tx, ?db, ?\w+\)|cap)\)/.test(c), !own, `${file}: ${c}`); shared += Number(!own); }
+    for (const c of code.match(/(?:=|return )\s*(?:reserveBudget|mediaReservation)\(.*?sAdmin.*?\)(?=[;,\s]|$)/gm) ?? []) { const own = ['functions/schwa/index.js', 'functions/ai/media-worker.js'].includes(file); assert.equal(/sAdmin, ?(?:await monthCap\(tx, ?db, ?\w+\)|cap)\)/.test(c), !own, `${file}: ${c}`); shared += Number(!own); }
   }
-  assert.equal(shared, 21);
+  assert.equal(shared, 20);
+  assert.match(readFileSync('functions/ai/media-worker.js', 'utf8'), /if\(usagePolicy\.isAdmin\|\|!usagePolicy\.weekly\)\{\s*reservation=mediaReservation/);
 });
 test('one monthly budget while the week is on: what the others hold counts, and off each has its own', async () => {
   const { JOINED_BUDGETS, monthBudget, monthCap, monthUse } = await import('../../functions/ai/month-budget.js');
   const month = '2026-12', docs = Object.fromEntries(JOINED_BUDGETS.map((name, i) => [`${name}/${month}`, (i + 1) * 1_000_000]));
   docs[`aiBudgets/${month}`] = 5_000_000; docs[`schwaBudgets/${month}`] = 9_000_000; docs[`flashcardAdminBudgets/${month}`] = 9_000_000;
   const db = { doc: (path) => ({ path, get: async () => ({ get: () => docs[path] }) }) }, tx = { get: (ref) => ref.get() };
+  const all = JOINED_BUDGETS.reduce((n, _, i) => n + (i + 1) * 1_000_000, 0);
   const on = { uid: 't', isAdmin: false, day: '2026-12-29', monthCapMicroUsd: 100_000_000 }, off = { uid: 't', isAdmin: false, day: '2026-12-29' }, admin = { ...on, isAdmin: true };
   assert.equal(monthBudget(db, on, 'flashcardBudgets').path, 'aiBudgets/2026-12'); assert.equal(monthBudget(db, off, 'flashcardBudgets').path, 'flashcardBudgets/2026-12'); assert.equal(monthBudget(db, admin, 'flashcardAdminBudgets').path, 'flashcardAdminBudgets/2026-12');
-  assert.equal(await monthCap(tx, db, on), 79_000_000); assert.equal(await monthCap(tx, db, off), undefined); assert.equal(await monthCap(tx, db, admin), undefined);
+  assert.equal(await monthCap(tx, db, on), 100_000_000 - all); assert.equal(await monthCap(tx, db, off), undefined); assert.equal(await monthCap(tx, db, admin), undefined);
   assert.equal(await monthCap(tx, db, { ...on, monthCapMicroUsd: 1_000_000 }), 0);
-  assert.deepEqual(await monthUse(db, true, month), { shared: 5_000_000, all: 26_000_000 }); assert.deepEqual(await monthUse(db, false, month), { shared: 5_000_000, all: 5_000_000 });
+  assert.deepEqual(await monthUse(db, true, month), { shared: 5_000_000, all: 5_000_000 + all }); assert.deepEqual(await monthUse(db, false, month), { shared: 5_000_000, all: 5_000_000 });
   docs[`gameBudgets/${month}`] = 'x'; await assert.rejects(monthCap(tx, db, on));
+});
+test('every job in the week is in the month’s limit once: kept back by its own code, or held with the week', async () => {
+  const { RESERVED_JOBS, monthIsOut, monthOutWords, nextMonth, readMonth, realCost } = await import('../../functions/ai/month-budget.js');
+  for (const job of RESERVED_JOBS) assert.ok(Object.hasOwn(AI_JOBS, job), job);
+  // A file that keeps back its own money starts only reserved jobs; any other file starts none of them.
+  const { readdirSync } = await import('node:fs'), files = readdirSync('functions', { recursive: true }).map(String).filter((f) => f.endsWith('.js') && !f.includes('node_modules'));
+  const started = new Set();
+  for (const file of files) {
+    const code = readFileSync(`functions/${file}`, 'utf8'), keeps = /await monthCap\(/.test(code);
+    if (['ai/feature-usage.js', 'ai/month-budget.js', 'schwa/index.js', 'ai/media-worker.js', 'speech/access.js'].includes(file)) continue;
+    for (const [, feature, rest] of code.matchAll(/(?:chargeFeature|charge|reserveSpeech|reserveFeature)\((?:tx, ?db, ?\w+|db, ?\w+|(?:req\.)?auth), ?'(\w+)'(.*)/g)) {
+      const said = [...(/job: ?([^}]*)/.exec(rest)?.[1] ?? '').matchAll(/[?:] ?'(\w+)'|^'(\w+)'/g)].map((m) => m[1] ?? m[2]), jobs = said.length ? said : [FEATURE_JOB[feature]];
+      for (const job of jobs) { started.add(job); if (feature === 'coach') continue; assert.equal(RESERVED_JOBS.has(job), keeps, `${file}: ${job}`); }
+    }
+  }
+  assert.ok(started.size > 20, [...started].join());
+  const ref = (path) => ({ path, get: async () => ({ get: () => (path === 'aiBudgets/2026-12' ? 60_000_000 : 0) }) }), db = { doc: ref }, tx = { get: (r) => r.get() }, on = { isAdmin: false, day: '2026-12-29', monthCapMicroUsd: 100_000_000 };
+  assert.equal(await readMonth(tx, db, on, 'taskMake'), null); assert.equal(await readMonth(tx, db, { ...on, monthCapMicroUsd: undefined }, 'song'), null); assert.equal(await readMonth(tx, db, { ...on, isAdmin: true }, 'song'), null);
+  assert.equal((await readMonth(tx, db, on, 'song')).left, 40_000_000);
+  assert.equal(monthIsOut(440_000), false); assert.equal(monthIsOut(439_999), true); assert.equal(monthIsOut(500_000, 600_000), true);
+  assert.equal(nextMonth(Date.parse('2026-12-29T10:00:00Z')), Date.parse('2027-01-01T00:00:00Z'));
+  assert.match(monthOutWords(), /^The AI that all teachers share has been used up for this month\. It starts again on 1 \w+\./); assert.doesNotMatch(monthOutWords(true), /\$|you’ve/i);
+  // What it cost us, worked or not; a call we don't know the price of keeps what was held.
+  assert.equal(realCost([], 500), 0); assert.equal(realCost([{ costMicroUsd: 300 }, { costMicroUsd: 400 }], 500), 700); assert.equal(realCost([{ costMicroUsd: 300 }, { costMicroUsd: null }], 500), 500);
 });

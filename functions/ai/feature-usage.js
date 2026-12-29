@@ -1,13 +1,14 @@
 import {costContext,selectCostFeature} from '../costs/context.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { getAuth } from 'firebase-admin/auth';
-import { setMonthWords } from './budget.js';
+import { setMonthRefusal } from './budget.js';
+import { monthDetails, monthOutWords, readMonth } from './month-budget.js';
 import { isGenerationAdmin } from './allowance.js';
 import { AI_FEATURES as ALL_AI_FEATURES, RETIRED_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
 import { DAILY_JOBS, holdWeek, readWeek, readWeeklySettings } from './weekly.js';
 import { needAiYes } from './permission.js';
-setMonthWords(words=>costContext.getStore()?.weekly?'The AI that all teachers share has been used up for this month. Your work is safe, and you can still open what you’ve made. Ask your administrator when it will be back.':words);
+setMonthRefusal(words=>costContext.getStore()?.weekly?new HttpsError('resource-exhausted',monthOutWords(),monthDetails()):Error(words));
 // Administrative checks have their own cap and never become teacher allowances.
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));
@@ -34,7 +35,7 @@ export async function usageContext(db,auth) {
  return {uid:auth.uid,isAdmin,day:new Date().toISOString().slice(0,10),...(weekly.on?{weekly,monthCapMicroUsd:weekly.monthCapMicroUsd,paidByAdmin:uid=>isAdminAccount(db,uid)}:{})};
 }
 // The teacher whose class it is may be a super admin, who has no limit, when a learner of theirs starts something.
-async function isAdminAccount(db,uid) {
+export async function isAdminAccount(db,uid) {
  try {const user=await getAuth().getUser(uid);return await isGenerationAdmin(db,{uid,token:{email:user.email,email_verified:user.emailVerified}});}
  catch {return false;}
 }
@@ -50,6 +51,8 @@ export async function chargeFeature(tx,db,context,feature,{job,size,finish=false
  // The weekly allowance takes the place of the daily counts. Zero still turns a feature off, and a learner keeps
  // their own daily count: the week they use is their teacher's.
  const weekly=context.weekly?.on&&!context.isAdmin&&!OUTSIDE_THE_WEEK.has(feature),week=weekly?await readWeek(tx,db,{context,feature,job,size,policy:p}):null;
+ // The same job in the month's limit for all teachers together, unless it keeps back its own money there.
+ if(week)week.month=await readMonth(tx,db,context,week.job);
  if(limit===0)throw new HttpsError('resource-exhausted',catalog.get(feature).label+' are disabled for your account. Contact your administrator.');
  if((!week||week.payer.learner)&&limit!==null&&used>=limit)throw new HttpsError('resource-exhausted',week?.payer.learner?'You’ve done all of today’s speaking practice. You can do more tomorrow.':catalog.get(feature).label+': you have used your '+limit+' daily uses. Your work is still here. You can use it again after 00:00 UTC, or ask your administrator for more.');
  if(weekly&&!finish&&Object.values(counts).reduce((sum,n)=>sum+(Number.isSafeInteger(n)?n:0),0)>=DAILY_JOBS)throw new HttpsError('resource-exhausted','You’ve started a lot of AI jobs today, so we’ve stopped here. You can start more tomorrow. All your work is safe.');

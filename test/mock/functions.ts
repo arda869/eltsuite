@@ -5,6 +5,7 @@ import { deletedComments } from '../../functions/collab/deleted-core.js';
 import { commentStore } from './deleted';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { JOB_RATES } from '../../functions/ai/weekly-estimates.js';
+import { nextMonth } from '../../functions/ai/month-budget.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
@@ -788,7 +789,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!set?.on) return { data: { on: false } };
     const m = { amount: set.plans.teacher, used: 0, ...JSON.parse(localStorage.getItem('mockWeek') ?? '{}') }, share = (n: number) => (m.amount ? (n / m.amount) * 100 : 0);
     if (m.noLimit) return { data: { on: true, noLimit: true } };
-    return { data: { on: true, noLimit: false, none: !m.amount, shared: !!m.shared, startsAgainAt: Date.now() + 3 * 864e5, usedPercent: Math.min(100, share(m.used)), jobs: Object.fromEntries(Object.entries(JOB_RATES).map(([k, r]) => [k, [share(r.base), share(r.unit)]])) } };
+    return { data: { on: true, noLimit: false, none: !m.amount, shared: !!m.shared, startsAgainAt: Date.now() + 3 * 864e5, ...(m.monthOut ? { monthOut: true, monthStartsAgainAt: nextMonth() } : {}), usedPercent: Math.min(100, share(m.used)), jobs: Object.fromEntries(Object.entries(JOB_RATES).map(([k, r]) => [k, [share(r.base), share(r.unit)]])) } };
   }
   if (name === 'adminAiUsage') {
     const START = 1150000, control = doc(db, 'aiWeeklySettings', 'control'), worth = { task: JOB_RATES.taskMake.base, picture: JOB_RATES.picture.base, plan: JOB_RATES.lessonPlan.base };
@@ -800,7 +801,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
       Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
     }
-    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth() }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
     if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 

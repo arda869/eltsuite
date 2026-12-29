@@ -6,6 +6,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {costContext} from '../costs/context.js';
 import {MONTHLY_LIMIT_MICRO_USD} from './budget.js';
+import {SHARED_BUDGET,holdMonth,monthDetails,monthIsOut,monthOutWords,monthUse,nextMonth,realCost} from './month-budget.js';
 import {AI_JOBS,FEATURE_JOB,JOB_RATES,estimateMicroUsd} from './weekly-estimates.js';
 
 // Where every plan starts: about US$5 a month (5 × 12 ÷ 52). The one place this figure is written.
@@ -98,20 +99,23 @@ export function holdWeek(tx,db,read,{context,feature,finish=false,resume=false,l
  const {payer,now,week,ref,amount,used,held,left,job,micro:estimate}=read;
  const micro=finish?Math.min(estimate,left):estimate;
  if(micro>left)throw refusal(read);
+ // The month's limit follows the same rule: what belongs to something already running is counted, never refused.
+ if(read.month&&!finish&&monthIsOut(read.month.left,estimate))throw new HttpsError('resource-exhausted',monthOutWords(payer.learner),{...monthDetails(),...(payer.learner?{learner:true}:{})});
  const c=costContext.getStore(),id=randomUUID();
  const operation=later||c?.operationId,generationId=operation?generationOf(operation,feature):null;
  tx.set(ref,{week,usedMicroUsd:used,heldMicroUsd:held+micro,updatedAt:now},{merge:true});
  tx.set(shownRef(db,payer.uid),{week,percent:shownPercent(used+held+micro,amount)});
- tx.set(db.doc('aiWeekHolds/'+id),{uid:payer.uid,amountMicroUsd:amount,actorUid:context.uid,week,feature,job,microUsd:micro,generationId,since:resume?0:now,status:'held',createdAt:now,lostAt:now+(job==='videoScene'?LOST_VIDEO_AFTER:LOST_AFTER)});
+ if(read.month)holdMonth(tx,read.month,estimate);
+ tx.set(db.doc('aiWeekHolds/'+id),{uid:payer.uid,amountMicroUsd:amount,actorUid:context.uid,week,feature,job,microUsd:micro,generationId,...(read.month?{month:read.month.month,monthMicroUsd:estimate}:{}),since:resume?0:now,status:'held',createdAt:now,lostAt:now+(job==='videoScene'?LOST_VIDEO_AFTER:LOST_AFTER)});
  if(!later)c?.holds?.push({id,generationId});
 }
 
 // ------------------------------------------------------------------ settling
 
 // What the provider calls behind a job that worked really cost. A failed call inside it is ours, not the teacher's.
-async function costOf(db,hold){
+function costOf(all,hold){
  if(!hold.generationId)return hold.microUsd;
- const calls=(await db.collection('aiCostAttempts').where('generationId','==',hold.generationId).get()).docs.map(d=>d.data()).filter(a=>a.status==='success'&&a.startedAt>=hold.since);
+ const calls=all.filter(a=>a.status==='success'&&a.startedAt>=hold.since);
  // Some services don't say what a call used. Then it takes what we said it would.
  return calls.some(a=>!Number.isSafeInteger(a.costMicroUsd))?hold.microUsd:calls.reduce((sum,a)=>sum+a.costMicroUsd,0);
 }
@@ -120,14 +124,18 @@ async function costOf(db,hold){
 export async function settleHold(db,id,ok){
  const ref=db.doc('aiWeekHolds/'+id),before=await ref.get();
  if(!before.exists||before.get('status')!=='held')return false;
- const cost=ok?Math.min(before.get('microUsd'),await costOf(db,before.data())):0;
+ const held=before.data(),calls=held.generationId?(await db.collection('aiCostAttempts').where('generationId','==',held.generationId).get()).docs.map(d=>d.data()):[];
+ const cost=ok?Math.min(held.microUsd,costOf(calls,held)):0;
+ // The month counts all of what it cost us: over the estimate, and for a job that came to nothing.
+ const real=!held.monthMicroUsd?0:held.generationId?realCost(calls.filter(a=>a.startedAt>=held.createdAt),held.monthMicroUsd):held.monthMicroUsd;
  return db.runTransaction(async tx=>{
   const hold=await tx.get(ref);if(!hold.exists||hold.get('status')!=='held')return false;
-  const week=weekRef(db,hold.get('uid'),hold.get('week')),shown=shownRef(db,hold.get('uid')),[use,now]=await Promise.all([tx.get(week),tx.get(shown)]),jobs=use.get('jobs')??{},job=hold.get('job');
+  const week=weekRef(db,hold.get('uid'),hold.get('week')),shown=shownRef(db,hold.get('uid')),[use,now]=await Promise.all([tx.get(week),tx.get(shown)]),shared=hold.get('monthMicroUsd')?await tx.get(db.doc(`${SHARED_BUDGET}/${hold.get('month')}`)):null,jobs=use.get('jobs')??{},job=hold.get('job');
   const used=count(use,'usedMicroUsd')+cost,held=Math.max(0,count(use,'heldMicroUsd')-hold.get('microUsd'));
   // A job from last week that ends now changes last week only.
   if(now.get('week')===hold.get('week')&&Number.isSafeInteger(hold.get('amountMicroUsd')))tx.set(shown,{week:hold.get('week'),percent:shownPercent(used+held,hold.get('amountMicroUsd'))});
   tx.set(week,{usedMicroUsd:used,heldMicroUsd:held,updatedAt:Date.now(),...(cost?{jobs:{[job]:(jobs[job]??0)+cost}}:{})},{merge:true});
+  if(shared?.exists)tx.update(shared.ref,{committedMicroUsd:Math.max(0,count(shared,'committedMicroUsd')-hold.get('monthMicroUsd')+real)});
   tx.update(ref,{status:ok?'settled':'released',chargedMicroUsd:cost,endedAt:Date.now()});
   return true;
  });
@@ -172,9 +180,9 @@ export async function weekView(db,uid,{isAdmin=false,settings,classId='',now=Dat
  if(!settings.on)return {on:false};
  if(isAdmin)return {on:true,noLimit:true};
  const payer=await payerOf(db,{uid,classId,feature:''});
- const [account,own,use]=await Promise.all([db.doc('accounts/'+payer.uid).get(),db.doc('aiAllowances/'+payer.uid).get(),weekRef(db,payer.uid,weekId(now)).get()]);
+ const [account,own,use,month]=await Promise.all([db.doc('accounts/'+payer.uid).get(),db.doc('aiAllowances/'+payer.uid).get(),weekRef(db,payer.uid,weekId(now)).get(),monthUse(db,true,new Date(now).toISOString().slice(0,7))]);
  const amount=amountFor(settings,account.data(),own.get('weeklyMicroUsd')),used=(use.get('usedMicroUsd')??0)+(use.get('heldMicroUsd')??0);
- return {on:true,noLimit:false,none:amount===0,shared:!payer.own,startsAgainAt:weekEnd(now),usedPercent:amount?Math.min(100,share(used,amount)):100,
+ return {on:true,noLimit:false,none:amount===0,shared:!payer.own,startsAgainAt:weekEnd(now),...(monthIsOut(settings.monthCapMicroUsd-month.all)?{monthOut:true,monthStartsAgainAt:nextMonth(now)}:{}),usedPercent:amount?Math.min(100,share(used,amount)):100,
   jobs:Object.fromEntries(Object.entries(JOB_RATES).map(([job,r])=>[job,[share(r.base,amount),share(r.unit,amount)]]))};
 }
 /** For the owner, before the switch goes on: how the last full weeks would have gone, from what was really spent. */

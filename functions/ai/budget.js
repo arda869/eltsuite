@@ -9,11 +9,11 @@ export const MONTHLY_LIMIT_MICRO_USD = 20_000_000;
 // What the cap becomes when a super admin turns the weekly allowance on (ai/weekly.js), and can then change. Every
 // job with a monthly budget then draws on that one (ai/month-budget.js); Schwa keeps its own.
 export const WEEKLY_MONTHLY_LIMIT_MICRO_USD = 100_000_000;
-// The cap is shared by every teacher. With the weekly allowance on, teachers see no money, so the server puts other
-// words in place of these (ai/feature-usage.js). The browser uses this file too: nothing here may need Node.
-let wordsFor = words => words;
-export const setMonthWords = f => { wordsFor = f; };
-export const monthWords = words => wordsFor(words);
+// The cap is shared by every teacher. With the weekly allowance on, teachers see no money, so the server puts another
+// refusal in place of this one (ai/feature-usage.js). The browser uses this file too: nothing here may need Node.
+let refusalFor = words => Error(words);
+export const setMonthRefusal = f => { refusalFor = f; };
+export const monthRefusal = words => refusalFor(words);
 export const MAX_INPUT_TOKENS = 100_000;
 export const MAX_OUTPUT_TOKENS = 24_000;
 // The native import schema and instructions now occupy about 82 KB before source text.
@@ -81,7 +81,7 @@ const checkedCap = cap => Number.isSafeInteger(cap) && cap >= 0 ? cap : MONTHLY_
 export function reserveBudget(balance, calls, isAdmin = false, cap = MONTHLY_LIMIT_MICRO_USD) {
   if (!Number.isSafeInteger(balance) || balance < 0 || ![1, 2].includes(calls)) throw Error('Invalid budget record.');
   const reserved = calls * RESERVATION_PER_CALL;
-  if (!isAdmin && balance + reserved > checkedCap(cap)) throw Error(monthWords('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.'));
+  if (!isAdmin && balance + reserved > checkedCap(cap)) throw monthRefusal('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.');
   return { balance: balance + reserved, reserved };
 }
 export function usageCost(usage) {
