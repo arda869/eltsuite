@@ -31,6 +31,7 @@ import { ActivityHalfContext } from '../communicative/wayContext';
 import { AppLogo } from '../components/AppGrid';
 import { Chevron } from '../components/Chevron';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
+import { OVER_FOR, moreTime } from '../lib/liveTimer';
 import { TimerChip, TimerMenu } from '../components/LiveExtras';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
@@ -120,11 +121,11 @@ function Player({ data }: { data: OfflinePackage }) {
     if (id) change((s) => ({ singles: s.singles.includes(id) ? s.singles.filter((x) => x !== id) : [...s.singles, id] }));
   };
 
-  const startTimer = (secs: number) => { setTimer({ endsAt: Date.now() + secs * 1000, startedAt: Date.now() } as LiveState['timer']); setTimerOpen(false); };
+  const startTimer = (secs: number) => { setTimer({ endsAt: Date.now() + secs * 1000, total: secs } as LiveState['timer']); setTimerOpen(false); };
   const countUp = () => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setTimerOpen(false); };
-  const addMinute = () => setTimer((t) => (t && !t.up ? { ...t, endsAt: Math.max(t.endsAt, Date.now()) + 60000 } : t));
+  const addMinute = () => setTimer((t) => (t && !t.up ? moreTime(t, 60, Date.now()) : t));
   const stopTimer = () => { setTimer(undefined); setTimerOpen(false); };
-  const timerOn = !!timer && (!!timer.up || timer.endsAt > Date.now());
+  const timerOn = !!timer && (!!timer.up || timer.endsAt > Date.now() - OVER_FOR);
 
   const fullScreen = (on: boolean) => {
     setFull(on);

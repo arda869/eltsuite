@@ -11,7 +11,7 @@ import { acknowledge, chime, lessonOver, useAnnouncements } from '../lib/announc
 import { clearSignal, setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
-import { useLastMinute } from '../lib/liveTimer';
+import { OVER_FOR, useLastMinute } from '../lib/liveTimer';
 import { Icon } from '../editor/Icons';
 
 // Live extras learners and the teacher see during a lesson.
@@ -96,7 +96,8 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
     rang.current = true;
     chime();
   }
-  if (left === 0 && now - timer.endsAt > 15000) return null;
+  // The teacher's stays a little longer, to give a minute more.
+  if (left === 0 && now - timer.endsAt > (onAdd ? OVER_FOR : 15000)) return null;
   const s = Math.ceil(left / 1000);
   const pct = timer.total ? Math.min(1, left / (timer.total * 1000)) : 0;
   const C = 2 * Math.PI * 20;
@@ -117,9 +118,9 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
       <MinuteSaid said={minute.said} />
       {(onAdd || onStop) && (
         <span className="timer-acts">
-          {onAdd && left > 0 && (
-            <button type="button" onClick={onAdd} data-tip="Add a minute">
-              +1
+          {onAdd && (
+            <button type="button" className="timer-more" onClick={onAdd} aria-label="+1 minute" data-tip={left > 0 ? 'Give everyone a minute more' : 'Start again with one minute'}>
+              +1 min
             </button>
           )}
           {onStop && (
@@ -283,7 +284,7 @@ export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?
   }, []);
   const minute = useLastMinute(timer?.total ?? 0, timer && !timer.up ? timer.endsAt - now : null, () => { if (!quiet) chime(true); });
   if (!timer) return null;
-  if (over) return now - timer.endsAt < 15000 ? <b className="timer-left last" role="timer">Time’s up</b> : null;
+  if (over) return now - timer.endsAt < OVER_FOR ? <b className="timer-left last" role="timer">Time’s up</b> : null;
   const text = clockText(timer.up ? now - (timer.startedAt ?? now) : timer.endsAt - now);
   return <><b className={'timer-left' + (!timer.up && timer.endsAt - now <= 10_000 ? ' last' : minute.on ? ' minute' : '')} role="timer" aria-label={timer.up ? `${text} so far` : `${text} left`}>{text}</b>{!quiet && <MinuteSaid said={minute.said} />}</>;
 }

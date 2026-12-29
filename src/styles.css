@@ -3229,6 +3229,7 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-sub { font: 11px var(--sans); color: var(--soft); }
 .timer-acts { display: inline-flex; gap: 4px; margin-left: 2px; }
 .timer-acts button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
+.timer-acts .timer-more { width: auto; padding: 0 10px; border-radius: 15px; white-space: nowrap; }
 .timer-acts button:hover { background: var(--tint); color: var(--accent-text); }
 /* The last minute: the card fills softly with the class colour, and nothing moves. */
 .timer-card { transition: background-color 1.2s, border-color 1.2s; }

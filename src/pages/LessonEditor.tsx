@@ -119,6 +119,7 @@ import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
 import { ShowAnswers } from '../components/ShowAnswers';
 import { nextTurn } from '../lib/turns';
+import { OVER_FOR, moreTime } from '../lib/liveTimer';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { claimClass, clearAllHands, clearSignal, useSignals } from '../lib/session';
@@ -716,7 +717,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setLive(classId, { timer: { endsAt: 0, total: 0, up: true, startedAt: serverNow() } });
   };
   const stopTimer = () => (setTimerMenu(false), setPhoneSheet(null), setLive(classId, { timer: null }));
-  const addTime = (secs: number) => live?.timer && setLive(classId, { timer: { endsAt: Math.max(serverNow(), live.timer.endsAt) + secs * 1000, total: live.timer.total + secs } });
+  const addTime = (secs: number) => live?.timer && setLive(classId, { timer: moreTime(live.timer, secs, serverNow()) });
   // The class's tools: open from the bar when there is no pane for them; the timer's settings open among them.
   const [toolsOpen, setToolsOpen] = useState(false);
   // On a phone they are sheets, from the bar along the bottom (components/PhoneTeach.tsx).
@@ -2367,7 +2368,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const teachOverTask = teachScreen && fullscreen && present;
   // Full screen is read from the back of the room: the whole task card is larger, whatever the teacher's own text size.
   const bigTask = present && !preview && !phone;
-  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - 15000));
+  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - OVER_FOR));
   // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
   const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
   // The bar keeps what is always needed: who is here, a hand going up, and Follow me. Everything else is in the
@@ -2535,6 +2536,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <span className="tbar-label">Follow me</span>
       </button>
       {whoFollows}
+      {timerOn && !live?.timer?.up && !present && <button type="button" className="tb-more" aria-label="+1 minute" data-tip="Give everyone a minute more on the timer" onClick={() => addTime(60)}><UiIcon name="timer" size={16} />+1 min</button>}
       {!toolsInPane && (
         <span className="menu-anchor" ref={toolsRef}>
           <button type="button" className={'tb-more' + (toolsShown ? ' on' : '')} aria-expanded={toolsShown} aria-label="Class tools" data-tip="Class tools" onClick={() => (toolsShown ? closeTools() : setToolsOpen(true))}>

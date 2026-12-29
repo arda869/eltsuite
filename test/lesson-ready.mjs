@@ -175,8 +175,29 @@ async function lastMinute(s, BASE) {
     await ctx.close();
   }
 }
+async function plusOne(s, BASE) {
+  await lesson(s, TASK);
+  const { p, ctx } = await view(s, BASE, urlOf(s)); await teach(p);
+  const state = async () => (await store(p))[`classes/${s.demo.classId}/live/state`].timer, ends = Date.now() + 90000, bar = p.locator('.suite-topbar').getByRole('button', { name: '+1 minute' });
+  assert.equal(await bar.count(), 0, 'only while a timer runs');
+  await live(p, s, { timer: { endsAt: ends, total: 300 } }); await bar.waitFor();
+  assert.equal(await bar.evaluate((e) => Math.round(e.getBoundingClientRect().height)), 36);
+  await pic(p, '5-one-minute-more');
+  await bar.focus(); await p.keyboard.press('Enter'); await until(p, 'a minute more', async () => { const x = await state(); return x.endsAt === ends + 60000 && x.total === 360; });
+  // On the class screen too, and after it has ended.
+  await fullScreen(p); const clock = p.locator('.timer-card:visible'), more = clock.getByRole('button', { name: '+1 minute' });
+  await more.waitFor(); await live(p, s, { timer: { endsAt: Date.now() - 20000, total: 300 } }); await clock.getByText('Time’s up').waitFor();
+  await more.click(); await until(p, 'a minute from now', async () => { const x = await state(); return x.total === 60 && Math.abs(x.endsAt - Date.now() - 60000) < 5000; });
+  await clock.getByText(/^(1:00|0:5\d)$/).waitFor();
+  // Learners’ clocks follow: they read the same record.
+  const kept = await store(p); await s.p.evaluate((fs) => { localStorage.mockfs = JSON.stringify(fs); }, kept);
+  const l = await view(s, BASE, learnerUrl(s), { as: 'Mia', width: 360, height: 740 }); await l.p.locator('.timer-card:visible').getByText(/^(1:00|0:\d\d)$/).waitFor();
+  assert.equal(await l.p.getByRole('button', { name: '+1 minute' }).count(), 0); await l.ctx.close();
+  await ctx.close();
+}
 export const readyJourneys = {
   'Timer: its last minute shows calmly to the class and to learners, with one soft note, said once': lastMinute,
+  'Timer: +1 minute while it runs and after it ends, on every clock': plusOne,
   'Lesson time: a task’s minutes in its settings and in the lesson plan are the same, and only the teacher sees what they come to': time,
   'Find and replace in a lesson: every task’s title, instruction, text and questions, answers with them, and one Undo': finds,
   'Check this lesson: what isn’t ready is listed in the pane, opens where it is, goes as it is put right, and can be dismissed': checks,
