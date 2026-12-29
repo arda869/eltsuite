@@ -1,3 +1,4 @@
+import { predictJourneys } from './predict-journeys.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
@@ -9545,6 +9546,7 @@ const J = {
     return s;
   },
   'Settings: finding on a phone, a taken shortcut, space not counted yet, Contact us while signed in, and signing out': async (b) => settingsFaults(await session(b), BASE),
+  ...predictJourneys(session, BASE),
   'Task instruction: Tab shows where you are, a click does not': async (b) => instructionFocus(await session(b), BASE),
   'Organisation admin: a co-taught class takes learners, honest counts, Undo for the logo, Enter to invite, and copies from the library': async (b) => schoolFaults(await session(b), BASE),
   'Settings name change retries a failed profile sync before claiming success': async b => {

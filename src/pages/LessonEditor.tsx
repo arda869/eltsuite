@@ -1,3 +1,5 @@
+import { TitleField } from '../predict/TitleField';
+import { questionIn, useOwnTasks } from '../predict/useOwnTasks';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -2227,6 +2229,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const printLesson = canSendPdf(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
+  // Predictive typing in the title, the instruction and the task's own text (src/predict). It learns how they write from
+  // the lessons of their own that they open.
+  const mayPredict = !!user && !viewer, ownLesson = isFile ? file?.owner === user?.uid : c?.teacherId === user?.uid;
+  const predictIn = (kind: 'title' | 'instruction' | 'text') => (mayPredict && draft ? { uid: user!.uid, names: classmates.map((x) => x.name), ctx: { kind, level: c?.level, ...(kind === 'title' ? {} : { prev: kind === 'text' ? draft.instructions : draft.title, task: questionIn(draft.content) }) } } : null);
+  const predictInstr = () => predictIn('instruction'), predictText = () => predictIn('text');
+  useOwnTasks(mayPredict && ownLesson ? user!.uid : '', itemId, rawTasks, c?.level, classmates.map((x) => x.name));
+
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? (
               <div className="frame-inner" data-spelling-editor="true" ref={frameInner} onKeyDown={headingKeys}>
@@ -2241,7 +2250,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {/* The title's box is as wide as its words: a click in the empty part of its line puts the cursor in it too. */}
                   <div className="task-title-row" onMouseDown={e => { if (e.button || e.target !== e.currentTarget) return; e.preventDefault(); const input = e.currentTarget.querySelector<HTMLInputElement>('.task-title'); input?.focus(); input?.setSelectionRange(input.value.length, input.value.length); }}>
                     {lessonStyleOf(c) === 'young' && taskNo > 0 && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}
-                    <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onMouseDown={(e) => { const el = e.currentTarget; if (e.button || !el.value || !untouchedTitle(el.value) || titleClicked.current === selected) return; titleClicked.current = selected; e.preventDefault(); el.focus(); el.select(); }} onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
+                    <TitleField writer={() => predictIn('title')} className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onMouseDown={(e) => { const el = e.currentTarget; if (e.button || !el.value || !untouchedTitle(el.value) || titleClicked.current === selected) return; titleClicked.current = selected; e.preventDefault(); el.focus(); el.select(); }} onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
@@ -2253,10 +2262,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setFlags(task.id, { ylIcon })} />
-                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
-                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                   )}
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
@@ -2279,6 +2288,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
                   />}><TaskEditor
                     row
+                    predict={predictText}
                     onTasks={task.kind !== 'section' ? takeTasks : undefined}
                     key={editorKey}
                     onApi={setTaskApi}

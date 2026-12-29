@@ -47,6 +47,8 @@ import { spellingAt } from '../spelling/offer';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
+import { Predict } from '../predict/ghost';
+import type { Writer } from '../predict/live';
 
 // The task instruction as rich text: bold, colour, highlight, a definition on a word, IPA, word stress.
 // One line (Shift + Enter for a new line). The plain text is kept beside it for exports and search.
@@ -90,7 +92,7 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false }: { /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null;  /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** More attributes for the editable field itself (a table cell's place, for example). */
   fieldAttrs?: Record<string, string>;
@@ -133,6 +135,8 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const attrsKey = JSON.stringify(fieldAttrs ?? {});
   const overRef = useRef<() => void>(() => {});
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const predictRef = useRef(predict), predicts = !!predict;
+  predictRef.current = predict;
   const picturesRef = useRef(pictures);
   picturesRef.current = pictures;
   // In a lesson, an element's own text and the task's instruction have no bar of their own: the lesson's
@@ -154,11 +158,12 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       LessonLink,
       ActivityRefNode,
       EmojiText,
+      ...(predicts ? [Predict.configure({ writer: () => (teacherRef.current ? predictRef.current?.() ?? null : null) })] : []),
       MarkClicks,
       // The task instruction can hold a picture in its line (pasted with Ctrl+V, as in the task).
       ...(all && pictures ? [pictures.node] : []),
       Placeholder.configure({ placeholder: greyWords(placeholder) }),
-    ], [placeholder, all, pictures]);
+    ], [placeholder, all, pictures, predicts]);
   const editorProps = useMemo((): EditorOptions['editorProps'] => ({
       attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox', ...JSON.parse(attrsKey) as Record<string, string> },
       // A picture copied anywhere pastes straight into the field (a card's picture), as in the task itself.
