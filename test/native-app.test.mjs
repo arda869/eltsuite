@@ -18,7 +18,7 @@ test('the website fetches the app’s parts only inside the app', () => {
     assert.doesNotMatch(code, /@capacitor/, `${f} names a part of the app`);
     // import type leaves nothing behind.
     for (const m of code.matchAll(/^(import|export)\s(?!type\b)[^;]*?from\s*['"]([^'"]*\/native\/[^'"]*)['"]/gm)) assert.fail(`${f} fetches ${m[2]} for everyone`);
-    if (f !== 'src/lib/native.ts') assert.doesNotMatch(code, /import\(['"][^'"]*\/native\//, `${f} should ask lib/native.ts`);
+    if (!/^src\/lib\/native(Screens)?\.ts$/.test(f)) assert.doesNotMatch(code, /import\(['"][^'"]*\/native\//, `${f} should ask lib/native.ts`);
   }
 });
 

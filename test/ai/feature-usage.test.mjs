@@ -31,7 +31,7 @@ test('settings saved for a feature that is gone never stop the others, and its p
  }
 });
 test('verified protected identities determine exemption; impersonation never does',async()=>{
- const db={doc:()=>({get:async()=>({exists:false})})};
+ const db={doc:path=>({get:async()=>({exists:false,get:()=>path.startsWith('aiAgreements/')?'yes':undefined})})};
  assert.equal((await usageContext(db,{uid:'owner',token:{email:'ardanurioglu@gmail.com',email_verified:true}})).isAdmin,true);
  assert.equal((await usageContext(db,{uid:'fake',token:{email:'ardanurioglu@gmail.com',email_verified:false,superAdmin:true}})).isAdmin,false);
  await assert.rejects(usageContext(db,{uid:'proxy',token:{proxyBy:'owner'}}),{code:'unauthenticated'});

@@ -3,7 +3,7 @@
 // the same site; which one you are on decides the home page and where learners and teachers are
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 
-import { inApp, whichApp } from './native';
+import { inApp, whichApp } from './whichApp';
 
 export const MAIN = 'https://eltsuite.com';
 export const LEARN = 'https://learn.eltsuite.com';
@@ -70,7 +70,7 @@ export const lessonJoinLink = (code: string, classId: string, itemId: string) =>
 // Paths only learners use: on the teachers' address they move to the learners' one.
 export const LEARNER_PATHS = [/^\/join\b/, /^\/learn\//, /^\/recap\//, /^\/discuss\b/];
 // Pages anyone opens from a link, on either address.
-export const SHARED_PATHS = [/^\/(quiz|game)(\/|$)/,/^\/lesson-join(?:\/|$)/, /^\/call\//, /^\/r\//, /^\/play\//, /^\/p\//, /^\/g\//, /^\/s\//, /^\/doc\//, /^\/privacy/, /^\/terms/, /^\/auth\/link/, /^\/messages/, /^\/people/, /^\/settings/];
+export const SHARED_PATHS = [/^\/(quiz|game)(\/|$)/,/^\/lesson-join(?:\/|$)/, /^\/call\//, /^\/r\//, /^\/play\//, /^\/p\//, /^\/g\//, /^\/camera(\/|$)/, /^\/s\//, /^\/doc\//, /^\/privacy/, /^\/terms/, /^\/auth\/link/, /^\/messages/, /^\/people/, /^\/settings/];
 export const isLearnerPath = (p: string) => LEARNER_PATHS.some((r) => r.test(p));
 export const isSharedPath = (p: string) => SHARED_PATHS.some((r) => r.test(p));
 

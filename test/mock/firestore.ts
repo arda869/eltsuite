@@ -124,6 +124,8 @@ async function sent(paths: string[], made: string[]) {
   mutate(KEY, (s) => { if (refuse) made.forEach((p) => delete s[p]); });
   if (refuse) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
 }
+// Somebody who has agreed to AI, as most people have; `mockAiAsk` in localStorage starts them without an answer.
+const kept = (path: string): Data | undefined => all()[path] ?? (path.startsWith('aiAgreements/') && globalThis.localStorage?.getItem('mockAiAsk') !== 'on' ? { answer: 'yes', v: 1 } : undefined);
 const snapDoc = (path: string, d?: Data) => ({
   id: path.split('/').pop()!,
   ref: mkDoc(path),
@@ -178,7 +180,7 @@ async function beforeOperation(op: string, path: string, far = true) {
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }
-export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, all()[r.path]); }
+export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, kept(r.path)); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
@@ -194,8 +196,8 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   let active = true;
   const fire = () => {
     if (!ready || !active) return;
-    const s = target.type === 'document' ? snapDoc(target.path, all()[target.path]) : runQuery(target);
-    const key = target.type === 'document' ? JSON.stringify(all()[target.path] ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
+    const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
+    const key = target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
     if (key === last) return;
     last = key;
     next(s);
@@ -207,22 +209,29 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
       ready = true; fire();
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
-  const unsubscribe = subscribe(fire);
+  const unsubscribe = subscribe(fire, KEY);
   return () => { active = false; unsubscribe(); };
 }
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
-  let changed: string[] = [], spoken: string[] = [];
+  const classesOf = (s: Record<string, Data>) => new Map(Object.keys(s).filter((k) => /^classes\/[^/]+$/.test(k)).map((k) => [k, { said: [s[k].status, s[k].name].join(), teachers: [String(s[k].teacherId ?? ''), ...Object.keys((s[k].coTeachers as Data) ?? {})] }]));
+  let changed: string[] = [], spoken: string[] = [], shut: [string, string[]][] = [];
   mutate(KEY, (s) => {
     const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
+    const was = classesOf(all);
     ops.forEach((o) => o(all));
+    const now = classesOf(all);
+    shut = [...was].filter(([k, v]) => JSON.stringify(now.get(k)) !== JSON.stringify(v)).map(([k, v]) => [k.slice(8), v.teachers]);
     changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
     // A voice note nobody has written down yet (voice.ts).
     spoken = Object.keys(all).filter((k) => /^chats\/[^/]+\/msgs\//.test(k) && all[k].voice && !all[k.replace('/msgs/', '/voice/')]);
   });
   const voice = '/test/mock/voice.ts';
   if (spoken.length) void import(/* @vite-ignore */ voice).then((m) => spoken.forEach(m.noteSent), () => {});
+  // The server hears that a class was archived, deleted, restored or renamed (functions/messaging/class-chat.js).
+  const classes = '/test/mock/class-shut.ts';
+  if (shut.length) void import(/* @vite-ignore */ classes).then((m) => shut.forEach(([id, teachers]) => m.classChanged(id, teachers)), () => {});
   // The server hears that an answer key has changed (functions/learning/remark.js).
   const remark = '/test/mock/remark.ts'; // by address, so that unit tests that bundle this file leave the server's code out
   if (changed.length) void import(/* @vite-ignore */ remark).then((m) => changed.forEach(m.keyWritten), () => {});
@@ -305,3 +314,5 @@ export const enableNetwork = async () => {};
 export const disableNetwork = async () => {};
 export type DocumentData = Data;
 export type DocumentReference = DocRef;
+/** Everything here is written at once. */
+export const waitForPendingWrites = async () => {};

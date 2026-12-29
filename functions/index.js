@@ -2,9 +2,12 @@ export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './a
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
 export { emailMaterial } from './notifications/material-email.js';
+export { sessionInvitations, sessionChanged, tidyInvitedPeople } from './notifications/session-invitations.js';
+export { visitorDoor, answerVisitor } from './learning/visitors.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
+export { learningClass } from './learning/learning.js';
 export { lessonDeleted } from './learning/lesson-deleted.js';
 export { dueDateMoved } from './learning/due-moved.js';
 export { lessonOpenedOrClosed } from './learning/lesson-closed.js';
@@ -15,6 +18,7 @@ export { observeLearnerResponses } from './learning/observations.js';
 export { checkSubTask } from './learning/check-subtask.js';
 export { submitAnonymousSurvey } from './learning/survey.js';
 export { deleteConversation } from './messaging/delete.js';
+export { openClassChats, classChatFollows, classChatPeople, classChatsFollowOrg } from './messaging/class-chat.js';
 export { startChat } from './messaging/start.js';
 export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
@@ -30,11 +34,13 @@ export { openClassNotebook, notebookLessonChanged, notebookTopicChanged } from '
 export { resolveLearnerSignIn } from './learning/join.js';
 export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from './media/script-access.js';
 export { makeLessonCode, lessonCode, clearLessonCodes } from './media/lesson-code.js';
+export { phonePictures, tidyPhonePictures } from './media/phone-pictures.js';
 export { minigameLink, minigamePlay, tidyMinigames } from './minigames/index.js';
 export { mediaPage, recordingBinned } from './media/public-media.js';
 export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';
+export { ownCall } from './calls/index.js';
 export { lessonRecording } from './learning/recordings.js';
 export { buildLearningReport, reportEndedLesson, reportInactiveLessons } from './learning/reports.js';
 // The one piece of ELT Suite that runs on a server: a super admin signs in as a teacher or a
@@ -49,7 +55,9 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
+import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
+import { whoBlocked } from './safety/pairs.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
@@ -75,6 +83,7 @@ export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { pronunciationSuggest, pronunciationTry } from './pronunciation/index.js';
 export { writingFeedback } from './writing/index.js';
+export { answerReport, blockPerson, messageWords, reportReaders, sendReport, whyNotSent, wordsNotAllowed } from './safety/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
 const OWNER = 'ardanurioglu@gmail.com';
 
@@ -143,19 +152,27 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   // A call just started in this chat: everyone else in it gets an incoming call notification.
   const call = d?.call;
   if (call?.at && !call.ended && before?.call?.at !== call.at && Date.now() - call.at < 60e3) {
-    const keys = (d.members ?? []).filter((k) => k !== call.by);
+    const all = (d.members ?? []).filter((k) => k !== call.by), blocked = await whoBlocked(getFirestore(), all, call.by).catch(() => new Set());
+    const keys = all.filter((k) => !blocked.has(k));
     const title = d.kind === 'group' ? groupName(d) : call.byName || 'Incoming call';
     if (keys.length) await sendTo(keys, { title: String(title).slice(0, 80), body: callBody(call.kind, call.byName), link: `/messages?c=${event.params.chatId}`, tag: 'call-' + event.params.chatId, call: '1' }, 60);
   }
-  if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt) return;
+  if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt || d.shut) return;
   // "Started a call" messages: the call notification already said so.
   if (call?.at && d.last.by === call.by && Math.abs(d.lastAt - call.at) < 15e3) return;
+  // The class chat during an online lesson is beside the lesson, so nobody's phone rings for it.
+  if (isClassChat(d) && d.classId) {
+    const live = (await getFirestore().doc(`classes/${d.classId}/live/state`).get()).data();
+    if (live?.teaching && live.chat && Date.now() - (live.updatedAt?.toMillis?.() ?? 0) < 10 * 60e3) return;
+  }
   const to = (d.members ?? []).filter((k) => k !== d.last.by && (d.seen?.[k] ?? 0) < d.lastAt && (d.pushed?.[k] ?? 0) < d.lastAt);
   if (!to.length) return;
   // Anyone recording in the studio gets the message quietly: no phone notification.
   const quietDocs = await getFirestore().getAll(...to.map((k) => getFirestore().doc(`quiet/${k}`))).catch(() => []);
   const quietNow = new Set(quietDocs.filter((q) => q.exists && Number(q.get('until')) > Date.now()).map((q) => q.id));
-  const loud = to.filter((k) => !quietNow.has(k));
+  // Nobody is told about a message from somebody they have blocked. If we can't tell who that is, they hear of it.
+  const blocked = await whoBlocked(getFirestore(), to, d.last.by).catch(() => new Set());
+  const loud = to.filter((k) => !quietNow.has(k) && !blocked.has(k));
   if (!loud.length) return;
   const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
   const who = String(d.last.name || '').split(' ')[0];
@@ -173,6 +190,13 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
   const before = event.data?.before.data();
   if (!r?.at || before?.at === r.at || Date.now() - r.at < 0 || Date.now() - r.at > 60e3) return;
   await sendTo([event.params.key], { title: String(r.title || r.byName || 'Incoming call').slice(0, 80), body: callBody(r.kind, r.byName), link: '/', tag: 'ring-' + event.params.key, call: '1' }, 60);
+});
+
+// How a report ended, or that a class has one: the notice waits in Messages, and this says only that it is there.
+export const pushReportNews = onDocumentWritten({ document: 'reportNews/{id}', region: 'us-central1', maxInstances: 2 }, async (event) => {
+  const n = event.data?.after.data();
+  if (!n?.to || event.data.before.exists) return;
+  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: '/messages', tag: 'report-' + event.params.id }, 86400);
 });
 
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';

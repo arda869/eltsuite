@@ -7,7 +7,7 @@ import { C, clamp, ease, picsOf, scatter, type Cutter, type Sheet } from './shee
 // Track dash, simple: a street in a paper town. Whoever plays runs along it, and houses, trees and gates of flat paper stand up on both
 // sides and come nearer. The run, and what is met on it, is worked out in dashRules.ts, the same as in the other looks (three/track.ts).
 
-const WIDE = 2.15, LATE = 1.4, SEE = 66, HOVER = { x: 2.98, y: 4.52, z: -2, s: 1.3 }, LAND = 1.5, SIZE = [2, 0.92], TOP = 3.05, M = 110, FAR = -72, PACE = 9;
+const WIDE = 2.15, LATE = 1.4, SEE = 66, LAND = 1.5, SIZE = [2, 0.92], TOP = 3.05, M = 110, FAR = -72, PACE = 9;
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | undefined> = { a: 'left', d: 'right', w: 'up', s: 'down' }, LANES: [string, string][] = [[C.red, C.rust], [C.yellow, C.gold], [C.teal, C.pine]];
 type Item = { kind: Exclude<Thing3, ''>; lane: Lane; t: number; hit: number };
 type Star = { c: Coin; t: number; got: number };
@@ -34,7 +34,7 @@ export function track(s: Sheet): World {
   const settle = (l: Lane) => { told = true; through = l; api.reply(`g:${l}:${stars}`); };
   /** With nothing moving by itself: it goes to that track, and through. */
   const go = (l: Lane) => { if (over || told || !answers[l]) return; const v = steer3(now3, steered, api.now()?.g ?? now, l); if (v) api.steer(v); settle(l); };
-  const hits = () => { if (over || !asked) { api.hits([]); return; } api.hits(boards.flatMap((b, l) => { const a = answers[l]; return a ? [{ id: 'l' + l, label: a.w, x: b.x / s.w, y: b.y / s.h, w: (SIZE[0] * b.s) / s.w, h: Math.max(0.2, (SIZE[1] * b.s) / s.h), key: String(l + 1) }] : []; })); };
+  const hits = () => { if (over || !asked) { api.hits([]); return; } api.hits(boards.flatMap((b, l) => { const a = answers[l]; return a ? [{ id: 'l' + l, label: a.w, x: b.x / s.w, y: b.y / s.h, w: (SIZE[0] * b.s) / s.w, h: Math.max(0.12, (SIZE[1] * b.s) / s.h), key: String(l + 1) }] : []; })); };
 
   const country = (c: Cutter) => {
     const { l, t, r } = c.all, hz = 258; c.fill(C.sky).sun(s.w * 0.82, 96, 52); for (let i = 0; i < 6; i++) c.cloud(l + (i + 0.5) * ((r - l) / 6), 30 + (i % 3) * 58, 0.6 + (i % 3) * 0.16); for (let y = -70; y > t; y -= 120) c.cloud(500 + (scatter(y) - 0.5) * 700, y, 0.8);
@@ -133,12 +133,13 @@ export function track(s: Sheet): World {
       for (const p of dust) { const k = (g - p.t) / 0.5; list.push({ z: 0.1, draw: () => stand(s.piece('dust', [-20, -20, 20, 20], (q) => q.disc(0, 0, 18, C.cream, 1)), p.x, 0.12 + k * 0.24, 0.25 + (far - p.far) * 0.3, { size: 0.15 + Math.sin(Math.min(1, k * 1.15) * Math.PI) * 0.8 }) }); }
       list.push({ z: 0, draw: () => runner(at, X) }); list.sort((a, b) => a.z - b.z).forEach((q) => q.draw());
       here = at.lane;
+      const row = api.zones().field, most = Math.min(56, ...answers.filter((a) => a && !a.p).map((a) => s.fit(a!.w, SIZE[0] * 110 * 0.82, SIZE[1] * 110 * 0.82, { most: 56, lines: 2 }).size));
       boards = answers.map((a, l) => {
         const good = a?.w === right, come = over || calm ? 1 : ease((g - (from + leg.ask - 0.1)) / 0.5), k = over || calm ? 0 : ease((g - (T0 - LAND)) / (LAND - 0.25)), sway = calm ? 0 : Math.sin(g * 1.7 + l * 2) * 0.05;
-        const x0 = camX * 0.97 + (over ? 0 : (l - 1) * HOVER.x), y0 = HOVER.y + (1 - come) * 6 + sway, big = HOVER.s * (over ? 1.15 + Math.sin(Math.min(1, sofar / 0.35) * Math.PI) * 0.15 : 1), [x, y, m] = see(x0 + ((l - 1) * WIDE - x0) * k, y0 + (TOP - y0) * k, HOVER.z + (gz + 0.12 - HOVER.z) * k), size = m * (big + (1 - big) * k);
+        const [gx, gy, gm] = see((l - 1) * WIDE, TOP, gz + 0.12), hx = (row.x + row.w * (over ? 0.5 : (l + 0.5) / 3)) * s.w, hy = (row.y + row.h * 0.54) * s.h - (1 - come) * 420 + sway * 40, big = Math.min((row.w * s.w * 0.31) / SIZE[0], (row.h * s.h) / SIZE[1] / 1.02) * (over ? 1.1 + Math.sin(Math.min(1, sofar / 0.35) * Math.PI) * 0.15 : 1), x = hx + (gx - hx) * k, y = hy + (gy - hy) * k, size = big + (gm - big) * k;
         if (a && (over ? good && g < overAt + 2.6 : show)) {
           const w = SIZE[0] * 110, h = SIZE[1] * 110, lit = !over && l === here && !calm, how = over ? 'right' : 'plain';
-          s.at(x, y, () => { if (k < 0.98) s.put(s.piece('float' + l, [-46, -132, 46, 6], (q) => { q.strip('M0 4Q5-14 0-36', C.cream, 4, 1).disc(0, -84, 38, LANES[l][0], 2, 46).inside((z) => z.ellipse(0, -84, 38, 46, 0, 0, 6.2832), () => { q.g.globalAlpha = 0.6; q.rect(0, -140, 60, 120, LANES[l][1], 0, 0); q.g.globalAlpha = 1; }).poly([[-8, -32], [8, -32], [0, -44]], LANES[l][1], 1); }), 0, -h * 0.48, { alpha: 1 - k }); s.put(s.label(a.w, w, h, { how, most: 56, lines: 2, sh: 2, r: 9, fill: lit ? '#fbdf9b' : C.cream, pic: pics(a.p) }), 0, 0); s.put(s.piece('tab' + l, [-w / 2, -8, w / 2, 8], (q) => q.rect(-w / 2 + 8, -6, w - 16, 9, LANES[l][0], 4, 0)), 0, h / 2 - 7); }, { size: size / 110, turn: calm ? 0 : Math.sin(g * 1.3 + l) * 0.012 * (1 - k) });
+          s.at(x, y, () => { if (k < 0.98) s.put(s.piece('float' + l, [-46, -132, 46, 6], (q) => { q.strip('M0 4Q5-14 0-36', C.cream, 4, 1).disc(0, -84, 38, LANES[l][0], 2, 46).inside((z) => z.ellipse(0, -84, 38, 46, 0, 0, 6.2832), () => { q.g.globalAlpha = 0.6; q.rect(0, -140, 60, 120, LANES[l][1], 0, 0); q.g.globalAlpha = 1; }).poly([[-8, -32], [8, -32], [0, -44]], LANES[l][1], 1); }), 0, -h * 0.48, { alpha: 1 - k }); s.put(s.label(a.w, w, h, { how, most, lines: 2, sh: 2, r: 9, fill: lit ? '#fbdf9b' : C.cream, pic: pics(a.p) }), 0, 0); s.put(s.piece('tab' + l, [-w / 2, -8, w / 2, 8], (q) => q.rect(-w / 2 + 8, -6, w - 16, 9, LANES[l][0], 4, 0)), 0, h / 2 - 7); }, { size: size / 110, turn: calm ? 0 : Math.sin(g * 1.3 + l) * 0.012 * (1 - k) });
         }
         return { x, y, s: size };
       });

@@ -31,13 +31,14 @@ jobs:
           # Every script and server file, not a list of names: a new import must not stop the emails (test/digest-files.test.mjs).
           mkdir -p "$RUNNER_TEMP/d" && cp scripts/*.mjs "$RUNNER_TEMP/d/"
           cp -r functions "$RUNNER_TEMP/functions"
-          # The app's own repeat rules (src/lib/repeat.ts), for meeting invitations.
-          npx --yes esbuild@0.24.0 src/lib/repeat.ts --bundle --format=esm --platform=node --outfile="$RUNNER_TEMP/d/repeat.mjs" --log-level=warning || echo "Could not build the repeat rules this time."
+          # Above both folders, so the scripts and the server files find the same packages.
+          cd "$RUNNER_TEMP"
+          npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12 firebase-functions@6 nodemailer@6 imapflow@1 mailparser@3 >/dev/null
           cd "$RUNNER_TEMP/d"
-          npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12 nodemailer@6 imapflow@1 mailparser@3 >/dev/null
           space_status=0
           node space.mjs || space_status=$?
           if [ "$space_status" -ne 0 ]; then echo "Space could not be measured this time."; fi
+          node own-calls.mjs || echo "Our own calls could not be counted this time."
           node video.mjs || echo "Video rooms could not be made this time."
           push_status=0
           node push.mjs || push_status=$?

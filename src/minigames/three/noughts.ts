@@ -27,8 +27,12 @@ type Table = {
 /** How many letters a square can hold and still be read on a phone. Longer ones, and the squares show their numbers. */
 const FITS = { 3: 30, 4: 14 } as Record<number, number>;
 
+/** The board is as high as the frame, less a little. */
+const WHOLE = { left: 0, right: 1, top: 0.03, bottom: 0.97 };
+
 function played(stage: Stage, t: Table): World {
   const { api } = stage, all = playable(api.game.items ?? [], 'noughts'), { size } = boardOf(api.game.settings), n = size * size, short = all.every((i) => i.w.length <= FITS[size]);
+  const most = short ? stage.kit.oneSize(all.map((i) => (pictureAt(i, 'w') ? '' : i.w)), 0.82 / 0.68) : undefined;
   let game = '', seen = '', side: Side = 0, won: Side | null = null, over = false, now = 0, drawn = 9;
   t.line.visible = false; t.board.add(t.line);
   const read = () => {
@@ -41,7 +45,7 @@ function played(stage: Stage, t: Table): World {
     // A new game, or the same one played again.
     if (s.id !== game) {
       game = s.id; t.line.visible = false; won = null;
-      t.squares.forEach((x, q) => { if (x.mark) t.board.remove(x.mark); x.mark = null; x.side = null; x.face.visible = true; const it = all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)]; x.face.set(short ? { w: it.w, p: pictureAt(it, 'w') } : { w: String(q + 1) }); });
+      t.squares.forEach((x, q) => { if (x.mark) t.board.remove(x.mark); x.mark = null; x.side = null; x.face.visible = true; const it = all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)]; x.face.set(short ? { w: it.w, p: pictureAt(it, 'w') } : { w: String(q + 1) }, undefined, most); });
     }
     t.squares.forEach((x, q) => {
       const v = s.board[q];
@@ -94,7 +98,7 @@ const spots = (size: number, w: number): V3[] => Array.from({ length: size * siz
 export function gardenBoardWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { size } = boardOf(api.game.settings), W = 7.05 / size, F = -3.6;
   scene.add(kit.sky('#3f9df2', '#a9e0ff', '#eaf8ff', { dir: [-0.5, 0.45, -0.8], color: '#fff3c4', power: 0.6 })); scene.fog = new T.Fog('#c3e8fb', 30, 110);
-  stage.light('#fff0cf', 3.1, [-6, 10, 9], '#d8efff', '#8fb765', 1.2, 13); stage.aim(new T.Vector3(0, 0.1, 0), [0, 0.2, 1], 13.9);
+  stage.light('#fff0cf', 3.1, [-6, 10, 9], '#d8efff', '#8fb765', 1.2, 13); { const r = 7.05 / 2 + 0.52; stage.frame([[-r, 0.2 - r, 0], [r, 0.2 - r, 0], [-r, 0.2 + r, -0.5], [r, 0.2 + r, -0.5]], [0, 0.1, 1], WHOLE); }
   const set = new T.Group(), grass = kit.mat('#7fcb52', { rough: 0.9, coat: 0, sheen: '#eaffb0' });
   set.add(mesh(kit.sph, grass, 0, F - 9.2, -1, [30, 9.6, 14]), mesh(kit.sph, kit.mat('#6fbd4c', { rough: 0.95, coat: 0 }), -22, F - 5, -26, [24, 11, 12]), mesh(kit.sph, kit.mat('#8ad062', { rough: 0.95, coat: 0 }), 20, F - 6, -30, [28, 13, 12]));
   for (const [x, z, s, c] of [[-8.2, -5, 2.1, '#4fae5a'], [-11.6, -3, 2.5, '#3f9c55'], [8.6, -5.4, 2.3, '#5bb85c'], [12.2, -3.4, 2.7, '#46a552'], [-15.5, -7, 2.8, '#58b35f'], [16.6, -8, 3, '#4fae5a'], [-5.6, -9, 2, '#66bf62'], [5.4, -9.5, 2.1, '#58b35f']] as const) { const o = kit.tree(c, s); o.position.set(x, F - 0.1 - Math.abs(x) * 0.05, z); set.add(o); }
@@ -139,7 +143,7 @@ export function gardenBoardWorld(stage: Stage): World {
 export function cafeBoardWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { size } = boardOf(api.game.settings), W = 6.9 / size, F = -7;
   scene.background = new T.Color('#120d0c'); scene.fog = new T.Fog('#120d0c', 20, 52);
-  stage.light('#ffdcb4', 0.62, [-7, 10, 4], '#8f86a8', '#2a1a12', 0.55, 13); stage.aim(new T.Vector3(0, 0, 0.05), [0, 1.38, 1], 13.9);
+  stage.light('#ffdcb4', 0.62, [-7, 10, 4], '#8f86a8', '#2a1a12', 0.55, 13); { const r = 6.9 / 2 + 0.35; stage.frame([[-r, 0, -r], [r, 0, -r], [-r, 0, r], [r, 0, r]], [0, 4, 1], WHOLE); }
   // The floor below, laid in wood, and two chairs drawn up to the table.
   scene.add(herringbone(kit, ['#5a3a26', '#4d3020', '#654330'], F, 0.9, 34));
   const brass = metal(kit, '#f0bd66', 0.3, 13, 0.34), pale = kit.keep(new T.MeshPhysicalMaterial({ color: '#f3ece0', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 3 })), black = surfaced(kit, stone(kit, '#171b20', '#c9d2dc', '#e0b260'), { rough: 0.22, coat: 0.9 });

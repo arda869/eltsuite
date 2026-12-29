@@ -3,6 +3,7 @@ import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
 import { frame, pad, h1, small, esc } from './email-layout.js';
+import { blockedBy } from '../safety/pairs.js';
 import { collectSummaryBatch, digestCursor, mayHaveEligibleMessage } from './digest-logic.js';
 import { saidIn } from '../messaging/preview.js';
 import { groupName } from '../messaging/group-name.js';
@@ -37,11 +38,11 @@ export const sendUnreadMessageSummaries = onSchedule({
     if (!uid) continue;
     const after = Number(profile.msgPrefs?.after ?? 15) * 60000;
     const chats = await db.collection('chats').where('members', 'array-contains', uid).get();
-    const cutoff = now - after;
+    const cutoff = now - after, blocked = await blockedBy(db, uid);
     const waiting = [];
     for (const chat of chats.docs) {
       const data = chat.data();
-      if ((learner && data.emailThread) || !mayHaveEligibleMessage(data, uid, cutoff)) continue;
+      if (data.shut || (learner && data.emailThread) || !mayHaveEligibleMessage(data, uid, cutoff)) continue;
       const cursor = digestCursor(data, uid);
       const base = chat.ref.collection('msgs').where('at', '<=', cutoff)
         .orderBy('at', 'asc').orderBy(FieldPath.documentId(), 'asc');
@@ -50,7 +51,7 @@ export const sendUnreadMessageSummaries = onSchedule({
       if (resume && Number.isFinite(Number(resume.at)) && typeof resume.id === 'string') {
         source = source.startAfter(Number(resume.at), resume.id);
       }
-      const { processed, marker, count, preview, more, scanAfter } = await collectSummaryBatch(source, cursor, cutoff, uid);
+      const { processed, marker, count, preview, more, scanAfter } = await collectSummaryBatch(source, cursor, cutoff, uid, { skip: blocked });
       if (!processed) {
         if (data.digestedPending?.[uid]) await chat.ref.update({
           [`digestedPending.${uid}`]: more,

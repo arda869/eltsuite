@@ -1,4 +1,4 @@
-import { PHONE } from '../lib/useMedia';
+import { PHONE, hasTabs } from '../lib/useMedia';
 import { usePullDown, byTouch } from '../lib/touch';
 import { pasteThingFrom } from '../things/listen';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
@@ -25,8 +25,8 @@ import './lessonMode.css';
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now, or where it can be used: a phone shows it too, under the name. */ why?: boolean; group?: string; next?: boolean; letter?: string; /** One of the buttons a row shows when a finger moves it to the left (components/phone/RowSwipe): its short word. */ swipe?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 
@@ -36,7 +36,7 @@ let setter: ((o: Open) => void) | null = null;
 // data-menu-row, and the page-wide menu below shows the button's own list where the pointer is.
 const MORE = new WeakMap<Element, (button: HTMLElement) => MenuItem[]>();
 export const moreRef = (items: (button: HTMLElement) => MenuItem[]) => (el: HTMLElement | null) => { if (el) { el.dataset.more = ''; MORE.set(el, items); } };
-function rowMenu(t: HTMLElement): { button: HTMLElement; items: MenuItem[] } | null {
+export function rowMenu(t: HTMLElement): { button: HTMLElement; items: MenuItem[] } | null {
   const row = t.closest<HTMLElement>('[data-menu-row]');
   const button = row && [...row.querySelectorAll<HTMLButtonElement>('[data-more]')].find((b) => b.closest('[data-menu-row]') === row && !b.disabled);
   return button ? { button, items: MORE.get(button)!(button) } : null;
@@ -69,10 +69,11 @@ export function openLetters(title: string, items: Exclude<MenuItem, 'sep'>[]) {
 }
 
 // The second list of a menu (“New ›”): it comes where the first one was.
-let last: { x: number; y: number; anchorTop?: number } = { x: 0, y: 0 };
-export const openNext = (items: MenuItem[]) => void setter?.({ ...last, items, sheet: phoneSheet() });
+let last: NonNullable<Open> = { x: 0, y: 0, items: [] };
+export const openNext = (items: MenuItem[]) => { const { x, y, anchorTop, page } = last, before = last; setter?.({ x, y, anchorTop, page, items, sheet: phoneSheet(), back: () => setter?.(before) }); };
 
 // spelling: the words offered for a word underlined in red (spellingAt), above the rest.
+const pageOf = (t: EventTarget | null) => (t as Node | null)?.ownerDocument ?? undefined;
 export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], spelling: SpellingOffer | null = null) {
   const list = items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i - 1] !== 'sep'));
   if (!list.length || !setter) return;
@@ -80,16 +81,25 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
   e.stopPropagation();
   pointed = null;
   if (e.type === 'contextmenu') buzz('tick'); // held with a finger: a computer has nothing that vibrates
-  setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet() });
+  setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet(), page: pageOf(e.target) });
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
-// when it closes, so the button can turn its chevron back.
-export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
-  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose }); }
+// when it closes, so the button can turn its chevron back. back: this is a second list, and a phone's Back goes to the first.
+export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void, back?: () => void) {
+  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose, back }); }
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: el.ownerDocument.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose, back, page: el.ownerDocument });
+}
+
+// A long menu on a phone ends inside a row, above Cancel: a row that is cut says that there is more.
+function cutARow(menu: HTMLElement) {
+  menu.style.maxHeight = '';
+  const over = menu.scrollHeight - menu.clientHeight, foot = menu.querySelector<HTMLElement>('.ctx-cancel');
+  if (over < 1 || !foot) return;
+  const end = foot.offsetTop, row = [...menu.querySelectorAll<HTMLElement>('.ctx-item:not(.ctx-cancel)')].filter((r) => r.offsetTop + r.offsetHeight * .7 <= end).at(-1);
+  if (row) menu.style.maxHeight = `${menu.offsetHeight - (end - row.offsetTop - row.offsetHeight * .7)}px`;
 }
 
 // The words selected on the page, when the click is on them (or the menu key was pressed): never words elsewhere.
@@ -104,7 +114,7 @@ export function MenuHost() {
   const [open, setOpen] = useState<Open>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
   useEffect(() => {
@@ -136,7 +146,7 @@ export function MenuHost() {
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
       // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
-      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') } as MenuItem] : []), { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)
@@ -155,40 +165,42 @@ export function MenuHost() {
   }, []);
   useLayoutEffect(() => {
     if (!open || !ref.current) return setPos(null);
-    if (open.sheet) return setPos({ left: 0, top: 0 });
+    const view = open.page?.defaultView ?? window;
+    if (open.sheet) { cutARow(ref.current); return setPos({ left: 0, top: 0 }); }
     const r = menuSize(ref.current);
     // Right-click: 4 px from the pointer, flipping only at the window's edge.
-    if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r));
+    if (open.anchorTop === undefined) return setPos(placeAtPointer(open, r, { w: view.innerWidth, h: view.innerHeight }));
     // Leave a little room for subpixel rounding on short phone viewports.
     const inset = 10;
-    const below = window.innerHeight - open.y - inset;
+    const below = view.innerHeight - open.y - inset;
     const above = (open.anchorTop ?? open.y) - inset;
     const top = r.height > below && above > below ? (open.anchorTop ?? open.y) - r.height - 4 : open.y;
-    setPos({ left: Math.max(inset, Math.min(open.x, document.documentElement.clientWidth - r.width - inset)), top: Math.max(inset, Math.min(top, window.innerHeight - r.height - inset)) });
+    setPos({ left: Math.max(inset, Math.min(open.x, view.document.documentElement.clientWidth - r.width - inset)), top: Math.max(inset, Math.min(top, view.innerHeight - r.height - inset)) });
   }, [open]);
   useEffect(() => {
     if (!open) return;
+    const view = open.page?.defaultView ?? window;
     const close = (e: Event) => {
       if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
       if ((e.type === 'mousedown' || e.type === 'pointerdown' || e.type === 'touchmove' || e.type === 'wheel') && ref.current?.contains(e.target as Node)) return;
       if (e.type === 'resize' && open.sheet) return;
       setOpen(null);
     };
-    window.addEventListener('mousedown', close, true);
-    window.addEventListener('pointerdown', close, true);
-    window.addEventListener('keydown', close);
-    window.addEventListener('blur', close);
-    window.addEventListener('resize', close);
-    window.addEventListener('wheel', close, true);
-    window.addEventListener('touchmove', close, true);
+    view.addEventListener('mousedown', close, true);
+    view.addEventListener('pointerdown', close, true);
+    view.addEventListener('keydown', close);
+    view.addEventListener('blur', close);
+    view.addEventListener('resize', close);
+    view.addEventListener('wheel', close, true);
+    view.addEventListener('touchmove', close, true);
     return () => {
-      window.removeEventListener('mousedown', close, true);
-      window.removeEventListener('pointerdown', close, true);
-      window.removeEventListener('keydown', close);
-      window.removeEventListener('blur', close);
-      window.removeEventListener('resize', close);
-      window.removeEventListener('wheel', close, true);
-      window.removeEventListener('touchmove', close, true);
+      view.removeEventListener('mousedown', close, true);
+      view.removeEventListener('pointerdown', close, true);
+      view.removeEventListener('keydown', close);
+      view.removeEventListener('blur', close);
+      view.removeEventListener('resize', close);
+      view.removeEventListener('wheel', close, true);
+      view.removeEventListener('touchmove', close, true);
     };
   }, [open]);
   // In a list that shows letters, a letter chooses. It is read before the menu's own keys, where one jumps to a row.
@@ -227,10 +239,11 @@ export function MenuHost() {
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
             aria-label={it.hint ? it.label : undefined}
+            aria-description={it.why ? it.hint : undefined}
             aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
-              last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
+              last = open;
               setOpen(null);
               if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
               it.onClick();
@@ -238,7 +251,7 @@ export function MenuHost() {
           >
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
-            {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.hint && <span className={'ctx-hint' + (it.why ? ' is-why' : '')}>{it.hint}</span>}
             {it.letter && <kbd className="ctx-letter">{it.letter}</kbd>}
             {it.next && <Chevron side size={12} />}
             {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
@@ -253,6 +266,6 @@ export function MenuHost() {
       )}
     </div>
     </>,
-    document.body,
+    open.page?.body ?? document.body,
   );
 }

@@ -18,6 +18,12 @@ const api = async (path, body, method = body ? 'POST' : 'GET') => {
   return { ok: r.ok, status: r.status, j };
 };
 const DAY = 864e5;
+const randomPart = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+// Nobody teaches in the class's room now, and no visitor was let in within the last half hour.
+async function lessonOver(c, v) {
+  const live = (await c.ref.collection('live').doc('state').get()).data();
+  return Date.now() - v.visited > 30 * 60000 && !(live?.teaching && Date.now() - (live.updatedAt?.toMillis?.() ?? 0) < 10 * 60000);
+}
 const classes = await db.collection('classes').where('status', '==', 'active').get();
 let made = 0;
 for (const c of classes.docs) {
@@ -29,8 +35,11 @@ for (const c of classes.docs) {
     const u = await api('/rooms/' + v.room, { properties: { enable_chat: false } });
     if (u.ok) await c.ref.set({ video: { ...v, noChat: true } }, { merge: true });
   }
-  if (v.url && fresh) continue;
-  const name = ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  // Visitors were let into this room (functions/learning/visitors-core.js). Once the lesson is over the class gets a new
+  // room, so nobody from outside keeps a link that works.
+  const was = v.visited && v.room && (await lessonOver(c, v)) ? v.room : null;
+  if (v.url && fresh && !was) continue;
+  const name = ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50) + (was ? '-n' + randomPart(8) : /-n[a-z2-9]{8}$/.exec(v.room ?? '')?.[0] ?? '');
   let room = await api('/rooms', { name, privacy: 'public', properties: { enable_screenshare: true, enable_chat: false, enable_prejoin_ui: true, start_video_off: true, start_audio_off: true, max_participants: 40, enable_people_ui: true } });
   if (!room.ok) room = await api('/rooms/' + name);
   if (!room.ok) {
@@ -43,9 +52,15 @@ for (const c of classes.docs) {
     console.log('No host key for', c.id, tok.status);
     continue;
   }
-  await c.ref.set({ video: { url: room.j.url, room: name, at: Date.now(), noChat: true } }, { merge: true });
+  await c.ref.set({ video: { url: room.j.url, room: name, at: Date.now(), noChat: true, ...(was ? { visited: null, paused: false } : {}) } }, { merge: true });
   await c.ref.collection('video').doc('host').set({ token: tok.j.token, exp });
   made++;
+  if (was) {
+    // Its minutes still count for the organisation this month.
+    const org = c.data().org || (await db.collection('accounts').doc(c.data().teacherId).get()).data()?.org;
+    if (org) await db.collection('callUse').doc(was).set({ org, by: c.data().teacherId, at: Date.now() }, { merge: true });
+    await api('/rooms/' + was, undefined, 'DELETE');
+  }
 }
 console.log(`Video rooms: ${made} made or renewed.`);
 
@@ -115,10 +130,12 @@ try {
     if (list.length < 100) break;
     after = list[list.length - 1].id;
   }
+  // Calls on our own tool, counted as they end (functions/calls/own-core.js).
+  const ours = (await db.doc(`ownCallUse/${month}`).get()).data()?.orgs ?? {};
   for (const [id, od] of orgs) {
     const o = od.data();
     const taped = Math.round((recorded.get(id) ?? 0) / 60);
-    const used = Math.round(minutes.get(id) ?? 0) + taped;
+    const used = Math.round((minutes.get(id) ?? 0) + (ours[id]?.length ?? 0)) + taped;
     if (o.usage?.month !== month || Math.round(o.usage?.callMinutes ?? -1) !== used || (o.usage?.recordedMinutes ?? 0) !== taped) await od.ref.update({ 'usage.callMinutes': used, 'usage.recordedMinutes': taped, 'usage.month': month });
     const limit = o.limits?.callMinutes;
     const over = typeof limit === 'number' && used >= limit;
@@ -176,7 +193,16 @@ for (let i = free; i < POOL; i++) {
 }
 console.log(`Call rooms: ${added} added, ${gone} cleared, ${free + added} ready.`);
 
-// Call links point at a room for as long as a call lasts: old ones go.
-const links = await db.collection('callLinks').where('at', '<', Date.now() - 10 * 3600e3).get();
-for (const d of links.docs) await d.ref.delete();
-console.log(`Call links: ${links.size} old ones cleared.`);
+// Call links point at a room for as long as a call lasts: old ones go. A meeting's link is made when the meeting is
+// saved, often days before, so it stays until the meeting has had its last time.
+const { endOf } = await import('../functions/notifications/session-invitations-logic.js');
+let cleared = 0;
+for (const d of (await db.collection('callLinks').where('at', '<', Date.now() - 10 * 3600e3).get()).docs) {
+  if (d.data().sessionId) {
+    const s = await db.collection('sessions').doc(d.data().sessionId).get(), ends = s.exists && !s.data().cancelled ? endOf(s.data()) : 0;
+    if (ends === null || ends > Date.now() - 10 * 3600e3) continue;
+  }
+  await d.ref.delete();
+  cleared++;
+}
+console.log(`Call links: ${cleared} old ones cleared.`);

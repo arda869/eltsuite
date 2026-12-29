@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { arrayUnion, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, db } from '../../lib/firebase';
+import { aiAnswer, aiCallable, askAiYes } from '../../lib/aiYes';
+import { db } from '../../lib/firebase';
 import { currentOrg } from '../../lib/admin';
 import { hereNow, pieceIds, soundUrl, toBase64 } from '../../lib/archive';
 import { msgsCol, sendMsg, type Chat, type Msg, type Person } from '../../lib/chat';
@@ -38,6 +38,9 @@ export async function sendVoice(c: Chat, me: Person, v: { blob: Blob; secs: numb
     batch.set(media, { kind: 'audio', type: 'audio/mpeg', size: 0, parts, duration: secs, msg: mid, createdAt: serverTimestamp() });
   });
 }
+/** Before somebody's first voice note: may AI write down what they say? Their answer is kept and not asked for again here,
+ *  and the note is sent either way. */
+export async function askForWords() { if (aiAnswer() === null && currentOrg()?.policy?.voiceWords !== false) await askAiYes('voice').catch(() => false); }
 export const voiceUrl = (chatId: string, v: Voice) => soundUrl('chat:' + chatId, v.media, { kind: 'audio', type: 'audio/mpeg', size: 0, parts: v.parts });
 export async function forwardVoice(from: Chat, m: Msg, to: Chat, me: Person, fwd: Msg['fwd']) {
   const blob = await (await fetch(await voiceUrl(from.id, m.voice!))).blob();
@@ -61,4 +64,4 @@ export function useSaid(chatId: string, m: Msg): Said | null {
   if (!open) return said;
   return { ...said, state: serverNow() - (said?.at ?? m.at) > SLOW ? 'failed' : 'writing' };
 }
-export const askAgain = (chatId: string, msgId: string) => httpsCallable(getFunctions(app, 'us-central1'), 'voiceNoteWords', { timeout: 240000 })({ chatId, msgId });
+export const askAgain = (chatId: string, msgId: string) => aiCallable('voiceNoteWords', { timeout: 240000 })({ chatId, msgId });

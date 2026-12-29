@@ -6,7 +6,7 @@ import {beginAttempt,settleAttempt} from '../../functions/costs/ledger.js';
 import {normaliseUsage,usageObservations,calculateCost,GOOGLE_SPEECH_MODELS} from '../../functions/costs/pricing.js';
 
 function memoryDb() {
- const data=new Map([['users/teacher',{role:'teacher'}]]);
+ const data=new Map([['users/teacher',{role:'teacher'}],['aiAgreements/teacher',{answer:'yes'}]]);
  let queue=Promise.resolve();
  const snap=path=>{const value=structuredClone(data.get(path));return {exists:value!==undefined,get:key=>key.split('.').reduce((v,k)=>v?.[k],value),data:()=>value};};
  const db={data,doc(path){return {path,id:path.split('/').at(-1),get:async()=>snap(path),update:async patch=>data.set(path,{...data.get(path),...patch}),set:async(value,options)=>data.set(path,options?.merge?{...data.get(path),...value}:value)};},

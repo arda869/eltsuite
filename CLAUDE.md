@@ -309,6 +309,37 @@ the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`
 (`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
 session is online and its lesson, if it has one, is an online lesson.
 
+## What runs calls: Daily or our own tool
+
+Daily runs every call unless a super admin turns on our own tool for a kind of call (Super Admin → Apps → What runs calls,
+`admin/calls`: `oneToOne`, `together`). `startCallRoom` decides when a call starts, so a call that is on keeps its tool; its
+address then is `own:<id>`, not a Daily one. `src/lib/callEngine.ts` is the seam: every screen uses it, and Daily, our own
+(`src/lib/ownCall.ts`) and the test stand-in have the same methods and events. Keep a screen from asking which one it is.
+Our own calls are for two people in a chat: browser to browser, through Cloudflare's relay (TURN) whenever a learner is in
+the call, so neither device learns the other's address. The server (`functions/calls/own-core.js`) says who may be in, gives
+each a pass, turns off, removes, counts (`ownCallUse/{month}`, `scripts/own-calls.mjs`) and moves the call to a Daily room
+when a third person comes or the relay says no. The browsers find each other through `ownCalls/{id}` in the Realtime
+Database; its rules keep each to their own part. The key is two Firebase secrets, `CLOUDFLARE_TURN_KEY_ID` and
+`CLOUDFLARE_TURN_KEY_TOKEN`; without them the function is live, the switch says what is missing and Daily carries on
+(`functions/calls/preflight.mjs`). Check with `test/own-calls-access.mjs` and `test/own-calls-ui.mjs`: real calls between two
+pages through a small relay of our own (`test/relay.mjs`), with the network cut, slow and lossy.
+Class calls on our own tool may be chosen (`CLASS_CALLS_PROVEN` in `functions/calls/keys.js`), and none is until a super admin
+does. Two journeys in the release checks stand for it: seven whole pages, and a class of 13 (three whole pages and ten who only
+send, `test/light-senders.mjs`). If either stops passing, set that line to `false`. Thirteen whole pages need a larger computer
+than GitHub's: they run by hand (pr-checks.yml, “calls”). No real class of 13 has been in one yet: try one person, then a small class.
+Small classes a super admin chooses by class code (`admin/calls.classes`, up to 15 people) use Cloudflare's SFU
+(`src/lib/ownRoom.ts`, `functions/calls/classCall.js`, `sfu.js`; secrets `CLOUDFLARE_SFU_APP_ID`, `CLOUDFLARE_SFU_APP_TOKEN`).
+`classes/{id}.video.own` is there while the class uses ours; `video.url` is always its Daily room, which the teacher can move
+everyone to, and where the class goes by itself when a recording starts, a sixteenth person comes or the key is missing. A
+class changes tool only when nobody is in its rooms. Every step to Cloudflare goes through our function, and no page is ever
+told a session or track name. Groups of such a class each have a call of their own. Check with `test/own-rooms-ui.mjs`,
+which has up to seven whole pages, a class of 13 and a stand-in for the SFU (`test/sfu.mjs`).
+Everybody sees everybody there, so what costs is the small faces, sent to each person. A face is 180 lines: calm (9 pictures
+a second) while its owner is quiet, smooth while they speak. The teacher is at most 360 lines, and only a face somebody made
+larger is 720. A larger size is made only while a page asks for it. Faces that are folded away, scrolled out of sight or in
+a hidden tab aren't sent; voices always are, and a silent microphone sends almost nothing (`askFor`, `classSizes`,
+`quietWhenSilent` in `src/lib/ownCallPlan.ts`). `test/calls-data.mjs` measures the data; it isn't run at a release.
+
 ## Recording an online lesson
 
 Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no

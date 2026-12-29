@@ -1,5 +1,6 @@
+import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
-import { useRowSwipe } from '../lib/touch';
+import { byTouch } from '../lib/touch';
 import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -42,7 +43,7 @@ import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
-import { PhoneMain, usePhone } from './phone';
+import { PhoneMain, RowSwipe, usePhone } from './phone';
 import './class-page.css';
 import { later } from './later';
 const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
@@ -72,6 +73,12 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const close = async (patch: { hidden?: boolean; locked?: boolean }) => {
     if ((patch.hidden || patch.locked) && !(await mayClose(c.id, [item], patch.locked ? 'Lock' : 'Hide'))) return;
     save(patch, 'change it');
+  };
+  // With a finger there is a way back: a row is easily touched.
+  const hideOrShow = async () => {
+    const hidden = !item.hidden;
+    if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
+    await updateItem(c.id, item.id, { hidden }).then(() => showUndo(`“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}`, () => updateItem(c.id, item.id, { hidden: !hidden })), () => failed('change it'));
   };
   const save = (patch: Partial<Omit<Item, 'id'>>, what: string) => void updateItem(c.id, item.id, patch).catch(() => failed(what));
 
@@ -107,7 +114,8 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
     { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
-    { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => void close({ hidden: !item.hidden }) },
+    // An exam is shown from the ••• only: nobody is shown one by a slip.
+    { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', swipe: item.type === 'exam' ? undefined : item.hidden ? 'Show' : 'Hide', onClick: () => void (byTouch() ? hideOrShow() : close({ hidden: !item.hidden })) },
     { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) },
     'sep',
     ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
@@ -125,7 +133,8 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
       ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
-    { label: 'Share…', icon: 'person', onClick: () => setWin('share') },
+    { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') },
+    learnersLinkRow(item, topics),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -143,16 +152,8 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
     : null;
   const date = dateOnRow(item);
-  // Under a finger the row goes to the left to hide the lesson, or show it. An exam only from the ⋯: nobody is shown one by a slip.
-  const row = useRef<HTMLLIElement>(null);
-  useRowSwipe(row, data.edits && item.type !== 'exam' ? (item.hidden ? 'Show' : 'Hide') : undefined, () => void (async () => {
-    const hidden = !item.hidden;
-    if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
-    await updateItem(c.id, item.id, { hidden });
-    showUndo(`“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}`, () => updateItem(c.id, item.id, { hidden: !hidden }));
-  })().catch(() => failed('change it')));
   return (
-    <li ref={row} id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
+    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
       <ItemTile item={item} label />
       <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>
@@ -303,6 +304,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             const list = byTopic(t.id), shut = folded(t);
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
+                {teaches && byTouch() && <RowSwipe />}
                 <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
                 {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
@@ -310,6 +312,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
           })}
           {loose.length > 0 && (
             <section className="cw-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
+              {teaches && byTouch() && <RowSwipe />}
               {sortedTopics.length > 0 && <div className="cw-topic-head"><span className="topic-name">Not in a topic</span></div>}
               <ul className="cw-items">{rows(loose)}</ul>
             </section>
@@ -350,7 +353,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 // The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
-  const [printing, setPrinting] = useState(false);
+  const [printing, setPrinting] = useState(false), phone = usePhone();
   const [live, setLive] = useState<LiveState | null>(null);
   useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
@@ -361,14 +364,14 @@ function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items:
   if (!sessions) return <div className="ch-next is-coming" aria-hidden="true" />;
   const coming = comingUp(sessions, { [c.id]: items })[0], next = coming?.item ?? suggested(items, topics);
   if (!next) return null;
-  const mode = modeOfItem(next), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
+  const mode = modeOfItem(next), acts = edits && !(phone && canTeachLive(mode)), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
   const link = next.schedule?.url || (c.video?.url ? '' : c.meeting?.url);
   return <>
     <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : 'Next lesson · No date yet'} title={next.title}
       what={<><ItemTile item={next} size="sm" /><span>{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{coming?.item ? '' : ` · ${FROM_LIST}`}{next.hidden ? ' · hidden from learners' : ''}</span></>}
       acts={<>
-        {!edits ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
-        <Link className={'btn' + (edits ? '' : ' primary')} to={to}>Open the lesson</Link>
+        {!acts ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
+        <Link className={'btn' + (acts ? '' : ' primary')} to={to}>Open the lesson</Link>
         {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
       </>} />
     {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}

@@ -1,13 +1,12 @@
 import { isHere } from '../lib/site';
-import {getFunctions,httpsCallable} from 'firebase/functions';
-import {app} from '../lib/firebase';
+import { aiCallable } from '../lib/aiYes';
 export type Family='corpus'|'discourse'|'language-awareness'|'pragmatics'|'learner-development'|'research';
 export type Evidence={id:string;text:string;source:string;url:string;location:string;licence:string;origin:'source'|'teacher'|'ai'|'learner';shareAllowed:boolean;consent:boolean;date:string;context:string;sourceRef?:{classId:string;portfolioId:string};providerRef?:{provider:'sketchengine';corpusId:string;toknum:number}|{provider:'tatoeba';sentenceId:number}};
 export type AnalysisAnnotation={id:string;evidenceId:string;span:string;tag:string;note:string;rater:string;status:'suggested'|'confirmed';confidence?:'low'|'medium'|'high';origin:'teacher'|'ai'};
 export type Investigation={id?:string;schemaVersion:1;type:Family;title:string;fields:Record<string,string>;evidence:Evidence[];annotations:AnalysisAnnotation[];version:number};
 export type Packet=Pick<Investigation,'schemaVersion'|'type'|'title'|'evidence'|'annotations'>&{fields?:Record<string,string>};
 export type Embed={id:string;owner:string;investigationId:string;title:string;mode:'reference'|'snapshot';prompt:string;responses:boolean;data:Packet;target:{type:'class'|'doc'|'message';id:string}};
-export const api=async<T=any>(action:string,data:Record<string,unknown>={}):Promise<T>=>(await httpsCallable(getFunctions(app,'us-central1'),'appliedLinguistics')({action,...data})).data as T;
+export const api=async<T=any>(action:string,data:Record<string,unknown>={}):Promise<T>=>(await aiCallable('appliedLinguistics')({action,...data})).data as T;
 export const FAMILIES:{id:Family;name:string;about:string;fields:[string,string][]}[]=[
  {id:'corpus',name:'Corpus Explorer',about:'Collect examples from sources and compare phrases.',fields:[['query','Word or phrase'],['compare','Compare with'],['question','Noticing question'],['conclusions','Conclusions and limitations']]},
  {id:'discourse',name:'Discourse Analysis',about:'Study turns, repair, stance and interaction in transcripts.',fields:[['question','Investigation question'],['scheme','Annotation scheme'],['alignment','Speaker and timestamp conventions'],['interpretation','Interpretation and alternatives']]},

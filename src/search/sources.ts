@@ -1,3 +1,4 @@
+import { PHONE } from '../lib/useMedia';
 import { MINI_ENTRIES } from './miniEntries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
@@ -7,7 +8,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
-import { chatTitle, isSelf, useChats } from '../lib/chat';
+import { chatTitle, isSelf, useEveryChat } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
@@ -25,6 +26,8 @@ import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
 import { useThreads } from '../lib/discussion';
+import { useLearning } from '../lib/learning';
+import { learningPath } from '../lib/learningTab';
 import { canBuzz } from '../lib/buzz';
 
 // Everything search looks through, for the person signed in. Names come from what the app already
@@ -52,12 +55,14 @@ const SETTINGS: [string, string, string][] = [
   ['Password', '/settings#set-sign-in-and-security', 'Add a password, change password, sign in, security'],
   ['Sign out', '/settings#set-account', 'Log out leave'],
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
+  ['Blocked people', '/settings#set-messages', 'Block, unblock, messages'],
+  ['AI and my work', '/settings#set-ai', 'Agree to AI, permission, privacy, turn AI off'],
   ['Delete my account', '/settings#set-account', 'Remove account close'],
   ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
   ...(canBuzz() ? [['Vibration', '/settings#set-appearance-and-this-device', 'Vibrate, haptics, buzz, phone'] as [string, string, string]] : []),
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
   ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
-  ['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'],
+  ...(typeof window !== 'undefined' && window.matchMedia(PHONE).matches ? [] : [['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'] as [string, string, string]]),
   ['Ways to start a blank lesson', '/settings#set-editing', 'Editing, lesson ideas, show or hide'],
   ['Get started list', '/settings#set-home', 'Home checklist, show or hide'],
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
@@ -73,8 +78,8 @@ const SETTINGS: [string, string, string][] = [
   ['Message sounds', '/settings#set-messages', 'Message settings, chime'],
   ['Email me about unread messages', '/settings#set-messages', 'Message settings, notifications, emails'],
 ];
-const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
-const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
+const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['Reports', 'reports', 'Reported messages, words we don’t allow'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
+const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Reports', 'reports', 'Reported messages, posts and people'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
 
 type TextCache = { u: number; text: string };
 const changedAt = (d: SharedDoc) => Math.max(ms(d.updatedAt), d.searchAt ?? 0);
@@ -117,12 +122,14 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const { classes } = useTeacherClasses(active && teacher ? uid : undefined);
   const docs = useMyDocs(active && teacher ? uid : undefined);
   const archive = useArchive(active && teacher ? uid : undefined);
-  const chats = useChats(active ? me : undefined);
+  const chats = useEveryChat(active ? me : undefined);
   const hub = usePublishedHubResources();
   const appOn = useAppOn();
   const [msgEntries, setMsgEntries] = useState<Entry[]>([]);
   const [textOf, setTextOf] = useState<Record<string, string>>({});
   const [classEntries, setClassEntries] = useState<Entry[]>([]);
+  const learning = useLearning(active && teacher ? uid : undefined);
+  const learningEntries = useMemo(() => (learning ?? []).map((c): Entry => ({ key: 'learning:' + c.id, group: 'Classes', title: c.name, sub: 'Learning', text: '', keys: `learner ${c.teacherName}`, to: learningPath(c.id), icon: 'classes' })), [learning]);
   // A lesson switched online or face-to-face while search is open (or in another tab) shows its new
   // icon at once, without fetching every class again.
   const [switched, setSwitched] = useState<Record<string, LessonMode>>({});
@@ -131,7 +138,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   const work = (k: string, on: boolean) => setBusy((b) => (on ? [...new Set([...b, k])] : b.filter((x) => x !== k)));
 
   // Messages: every chat's words.
-  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.voiceAt ?? 0) + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0)).join();
+  const chatKey = `${me ?? ''}|` + (chats ?? []).map((c) => c.id + ':' + c.lastAt + ':' + (c.voiceAt ?? 0) + ':' + (c.searchRev ?? 0) + ':' + (c.hidden?.[me ?? ''] ?? 0) + (c.shut ? ':past' : '')).join();
   const lastChats = useRef('');
   useEffect(() => {
     if (!active || !me || !chats || lastChats.current === chatKey) return;
@@ -143,7 +150,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       const title = chatTitle(c, me);
       // With one other person, their name says it all; what I wrote says so.
       const from = (name: string) => isSelf(c) ? 'Notes to self' : c.kind === 'dm' ? (name === c.names[me] ? `You to ${title}` : title) : name ? `${name} in ${title}` : title;
-      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
+      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), ...(c.shut ? { sub: 'Past class' } : {}), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
     }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
     return () => { live = false; work('messages', false); };
   }, [active, me, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -291,6 +298,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         seen.add(a.id);
         out.push({ key: 'hub:' + a.id, group: 'Resource Hub', title: a.title, sub: [a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · '), text: [a.summary, a.focus, a.tags.join(' '), a.worksheet.join(' ')].join('\n'), to: `/resource-hub?activity=${encodeURIComponent(a.id)}`, at: a.publishedAt, icon: 'resourcehub' });
       }
+      if (has('classes')) out.push(...learningEntries);
       out.push(...(has('classes') ? classEntries : []).map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], file: { kind: 'lesson' as const, sub: switched[e.key] }, keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...(has('files', 'media') ? videoEntries : []));
     } else {
       out.push(...classEntries);
@@ -298,11 +306,11 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     for (const c of has('messages') ? chats ?? [] : []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
-      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
+      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.shut ? 'Past class' : c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: [...people, c.shut?.name].filter(Boolean).join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);
-  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
+  }, [teacher, allDocs, textOf, archive, scriptOf, videoEntries, hub.items, classEntries, learningEntries, nbEntries, switched, chats, msgEntries, me, uid, colleagues, isSuper, adminOrgs, allTeachers, threads, appOn]);
 
   const status = busy.length ? `Still looking through your ${busy.join(', ')}…` : '';
   return { entries, status };

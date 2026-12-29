@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "site": "npm --prefix .. run build:ios",
+    "site": "NODE_OPTIONS=--max-old-space-size=6144 npm --prefix .. run build:ios",
     "sync": "npm run site && cap sync ios",
     "open": "cap open ios",
     "setup": "node scripts/setup.mjs"

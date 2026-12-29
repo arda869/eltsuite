@@ -90,13 +90,15 @@ const f = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDate
 // The heading for what is on screen.
 export function spanTitle(view: View, anchor: number, short = false) {
   const { from, to } = span(view, anchor);
-  const year = new Date(anchor).getFullYear() !== new Date().getFullYear() || !short ? ({ year: 'numeric' } as const) : {};
-  if (view === 'day') return f(anchor, short ? { weekday: 'short', day: 'numeric', month: 'short', ...year } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  // A narrow screen has no room for a year beside a date. Within half a year nobody needs it; further away it is on a line of its own.
+  const far = Math.abs(anchor - Date.now()) > 183 * 864e5 ? `\n${new Date(anchor).getFullYear()}` : '';
+  if (view === 'day') return short ? f(anchor, { weekday: 'short', day: 'numeric', month: 'short' }) + far : f(anchor, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   if (view === 'month') return f(anchor, { month: 'long', year: 'numeric' });
   const last = addDays(to, -1);
-  // A narrow screen has no room for two years: the days under it say which.
+  // Nor for two years: the days under it say which.
   if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return `${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`;
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: short ? 'short' : 'long', ...year }).formatRange(new Date(from), new Date(last));
+  if (short) return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).formatRange(new Date(from), new Date(last)) + far;
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(new Date(from), new Date(last));
 }
 export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', month: 'long' });
 export const shortDay = (t: number) => f(t, { weekday: 'short', day: 'numeric', month: 'short' });

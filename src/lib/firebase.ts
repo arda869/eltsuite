@@ -1,13 +1,14 @@
+import './learningTab'; // first: whose tab this is
 import { initializeApp } from 'firebase/app';
 import { browserPopupRedirectResolver, browserSessionPersistence, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
 import { getDatabase } from 'firebase/database';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache } from 'firebase/firestore';
 import { firebaseConfig } from './firebaseConfig';
 import { usingTemporaryFirestore } from './firestoreRecovery';
-import { inApp } from './native';
+import { inApp } from './whichApp';
 
 export const app = initializeApp(firebaseConfig);
-// A "view as a learner" tab keeps its sign-in to itself, so the teacher's other tabs stay signed in.
+// A "view as a learner" tab, or one open in a class where the teacher is a learner, keeps its sign-in to itself, so the teacher's other tabs stay signed in.
 const proxyTab = (() => {
   try {
     return !!sessionStorage.getItem('ll.proxy');

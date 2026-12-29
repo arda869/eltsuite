@@ -1,3 +1,4 @@
+import { rightSay } from '../lib/rightSay';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { CantOpen } from '../components/CantOpen';
@@ -218,7 +219,7 @@ function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: Share
         <div className="shv-foot">
           {checked ? (
             <>
-              <strong>{score!.total ? `${score!.score} of ${score!.total} correct` : 'Done'}</strong>
+              <strong>{score!.total ? rightSay(score!.score, score!.total) : 'Done'}</strong>
               <button type="button" className="btn" onClick={() => (setChecked(null), setResponses({}))}>Try again</button>
             </>
           ) : (

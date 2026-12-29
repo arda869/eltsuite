@@ -1,4 +1,6 @@
 import { siteOrigin } from '../lib/site';
+import { hasTabs } from '../lib/useMedia';
+import { copyLink } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { rowsWillMove } from '../lib/rowMotion';
 import { inWords } from '../../functions/emoji/teaching.js';
@@ -190,8 +192,8 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     const shared = d.owner !== uid;
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) open(`/doc/${d.id}`); } },
-      { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
-      { label: 'Copy the link', icon: 'link', onClick: () => void navigator.clipboard?.writeText(`${siteOrigin()}/doc/${d.id}`).catch(() => {}) },
+      ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
+      { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
       'sep',
       ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
       ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : []),
@@ -332,8 +334,8 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
       open: (e?: Click) => { if (!openDocPicture(d, docs, e)) go(`/doc/${d.id}`, e); },
       menu: (): MenuItem[] => [
         { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) go(`/doc/${d.id}`); } },
-        { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
-        { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${siteOrigin()}/doc/${d.id}`).catch(() => {}) },
+        ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
+        { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
         ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setSharing(d) } as MenuItem] : []),
       ],
     })),
@@ -348,7 +350,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         open: (e?: Click) => go(`/s/${x.id}`, e),
         menu: (): MenuItem[] => [
           { label: 'Open', icon: 'fullscreen', onClick: () => go(`/s/${x.id}`) },
-          { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') },
+          ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') }] : []),
           ...(!byMe ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => go(`/s/${x.id}?copy`) } as MenuItem] : []),
           ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Remove from this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
         ],

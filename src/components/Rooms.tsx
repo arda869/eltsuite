@@ -1,11 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useBlocked } from '../lib/safety';
+import { useMayCall } from '../messages/classChat/useTalk';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
 import { chatError, chatTitle, useChats, type Chat, type Person } from '../lib/chat';
-import { callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind } from '../lib/calls';
+import { openReport } from './ReportWindow';
+import { showDone } from './UndoToast';
+import { callElsewhere, callOn, clearRing, leaveCall, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind, type CallRing, type ChatCall } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
-import { useLocation } from 'react-router-dom';
+import { Doorkeeper } from './DoorList';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { isLive, liveRef, type LiveState } from '../lib/live';
+import type { ClassDoc } from '../lib/classes';
+import { JoinVideo } from './JoinPreview';
+import { askToJoin, joinLiveLesson, previewClassVideo, useJoinAsk } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { isSupportTab } from '../lib/proxy';
@@ -28,12 +39,27 @@ function Calls() {
   // In a call, everyone shows by their name and picture as they are in ELT Suite.
   useEffect(() => {
     if (!user) return;
-    const learner = profile?.role === 'learner';
     setCallMe({ name: (learner ? profile?.displayName : user.displayName) || user.email?.split('@')[0] || 'Guest', key: me, role: learner ? 'learner' : 'teacher', avatar: profile?.avatar, photo: user.photoURL ?? undefined });
   }, [user, profile, me]);
   const chats = useChats(me);
   const open = useOpenCall();
+  const joining = useJoinAsk();
+  const navigate = useNavigate();
+  const learner = profile?.role === 'learner';
+  // The lesson's video ends when the lesson does, on every screen that is in it: whoever ended it, from any
+  // tab, in the main room or a group's, and as soon as a page that was offline hears of it.
+  useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()));
   const docked = useDocked();
+  // A call in a chat has just ended here (not one that moved to another tab): a way to report it, for ten seconds.
+  const was = useRef(open);
+  useEffect(() => {
+    const over = was.current;
+    was.current = open;
+    const c = over?.chatId && !open && !callElsewhere() ? (chats ?? []).find((x) => x.id === over.chatId) : null;
+    const others = c && me ? c.members.filter((k) => k !== me).map((k) => ({ key: k, name: c.names[k] ?? 'Someone' })) : [];
+    if (!c || !others.length || profile?.role !== 'learner') return;
+    showDone('You left the call.', 'Report it…', () => openReport({ of: { kind: 'call', chatId: c.id, key: others[0].key, at: (c as Chat & { call?: ChatCall }).call?.at }, name: others[0].name, learner: true, block: others.length === 1 && c.roles[others[0].key] !== 'teacher' ? others[0] : null, ...(others.length > 1 ? { who: others } : {}) }));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, tick] = useState(0);
   useEffect(() => {
     const t = window.setInterval(() => tick((n) => n + 1), 5000);
@@ -44,9 +70,21 @@ function Calls() {
   const sessions = useTeacherSessions(profile?.role === 'teacher' ? user?.uid : undefined);
   const [waved, setWaved] = useState<string[]>([]);
   const meetings = sessions.filter((x) => x.live && x.live.by !== user?.uid && Date.now() - x.live.at < 60_000 && open?.sessionId !== x.id && !waved.includes(x.id + x.live.at));
-  // Called into a class's video room by a teacher.
+  // Called into a class's video room by a teacher. A learner goes to the lesson that is on there, and sees
+  // themselves before joining (JoinVideo).
   const ring = useMyRing(me);
   const rung = ring && Date.now() - ring.at < RING_MS && open?.url !== ring.url ? ring : null;
+  const joinRung = async (r: CallRing) => {
+    void clearRing(me!);
+    if (learner && r.classId) {
+      const [c, l] = await Promise.all([getDoc(doc(db, 'classes', r.classId)), getDoc(liveRef(r.classId))].map((x) => x.catch(() => null)));
+      const live = l?.data() as LiveState | undefined;
+      const cls = c?.data()?.video?.url ? { ...(c.data() as ClassDoc), id: r.classId } : null;
+      if (cls && isLive(live) && !loc.pathname.startsWith('/learn/' + live!.itemId)) return joinLiveLesson(cls, { ...live!, video: true }, true, navigate);
+      if (cls) return void previewClassVideo(cls);
+    }
+    openCall({ url: r.url, title: r.title, kind: r.kind, classId: r.classId ?? undefined, code: r.code ?? undefined, sub: r.classId ? 'Class video room' : undefined });
+  };
   useRing(incoming.length > 0 || meetings.length > 0 || !!rung);
   // A call for a chat that has ended closes for everyone still in it.
   const openChat = open?.chatId ? chats?.find((c) => c.id === open.chatId) : undefined;
@@ -68,74 +106,62 @@ function Calls() {
   return (
     <>
       {open && !loc.pathname.startsWith('/call/') && !(docked && open.classId === docked) && <CallScreen />}
+      {open?.classId && !open.group && !learner && <Doorkeeper classId={open.classId} />}
       {!open && <CallElsewhere />}
-      {rung &&
-        me &&
-        createPortal(
-          <div className="ring" role="alertdialog" aria-label={`${rung.byName} is calling you to ${rung.title}`}>
-            <span className="ring-face">
-              <PersonFace id={rung.by} name={rung.byName} size={44} />
-              <i />
-            </span>
-            <span className="ring-t">
-              <b>{rung.title}</b>
-              <span className="hint">{rung.byName} is calling you to join</span>
-            </span>
-            <button type="button" className="ring-no" onClick={() => void clearRing(me)} aria-label="Not now" data-tip="Not now">
-              <UiIcon name="phone" size={17} />
-            </button>
-            <button type="button" className="ring-yes" onClick={() => (void clearRing(me), openCall({ url: rung.url, title: rung.title, kind: rung.kind, classId: rung.classId ?? undefined, code: rung.code ?? undefined, sub: rung.classId ? 'Class video room' : undefined }))} aria-label="Join" data-tip="Join">
-              <UiIcon name={rung.kind === 'video' ? 'video' : 'phone'} size={17} />
-            </button>
-          </div>,
-          document.body,
-        )}
-      {meetings.slice(0, 1).map((x) =>
-        createPortal(
-          <div key={x.id} className="ring" role="alertdialog" aria-label={`${x.title} has started`}>
-            <span className="ring-face">
-              <PersonFace id={x.live!.by} name={x.live!.byName} size={44} />
-              <i />
-            </span>
-            <span className="ring-t">
-              <b>{x.title}</b>
-              <span className="hint">{x.live!.byName} started the meeting</span>
-            </span>
-            <button type="button" className="ring-no" onClick={() => setWaved((w) => [...w, x.id + x.live!.at])} aria-label="Not now" data-tip="Not now">
-              <UiIcon name="phone" size={17} />
-            </button>
-            <button type="button" className="ring-yes" onClick={() => openCall({ url: x.live!.url, title: x.title, kind: 'video', sessionId: x.id, sub: 'Meeting', code: (x.live as { code?: string }).code })} aria-label="Join" data-tip="Join">
-              <UiIcon name="video" size={17} />
-            </button>
-          </div>,
-          document.body,
-        ),
-      )}
+      {joining && <JoinVideo key={joining.call.url} ask={joining} onClose={() => askToJoin(null)} />}
+      {rung && me && <Ring by={rung.by} name={rung.byName} about={rung.title} kind={rung.kind} yes="Join" no="Not now" onYes={() => void joinRung(rung)} onNo={() => void clearRing(me)} />}
+      {meetings.slice(0, 1).map((x) => (
+        <Ring key={x.id} by={x.live!.by} name={x.live!.byName} about={x.title} kind="video" yes="Join" no="Not now" onNo={() => setWaved((w) => [...w, x.id + x.live!.at])}
+          onYes={() => openCall({ url: x.live!.url, title: x.title, kind: 'video', sessionId: x.id, sub: 'Meeting', code: (x.live as { code?: string }).code })} />
+      ))}
       {me &&
         incoming.slice(0, 2).map((c) => {
-          const k = callOn(c)!;
-          return createPortal(
-            <div key={c.id} className="ring" role="alertdialog" aria-label={`${k.byName} is calling`}>
-              <span className="ring-face">
-                <PersonFace id={k.by} name={k.byName} size={44} />
-                <i />
-              </span>
-              <span className="ring-t">
-                <b>{c.kind === 'group' ? chatTitle(c, me) : k.byName}</b>
-                <span className="hint">{c.kind === 'group' ? `${k.byName} started a ${k.kind} call` : k.kind === 'video' ? 'Video call' : 'Audio call'}</span>
-              </span>
-              <button type="button" className="ring-no" onClick={() => void declineCall(c, me)} aria-label="Decline" data-tip="Decline">
-                <UiIcon name="phone" size={17} />
-              </button>
-              <button type="button" className="ring-yes" onClick={() => openCall({ url: k.url, title: chatTitle(c, me), kind: k.kind, chatId: c.id, code: k.code })} aria-label="Answer" data-tip="Answer">
-                <UiIcon name={k.kind === 'video' ? 'video' : 'phone'} size={17} />
-              </button>
-            </div>,
-            document.body,
+          const k = callOn(c)!, group = c.kind === 'group';
+          return (
+            <Ring key={c.id} by={k.by} name={k.byName} about={group ? chatTitle(c, me) : k.kind === 'video' ? 'Video call' : 'Audio call'} kind={k.kind} yes={group ? 'Join' : 'Answer'} no={group ? 'Not now' : 'Decline'} onNo={() => void declineCall(c, me)}
+              onYes={() => openCall({ url: k.url, title: chatTitle(c, me), kind: k.kind, chatId: c.id, code: k.code })} />
           );
         })}
     </>
   );
+}
+
+// A call coming in: who it is, what it is about, and two buttons that say what they do.
+function Ring({ by, name, about, kind, yes, no, onYes, onNo }: { by: string; name: string; about: ReactNode; kind: CallKind; yes: string; no: string; onYes: () => void; onNo: () => void }) {
+  return createPortal(
+    <div className="ring" role="alertdialog" aria-label={`${name} is calling`}>
+      <span className="ring-face">
+        <PersonFace id={by} name={name} size={44} />
+        <i />
+      </span>
+      <span className="ring-t">
+        <b>{name} is calling</b>
+        <span className="hint">{about}</span>
+      </span>
+      <span className="ring-acts">
+        <button type="button" className="ring-no" onClick={onNo}><UiIcon name="phone" size={17} /> {no}</button>
+        <button type="button" className="ring-yes" onClick={onYes}><UiIcon name={kind === 'video' ? 'video' : 'phone'} size={17} /> {yes}</button>
+      </span>
+    </div>,
+    document.body,
+  );
+}
+
+// Runs `end` when the lesson being taught in this class ends: by its teacher or a co-teacher, or because
+// another lesson starts. A teacher who goes on to the next lesson keeps their call. A teacher whose
+// connection went has not ended anything.
+function useLessonEnds(classId: string | undefined, uid: string | undefined, end: () => void) {
+  const fn = useRef(end);
+  fn.current = end;
+  useEffect(() => {
+    if (!classId) return;
+    let on = '';
+    return onSnapshot(liveRef(classId), (s) => {
+      const live = s.data() as LiveState | undefined, now = live?.teaching ? live.itemId : '';
+      if (on && now !== on && !(now && live?.teacherUid === uid)) fn.current();
+      on = now && (on === now || isLive(live)) ? now : '';
+    }, () => {});
+  }, [classId, uid]);
 }
 
 // In another tab of ELT Suite while the call is open here or there: a handle at the right edge
@@ -207,8 +233,8 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 // Audio and video call buttons, for a chat's header.
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const open = useOpenCall();
-  const on = callOn(c);
+  const open = useOpenCall(), blocked = useBlocked(me.key);
+  const on = callOn(c), may = useMayCall(c);
   const go = async (kind: CallKind) => {
     if (busy) return;
     setBusy(true);
@@ -218,13 +244,15 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
       setBusy(false);
     }
   };
+  // Two people who can't write to each other can't ring each other either.
+  if (c.kind === 'dm' && c.members.some((k) => blocked[k])) return null;
   if (on && open?.chatId !== c.id)
     return (
       <button type="button" className={'btn small-btn call-join' + (compact ? ' compact' : '')} onClick={() => joinCall(c, me)} data-tip={`${on.byName} started a call`}>
         <span className="vc-live" aria-hidden="true" /> Join
       </button>
     );
-  if (on) return null;
+  if (on || !may) return null;
   const cls = compact ? 'icon-btn dock-ic' : 'icon-btn call-ic';
   return (
     <>

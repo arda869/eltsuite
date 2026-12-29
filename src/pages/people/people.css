@@ -81,9 +81,15 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 .pp-bar .msg-set > .icon-btn, .pp-bar .msg-set > button:first-child { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border: 0; border-radius: 9px; background: none; color: var(--muted); }
 .pp-bar .msg-set > button:first-child:hover { background: var(--menu-hover); color: var(--ink); }
 .pp-side > .pp-none { padding: 24px 20px; }
+.pp-swipes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pp-list { flex: 1; min-height: 0; margin-top: 4px; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pp-list .pp-k { margin: 16px 8px 6px; }
-.pp-list > :first-child .pp-k { margin-top: 12px; }
+.pp-list > :first-child > :first-child .pp-k { margin-top: 12px; }
+.pp-list > .pp-none { padding: 24px 8px; }
+.pp-fold { display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; box-sizing: border-box; margin-top: 16px; padding: 0 12px 0 16px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--muted); font: 600 13.5px var(--sans); text-align: left; cursor: pointer; }
+.pp-fold:hover { background: var(--menu-hover); }
+.pp-fold b { flex: 1; font-weight: 600; color: var(--ink); }
+.pp-fold span { font-size: 12px; }
 .pp-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 60px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-family: var(--sans); text-align: left; cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .pp-row:hover { background: var(--menu-hover); }
 .pp-row.on { background: var(--row-on); }
@@ -254,3 +260,6 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 .dock-face-main .pp-face .pz { display: none; }
 .dock-face-btn > .dock-face-main > .pp-new { position: absolute; top: -2px; right: -2px; margin: 0; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--paper); border-radius: 50%; }
 :root .dock-face-btn.has-new .dock-face-main { box-shadow: 0 0 0 2px var(--app-c), 0 6px 18px var(--shadow); }
+
+/* Block and Report, at the foot of a person's pane. */
+.pp-safety { display: grid; justify-items: start; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }

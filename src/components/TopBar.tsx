@@ -23,6 +23,7 @@ import { SchwaSpot } from '../schwa/SchwaSpot';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
 import { PhoneBack } from './phone/PhoneBack';
+import { AccountPanel } from './phone/AccountPanel';
 import { TeacherPlaces } from './phone/TeacherPlaces';
 import { usePhone } from '../lib/useMedia';
 import { Chevron } from './Chevron';
@@ -82,7 +83,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // On a phone they are along the bottom (TeacherPlaces): the bar keeps Search, Schwa and you.
   const below = usePhone() && start;
   // A learner's bar is the same on every page (LearnerBar.tsx).
-  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
+  if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} back={here.onUp && here.path?.length ? { label: here.path[here.path.length - 1].label, onClick: here.onUp } : undefined} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
   return (<>
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (
@@ -203,10 +204,10 @@ export function AccountMenu() {
   const learnerAcct = isLearnerEmail(user?.email);
   const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
 
-  const menu = useRef<HTMLDivElement>(null);
-  useLeaving(menu, open);
+  const menu = useRef<HTMLDivElement>(null), phone = usePhone(); // on a phone the sheet closes itself (PhoneSheet)
+  useLeaving(menu, open && !phone);
   const ME = 'account';
-  useBackCloses(open, () => setOpen(false));
+  useBackCloses(open && !phone, () => setOpen(false));
   // Only one menu at the top is open at a time: opening one closes the other.
   useEffect(() => {
     if (!open) return;
@@ -216,7 +217,7 @@ export function AccountMenu() {
     return () => window.removeEventListener('top-menu', other);
   }, [open]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || phone) return;
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
@@ -227,7 +228,7 @@ export function AccountMenu() {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', esc);
     };
-  }, [open]);
+  }, [open, phone]);
   if (!user) return null;
 
   return (
@@ -237,7 +238,7 @@ export function AccountMenu() {
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
         </button>
         {open && (
-          <div ref={menu} className="menu account-menu" role="menu">
+          <AccountPanel box={menu} className="account-menu" onClose={() => setOpen(false)}>
             {/* You: your name, address and picture, which open in Settings. */}
             <Link role="menuitem" className="menu-link menu-you" to="/settings#set-group-you" onClick={() => setOpen(false)}>
               <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>
@@ -291,7 +292,7 @@ export function AccountMenu() {
             <span className="menu-legal" role="group" aria-label={isTeacher ? 'Contact, privacy and terms' : 'Privacy and terms'}>
               {isTeacher && <><Link role="menuitem" to="/contact">Contact us</Link> · </>}<Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>
             </span>
-          </div>
+          </AccountPanel>
         )}
       {installing && <AppSetupDialog onClose={() => setInstalling(false)} />}
     </div>

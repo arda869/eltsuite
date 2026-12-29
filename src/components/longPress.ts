@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
+import { PHONE } from '../lib/useMedia';
 
-// Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (a file, data-sel, is chosen instead). Most phones and tablets send
+// Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (on a tablet a file, data-sel, is chosen instead: filePicks.ts). Most phones and tablets send
 // that themselves; where the browser doesn't (an iPhone, an iPad) it is sent here. Lifting the finger then opens nothing.
 // What is held says so at once (data-held, src/motion.css), long before its menu: the same answer on a phone that can't
 // vibrate. The menu itself makes the phone tick (openMenu).
@@ -15,14 +16,14 @@ export function useLongPress() {
     const loose = () => { stop(); held?.removeAttribute('data-held'); held = null; };
     const down = (e: TouchEvent) => {
       loose();
-      sent = 0;
+      sent = eat = 0; // a new finger down: its tap is meant
       const t = e.target as HTMLElement | null, one = e.touches[0], it = t?.closest?.('[data-hold], [data-menu-row], [data-sel]');
       if (e.touches.length !== 1 || !t || !it || t.closest('input, textarea, [contenteditable="true"]')) return;
       // A thing, not the whole page or list it is on.
       if (it.clientHeight < window.innerHeight / 2) soon = window.setTimeout(() => { held = it; it.setAttribute('data-held', ''); }, HELD);
       x = one.clientX;
       y = one.clientY;
-      if (!it.matches('[data-hold], [data-menu-row]')) return;
+      if (!it.matches('[data-hold], [data-menu-row]') && !window.matchMedia(PHONE).matches) return;
       timer = window.setTimeout(() => {
         t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
         sent = Date.now();

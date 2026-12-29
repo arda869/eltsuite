@@ -1,3 +1,4 @@
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { Chevron } from './Chevron';
@@ -59,6 +60,7 @@ export function ChoicePicker<T extends string>({ label, value, options, onChange
   const list = useRef<HTMLDivElement>(null);
   const uid = useId();
   const close = (focus = true) => { setOpen(false); if (focus) button.current?.focus(); };
+  useBackCloses(open, close);
   useEffect(() => {
     if (!open) return;
     const rows = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"])') ?? []);

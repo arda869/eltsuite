@@ -1,3 +1,4 @@
+import { listLine } from '../lib/chatLast';
 import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
 import { E, T } from '../lib/motion';
@@ -6,12 +7,13 @@ import { messageBox, writeAtEnd, writeSoon } from '../lib/chatCursor';
 import { autoFocusOk, typingIn } from '../lib/keys';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { withShownNames, chatError, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, openChat, type Chat, type Person } from '../lib/chat';
+import { withShownNames, chatError, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, useEveryChat, openChat, type Chat, type Person } from '../lib/chat';
 import { useTeacherClasses } from '../lib/coteach';
 import { useDirectory, whoLine } from '../lib/directory';
 import { strongAccent } from '../lib/lessonStyle';
 import { statusOf, useStatus } from '../lib/status';
 import { isProxyTab } from '../lib/proxy';
+import { isLearningTab } from '../lib/learningTab';
 import { renewPush } from '../lib/push';
 import { usePhone } from '../lib/useMedia';
 import { publishFace } from '../lib/faces';
@@ -28,6 +30,7 @@ import { openMenuAt } from './ContextMenu';
 import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
 import { later } from './later';
 import { fetchChats, fetchNextPage } from '../lib/fetchAhead';
+import { isBesideLesson } from '../messages/classChat/beside';
 // The dock is on every screen, so a chat itself (it can hold any task, so it needs the editor) comes when one opens.
 const ChatView = later(() => import('../pages/MessagesPage').then((m) => m.ChatView), true);
 const NewChat = later(() => import('../pages/MessagesPage').then((m) => m.NewChat));
@@ -163,6 +166,9 @@ function useDock() {
   return st;
 }
 
+// Chats that were in the list on this page: one that leaves it (its class was archived) takes its window along at once.
+const known = new Set<string>();
+
 export function ChatDock() {
   const [gameExpanded,setGameExpanded]=useState(()=>!!document.querySelector('.game-expanded'));
   useEffect(()=>{const changed=()=>setGameExpanded(!!document.querySelector('.game-expanded'));window.addEventListener('elt-game-view',changed);changed();return()=>window.removeEventListener('elt-game-view',changed);},[]);
@@ -175,6 +181,13 @@ export function ChatDock() {
   const dirAll = useDirectory();
   const chats = useMemo(() => withShownNames(rawChats, dirAll?.nameFor), [rawChats, dirAll]);
   const st = useDock();
+  // Chats this person isn't in any more leave this device's search too.
+  const every = useEveryChat(isProxyTab() || off ? undefined : me), ids = every?.map((c) => c.id).sort().join() ?? null;
+  useEffect(() => {
+    if (!me || ids === null) return;
+    const t = window.setTimeout(() => void import('../search/chatWords').then((m) => m.forgetChats(me, ids.split(','))).catch(() => {}), 1500);
+    return () => window.clearTimeout(t);
+  }, [me, ids]);
   useChatKeys();
   useOrgColleagues();
   useEffect(() => {
@@ -230,7 +243,7 @@ export function ChatDock() {
 
   // Notifications on this device: renewed once a visit, so they keep arriving.
   useEffect(() => {
-    if (!user || !me || isProxyTab()) return;
+    if (!user || !me || isProxyTab() || isLearningTab()) return; // this device's notifications are the teacher's
     void renewPush(user.uid, me, profile?.role ?? 'teacher', profile?.role === 'learner' ? profile.classId ?? '' : '');
   }, [user, me]); // eslint-disable-line react-hooks/exhaustive-deps
   // Delivered: this app has the new messages (two grey ticks for the sender).
@@ -244,7 +257,7 @@ export function ChatDock() {
     const prev = seen.current;
     seen.current = Object.fromEntries(chats.map((c) => [c.id, c.lastAt]));
     if (!prev) return;
-    const fresh = chats.filter((c) => c.last && c.last.by !== me && c.lastAt > (prev[c.id] ?? 0));
+    const fresh = chats.filter((c) => c.last && c.last.by !== me && !c.fromBlocked && c.lastAt > (prev[c.id] ?? 0) && !isBesideLesson(c.id));
     if (!fresh.length || isQuiet()) return;
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
@@ -264,7 +277,8 @@ export function ChatDock() {
   if (hidden) return bannerEl;
   const list = chats ?? [];
   const unread = list.filter((c) => unreadIn(c, me!)).length;
-  const wins = st.wins.filter((w) => w.id !== 'list' && (!away || openedLive.includes(w.id))).filter((w) => list.some((c) => c.id === w.id) || !chats || Date.now() - (w.at ?? 0) < 20000);
+  for (const c of list) known.add(c.id);
+  const wins = st.wins.filter((w) => w.id !== 'list' && (!away || openedLive.includes(w.id))).filter((w) => list.some((c) => c.id === w.id) || !chats || (!known.has(w.id) && Date.now() - (w.at ?? 0) < 20000));
   const big = wins.find((w) => w.max && !w.min);
   const faces = wins.filter((w) => w.min);
   const listWin: DockWin = { id: 'list' };
@@ -485,7 +499,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     key: c.id,
     name: chatTitle(c, me),
     tag: unreadIn(c, me) && c.last?.mentions?.includes(me) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
+    sub: listLine(c, me),
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: face(c, 40),
     fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,

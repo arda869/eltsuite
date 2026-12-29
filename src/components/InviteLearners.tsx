@@ -4,6 +4,7 @@ import { copyText } from '../lib/copyText';
 import { HOW_LEARNERS_JOIN, NAMES_FIRST } from '../lib/joining';
 import { classJoinLink, learnOrigin } from '../lib/site';
 import { tr } from '../lib/terms';
+import { ShareOut } from './ShareOut';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 
@@ -29,6 +30,7 @@ export function InviteLearnersWindow({ c, learners, onAdd, onQr, onClose }: { c:
       </div>
       <div className="inv-ways">
         <button type="button" className="btn" onClick={() => copy('link')} data-tip={`It opens ${learnOrigin().replace(/^https?:\/\//, '')} with the code filled in`}><UiIcon name="link" size={16} /> {done === 'link' ? 'Copied' : 'Copy the link'}</button>
+        <ShareOut link={classJoinLink(c.classCode)} title={c.name} onSaid={setError} />
         <button type="button" className="btn" onClick={onQr}><UiIcon name="viewGrid" size={16} /> Show the QR code</button>
       </div>
       <span className="sr-only" role="status">{done === 'code' ? 'Class code copied' : done === 'link' ? 'Link copied' : ''}</span>

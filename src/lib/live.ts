@@ -33,6 +33,7 @@ export type LiveState = {
   videoRooms?: Record<string, { url: string; name: string }> | null; // the earlier call screen only (lib/roomsSwitch): its group rooms, by group
   groupsOn?: { at: number; taskId: string } | null; // learners are working in groups on this task; who is where is in groupRooms
   mics?: 'off' | 'on' | null; // learners' microphones start off while the teacher explains
+  chat?: 'all' | 'teachers' | 'off' | null; // an online lesson: who can write in the class chat beside it (messages/classChat)
   show?: 'teacher' | 'task' | null; // what learners look at: the teacher's video large, or the task
   compare?: Compare | null; // two groups' answers, side by side for the class
   startedAt?: Timestamp;
@@ -42,11 +43,14 @@ export type LiveState = {
 // Two answers the class compares. A name is written here only once the teacher shows it.
 export type Compare = { taskId: string; title: string; answers: { group: string; text: string; who: { sheet: number | null; name: string | null }[] }[]; at: number };
 
+// Whether learners join with their microphones off: as the teacher chose, or off in a class of more than three.
+export const micsStartOff = (live: LiveState | null | undefined, learners = 0) => (live?.mics ?? (learners > 3 ? 'off' : 'on')) === 'off';
+
 export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 'state');
 
 // What the last lesson left on the class's screens. Starting to teach clears it, so no answers it showed, poll or
 // clock come back. The answers to a poll are kept with the class's surveys.
-const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'teams', 'syncRoom', 'roomTask'] as const;
+const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotlight', 'poll', 'teams', 'syncRoom', 'roomTask', 'chat'] as const;
 
 export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;

@@ -1,0 +1,63 @@
+import { siteOrigin } from '../lib/site';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { MenuItem } from '../components/ContextMenu';
+import { dismissUndo, showUndo } from '../components/UndoToast';
+import { askText, tell } from '../lib/ask';
+import type { ClassDoc, Item } from '../lib/classes';
+import { canEdit } from '../lib/coteach';
+import { copyBeside } from '../lib/copyFile';
+import { copying, setJob } from '../lib/fileJobs';
+import { nameFailed } from '../lib/fileNames';
+import { useOpenFile } from '../lib/openFile';
+import { fileLinkRows, linkRows } from '../lib/shareLink';
+import { removeSharedDoc, renameDoc, restoreSharedDoc, type SharedDoc } from '../lib/sharedDocs';
+import { sureOfSamples } from '../minigames/samples';
+const ShareFile = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
+const ShareLesson = lazy(() => import('../components/ShareDialog').then((m) => ({ default: m.ShareDialog })));
+
+// “Carry on with” on Home, on a phone: its rows have the same menu as in My Files and in the class, by the •••, by
+// holding a finger and, for Share and Delete, by moving the row to the left (components/phone/RowSwipe).
+export function useHomeRows(uid: string, name: string): { file: (d: SharedDoc) => MenuItem[]; lesson: (c: ClassDoc, i: Item) => MenuItem[]; windows: ReactNode } {
+  const open = useOpenFile(), go = useNavigate();
+  const [sharing, setSharing] = useState<SharedDoc | { c: ClassDoc; i: Item } | null>(null);
+  const share = async (d: SharedDoc) => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); };
+  const rename = async (d: SharedDoc) => {
+    const to = (await askText('New name', d.title))?.trim();
+    if (to && to !== d.title) await renameDoc(d.id, to).catch((e) => void tell(nameFailed(e)));
+  };
+  const remove = (d: SharedDoc) => {
+    const gone = removeSharedDoc(d.id);
+    showUndo(`Deleted “${d.title}”.`, () => gone.then(() => restoreSharedDoc(d)));
+    gone.catch(() => { dismissUndo(); void tell(`We couldn’t delete “${d.title}”. Check your connection and try again.`); });
+  };
+  // A file in the organisation's library is looked after there.
+  const file = (d: SharedDoc): MenuItem[] => {
+    const own = d.owner === uid && !d.folder;
+    return [
+      { label: 'Open', icon: 'fullscreen', onClick: () => open(`/doc/${d.id}`) },
+      ...(own ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => void share(d) }] : []),
+      ...fileLinkRows(d),
+      ...(own ? [{ label: 'Rename', icon: 'rename', onClick: () => void rename(d) }] : []),
+      ...(d.kind !== 'pd' && d.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copying(d.title, () => copyBeside(d, { uid, name }), (id, job) => setJob(job, { open: () => open(`/doc/${id}`) })) }] : []),
+      ...(own ? [
+        { label: 'Show in My Files', icon: 'folder', onClick: () => go(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
+        'sep' as const,
+        { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => remove(d) },
+      ] : []),
+    ];
+  };
+  const lesson = (c: ClassDoc, i: Item): MenuItem[] => {
+    const at = `/class/${c.id}/lesson/${i.id}`;
+    return [
+      { label: 'Open', icon: 'fullscreen', onClick: () => go(at) },
+      { label: 'Go to the class', icon: 'classes', onClick: () => go(`/class/${c.id}`) },
+      ...(canEdit(c, uid) ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing({ c, i }) }] : []),
+      ...linkRows(siteOrigin() + at),
+    ];
+  };
+  const close = () => setSharing(null);
+  return { file, lesson, windows: !sharing ? null : <Suspense fallback={null}>{'i' in sharing
+    ? <ShareLesson what={{ kind: 'lesson', title: sharing.i.title, src: { classId: sharing.c.id, itemId: sharing.i.id }, item: Object.fromEntries(Object.entries(sharing.i).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={close} />
+    : <ShareFile d={sharing} onClose={close} />}</Suspense> };
+}

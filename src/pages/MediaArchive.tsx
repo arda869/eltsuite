@@ -1,3 +1,5 @@
+import { hasTabs } from '../lib/useMedia';
+import { fileLinkRows } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
@@ -746,7 +748,7 @@ export function MediaArchive() {
     const base = entryMenuBase(en);
     if (en.foreign) return base;
     const star = starRow([en.key]);
-    const tab: MenuItem[] = en.item ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
+    const tab: MenuItem[] = en.item || !hasTabs() ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
     const about: MenuItem[] = section === 'media' ? [{ label: 'Details', icon: 'info', onClick: () => (setDetails(true), setSel(new Set([en.key]))) }] : [];
     return [base[0], ...tab, star, ...about, ...(base.length > 1 ? ['sep' as const] : []), ...base.slice(1)];
   };
@@ -760,18 +762,19 @@ export function MediaArchive() {
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline lesson', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
-        { label: 'Share…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
+        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
     if (en.doc && notWhole(en))
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         'sep',
-        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
+        { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void removeE([en]) },
       ];
     if (en.doc)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
+        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing(en.doc!) },
+        ...fileLinkRows(en.doc),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
@@ -779,7 +782,7 @@ export function MediaArchive() {
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
-        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
+        { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void removeE([en]) },
       ];
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
@@ -787,7 +790,7 @@ export function MediaArchive() {
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
-      { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
+      { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void removeE([en]) },
     ];
   };
   // Folders in Classes follow the classes: renaming one means renaming the class or topic there.
@@ -807,7 +810,7 @@ export function MediaArchive() {
     { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void downloadAll([], [f]) },
     'sep',
-    { label: 'Delete', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
+    { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void deleteF(f) },
   ];
   const pdfIn = useRef<HTMLInputElement>(null);
   const [pdfBusy, setPdfBusy] = useState('');
@@ -1103,7 +1106,7 @@ export function MediaArchive() {
     locked={inClasses(f)} over={dropOn === f} note={nItems(countIn(f))} />;
   // In the list, a folder's arrow shows what is in it below, indented. Its row is chosen and opened like a file's.
   const box = (key: string, name: string) => (touch || phone ? null : <PickBox id={key} name={name} picks={picks} />);
-  const rowOf = (key: string, name: string, menu: () => MenuItem[]) => ({ role: 'row', tabIndex: 0, 'data-sel': key, 'data-cut': cutOff(key) || undefined, 'aria-selected': sel.has(key), 'aria-label': name, ...(renaming === key ? {} : picks.press(key)), onContextMenu: picks.menu(key, (e) => openMenu(e, menu())) });
+  const rowOf = (key: string, name: string, menu: () => MenuItem[]) => ({ role: 'row', tabIndex: 0, 'data-sel': key, 'data-cut': cutOff(key) || undefined, 'aria-selected': sel.has(key), 'aria-label': name, ...(renaming === key ? {} : picks.press(key)), onContextMenu: picks.menu(key, (e) => openMenu(e, picks.several(key, menu()))) });
   const folderRows = (f: string, depth: number): React.ReactNode[] => {
     const open = expanded.has(f);
     const head = (
@@ -1124,7 +1127,7 @@ export function MediaArchive() {
         <span role="gridcell" className="hint">{nItems(countIn(f))}</span>
         <span role="gridcell"/>
         <span role="gridcell"/>
-        {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${leafOf(f)}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, folderMenu(f)))}><UiIcon name="more" size={18} /></button></span>}
+        {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${leafOf(f)}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, picks.several('f:' + f, folderMenu(f))))}><UiIcon name="more" size={18} /></button></span>}
       </div>
     );
     if (!open) return [head];
@@ -1156,7 +1159,7 @@ export function MediaArchive() {
       <span role="gridcell" className="hint">{en.task ? (en.task.uses.length ? `${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}` : '·') : en.item?.link ? 'Link' : formatBytes(en.size)}</span>
       <span role="gridcell" className="hint">{en.folder ? leafOf(en.folder) : '·'}</span>
       <span role="gridcell" className="hint">{dayOf(en.at)}</span>
-      {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${en.name}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, entryMenu(en)))}><UiIcon name="more" size={18} /></button></span>}
+      {phone && <span role="gridcell" className="ma-lmore-c"><button type="button" className="ma-lmore" aria-label={`More for ${en.name}`} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), openMenuAt(e.currentTarget, picks.several(en.key, entryMenu(en))))}><UiIcon name="more" size={18} /></button></span>}
     </div>
   );
 

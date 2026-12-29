@@ -31,6 +31,8 @@ async function phoneStill(s, BASE) {
       window.goesDown = box; return box.scrollHeight - box.clientHeight;
     });
     assert.ok(tall > 300, `Home doesn't go down (${tall}).`);
+    // Nothing small is under Make here, so it has no reason to step aside (phone-thumb.mjs has the pages where it does).
+    await p.evaluate(() => { for (const x of window.goesDown.children) x.style.visibility = 'hidden'; }); await p.waitForTimeout(500);
     const wide = (await make.boundingBox()).width;
     const widths = (to) => p.evaluate((y) => new Promise((done) => {
       const el = document.querySelector('.pho-main'), out = [], from = performance.now(); window.goesDown.scrollTop = y;

@@ -1,0 +1,4 @@
+/* The way into a class where a teacher is a learner, when it needs the PIN. */
+.lp .card { text-align: left; } .lp .card p { margin: 0; color: var(--muted); font: 15.5px/1.5 var(--sans); } .lp .card .error { color: var(--wrong); font-weight: 600; }
+.lp .jn-field { margin-top: 0; } .lp .jn-field input { box-shadow: inset 0 0 0 1.5px var(--field-line); } .lp .jn-field > input { width: 100%; } .lp .jn-field > .jn-link { margin-top: 8px; padding: 0; }
+.lp .card a.btn { text-decoration: none; }

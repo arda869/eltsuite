@@ -49,7 +49,7 @@ const until = async (p, what, test, arg) => { for (let n = 0; n < 240; n++) { co
 export const press = async (p, role, name, scope = p) => { await p.bringToFront(); const b = scope.getByRole(role, { name, exact: typeof name === 'string' }).first(); await b.waitFor(); await b.click(); };
 /** Nothing in the game reaches past its frame, and the page does not scroll sideways. */
 async function fits(p, name) {
-  const out = await p.evaluate(() => { const box = document.querySelector('.gft, .gf').getBoundingClientRect(); return [...document.querySelectorAll('.gft-hand button, .gft-acts button, .gft-seats button, .gft-top .mini-plate, .gft-bubble')].map(x => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2)).map(([t]) => t).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page scrolls sideways'] : []); });
+  const out = await p.evaluate(() => { const box = document.querySelector('.gft, .gf').getBoundingClientRect(); return [...document.querySelectorAll('.gft-hand button, .gft-acts button, .gft-seats button, .gft-ask, .gft-choices button')].map(x => [x.getAttribute('aria-label') || x.textContent, x.getBoundingClientRect()]).filter(([, r]) => r.width && (r.left < box.left - 2 || r.right > box.right + 2 || r.top < box.top - 2 || r.bottom > box.bottom + 2)).map(([t]) => t).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page scrolls sideways'] : []); });
   assert.deepEqual(out, [], name);
 }
 
@@ -80,7 +80,7 @@ async function group(s, BASE, axe) {
     if (f.step === 'ask') {
       const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => (hold(b.match) - hold(a.match)) * (swaps ? 1 : -1))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
       const mine = of(hand.find(id => fam(id) === need.match)).title, box = p.locator(flat ? '.gf-hand' : '.gft-hand');
-      await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-minis').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+      await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-choices').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
       await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;
     } else if (f.step === 'answer') {
       // The wrong answer is not taken: the learner is told to look again.
@@ -127,8 +127,8 @@ async function alone(s, BASE, axe) {
         unsure = true; await say(['good morning everybody']); await talk.click(); await p.getByText('We couldn’t match that to a card.', { exact: false }).first().waitFor(); assert.equal((await view()).state.fish.n, f.n);
       }
       if (turns >= 2 && !typed) { // Help, then typing instead.
-        typed = true; await press(p, 'button', of(hand.find(id => of(id).match === need.match)).title, p.locator('.gft-hand')); const small = p.locator('.gft-minis').getByRole('button', { name: need.title, exact: true }); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
-        await press(p, 'button', 'Help me'); await p.getByText('It starts like this:', { exact: false }).first().waitFor(); await press(p, 'button', 'Show me the question'); await p.locator('.gft-top').getByText('Do you have', { exact: false }).waitFor();
+        typed = true; await press(p, 'button', of(hand.find(id => of(id).match === need.match)).title, p.locator('.gft-hand')); const small = p.locator('.gft-choices').getByRole('button', { name: need.title, exact: true }); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+        await press(p, 'button', 'Help me'); await p.getByText('It starts like this:', { exact: false }).first().waitFor(); await press(p, 'button', 'Show me the question'); await p.locator('.gft-ask').getByText('Do you have', { exact: false }).waitFor();
         await press(p, 'button', `Ask ${to.name}`, p.locator('.gft-seats')); await press(p, 'button', 'Type instead'); await p.getByLabel('Type your question').fill(`Do you have ${need.title}?`); await press(p, 'button', 'Ask', p.locator('.gft-type'));
       } else {
         // Someone who typed keeps typing until they choose to speak again.

@@ -1,6 +1,10 @@
+import { onPhone } from '../../lib/useMedia';
 import { byTouch } from '../../lib/touch';
 import { useState, type ReactNode } from 'react';
 import { copyText } from '../../lib/copyText';
+import { copyLink } from '../../lib/shareLink';
+import { usePhone } from '../../lib/useMedia';
+import { ShareOut } from '../../components/ShareOut';
 import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../lib/sessions';
 import { localZone } from '../../lib/tz';
 import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
@@ -14,6 +18,9 @@ import { canTeachLive, MODE_LABEL, modeOfItem } from '../../lib/lessonMode';
 import type { Presence } from '../../lib/presence';
 import { clock, clockRange, isToday, longDay } from './dates';
 import { otherClocks } from './Cards';
+import { useSessionInvites, useVisitors } from '../../lib/visitors';
+import { NotesView } from '../../editor/NotesEditor';
+import { LinkRow } from './LinkRow';
 
 // “11 learners: 4 pairs and 1 group of 3”.
 function groupsText(set: GroupSet, learners: number) {
@@ -51,7 +58,7 @@ function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title:
 // What starting a session does here, on its card and in its right-click menu; nothing when it can't be started.
 export function sessionGo(s: Session, item: Item | undefined, online: boolean): { label: string; icon: string } | null {
   if (s.kind !== 'class') return !s.online ? null : { label: joinUrl(s) ? joinText(s) : s.live ? 'Join' : 'Start now', icon: 'video' };
-  if (item) return canTeachLive(modeOfItem(item)) ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
+  if (item) return canTeachLive(modeOfItem(item)) && !onPhone() ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
   return online ? { label: 'Start the class', icon: 'present' } : { label: 'Open the class', icon: 'classes' };
 }
 
@@ -92,11 +99,11 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   // The class’s name comes first; the session's own title, only when it says something else.
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
   const own = isClass && name && name !== c?.name && name !== item?.title ? name : '';
-  const link = joinUrl(s);
+  const link = joinUrl(s), phone = usePhone();
   const go = sessionGo(s, item, online);
   return (
     <div className="ttb-card">
-      <div className="ttb-card-top">
+      <div className="ttb-card-top" data-swiped="">
         <div>
           <h2>{title}</h2>
           {own && <span className="ttb-card-own">{own}</span>}
@@ -121,6 +128,8 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
           <Line
             icon="video"
             title={videoLabel(s.video?.kind)}
+            act={link && phone ? 'Copy link' : undefined}
+            onAct={() => void copyLink(link!)}
             sub={
               link ? (
                 <a href={link} target="_blank" rel="noopener noreferrer">
@@ -138,9 +147,10 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {lone && <Line icon="calendar" title="A lesson with a time" sub={byTouch() ? 'Choose Edit to put the lesson in the calendar' : 'Drag it, or choose Edit, to put it in the calendar'} />}
         {clocks.length > 0 && <Line icon="timer" title={`${clock(o.start)} your time`} sub={clocks.join(' · ')} />}
         {!isClass && <Line icon="person" title={[s.ownerName ? `${s.ownerName} (organiser)` : '', ...(s.attendees ?? []).map((a) => s.names?.[a] ?? 'Colleague')].filter(Boolean).join(', ') || 'Just you'} />}
-        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation will be sent within 15 minutes'} />}
+        {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'We’re sending the invitation'} />}
         {!isClass && s.online && !external(s) && !lone && (mine || !!s.guest) && <GuestInvite s={s} o={o} mine={mine} />}
-        {s.notes && <li className="ttb-notes">{s.notes}</li>}
+        {isClass && online && mine && !lone && <Visitors s={s} />}
+        {s.notes && <li className="ttb-notes"><NotesView doc={s.notesDoc} text={s.notes} /></li>}
       </ul>
       {(go || mine) && (
         <div className="ttb-card-go">
@@ -158,6 +168,17 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
       )}
     </div>
   );
+}
+
+// A class's video that is open to people from outside: the link, who is invited, and who is waiting.
+function Visitors({ s }: { s: Session }) {
+  const v = useSessionInvites(s.id), waiting = useVisitors(s.classId ?? undefined, !!v?.open).filter((x) => x.state === 'waiting' && x.sessionId === s.id);
+  if (!v || (!v.open && !v.guests.length)) return null;
+  return <>
+    {v.open && <li className="ttb-guest"><UiIcon name="link" size={16} /><span className="ttb-guest-b"><span>Anyone with this link can ask to join the video:</span>{v.code && <LinkRow url={callLinkUrl(v.code)} />}</span></li>}
+    {v.guests.length > 0 && <Line icon="message" title={`Invited: ${v.guests.map((g) => g.email).join(', ')}`} sub={v.guests.every((g) => v.told?.some((t) => t.email === g.email && t.at)) ? 'Invited by email' : 'We’re sending the invitation'} />}
+    {waiting.length > 0 && <Line icon="person" title={`${waiting.length} ${waiting.length === 1 ? 'visitor is' : 'visitors are'} waiting to join`} sub={waiting.map((x) => x.name).join(', ')} />}
+  </>;
 }
 
 // People without ELT Suite: a link to the meeting they open in their browser, by email or copied.
@@ -188,6 +209,7 @@ function GuestInvite({ s, o, mine }: { s: Session; o: Occurrence; mine: boolean 
             <button type="button" className="btn small-btn" onClick={() => (void copyText(url), setCopied(true), window.setTimeout(() => setCopied(false), 1500))}>
               {copied ? 'Copied' : 'Copy the link'}
             </button>
+            <ShareOut link={url} title={s.title || 'Meeting'} className="btn small-btn" />
             <a className="btn small-btn" href={mail}>
               Invite by email
             </a>

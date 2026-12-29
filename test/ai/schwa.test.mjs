@@ -8,7 +8,7 @@ import { GATED_ACTIONS, JOB_MODEL, TEXT_ACTIONS } from '../../functions/ai/model
 
 const DAY = new Date().toISOString().slice(0, 10), DAILY = AI_FEATURES.find((f) => f.id === 'schwa').defaultLimit;
 function fakeDb(docs = {}) {
-  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, ...docs };
+  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, 'aiAgreements/t1': { answer: 'yes' }, ...docs };
   const at = (o, f) => f.split('.').reduce((x, k) => x?.[k], o);
   const snap = (path) => ({ exists: path in store, get: (f) => at(store[path], f), data: () => store[path] });
   const ref = (path) => ({ path, get: async () => snap(path) });

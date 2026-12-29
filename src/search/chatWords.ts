@@ -2,7 +2,7 @@ import { collection, getDocs, limit, orderBy, query, where, type DocumentData } 
 import { msgsCol, type Chat } from '../lib/chat';
 import { db } from '../lib/firebase';
 import { withoutAddress } from '../../functions/messaging/preview.js';
-import { kvGet, kvSet } from './kv';
+import { kvDrop, kvGet, kvKeys, kvSet } from './kv';
 
 // The words in chats, for Search and for the find box in People.
 export type MsgRow = { id: string; at: number; text: string; name: string };
@@ -35,4 +35,9 @@ export async function chatMessages(me: string, c: Chat): Promise<MsgRow[]> {
   const upTo = Math.max(since, ...fresh.map((r) => r.at));
   void kvSet(key, { upTo, voiceUpTo: Math.max(saidUpTo, ...notes.map((d) => Number(d.data().at) || 0)), revision, hiddenBefore, rows });
   return rows;
+}
+/** The words kept here of chats this person isn't in any more: a class they stopped teaching, a chat that was deleted. */
+export async function forgetChats(me: string, now: string[]) {
+  const mine = `m2:${me}:`, there = new Set(now.map((id) => mine + id));
+  await kvDrop((await kvKeys(mine)).filter((k) => !there.has(k)));
 }

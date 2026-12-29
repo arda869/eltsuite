@@ -8,8 +8,8 @@ type Rooms = Record<string, Record<string, Seat>>;
 const KEY = 'mockcalls';
 const read = (): Rooms => JSON.parse(localStorage.getItem(KEY) || '{}') as Rooms;
 const write = (r: Rooms) => localStorage.setItem(KEY, JSON.stringify(r));
-export type StandInStats = { made: number; joins: string[]; leaves: string[]; destroyed: number };
-const stats: StandInStats = { made: 0, joins: [], leaves: [], destroyed: 0 };
+export type StandInStats = { made: number; previews: number; joins: string[]; leaves: string[]; destroyed: number; sizes: Record<string, number> };
+const stats: StandInStats = { made: 0, previews: 0, joins: [], leaves: [], destroyed: 0, sizes: {} };
 (window as unknown as { __callStats: StandInStats }).__callStats = stats;
 
 const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lopez', 'Ken Ito', 'Ana Silva', 'Tom Reed', 'Ivy Ho', 'Max Lee'];
@@ -55,11 +55,14 @@ function paint(name: string): MediaStreamTrack {
 export class StandInCall {
   private on_: Record<string, ((ev: unknown) => void)[]> = {};
   private room = '';
+  private looking = false; // the camera is on before joining
   private me: Seat = { name: 'Guest' };
   private sid = Math.random().toString(36).slice(2, 10);
   private known = new Set<string>();
   private listen = (e: StorageEvent) => {
     if (e.key === KEY && this.room) this.look();
+    // Taken out by a host: Daily leaves the room for us.
+    if (e.key === 'mockcallout' && this.room && e.newValue?.split(' ')[0] === this.sid) (this.out(), this.room = '', this.known.clear(), this.emit('left-meeting'));
     if (e.key === 'mockcallsay' && e.newValue && this.room) {
       const m = JSON.parse(e.newValue) as { room: string; from: string; data: unknown };
       if (m.room === this.room && m.from !== this.sid) this.emit('app-message', { data: m.data, fromId: m.from });
@@ -84,7 +87,7 @@ export class StandInCall {
   }
   private put(patch: Partial<Seat>) {
     this.me = { ...this.me, ...patch };
-    if (!this.room) return;
+    if (!this.room) return this.emit('participant-updated');
     const all = read();
     all[this.room] = { ...(all[this.room] ?? {}), [this.sid]: this.me };
     write(all);
@@ -116,9 +119,19 @@ export class StandInCall {
       all[this.room] = Object.fromEntries(NAMES.slice(0, n - 1).map((name, i) => ['p' + i, { name, userData: { role: 'learner' }, audio: i % 3 !== 1, video: i % 2 === 0, seed: true }]));
       write(all);
     }
-    this.put({ name: p.userName ?? 'Guest', userData: p.userData, owner: p.userData?.role === 'teacher', audio: !p.startAudioOff && !this.blocked(), video: !p.startVideoOff, screen: false, at: Date.now() });
+    this.put({ name: p.userName ?? 'Guest', userData: p.userData, owner: p.userData?.role === 'teacher', audio: !p.startAudioOff && !this.blocked(), video: !p.startVideoOff && !this.blocked('cam'), screen: false, at: Date.now() });
     if (!p.startAudioOff && this.blocked()) this.emit('camera-error', { errorMsg: { errorMsg: 'Permission denied' }, error: { type: 'permissions', blockedMedia: ['audio'] } });
     this.emit('joined-meeting');
+  }
+  // Before joining: this person's own camera and microphone.
+  async startCamera(p: { startVideoOff?: boolean; startAudioOff?: boolean } = {}) {
+    stats.previews++;
+    await new Promise((r) => setTimeout(r, 60));
+    this.looking = true;
+    this.me = { ...this.me, name: 'You' };
+    if (!p.startVideoOff) this.setLocalVideo(true);
+    if (!p.startAudioOff) this.setLocalAudio(true);
+    this.emit('started-camera');
   }
   async leave() {
     if (!this.room) return;
@@ -133,12 +146,12 @@ export class StandInCall {
     window.removeEventListener('storage', this.listen);
     window.removeEventListener('pagehide', this.gone);
   }
-  // sessionStorage “mockmic” = “blocked”: this tab’s browser has the microphone blocked.
-  private blocked() {
-    return sessionStorage.getItem('mockmic') === 'blocked';
+  // sessionStorage “mockmic” or “mockcam” = “blocked”: this tab’s browser has the microphone or camera blocked.
+  private blocked(what: 'mic' | 'cam' = 'mic') {
+    return sessionStorage.getItem('mock' + what) === 'blocked';
   }
   participants() {
-    const now = this.room ? { ...(read()[this.room] ?? {}), [this.sid]: this.me } : {};
+    const now = this.room || this.looking ? { ...(this.room && read()[this.room]), [this.sid]: this.me } : {};
     return Object.fromEntries(
       Object.entries(now).map(([id, p]) => {
         const v = p.video ? paint(p.name) : undefined;
@@ -159,7 +172,10 @@ export class StandInCall {
     if (on && this.blocked()) return void this.emit('camera-error', { errorMsg: { errorMsg: 'Permission denied' }, error: { type: 'permissions', blockedMedia: ['audio'] } });
     this.put({ audio: on });
   }
-  setLocalVideo(on: boolean) { this.put({ video: on }); }
+  setLocalVideo(on: boolean) {
+    if (on && this.blocked('cam')) return void this.emit('camera-error', { errorMsg: { errorMsg: 'Permission denied' }, error: { type: 'permissions', blockedMedia: ['video'] } });
+    this.put({ video: on });
+  }
   startScreenShare() { this.put({ screen: true }); }
   stopScreenShare() { this.put({ screen: false }); }
   sendAppMessage(data: unknown) { localStorage.setItem('mockcallsay', JSON.stringify({ room: this.room, from: this.sid, data, at: Date.now() + Math.random() })); }
@@ -169,8 +185,19 @@ export class StandInCall {
     write(all);
     this.look();
   }
-  updateParticipant() { /* not needed here */ }
-  async enumerateDevices() { return { devices: [] }; }
+  updateParticipant(id: string, p: { eject?: boolean }) {
+    if (!p.eject) return;
+    localStorage.setItem('mockcallout', `${id} ${Date.now()}`);
+    const all = read();
+    if (all[this.room]) delete all[this.room][id];
+    write(all);
+    this.look();
+  }
+  // Somebody talking quietly, for the microphone check. sessionStorage “mocklevel” sets it.
+  level() { return Number(sessionStorage.getItem('mocklevel') ?? 0.6); }
+  // localStorage “mockdevices”: the devices to list, for a test or a picture.
+  async enumerateDevices() { return { devices: JSON.parse(localStorage.getItem('mockdevices') || '[]') as { deviceId: string; label: string; kind: string }[] }; }
+  async updateReceiveSettings(want: Record<string, { video: { layer: number } }>) { for (const [id, w] of Object.entries(want)) stats.sizes[id] = w.video.layer; return {}; }
   async updateInputSettings() { /* no real picture or sound */ }
   async setInputDevicesAsync() { /* one of each */ }
   meetingSessionSummary() { return { id: 'standin' }; }

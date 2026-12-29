@@ -35,7 +35,7 @@ const person = async ({ kept = {}, phone = false } = {}) => {
   globalThis.window = { matchMedia: () => ({ matches: phone }) };
   const stub = { name: 'stub', setup(b) {
     b.onResolve({ filter: /^firebase\/firestore$/ }, () => ({ path: 'fs', namespace: 'stub' }));
-    b.onResolve({ filter: /\.\/(firebase|learners)$/ }, () => ({ path: 'none', namespace: 'stub' }));
+    b.onResolve({ filter: /\.\/(firebase|learners|ask)$/ }, () => ({ path: 'none', namespace: 'stub' }));
     b.onLoad({ filter: /^fs$/, namespace: 'stub' }, () => ({ contents: "export const doc=(d,...p)=>p.join('/');export const getDoc=()=>{};export const increment=(n)=>n;export const updateDoc=(at,v)=>{if(__clip.fail)return Promise.reject(Error('refused'));__clip.writes.push([at,v.clipUses]);return Promise.resolve()};" }));
     b.onLoad({ filter: /^none$/, namespace: 'stub' }, () => ({ contents: 'export const db={};export const learnerEmail=0;export const learnerPassword=0;' }));
   } };

@@ -3,15 +3,19 @@ import { pressed } from './shortcuts';
 import { newTab, type Click } from './openFile';
 import { notice } from '../schwa/store';
 import { buzz } from './buzz';
+import { PHONE } from './useMedia';
+import type { MenuItem } from '../components/ContextMenu';
 
 // Choosing and opening files, one way wherever file tiles and rows appear. With a mouse, a click chooses,
 // Ctrl or ⌘ and Shift choose several, and a double-click opens. With a finger, a tap opens and holding
-// chooses; then taps add to the choice. With the keyboard, the arrows move, Space chooses and Enter opens
+// chooses; then taps add to the choice. On a phone, holding opens the file's menu, as in every other list, with “Choose
+// several” in it; once something is chosen, taps and holding add. With the keyboard, the arrows move, Space chooses and Enter opens
 // (with Ctrl, in a new tab). A click on empty space or Escape clears.
 // Where a click has always opened (the tasks of a lesson, `opens`), it still does, and leaves nothing chosen; the rest is
 // the same: Ctrl or ⌘ and Shift choose, so do the boxes, holding a finger and Space. The arrows move, and choose with Shift.
 
 const HOLD = 450;
+const onPhone = () => window.matchMedia(PHONE).matches;
 const SEL = '[data-sel]';
 const elOf = (k: string) => document.querySelector<HTMLElement>(`[data-sel="${CSS.escape(k)}"]`);
 
@@ -66,7 +70,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     onPointerDown: (e: PressEvent) => {
       hold.current.done = false;
       stopHold();
-      if (e.pointerType !== 'touch' || inner(e)) return;
+      if (e.pointerType !== 'touch' || inner(e) || (onPhone() && !sel.size)) return;
       hold.current = { x: e.clientX, y: e.clientY, done: false, timer: window.setTimeout(() => { hold.current.done = true; buzz('tick'); toggle(key); }, HOLD) };
     },
     onPointerMove: (e: PressEvent) => { if (Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) stopHold(); },
@@ -100,8 +104,16 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     // Space presses a button when it is let go, which would open the file.
     onKeyUp: (e: KeyEvent) => { if (e.key === ' ' && e.target === e.currentTarget) e.preventDefault(); },
   });
-  /** A right-click chooses what it is on and shows its menu; holding a finger there only chooses. */
+  /** The menu of a file on a phone, with the way to choose more than one. */
+  const several = (key: string, items: MenuItem[]): MenuItem[] => {
+    if (!onPhone() || sel.size) return items;
+    const end = items.lastIndexOf('sep'), at = end < 0 ? items.length : end;
+    return [...items.slice(0, at), { label: 'Choose several', icon: 'selectAll', onClick: () => toggle(key) }, ...items.slice(at)];
+  };
+  /** A right-click chooses what it is on and shows its menu; so does holding a finger on a phone, without choosing.
+      On a tablet, or once something is chosen, holding a finger only chooses. */
   const menu = (key: string, show: (e: ClickEvent) => void) => (e: ClickEvent) => {
+    if (finger.current && onPhone() && !sel.size && !hold.current.done) return show(e);
     if (finger.current) {
       e.preventDefault();
       e.stopPropagation();
@@ -155,7 +167,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     window.addEventListener('mousedown', away);
     return () => { window.removeEventListener('keydown', key); window.removeEventListener('mousedown', away); };
   });
-  return { sel, setSel, select, toggle, clear, all, press, menu };
+  return { sel, setSel, select, toggle, clear, all, press, menu, several };
 }
 
 // The next item with the arrow keys, as laid out on the screen: left and right in order, up and

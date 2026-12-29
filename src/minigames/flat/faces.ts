@@ -2,9 +2,9 @@ import { createElement, Fragment } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { avatarByKey, loadPhoto } from '../../components/avatars';
+import { SPARE } from '../characters';
 
 // The learner's own picture, as one that can be drawn on a canvas. Somebody without one gets one of these, always the same.
-const SPARE = ['fox', 'owl', 'frog', 'panda', 'penguin', 'koala', 'chick', 'tiger'];
 const made = new Map<string, Promise<HTMLImageElement | null>>();
 /** key: the picture's name, or a photo. id: whose it is. */
 export function faceOf(key: string | undefined, id: string): Promise<HTMLImageElement | null> {

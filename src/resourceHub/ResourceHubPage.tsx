@@ -1,3 +1,4 @@
+import { hubLink, linkRows } from '../lib/shareLink';
 import { ClassSelect } from '../components/ClassPick';
 import { Window } from '../components/Window';
 import { markStep } from '../start/steps';
@@ -73,10 +74,11 @@ function SaveMark({ saved, title, onSave }: { saved: boolean; title: string; onS
 }
 
 // An activity's right-click menu, the same on a card and a row: what its own buttons do.
-const cardMenu = ({ saved, onOpen, onAdd, onSave }: { saved?: boolean; onOpen: () => void; onAdd: () => void; onSave?: () => void }): MenuItem[] => [
+const cardMenu = ({ id, saved, onOpen, onAdd, onSave }: { id: string; saved?: boolean; onOpen: () => void; onAdd: () => void; onSave?: () => void }): MenuItem[] => [
   { label: 'Open', icon: 'fullscreen', onClick: onOpen },
   ...(onSave ? [{ label: saved ? 'Remove from Saved' : 'Save', icon: 'bookmark', onClick: onSave }] : []),
   { label: 'Add to a class…', icon: 'classes', onClick: onAdd },
+  ...linkRows(hubLink(id)),
 ];
 
 /** “B1 · 25 min · Pairs”, for a phone. */
@@ -85,7 +87,7 @@ const shortFacts = (a: HubActivity, how = false) => [a.level.replace(/\s/g, ''),
 /** An activity as a card: its first page from the first picture or board, the collection, the title, the language point, level and time. */
 function ActivityCard({ activity, collection, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; saved: boolean; onOpen: () => void; onAdd: () => void; onSave: () => void }) {
   const phone = usePhone();
-  return <article className="hb-card" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
+  return <article className="hb-card" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ id: activity.id, saved, onOpen, onAdd, onSave }))}>
     <div className="hb-card-art"><button type="button" className="hb-card-open" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="card" /></button></div>
     <div className="hb-card-body">
       {collection && <span className="hb-kicker">{collection.title}</span>}
@@ -99,7 +101,7 @@ function ActivityCard({ activity, collection, saved, onOpen, onAdd, onSave }: { 
 
 /** An activity as a row: a small page, the title, the collection and language point, the facts and Add. */
 function ActivityRow({ activity, collection, rank, uses, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; rank?: number; uses?: number; saved?: boolean; onOpen: () => void; onAdd: () => void; onSave?: () => void }) {
-  return <li className="hb-lrow" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
+  return <li className="hb-lrow" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ id: activity.id, saved, onOpen, onAdd, onSave }))}>
     {rank ? <span className="hb-rank" aria-hidden="true">{rank}</span> : null}
     <button type="button" className="hb-lrow-pic" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="thumb" /></button>
     <div className="hb-lrow-main"><button type="button" onClick={onOpen}>{rank ? <span className="hb-sr">{rank}. </span> : null}{activity.title}</button><small>{[uses != null ? (uses === 1 ? '1 use' : `${uses} uses`) : '', collection?.title, activity.focus].filter(Boolean).join(' · ')}</small></div>
@@ -314,7 +316,7 @@ export function ResourceHubPage() {
           </div>
           <div className="hb-actions">
             <button type="button" className="hb-btn primary" onClick={() => add(pickActivity)}>Add to a class</button>
-            <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}>{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>
+            {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}>{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>}
             <button type="button" className="hb-btn is-more" aria-label={`More for ${pickActivity.title}`} aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Preview', icon: 'eye', onClick: () => openActivity(pickActivity.id) }, { label: hub.savedIds.includes(pickActivity.id) ? 'Remove from Saved' : 'Save', icon: 'bookmark', onClick: () => toggleSaved(pickActivity) }])}><UiIcon name="more" size={20} /></button>
           </div>
           {live.error?.id === pickActivity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
@@ -331,7 +333,7 @@ export function ResourceHubPage() {
             <HubFacts activity={pickActivity} />
             <div className="hb-actions">
               <button type="button" className="hb-btn primary" onClick={() => add(pickActivity)}><UiIcon name="plus" size={16} />Add to a class</button>
-              <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}><UiIcon name="sync" size={16} />{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>
+              {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}><UiIcon name="sync" size={16} />{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>}
               <button type="button" className="hb-btn" onClick={() => openActivity(pickActivity.id)}><UiIcon name="eye" size={16} />Preview</button>
               <SaveMark saved={hub.savedIds.includes(pickActivity.id)} title={pickActivity.title} onSave={() => toggleSaved(pickActivity)} />
             </div>

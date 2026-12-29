@@ -8,6 +8,9 @@ export type LastLine = { id?: string; text: string; name: string; by: string; me
 export const DELETED = 'Message deleted';
 export const previewOf = (m: Said) => (m.deleted ? DELETED : saidIn(m)).slice(0, 140);
 
+/** The line in a list of chats, with who wrote it. A folded one (from someone this person blocked) names nobody. */
+export const listLine = (c: { kind: string; last?: LastLine; fromBlocked?: boolean }, me: string) => (!c.last ? 'No messages yet'
+  : c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' && !c.fromBlocked ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last));
 /** The line as it is shown. One saved before addresses were left out still has them. */
 export const lineOf = (l?: { text?: string }) => saidIn({ text: l?.text });
 

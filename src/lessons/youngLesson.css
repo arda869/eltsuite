@@ -202,9 +202,6 @@
 [data-lesson-style='young'] .task-body .opt.right :is(.letter, .radio) { --m: var(--yl-i-tick); background: var(--yl-ok-line); box-shadow: none; }
 [data-lesson-style='young'] .task-body .opt.right > span:last-child { color: inherit; font-weight: 700; }
 [data-lesson-style='young'] .task-body .opt.right > span:last-child::after { content: none; }
-/* The right answer the learner didn't choose: outlined, not filled. */
-[data-lesson-style='young'] .task-body .opt.right:not(:has(input:checked)) { background: var(--yl-surface); border-style: dashed; box-shadow: none; animation: none; }
-[data-lesson-style='young'] .task-body .opt.right:not(:has(input:checked)) :is(.letter, .radio) { background: var(--yl-surface); color: var(--yl-ok-line); box-shadow: inset 0 0 0 2.5px var(--yl-ok-line); }
 [data-lesson-style='young'] .task-body .opt.wrong { border-color: var(--yl-no-line); background: var(--yl-no-bg); box-shadow: 0 4px 0 var(--yl-no-line); color: var(--yl-no); animation: yl-wobble .45s ease; }
 [data-lesson-style='young'] .task-body .opt.wrong :is(.letter, .radio) { --m: var(--yl-i-cross); background: var(--yl-no-line); box-shadow: none; }
 [data-lesson-style='young'] .task-body .opt.wrong > span:last-child { color: inherit; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, var(--yl-no) 55%, transparent); }
@@ -223,7 +220,6 @@
 [data-lesson-style='young'] .task-body .inline-choice .opt .square { width: 26px; height: 26px; border-radius: 8px; margin-left: -6px; }
 [data-lesson-style='young'] .task-body .inline-choice .opt:is(.right, .wrong) { box-shadow: 0 3px 0 var(--yl-ok-line); }
 [data-lesson-style='young'] .task-body .inline-choice .opt.wrong { box-shadow: 0 3px 0 var(--yl-no-line); }
-[data-lesson-style='young'] .task-body .inline-choice .opt.right:not(:has(input:checked)) { box-shadow: none; }
 [data-lesson-style='young'] .task-body .inline-choice > .q-num { top: 0; }
 
 /* The same pills for options separated by slashes. */
@@ -241,7 +237,6 @@
 [data-lesson-style='young'] .task-body .slash-opt:disabled { cursor: default; }
 [data-lesson-style='young'] .task-body .slash-opt:disabled:not(.on, .right, .wrong) { opacity: .6; box-shadow: none; }
 [data-lesson-style='young'] .task-body .slash-opt.right { border-color: var(--yl-ok-line); background: var(--yl-ok-bg); color: var(--yl-ok); box-shadow: 0 3px 0 var(--yl-ok-line); animation: yl-cheer .5s var(--yl-ease); }
-[data-lesson-style='young'] .task-body .slash-opt.right:not(:has(+ .tick)) { background: var(--yl-surface); border-style: dashed; box-shadow: none; animation: none; }
 [data-lesson-style='young'] .task-body .slash-opt.wrong { gap: 6px; border-color: var(--yl-no-line); background: var(--yl-no-bg); color: var(--yl-no); box-shadow: 0 3px 0 var(--yl-no-line); text-decoration-thickness: 2px; animation: yl-wobble .45s ease; }
 [data-lesson-style='young'] .task-body .slash-opt.wrong::before { content: ''; flex: none; width: 15px; height: 15px; margin-left: -4px; background: currentColor; -webkit-mask: var(--yl-i-cross) center / contain no-repeat; mask: var(--yl-i-cross) center / contain no-repeat; }
 
@@ -383,7 +378,7 @@
 [data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .ans.right { color: var(--yl-ok); background: var(--yl-ok-bg); box-shadow: inset 0 0 0 2px var(--yl-ok-line); animation: yl-cheer .5s var(--yl-ease); }
 [data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .ans.wrong { color: var(--yl-no); background: var(--yl-no-bg); box-shadow: inset 0 0 0 2px var(--yl-no-line); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, var(--yl-no) 55%, transparent); }
 [data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .ans.wrong::before { content: ''; flex: none; width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--yl-i-cross) center / contain no-repeat; mask: var(--yl-i-cross) center / contain no-repeat; }
-[data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .fix { color: var(--yl-ok); background: var(--yl-surface); box-shadow: inset 0 0 0 2px var(--yl-ok-line); font-size: 1em; }
+[data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .fix { color: var(--yl-ink); background: var(--yl-surface); box-shadow: inset 0 0 0 2px var(--yl-line); font-size: 1em; }
 [data-lesson-style='young'] .task-body :is(.gap-result, .order-q) .fix::before { content: ''; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--yl-i-arrow) center / contain no-repeat; mask: var(--yl-i-arrow) center / contain no-repeat; }
 [data-lesson-style='young'] .task-body .tick { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 0 4px 0 -2px; border-radius: 50%; background: var(--yl-ok-line); color: #fff; vertical-align: middle; animation: yl-pop .45s var(--yl-ease) both; }
 [data-lesson-style='young'] .task-body .tick svg { width: 15px; height: 15px; }

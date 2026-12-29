@@ -1,8 +1,8 @@
 import { load, persist } from './store';
 type U = { uid: string; email: string; displayName: string; password?: string; providers?: string[] };
 const users = () => load<Record<string, U>>('mockauth', {});
-export type User = { uid: string; email: string | null; displayName: string | null; providerData: {providerId:string}[]; getIdTokenResult: () => Promise<{ claims: Record<string, unknown> }>; delete: () => Promise<void> };
-const asUser = (u: U): User => ({ uid: u.uid, email: u.email, displayName: u.displayName, providerData:(u.providers|| (u.password?['password']:[])).map(providerId=>({providerId})), getIdTokenResult: async () => ({ claims: {} }), delete: async () => { const all=users();delete all[u.uid];persist('mockauth',all); } });
+export type User = { uid: string; email: string | null; displayName: string | null; providerData: {providerId:string}[]; getIdTokenResult: () => Promise<{ claims: Record<string, unknown> }>; getIdToken: () => Promise<string>; delete: () => Promise<void> };
+const asUser = (u: U): User => ({ uid: u.uid, email: u.email, displayName: u.displayName, providerData:(u.providers|| (u.password?['password']:[])).map(providerId=>({providerId})), getIdTokenResult: async () => ({ claims: {} }), getIdToken: async () => `id:${u.uid}:${Date.now()}`, delete: async () => { const all=users();delete all[u.uid];persist('mockauth',all); } });
 const autos: Record<string, { currentUser: User | null; app: { name: string } }> = {};
 export function getAuth(app: { name: string } = { name: '[DEFAULT]' }) {
   if (!autos[app.name]) {
@@ -130,6 +130,12 @@ export async function reload() {}
 // The admin SDK's accounts, for the services that run in the browser here.
 export const mockIdentities = {
   createUser: async (u: { uid: string; email: string; password: string; displayName: string }) => { const all = users(); all[u.uid] = { ...u }; persist('mockauth', all); return u; },
+  // An id token here is “id:”, the account and when it signed in; every sign-in with one is with a password.
+  verifyIdToken: async (token: string) => { const [, uid, at] = /^id:([^:]+):(\d+)$/.exec(token) ?? []; const u = users()[uid ?? '']; if (!u) throw Object.assign(new Error('bad token'), { code: 'auth/argument-error' }); return { uid: u.uid, email: u.email, auth_time: Number(at) / 1000, firebase: { sign_in_provider: 'password' } }; },
+  // The time a password last changed: here, a number made from the password.
+  getUser: async (uid: string) => { const u = users()[uid]; if (!u) throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }); return { uid, email: u.email, disabled: false, tokensValidAfterTime: String([...(u.password ?? '')].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1e9, 7)) }; },
+  // `mockNoPass` in localStorage: the server's account may not sign passes.
+  createCustomToken: async (uid: string) => { if (localStorage.getItem('mockNoPass')) throw new Error('Permission iam.serviceAccounts.signBlob denied'); return 'pass:' + uid; },
   updateUser: async (uid: string, patch: { password?: string }) => { const all = users(); if (!all[uid]) throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }); all[uid] = { ...all[uid], ...patch }; persist('mockauth', all); },
   deleteUser: async (uid: string) => { const all = users(); if (!all[uid]) throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }); delete all[uid]; persist('mockauth', all); },
 };

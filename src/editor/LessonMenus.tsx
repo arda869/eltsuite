@@ -65,6 +65,8 @@ export type LessonMenuContext = {
   // The lesson as a whole, where it lives in a class: the same actions as its ••• menu in the class.
   rename?: () => void;
   copyLesson?: () => void;
+  /** The address learners open the lesson at (lib/shareLink.ts). */
+  learnersLink?: { label: string; icon: string; hint?: string; disabled?: boolean; onClick: () => void };
   copyToClass?: () => void;
   share?: () => void;
   versionHistory?: () => void;
@@ -128,6 +130,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], icon: KIND_ICON[k], tone: k, checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
       ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
       ...(c.share ? [{ label: 'Share…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
+      ...(c.learnersLink ? [{ label: c.learnersLink.label, icon: c.learnersLink.icon, hint: c.learnersLink.hint, keys: ['address'], disabled: c.learnersLink.disabled, run: c.learnersLink.onClick }] : []),
       'sep',
       // One row for each thing: the worksheet's and the plan's windows print them and make a PDF or a Word file.
       ...(c.slides || c.offline ? [{ label: 'Download', icon: 'download', items: [

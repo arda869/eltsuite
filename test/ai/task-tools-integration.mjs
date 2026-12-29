@@ -8,7 +8,7 @@ initializeApp({projectId:'demo-ai-access'});
 process.env.ELT_AI_ENABLED='true';process.env.ELT_AI_MODEL='gpt-6.1-sol';process.env.OPENAI_API_KEY='test-only';
 const {lessonAssistant}=await import('../../functions/ai/assistant.js');
 const db=getFirestore(),uid='tools-teacher',classId='tools-class',itemId='lesson';
-await db.doc('users/'+uid).set({role:'teacher'});await db.doc('accounts/'+uid).set({});await db.doc('aiPilot/'+uid).set({enabled:true});
+await db.doc('users/'+uid).set({role:'teacher'});await db.doc('accounts/'+uid).set({});await db.doc('aiAgreements/'+uid).set({answer:'yes'});await db.doc('aiPilot/'+uid).set({enabled:true});
 // This combined regression suite intentionally exercises more than the default daily allowance.
 await db.doc('aiAllowances/'+uid).set({limits:{lessonActivities:100}});
 await db.doc('classes/'+classId).set({teacherId:uid,level:'A2'});

@@ -1,6 +1,8 @@
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../lib/auth';
+import { placeOf, rememberPlace } from '../../lib/phoneWay';
 import { usePhone } from '../../lib/useMedia';
 import { UiIcon } from '../UiIcon';
 import './phone.css';
@@ -21,6 +23,9 @@ export function usePhoneBar(on: boolean) {
 export function PhoneBar({ places, on, label = 'Main', style }: { places: PhonePlace[]; /** The place this is. */ on?: string | null; label?: string; style?: CSSProperties }) {
   const phone = usePhone();
   usePhoneBar(phone);
+  // A place opens where it was left on this visit; pressed again there, its start.
+  const who = useAuth().user?.uid ?? '', { pathname, search } = useLocation();
+  useEffect(() => { if (phone && on) rememberPlace(who, on, pathname + search); }, [phone, who, on, pathname, search]);
   if (!phone) return null;
   return createPortal(
     <nav className="pho-bar" aria-label={label} style={style}>
@@ -32,7 +37,7 @@ export function PhoneBar({ places, on, label = 'Main', style }: { places: PhoneP
         </>;
         const all = { className: 'pho-place' + (here ? ' on' : ''), 'aria-label': count ? `${p.label}, ${count} new` : undefined };
         return p.to
-          ? <Link key={p.k} to={p.to} {...all} aria-current={here ? 'page' : undefined}>{inside}</Link>
+          ? <Link key={p.k} to={here ? p.to : placeOf(who, p.k) ?? p.to} {...all} aria-current={here ? 'page' : undefined}>{inside}</Link>
           : <button key={p.k} type="button" {...all} aria-haspopup="dialog" aria-expanded={!!p.open} onClick={p.onClick}>{inside}</button>;
       })}
     </nav>,

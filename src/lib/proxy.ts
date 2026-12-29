@@ -1,7 +1,8 @@
-import { inApp } from './native';
+import { inApp } from './whichApp';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { learnerEmail, learnerPassword } from './learners';
+import { isLearningTab } from './learningTab';
 
 // "View as a learner": the teacher opens a new tab that is signed in as one of their learners.
 // The tab keeps its sign-in to itself (session persistence), so the teacher's own tab stays
@@ -14,8 +15,9 @@ const NOT_IN_APP = 'This opens in a tab of its own, so it doesn’t work in the 
 export type ProxyInfo = { email?: string; password?: string; token?: string; name: string; classId: string; path: string; signedIn?: boolean; guest?: boolean; code?: string };
 
 export const isProxyTab = () => {
+  // A teacher in a class where they are a learner is there as themselves, not looking on (lib/learningTab.ts).
   try {
-    return !!sessionStorage.getItem(KEY);
+    return !!sessionStorage.getItem(KEY) && !isLearningTab();
   } catch {
     return false;
   }

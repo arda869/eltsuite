@@ -240,10 +240,10 @@ html[data-theme='dark'] .cnb-text .cnb-theirs { background: color-mix(in srgb, v
 .cw-page.is-notebook.is-notebook { display: flex; flex-direction: column; gap: 16px; padding-bottom: 16px !important; overflow: hidden; }
 /* On a low screen the page scrolls to give the notebook its room. */
 .cw-page.is-notebook > .cnb { flex: 1 1 0; min-height: 0; }
-html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; height: max(100dvh, 800px); min-height: 0; }
+html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; height: max(calc(100dvh - var(--proxy-h, 0px)), 800px); min-height: 0; }
 
 @media (max-width: 640px) {
-  html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
+  html:root .shell.shell:has(> .cw-page.is-notebook) { height: calc(100dvh - var(--proxy-h, 0px)); }
   .cnb { border-radius: 12px; }
   .cw-page.is-notebook.is-notebook { padding-inline: 8px !important; }
   .cnb-bar-top { gap: 4px; padding: 0 8px; }
@@ -279,7 +279,7 @@ html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; hei
 }
 
 /* A learner's phone (PhoneNotebook.tsx): the lists have the screen, then the page does, as a sheet of paper under one row. */
-html:root .shell.shell:has(> .cw-page > .cnb.is-phone) { height: 100dvh; scrollbar-gutter: auto; } html:root .shell.shell:has(> .cw-page > .cnb.is-phone:not(.has-panel)) { padding: 0; } .shell:has(> .cw-page > .cnb.is-phone)::after { display: none !important; }
+html:root .shell.shell:has(> .cw-page > .cnb.is-phone) { height: calc(100dvh - var(--proxy-h, 0px)); scrollbar-gutter: auto; } html:root .shell.shell:has(> .cw-page > .cnb.is-phone:not(.has-panel)) { padding: 0; } .shell:has(> .cw-page > .cnb.is-phone)::after { display: none !important; }
 html:root .cw-page.is-notebook.is-notebook:has(> .cnb.is-phone) { scrollbar-gutter: auto; padding: 0 !important; margin: 0 !important; }
 .cnb.is-phone { border: 0; border-radius: 0; background: none; }
 .cnb.is-phone .cnb-main[hidden] { display: none; }

@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { sendDevices, webpushFor } from '../functions/push-delivery.js';
 import * as preview from '../functions/messaging/preview.js';
+import * as pairs from '../functions/safety/pairs.js';
+const shutOut = new Set(); // who has blocked the writer, or is blocked by them
 
 const data = { title: 'Test', body: 'Test notification', link: '/messages?c=test', tag: 'test' };
 const devices = [{ id: 'a', token: 'private-token-a', origin: 'https://learn.eltsuite.com' }, { id: 'b', token: 'private-token-b' }];
@@ -131,12 +133,19 @@ for (const fails of [true, false]) {
     if (name === 'firebase-admin/firestore') return { getFirestore: () => db };
     if (name === 'firebase-admin/messaging') return { getMessaging: () => fcm };
     if (name === './messaging/preview.js') return preview;
+    if (name === './safety/pairs.js') return { ...pairs, whoBlocked: async (_db, keys) => new Set(keys.filter((k) => shutOut.has(k))) };
     if (name === './push-delivery.js') return { sendDevices: (a,b,c,d) => sendDevices(a,b,c,{ ...d, log() {} }) };
     return {};
   } });
   await exports.pushNewMessage({ params: { chatId: 'chat' }, data: { before: { data: () => ({ lastAt: 1 }) }, after: { data: () => ({ lastAt: 2, last: { by: 'sender', text: 'Hello' }, members: ['sender','recipient'] }), ref: { update: async p => updates.push(p) } } } });
   assert.equal(updates.length, fails ? 0 : 1, 'real-time sender must not acknowledge failure');
   if (!fails) assert.equal(updates[0]['pushed.recipient'], 2);
+  // Someone who has blocked the writer gets nothing on their devices.
+  if (!fails) {
+    let sent = 0; fcm.send = async () => { sent++; return 'accepted'; }; shutOut.add('recipient');
+    await exports.pushNewMessage({ params: { chatId: 'chat' }, data: { before: { data: () => ({ lastAt: 2 }) }, after: { data: () => ({ lastAt: 3, last: { by: 'sender', text: 'Hello' }, members: ['sender', 'recipient'] }), ref: { update: async () => {} } } } });
+    assert.equal(sent, 0, 'a blocked writer reached a device'); shutOut.clear();
+  }
 }
 const scriptSource = readFileSync(new URL('../scripts/push.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
 for (const fails of [true,false]) {
@@ -145,8 +154,8 @@ for (const fails of [true,false]) {
   const announcement={id:'ann',data:()=>({sendAt:Date.now()-1000,to:'all',text:'Hello'}),ref:{update:async p=>updates.push(['announcement',p])}};
   const cls={id:'class',data:()=>({name:'Test class'}),ref:{collection:()=>({where:()=>({get:async()=>({docs:[announcement]})})})}};
   const db={collection:name=> name==='pushTokens'?{get:async()=>({docs:[{id:'t',data:()=>({token:'test-token',key:'recipient',role:'learner',classId:'class'})}]}),doc:()=>({delete:async()=>{}})}:name==='chats'?{where:()=>({get:async()=>({docs:[chat]})})}:{get:async()=>({docs:[cls]})}};
-  const run=new (Object.getPrototypeOf(async function(){}).constructor)('initializeApp','applicationDefault','getFirestore','getMessaging','sendDevices','console','process',scriptSource);
-  await run(()=>{},()=>({}),()=>db,()=>({send:async()=>{if(fails)throw{code:'messaging/server-unavailable'};return 'accepted';}}),(a,b,c,d)=>sendDevices(a,b,c,{...d,log(){}}),{log(){},error(){}},{exit(){throw new Error('Unexpected exit');}});
+  const run=new (Object.getPrototypeOf(async function(){}).constructor)('initializeApp','applicationDefault','getFirestore','getMessaging','sendDevices','whoBlocked','console','process',scriptSource);
+  await run(()=>{},()=>({}),()=>db,()=>({send:async()=>{if(fails)throw{code:'messaging/server-unavailable'};return 'accepted';}}),(a,b,c,d)=>sendDevices(a,b,c,{...d,log(){}}),async(_db,keys)=>new Set(keys.filter((k)=>shutOut.has(k))),{log(){},error(){}},{exit(){throw new Error('Unexpected exit');}});
   assert.equal(updates.length,fails?0:2,'scheduled sender must leave failed chat and announcement eligible');
 }
 { // A message taken back before the scheduled run sends nothing.

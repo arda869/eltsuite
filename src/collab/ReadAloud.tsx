@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { pieces } from '../../functions/speech/say-text.js';
 import { AiMark } from '../components/AiMark';
 import { UiIcon } from '../components/UiIcon';
-import { prepare, saidWhy, say, stopSaying } from '../lib/aiVoice';
+import { prepare, saidWhy, say, sayingOwn, stopSaying } from '../lib/aiVoice';
 import '../components/say-button.css';
 import './dictation/dictation.css';
 
@@ -40,7 +40,7 @@ export function ReadBar({ parts, onClose }: { parts: string[]; onClose: () => vo
     }
     close.current();
   };
-  useEffect(() => { void read(0); return () => { on.current++; stopSaying(); }; }, [parts]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sayingOwn(true); void read(0); return () => { on.current++; sayingOwn(false); stopSaying(); }; }, [parts]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="dic-bar" role="region" aria-label="Read aloud" onMouseDown={(e) => e.preventDefault()}>
       <span className="dic-mic" aria-hidden="true">{getting ? <span className="say-wait" style={{ width: 18, height: 18 }} /> : <UiIcon name="readAloud" size={18} />}</span>
