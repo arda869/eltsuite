@@ -1,0 +1,8 @@
+.ay-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.ay-list li { display: grid; gap: 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.ay-list span { color: var(--muted); }
+.ay-line { display: flex; align-items: center; gap: 12px; min-height: 36px; font-size: 16px; }
+.ay-line svg { flex: none; color: var(--accent); }
+.ay p { margin: 0 0 12px; }
+.ay p:last-child { margin-bottom: 0; }
+.ay-more { margin: 8px 0 0; padding: 0 16px 12px; }

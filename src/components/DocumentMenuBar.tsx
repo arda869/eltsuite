@@ -57,7 +57,7 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
   const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
   const menus = raw.map((m) => ({ ...m, items: withHints(m.label !== home ? m.items : [...m.items, 'sep',
     command('searchMenus', () => setSearch(true)),
-    command('keyboardShortcuts', () => openShortcuts()),
+    ...(oneButton ? [] : [command('keyboardShortcuts', () => openShortcuts())]),
   ]) }));
   const live = useRef(menus);
   live.current = menus;
@@ -130,7 +130,7 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
     const show = (el: HTMLElement, items: DocumentMenuItem[], back?: { label: string; go: () => void }) => openMenuAt(el, [
       ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
       ...items.map((item) => row(el, item, () => show(el, items, back))),
-    ]);
+    ], undefined, back?.go);
     const row = (el: HTMLElement, item: DocumentMenuItem, again: () => void): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
       ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: again }) }
       : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run };

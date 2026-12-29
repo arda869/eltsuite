@@ -1,6 +1,7 @@
 import { inWords } from '../functions/emoji/teaching.js';
 import { frame, pad, h1, small } from './email-layout.mjs';
 import { groupName } from '../functions/messaging/group-name.js';
+import { blockedBy } from '../functions/safety/pairs.js';
 // Emails teachers and learners with an address a short summary of new messages that have
 // waited unread longer than their selected delay. Runs every 15 minutes from GitHub Actions.
 // Needs: GOOGLE_APPLICATION_CREDENTIALS (the deploy key) and SMTP_URL (an email account),
@@ -33,10 +34,12 @@ for (const u of users.docs) {
   if (!uid) continue;
   const after = Number(u.data().msgPrefs?.after ?? 15) * 60000;
   const chats = await db.collection('chats').where('members', 'array-contains', uid).get();
+  const blocked = await blockedBy(db, uid);
   const waiting = chats.docs.filter((c) => {
     const d = c.data();
+    if (d.shut) return false; // its class is archived or deleted
     if (learner && d.emailThread) return false; // the mail job sends these right away
-    return d.last && d.last.by !== uid && (d.seen?.[uid] ?? 0) < d.lastAt && now - d.lastAt >= after && (d.digested?.[uid] ?? 0) < d.lastAt;
+    return d.last && d.last.by !== uid && !blocked.has(d.last.by) && (d.seen?.[uid] ?? 0) < d.lastAt && now - d.lastAt >= after && (d.digested?.[uid] ?? 0) < d.lastAt;
   });
   if (!waiting.length) continue;
   const parts = [];
@@ -45,7 +48,7 @@ for (const u of users.docs) {
     const d = c.data();
     const since = d.seen?.[uid] ?? 0;
     const msgs = await c.ref.collection('msgs').where('at', '>', since).orderBy('at', 'desc').limit(5).get();
-    const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted).reverse();
+    const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted && !blocked.has(m.by)).reverse();
     total += list.length;
     const title = d.kind === 'group' ? groupName(d) : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
     parts.push(`<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7f5f2">

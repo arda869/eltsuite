@@ -1,5 +1,6 @@
 import { localDay } from '../../lib/days';
-import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { spaceOf } from '../../lib/plans';
+import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
 import { hasTeacher } from '../../../functions/orgs/no-teacher.js';
 import { GB, daysSince, millis, plural } from './ui';
 
@@ -56,15 +57,17 @@ export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
 export function limitGbOf(a: Account | undefined, orgs: Org[], uid: string) {
   const o = orgs.find((x) => x.id === a?.org);
   if (o) return orgGbOf(o, uid);
-  return a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1;
+  return spaceOf(a);
 }
 // An account someone paused, and one whose teacher asked for it to go or a super admin deleted (it stays listed until it is gone).
 export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested || !!a?.deleted;
 export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = []): Attention[] {
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth = 0): Attention[] {
   const out: Attention[] = [];
+  // The month's limit of AI for all teachers together, from 80% (AiWeek.tsx).
+  if (aiMonth) out.push({ k: 'aimonth', n: aiMonth, title: '% of this month’s AI limit is used', text: 'When it runs out, most AI stops for every teacher until next month.', go: { tab: 'ai' }, act: 'See the limit' });
   // People who asked for an invitation on the public site, and have had no answer yet.
   if (asking.length) out.push({ k: 'asking', n: asking.length, title: asking.length === 1 ? 'person asked for an invitation' : 'people asked for an invitation', text: names(asking.map((r) => r.name || r.email)), go: { tab: 'codes' }, act: 'See invitations' });
   const nm = (t: Teacher) => t.name || t.email;

@@ -66,7 +66,7 @@ async function plan(db, me, data) {
       return { id: d.id, name: String(c.name ?? ''), level: String(c.level ?? ''), status: c.status ?? 'active', learners: Number(c.learnerCount) || 0, owns: c.teacherId === uid, helpers: helpersOf(c, org, leaving).map((k) => ({ uid: k, name: nameIn(org, k) })) };
     }).sort((a, b) => a.name.localeCompare(b.name)),
     others: me.uid === uid && !runs(me, org) ? [] : others(org, leaving).map((k) => ({ uid: k, name: nameIn(org, k), title: String(org.teachers[k].title ?? '') })).sort((a, b) => a.name.localeCompare(b.name)),
-    alone: !others(org, leaving).length, own: own.length, folders: folders.length,
+    alone: !others(org, leaving).length, own: own.length, folders: folders.map((d) => String(d.get('name') ?? '')).sort((a, b) => a.localeCompare(b)),
   };
 }
 

@@ -1,0 +1,13 @@
+/* What a teacher uses beside their plan (TeacherUse.tsx). */
+.pu { display: grid; margin: 0; padding: 0; list-style: none; }
+.pu-row { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--hair); }
+.pu-row:first-child { border-top: 0; }
+.pu-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; font-size: 14.5px; }
+.pu-top b { font-weight: 600; }
+.pu-v { font-variant-numeric: tabular-nums; }
+.pu-bar { display: block; height: 8px; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, var(--track)); }
+.pu-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.pu-bar.is-near i { background: color-mix(in srgb, var(--accent) 68%, var(--ink)); }
+.pu-bar.is-full i { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, color-mix(in srgb, var(--ink) 35%, transparent) 3px 6px); }
+.pu-note { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.pu-give { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 13.5px; color: var(--muted); }

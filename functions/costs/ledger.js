@@ -4,6 +4,9 @@ import {HttpsError} from 'firebase-functions/v2/https';
 import {costContext,safeCostMetadata,safeUsageFlags,safeModelId} from './context.js';
 import {AI_FEATURES} from '../ai/features.js';
 import {calculateCost} from './pricing.js';
+import {settleContext,settleGeneration} from '../ai/weekly.js';
+import {needAiYes,needsAsking} from '../ai/permission.js';
+import {hasTeacher} from '../orgs/no-teacher.js';
 const validId=v=>typeof v==='string'&&/^[\w-]{1,128}$/.test(v);
 const hash=s=>createHash('sha256').update(s).digest('hex');
 export async function resolveOwner(db,uid,classId) {
@@ -12,6 +15,8 @@ export async function resolveOwner(db,uid,classId) {
  if(!validId(classId)&&validId(p.get('classId')))classId=p.get('classId');
  if(validId(classId)) {
   const [c,m]=await Promise.all([db.doc(`classes/${classId}`).get(),db.doc(`classes/${classId}/members/${uid}`).get()]);
+  // Nobody has the class now (orgs/leave-core.js): what a learner uses is nobody's, and what a co-teacher uses is their own.
+  if(c.exists&&!hasTeacher(c.data())&&(c.get(`coTeachers.${uid}.role`)==='co'||m.exists))return m.exists?{teacherUid:null,classId,attribution:'class_without_teacher'}:{teacherUid:uid,classId,attribution:'actor_account'};
   if(c.exists&&(c.get('teacherId')===uid||c.get(`coTeachers.${uid}.role`)==='co'||m.exists))return {teacherUid:c.get('teacherId'),classId,attribution:'class_owner'};
  }
  if(p.get('role')==='learner'||p.get('role')==='student')return {teacherUid:null,classId:null,attribution:'unresolved_learner'};
@@ -22,6 +27,8 @@ export async function beginAttempt({provider,model,ceilingMicroUsd=5000000,metad
  // Pure provider unit tests run without a request context. Production entrypoints all supply one.
  if(!c){if(process.env.K_SERVICE)throw new HttpsError('internal','AI cost context is missing.');return null;}
  if(!AI_FEATURES.some(f=>f.id===c.feature))throw new HttpsError('internal','AI cost tracking could not identify this feature. Your work is kept.');
+ // Every request to an AI company passes here, so nobody's words go to one before they have agreed.
+ if(needsAsking(c.feature))await needAiYes(c.db??getFirestore(),c.uid);
  // One word or a few sentences. The usual reservation is for a whole lesson: a set of words being made together
  // would hold hundreds of times what it costs, and stop the teacher's other work for the day.
  if(c.feature==='spokenWords')ceilingMicroUsd=Math.min(ceilingMicroUsd,60000);
@@ -65,15 +72,18 @@ export async function settleAttempt(attempt,{usage={},status='success',providerR
 }
 export async function finishContext(c,status) {
  const db=c.db??getFirestore();
+ await settleContext(c,status==='success'&&!c.failed);
  await Promise.all([...c.generations].filter(id=>!c.deferred.has(id)).map(id=>db.doc('aiCostGenerations/'+id).set({status:c.failed?'failed':status,finishedAt:Date.now()},{merge:true})));
 }
 // Async provider polling updates the original record, never creates another charge.
 export async function finishAsyncAttempt(db,id,status) {
  if(!validId(id))return;
  const ref=db.doc('aiCostAttempts/'+id);
- await db.runTransaction(async tx=>{
-  const a=await tx.get(ref);if(!a.exists||a.get('status')!=='pending')return;
+ const generationId=await db.runTransaction(async tx=>{
+  const a=await tx.get(ref);if(!a.exists||a.get('status')!=='pending')return null;
   tx.update(ref,{status,finishedAt:Date.now(),...(status==='failed'?{costMicroUsd:null,basis:'unknown',reason:'Provider failure or cancellation; refund not confirmed'}:{})});
   tx.update(db.doc('aiCostGenerations/'+a.get('generationId')),{status,finishedAt:Date.now()});
+  return a.get('generationId');
  });
+ await settleGeneration(db,generationId,status==='success');
 }

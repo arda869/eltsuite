@@ -23,7 +23,7 @@ export async function renewRoom({ db, api, classId, now = Date.now() }) {
   const exp = Math.floor((now + 365 * DAY) / 1000), key = await api('/meeting-tokens', { properties: { room_name: name, is_owner: true, exp } });
   if (!key.ok) throw new Error(`No host key (${key.status}).`);
   await db.doc(`classes/${classId}/video/host`).set({ token: key.j.token, exp });
-  const { paused: _paused, renew: _renew, ...rest } = v;
+  const { paused: _paused, renew: _renew, visited: _visited, ...rest } = v;
   await at.update({ video: { ...rest, url: room.j.url, room: name, at: now, noChat: true } });
   // The minutes of the old room still count for the organisation this month.
   if (c.org) await db.doc(`callUse/${v.room}`).set({ org: c.org, by: null, at: now }, { merge: true });

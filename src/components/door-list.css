@@ -1,0 +1,12 @@
+/* People waiting to join a class's video, and visitors in it. In a live lesson, and on the call window's dark panel. */
+.door { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.door section { display: flex; flex-direction: column; }
+.door-k { font: 700 11px/1.5 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.door-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.door-row > .door-t { flex: 1 1 0; min-width: 0; font: 13.5px/1.35 var(--sans); }
+.door-t b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.door-t small { display: block; font-size: 12px; color: var(--muted); }
+.door .btn { flex: none; }
+.door.dark { padding: 8px; border-bottom: 1px solid var(--ks-line); }
+.door.dark .door-k, .door.dark small { color: var(--ks-soft); }
+.door.dark .btn:not(.primary) { background: var(--ks-btn-h); border-color: transparent; color: var(--ks-text); }

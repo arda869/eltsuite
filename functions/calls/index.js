@@ -58,7 +58,7 @@ export const ownCall = onCall({ region: 'us-central1', secrets: [...(connected ?
     }
   } catch (e) {
     if (e instanceof HttpsError) throw e;
-    if (e instanceof CallRefused) throw new HttpsError(e.code, e.message);
+    if (e instanceof CallRefused) throw new HttpsError(e.code, e.message, e.details);
     console.error('ownCall failed', String(data.do), String(e?.message ?? e));
     throw new HttpsError('internal', 'Something went wrong with the call. Try again in a moment.');
   }

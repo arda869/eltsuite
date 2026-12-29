@@ -17,5 +17,7 @@ export function useMedia(q: string) {
 export const PHONE = '(max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
 export const usePhone = () => useMedia(PHONE);
 export const onPhone = () => window.matchMedia(PHONE).matches;
+/** A phone's installed app has no tabs, so nothing there offers one. In a phone's browser they are there. */
+export const hasTabs = () => !(window.matchMedia(PHONE).matches && (window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true));
 // Narrower than this, a document's tabs and comments are panels over the page (a phone or an upright tablet).
 export const NARROW = '(max-width: 860px)';

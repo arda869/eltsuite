@@ -16,14 +16,15 @@ const about = (c: LeavingClass) => [c.level, plural(c.learners, 'learner'), c.st
 /** What leaving means, besides the classes. */
 function facts(plans: [Leaver, LeavingPlan][], to: Org | null): string[] {
   const one = plans.length === 1, [who, p] = plans[0], name = one ? who.name : 'They';
-  const own = plans.reduce((n, [, x]) => n + x.own, 0), over = plans.filter(([, x]) => x.usedBytes >= FREE_GB * GB), admins = plans.filter(([, x]) => x.admin), made = plans.reduce((n, [, x]) => n + x.folders, 0);
+  const own = plans.reduce((n, [, x]) => n + x.own, 0), over = plans.filter(([, x]) => x.usedBytes >= FREE_GB * GB), admins = plans.filter(([, x]) => x.admin), made = plans.flatMap(([, x]) => x.folders);
   const orgs = [...new Map(plans.map(([l]) => [l.from.id, l.from])).values()];
   return [
     `${one ? who.name : 'They'} ${one ? 'keeps' : 'keep'} their own files${own ? ` and ${plural(own, 'class', 'classes')} outside ${orgs.length === 1 ? orgs[0].name : 'the organisation'}` : ''}.`,
     to ? `${name} ${one ? 'gets' : 'get'} ${to.name}’s plan and space.` : `${name} ${one ? 'goes' : 'go'} on the free plan, with ${FREE_GB} GB${one ? '' : ' each'}.`,
     !to && over.length ? (one ? `${who.name} uses ${fmtBytes(p.usedBytes)}, so ${who.name} can’t add files until there’s room.` : `${list(over.map(([l]) => l.name))} ${over.length === 1 ? 'uses' : 'use'} more than that, and can’t add files until there’s room.`) : '',
     admins.length ? `${list(admins.map(([l]) => l.name))} ${admins.length === 1 ? 'stops being an admin' : 'stop being admins'} of ${list([...new Set(admins.map(([l]) => l.from.name))])}${to ? `, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${to.name}` : ''}.` : '',
-    orgs.length === 1 ? `${name} can’t open ${libName(orgs[0])} any more. Files added there stay.${made ? ` ${plural(made, 'folder')} ${one ? `that ${who.name} made there` : 'they made there'} ${made === 1 ? 'stays' : 'stay'} open to ${one ? who.name : 'them'}, because the files in ${made === 1 ? 'it' : 'them'} are kept in ${one ? 'that' : 'their'} account.` : ''}` : '',
+    orgs.length === 1 ? `${name} can’t open ${libName(orgs[0])} any more${made.length ? `, except ${made.length === 1 ? 'the folder' : 'the folders'} ${one ? who.name : 'they'} made there` : ''}. Files added there stay.` : '',
+    made.length ? `${made.length === 1 ? 'The folder' : `The ${made.length} folders`} ${one ? who.name : 'they'} made in ${orgs.length === 1 ? libName(orgs[0]) : 'their organisation’s files'} ${made.length === 1 ? 'stays' : 'stay'} in ${one ? `${who.name}’s` : 'their'} own files too: ${list(made)}.` : '',
   ].filter(Boolean);
 }
 

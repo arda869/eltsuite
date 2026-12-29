@@ -1,4 +1,4 @@
-/* The extra tools: Writing feedback, Map maker, Chart maker and AI conversation (src/tools). Their start pages are AppFiles. */
+/* The extra tools: AI Language Feedback, Map maker and Chart maker (src/tools). Their start pages are AppFiles. */
 
 /* The file's name above its settings, as wide as the other boxes */
 .field input.tool-name { width: 100%; }
@@ -44,10 +44,16 @@ html:root .dp.k-tool .dp-main:has(.xt-page) { padding: 0; }
 .xt-see > div { max-width: 860px; margin: 0 auto; }
 .xt-see header:has(> .seg) { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .xt-page h2 { margin: 0; min-height: 36px; font: 600 20px/36px var(--serif); }
-.xt-form { display: flex; flex-direction: column; gap: 16px; }
+.xt-form { display: flex; flex-direction: column; gap: 24px; }
+.xt-step { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.xt-step + .xt-step { padding-top: 16px; border-top: 1px solid var(--hair); }
+.xt-page .xt-step h2 { display: flex; align-items: center; gap: 12px; min-height: 0; font-size: 18px; line-height: 24px; }
+.xt-step h2 > span { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, var(--paper)); font: 600 14px/24px var(--sans); }
+.xt-say, .xt-aside p { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
+.xt-aside { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface); }
 .xt-form .field { margin: 0; }
 .xt-form textarea { resize: vertical; }
-.xt-page:not(.is-stacked) .xt-form .wlb-cards { grid-template-columns: minmax(0, 1fr); }
+.xt-form .wlb-cards { grid-template-columns: minmax(0, 1fr); }
 .xt-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .xt-pair .field input { min-width: 0; width: 100%; }
 .xt-short { max-width: 216px; }

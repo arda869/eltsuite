@@ -95,7 +95,7 @@ import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
 import { useZoom } from './screen/useZoom';
-import { PageChip, usePhoneTouch } from './screen/PhonePdf';
+import { PageChip, PagesSheet, useCloseWriting, usePhoneTouch } from './screen/PhonePdf';
 import { usePhone } from '../lib/useMedia';
 import { useBackCloses } from '../lib/touch';
 import '../collab/phone-file.css';
@@ -295,7 +295,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const undoing = usePageHistory(editor, d.id, canEdit);
   const comments = useFileComments(d.id), [openComment, setOpenComment] = useState<string | null>(null), talk: FileTalk = { d, list: comments, me, canWrite: canComment, canResolve: canEdit, known, onNamed }, trail = useMemo(() => trailOf(session.doc), [session, revNow]);
   const pagesNow = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? NONE);
-  const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
+  const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread, hand ? `${me.uid}:${d.id}` : '');
   usePhoneTouch(hand, stage, zoom, toolNow === 'select' && !placingComment);
   useEffect(() => { editor?.setEditable(canEdit && !justRead); }, [editor, canEdit, justRead]);
   const isFile = srcNow === 'file:' + d.id;
@@ -411,6 +411,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const [left, setLeft] = useState(false), inBox = editor.isActive('pdfBox') && !left, leaveBox = () => { chooseNothing(editor); editor.commands.blur(); window.getSelection()?.removeAllRanges(); setLeft(true); };
   useEffect(() => { const f = () => setLeft(true); window.addEventListener(PAGE_PRESSED, f); return () => window.removeEventListener(PAGE_PRESSED, f); }, []);
   const chosen = canEdit ? chosenItem(editor) : null;
+  useCloseWriting(hand && pen && inBox && editor.isFocused, stage, zoom, editor);
   useEffect(() => { const back = () => setLeft(false); editor.on('focus', back); return () => { editor.off('focus', back); }; }, [editor]);
   const block = editor.state.doc.firstChild;
   const pages = ((block?.attrs.pages as PageSize[]) ?? []) as PageSize[];
@@ -691,7 +692,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
         {wide ? (panels.left || panels.moving) && <PagesPane pages={pagesProps} arranging={open === 'arrange'} arrange={own ? toggle('arrange') : undefined} /> : <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small />}
         <div className="pds-mid">
         <div className="pds-stage">
-          <div ref={setStage} className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} tabIndex={0} role="region" aria-label="Pages" onContextMenu={pageMenuAt} style={{ ['--pdf-width' as string]: zoom.width ? `${zoom.width}px` : '100%' }}>
+          <div ref={setStage} className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} tabIndex={0} role="region" aria-label="Pages" onContextMenu={pageMenuAt} style={{ overflowX: zoom.words ? 'hidden' : undefined, ['--pdf-width' as string]: zoom.width ? `${zoom.width}px` : '100%' }}>
             <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
               {!pages.length && !missing && <div className="pdff-skel-pages" aria-hidden="true"><span className="sk-page" /></div>}
               {missing && !pages.length && <UploadAgain id={d.id} mine={canEdit && d.owner === me.uid} done={() => { setMissing(false); setAgain((n) => n + 1); }} />}
@@ -714,7 +715,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
           {open === 'savers' && <SheetsView s={savers} />}
           {open === 'larger' && <SheetsView s={larger} one="Page" />}
           {open === 'ab' && ab.see && <CopiesView c={ab.copies} show={AB_COPIES} />}
-          {hand && !open && !findOpen && !given.open && <PageChip cur={cur} count={pages.length} go={goPage} find={find} pages={() => { setTab('pages'); setDrawer(true); }} />}
+          {hand && !open && !findOpen && !given.open && <PageChip cur={cur} count={pages.length} stage={stage} zoom={zoom} pages={() => { setTab('pages'); setDrawer(true); }} />}
           {findOpen && (
             <div className="pdff-find" role="search">
               <input ref={findInput} className="pdff-find-in" type="search" aria-label="Search the PDF" placeholder="Search the PDF" value={query} autoFocus onChange={(e) => setQuery(e.target.value)}
@@ -751,7 +752,8 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
               </ElementTabs>
             </PaneHead.Provider>
           </aside>
-        ) : (side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{given.open && tab === 'learners' ? resting : panel ?? resting}</aside>}
+        ) : hand && drawer && !panel && tab === 'pages' ? <PagesSheet pages={pagesProps} find={find} onClose={() => setDrawer(false)} />
+          : (side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{given.open && tab === 'learners' ? resting : panel ?? resting}</aside>}
         {!side && !drawer && !phone && <button type="button" className="pds-more" onClick={() => setDrawer(true)}><Ic n={chosen ? itemName(chosen)[1] : inBox && canEdit ? 'text' : 'pages'} /><span>{chosen ? itemName(chosen)[0] : inBox && canEdit ? 'Text box' : tab === 'comments' ? 'Comments' : 'Pages'}</span></button>}
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}

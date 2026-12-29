@@ -1,6 +1,7 @@
 // Calendar invitations (RFC 5545), for guests from outside: an email with this attached goes
 // straight into their calendar (Outlook, Gmail, Apple Calendar), and later ones change or cancel
-// it. Times are on the meeting's own clock, with its time zone written out in full, so the
+// it. The join page's “Add to your calendar” makes the same file for the visitor (method PUBLISH, with nobody
+// named in it). Times are on the meeting's own clock, with its time zone written out in full, so the
 // calendar shows them right wherever the guest is.
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
@@ -74,15 +75,18 @@ const text = (s) =>
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
+    .replace(/\r\n?|\n/g, '\\n')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ');
+// A name beside an address is in double quotes, so it can hold a comma, a colon or a semicolon.
+const name = (s) => `"${String(s ?? '').replace(/["\u0000-\u001f\u007f]/g, ' ').trim()}"`;
+const bytes = (s) => new TextEncoder().encode(s).length;
 // Lines longer than 75 octets are folded.
 function fold(line) {
-  const b = Buffer.from(line, 'utf8');
-  if (b.length <= 75) return line;
+  if (bytes(line) <= 75) return line;
   const parts = [];
   let cur = '';
   for (const ch of line) {
-    if (Buffer.byteLength(cur + ch, 'utf8') > (parts.length ? 74 : 75)) {
+    if (bytes(cur + ch) > (parts.length ? 74 : 75)) {
       parts.push(cur);
       cur = '';
     }
@@ -92,7 +96,7 @@ function fold(line) {
   return parts.join('\r\n ');
 }
 
-// ev: { uid, seq, method: 'REQUEST' | 'CANCEL', title, description, location, url, start, mins, tz,
+// ev: { uid, seq, method: 'REQUEST' | 'CANCEL' | 'PUBLISH', title, description, location, url, start, mins, tz,
 //       rrule, exdates: [ms], last (ms, for the time zone's years), organizer: { name, email },
 //       attendee: { email, name } }
 export function ics(ev) {
@@ -117,8 +121,8 @@ export function ics(ev) {
     ...(ev.description ? [`DESCRIPTION:${text(ev.description)}`] : []),
     ...(ev.location ? [`LOCATION:${text(ev.location)}`] : []),
     ...(ev.url ? [`URL:${ev.url}`] : []),
-    `ORGANIZER;CN=${text(ev.organizer.name)}:mailto:${ev.organizer.email}`,
-    `ATTENDEE;CN=${text(ev.attendee.name || ev.attendee.email)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE:mailto:${ev.attendee.email}`,
+    ...(ev.organizer ? [`ORGANIZER;CN=${name(ev.organizer.name)}:mailto:${ev.organizer.email}`] : []),
+    ...(ev.attendee ? [`ATTENDEE;CN=${name(ev.attendee.name || ev.attendee.email)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE:mailto:${ev.attendee.email}`] : []),
     `STATUS:${cancel ? 'CANCELLED' : 'CONFIRMED'}`,
     'TRANSP:OPAQUE',
     ...(cancel ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(ev.title)}`, 'TRIGGER:-PT15M', 'END:VALARM']),

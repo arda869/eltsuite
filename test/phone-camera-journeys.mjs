@@ -132,6 +132,7 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
       const more = p.getByRole('button', { name: /^More/ }).first(), row = p.getByRole('menuitem', { name: /^Take a picture to import a task…/ });
       await more.waitFor({ timeout: 40000 }); await more.click(); await row.waitFor();
+      await p.getByRole('dialog', { name: 'More' }).evaluate((s) => Promise.all(s.getAnimations().map((a) => a.finished))); // a sheet on a phone: measured once it has risen
       const box = await p.getByRole('menu').first().evaluate((m) => { const r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
       assert.ok(box, 'the menu is on the screen');
       // The browser says no: the reason, and a picture chosen instead.

@@ -220,7 +220,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
     <span className="lplan-bar-r">
       {failed && <span className="load-error" role="alert">We couldn’t save your plan. Your words are still here. <button type="button" className="btn small-btn" onClick={() => void Promise.all([flush(), notes.flush()])}>Try again</button></span>}
       {!failed && said && !said.bad && <span className="hint" role="status">{said.text}</span>}
-      {!ro && !!stages.length && state === 'ready' && <AiButton type="button" className="btn small-btn" credits={1} working={filling} disabled={!ai || filling || !anyGap(gaps)} data-tip={!ai ? aiOff ?? 'AI isn’t switched on for your account yet.' : !anyGap(gaps) ? 'There’s nothing left to fill in.' : 'Suggests aims, times, problems and language for the empty parts. What you wrote stays.'} onClick={() => void fill()}>{filling ? 'Filling in what’s missing…' : 'Fill in the empty parts with AI'}</AiButton>}
+      {!ro && !!stages.length && state === 'ready' && <AiButton type="button" className="btn small-btn" credits={1} uses="lessonPlanGaps" working={filling} disabled={!ai || filling || !anyGap(gaps)} data-tip={!ai ? aiOff ?? 'AI isn’t switched on for your account yet.' : !anyGap(gaps) ? 'There’s nothing left to fill in.' : 'Suggests aims, times, problems and language for the empty parts. What you wrote stays.'} onClick={() => void fill()}>{filling ? 'Filling in what’s missing…' : 'Fill in the empty parts with AI'}</AiButton>}
       <button type="button" className="btn small-btn" disabled={state !== 'ready'} onClick={() => void Promise.all([flush(), notes.flush()]).then(onPrint)}><UiIcon name="print" size={15} /> Print…</button>
     </span>
   </div>;

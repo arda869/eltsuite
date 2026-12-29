@@ -155,7 +155,7 @@ export async function filesTold(s, base, sound) {
   await p.keyboard.press('Escape'); await item('Shared notes').waitFor({ state: 'detached' });
 
   // What uses space: every file under what it is, and what is deleted for good no longer counted.
-  const legend = async () => { await p.goto(base + '/settings#set-pictures-and-storage'); await p.locator('.st-card .ma-legend').waitFor(); await p.locator('.st-card .ma-legend', { hasText: '31 KB' }).waitFor(); return Object.fromEntries((await p.locator('.st-card .ma-legend > span').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean))); };
+  const legend = async () => { await p.goto(base + '/settings#set-what-uses-space'); await p.locator('.st-uses .ma-legend').waitFor(); await p.locator('.st-uses .ma-legend', { hasText: '31 KB' }).waitFor(); return Object.fromEntries((await p.locator('.st-uses .ma-legend > span').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean))); };
   let l = await legend(); const bin = parseInt(l['Recycle bin']);
   assert.equal(l.PDFs, '31 KB'); assert.equal(l['Collab documents'], '2 KB'); assert.notEqual(l['Other files'], '0'); assert.match(l.Lessons, /KB/);
   if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/space.png' });

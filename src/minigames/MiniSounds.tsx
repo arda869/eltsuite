@@ -1,3 +1,4 @@
+import { useWeekOn, type AiUse } from '../ai/week';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AiButton } from '../components/AiMark';
 import { NSelect } from '../components/Select';
@@ -21,6 +22,7 @@ const kept = (): { voice?: string; accent?: string } => { try { return JSON.pars
 
 /** space: where the game's media are kept (media.ts): a class's id, "user:…", "share:…" or "doc:…". */
 export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange: (g: MiniGame) => void; space: string }) {
+  const weekOn = useWeekOn();
   const texts = saidIn(game), left = unrecorded(game.sounds, texts), have = texts.length - left.length, long = texts.some((t) => t.includes(' ') && t.length > 40);
   const what = long ? 'sentence' : 'word', many = (n: number) => `${n} ${what}${n === 1 ? '' : 's'}`;
   const [options, setOptions] = useState<SpeechVoiceOptions | null>(null), [choosing, setChoosing] = useState(false), [pick, setPick] = useState({ voice: '', accent: ACCENTS[0][0], ...kept() });
@@ -112,7 +114,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
           {options.supportsAccent && <label className="field"><span>Accent</span><NSelect aria-label="Accent" value={pick.accent} disabled={locked} onChange={(e) => setPick({ ...pick, accent: e.target.value })}>{ACCENTS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</NSelect></label>}
           {busy?.how === 'make'
             ? <div className="mini-making"><span role="status">Making “{busy.say}”…{left.length + done > 1 ? ` ${done} done.` : ''}</span><button type="button" className="btn small-btn" onClick={() => { stopped.current = true; }}>Stop after this one</button></div>
-            : left.length > 0 && <AiButton type="button" className="btn small-btn" credits={left.length} disabled={locked} onClick={() => void make(left)}>{left.length === 1 ? 'Make 1 recording' : `Make ${left.length} recordings`}</AiButton>}
+            : left.length > 0 && <AiButton type="button" className="btn small-btn" credits={left.length} uses={left.map((t): AiUse => ['speech', t.length])} disabled={locked} onClick={() => void make(left)}>{left.length === 1 ? 'Make 1 recording' : `Make ${left.length} recordings`}</AiButton>}
         </div>)}
       {error && <p className="error" role="alert">{error}</p>}
       <ul>
@@ -125,7 +127,7 @@ export function MiniSounds({ game, onChange, space }: { game: MiniGame; onChange
               {mine ? <button type="button" className="btn small-btn" onClick={() => rec.r.stop()}>Stop</button> : <span className="mini-acts">
                 <button type="button" aria-label={`Record “${say}” yourself`} data-tip="Record it yourself" disabled={locked} onClick={() => void start(say)}><UiIcon name="mic" size={16} /></button>
                 <button type="button" aria-label={`Upload a sound for “${say}”`} data-tip="Upload a sound" disabled={locked} onClick={() => { forFile.current = say; file.current?.click(); }}><UiIcon name="upload" size={16} /></button>
-                {s && options && <button type="button" aria-label={`Make “${say}” again`} data-tip="Make it again: 1 AI credit" disabled={locked} onClick={() => void make([say])}><UiIcon name="tryAgain" size={16} /></button>}
+                {s && options && <button type="button" aria-label={`Make “${say}” again`} data-tip={weekOn ? 'Make it again' : 'Make it again: 1 AI credit'} disabled={locked} onClick={() => void make([say])}><UiIcon name="tryAgain" size={16} /></button>}
                 {s && <button type="button" aria-label={`Delete the recording of “${say}”`} data-tip="Delete" disabled={locked} onClick={() => remove(say)}><UiIcon name="trash" size={16} /></button>}
               </span>}
             </li>

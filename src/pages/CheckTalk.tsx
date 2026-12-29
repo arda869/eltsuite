@@ -49,7 +49,7 @@ export default function CheckTalk() {
   };
   return (
     <div className="shell k-check">
-      <TopBar app="talks" title={list[0]?.title || 'Conversations to check'} path={[...(className ? [{ label: className, to: `/class/${classId}` }] : [{ label: 'AI conversation', to: '/ai-conversation' }])]}><MainNav on="" /></TopBar>
+      <TopBar app="feedback" title={list[0]?.title || 'Conversations to check'} path={[...(className ? [{ label: className, to: `/class/${classId}` }] : [{ label: 'AI Language Feedback', to: '/language-feedback' }])]}><MainNav on="" /></TopBar>
       <PageFrame kind="plain" label="Conversations to check">
         {failed ? <p role="alert">We couldn’t load the conversations. Check your connection and open this page again.</p>
           : !checks ? <p role="status">One moment…</p>

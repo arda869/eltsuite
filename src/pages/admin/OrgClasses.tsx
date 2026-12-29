@@ -9,6 +9,7 @@ import { Chevron } from '../../components/Chevron';
 import { UiIcon } from '../../components/UiIcon';
 import { LearnersTab } from '../../components/LearnersTab';
 import type { Learner } from '../../lib/learners';
+import { AgesField, type Ages } from '../../components/ClassAges';
 import { createClass, type ClassDoc } from '../../lib/classes';
 import { classDefaults, levelsFor, type OrgClass } from '../../lib/admin';
 import { BulkBar, Check, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
@@ -165,6 +166,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
   const [who, setWho] = useState('');
   const [co, setCo] = useState<string[]>([]);
   const [name, setName] = useState('');
+  const [ages, setAges] = useState<Ages>();
   const [level, setLevel] = useState(levelsFor(org).includes('B1') ? 'B1' : levelsFor(org)[0]);
   const [course, setCourse] = useState('');
   const [start, setStart] = useState('');
@@ -172,8 +174,9 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const teachers = Object.entries(org.teachers).filter(([, t]) => kind === 'language' || t.trainer);
+  const missing = [!name.trim() && 'a class name', !who && 'a teacher', kind !== 'training' && !ages && 'how old the learners are'].filter(Boolean) as string[];
   const make = async () => {
-    if (!who || !name.trim()) return;
+    if (missing.length) return;
     setBusy(true);
     setErr('');
     try {
@@ -182,6 +185,8 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
         teacherName: org.teachers[who]?.name,
         name: name.trim(),
         level: kind === 'training' ? course.trim() || 'Teacher training' : level,
+        ages: kind === 'training' ? 'adults' : ages!,
+        policy: org.policy,
         themeColor: 'flame',
         kind,
         org: org.id,
@@ -249,13 +254,14 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
           <input className="hq-in" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
         </label>
       </div>
+      {kind === 'language' && <AgesField value={ages} org={org} onChange={setAges} admin />}
       {kind === 'training' && !teachers.length && <p className="hint">Make a teacher a teacher trainer in Teachers first.</p>}
       {err && <p className="error">{err}</p>}
-      <WinActions note="The class starts with your settings for learners’ emails and names.">
+      <WinActions note={missing.length ? `Still needed: ${missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' : ''}${missing.at(-1)}` : 'The class starts with your settings for learners’ emails and names.'}>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn primary" disabled={!who || !name.trim() || busy} onClick={() => void make()}>
+        <button type="button" className="btn primary" disabled={!!missing.length || busy} onClick={() => void make()}>
           Make the class
         </button>
       </WinActions>

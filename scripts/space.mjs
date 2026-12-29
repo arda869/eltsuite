@@ -4,7 +4,11 @@
 // under it again. Runs every 15 minutes from GitHub Actions, with the deploy key.
 import {taskCollectionBytes,personalTaskBytes,privatePictureBytes,liveActivityBytes,notebookBytes,gameSoundBytes} from './communicative-space.mjs';
 import { purgeDeletedComments, purgeFileBin } from './file-bin-cleanup.mjs';
+import { moveTeacherNotes } from './teacher-notes.mjs';
 import { purgeTracks } from './recording-tracks.mjs';
+import { closeOldClassChats } from './class-chats.mjs';
+import { chatsFollowClass } from '../functions/messaging/class-shut.js';
+import { OWNER } from '../functions/messaging/owner.js';
 import { getDatabase } from 'firebase-admin/database';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -17,14 +21,20 @@ try { console.log(`Tracks of deleted recordings: ${await purgeTracks(db)} delete
 catch (e) { console.error('Tracks of deleted recordings left for the next run: ' + e.message); }
 try { console.log(`Comments: ${await purgeDeletedComments(db)} deleted ones gone for good.`); }
 catch (e) { console.error('Deleted comments left for the next run: ' + e.message); }
+try { const n = await closeOldClassChats(db, (d, id, stopped) => chatsFollowClass(d, id, FieldValue.delete(), stopped), OWNER); if (n !== null) console.log(`Older class chats: ${n.closed} put right, and ${n.unsure} colleagues in groups left as they were.`); }
+catch (e) { console.error('Older class chats left for the next run: ' + e.message); }
 const GB = 1024 ** 3;
-const PLAN_GB = { free: 1, teacher: 10, school: 50 };
+const PLAN_GB = { free: 1, teacher: 10, ai: 10, video: 10, school: 50 }; // src/lib/plans.ts, kept the same by test/plans.test.mjs
 
 const [teachers, accounts, orgs] = await Promise.all([
   db.collection('users').where('role', '==', 'teacher').get(),
   db.collection('accounts').get(),
   db.collection('orgs').get(),
 ]);
+{
+  const n = await moveTeacherNotes(db, accounts.docs, FieldValue);
+  if (n.found) console.log(`Notes on teachers: ${n.moved} moved to where only super admins can read them, ${n.failed} left for the next run.`);
+}
 const acc = new Map(accounts.docs.map((d) => [d.id, d.data()]));
 const org = new Map(orgs.docs.map((d) => [d.id, d.data()]));
 let changed = 0;

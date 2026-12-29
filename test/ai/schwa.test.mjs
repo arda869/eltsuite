@@ -8,7 +8,7 @@ import { GATED_ACTIONS, JOB_MODEL, TEXT_ACTIONS } from '../../functions/ai/model
 
 const DAY = new Date().toISOString().slice(0, 10), DAILY = AI_FEATURES.find((f) => f.id === 'schwa').defaultLimit;
 function fakeDb(docs = {}) {
-  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, ...docs };
+  const store = { 'users/t1': { role: 'teacher' }, 'accounts/t1': {}, 'aiAgreements/t1': { answer: 'yes' }, ...docs };
   const at = (o, f) => f.split('.').reduce((x, k) => x?.[k], o);
   const snap = (path) => ({ exists: path in store, get: (f) => at(store[path], f), data: () => store[path] });
   const ref = (path) => ({ path, get: async () => snap(path) });
@@ -76,4 +76,13 @@ test('what is kept has no address, number, link or name, is counted when repeate
   const d = db.store[ids[0]];
   assert.deepEqual(Object.keys(d).sort(), ['again', 'count', 'expiresAt', 'first', 'last', 'question']);
   assert.equal(d.expiresAt.toMillis(), now + KEEP_DAYS * 86_400_000);
+});
+test('the weekly allowance never stops a question and takes nothing for one; the daily limit stays', async () => {
+  const usedUp = { 'aiWeeklySettings/control': { on: true, plans: { free: 0, teacher: 0, ai: 0, video: 0, school: 0 }, version: 1 } };
+  const db = fakeDb(usedUp);
+  assert.deepEqual(await ask('Where do I tick who came?', db, { kind: 'answer', id: 'attendance' }), { kind: 'answer', id: 'attendance' });
+  assert.equal(Object.keys(db.store).some((k) => /^aiWeek(s|Holds|Use)\//.test(k)), false);
+  // However many other things the teacher has started today, too.
+  assert.equal((await ask('Where do I tick who came?', fakeDb({ ...usedUp, [`aiFeatureUsage/t1/days/${DAY}`]: { counts: { lessonImage: 500 } } }), { kind: 'answer', id: 'attendance' })).kind, 'answer');
+  assert.deepEqual(await ask('Where is it?', fakeDb({ ...usedUp, [`aiFeatureUsage/t1/days/${DAY}`]: { counts: { schwa: DAILY } } }), {}, { generateImpl: async () => assert.fail('the model must not be asked') }), { kind: 'limit' });
 });

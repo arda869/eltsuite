@@ -19,7 +19,7 @@ globalThis.fetch=async(url,opts)=>{
 try{
  const {recordingSong,recordingLyrics,recordingSongResult,recordingSongLesson}=await import(pathToFileURL(output.pathname).href);
  const uid='song-teacher-'+Date.now(),other=uid+'-other';
- for(const id of [uid,other])await db.doc('users/'+id).set({role:'teacher'});
+ for(const id of [uid,other]){await db.doc('users/'+id).set({role:'teacher'});await db.doc('aiAgreements/'+id).set({answer:'yes'});}
  const brief={title:'Morning song',audience:'Adults',level:'A1',style:'Jazz',language:'English',delivery:'Solo singer',duration:60,focus:'Daily routines',prompt:'Waking up',lyrics:'  Wake up.\nLet’s go.  '};
  const request=(uid,data)=>({auth:{uid,token:{}},data});
  await assert.rejects(recordingSong.run({data:{}}),e=>e.code==='unauthenticated');

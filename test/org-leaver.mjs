@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { get, ref } from 'firebase/database';
 import { finishLeaving, noteOf, organisationTeacherService } from '../functions/orgs/leave-core.js';
 import { NO_TEACHER } from '../functions/orgs/no-teacher.js';
@@ -12,18 +12,25 @@ import { closeRoomTo } from '../functions/learning/class-room.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
 import { syncNotebookAccess } from '../functions/collab/notebook.js';
 import { refreshClassDocumentAccess } from '../functions/collab/access.js';
+import { CLASS_CHAT, shutState } from '../functions/messaging/class-rules.js';
+import { chatsFollowClass, teachersIn } from '../functions/messaging/class-shut.js';
+import { classChatFor, openClassChatsFor } from '../functions/messaging/class-chat.js';
+import { answerReportFor, mailReports, reportsAfterChange, sendReportFor } from '../functions/safety/reports.js';
+import { payerOf } from '../functions/ai/weekly.js';
+import { resolveOwner } from '../functions/costs/ledger.js';
+import { mayStartVideo, tidyWeekLimit } from '../functions/calls/week-limit.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_DATABASE_EMULATOR_HOST) throw Error('Disposable Firestore and Realtime Database emulators are required.');
 const need = createRequire(new URL('../functions/index.js', import.meta.url));
 const { initializeApp, deleteApp } = need('firebase-admin/app');
-const { getFirestore, Timestamp } = need('firebase-admin/firestore');
+const { getFirestore, FieldValue, Timestamp } = need('firebase-admin/firestore');
 const { getDatabase } = need('firebase-admin/database');
 const projectId = 'demo-org-leaver';
 const [host, port] = process.env.FIREBASE_DATABASE_EMULATOR_HOST.split(':');
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') }, database: { rules: readFileSync('database.rules.json', 'utf8'), host, port: Number(port) } });
 const app = initializeApp({ projectId, databaseURL: `http://${host}:${port}?ns=${projectId}` }, 'org-leaver'), db = getFirestore(app), rtdb = getDatabase(app);
-const mail = (uid) => `${uid}@example.com`, tok = (uid) => ({ uid, token: { email: mail(uid), email_verified: true } });
-const as = (uid) => env.authenticatedContext(uid, { email: mail(uid) }).firestore(), live = (uid) => env.authenticatedContext(uid, { email: mail(uid) }).database();
+const mail = (uid) => (uid.startsWith('u-') ? `${uid}@learners.lesson-lit.firebaseapp.com` : `${uid}@example.com`), tok = (uid) => ({ uid, token: { email: mail(uid), email_verified: true } });
+const as = (uid) => env.authenticatedContext(uid, { email: mail(uid), email_verified: true }).firestore(), live = (uid) => env.authenticatedContext(uid, { email: mail(uid), email_verified: true }).database();
 const put = (path, data) => db.doc(path).set(data), read = async (path) => (await db.doc(path).get()).data(), val = async (path) => (await rtdb.ref(path).get()).val();
 const says = (code) => (e) => { assert.equal(e.code, code, e.message); return true; };
 
@@ -90,7 +97,7 @@ try {
   await test('what leaving means is told before anything changes', async () => {
     const p = await ask('head', { action: 'plan', uid: 'sam' });
     assert.deepEqual(p.classes.map((c) => [c.name, c.owns, c.helpers.map((h) => h.uid)]), [['Bin', true, []], ['Help', false, []], ['Pair', true, ['ana']], ['Seen', false, []], ['Solo', true, []]]);
-    assert.deepEqual(p.others.map((o) => o.uid), ['ana', 'ben', 'head']); assert.equal(p.own, 1); assert.equal(p.folders, 1); assert.equal(p.alone, false);
+    assert.deepEqual(p.others.map((o) => o.uid), ['ana', 'ben', 'head']); assert.equal(p.own, 1); assert.deepEqual(p.folders, ['Sam’s']); assert.equal(p.alone, false);
     await assert.rejects(ask('ben', { action: 'plan', uid: 'sam' }), says('permission-denied'));
     await assert.rejects(ask('ben', { action: 'leave', uid: 'sam', give: {} }), says('permission-denied'));
     await assert.rejects(ask('head', { action: 'leave', uid: 'sam', to: 'dale', give: { solo: 'ben', bin: 'ben' } }), says('permission-denied'));
@@ -209,6 +216,67 @@ try {
     assert.equal((await read(noteOf('hill', 'sam'))).tell, 'waiting'); await shutOut('sam', ['solo', 'pair', 'help', 'seen']);
     await start(); await db.doc('orgs/hill').update({ adminEmails: [mail('head')] }); await put('orgInvites/i2', { org: 'dale', email: mail('head'), status: 'pending' });
     await assert.rejects(ask('head', { action: 'leave', uid: 'head', to: 'dale', invite: 'i2' }), says('failed-precondition'), 'an organisation keeps an admin');
+  });
+
+  // What the class's own triggers do when it changes (classChatFollows and reportReaders).
+  const follows = async (id, was) => {
+    const c = await read(`classes/${id}`);
+    if (shutState(was) !== shutState(c) || String(teachersIn(was).sort()) !== String(teachersIn(c).sort())) await chatsFollowClass(db, id, FieldValue.delete(), teachersIn(was));
+    await classChatFor(db, id); await reportsAfterChange(db, id, was, c);
+  };
+  const chatOf = async (id) => (await db.collection('chats').where('classId', '==', id).where('createdBy', '==', CLASS_CHAT).get()).docs;
+  const learners = async (id) => { for (const [k, name] of [['mia', 'Mia'], ['leo', 'Leo']]) { await put(`classes/${id}/learners/${k}`, { displayName: name, name }); await put(`users/u-${k}`, { role: 'learner', learnerId: k, classId: id, displayName: name }); await put(`classes/${id}/members/u-${k}`, { learnerId: k, displayName: name }); } };
+  const say = (who, chat, id) => { const f = as(who), key = who.replace(/^u-/, ''), role = who.startsWith('u-') ? 'learner' : 'teacher', now = Date.now(), b = writeBatch(f); b.set(doc(f, `chats/${chat}/msgs/${id}`), { by: key, name: key, role, at: now, text: 'Hello', content: null, blocks: 0, mentions: [] }); b.update(doc(f, `chats/${chat}`), { lastAt: now, last: { id, text: 'Hello', name: key, by: key, mentions: [] }, [`seen.${key}`]: now }); return b.commit(); };
+
+  await test('the class chat: the leaver is out, the new teacher is in, and the messages stay', async () => {
+    await learners('solo'); const id = await classChatFor(db, 'solo', { make: true }), was = await read('classes/solo');
+    await put('chats/dm', { kind: 'dm', classId: 'solo', createdBy: 'sam', members: ['sam', 'mia'], names: { sam: 'Sam', mia: 'Mia' }, roles: { sam: 'teacher', mia: 'learner' }, lastAt: 1 });
+    await assertSucceeds(say('sam', id, 'm1')); await assertSucceeds(say('u-mia', id, 'm2'));
+    await ask('head', { action: 'leave', uid: 'sam', give: { solo: 'ben', bin: 'ben' } }); await follows('solo', was);
+    assert.deepEqual((await read(`chats/${id}`)).members.sort(), ['ben', 'leo', 'mia']); assert.equal((await db.collection(`chats/${id}/msgs`).get()).size, 2);
+    await assertFails(getDoc(doc(as('sam'), `chats/${id}`))); await assertFails(getDoc(doc(as('sam'), `chats/${id}/msgs/m1`))); await assertFails(say('sam', id, 'm3'));
+    await assertSucceeds(getDoc(doc(as('ben'), `chats/${id}/msgs/m1`))); await assertSucceeds(say('ben', id, 'm4')); await assertSucceeds(say('u-leo', id, 'm5'));
+    const dm = await read('chats/dm'); assert.deepEqual(dm.members, ['mia']); assert.equal(dm.shut.why, 'left'); await assertFails(getDoc(doc(as('sam'), 'chats/dm')));
+  });
+
+  await test('a class with no teacher: its chat goes on for the learners, the admins read its reports, and nobody’s allowance is used', async () => {
+    await start({ sam: teacher('Sam Lee') }); await learners('solo');
+    const id = await classChatFor(db, 'solo', { make: true }), was = await read('classes/solo'), auth = (who) => ({ uid: who, token: { email: mail(who), email_verified: true } });
+    await say('sam', id, 'm1'); await say('u-leo', id, 'm2');
+    await sendReportFor(db, auth('u-mia'), { kind: 'message', chatId: id, msgId: 'm2', reason: 'rude' });
+    const first = (await db.collection('reports').get()).docs[0]; assert.deepEqual(first.get('teachers'), ['sam']);
+    await ask('kay', { action: 'leave', uid: 'sam' }); await follows('solo', was);
+    assert.deepEqual((await read(`chats/${id}`)).members.sort(), ['leo', 'mia']); assert.equal((await read(`chats/${id}`)).shut, undefined);
+    await assertFails(getDoc(doc(as('sam'), `chats/${id}/msgs/m1`))); await assertSucceeds(getDoc(doc(as('u-mia'), `chats/${id}/msgs/m1`))); await assertSucceeds(say('u-mia', id, 'm3'));
+    assert.deepEqual((await openClassChatsFor(db, auth('u-mia'), { classIds: ['solo'] })).chats, { solo: id });
+    // no new chat is made while nobody teaches the class
+    await db.doc(`users/u-leo`).update({ classId: 'bin' }); await db.doc('classes/bin').update({ status: 'active' }); await put('classes/bin/learners/leo', { displayName: 'Leo' });
+    assert.deepEqual((await openClassChatsFor(db, auth('u-leo'), { classIds: ['bin'] })).chats, {}); assert.equal((await chatOf('bin')).length, 0); await db.doc(`users/u-leo`).update({ classId: 'solo' });
+
+    // ---- reports: an open one, one about a learner, and one about the teacher who left
+    assert.deepEqual((await first.ref.get()).get('teachers'), []); await assertFails(getDoc(doc(as('sam'), first.ref.path))); await assertSucceeds(getDoc(doc(as('kay'), first.ref.path)));
+    await say('u-leo', id, 'm4'); const sent = await sendReportFor(db, auth('u-mia'), { kind: 'message', chatId: id, msgId: 'm4', reason: 'unkind' }); assert.equal(sent.to, 'Hill School');
+    const about = async (k) => (await db.collection('reports').where('where.msgId', '==', k).get()).docs[0];
+    let r = await about('m4'); assert.deepEqual([r.get('org'), r.get('suite'), r.get('teachers')], ['hill', false, []]);
+    assert.equal((await sendReportFor(db, auth('u-mia'), { kind: 'message', chatId: id, msgId: 'm1', reason: 'unkind' })).to, 'Hill School and the ELT Suite team');
+    r = await about('m1'); assert.deepEqual([r.get('org'), r.get('suite')], ['hill', true]); await assertSucceeds(getDoc(doc(as('kay'), r.ref.path))); await assertFails(getDoc(doc(as('sam'), r.ref.path)));
+    await assert.rejects(answerReportFor(db, auth('sam'), { id: r.id, action: 'close' }), says('permission-denied')); await answerReportFor(db, auth('kay'), { id: r.id, action: 'down' });
+    assert.equal((await db.collection('reportNews').where('to', '==', NO_TEACHER).get()).size, 0);
+    const out = []; await mailReports(db, async (to, m) => out.push([to, m.link])); assert.ok(out.filter(([to, l]) => to === mail('kay') && /org-admin/.test(l)).length >= 2); assert.ok(out.some(([, l]) => /admin\?tab=reports/.test(l) && !/org-admin/.test(l)));
+
+    // ---- AI and video: nobody's week is used, and nothing is kept for a teacher who isn't there
+    await assert.rejects(payerOf(db, { uid: 'u-mia', classId: 'solo', feature: 'speakingPractice' }), says('failed-precondition'));
+    assert.deepEqual(await payerOf(db, { uid: 'out', classId: 'pair', feature: 'lyrics' }), { uid: 'out', own: true }, 'a co-teacher from outside uses their own');
+    assert.deepEqual(await resolveOwner(db, 'u-mia', 'solo'), { teacherUid: null, classId: 'solo', attribution: 'class_without_teacher' }); assert.equal((await resolveOwner(db, 'out', 'pair')).teacherUid, 'out');
+    await put('admin/calls', { weekLimit: true }); await put(`accounts/${NO_TEACHER}`, { plan: 'video' }); await db.doc('classes/solo').update({ learnerCount: 3 });
+    await mayStartVideo({ db, classId: 'solo', cls: await read('classes/solo'), learner: true });
+    assert.deepEqual(await tidyWeekLimit({ db, classes: (await db.collection('classes').get()).docs, accounts: new Map(), busy: new Set(), setRoom: async () => true }), { stopped: 0, opened: 0 });
+
+    // ---- a teacher takes it over: into the same chat
+    await db.doc('orgs/hill').update({ 'teachers.ben': teacher('Ben Cole') }); const none = await read('classes/solo');
+    await ask('kay', { action: 'give', classId: 'solo', to: 'ben' }); await follows('solo', none);
+    assert.deepEqual((await read(`chats/${id}`)).members.sort(), ['ben', 'leo', 'mia']); await assertSucceeds(getDoc(doc(as('ben'), `chats/${id}/msgs/m1`))); assert.equal((await chatOf('solo')).length, 1);
+    assert.deepEqual(await payerOf(db, { uid: 'u-mia', classId: 'solo', feature: 'speakingPractice' }), { uid: 'ben', own: false, learner: true });
   });
 
   await test('without the key of the video service, the class’s room is changed by the job, never in the middle of a lesson', async () => {

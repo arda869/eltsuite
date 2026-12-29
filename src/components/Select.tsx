@@ -12,10 +12,14 @@ import './class-pick.css';
 
 export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode };
 
+// The page that the button is in: the lesson pane can be in a window of its own (LivePopout.ts).
+const homeOf = (el: HTMLElement | null) => el?.ownerDocument ?? document;
+const viewOf = (el: HTMLElement | null) => homeOf(el).defaultView ?? window;
+
 // Keep the menu in the same visual workspace so local light/dark palettes apply.
 // A modal takes priority so its menu stays above the modal scrim.
 const menuHost = (trigger: HTMLElement | null) =>
-  trigger?.closest('dialog, [role="dialog"]') ?? trigger?.closest('.dz, .vx, .sx') ?? document.body;
+  trigger?.closest('dialog, [role="dialog"]') ?? trigger?.closest('.dz, .vx, .sx') ?? homeOf(trigger).body;
 
 // search: type to narrow the list (a combobox); on by default for long lists.
 export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption, listWidth = 200 }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** The list’s least width, for long words under a narrow button. */ listWidth?: number; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: React.ReactNode }) {
@@ -34,37 +38,38 @@ export function Select<T extends string>({ value, options: all, onChange, label,
   const typed = useRef({ s: '', at: 0 });
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
-    const r = btn.current.getBoundingClientRect();
-    const width = Math.min(Math.max(r.width, listWidth), window.innerWidth - 16);
+    const r = btn.current.getBoundingClientRect(), view = viewOf(btn.current);
+    const width = Math.min(Math.max(r.width, listWidth), view.innerWidth - 16);
     // As wide as it will be before it is measured, or its words wrap and it seems taller than it is.
     if (list.current) list.current.style.width = width + 'px';
     const h = list.current?.offsetHeight ?? 200;
-    const up = r.bottom + 6 + h > window.innerHeight - 8 && r.top > h + 14;
+    const up = r.bottom + 6 + h > view.innerHeight - 8 && r.top > h + 14;
     // Opening upwards, the list keeps its bottom by the button, so typing to find does not leave it floating.
-    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: window.innerHeight - r.top + 6 });
+    setAt({ left: Math.max(8, Math.min(r.left, view.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: view.innerHeight - r.top + 6 });
   }, [open]);
   useHeldHeight(list, open && at.width);
   useLeaving(list, open);
   useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return setQ('');
+    const view = viewOf(btn.current);
     setHi(Math.max(0, options.findIndex((o) => o.v === value)));
     const down = (e: MouseEvent) => !list.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && setOpen(false);
     const away = (e?: Event) => {
       if(e&&list.current?.contains(e.target as Node))return;
       const r=btn.current?.getBoundingClientRect();if(!r)return;
-      if(r.bottom<0||r.top>window.innerHeight)return setOpen(false);
-      const h=list.current?.offsetHeight??200,width=Math.min(Math.max(r.width,listWidth),window.innerWidth-16);
-      const up=r.bottom+6+h>window.innerHeight-8&&r.top>h+14;
-      setAt({left:Math.max(8,Math.min(r.left,window.innerWidth-width-8)),top:up?r.top-6-h:r.bottom+6,width,up,bottom:window.innerHeight-r.top+6});
+      if(r.bottom<0||r.top>view.innerHeight)return setOpen(false);
+      const h=list.current?.offsetHeight??200,width=Math.min(Math.max(r.width,listWidth),view.innerWidth-16);
+      const up=r.bottom+6+h>view.innerHeight-8&&r.top>h+14;
+      setAt({left:Math.max(8,Math.min(r.left,view.innerWidth-width-8)),top:up?r.top-6-h:r.bottom+6,width,up,bottom:view.innerHeight-r.top+6});
     };
     // The on-screen keyboard changes the height only: that keeps the list open.
-    const w0 = window.innerWidth;
-    const resized = () => window.innerWidth !== w0 && setOpen(false);
-    document.addEventListener('mousedown', down);
-    window.addEventListener('scroll', away, true);
-    window.addEventListener('resize', resized);
-    return () => (document.removeEventListener('mousedown', down), window.removeEventListener('scroll', away, true), window.removeEventListener('resize', resized));
+    const w0 = view.innerWidth;
+    const resized = () => view.innerWidth !== w0 && setOpen(false);
+    view.document.addEventListener('mousedown', down);
+    view.addEventListener('scroll', away, true);
+    view.addEventListener('resize', resized);
+    return () => (view.document.removeEventListener('mousedown', down), view.removeEventListener('scroll', away, true), view.removeEventListener('resize', resized));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (v: T) => (onChange(v), setOpen(false), btn.current?.focus());
   // The highlighted choice stays in sight as the arrow keys move.
@@ -92,9 +97,9 @@ export function Select<T extends string>({ value, options: all, onChange, label,
       if (!open) return setOpen(true);
       mouse.current = false;
       setHi((h) => (h - 1 + n) % Math.max(1, n));
-    } else if (open && (e.key === 'Home' || e.key === 'PageUp') && !(e.target instanceof HTMLInputElement && e.key === 'Home')) move(e.key === 'Home' ? 0 : hi - 6);
-    else if (open && (e.key === 'End' || e.key === 'PageDown') && !(e.target instanceof HTMLInputElement && e.key === 'End')) move(e.key === 'End' ? n - 1 : hi + 6);
-    else if (e.key === 'Enter' || (e.key === ' ' && !(e.target instanceof HTMLInputElement) && !typed.current.s)) {
+    } else if (open && (e.key === 'Home' || e.key === 'PageUp') && !((e.target as HTMLElement).tagName === 'INPUT' && e.key === 'Home')) move(e.key === 'Home' ? 0 : hi - 6);
+    else if (open && (e.key === 'End' || e.key === 'PageDown') && !((e.target as HTMLElement).tagName === 'INPUT' && e.key === 'End')) move(e.key === 'End' ? n - 1 : hi + 6);
+    else if (e.key === 'Enter' || (e.key === ' ' && !((e.target as HTMLElement).tagName === 'INPUT') && !typed.current.s)) {
       e.preventDefault();
       if (open && options[hi]) pick(options[hi].v);
       else setOpen(true);
@@ -107,7 +112,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
       // The choices live in a portal, away from the trigger in DOM order.
       // Continue through the fields beside the trigger when leaving the menu.
       const trigger = btn.current;
-      const scope = trigger?.closest('dialog, [role="dialog"]') ?? document;
+      const scope = trigger?.closest('dialog, [role="dialog"]') ?? homeOf(trigger);
       const fields = Array.from(scope.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'))
         .filter((field) => field.tabIndex >= 0 && !field.matches(':disabled') && !field.closest('[inert]') && !list.current?.contains(field) && field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
       const index = trigger ? fields.indexOf(trigger) : -1;
@@ -190,11 +195,11 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
   const [at, setAt] = useState({ left: 0, top: 0, width: 0, up: false, bottom: 0 });
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
-    const r = btn.current.getBoundingClientRect();
+    const r = btn.current.getBoundingClientRect(), view = viewOf(btn.current);
     const h = list.current?.offsetHeight ?? 200;
-    const width = Math.min(Math.max(r.width, 220), window.innerWidth - 16);
-    const up = r.bottom + 6 + h > window.innerHeight - 8 && r.top > h + 14;
-    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: window.innerHeight - r.top + 6 });
+    const width = Math.min(Math.max(r.width, 220), view.innerWidth - 16);
+    const up = r.bottom + 6 + h > view.innerHeight - 8 && r.top > h + 14;
+    setAt({ left: Math.max(8, Math.min(r.left, view.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: view.innerHeight - r.top + 6 });
   }, [open]);
   useHeldHeight(list, open && at.width);
   useLeaving(list, open);
@@ -214,7 +219,7 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
       // The options live in a portal. Move to the next field beside the trigger,
       // rather than tabbing through the detached list or returning to the trigger.
       const trigger = btn.current;
-      const scope = trigger?.closest('dialog, [role="dialog"]') ?? document;
+      const scope = trigger?.closest('dialog, [role="dialog"]') ?? homeOf(trigger);
       const fields = Array.from(scope.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'))
         .filter((field) => field.tabIndex >= 0 && !field.matches(':disabled') && !field.closest('[inert]') && !list.current?.contains(field) && field.getClientRects().length > 0 && getComputedStyle(field).visibility !== 'hidden');
       const index = trigger ? fields.indexOf(trigger) : -1;
@@ -227,9 +232,9 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
       return;
     }
     const l = opts();
-    const i = l.indexOf(document.activeElement as HTMLElement);
+    const i = l.indexOf(homeOf(btn.current).activeElement as HTMLElement);
     const go = (j: number) => (e.preventDefault(), l[(j + l.length) % l.length]?.focus());
-    if (e.target instanceof HTMLInputElement) {
+    if ((e.target as HTMLElement).tagName === 'INPUT') {
       if (e.key === 'ArrowUp') go(-1);
       else if (e.key === 'ArrowDown' && l.length) go(0);
       else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), setOpen(false), btn.current?.focus());
@@ -243,15 +248,16 @@ export function MultiSelect<T extends string>({ value, options, onChange, label,
   };
   useEffect(() => {
     if (!open) return;
+    const view = viewOf(btn.current);
     setQuery('');
     const down = (e: MouseEvent) => !list.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && setOpen(false);
     // Escape anywhere closes the list only, not the window it is in.
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), setOpen(false), btn.current?.focus());
     const away = (e?: Event) => !(e && list.current?.contains(e.target as Node)) && setOpen(false);
-    document.addEventListener('mousedown', down);
-    document.addEventListener('keydown', esc, true);
-    window.addEventListener('scroll', away, true);
-    return () => (document.removeEventListener('mousedown', down), document.removeEventListener('keydown', esc, true), window.removeEventListener('scroll', away, true));
+    view.document.addEventListener('mousedown', down);
+    view.document.addEventListener('keydown', esc, true);
+    view.addEventListener('scroll', away, true);
+    return () => (view.document.removeEventListener('mousedown', down), view.document.removeEventListener('keydown', esc, true), view.removeEventListener('scroll', away, true));
   }, [open]);
   const shown = none !== undefined && value.length === 0 ? none : none === undefined && (value.length === 0 || value.length === options.length) ? all : options.filter((o) => value.includes(o.v)).map((o) => o.label).join(', ');
   const flip = (v: T) => {

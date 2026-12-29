@@ -6,7 +6,7 @@ import { GuideWindow } from './GuideWindow';
 import { useGuides, type KeptGuide } from './guides';
 import './feedback.css';
 
-// “What learners get back”: the one control for it, in Writing feedback, AI conversation and Pronunciation, on their own
+// “What learners get back”: the one control for it, in writing tasks, conversations and pronunciation practices, on their own
 // pages and in a lesson. The choice itself is functions/ai/feedback-choice.js, which the functions read too.
 
 const KINDS: [FeedbackKind, string, string][] = [
@@ -15,7 +15,7 @@ const KINDS: [FeedbackKind, string, string][] = [
   ['mark', 'A mark or a level', 'Marked on all the criteria, like an exam.'],
 ];
 
-export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking }: {
+export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking, headed }: {
   /** Which guides to offer. */
   kind: GuideKind;
   /** The areas offered first; the teacher can type their own. */
@@ -25,6 +25,8 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   disabled?: boolean;
   /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. */
   marking?: { about: string; note: string };
+  /** It is under a heading that says “Feedback for learners” already. */
+  headed?: boolean;
 }) {
   const id = useId();
   const [other, setOther] = useState('');
@@ -38,11 +40,11 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   const now = value.guide, there = rows.find((r) => r.guide.id === now?.id);
   return (
     <div className="wlb">
-      <div className="wlb-part"><span id={id + 'k'}>Feedback for learners</span>
+      <div className="wlb-part"><span id={id + 'k'} className={headed ? 'sr-only' : undefined}>Feedback for learners</span>
         <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
         {value.kind === 'mark' && marking && <p>{marking.note}</p>}
       </div>
-      {value.kind === 'areas' && <div className="wlb-part"><span id={id + 'a'}>Areas for the feedback, up to three</span>
+      {value.kind === 'areas' && <div className="wlb-part"><span id={id + 'a'}>{kind === 'pronunciation' ? 'Areas of pronunciation, up to three' : 'Areas for the feedback, up to three'}</span>
         <div className="wlb-chips" role="group" aria-labelledby={id + 'a'}>
           {chips.map((a) => <button key={a} type="button" aria-pressed={has(a)} disabled={disabled || (full && !has(a))} onClick={() => set({ areas: has(a) ? chosen.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...chosen, a] })}>{has(a) && <UiIcon name="check" size={14} />}{a}</button>)}
           {!full && <input value={other} maxLength={60} disabled={disabled} aria-label="Another area for the feedback" placeholder="Something else…" onChange={(e) => setOther(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />}

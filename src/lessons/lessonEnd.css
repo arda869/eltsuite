@@ -20,6 +20,7 @@
 .le-t { flex: 1; min-width: 0; font: 600 15px/1.35 var(--serif); overflow-wrap: anywhere; }
 .le-todo .hint { flex: none; font: 13px var(--sans); color: var(--muted); }
 .le-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
-@media (max-width: 640px) { .le { padding-top: 24px; } .le h1 { font-size: 28px; } .le-acts { width: 100%; flex-direction: column; } .le-acts .btn { width: 100%; justify-content: center; } }
+.le-acts .le-next { max-width: 100%; height: auto; min-height: 36px; padding-block: 6px; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .le { padding-top: 24px; } .le h1 { font-size: 28px; } .le-acts { width: 100%; flex-direction: column; } .le-acts .btn { width: 100%; justify-content: center; } .le-acts .le-next { min-height: 44px; } }
 /* The lesson is over and this learner is still writing (useLessonOver.ts). */
 .over-banner { flex-wrap: wrap; justify-content: space-between; color: var(--ink); }

@@ -1,4 +1,5 @@
 import type { Engine, Room } from '../three/open';
+import { APART, whenSeen } from '../seen';
 import { fonts, Sheet } from './sheet';
 import { bend, going, HELD, type Struck } from '../impact';
 
@@ -34,18 +35,24 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   const step = (ms: number) => {
     if (!on || gone) return;
     raf = requestAnimationFrame(step);
+    if (last && ms - last < APART) return;
     if (ms < held) { last = ms; return; }
     const gap = Math.min(last ? (ms - last) / 1000 : 0.016, 0.1); last = ms;
     // The frame goes to its place in a moment when only that changes (answers opened under it).
     const k = 1 - Math.exp(-gap * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
     draw(gap, ms);
   };
+  // It runs when the game asks for it and somebody can see it.
+  let asked = false, seenNow = true;
+  const go = () => { const v = asked && seenNow; if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); };
+  const unseen = whenSeen(canvas, (v) => { seenNow = v; go(); });
   setRoom(room);
   return {
     world,
-    resize: (r) => { if (gone) return; setRoom(r); if (!on) draw(0); },
-    run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
+    // A screen that is turned is drawn again at once, so what can be pressed is never where it was before.
+    resize: (r) => { if (gone) return; const other = r.w !== at.w || r.h !== at.h; setRoom(r); if (!on || other) draw(0); },
+    run: (v) => { asked = v; go(); },
     strike: (list) => { const ms = performance.now(), long = Math.max(0, ...list.map((x) => HELD[x.how] ?? 0)); struck = going(struck, list, ms); if (long && on) { draw(0, ms); held = ms + long * 1000; struck.forEach((x) => { x.at += long * 1000; }); } },
-    dispose: () => { gone = true; on = false; cancelAnimationFrame(raf); world.dispose?.(); canvas.width = canvas.height = 1; },
+    dispose: () => { gone = true; on = false; unseen(); cancelAnimationFrame(raf); world.dispose?.(); canvas.width = canvas.height = 1; },
   };
 }

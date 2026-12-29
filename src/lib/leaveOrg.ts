@@ -7,8 +7,8 @@ import { app } from './firebase';
 type Someone = { uid: string; name: string; title?: string };
 /** `owns`: they are its teacher, so somebody takes it over. `helpers`: its co-teachers from the organisation. */
 export type LeavingClass = { id: string; name: string; level: string; status: 'active' | 'archived' | 'deleted'; learners: number; owns: boolean; helpers: Someone[] };
-/** `others`: who could take a class. `alone`: nobody. `own`: classes of theirs that aren't the organisation's. `folders`: library folders they made. */
-export type LeavingPlan = { here: boolean; admin: boolean; usedBytes: number; classes: LeavingClass[]; others: Someone[]; alone: boolean; own: number; folders: number };
+/** `others`: who could take a class. `alone`: nobody. `own`: classes of theirs that aren't the organisation's. `folders`: the names of the library folders they made, which stay theirs. */
+export type LeavingPlan = { here: boolean; admin: boolean; usedBytes: number; classes: LeavingClass[]; others: Someone[]; alone: boolean; own: number; folders: string[] };
 /** `needs`: classes that have no teacher now. `done` false: the last steps go on without the page. */
 export type Left = { done: boolean; classes: number; needs: string[] };
 

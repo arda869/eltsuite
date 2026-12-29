@@ -146,13 +146,14 @@ function Moving({ from, me, onReady }: { from: Org; me: { uid: string; email: st
             {waiting.length ? `, and the admins choose a new teacher for ${waiting.map((c) => c.name).join(', ')}` : ''}.
           </li>
         )}
-        <li>{libName(from)}, and the files you added there</li>
+        <li>{libName(from)}, and the files you added there{plan.folders.length ? `, except the ${plan.folders.length === 1 ? 'folder' : 'folders'} you made` : ''}</li>
         <li>{from.name}’s logo, apps and space</li>
         <li>Your colleagues at {from.name}</li>
         {from.adminEmails.includes(email.toLowerCase()) && <li>Your role as an admin</li>}
       </ul>
       <span className="inv-h">What you keep</span>
       <p>Your account and your files{plan.own ? `, and ${plan.own === 1 ? 'one class' : `${plan.own} classes`} that ${plan.own === 1 ? 'isn’t' : 'aren’t'} ${from.name}’s` : ''}.</p>
+      {plan.folders.length > 0 && <p>{plan.folders.length === 1 ? 'The folder' : `The ${plan.folders.length} folders`} you made in {libName(from)} {plan.folders.length === 1 ? 'stays' : 'stay'} in your own files too: {plan.folders.join(', ')}.</p>}
       <p>You can’t undo this.</p>
     </div>
   );
@@ -181,7 +182,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
     return (
       <Frame inv={inv}>
         <h1>This invitation is for {inv.email}</h1>
-        <p className="hint">You’re signed in as {me.email || 'a learner'}. Sign out, then sign in with {inv.email}.</p>
+        <p className="hint">You’re signed in as {(me.learner ? me.name : me.email) || 'a learner'}. Sign out, then sign in with {inv.email}.</p>
         <button type="button" className="btn primary" onClick={() => void signOutNow()}>
           Sign out
         </button>

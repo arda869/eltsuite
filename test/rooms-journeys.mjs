@@ -3,7 +3,7 @@
 // src/lib/callStandIn.ts, which the real engine drives as it drives Daily.
 import { device } from './phone-teacher.mjs';
 const NAMES = ['Mia Chan', 'Leo Wong', 'Sara Lee', 'Ken Ho', 'Ana Silva', 'Tom Baker', 'Yuki Mori'];
-const need = (ok, what) => { if (!ok) throw new Error(what); };
+export const need = (ok, what) => { if (!ok) throw new Error(what); };
 
 // An online lesson with a task in two private versions, seven learners and the class's own groups.
 export async function lesson(s, BASE) {
@@ -39,7 +39,7 @@ export const put = (q, patch) => q.evaluate(async (patch) => {
   const { doc, setDoc, deleteDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts');
   for (const [k, v] of Object.entries(patch)) { if (v === null) { await deleteDoc(doc(db, k)); continue; } const x = { ...v }; for (const f of ['at', 'updatedAt']) if (typeof x[f] === 'number') x[f] = { __ts: x[f] }; await setDoc(doc(db, k), x, { merge: true }); }
 }, patch);
-const read = (q) => q.evaluate(() => JSON.parse(localStorage.mockfs));
+export const read = (q) => q.evaluate(() => JSON.parse(localStorage.mockfs));
 const stats = (q) => q.evaluate(() => window.__callStats);
 const seat = (q, d, room, people) => q.evaluate(([ids, room, people]) => {
   const m = JSON.parse(localStorage.mockcalls || '{}'); m[room] ??= {};
@@ -47,7 +47,7 @@ const seat = (q, d, room, people) => q.evaluate(([ids, room, people]) => {
   localStorage.setItem('mockcalls', JSON.stringify(m)); window.dispatchEvent(new StorageEvent('storage', { key: 'mockcalls', newValue: localStorage.mockcalls }));
 }, [d.ids, room, people]);
 // Learners who are in the lesson and in the call.
-async function here(q, d, who) {
+export async function here(q, d, who) {
   await put(q, Object.fromEntries(Object.entries(who).flatMap(([n, r]) => [
     [`${d.C}/presence/u-${n}`, { name: n, learnerId: d.ids[n], itemId: d.itemId, taskId: 'meet-a', at: Date.now() + 600000 }],
     [`${d.C}/ready/u-${n}`, { learnerId: d.ids[n], voice: 'ok', mic: false, net: 'good', inCall: true, away: [], at: Date.now(), ...r }]])));
@@ -402,7 +402,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { size: `${Math.round(w.width)}×${Math.round(w.height)}`, top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
     const usual = await fit('Phone'); need(usual.go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
     await look.getByRole('button', { name: 'More' }).click(); await look.getByRole('menuitemradio', { name: 'Headset' }).waitFor(); await look.getByRole('menuitemradio', { name: 'Front camera' }).waitFor();
-    await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.blur.on').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
+    await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.is-blur[aria-checked=true]').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
     // Closing it, or the phone's Back, joins nothing and lets the camera go.
     const gone = async (how) => { await look.waitFor({ state: 'detached' }); await until(async () => { const x = await stats(l); return x.destroyed === x.made; }, how + ': the camera is still on'); need(!(await stats(l)).joins.length && await ask.isVisible(), how + ' joined the call'); };
     if (await look.locator('.ks-menu').count()) await look.getByRole('button', { name: 'More' }).click();
@@ -428,6 +428,46 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await l.locator('.rm-help').getByRole('button', { name: 'Try again' }).click(); await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click();
     await l.setViewportSize({ width: 1440, height: 900 }); await ask.click(); await look.locator('video').waitFor(); await fit('Computer'); await axe(l, 'Rooms: the preview on a computer', out);
     await l.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await l.waitForTimeout(300); await axe(l, 'Rooms: the preview in the dark theme', out);
+    return s;
+  },
+
+  'Rooms: a background before joining and in the call, and nobody’s room is seen before they know': async (b) => {
+    const s = await session(b), { p } = s, d = await lesson(s, BASE), at = `${BASE}/learn/${d.itemId}?task=meet-a`;
+    // Every picture anyone's camera sent, as the room had it: whose room was seen?
+    await s.ctx.addInitScript(() => { const set = Storage.prototype.setItem; window.__bare = []; Storage.prototype.setItem = function (k, v) { if (k === 'mockcalls') for (const x of Object.values(JSON.parse(v)).flatMap((r) => Object.values(r))) if (x.video && x.userData && !x.bg) window.__bare.push(x.name); return set.call(this, k, v); }; });
+    const bare = async (q) => q.evaluate(() => [...new Set(window.__bare)].join()), bg = (q, who) => q.evaluate((who) => Object.values(JSON.parse(localStorage.mockcalls || '{}')).flatMap((r) => Object.values(r)).find((x) => x.userData?.role === who)?.bg, who);
+    const seen = (q, who) => q.evaluate((who) => !!Object.values(JSON.parse(localStorage.mockcalls || '{}')).flatMap((r) => Object.values(r)).find((x) => x.userData?.role === who)?.video, who);
+    const names = ['None', 'Blur', 'Reading corner', 'Terraced street', 'Garden window', 'Hills and sun', 'Evening in', 'Classroom', 'Sunrise', 'Valley', 'Waves', 'Your own picture'];
+    const list = async (q) => { const g = q.getByRole('group', { name: 'Background', exact: true }); await g.waitFor(); const has = await g.getByRole('menuitemradio').allInnerTexts(); need(has.join() === names.join(), 'The backgrounds are ' + has); const r = await q.getByRole('group', { name: 'Rooms', exact: true }).getByRole('menuitemradio').allInnerTexts(); need(r.join() === 'Study,Bright classroom,Quiet library,Sunny kitchen,Living room,Garden room', 'The rooms are ' + r); return g; };
+    // The teacher had one of the old ones, on a slow computer, and goes straight in.
+    await p.evaluate(() => { localStorage.setItem('ll.callBg', 'study'); localStorage.setItem('mockbg', 'slow'); });
+    await teach(p, s.at); await call(p); await until(() => seen(p, 'teacher'), 'The teacher’s camera never came on'); need(/^data:image/.test(await bg(p, 'teacher')) && !(await bare(p)), 'The teacher’s room was seen: ' + await bare(p));
+    await p.evaluate(() => { localStorage.removeItem('mockbg'); localStorage.setItem('ll.callBg', 'none'); });
+    // A learner, before joining: the small pictures come with the menu, not before it.
+    const l = await learner(s, BASE, 'Mia'), look = l.getByRole('dialog', { name: 'Join the video' }), ask = l.getByRole('button', { name: 'Join the video' }), got = [];
+    l.on('request', (r) => /\/backgrounds\//.test(r.url()) && got.push(r.url()));
+    await l.goto(at); await ask.click(); await look.locator('video').waitFor(); need(!got.length, 'Backgrounds were fetched before the menu opened: ' + got);
+    const more = look.getByRole('button', { name: 'More' }); await more.click(); let g = await list(look); await l.waitForFunction(() => [...document.querySelectorAll('.ks-bg-p')].filter((x) => x.style.backgroundImage).length === 15); need(got.every((u) => u.includes('/small/')) && got.length === 12, 'The menu fetched ' + got);
+    await axe(l, 'Rooms: the backgrounds on a phone', out);
+    await g.getByRole('menuitemradio', { name: 'Evening in' }).click(); await g.locator('[aria-checked=true]').getByText('Evening in').waitFor();
+    // Choosing and pressing Join at once, on a slow phone.
+    await l.evaluate(() => { localStorage.setItem('mockbg', 'slow'); window.__bare = []; }); await g.getByRole('menuitemradio', { name: 'None' }).click(); await g.getByRole('menuitemradio', { name: 'Waves' }).click(); await look.locator('video').click({ position: { x: 60, y: 30 } }); await look.locator('.ks-menu').waitFor({ state: 'detached' }); await look.getByRole('button', { name: 'Join', exact: true }).click();
+    await l.locator('.rm-strip').waitFor(); await until(() => seen(l, 'learner'), 'Her camera never came on'); need(!(await bare(l)).includes('Mia'), 'Her room was seen'); await l.evaluate(() => localStorage.removeItem('mockbg'));
+    // The same list in the call.
+    await l.locator('.rm-strip').getByRole('button', { name: 'More' }).click(); g = await list(l); await g.locator('[aria-checked=true]').getByText('Waves').waitFor(); await g.getByRole('menuitemradio', { name: 'Garden window' }).click(); await g.locator('[aria-checked=true]').getByText('Garden window').waitFor(); need(await l.evaluate(() => localStorage['ll.callBg']) === 'garden-window', 'The choice isn’t remembered');
+    await l.getByRole('menuitemradio', { name: 'Quiet library' }).click(); await l.locator('.ks-bg[aria-checked=true]').getByText('Quiet library').waitFor(); need(got.filter((u) => u.includes('/rooms/') && !u.includes('/small/')).length === 1, 'Only the room she chose should be fetched whole');
+    await l.keyboard.press('Escape'); await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click(); await ask.waitFor();
+    // A device where backgrounds don't work: said before joining, and then it is up to her.
+    await l.evaluate(() => localStorage.setItem('mockbg', 'fails')); await ask.click(); await look.getByText('Your background doesn’t work on this device. People will see your room when your camera is on.').waitFor(); await axe(l, 'Rooms: no background', out);
+    await look.getByRole('button', { name: 'Join', exact: true }).click(); await until(() => seen(l, 'learner'), 'She was told, and her camera should be on'); await l.locator('.rm-strip').getByRole('button', { name: 'Leave the call' }).click();
+    // The teacher, straight in there: the camera stays off until they say.
+    const pane = p.locator('.rm-pane'), mine = () => p.evaluate(async () => (await import('/src/lib/callEngine.ts')).engineState());
+    await p.evaluate(async () => { const e = await import('/src/lib/callEngine.ts'); window.__bare = []; await e.setBackground('blur'); e.toggleCam(); e.toggleCam(); }); // it is off, on this device
+    await pane.getByText('Your background doesn’t work on this device.').or(p.getByText('People will see your room')).first().waitFor(); await p.evaluate(() => localStorage.removeItem('mockbg'));
+    // The teacher's own picture comes from the picture window, over the lesson, and stays after the menu has gone.
+    await pane.getByRole('button', { name: 'More', exact: true }).first().click(); g = await list(p); await axe(p, 'Rooms: the backgrounds in a call', out); await g.getByRole('menuitemradio', { name: 'Your own picture' }).click();
+    const own = p.getByRole('dialog', { name: 'A picture for your background' }); await own.waitFor(); need(!(await p.locator('.ks-menu').count()), 'The menu is still open behind the window');
+    await own.locator('input[type=file]').first().setInputFiles('public/backgrounds/evening-in.jpg'); await own.waitFor({ state: 'detached' }); await until(async () => (await mine()).bg === 'own', 'Their own picture isn’t behind them');
     return s;
   },
 
@@ -614,3 +654,4 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     return s;
   },
 });
+export { seat };

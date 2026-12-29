@@ -1,6 +1,8 @@
 import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { currentOrg } from './admin';
 import { shownName, type MessagingMode } from './classes';
+import { CLASS_SHUT } from '../messages/classChat/shut';
+import { messageRules, shutState, type MessageRules, type Shown } from './classRules';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
@@ -12,7 +14,7 @@ import type { Person } from './chat';
 // Who I can write to, in groups: my colleagues and the learners and teachers of each class
 // (for a teacher); my classmates and teachers (for a learner).
 
-export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; /** For a learner: the organisation their class belongs to. */ orgId?: string; nameFor?: (key: string, name: string) => string };
+export type Directory = { me: Person; groups: { id: string; label: string; people: Person[] }[]; loading?: boolean; error?: string; retry?: () => void; learnerElements?: boolean; mode?: MessagingMode; /** For a learner: what their class allows. */ rules?: MessageRules; /** For a learner: the organisation their class belongs to. */ orgId?: string; nameFor?: (key: string, name: string) => string };
 
 // Keep the most recent completed list while navigating between apps and share dialogs.
 // Every opening still refreshes it, so changes to a class or colleague are picked up.
@@ -22,6 +24,12 @@ export function useDirectory(): Directory | null {
   const { user, profile } = useAuth();
   const [dir, setDir] = useState<Directory | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // The learners of a class that was archived or deleted here leave with it.
+  useEffect(() => {
+    const again = () => { teacherDirectoryCache.clear(); setAttempt((a) => a + 1); };
+    window.addEventListener(CLASS_SHUT, again);
+    return () => window.removeEventListener(CLASS_SHUT, again);
+  }, []);
   useEffect(() => {
     setDir(null);
     if (!user || !profile) return;
@@ -32,19 +40,21 @@ export function useDirectory(): Directory | null {
         const cd = c?.data() as (ClassDoc & { teacherName?: string }) | undefined;
         // Names as the class shows them to learners; who learners may write to.
         const me: Person = { key: profile.learnerId, name: shownName(profile.displayName, profile.learnerId, cd), role: 'learner', classId: profile.classId };
-        const mode: MessagingMode = cd?.messaging?.mode ?? 'free';
+        const shown = cd?.org ? (await getDoc(doc(db, 'orgs', cd.org, 'shown', 'messages')).catch(() => null))?.data() as Shown | undefined : undefined;
+        const rules = messageRules(cd, shown), mode: MessagingMode = rules.on ? rules.who : 'off';
         const teachers: Person[] = cd ? [...(hasTeacher(cd) ? [{ key: cd.teacherId, name: cd.teacherName || 'Your teacher', role: 'teacher' as const }] : []), ...Object.entries(cd.coTeachers ?? {}).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Teacher', role: 'teacher' as const }))] : [];
         const code = cd?.classCode ? await getDoc(doc(db, 'classCodes', cd.classCode)).catch(() => null) : null;
         const roster = ((code?.data()?.roster ?? []) as { id: string; name: string }[]).filter((r) => r.id !== me.key).sort((a, b) => a.name.localeCompare(b.name));
         if (!dead)
           setDir({
             me,
-            learnerElements: cd?.messaging?.learnerElements !== false,
+            learnerElements: !rules.no.includes('questions'),
+            rules,
             mode,
             ...(cd?.org ? { orgId: cd.org } : {}),
             nameFor: (k, n) => shownName(n, k, cd),
             groups:
-              mode === 'off'
+              mode === 'off' || shutState(cd)
                 ? []
                 : [
                     { id: 'teachers', label: 'Teachers', people: teachers },

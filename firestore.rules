@@ -403,6 +403,7 @@ service cloud.firestore {
         && ((isTeacher() && request.resource.data.teacherId == request.auth.uid) || orgAdminFor(request.resource.data.get('org', null), request.resource.data.teacherId))
         && canStartTraining(request.resource.data)
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
+        && request.resource.data.get('ages', 'adults') in ['under13', 'teens', 'adults']
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
@@ -415,6 +416,7 @@ service cloud.firestore {
         && (!isSession(resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'session', 'learnerCount', 'org', 'coTeachers', 'teacherIds', 'invites', 'inviteEmails', 'lessonEditorIds', 'messaging', 'discussion']))
         && (resource.data.get('kind', 'language') == 'training' || canStartTraining(request.resource.data))
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
+        && request.resource.data.get('ages', 'adults') in ['under13', 'teens', 'adults']
         && request.resource.data.teacherId == resource.data.teacherId
         && request.resource.data.classCode == resource.data.classCode
         // a class stays in the organisation it was made in
@@ -1000,7 +1002,8 @@ service cloud.firestore {
       // Message boards and post-it walls
       match /boards/{boardId}/posts/{postId} {
         allow read: if viewsClass(classId) || memberOf(classId);
-        allow create: if (teachesClass(classId) || (memberOf(classId) && lessonTakes(classId, request.resource.data.get('itemId', null))))
+        allow create: if (teachesClass(classId) || (memberOf(classId) && lessonTakes(classId, request.resource.data.get('itemId', null))
+            && learnerWords(request.resource.data.get('text', ''))))
           && request.resource.data.byUid == request.auth.uid
           && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
         allow update: if (teachesClass(classId) || memberOf(classId))
@@ -1047,29 +1050,48 @@ service cloud.firestore {
       // they may post when not muted, and only touch reactions and reports on others' posts.
       function disc() { return classData(classId).get('discussion', {}); }
       function myLearner() { return get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId; }
-      function discCanPost() { return memberOf(classId) && !(myLearner() in disc().get('muted', [])); }
+      // Off for the class or the whole organisation: learners neither read nor write.
+      function discIsOn() { return disc().get('on', true) != false && orgPolicyOf(classData(classId)).get('discussions', {}).get('on', true) != false; }
+      // (somebody with no place in the class has no learner to read, and is refused)
+      function discCanPost() { return signedIn() && myLearner() is string && discIsOn() && inHours(disc().get('hours', null)) && !(myLearner() in disc().get('muted', [])); }
+      // Links, and links to a picture, when the class has them in posts.
+      function discText(text) {
+        let no = disc().get('no', []);
+        let rest = no.size() > 0 && text is string ? text.lower().replace('https?://\\S+[.](png|jpe?g|gif|webp|svg)([?]\\S*)?', '') : '';
+        return no.size() == 0 || (!('pictures' in no && rest != text.lower()) && !('links' in no && rest.matches('(?s).*(https?://|\\bwww[.]).*')));
+      }
+      // Learners answer their teachers and their own discussions; a classmate's, when the class has that on.
+      function discReplies(t) { return disc().get('replies', true) != false || t.get('teacher', false) == true || t.get('by', '') == request.auth.uid; }
       function discApproved(d) { return d.approved == (disc().get('approval', false) == false); }
+      // What a learner writes to the class: not while they are stopped from writing, and without the words we don't allow.
+      // One request may look at ten documents: who writes comes from their place in the class, already read.
+      function learnerWords(text) { return maySay(myLearner()) && goodWords(text); }
       function ownPost(d) { return d.by == request.auth.uid && d.teacher == false && d.learnerId == myLearner(); }
       match /threads/{tid} {
         allow read: if viewsClass(classId)
-          || (memberOf(classId) && ((resource.data.approved == true && resource.data.hidden == false) || resource.data.by == request.auth.uid));
+          || (memberOf(classId) && discIsOn() && ((resource.data.approved == true && resource.data.hidden == false) || resource.data.by == request.auth.uid));
         allow create: if teachesClass(classId)
-          || (discCanPost() && disc().get('learnersStart', true) == true && ownPost(request.resource.data) && discApproved(request.resource.data)
+          || (discCanPost() && discText(request.resource.data.get('title', '') + ' ' + request.resource.data.get('body', '')) && disc().get('learnersStart', true) == true && ownPost(request.resource.data) && discApproved(request.resource.data)
+              && learnerWords(request.resource.data.get('title', '') + ' ' + request.resource.data.get('body', ''))
               && request.resource.data.pinned == false && request.resource.data.locked == false && request.resource.data.hidden == false);
         allow update: if teachesClass(classId)
           || (memberOf(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'reported', 'lastAt', 'replyCount']))
-          || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'mentions', 'reactions', 'reported', 'lastAt', 'replyCount']));
+          || (discCanPost() && discText(request.resource.data.get('title', '') + ' ' + request.resource.data.get('body', '')) && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'mentions', 'reactions', 'reported', 'lastAt', 'replyCount'])
+              && resource.data.get('takenDown', false) == false
+              && learnerWords(request.resource.data.get('title', '') + ' ' + request.resource.data.get('body', '')));
         allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
 
         match /posts/{pid} {
           allow read: if viewsClass(classId)
-            || (memberOf(classId) && ((resource.data.approved == true && resource.data.hidden == false) || resource.data.by == request.auth.uid));
+            || (memberOf(classId) && discIsOn() && ((resource.data.approved == true && resource.data.hidden == false) || resource.data.by == request.auth.uid));
           allow create: if teachesClass(classId)
-            || (discCanPost() && ownPost(request.resource.data) && discApproved(request.resource.data) && request.resource.data.hidden == false
+            || (discCanPost() && discText(request.resource.data.get('body', '')) && discReplies(get(/databases/$(database)/documents/classes/$(classId)/threads/$(tid)).data) && ownPost(request.resource.data) && discApproved(request.resource.data) && request.resource.data.hidden == false
+                && learnerWords(request.resource.data.get('body', ''))
                 && get(/databases/$(database)/documents/classes/$(classId)/threads/$(tid)).data.locked == false);
           allow update: if teachesClass(classId)
             || (memberOf(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'reported']))
-            || (discCanPost() && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported', 'approved'])
+            || (discCanPost() && discText(request.resource.data.get('body', '')) && resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'edited', 'mentions', 'reactions', 'reported', 'approved'])
+                && resource.data.get('takenDown', false) == false && learnerWords(request.resource.data.get('body', ''))
                 // a changed reply can go back to wait for the teacher, never approve itself
                 && (request.resource.data.approved == resource.data.approved || request.resource.data.approved == false));
           allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
@@ -1165,6 +1187,8 @@ service cloud.firestore {
     match /ownRooms/{classId} { allow read, write: if false; }
     match /relayPasses/{id} { allow read, write: if false; }
     match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
+    // How long group rooms were used and by how many, without names: server only (functions/calls/use-core.js).
+    match /videoRoomUse/{month} { allow read, write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).
     match /aiCaptures/{id=**} { allow read, write: if false; }
     // A callable controls release of After listening scripts. The session is never
@@ -1233,6 +1257,7 @@ service cloud.firestore {
     match /callRings/{key} {
       allow read, delete: if signedIn() && chatKey() == key;
       allow create, update: if isTeacher() && request.resource.data.by == request.auth.uid
+        && notBlocked(request.auth.uid, key)
         && (inMyClass(request.resource.data.get('classId', null), key) || isColleague(key) || isOwner());
     }
     // Someone of a class this teacher teaches or looks in on, or that is their organisation's to run: one of its learners, or another of its teachers.
@@ -1298,6 +1323,21 @@ service cloud.firestore {
       allow delete: if active() && (resource.data.owner == request.auth.uid || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
     }
 
+    // Who may join a class's video with its link, and who was invited by email. Apart from the session itself, which the
+    // class's learners can read. Only the server writes it (functions/notifications/session-invitations-logic.js).
+    match /sessionInvites/{id} {
+      allow get: if isTeacher() && (resource == null || resource.data.owner == request.auth.uid
+        || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
+      allow list, write: if false;
+    }
+    // Somebody at the door of a class's video, for the class's teachers to answer (functions/learning/visitors-core.js).
+    match /visitorPasses/{id} {
+      allow read: if teachesClass(resource.data.classId);
+      allow write: if false;
+    }
+    match /visitorLinks/{code} { allow read, write: if false; }
+    match /sessionMailDays/{id} { allow read, write: if false; }
+
     // Messages. A person's key is a teacher's sign-in id or a learner's learner id. Only the
     // people in a chat can read it: messages are private, teachers included.
     function chatKey() {
@@ -1305,9 +1345,62 @@ service cloud.firestore {
     }
     function myClass() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.classId; }
     function chatOf(id) { return get(/databases/$(database)/documents/chats/$(id)).data; }
+    // The chats of a past class can only be read: our server says so on each one (`shut`, functions/messaging/class-shut.js),
+    // and takes out a teacher who no longer teaches the class. A new chat isn't started with an archived class either.
+    function classIsOpen(c) {
+      return !('learner' in c.roles.values()) || !(c.get('classId', null) is string) || !exists(/databases/$(database)/documents/classes/$(c.classId))
+        || !(classData(c.classId).get('status', 'active') in ['archived', 'deleted']);
+    }
     function inChat(c) { return signedIn() && chatKey() in c.members; }
-    // The class decides: no messages; only with teachers (or groups the teacher makes); or freely.
-    function msgMode() { return classData(myClass()).get('messaging', {}).get('mode', 'free'); }
+    // What a class's teachers chose for messages, inside what their organisation allows. functions/messaging/class-rules.js
+    // says the same for the app and our server (test/class-rules-access.mjs). Nothing saved: everybody writes, at any time.
+    function talkOf(c) { return c.get('messaging', {}); }
+    function orgPolicyOf(c) {
+      return c.get('org', null) is string && exists(/databases/$(database)/documents/orgs/$(c.org))
+        ? get(/databases/$(database)/documents/orgs/$(c.org)).data.get('policy', {}) : {};
+    }
+    function talkIsOn(m, o) { return m.get('mode', 'free') != 'off' && o.get('on', true) != false; }
+    // Times are minutes after midnight in one place, with its clock for each year: minutes ahead of UTC, and when they change.
+    function inHours(h) {
+      let at = request.time.toMillis();
+      let y = h is map ? h.get('y', {}).get(string(request.time.year()), null) : null;
+      let min = y is list && y.size() == 5 ? int((at + (at < y[1] ? y[0] : at < y[3] ? y[2] : y[4]) * 60000) % 86400000 / 60000) : -1;
+      return min < 0 || (min >= h.from && min < h.to);
+    }
+    // Who can write in the class chat during an online lesson: what the teacher's page says while the lesson is on, or ''.
+    function lessonChat(classId) {
+      let at = /databases/$(database)/documents/classes/$(classId)/live/state;
+      let s = exists(at) ? get(at).data : {};
+      return s.get('teaching', false) == true && s.get('chat', null) is string
+        && s.get('updatedAt', request.time - duration.value(1, 'd')) > request.time - duration.value(10, 'm') ? s.chat : '';
+    }
+    function withOneTeacher(c) { return c.kind == 'dm' && 'teacher' in c.roles.values(); }
+    // Where a learner can write: the class chat, their teachers, and groups or classmates when the class allows them.
+    function learnerWrites(c, m, o, live) {
+      return c.members.size() == 1 || (talkIsOn(m, o)
+        && (c.createdBy != 'class' ? (withOneTeacher(c)
+              || (c.kind == 'group' ? m.get('mode', 'free') != 'teacher' && o.get('who', 'free') != 'teacher' : m.get('mode', 'free') == 'free' && o.get('who', 'free') == 'free'))
+          : m.get('chat', true) && o.get('chats', true) && (live != '' ? live == 'all' : m.get('write', 'all') != 'teachers'))
+        && (live != '' || (inHours(m.get('hours', null)) && inHours(o.get('hours', null)))));
+    }
+    // What a learner's message has in it is what the class allows. Our server looks inside the message as well (class-check.js).
+    function learnerSends(x, m, o) {
+      let no = m.get('no', ['files']).concat(o.get('no', []));
+      return !x.get('has', []).hasAny(no) && !(x.get('voice', null) != null && 'voice' in no) && !(x.get('att', null) != null && 'files' in no)
+        && (x.get('blocks', 0) == 0 || (m.get('learnerElements', true) == true && !('questions' in no)))
+        && !('links' in no && x.get('text', '').lower().matches('(?s).*(https?://|\\bwww[.]).*'));
+    }
+    function learnerMessage(c, x) {
+      let cls = classData(myClass());
+      let o = orgPolicyOf(cls).get('messages', {});
+      return (c.members.size() == 1 || cls.get('status', 'active') == 'active') && learnerWrites(c, talkOf(cls), o, c.createdBy == 'class' ? lessonChat(c.classId) : '') && learnerSends(x, talkOf(cls), o);
+    }
+    function learnerMayCall(c) {
+      let cls = classData(myClass());
+      let o = orgPolicyOf(cls).get('messages', {});
+      let calls = [talkOf(cls).get('calls', 'free'), o.get('calls', 'free')];
+      return c.createdBy != 'class' && talkIsOn(talkOf(cls), o) && !('off' in calls) && (!('teachers' in calls) || withOneTeacher(c));
+    }
     // A voice note: a small sound kept with the chat, its length and its levels. The organisation decides whether there are
     // any (policy.voiceNotes): a teacher's own, or the one a learner's class belongs to. Its words are the server's.
     function voiceOrg() { return learnerAccount() ? classData(myClass()).get('org', null) : acct(request.auth.uid).get('org', null); }
@@ -1321,6 +1414,12 @@ service cloud.firestore {
         && (!('from' in v) || (v.from is map && v.from.keys().hasOnly(['chat', 'msg'])))
         && voiceAllowed();
     }
+    // A file from a learner's device: a document, small, kept with the chat in pieces and only ever downloaded.
+    function chatFile(f) {
+      return f is map && f.keys().hasOnly(['media', 'name', 'size', 'parts']) && f.media is string && f.media.size() > 0 && f.media.size() < 60
+        && f.name is string && f.name.size() <= 120 && f.name.lower().matches('.*[.](pdf|docx?|pptx?|ppsx?|xlsx?|csv|od[tps]|rtf|txt|md|pages|key|numbers)')
+        && f.size is int && f.size > 0 && f.size <= 5242880 && f.parts is int && f.parts > 0 && f.parts <= 12;
+    }
     function learnerMayStart(c) {
       let other = c.members.size() == 2 ? (c.members[0] == chatKey() ? c.members[1] : c.members[0]) : '';
       let role = c.roles.get(other, '');
@@ -1328,10 +1427,11 @@ service cloud.firestore {
         && c.members.hasAll([chatKey()]) && c.roles.get(chatKey(), '') == 'learner'
         && c.roles.keys().hasOnly(c.members) && c.roles.keys().hasAll(c.members)
         && ((c.members.size() == 1 && c.members[0] == chatKey())
-          || (role == 'teacher' && msgMode() != 'off'
+          || (role == 'teacher' && talkIsOn(talkOf(classData(myClass())), orgPolicyOf(classData(myClass())).get('messages', {}))
             && (other == classData(myClass()).teacherId
               || classData(myClass()).get('coTeachers', {}).get(other, {}).get('role', '') in ['co', 'viewer']))
-          || (role == 'learner' && msgMode() == 'free'
+          || (role == 'learner' && talkIsOn(talkOf(classData(myClass())), orgPolicyOf(classData(myClass())).get('messages', {}))
+            && talkOf(classData(myClass())).get('mode', 'free') == 'free' && orgPolicyOf(classData(myClass())).get('messages', {}).get('who', 'free') == 'free'
             && exists(/databases/$(database)/documents/classes/$(myClass())/learners/$(other))));
     }
     // A teacher starts a chat with a learner of theirs or a colleague. Two people who only share a class, and every group,
@@ -1348,18 +1448,51 @@ service cloud.firestore {
     function olderGroup(c) {
       return olderPage() && (!('learner' in c.roles.values()) || (c.get('classId', null) is string && viewsClass(c.classId)));
     }
-    function ownChatMap(next, before) { return next.diff(before).affectedKeys().hasOnly([chatKey()]); }
-    function chatMetadataOnly() {
-      let changed = request.resource.data.diff(resource.data).affectedKeys();
+    // Two people, one of whom has blocked the other (functions/safety/block.js): neither writes to the other or rings them
+    // alone. Groups, classes and lessons stay as they are.
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function notBlocked(a, b) { return !exists(/databases/$(database)/documents/blockedPairs/$(pairOf(a, b))); }
+    function canReach(c) { return c.members.size() != 2 || notBlocked(c.members[0], c.members[1]); }
+    // Somebody an organisation's admins, or the ELT Suite team, have stopped from writing for some days.
+    function mayWrite() { return maySay(chatKey()); }
+    function maySay(me) {
+      return !exists(/databases/$(database)/documents/writingStops/$(me))
+        || get(/databases/$(database)/documents/writingStops/$(me)).data.until <= request.time.toMillis();
+    }
+    // The words we don't allow, in chats with a learner in them and in what learners write to their class. The list is
+    // the server's (functions/safety/words.js) and is read by nobody. There is none until a super admin saves one.
+    function goodWords(text) {
+      return !(text is string) || text == '' || !exists(/databases/$(database)/documents/filters/words)
+        || !text.lower().matches(get(/databases/$(database)/documents/filters/words).data.pattern);
+    }
+    function chatWords(c, text) { return c.members.size() == 1 || !('learner' in c.roles.values()) || goodWords(text); }
+    // One rule may work through a thousand expressions, so who is asking and what changes are worked out once here.
+    function ownChatMap(next, was, k, me) { return next.get(k, {}).diff(was.get(k, {})).affectedKeys().hasOnly([me]); }
+    function chatMetadataOnly(me, next, was) {
+      let changed = next.diff(was).affectedKeys();
       return changed.hasOnly(['last', 'lastAt', 'seen', 'read', 'got', 'hidden', 'call', 'title', 'searchRev'])
-        && (!changed.hasAny(['searchRev']) || (request.resource.data.searchRev is int
-          && request.resource.data.searchRev == resource.data.get('searchRev', 0) + 1))
-        && (!changed.hasAny(['seen']) || ownChatMap(request.resource.data.get('seen', {}), resource.data.get('seen', {})))
-        && (!changed.hasAny(['read']) || ownChatMap(request.resource.data.get('read', {}), resource.data.get('read', {})))
-        && (!changed.hasAny(['got']) || ownChatMap(request.resource.data.get('got', {}), resource.data.get('got', {})))
-        && (!changed.hasAny(['hidden']) || ownChatMap(request.resource.data.get('hidden', {}), resource.data.get('hidden', {})))
-        && (!changed.hasAny(['last']) || request.resource.data.get('last', {}).get('by', '') == chatKey())
-        && (!changed.hasAny(['title']) || (isTeacher() && resource.data.kind == 'group'));
+        && (!changed.hasAny(['searchRev']) || (next.searchRev is int && next.searchRev == was.get('searchRev', 0) + 1))
+        && (!changed.hasAny(['seen']) || ownChatMap(next, was, 'seen', me))
+        && (!changed.hasAny(['read']) || ownChatMap(next, was, 'read', me))
+        && (!changed.hasAny(['got']) || ownChatMap(next, was, 'got', me))
+        && (!changed.hasAny(['hidden']) || ownChatMap(next, was, 'hidden', me))
+        // a learner rings somebody only when the class allows it; answering and ending are always fine
+        && (!changed.hasAny(['call']) || !learnerAccount() || next.get('call', {}).get('by', '') != me
+          || next.call.get('at', 0) == was.get('call', {}).get('at', 0) || learnerMayCall(was))
+        && (!changed.hasAny(['title']) || (isTeacher() && was.kind == 'group' && was.createdBy != 'class'))
+        && (!changed.hasAny(['last']) || (next.get('last', {}).get('by', '') == me && chatWords(was, next.last.get('text', ''))))
+        // blocked, or stopped from writing: they can still take their own message back
+        && (!changed.hasAny(['last', 'lastAt', 'call'])
+          || (!changed.hasAny(['lastAt', 'call']) && next.last.get('deleted', false) == true)
+          || (canReach(was) && mayWrite()));
+    }
+    // nobody leaves the class chat by themselves: it follows the class
+    function ownWayOut(me, next, was) {
+      return was.kind == 'group' && was.createdBy != 'class' && next.diff(was).affectedKeys().hasOnly(['members']) && next.members == was.members.removeAll([me]);
+    }
+    function chatChange(next, was) {
+      let me = chatKey();
+      return me in was.members && (chatMetadataOnly(me, next, was) || teacherGroupMembershipChange() || ownWayOut(me, next, was));
     }
     function teacherGroupMembershipChange() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
@@ -1632,7 +1765,7 @@ service cloud.firestore {
     function validInviteGrants() {
       let data = request.resource.data;
       return data.get('aiAccess', false) is bool && data.get('teacherTrainer', false) is bool
-        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') == 'teacher' && isOwner() && data.get('org', null) == null))
+        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') in ['teacher', 'ai', 'video'] && isOwner() && data.get('org', null) == null))
         && (!data.get('aiAccess', false) || aiAdmin())
         && (!data.get('teacherTrainer', false) || (isOwner() && data.get('org', null) == null));
     }
@@ -1776,11 +1909,12 @@ service cloud.firestore {
             && request.resource.data.usage.learners == resource.data.get('usage', {}).get('learners', 0) + 1
             && (resource.data.get('limits', {}).get('learners', -1) < 0 || request.resource.data.usage.learners <= resource.data.get('limits', {}).get('learners', -1)))
         );
-      // What its learners' pages need to know, and nothing else of the organisation: whether voice notes are on.
+      // What its learners' pages need to know, and nothing else of the organisation: its name and what it allows in messages and discussions.
       match /shown/messages {
         allow get: if signedIn();
         allow create, update: if (isOwner() || (active() && adminOfOrg(id)))
-          && request.resource.data.keys().hasOnly(['voiceNotes']) && request.resource.data.voiceNotes is bool;
+          && request.resource.data.keys().hasOnly(['voiceNotes', 'name', 'messages', 'discussions']) && request.resource.data.voiceNotes is bool
+          && request.resource.data.get('name', '') is string && request.resource.data.get('messages', {}) is map && request.resource.data.get('discussions', {}) is map;
       }
       // What its admins changed (see logOrg in lib/admin.ts): the owner and the organisation's
       // admins read it and add to it, each entry signed with their own uid. Nobody edits or deletes one.
@@ -1794,6 +1928,13 @@ service cloud.firestore {
           && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 400
           && request.resource.data.get('byName', '') is string && request.resource.data.get('byName', '').size() <= 80;
       }
+    }
+    // A super admin's note on a teacher. Nobody else reads it, the teacher included.
+    match /teacherNotes/{uid} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['note', 'by', 'at'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 5000
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
     // Super admins, by email: each one can see the list and add or remove others. The owner is
     // always a super admin and is never in this list.
@@ -1900,32 +2041,46 @@ service cloud.firestore {
     match /chats/{id} {
       allow read: if inChat(resource.data);
       allow create: if working() && inChat(request.resource.data) && request.resource.data.members.size() <= 60
-        && request.resource.data.createdBy == chatKey()
+        && request.resource.data.createdBy == chatKey() && canReach(request.resource.data) && classIsOpen(request.resource.data)
         && ((isTeacher() && teacherMayStart(request.resource.data)) || (learnerAccount() && request.resource.data.classId == myClass() && learnerMayStart(request.resource.data)));
-      allow update: if working() && inChat(resource.data)
-        && (chatMetadataOnly() || teacherGroupMembershipChange()
-          || (resource.data.kind == 'group'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
-            && request.resource.data.members == resource.data.members.removeAll([chatKey()])));
-      allow delete: if working() && resource.data.createdBy == chatKey();
+      // A chat of a past class is only read: each person can still take it out of their own list.
+      allow update: if working() && (!('shut' in resource.data) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']))
+        && chatChange(request.resource.data, resource.data);
+      allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data);
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
-        allow create: if working() && inChat(chatOf(id)) && request.resource.data.by == chatKey()
-          && (!learnerAccount() || request.resource.data.get('role', 'learner') == 'learner')
-          && (!learnerAccount() || msgMode() != 'off')
-          && (!learnerAccount() || request.resource.data.get('blocks', 0) == 0
-            || classData(myClass()).get('messaging', {}).get('learnerElements', true) == true)
-          && (request.resource.data.get('voice', null) == null || voiceNote(request.resource.data.voice));
-        allow update: if working() && inChat(chatOf(id)) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
-          // each person says only for themselves that they have heard a voice note
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['heard'])
-            && request.resource.data.heard.toSet() == resource.data.get('heard', []).toSet().union([chatKey()].toSet()))
-          // the sender changes what it says, never who sent it or when
-          || (resource.data.by == chatKey() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['by', 'name', 'role', 'at'])
-            // a voice note only goes, or comes back with Undo: never another sound in its place
-            && (request.resource.data.get('voice', null) == resource.data.get('voice', null) || request.resource.data.get('voice', null) == null
-              || (resource.data.get('deleted', false) == true && voiceNote(request.resource.data.voice)))));
-        allow delete: if working() && resource.data.by == chatKey();
+        function newMessage(c, m) {
+          let me = chatKey();
+          return me in c.members && !c.keys().hasAny(['shut', 'off']) && m.by == me
+            && (!learnerAccount() || (m.get('role', 'learner') == 'learner' && learnerMessage(c, m)))
+            && canReach(c) && mayWrite() && !('takenDown' in m) && chatWords(c, m.get('text', ''))
+            && (m.get('voice', null) == null || voiceNote(m.voice)) && (m.get('att', null) == null || chatFile(m.att));
+        }
+        // The sender takes their own message back, also from somebody they can't write to any more.
+        function takenBack(m, changed) {
+          return m.get('deleted', false) == true && m.get('text', '') == '' && m.get('content', null) == null && m.get('voice', null) == null && m.get('att', null) == null
+            && changed.hasOnly(['deleted', 'content', 'text', 'key', 'share', 'blocks', 'voice', 'edited', 'att', 'has']);
+        }
+        // The sender changes what it says, never who sent it or when. One that was taken down after a report doesn't come
+        // back, and a voice note only goes, or comes back with Undo: never another sound in its place.
+        function newWords(c, m, was, changed) {
+          return !changed.hasAny(['by', 'name', 'role', 'at', 'takenDown']) && was.get('takenDown', false) == false
+            && (m.get('voice', null) == was.get('voice', null) || m.get('voice', null) == null
+              || (was.get('deleted', false) == true && voiceNote(m.voice)))
+            && (m.get('att', null) == was.get('att', null) || m.get('att', null) == null || (was.get('deleted', false) == true && chatFile(m.att)))
+            && (!learnerAccount() || learnerMessage(c, m)) && mayWrite() && chatWords(c, m.get('text', ''));
+        }
+        function changedMessage(c, m, was) {
+          let me = chatKey();
+          let changed = m.diff(was).affectedKeys();
+          return me in c.members && !('shut' in c) && ((was.by == me && takenBack(m, changed)) || (canReach(c) && (changed.hasOnly(['reactions'])
+            // each person says only for themselves that they have heard a voice note
+            || (changed.hasOnly(['heard']) && m.heard.toSet() == was.get('heard', []).toSet().union([me].toSet()))
+            || (was.by == me && newWords(c, m, was, changed)))));
+        }
+        allow create: if working() && newMessage(chatOf(id), request.resource.data);
+        allow update: if working() && changedMessage(chatOf(id), request.resource.data, resource.data);
+        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id));
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
         match /answers/{who} {
@@ -1933,8 +2088,8 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
             || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/answers/$(chatKey()))));
-          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
-          allow delete: if working() && who == chatKey();
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && request.resource.data.by == chatKey();
+          allow delete: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id));
         }
         // Minigames in a message: each person's best go, written by them alone. The sender sees them all, the others as with answers.
         match /games/{game}/plays/{who} {
@@ -1942,7 +2097,7 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
             || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/games/$(game)/plays/$(chatKey()))));
-          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && playIsPossible(request.resource.data)
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && playIsPossible(request.resource.data)
             && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('blocks', 0) > 0
             && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by != chatKey()
             // The best is never made worse, and every write is another go.
@@ -1951,7 +2106,7 @@ service cloud.firestore {
       }
       match /media/{mediaId} {
         allow read: if inChat(chatOf(id));
-        allow create: if working() && inChat(chatOf(id));
+        allow create: if working() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && canReach(chatOf(id)) && mayWrite();
         // Sent twice after a lost connection: the same sound or picture again, never another in its place.
         allow update: if working() && inChat(chatOf(id))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
@@ -1964,6 +2119,56 @@ service cloud.firestore {
     }
     // How much of a person's voice notes was written down today: the server's count.
     match /voiceNoteUse/{key} { allow read, write: if false; }
+
+    // Blocking (functions/safety/block.js). Each person reads their own list. Nobody reads the pairs, so nobody can find
+    // out that they were blocked.
+    match /blocks/{key}/people/{other} {
+      allow read: if signedIn() && chatKey() == key;
+      allow write: if false;
+    }
+    match /blockedPairs/{pair} { allow read, write: if false; }
+    match /writingStops/{key} {
+      allow get: if signedIn() && chatKey() == key;
+      allow list, write: if false;
+    }
+    // The words we don't allow: the server's alone. Before a changed list is used, the page asks for filterTry once: the
+    // answer says only whether the rules can read the list, never what is in it.
+    match /filters/{id} { allow read, write: if false; }
+    match /filterTry/{id} {
+      allow get: if isOwner() && (get(/databases/$(database)/documents/filters/next).data.pattern == ''
+        || !'good morning. how are you today?'.matches(get(/databases/$(database)/documents/filters/next).data.pattern));
+      allow list, write: if false;
+    }
+    // Reports (functions/safety/reports.js): written and answered by the server. The organisation's admins read theirs, and
+    // the ELT Suite team those that came to it. The person who sent one hears how it ended in reportNews.
+    match /reports/{id} {
+      function reads(r) { return (r.org is string && adminOfOrg(r.org)) || (r.suite == true && isOwner())
+        || (namedIn(r) && teachesClass(r.readIn)); }
+      function namedIn(r) { return signedIn() && request.auth.token.get('proxyBy', null) == null && request.auth.uid in r.get('teachers', []); }
+      // A teacher reads one only while they teach the class. The server takes them off a class's reports when they leave
+      // (reportsAfterChange in functions/safety/reports.js), so a list has none of them either.
+      allow get: if reads(resource.data);
+      allow list: if (resource.data.org is string && adminOfOrg(resource.data.org)) || (resource.data.suite == true && isOwner()) || namedIn(resource.data);
+      allow write: if false;
+      match /media/{mediaId} {
+        allow read: if reads(get(/databases/$(database)/documents/reports/$(id)).data);
+        allow write: if false;
+      }
+    }
+    match /reportUse/{key} { allow read, write: if false; }
+    match /reportNews/{id} {
+      allow read, delete: if signedIn() && resource.data.to == chatKey();
+      allow create, update: if false;
+    }
+    // Whether somebody agrees to their words going to the companies whose AI we use. Only they say so, from their own
+    // account, and our server asks before anything is sent (functions/ai/permission.js).
+    match /aiAgreements/{uid} {
+      allow get: if isSelf(uid);
+      allow list, delete: if false;
+      allow create, update: if isSelf(uid) && request.auth.token.get('proxyBy', null) == null
+        && request.resource.data.keys().hasOnly(['answer', 'at', 'v']) && request.resource.data.answer in ['yes', 'later', 'told']
+        && request.resource.data.at == request.time && request.resource.data.v is int;
+    }
 
     function aiAdmin() {
       return isOwner() && request.auth.token.get('email_verified', false) == true
@@ -2000,6 +2205,14 @@ service cloud.firestore {
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
+    // The weekly allowance of AI: amounts, use and the week itself are our server's alone (functions/ai/weekly.js).
+    // These are in money, so not even a teacher's own can be read. aiWeekUse is what they see: one percentage, their own.
+    match /aiWeekUse/{uid} { allow get: if signedIn() && request.auth.uid == uid; allow list, write: if false; }
+    match /publicSettings/aiWeek { allow get: if signedIn(); allow list, write: if false; }
+    match /aiWeeklySettings/{id} { allow read, write: if false; }
+    match /aiWeeklySettingsAudit/{id} { allow read, write: if false; }
+    match /aiWeeks/{uid}/weeks/{week} { allow read, write: if false; }
+    match /aiWeekHolds/{id} { allow read, write: if false; }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }
     match /helpAdminBudgets/{month} { allow read: if aiAdmin(); }
 

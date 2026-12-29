@@ -4,13 +4,15 @@
 // The answer is kept in collabAccessIndex/{key}, which only the server writes: `owner` is the record and whose it
 // was, `links` the classes the same document is used in too. For a document from before this was kept, it is the
 // record that was made first, by the time Firestore itself put on it.
+import { hasTeacher } from '../orgs/no-teacher.js';
+
 const HOUR = 3600_000;
 const scans = new WeakMap();
 const ms = time => time?.toMillis?.() ?? Infinity;
 
 /** The key of a document. A key with a "~" is one copy of a class's document (a group's, a learner's), never a record's own. */
 export const documentKey = key => typeof key === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(key);
-export const teachersOf = c => [c?.teacherId, ...Object.entries(c?.coTeachers ?? {}).filter(([, t]) => t?.role === 'co').map(([uid]) => uid)].filter(Boolean);
+export const teachersOf = c => [hasTeacher(c) && c.teacherId, ...Object.entries(c?.coTeachers ?? {}).filter(([, t]) => t?.role === 'co').map(([uid]) => uid)].filter(Boolean);
 
 /** Every class that lists each document. Read at most once an hour, and only for a document whose owner isn't kept yet. */
 async function classLists(db) {

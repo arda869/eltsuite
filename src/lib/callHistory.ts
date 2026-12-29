@@ -117,6 +117,7 @@ export function durText(ms: number) {
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
+export const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 // Attendance as a CSV file for a spreadsheet: one row a person.
 export function attendanceCsv(l: CallLog, now = Date.now()) {
   const { people } = summarise(l, now);
@@ -125,10 +126,9 @@ export function attendanceCsv(l: CallLog, now = Date.now()) {
     const d = new Date(t);
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
-  const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
   const head = ['Name', 'Role', 'First joined', 'Last left', 'Minutes in the call', 'Times joined', ...(l.media ? ['Minutes with microphone on', 'Minutes with camera on'] : [])];
   const rows = people.map((p) => [p.name, p.role, when(p.first), p.open ? 'Still in' : when(p.last), minsOf(p.inMs), p.joins, ...(l.media ? [minsOf(p.micMs ?? 0), minsOf(p.camMs ?? 0)] : [])]);
-  return [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n');
+  return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
 export function downloadCsv(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv;charset=utf-8' }));

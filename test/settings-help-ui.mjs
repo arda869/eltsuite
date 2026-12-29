@@ -16,13 +16,12 @@ export async function settingsFaults(s, BASE) {
   need(!await p.locator('.stg-nav').isVisible(), 'The list of places stands between the box and what it found.');
   await p.getByRole('button', { name: 'Clear the search' }).click();
   await p.locator('.stg-nav').waitFor();
-  // Space: the figure for lessons isn't there yet, then it is; and the words keep off the edge.
+  // Space: the figure for lessons isn't there yet, then it is; the row opens by itself when the address asks for it.
   await p.setViewportSize(sizes.wide);
-  await p.goto(BASE + '/settings#set-group-storage');
-  const card = p.locator('.st-card');
+  await p.goto(BASE + '/settings#set-what-uses-space');
+  const card = p.locator('.st-uses');
   await card.getByText('Not counted yet', { exact: true }).waitFor();
   await card.getByText('We count the space your lessons use a few times an hour').waitFor();
-  need(await card.evaluate((el) => el.querySelector('.ma-space-row').getBoundingClientRect().left - el.getBoundingClientRect().left) >= 12, 'The space box’s words touch its edge.');
   await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), { lessonBytes: 0 }, { merge: true }); });
   await card.getByText('Not counted yet', { exact: true }).waitFor({ state: 'detached' });
   need(!await card.getByText('a few times an hour').count(), 'The note about counting stays once the lessons are counted.');
@@ -96,7 +95,7 @@ export async function schoolFaults(s, BASE) {
   // Lena's class has the one learner, and the demo class six.
   await row('Learners').getByText(/^7 learners/).waitFor();
   need(!/^0 /.test(await row('Classes').locator('.lim-n').innerText()), 'Plan and limits says 0 classes when the school has one.');
-  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, People, Schwa.').waitFor();
+  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, Collab, PDF, Media Editor, Resource Hub, Minigames, People, Schwa.').waitFor();
   await p.goto(`${BASE}/org-admin?tab=rules`);
   await p.getByRole('switch', { name: 'Chats in People' }).waitFor();
   await p.getByRole('switch', { name: 'Colleagues in People' }).click();

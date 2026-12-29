@@ -40,7 +40,8 @@ export function useItemAnswers(classId: string, itemId: string, exam: boolean) {
 export function useMyAnswers(classId: string, uid?: string, teacher = false) {
   return useMyAnswersState(classId, uid, teacher).list;
 }
-export function useMyAnswersState(classId: string, uid?: string, teacher = false) {
+/** `itemId`: only the answers to one lesson. */
+export function useMyAnswersState(classId: string, uid?: string, teacher = false, itemId = '') {
   const [list, setList] = useState<AnswerDoc[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
@@ -49,14 +50,14 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
     setLoaded(false);
     setError(false);
     if (!classId || !uid) return;
-    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid)), (s) => {
+    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid), ...(itemId ? [where('itemId', '==', itemId)] : [])), (s) => {
       setList(s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc)));
       setLoaded(true);
     }, () => {
       setError(true);
       setLoaded(true);
     });
-  }, [classId, uid, teacher]);
+  }, [classId, uid, teacher, itemId]);
   const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
   return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }

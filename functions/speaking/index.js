@@ -125,8 +125,10 @@ export const speakingTask = onCall(options,async req=>{
     const routed = await prepareSpeakingSession(config, { db });
     const usagePolicy=await usageContext(db,req.auth);
     const limit=db.doc(`speakingAttempts/${day}/users/${uid}`);
+    // In an exam, or while the class is being taught live, the teacher's week of AI never stops a learner.
+    const inClass=!teacher&&(lesson?.get('type')==='exam'||(await db.doc(`learningLiveSessions/${d.classId}`).get()).get('teaching')===true);
     const session=activity.collection('sessions').doc();
-    await db.runTransaction(async tx=>{const a=await tx.get(limit);await chargeFeature(tx,db,usagePolicy,'speakingPractice');tx.set(limit,{count:(a.get('count')??0)+1});});
+    await db.runTransaction(async tx=>{const a=await tx.get(limit);await chargeFeature(tx,db,usagePolicy,'speakingPractice',{size:config.seconds,finish:inClass});tx.set(limit,{count:(a.get('count')??0)+1});});
     const costAttempt=await beginAttempt({provider:'openai',model:routed.model,ceilingMicroUsd:routed.ceilingMicroUsd});
     let result;try{result=await openSpeakingConnection(d.sdp,routed.session,uid);}catch(e){await settleAttempt(costAttempt,{status:'failed',failureCode:'connection'});throw e;}
     if(!result.ok){await settleAttempt(costAttempt,{status:'failed',failureCode:'http_'+result.status});throw new HttpsError('unavailable','We couldn’t start the conversation. Try again.');}
@@ -181,7 +183,7 @@ export const speakingTask = onCall(options,async req=>{
     if(session.get('feedbackState')==='silent')return {silent:true};
     if(saidNothing(turns)){await ref.update({turns,status:'complete',feedbackState:'silent',endedAt:Date.now(),updatedAt:Date.now()});return {silent:true};}
     const usagePolicy=await usageContext(db,req.auth);
-    const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback')||s.get('feedbackState')==='waiting')return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback');tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
+    const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback')||s.get('feedbackState')==='waiting')return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback',{finish:true});tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
     if(!reserved)return {pending:true};
     try {
       liveStage('read');liveStage('write');
