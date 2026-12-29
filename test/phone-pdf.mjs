@@ -29,8 +29,8 @@ async function opens(s, BASE, axe) {
   for (const [w, h, scheme] of [[390, 844], [360, 640, 'dark'], [844, 390]]) {
     const at = `at ${w} px`, d = await phone(s, w, h, scheme), larger = d.getByRole('button', { name: 'Make the page larger' }), smaller = d.getByRole('button', { name: 'Make the page smaller' });
     await d.goto(`${BASE}/doc/${id}`); await drawn(d); await until(d, `the white at the sides is still there ${at}`, async () => { const a = await across(d, 0), room = await d.evaluate(() => document.querySelector('.pdff-page').clientWidth); return a.right - a.left > room * .85; });
-    // The words that can be chosen are laid out again a moment after the page.
-    const said = async (n) => { let got; await until(d, 'words', async () => { const a = await across(d, n), v = await d.evaluate(() => { const r = document.querySelector('.pdff-page').getBoundingClientRect(); return [r.left, r.right]; }); got = [a, v]; return a && a.left >= v[0] + 4 && a.right <= v[1] - 4; }, 5000).catch(() => assert.fail(`words of page ${n + 1} are past the edge ${at}: ${JSON.stringify(got)}`)); };
+    // The words that can be chosen are laid out again after the page is, some seconds later on a slow phone.
+    const said = async (n) => { let got; await until(d, 'words', async () => { const a = await across(d, n), v = await d.evaluate(() => { const r = document.querySelector('.pdff-page').getBoundingClientRect(); return [r.left, r.right]; }); got = [a, v]; return a && a.left >= v[0] + 4 && a.right <= v[1] - 4; }).catch(() => assert.fail(`words of page ${n + 1} are past the edge ${at}: ${JSON.stringify(got)}`)); };
     await said(0); await wide(d, at); await fingers(d, '.ppdf-top', `the buttons over the page ${at}`); await axe(d, `A PDF as it opens ${at}`); await pic(d, `pdf-open-${w}`);
     // A finger that slips sideways doesn’t move the words off the screen.
     const x = (await place(d)).x; await drag(d, [w * .7, w * .4], h * .7, h * .6); await d.waitForTimeout(300); assert.ok(Math.abs((await place(d)).x - x) < .005, `the page went sideways ${at}`);
