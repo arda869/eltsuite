@@ -111,6 +111,9 @@ async function fits(s, BASE) {
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    // The foot has the learner's own word, and nothing in it is cut.
+    const foot = f.locator('.frame-foot'); await foot.getByRole('button', { name: 'Check', exact: true }).waitFor();
+    assert.deepEqual(await foot.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => { const t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), r = b.getBoundingClientRect(); return w.left < r.left || w.right > r.right || r.right > innerWidth; }).map((b) => b.textContent || b.ariaLabel)), [], `${what}: cut at the foot`);
     // The last line, with the keyboard open: the field, both buttons and the line itself are above it.
     const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await holdOn(f, 'The last line of the task.'); await sheet.waitFor();
     const kb = Math.round(height * (height > width ? .42 : .5));
