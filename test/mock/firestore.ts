@@ -213,16 +213,23 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
-  let changed: string[] = [], spoken: string[] = [];
+  const classesOf = (s: Record<string, Data>) => new Map(Object.keys(s).filter((k) => /^classes\/[^/]+$/.test(k)).map((k) => [k, { said: [s[k].status, s[k].name].join(), teachers: [String(s[k].teacherId ?? ''), ...Object.keys((s[k].coTeachers as Data) ?? {})] }]));
+  let changed: string[] = [], spoken: string[] = [], shut: [string, string[]][] = [];
   mutate(KEY, (s) => {
     const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
+    const was = classesOf(all);
     ops.forEach((o) => o(all));
+    const now = classesOf(all);
+    shut = [...was].filter(([k, v]) => JSON.stringify(now.get(k)) !== JSON.stringify(v)).map(([k, v]) => [k.slice(8), v.teachers]);
     changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
     // A voice note nobody has written down yet (voice.ts).
     spoken = Object.keys(all).filter((k) => /^chats\/[^/]+\/msgs\//.test(k) && all[k].voice && !all[k.replace('/msgs/', '/voice/')]);
   });
   const voice = '/test/mock/voice.ts';
   if (spoken.length) void import(/* @vite-ignore */ voice).then((m) => spoken.forEach(m.noteSent), () => {});
+  // The server hears that a class was archived, deleted, restored or renamed (functions/messaging/class-chat.js).
+  const classes = '/test/mock/class-shut.ts';
+  if (shut.length) void import(/* @vite-ignore */ classes).then((m) => shut.forEach(([id, teachers]) => m.classChanged(id, teachers)), () => {});
   // The server hears that an answer key has changed (functions/learning/remark.js).
   const remark = '/test/mock/remark.ts'; // by address, so that unit tests that bundle this file leave the server's code out
   if (changed.length) void import(/* @vite-ignore */ remark).then((m) => changed.forEach(m.keyWritten), () => {});

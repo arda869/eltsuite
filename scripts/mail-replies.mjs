@@ -98,7 +98,7 @@ export async function postEmailReply(db, thread, text, messageId, at = Date.now(
       tx.get(db.collection('users').doc(thread.learnerUid)),
       tx.get(db.collection('classes').doc(thread.classId).collection('members').doc(thread.learnerUid)),
     ]);
-    if (existing.exists) return false;
+    if (existing.exists || chat.get('shut')) return false;
     if (!classSnap.exists || !teacherStillTeaches({
       teacherId: classSnap.get('teacherId'), coTeachers: classSnap.get('coTeachers'), status: classSnap.get('status'),
     }, thread.teacher)) return false;

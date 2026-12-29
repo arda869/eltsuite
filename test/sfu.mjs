@@ -41,11 +41,14 @@ function sfuPage() {
   const quiet = (sdp) => sdp.replace(/^(a=fmtp:111 [^\r\n]*)/m, '$1;usedtx=1');
   // The size somebody asked for, or the next one there is.
   const which = (x) => { const p = x.pub; if (!p.layers) return p.track; const l = [x.rid, 'f', 'h', 'q'].slice(0, 4), from = l.indexOf(x.rid, 1), next = [x.rid, ...(from > 0 ? l.slice(from + 1) : ['q'])].find((k) => p.live?.[k]) ?? x.rid; x.now = next; return p.layers[next]; };
-  const size = async (sub) => { const t = which(sub); if (!sub.pub.closed && sub.sender.track !== t) await sub.sender.replaceTrack(t); const p = sub.sender.getParameters(), most = { f: 1_300_000, h: 550_000, q: 220_000 }[sub.now] ?? 1_500_000; if (!p.encodings?.length || p.encodings[0].maxBitrate === most) return; p.encodings[0].maxBitrate = most; await sub.sender.setParameters(p).catch(() => {}); };
+  const went = {}; // the sizes that really went out for a picture, by its name
+  // Cloudflare passes a picture on as it came. This page has to make it again, so it may send fewer of them but never a smaller one.
+  const size = async (sub) => { const t = which(sub); if (!sub.pub.closed && sub.sender.track !== t) await sub.sender.replaceTrack(t); if (sub.pub.live?.[sub.now]) for (const [name, p] of all.get(sub.from)?.pubs ?? []) if (p === sub.pub && !(went[name] ??= []).includes(sub.now)) went[name].push(sub.now); const p = sub.sender.getParameters(), most = { f: 1_300_000, h: 550_000, q: 220_000 }[sub.now] ?? 1_500_000; if (!p.encodings?.length || (p.encodings[0].maxBitrate === most && p.degradationPreference === 'maintain-resolution')) return; p.encodings[0].maxBitrate = most; p.degradationPreference = 'maintain-resolution'; await sub.sender.setParameters(p).catch(() => {}); };
   // What Cloudflare would have sent on: every packet of the size each person has, as its owner's browser made it.
   const meter = {}, was = new Map();
   let at = 0;
   window.sfuMeter = () => ({ seconds: at, sent: meter });
+  window.sfuPassed = (name) => ({ sizes: went[name] ?? [], large: (went[name] ?? []).includes('f') ? 'f' : 'never' });
   setInterval(async () => {
     at++;
     const came = new Map();
@@ -54,7 +57,7 @@ function sfuPage() {
       const by = {}; for (const r of (await s.pc.getStats()).values()) if (r.type === 'inbound-rtp') { const k = id + r.mid, n = (r.bytesReceived || 0) + (r.headerBytesReceived || 0) + 28 * (r.packetsReceived || 0), w = was.get(k) ?? 0; was.set(k, n); by[r.mid] = Math.max(0, n - w); }
       for (const p of s.pubs.values()) { if (p.closed) continue; if (p.layers) { p.live = Object.fromEntries(LAYERS.map((l) => [l, by[l] > 0])); p.came = { q: by.q ?? 0, h: by.h ?? 0, f: by.f ?? 0 }; } else p.came = by[p.mid] ?? 0; }
     }
-    for (const [id, s] of all) for (const x of s.subs.values()) { if (x.pub.closed) continue; if (x.rid) await size(x).catch(() => {}); const m = (meter[id] ??= { audio: 0, video: 0, q: 0, h: 0, f: 0 }), n = x.pub.layers ? (x.pub.came?.[x.now] ?? 0) : (x.pub.came || 0); m[x.pub.kind] += n; if (x.pub.layers) m[x.now] += n; }
+    for (const [id, s] of all) for (const x of s.subs.values()) { if (x.pub.closed) continue; if (x.rid) await size(x).catch(() => {}); const m = (meter[id] ??= { audio: 0, video: 0, q: 0, h: 0, f: 0 }), n = x.pub.layers ? (x.pub.came?.[x.now] ?? 0) : (x.pub.came || 0); m[x.pub.kind] += n; if (x.pub.layers) { m[x.now] += n; } }
   }, 1000);
   window.sfu = async (method, path, body) => {
     const [, id, what, more] = /^\/sessions\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(path) ?? [];
@@ -97,7 +100,7 @@ function sfuPage() {
       await s.pc.setLocalDescription(await s.pc.createOffer());
       await gathered(s.pc);
       s.waits = true;
-      const out = tracks.map((x) => { if (!x.tr) return x; const rid = x.pub.layers ? x.t.simulcast?.preferredRid ?? 'f' : null; s.subs.set(x.tr.mid, { sender: x.tr.sender, pub: x.pub, rid }); return { sessionId: x.t.sessionId, trackName: x.t.trackName, mid: x.tr.mid }; });
+      const out = tracks.map((x) => { if (!x.tr) return x; const rid = x.pub.layers ? x.t.simulcast?.preferredRid ?? 'f' : null; s.subs.set(x.tr.mid, { from: x.t.sessionId, sender: x.tr.sender, pub: x.pub, rid }); return { sessionId: x.t.sessionId, trackName: x.t.trackName, mid: x.tr.mid }; });
       return { status: 200, body: { requiresImmediateRenegotiation: true, sessionDescription: { type: 'offer', sdp: s.pc.localDescription.sdp }, tracks: out } };
     }
     if (more === 'update' && method === 'PUT') { for (const t of body.tracks) { const x = s.subs.get(t.mid); if (x?.rid) { x.rid = t.simulcast.preferredRid; await size(x); } } return { status: 200, body: { tracks: body.tracks.map((t) => (s.subs.has(t.mid) ? { mid: t.mid } : { mid: t.mid, errorCode: 'not_found_track_error' })) } }; }
@@ -132,5 +135,5 @@ export async function startSfu(browser) {
     });
   });
   await new Promise((f) => web.listen(0, '127.0.0.1', f));
-  return { meter: () => page.evaluate(() => window.sfuMeter()), address: `http://127.0.0.1:${web.address().port}/`, asked, close: async () => { web.close(); web.closeAllConnections?.(); await ctx.close(); } };
+  return { passed: (name) => page.evaluate((n) => window.sfuPassed(n), name), meter: () => page.evaluate(() => window.sfuMeter()), address: `http://127.0.0.1:${web.address().port}/`, asked, close: async () => { web.close(); web.closeAllConnections?.(); await ctx.close(); } };
 }

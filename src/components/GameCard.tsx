@@ -31,11 +31,12 @@ export function GamePicture({ game, children }: { game: MiniGame; children?: Rea
   );
 }
 
-export function GameCard({ attrs, m, chatId, me, sender, two, onKeep, onLesson, openFile }: {
+export function GameCard({ attrs, m, chatId, me, sender, two, onKeep, onLesson, openFile, past }: {
   attrs: JSONContent['attrs']; m: Msg; chatId: string; me: Person;
   /** The first name of who sent it. */ sender: string; /** A chat of two: there is no one else’s score to see. */ two?: boolean;
   /** For colleagues: a file of their own, and a task in a lesson. */ onKeep?: (game: MiniGame) => void; onLesson?: () => void;
   openFile?: ReactNode;
+  /** In a chat people can only read: nothing to play. */ past?: boolean;
 }) {
   const id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null), game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const mine = m.by === me.key, key = [chatId, m.id, id].join('/');
@@ -54,7 +55,7 @@ export function GameCard({ attrs, m, chatId, me, sender, two, onKeep, onLesson, 
     <>
       <GamePicture game={game}>
         {!mine && own && <Score game={game} p={own} />}
-        {soon ? <span>This game isn’t ready yet.</span> : <span className="gamecard-acts">
+        {soon ? <span>This game isn’t ready yet.</span> : past ? null : <span className="gamecard-acts">
           <button type="button" className="btn small-btn primary" aria-label={`Play ${name}`} onClick={() => (setKept(''), setOpen(true))}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor" /></svg>{play && !play.d ? 'Carry on' : 'Play'}</button>
           {onKeep && <button type="button" className="btn link small" onClick={() => onKeep(game)}>Keep a copy</button>}
           {onLesson && <button type="button" className="btn link small" onClick={onLesson}>Add to a lesson…</button>}
@@ -67,7 +68,7 @@ export function GameCard({ attrs, m, chatId, me, sender, two, onKeep, onLesson, 
           {!!all.length && <ul>{all.map((p) => <li key={p.by}><span>{p.by === me.key ? 'You' : p.name}</span><Score game={game} p={p} /></li>)}</ul>}
         </div>
       )}
-      {!mine && !all && !soon && <span className="hint gamecard-note">{m.shareAnswers && !two ? 'Play to see everyone’s best scores.' : two ? `${sender} sees your best score.` : `Only ${sender} sees your score.`}</span>}
+      {!mine && !all && !soon && !past && <span className="hint gamecard-note">{m.shareAnswers && !two ? 'Play to see everyone’s best scores.' : two ? `${sender} sees your best score.` : `Only ${sender} sees your score.`}</span>}
       {open && (
         <Window title={name} label={name} size="xl" steady className="gamecard-win" bodyClassName="gamecard-win-b" contained="keys" outsideCloses={false} onClose={() => setOpen(false)}>
           <Suspense fallback={<p className="gamecard-wait" role="status">One moment…</p>}>

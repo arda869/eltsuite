@@ -22,31 +22,25 @@ export type DrumSet = {
   string: T.Group; lamps: T.Object3D[];
   /** rim: where the light that says "ready" runs round the drum, and how far a hit sends it out. */
   drum: (big: boolean) => { parts: T.Group; skin: T.Mesh; glow: string; rim: Rim }; player: (big: boolean) => Player; label: (big: boolean) => T.Group;
-  beat: (big: boolean) => T.Mesh; block: (big: boolean) => { colour: string; round: number }; confetti?: string[]; tick: (now: number) => void;
+  beat: (big: boolean) => T.Mesh; block: (big: boolean) => { colour: string; round: number }; confetti?: string[]; tick?: (now: number) => void;
 };
 
-/** The young look: a round stage under the stars, with two of our creatures. */
+/** The young look: a round stage on a summer's day, with two of our creatures. */
 function night(stage: Stage): DrumSet {
-  const { scene, kit, api } = stage;
-  scene.add(kit.sky('#131a4f', '#4a3aa0', '#7d4bb5', { dir: [0.4, 0.34, -0.86], color: '#ffd9f0', power: 0.32 }));
-  scene.fog = new T.Fog('#4a3aa0', 26, 90);
-  stage.light('#ffe9d2', 2.5, [4, 10, 11], '#b8b4ff', '#6a4a8a', 1.25, 12);
+  const { scene, kit } = stage;
+  scene.add(kit.sky('#3f9fe0', '#9fd8f5', '#e4f5fb', { dir: [0.4, 0.34, -0.86], color: '#fff3d0', power: 0.32 }));
+  scene.fog = new T.Fog('#a9dcf5', 26, 90);
+  stage.light('#ffe9d2', 2.5, [4, 10, 11], '#dff2ff', '#8a7a5a', 1.25, 12);
 
-  // A round stage under the stars, with lanterns over it.
+  // A round stage on a hill, with lanterns over it.
   const set = new T.Group(), wood = kit.mat('#c9814f', { rough: 0.7, coat: 0.3 }), rim = kit.toy('#ffb52e');
-  set.add(mesh(kit.cyl(7.4, 7.7, 0.7, 64), wood, 0, FLOOR - 0.35, -0.6), mesh(kit.cyl(7.75, 7.75, 0.2, 64), rim, 0, FLOOR - 0.62, -0.6), mesh(kit.cyl(9.6, 10.2, 0.8, 64), kit.mat('#5a3f9a', { rough: 0.8 }), 0, FLOOR - 1.2, -0.6));
+  set.add(mesh(kit.cyl(7.4, 7.7, 0.7, 64), wood, 0, FLOOR - 0.35, -0.6), mesh(kit.cyl(7.75, 7.75, 0.2, 64), rim, 0, FLOOR - 0.62, -0.6), mesh(kit.cyl(9.6, 10.2, 0.8, 64), kit.mat('#e8b45c', { rough: 0.8 }), 0, FLOOR - 1.2, -0.6));
   for (let i = -5; i <= 5; i++) set.add(mesh(kit.box(0.03, 0.02, 13.6, 0.005), kit.mat('#a9673c', { rough: 1, coat: 0 }), i * 1.25, FLOOR + 0.005, -0.6));
-  const hill = kit.mat('#3f7f6a', { rough: 0.9, coat: 0, sheen: '#a8ffd8' }), dark = kit.mat('#2f5f78', { rough: 1, coat: 0 });
-  set.add(mesh(kit.sph, hill, 0, FLOOR - 9.6, -10, [60, 9.3, 14]), mesh(kit.sph, dark, -18, FLOOR - 5, -26, [24, 9, 10]), mesh(kit.sph, dark, 17, FLOOR - 5.5, -28, [28, 10, 10]), mesh(kit.sph, kit.mat('#33498a', { rough: 1, coat: 0 }), 0, FLOOR - 6, -40, [60, 11, 10]));
+  const hill = kit.mat('#6cc26a', { rough: 0.9, coat: 0, sheen: '#a8ffd8' }), dark = kit.mat('#7fc7a0', { rough: 1, coat: 0 });
+  set.add(mesh(kit.sph, hill, 0, FLOOR - 9.6, -10, [60, 9.3, 14]), mesh(kit.sph, dark, -18, FLOOR - 5, -26, [24, 9, 10]), mesh(kit.sph, dark, 17, FLOOR - 5.5, -28, [28, 10, 10]), mesh(kit.sph, kit.mat('#9fd6cf', { rough: 1, coat: 0 }), 0, FLOOR - 6, -40, [60, 11, 10]));
   for (const [x, z, s, c, p] of [[-7.9, -4.5, 1.7, '#3fa08a', 1], [-10.6, -6, 2, '#5a8fd0', 0], [8.3, -5, 1.9, '#4f9fc0', 0], [11, -6.4, 1.8, '#3fa08a', 1], [-14.5, -7, 2.2, '#4fae9a', 1], [15.5, -8, 2.3, '#5a8fd0', 0], [-5.6, -8.5, 1.5, '#5aa8b8', 0], [6, -9, 1.6, '#4fae9a', 1]] as const) set.add(at(p ? kit.pine(c, s) : kit.tree(c, s), x, FLOOR - 0.4 - Math.abs(x) * 0.03, z, x));
   scene.add(kit.bake(set));
-  scene.add(kit.grass(kit.fine ? 1600 : 700, () => { const x = kit.rr(-18, 18), z = kit.rr(-9, -4); return [x, FLOOR - 0.5 - Math.abs(x) * 0.02, z]; }, '#4f9f84'));
-  // Stars, a moon, and small lights that drift.
-  const stars = kit.keep(new T.InstancedMesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#fff3d0', glowBy: 2 }), 130)), o = new T.Object3D();
-  for (let i = 0; i < 130; i++) { o.position.set(kit.rr(-60, 60), kit.rr(3, 44), kit.rr(-75, -60)); o.scale.setScalar(kit.rr(0.05, 0.2)); o.updateMatrix(); stars.setMatrixAt(i, o.matrix); }
-  const moon = mesh(kit.sph, kit.mat('#fff4d6', { rough: 1, coat: 0, glow: '#ffe9b0', glowBy: 0.85 }), 13.5, 15.5, -52, 3); moon.castShadow = moon.receiveShadow = false; for (const m of [moon.material, stars.material]) (m as T.MeshStandardMaterial).fog = false;
-  scene.add(stars, moon);
-  const flies = Array.from({ length: api.calm ? 0 : 16 }, (_, i) => { const f = mesh(kit.ball, kit.mat('#ffef9a', { glow: '#ffe45a', glowBy: 2.4 }), 0, 0, 0, 0.055); f.castShadow = false; f.userData.at = [kit.rr(-9, 9), kit.rr(-2, 3), kit.rr(-6, -2), i * 1.7]; scene.add(f); return f; });
+  scene.add(kit.grass(kit.fine ? 1600 : 700, () => { const x = kit.rr(-18, 18), z = kit.rr(-9, -4); return [x, FLOOR - 0.5 - Math.abs(x) * 0.02, z]; }, '#58b54e'));
   const line = new T.Group(), lamps: T.Mesh[] = [], string = new T.Group();
   for (let i = 0; i < 15; i++) {
     const x = (i - 7) * 1.62, y = 4.05 - Math.abs(Math.sin((i / 14) * Math.PI * 3)) * 0.55, c = COLOURS[i % COLOURS.length], l = mesh(kit.sph, kit.mat(c, { rough: 0.6, glow: c, glowBy: 0.75 }), x, y, -2.4, [0.27, 0.33, 0.27]);
@@ -68,7 +62,7 @@ function night(stage: Stage): DrumSet {
     const pal = big ? kit.pal({ body: '#8a6be0', belly: '#e3d8ff', ears: 'bear', scarf: '#ffb52e' }) : kit.pal({ body: '#ffd0dc', belly: '#ffffff', ears: 'bunny', scarf: '#22b8c8' }), i = big ? 1 : 0; let home = 0;
     pal.scale.setScalar(big ? 1.95 : 1.5); pal.arms('up'); scene.add(pal);
     return {
-      stand: (q) => { home = FLOOR + (big ? 1.32 : 0.62) + q.h - (big ? DRUMS.wide.big : DRUMS.wide.small).h; pal.position.set(q.x, home, q.z - q.r - (big ? 0.7 : 0.67)); }, say: (how) => pal.arms(how),
+      stand: (q) => { pal.scale.setScalar(big ? 1.35 : 1.15); home = FLOOR + q.h - (big ? 0.95 : 0.6); pal.position.set(q.x, home, q.z - q.r - (big ? 0.7 : 0.67)); }, say: (how) => pal.arms(how),
       tick: ({ now, hit, sad, calm }) => {
         const bob = calm ? 0 : Math.abs(Math.sin(now * 2.4 + i * 1.57)) * 0.08; pal.position.y = home + bob + (calm ? 0 : Math.sin(Math.min(1, hit / 0.35) * Math.PI) * 0.4) - (sad ? 0.12 : 0);
         pal.look((big ? -1 : 1) * 0.8, sad ? -1 : -0.2); pal.blink(!calm && (now + i * 1.3) % 3.9 > 3.78 ? 0.1 : 1); pal.rotation.y = big ? -0.12 : 0.12;
@@ -80,7 +74,6 @@ function night(stage: Stage): DrumSet {
     string, lamps, drum, player,
     label: (big) => { const s = kit.sign({ w: big ? 1.9 : 1.6, h: 0.52, wood: big ? '#ffd6d0' : '#c9f5f2', edge: big ? '#d63e52' : '#158a9a', ink: big ? '#8a1f35' : '#0d5560' }); s.say(big ? 'strong' : 'light'); return s; },
     beat: (big) => mesh(kit.sph, big ? ember : pearl), block: (big) => ({ colour: big ? '#ff5f6d' : '#22b8c8', round: 0.16 }),
-    tick: (now) => flies.forEach((f) => { const [x, y, z, p] = f.userData.at as number[]; f.position.set(x + Math.sin(now * 0.5 + p) * 1.2, y + Math.sin(now * 0.8 + p * 2) * 0.6, z); }),
   };
 }
 
@@ -103,7 +96,7 @@ export function drumsWorld(stage: Stage): World {
     drums.forEach((d, i) => {
       const q = d.big ? plan.big : plan.small, was = d.big ? DRUMS.wide.big : DRUMS.wide.small;
       d.wide = q.r / was.r; d.high = q.h / was.h; d.g.position.set(q.x, FLOOR, q.z); d.player.stand(q);
-      const z = q.z + q.r + 0.08; labels[i].position.set(stage.point(stage.place(new T.Vector3(q.x, FLOOR, q.z)).x, 0.5, { z }).x, FLOOR + q.h * 0.45, z); Object.assign(hits[i], drumHit(d.big, stage.tall));
+      const z = q.z + q.r + 0.08; labels[i].scale.setScalar(stage.tall ? 1.15 : 1.5); labels[i].position.set(stage.point(stage.place(new T.Vector3(q.x, FLOOR, q.z)).x, 0.5, { z }).x, FLOOR + q.h * (stage.tall ? 0.45 : 0.5), z); Object.assign(hits[i], drumHit(d.big, stage.tall));
     });
     string.position.y = stage.point(0.5, plan.lamps, { z: -2.4 }).y - 4.05;
   };
@@ -117,16 +110,16 @@ export function drumsWorld(stage: Stage): World {
   const strike = (big: boolean, quiet = false) => { const d = drums[big ? 1 : 0]; d.hit = 0; if (!quiet) api.sound(big ? 'boom' : 'tok'); };
   const showTaps = () => {
     beads.clear();
-    const n = taps.length, step = Math.min(1.25, (plan.most * 0.78) / Math.max(1, n));
-    taps.forEach((t, i) => { const b = set.beat(t.big); b.position.set((i - (n - 1) / 2) * step, plan.row, 0.4); b.scale.setScalar(t.big ? 0.46 : 0.26); beads.add(b); });
+    const n = taps.length, step = Math.min(1.9, (plan.most * 0.78) / Math.max(1, n));
+    taps.forEach((t, i) => { const b = set.beat(t.big); b.position.set((i - (n - 1) / 2) * step, plan.row, 0.4); b.scale.setScalar(t.big ? 0.69 : 0.39); beads.add(b); });
   };
   /** The syllables in a row, the strong one larger. */
   const lay = () => {
     blocks.clear(); laid = []; beads.clear();
-    const wide = beats.map((b) => Math.max(1.15, 0.42 * b.s.length + 0.5) * (b.strong ? 1.3 : 1)), all = wide.reduce((a, b) => a + b, 0) + (beats.length - 1) * 0.16, k = Math.min(1, plan.most / all);
+    const wide = beats.map((b) => Math.max(1.15, 0.6 * b.s.length + 0.5) * (b.strong ? 1.3 : 1)), all = wide.reduce((a, b) => a + b, 0) + (beats.length - 1) * 0.16, k = Math.min(1, plan.most / all);
     let x = (-all * k) / 2;
     beats.forEach((b, i) => {
-      const w = wide[i] * k, h = (b.strong ? 1.5 : 1.02) * Math.min(1, k + 0.15), { colour: c, round } = set.block(b.strong), g = group(mesh(kit.box(w, h, 0.5, round), kit.toy(c, { glow: c, glowBy: 0.12 }))), t = kit.words(b.s, w / h, '#ffffff');
+      const w = wide[i] * k, h = (b.strong ? 1.5 : 1.02) * Math.min(1, k + 0.15) * 1.12, { colour: c, round } = set.block(b.strong), g = group(mesh(kit.box(w, h, 0.5, round), kit.toy(c, { glow: c, glowBy: 0.12 }))), t = kit.words(b.s, w / h, '#ffffff');
       t.scale.setScalar(w * 0.96); t.position.z = 0.27; g.add(t); g.position.set(x + w / 2, plan.row, 0.6); blocks.add(g);
       laid.push({ g, strong: b.strong, home: [x + w / 2, plan.row, 0.6], lit: 9 }); x += w + 0.16 * k;
     });
@@ -181,7 +174,7 @@ export function drumsWorld(stage: Stage): World {
         while (play.n < play.at.length && play.q >= play.at[play.n]) { const b = laid[play.n]; if (b) b.lit = 0; strike(!!b?.strong); play.n++; }
         if (play.n >= play.at.length && play.q > play.at[play.at.length - 1] + 0.55) { play = null; api.listen(); if (over === 'right') confetti.at(0, plan.row - 0.4, 1.5, 1.2); }
       }
-      beads.children.forEach((b, i) => { const age = Math.max(0, now - (taps[i]?.t ?? 0)), s = taps[i]?.big ? 0.46 : 0.26, k = calm ? 1 : Math.min(1, age / 0.12) * (1 + Math.max(0, 0.35 - age) * 1.2); if (taps[i]) b.scale.setScalar(s * k); b.position.x += sad && !calm ? Math.sin(sad * 45) * 0.03 : 0; b.position.y = plan.row - (sad ? ease(sad / 0.9) * 0.5 : 0); });
+      beads.children.forEach((b, i) => { const age = Math.max(0, now - (taps[i]?.t ?? 0)), s = taps[i]?.big ? 0.69 : 0.39, k = calm ? 1 : Math.min(1, age / 0.12) * (1 + Math.max(0, 0.35 - age) * 1.2); if (taps[i]) b.scale.setScalar(s * k); b.position.x += sad && !calm ? Math.sin(sad * 45) * 0.03 : 0; b.position.y = plan.row - (sad ? ease(sad / 0.9) * 0.5 : 0); });
       laid.forEach((b, i) => { b.lit += dt; const k = b.lit < 0.5 ? Math.sin((b.lit / 0.5) * Math.PI) : 0; b.g.scale.setScalar(1 + k * (calm ? 0.06 : 0.2)); b.g.position.y = b.home[1] + (calm ? 0 : k * 0.35 + Math.sin(now * 2 + i) * 0.03); });
       drums.forEach((d, i) => {
         d.hit += dt; const k = d.hit < 0.3 ? 1 - d.hit / 0.3 : 0;
@@ -190,7 +183,7 @@ export function drumsWorld(stage: Stage): World {
         d.player.tick({ now, hit: d.hit, sad: !!sad, calm });
       });
       lamps.forEach((l, i) => { l.position.y += calm ? 0 : Math.sin(now * 1.4 + i) * 0.0006; });
-      set.tick(now);
+      set.tick?.(now);
       confetti.tick(dt);
     },
   };

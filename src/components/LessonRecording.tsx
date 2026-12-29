@@ -109,10 +109,10 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
 }
 
 // What everyone in the call sees while the main room is being recorded, late arrivals too.
-export function RecordingNotice({ call }: { call: OpenCall }) {
+export function RecordingNotice({ call, recorded }: { call: OpenCall; recorded?: boolean }) {
   const now = useRecordingNow(call.classId);
   useAutoStop(call, now);
-  if (!now) return null;
+  if (!now && !recorded) return null;
   return (
     <p className="lrec-notice" role="status">
       <i className="lrec-dot on" aria-hidden="true" />

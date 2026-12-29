@@ -73,8 +73,9 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
     return () => { on = false; };
   }, [c.id, piece?.item.id, piece?.taskId, attempt, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
   const answer = useMemo(() => piece && (answers.find((a) => a.taskId === piece.taskId && a.learnerUid === piece.learner.authUid) ?? piece.answer), [answers, piece]);
-  const phone = usePhone(), changed = useRef(0), skips = (unmarked: boolean) => phone && unmarked && !reading && at + 1 < list.length;
-  useLayoutEffect(() => { changed.current = performance.now(); }, [at, loaded?.id]);
+  const phone = usePhone(), changed = useRef(0), started = useRef(at), skips = (unmarked: boolean) => phone && unmarked && !reading && at + 1 < list.length;
+  const first = useRef(true); if (at !== started.current) first.current = false; // the one it opens on: nothing was pressed before it
+  useLayoutEffect(() => { if (!first.current) changed.current = performance.now(); }, [at, loaded?.id]);
   if (!piece || !answer) return null;
   // A handed-in exam can be opened again from here (the whole lesson, or this task when the task is the exam).
   const scope = loaded?.id === piece.taskId ? examScope(piece.item, { ...loaded.exam, id: piece.taskId, title: loaded.title } as Task) : null;

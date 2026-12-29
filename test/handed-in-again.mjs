@@ -124,7 +124,7 @@ async function sentWithDone(s, BASE) {
 
   // Nothing written: nothing is said about writing.
   await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: 'Question 1', exact: true }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click();
-  const foot = M.locator('.frame-foot .score'); await foot.getByText('correct', { exact: false }).waitFor(); assert.doesNotMatch(await foot.innerText(), /writing|handed in/i);
+  const foot = M.locator('.frame-foot .score'); await foot.getByText('right', { exact: false }).waitFor(); assert.doesNotMatch(await foot.innerText(), /writing|handed in/i);
   await M.close();
 }
 

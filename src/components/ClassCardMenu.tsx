@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { canEdit } from '../lib/coteach';
 import { messageClass } from '../lib/messageClass';
+import { messageRules } from '../lib/classRules';
 import { copyLink } from '../lib/shareLink';
 import { ClassSettingsDialog } from './ClassSettingsDialog';
 import { openMenu } from './ContextMenu';
@@ -25,7 +26,7 @@ export function useClassCardMenu(classes: ClassDoc[]): { card: (c: ClassDoc) => 
       { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${window.location.origin}/class/${k.id}`) },
       'sep',
       ...(canEdit(k, user?.uid) ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(k.id) }] : []),
-      ...(user && appOn('messages') && k.learnerCount ? [{ label: 'Message the class', icon: 'message', onClick: () => void messageClass(user, k).then((to) => to && navigate(to)) }] : []),
+      ...(user && appOn('messages') && k.learnerCount && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void messageClass(user, k).then((to) => to && navigate(to)) }] : []),
     ]),
   });
   return { card, window: c ? <ClassSettingsDialog c={c} onClose={() => setSettings('')} /> : null };

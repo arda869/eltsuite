@@ -59,6 +59,7 @@ export function classDefaults(p?: OrgPolicy | null) {
   const e = emailChoicesOf(p);
   return { ...(n.length < NAME_CHOICES.length ? { profile: { names: n.includes('full') ? 'full' : n[0] } } : {}), ...(e.length < EMAIL_CHOICES.length ? { accounts: { email: e.includes('optional') ? 'optional' : e[0] } } : {}) };
 }
+type MessagePolicy = import('../../functions/messaging/class-rules.js').MessagePolicy;
 export type OrgPolicy = {
   docLinks?: 'anyone' | 'org'; // maximum audience for links to collaborative documents
   levels?: { cefr?: boolean; custom?: string[] }; // the levels classes can have: CEFR, the organisation's own, or both
@@ -74,6 +75,8 @@ export type OrgPolicy = {
   stock?: boolean; // false: its teachers can't search stock pictures (functions/stock/search.js checks it too)
   externalTrainees?: boolean; // teacher trainers may add teachers from outside the organisation to training classes
   recordLessons?: boolean; // teachers may record online lessons (off until turned on, and only once a super admin has turned recording on)
+  messages?: MessagePolicy; // the most its teachers can choose for messages in their classes (functions/messaging/class-rules.js)
+  discussions?: { on?: boolean }; // false: no class has discussions
   voiceNotes?: boolean; // false: its teachers and learners can't send voice notes; older ones still play
   voiceWords?: boolean; // false: what is said in a voice note isn't written down, so no voice goes to the transcription service
   recordCallMedia?: boolean; // false: call attendance keeps who joined and when, but not microphone or camera
@@ -334,7 +337,12 @@ export const saveOutside = (o: Org, outside: 'anyone' | 'org') => updateDoc(doc(
 // Keys set to undefined are dropped, so a setting can go back to the teacher.
 export const savePolicy = (o: Org, p: OrgPolicy) => updateDoc(doc(db, 'orgs', o.id), { policy: JSON.parse(JSON.stringify({ ...(o.policy ?? {}), ...p })) });
 // Learners can't read their organisation, only this one line of it (firestore.rules), so both are saved together.
-export const saveVoiceNotes = (o: Org, on: boolean) => { const b = writeBatch(db); b.update(doc(db, 'orgs', o.id), { 'policy.voiceNotes': on }); b.set(doc(db, 'orgs', o.id, 'shown', 'messages'), { voiceNotes: on }); return b.commit(); };
+export const saveTalk = (o: Org, x: Pick<OrgPolicy, 'messages' | 'discussions' | 'voiceNotes'>) => {
+  const p = { ...(o.policy ?? {}), ...x }, b = writeBatch(db);
+  b.update(doc(db, 'orgs', o.id), Object.fromEntries(Object.entries(x).map(([k, v]) => ['policy.' + k, v])));
+  b.set(doc(db, 'orgs', o.id, 'shown', 'messages'), { name: o.name, voiceNotes: p.voiceNotes !== false, messages: p.messages ?? {}, discussions: p.discussions ?? {} });
+  return b.commit();
+};
 
 // The organisation's shared drives: folders its admins keep. Each drive says who can edit,
 // comment, view or not see it: everyone, teachers with a tag, or one teacher. A folder follows its
