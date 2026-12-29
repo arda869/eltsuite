@@ -53,7 +53,7 @@ export async function play(n: Note, from?: number) {
       if (mine !== turn) return;
       a.src = url; real = true;
     } catch (e) { console.error(e); if (mine === turn) set({ loading: false, error: true }); return; }
-  } else now = n;
+  } else { now = n; set({ time: at }); } // the line is there at once, not at the first frame
   a.defaultPlaybackRate = a.playbackRate = rate;
   a.currentTime = at;
   try { await a.play(); } catch { if (mine === turn) set({ loading: false, on: false }); return; }

@@ -5,10 +5,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
+import os from 'node:os';
 import { chromium } from 'playwright';
 import { startRelay } from './relay.mjs';
 import { startSfu } from './sfu.mjs';
 import { call, learner, lesson, put, teach } from './rooms-journeys.mjs';
+import { lightSenders } from './light-senders.mjs';
 import { chosen, listing, report } from './calls-report.mjs';
 
 const port = process.env.OWN_ROOMS_PORT || '6432', BASE = `http://127.0.0.1:${port}`, shots = process.env.SHOTS_DIR || '';
@@ -33,13 +35,13 @@ const on = (p, f, arg) => p.evaluate(async ([f, arg]) => { const e = await impor
 
 const LEARNERS = ['Mia', 'Leo', 'Sara', 'Ken', 'Ana', 'Tom'], MORE = ['Ada', 'Ben', 'Cem', 'Dora', 'Ege', 'Fay'], ALL = [...LEARNERS, ...MORE];
 // An online lesson being taught, in a class a super admin chose; as many learners as asked for, each in the lesson.
-async function classCall(names, { strict = [], chosen = true, wide = false } = {}) {
+async function classCall(names, { strict = [], chosen = true, wide = false, roster = 6 } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['microphone', 'camera'] });
   await ctx.addInitScript(() => { const P = window.RTCPeerConnection; window.__pcs = []; window.RTCPeerConnection = class extends P { constructor(c) { super(sessionStorage.strict ? { ...c, iceTransportPolicy: 'relay' } : c); window.__pcs.push(this); } }; });
   ctx.on('page', (p) => { p.setDefaultTimeout(60000); p.on('console', (m) => /made again/.test(m.text()) && again.push(m.text())); p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React|CallError|class call|track could not/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 300))); });
   const p = await ctx.newPage(), s = { p, ctx };
   await p.goto(BASE + '/dev.html?seed'); await p.waitForFunction(() => window.__mockDone && localStorage.getItem('mockdemo'), null, { timeout: 180000 });
-  const d = await lesson(s, BASE), LEARNERS = names.length > 6 ? ALL : ALL.slice(0, 6);
+  const d = await lesson(s, BASE), LEARNERS = names.length > 6 ? ALL : ALL.slice(0, roster);
   for (const n of LEARNERS) d.ids[n] ??= 'more-' + n;
   await p.evaluate(([a, b]) => { localStorage.mockrelay = a; localStorage.mocksfu = b; }, [relay.address, sfu.address]);
   await put(p, Object.fromEntries(LEARNERS.flatMap((n) => [[`users/u-${n}`, { role: 'learner', displayName: n, learnerId: d.ids[n], classId: d.classId }], [`${d.C}/members/u-${n}`, { learnerId: d.ids[n] }], [`${d.C}/learners/${d.ids[n]}`, { uid: `u-${n}`, authUid: `u-${n}`, displayName: n }]])));
@@ -69,6 +71,10 @@ const everyone = (x, n, ms = 60000) => Promise.all([x.p, ...Object.values(x.l)].
   for (const [id, c] of Object.entries((await db(x.p)).rt.ownCalls ?? {})) console.log(id, JSON.stringify({ here: Object.fromEntries(Object.entries(c.here ?? {}).map(([k, h]) => [k, [h.sid, h.mic]])), on: c.on }), again.join(' '));
   throw e;
 });
+// How hard this computer works, and how long each page takes to answer one question: a page that takes seconds is starved.
+const strain = async (x, when) => { const a = os.cpus().map((c) => ({ ...c.times })); await wait(5000); const b = os.cpus().map((c) => c.times), sum = (t) => Object.values(t).reduce((n, v) => n + v, 0), idle = b.reduce((n, t, i) => n + t.idle - a[i].idle, 0) / b.reduce((n, t, i) => n + sum(t) - sum(a[i]), 0);
+  const slow = await Promise.all([x.p, ...Object.values(x.l)].map(async (p) => { const t = Date.now(); await Promise.race([p.evaluate(() => 1), wait(60000)]).catch(() => {}); return ((Date.now() - t) / 1000).toFixed(1); }));
+  console.log(`${when}: ${b.length} cores ${Math.round(100 * (1 - idle))}% busy, load ${os.loadavg()[0].toFixed(1)}, ${Math.round(os.freemem() / 1e6)} MB free; pages answer in ${slow.join(' ')} s; made again so far: ${again.length}; the stand-in’s slowest answer: ${(Math.max(0, ...sfu.asked.map((q) => q.ms)) / 1000).toFixed(1)} s`); };
 const part = async (name, f) => {
   if (!chosen(name)) return; ran++; await serve();
   calm(); sfu.asked.length = again.length = 0; const t = Date.now();
@@ -135,6 +141,38 @@ try {
     assert.ok(rest('Ken').every((n) => b[n].pictures === a[n].pictures || !b[n].pictures), 'No pictures for a folded strip'); assert.ok(b.Arda.sound > a.Arda.sound, 'The teacher is still heard');
     await x.l.Ken.getByRole('button', { name: 'Show the pictures' }).click(); await flows(x.l.Ken, rest('Ken'), 'pictures', 90000);
     assert.deepEqual(sfu.asked.filter((q) => q.status >= 400), [], 'Every step is taken in its order'); assert.ok(again.length < 7, again.join(' '));
+  });
+  // Whether a call breaks above some number of people, or this computer does: the figures say which.
+  for (const n of [9, 11]) await part(`${n} whole pages: where this computer gives out`, async () => {
+    const x = await classCall(ALL.slice(0, n - 1), { wide: true }), all = Object.entries({ Arda: x.p, ...x.l }), rest = (k) => ['Arda', ...ALL.slice(0, n - 1)].filter((y) => y !== k);
+    await strain(x, `${n} joined`); await everyone(x, n, 120000); for (const [k, q] of all) await flows(q, rest(k), 'sound', 90000); await strain(x, `${n} with sound`);
+    for (const [, q] of all) await on(q, (e) => { if (!e.engineState().cam) e.toggleCam(); }); await wait(15000); await strain(x, `${n} with sound and pictures`);
+    for (const [k, q] of all) await flows(q, k === 'Arda' ? ALL.slice(0, Math.min(8, n - 1)) : rest(k), 'pictures', 120000);
+  });
+  // The same class on a small computer. The stand-in SFU makes every picture again for each page that is sent it: 13 pages are 156 at
+  // once, 3 pages are 36 (seven people are 42). Cloudflare makes none. Everybody in a real page gets everybody's sound and picture.
+  await part('a class of 13, three of them whole pages and ten who only send: everybody is heard and seen in each page', async () => {
+    const x = await classCall(['Mia', 'Leo'], { wide: true, roster: 12 }), all = Object.entries({ Arda: x.p, ...x.l }), names = ['Arda', ...ALL], rest = (n) => names.filter((k) => k !== n);
+    const light = await lightSenders(x.ctx, BASE, { classId: x.d.classId, names: ALL.slice(2) }); await x.p.bringToFront();
+    await everyone(x, 13, 120000); console.log((await light.up()).join(', '));
+    for (const [n, q] of all) await flows(q, rest(n), 'sound', 90000);
+    for (const [, q] of all) await on(q, (e) => { if (!e.engineState().cam) e.toggleCam(); });
+    for (const n of ['Mia', 'Leo']) await on(x.l[n], (e) => e.setMic(false)); await light.mics(false);
+    for (const [n, q] of all) assert.equal(await q.locator('.rm-tile[data-person]').evaluateAll((l) => new Set(l.filter((t) => t.checkVisibility()).map((t) => t.dataset.person)).size), 13, `${n} has everybody on the screen`);
+    // The last row can be under the fold of the teacher's pane: it is scrolled to, and comes too.
+    await strain(x, '3 pages and 10 senders, with sound and pictures');
+    for (const [n, q] of all) await flows(q, n === 'Arda' ? ALL.slice(0, 8) : rest(n), 'pictures', 120000);
+    await x.p.locator('.rm-tile[data-person]').last().scrollIntoViewIfNeeded(); await flows(x.p, ALL.slice(-4), 'pictures', 60000);
+    for (const [n, q] of all) { const big = Object.entries(await heard(q)).filter(([k, v]) => v.height > (k === 'Arda' ? 370 : 190)); assert.deepEqual(big, [], `${n} is sent small faces`); }
+    await shot(x.p, '13 light teacher'); await shot(x.l.Mia, '13 light learner');
+    const from = await sfu.meter(); await wait(30000); const to = await sfu.meter(), time = to.seconds - from.seconds;
+    const each = Object.keys(to.sent).map((id) => ['audio', 'video'].reduce((n, k) => n + to.sent[id][k] - (from.sent[id]?.[k] ?? 0), 0) / time * 3600 / 1e9);
+    console.log(`Sent to each of the three pages: ${each.map((e) => e.toFixed(2)).join(' ')} GB an hour (simple test pictures)`); assert.equal(each.length, 3); assert.ok(each.every((e) => e > 0.01 && e < 0.8), String(each));
+    // One learner makes one face larger, and only they are sent it larger.
+    const tile = x.l.Leo.locator('.rm-tile', { hasText: 'Mia' }).last(), until = async (f) => { for (let i = 0; i < 80; i++) { if (f((await heard(x.l.Leo)).Mia.height)) return; await wait(500); } assert.fail(`Mia is ${(await heard(x.l.Leo)).Mia.height} high`); };
+    await tile.hover(); await tile.getByRole('button', { name: 'Make Mia larger' }).click(); await until((h) => h > 190); assert.ok((await heard(x.p)).Mia.height <= 190, 'The teacher still has the small one');
+    await x.l.Leo.getByRole('button', { name: 'Make Mia smaller' }).click(); await until((h) => h <= 190);
+    assert.deepEqual(sfu.asked.filter((q) => q.status >= 400), [], 'Every step is taken in its order'); assert.ok(again.length < 3, again.join(' '));
   });
   await part('the teacher turns off everyone’s microphone at the server, and removes one', async () => {
     const x = await classCall(['Mia', 'Leo']); await everyone(x, 3); await flows(x.p, ['Mia', 'Leo']);
