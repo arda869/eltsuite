@@ -1,5 +1,5 @@
 import { NSelect } from './Select';
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import type { UploadAnswer } from '../editor/UploadNode';
@@ -27,6 +27,7 @@ import { theme } from '../lib/themes';
 import { usePhone } from '../lib/useMedia';
 import { useLearnerAvatars } from '../lib/avatars';
 import { ReportSheet } from './ReportDownload';
+import { PractiseAgain } from './PractiseAgain';
 import { dayWord, PhoneMore, PhoneResults, useInside, type Inside } from './PhoneClass';
 
 // How minigames went, and what learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
@@ -205,6 +206,8 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
   const begun = list.filter((i) => roster.some((l) => itemResult(i, byLearner(l.authUid), l.id).status !== 'not-started'));
   const quiet = begun.length ? list.length - begun.length : 0;
   const shown = every || !begun.length ? list : begun;
+  // An exam's answers count for the class once the whole exam is marked, as its result does.
+  const markedFor = useCallback((uid: string) => { const it = all.find((i) => i.id === itemId); if (it?.type !== 'exam') return true; const r = itemResult(it, kept.filter((x) => x.learnerUid === uid)); return isIn(r.status) && !r.toMark && !r.again; }, [all, itemId, kept]);
   const oneItem = items.find((i) => i.id === itemId) ?? all.find((i) => i.id === itemId);
   const download = view === 'class' ? (roster.length && list.length ? classReport : null) : view === 'item' ? (oneItem ? () => itemReport(oneItem) : null) : view === 'learner' ? (learnerId ? () => learnerReport(learnerId) : null) : view === 'attendance' ? (liveItems.length ? attendanceReport : null) : view === 'mistakes' && mistakes.some((m) => !m.done) ? mistakesReport : null;
   // On a phone: everybody in a list, and the other parts under it. What opens from it has the bar's arrow.
@@ -405,6 +408,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
                       Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
                     </span>
                   </span>
+                  {canMark && !c.session && <PractiseAgain key={item.id} c={c} item={item} learners={roster} answers={kept} early={mistakes} ready={markedFor} />}
                   <table className="rp-table">
                     <thead>
                       <tr>
