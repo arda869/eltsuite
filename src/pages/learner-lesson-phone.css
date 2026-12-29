@@ -71,3 +71,7 @@ html:root[data-phone] .task-list .pho-row > span { font-size: 16px; } html:root[
 .yl-score:has(.yl-medal) .foot-tick { display: none; } html[data-phone] .yl-score .foot-tick { display: inline-grid; }
 .foot-num { position: relative; border: 0; padding: 0 2px; background: none; color: var(--accent-text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (pointer: coarse) { .foot-num::after { content: ''; position: absolute; inset: -12px -14px; } }
+
+/* The question a learner went to from the result: it draws the eye once. */
+.look-here { animation: look-here 1.6s ease-in; }
+@keyframes look-here { from { background-color: color-mix(in srgb, var(--accent) 24%, transparent); } }

@@ -951,7 +951,7 @@ export function LearnerLesson() {
       const box = bodyRef.current?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`), el = (row === undefined ? null : box?.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
       if (!el) return;
       el.scrollIntoView({ block: 'center' }); el.tabIndex = -1; el.focus({ preventScroll: true });
-      el.animate?.([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 1600, easing: 'ease-in' });
+      el.classList.remove('look-here'); void el.offsetWidth; el.classList.add('look-here'); el.addEventListener('animationend', () => el.classList.remove('look-here'), { once: true });
     });
   }
   function toQuestions() {
