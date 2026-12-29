@@ -27,7 +27,7 @@ export function Rolling({ value, long = 300, after, still, start = value, by = S
 export const Score = ({ value, feel, still }: { value: number; feel: Feel; still: boolean }) => <span className="mini-pill mini-score"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#ffd23e" /></svg><b className="mini-said">Score </b><Rolling value={value} after={(f) => feel.after(f)} still={still} /></span>;
 
 /** The tries that are left. One that is lost cracks and falls. */
-export function Tries({ left, all, feel, still }: { left: number; all: number; feel: Feel; still: boolean }) {
+export function Tries({ left, all, feel, still, one = false }: { left: number; all: number; feel: Feel; still: boolean; /** One heart and a number, where there is little room. */ one?: boolean }) {
   const [shown, setShown] = useState(left), [fell, setFell] = useState(0);
   useEffect(() => {
     if (left >= shown || still) { setShown(left); return; }
@@ -35,7 +35,7 @@ export function Tries({ left, all, feel, still }: { left: number; all: number; f
   }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!fell) return; const t = window.setTimeout(() => setFell(0), 700); return () => window.clearTimeout(t); }, [fell]);
   const n = still ? left : shown, broken = fell > 0 && !still && <span key={fell} className="mini-broken" aria-hidden="true">{[0, 1].map((k) => <svg key={k} width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>)}</span>;
-  return <span className="mini-pill mini-lives" role="img" aria-label={`${left} of ${all} tries left`}>{all > 3
+  return <span className="mini-pill mini-lives" role="img" aria-label={`${left} of ${all} tries left`}>{all > 3 || one
     ? <><i className="mini-heart"><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>{broken}</i>{n}</>
     : Array.from({ length: all }, (_, i) => <i key={i} className="mini-heart"><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill={i < n ? '#ff5470' : '#ffffff4d'} /></svg>{i === n && broken}</i>)}</span>;
 }

@@ -152,6 +152,8 @@ export function ctxOf(game: MiniGame, play: MiniPlay, g: number, me = '', people
 }
 /** What somebody chose, typed or judged (kinds.ts, reply). */
 export const replied = (game: MiniGame, play: MiniPlay, v: string, g: number, me = '', people: Here[] = []): MiniPlay => { const c = play.d ? null : ctxOf(game, play, g, me, people); return c ? kindOf(game.game).reply?.(c, v) ?? play : play; };
+/** Whether a clock can stand on the screen: for the whole game, or for each question. */
+export const hasClock = (game: MiniGame) => { const { rush } = kindOf(game.game); return !!game.settings.time || !!rush && (!!rush.always || game.settings.rush !== false); };
 /** How long after it began the game's own hurry ends this word, or null when nothing does. */
 export function rushEnds(game: MiniGame, play: MiniPlay, i: number): number | null {
   const rush = kindOf(game.game).rush;
