@@ -3,7 +3,7 @@ import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
 import { PLANS } from '../lib/admin';
 import { givenGb, isPaused, limitGbOf, orgAttention, orgSetup, superAttention, usedOf, type Attention } from './admin/attention';
-import { useAiMonthNear } from './admin/AiWeek';
+import { useAiNotices } from './admin/AiWeek';
 import { EventList, orgEvents } from './admin/OrgActivity';
 import { GB, Meter, PageHead, Panel, daysSince, dateStr, fmtBytes, fmtGb, plural, Search } from './admin/ui';
 import type { Go, OrgData, SuperData } from './admin/types';
@@ -196,14 +196,14 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
 
 // ------------------------------------------------------------------ the whole of ELT Suite
 export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
-  const [findTeacher,setFindTeacher]=useState(''), aiMonth = useAiMonthNear();
+  const [findTeacher,setFindTeacher]=useState(''), ai = useAiNotices();
   const { teachers, accounts, orgs, classes, invites } = d;
   const active = classes.filter((c) => c.status === 'active');
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const used = teachers.reduce((n, t) => n + usedOf(accounts[t.uid], t), 0);
   const fresh = teachers.filter((t) => daysSince(t.createdAt) < 7 && t.createdAt).length;
   const paused = teachers.filter((t) => isPaused(accounts[t.uid])).length;
-  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, aiMonth);
+  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, ai.month, ai.pricesUntil);
   // Sign-ups, a bar a week, for the last eight weeks.
   const weeks = useMemo(() => {
     const out: Bar[] = [];
