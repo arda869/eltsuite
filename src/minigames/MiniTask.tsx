@@ -7,6 +7,7 @@ import { lookOf, MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame, ty
 import { asAnswer, hasPlayed, playFrom, type MiniPlay } from './rules';
 import type { Whole } from './FinalScores';
 import type { Sound } from './sound';
+import { MiniFlow } from './phone/flow';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniPlace } from './together';
 import './minigames.css';
 
@@ -22,6 +23,11 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   const game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const saved = useMemo(() => playFrom(value), [value]);
   useEffect(() => { if (together) watchServerTime(); }, [together]);
+  // On a phone: the game the shelf or “Next game” asked for opens by itself, and leaving it leaves the page as it was.
+  const flow = useContext(MiniFlow), asked = !!flow && flow.open === id, shut = !!locked && hasPlayed(value);
+  useEffect(() => { if (asked && shut) flow.missed(); }, [asked, shut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const alone = !still && !together?.people.length && !together?.shared, byItself = asked && alone;
+  useEffect(() => { if (byItself) flow.here(); }, [byItself]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = game.title.trim() || miniName(game.game), { screen, again } = useFinals(id, game, saved, lookOf(game, look));
   if (locked && hasPlayed(value)) return <>
     <section className="mini-kept" aria-label={name}><h3>{name}</h3><MiniAnswers game={game} play={saved} space={space} who={(uid) => together?.people.find((p) => p.id === uid)?.name ?? ''} />{again}</section>
@@ -30,7 +36,7 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   const board = !together?.shared ? together?.boards?.[id] : undefined, place = board?.some((x) => x.me) ? placeOf(board, board.find((x) => x.me)!) : 0;
   return (
     <Suspense fallback={<div className="mini-soon" />}>
-      <Player game={game} look={look} space={space || undefined} still={still} learner={!still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
+      <Player key={id + (byItself ? ' asked' : flow?.open && flow.open !== id ? ' waits' : '')} {...(byItself ? { opened: { grown: true, leave: flow.left } } : {})} next={alone ? flow?.next(id) : null} game={game} look={look} space={space || undefined} still={still} learner={!still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
         seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} face={face} clock={together ? serverNow : undefined}
         place={place ? ordinal(place) : ''} aside={board?.length || again ? <>{!!board?.length && <MiniBoard list={board} />}{again}</> : undefined} finals={screen} />
     </Suspense>
