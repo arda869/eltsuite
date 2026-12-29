@@ -59,6 +59,26 @@ async function dates(s, BASE, axe) {
   await sheet.getByRole('button', { name: 'Tomorrow' }).tap(); await sheet.waitFor({ state: 'detached' }); assert.equal(await there.inputValue(), 'Thu 11 March'); await f.context().close();
 }
 
+async function names(s, BASE, axe) {
+  const { p, demo: d } = s, C = `classes/${d.classId}`, dlg = p.getByRole('dialog', { name: 'Add learners', exact: true }), box = dlg.locator('textarea');
+  const all = () => p.evaluate((C) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(`^${C}/learners/[^/]+$`).test(k)).map(([, l]) => l.displayName), C), had = await all();
+  const added = (want) => until(p, `added ${want}`, async () => { const now = (await all()).filter((n) => !had.includes(n)); return JSON.stringify(now.sort()) === JSON.stringify([...want].sort()) || now; });
+  const open = async () => { await p.goto(`${BASE}/class/${d.classId}?tab=learners`); await p.getByRole('button', { name: 'Add learners', exact: true }).first().click(); await box.waitFor(); };
+  const add = () => dlg.locator('button[type=submit]').click();
+  await open(); await box.fill('Mila, Teo, Ines'); await add();
+  const q = p.getByRole('dialog', { name: 'Is this 3 learners?' }); await q.waitFor(); assert.deepEqual(await q.getByRole('listitem').allInnerTexts(), ['Mila', 'Teo', 'Ines']); await pic(p, 'new-names'); await axe(p, 'Is this 3 learners?');
+  // Cancel goes back to the words as they were typed.
+  await q.getByRole('button', { name: 'Cancel' }).click(); await q.waitFor({ state: 'detached' }); assert.equal(await box.inputValue(), 'Mila, Teo, Ines'); await added([]);
+  await add(); await q.getByRole('button', { name: 'Yes, 3 learners' }).click(); await added(['Mila', 'Teo', 'Ines']);
+  // One person, surname first.
+  await open(); await box.fill('Smith, Anna'); await add(); await p.getByRole('dialog', { name: 'Is this 2 learners?' }).getByRole('button', { name: 'Keep as one name' }).click(); await added(['Mila', 'Teo', 'Ines', 'Smith, Anna']);
+  // One name on each line is added at once, as before.
+  await open(); await box.fill('Noor Aziz\nPau Costa'); await add(); await added(['Mila', 'Teo', 'Ines', 'Smith, Anna', 'Noor Aziz', 'Pau Costa']);
+  // On a narrow screen the question is a sheet, with its three answers in reach.
+  await open(); await box.fill('Rui; Eva; Kim'); await p.setViewportSize({ width: 360, height: 740 }); await add(); await q.waitFor(); await p.waitForTimeout(400); assert.equal(await whole(q), true); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await pic(p, 'new-names-narrow'); await p.keyboard.press('Escape'); await q.waitFor({ state: 'detached' });
+}
+
 export const smallThings = {
   'Small things: dates are in words, typed or chosen from a calendar, with the next lesson one tap away': dates,
+  'Small things: names in one line become one learner each, after asking': names,
 };
