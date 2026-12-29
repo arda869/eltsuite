@@ -149,6 +149,21 @@ async function copyMedia(db, ref, media) {
   return out;
 }
 
+/** A class's teachers who read its reports: not those who only look on. */
+const readersOf = (c) => teachersOf(c).filter((t) => t === c.teacherId || c.coTeachers?.[t]?.role !== 'viewer');
+
+/** A teacher who has left a class, or now only looks on, no longer has its reports or its notices. `c`: the class now, or nothing. */
+export async function reportsAfterChange(db, classId, was, c) {
+  const now = readersOf(c), gone = readersOf(was).filter((t) => !now.includes(t));
+  if (!gone.length) return 0;
+  const found = await db.collection('reports').where('readIn', '==', classId).get();
+  for (const d of found.docs) {
+    const left = d.get('teachers').filter((t) => !gone.includes(t));
+    if (left.length < d.get('teachers').length) await d.ref.update({ teachers: left });
+  }
+  return found.size;
+}
+
 export async function sendReportFor(db, auth, data, now = Date.now()) {
   const me = await whoIs(db, auth);
   if (!KINDS.includes(data?.kind)) no('invalid-argument', 'Choose what to report.');
@@ -165,22 +180,22 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   const to = await audience(db, me, about, auth.token?.email), inside = seen.classId ?? me.classId;
   const c = isKey(inside) ? await db.doc(`classes/${inside}`).get() : null, mine = me.classId && me.classId !== inside ? await db.doc(`classes/${me.classId}`).get() : c;
   // The class's teachers read a report about a learner. About one of them, they don't, and aren't told.
-  const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : own.filter((t) => t !== me.uid && mine.get('coTeachers')?.[t]?.role !== 'viewer');
+  const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : readersOf(mine?.data()).filter((t) => t !== me.uid);
   const read = about.role === 'learner' ? teachers : [];
   const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), to.org ? to.orgName || 'your school' : 'the ELT Suite team'].join(' and '), done = { sent: true, to: who };
-  if (asking) return { to: done.to, name: about.name };
+  if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || mine?.get('learningProfile')?.ageGroup === 'Young learners') };
   if ((await ref.get()).exists) return done;
   const day = new Date(now).toISOString().slice(0, 10), use = db.doc(`reportUse/${me.key}`);
   await db.runTransaction(async (tx) => {
     const u = await tx.get(use), n = u.get('day') === day ? Number(u.get('n')) : 0;
-    if (n >= A_DAY) no('resource-exhausted', 'You’ve sent a lot of reports today. If you don’t feel safe, tell an adult you trust now.');
+    if (n >= A_DAY) no('resource-exhausted', 'You’ve sent a lot of reports today. If you don’t feel safe, tell somebody you trust now.');
     tx.set(use, { day, n: n + 1 });
   });
   const held = await copyMedia(db, ref, seen.media);
   await ref.set({
     kind: data.kind, reason: data.reason, note: words(data.note, 500), at: now, status: 'open', result: null, closedAt: null, late: false,
     by: { key: me.key, name: words(me.role === 'learner' && me.classId ? (await db.doc(`classes/${me.classId}/learners/${me.key}`).get()).get('name') || me.name : me.name, 120), role: me.role, classId: me.classId },
-    about, where: seen.where, classId: c?.exists ? c.id : null, className: words(c?.get('name'), 120), copy: seen.copy, gone: seen.gone === true, ...held, ...to, teachers: read, mail: 'waiting', tries: 0,
+    about, where: seen.where, classId: c?.exists ? c.id : null, className: words(c?.get('name'), 120), copy: seen.copy, gone: seen.gone === true, ...held, ...to, teachers: read, readIn: read.length ? mine.id : null, mail: 'waiting', tries: 0,
   });
   // A report they don't read (it is about a colleague): the class's teachers hear that there is one, and nothing else.
   if (!read.length) for (const t of teachers) await db.doc(`reportNews/${id}_${t}`).set({ to: t, kind: 'class', className: words(mine.get('name'), 120), school: to.org ? to.orgName : '', report: id, at: now });
@@ -220,7 +235,7 @@ export async function answerReportFor(db, auth, data, now = Date.now()) {
   const ref = db.doc(`reports/${data.id}`), r = (await ref.get()).data();
   const org = r?.org ? await db.doc(`orgs/${r.org}`).get() : null;
   const asAdmin = !!r?.org && r.about.key !== auth.uid && (org.get('adminEmails') ?? []).map(lower).includes(lower(auth.token?.email));
-  const asTeacher = !!r?.teachers?.includes(auth.uid);
+  const asTeacher = !!r?.teachers?.includes(auth.uid) && readersOf((await db.doc(`classes/${r.readIn}`).get()).data()).includes(auth.uid);
   if (!r || !(asAdmin || asTeacher || (r.suite && await isSuper(db, auth.token)))) no('permission-denied', 'Only the people who read this report can answer it.');
   const by = { uid: auth.uid, name: words(auth.token?.name, 120), at: now }, patch = {};
   if (data.action === 'down') {

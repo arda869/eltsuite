@@ -50,7 +50,7 @@ export type ReportOf =
   | { kind: 'board'; classId: string; boardId: string; postId: string }
   | { kind: 'person' | 'call'; key: string; chatId?: string; classId?: string; name?: string; at?: number };
 export const sendReport = call<ReportOf & { reason: Reason; note: string }, { sent: true; to: string }>('sendReport');
-export const whoReads = (r: ReportOf) => call<ReportOf & { who: true }, { to: string }>('sendReport')({ ...r, who: true });
+export const whoReads = (r: ReportOf) => call<ReportOf & { who: true }, { to: string; /** Their class is known to be for children. */ young?: boolean }>('sendReport')({ ...r, who: true });
 
 /** A short notice: how this person's own report ended, or that somebody in their class sent one. */
 export type News = { id: string; to: string; at: number } & ({ kind: 'result'; result: 'down' | 'stopped' | 'none'; what: ReportOf['kind'] } | { kind: 'class'; className: string; school: string });

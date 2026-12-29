@@ -13,7 +13,7 @@ const { blockFor, clearBlocks } = await import('../functions/safety/block.js');
 const { whoBlocked } = await import('../functions/safety/pairs.js');
 const { hasWords, patternNow } = await import('../functions/safety/words.js');
 const { changeWords } = await import('../functions/safety/word-list.js');
-const { answerReportFor, clearSafety, mailReports, reportsRound, sendReportFor, whyNotSentFor } = await import('../functions/safety/reports.js');
+const { answerReportFor, clearSafety, mailReports, reportsAfterChange, reportsRound, sendReportFor, whyNotSentFor } = await import('../functions/safety/reports.js');
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 await env.clearFirestore();
 const DAY = 24 * 3600e3, code = (c) => (e) => e.code === c;
@@ -148,6 +148,21 @@ try {
   await assertFails(getDocs(query(collection(as('solo'), 'reports'), where('teachers', 'array-contains', 'ana'))));
   for (const who of ['u-leo', 'u-mia', 'boss', 'solo']) await assertFails(getDoc(doc(as(who), `reports/${r.id}`)));
   await assertFails(updateDoc(doc(as('eve'), `reports/${r.id}`), { status: 'closed' })); await assertFails(setDoc(doc(as('u-mia'), 'reports/x'), { org: 'school' }));
+  // Ben leaves the class, and Ana's place in it is only looking on: neither has the report any more, nor can they answer it.
+  const now = async () => (await db.doc('classes/c1').get()).data(), full = await now(), again = (await db.doc(`reports/${r.id}`).get()).data();
+  const listed = async (uid) => (await assertSucceeds(getDocs(query(collection(as(uid), 'reports'), where('teachers', 'array-contains', uid))))).size;
+  await db.doc('classes/c1').update({ coTeachers: {} });
+  await assertFails(getDoc(doc(as('ben'), `reports/${r.id}`))); await assert.rejects(answerReportFor(db, auth('ben'), { id: r.id, action: 'close' }), code('permission-denied'));
+  await reportsAfterChange(db, 'c1', full, await now()); assert.equal(await listed('ben'), 0); assert.equal(await listed('ana'), 1);
+  let was = await now(); await db.doc('classes/c1').update({ teacherId: 'ben', coTeachers: { ana: { role: 'viewer', name: 'Ana' } } });
+  await assertFails(getDoc(doc(as('ana'), `reports/${r.id}`))); await reportsAfterChange(db, 'c1', was, await now()); assert.equal(await listed('ana'), 0);
+  // The class is deleted: the organisation's admins still have the report.
+  await db.doc(`reports/${r.id}`).set(again); assert.equal(await listed('ben'), 1);
+  await db.doc('classes/c1').delete(); await assertFails(getDoc(doc(as('ben'), `reports/${r.id}`))); await reportsAfterChange(db, 'c1', full, undefined); assert.equal(await listed('ben'), 0); await assertSucceeds(getDoc(doc(as('eve'), `reports/${r.id}`)));
+  await db.doc('classes/c1').set(full); await db.doc(`reports/${r.id}`).set(again);
+  // “A grown-up” is only for a class that is known to be for children.
+  const young = async () => (await sendReportFor(db, auth('u-mia'), { kind: 'person', key: 'leo', classId: 'c1', who: true })).young;
+  assert.equal(await young(), false); await db.doc('classes/c1').update({ lessonStyle: 'young' }); assert.equal(await young(), true); await db.doc('classes/c1').set(full);
   const news = (uid) => getDocs(query(collection(as(uid), 'reportNews'), where('to', '==', keyOf(uid))));
   for (const who of ['ana', 'ben']) assert.equal((await assertSucceeds(news(who))).size, 0);
   assert.equal((await news('u-leo')).size, 0); await assertFails(getDocs(query(collection(as('u-leo'), 'reportNews'), where('to', '==', 'mia'))));

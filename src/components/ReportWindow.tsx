@@ -33,14 +33,14 @@ export function ReportHost() {
 function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
   const [about, setAbout] = useState(a.who?.length === 1 ? a.who[0] : a.who ? null : { key: a.block?.key ?? '', name: a.name });
   const [reason, setReason] = useState<Reason | null>(null), [note, setNote] = useState(''), [alsoBlock, setAlsoBlock] = useState(false);
-  const [to, setTo] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState(''), done = useRef<HTMLParagraphElement>(null);
+  const [to, setTo] = useState(''), [young, setYoung] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState(''), done = useRef<HTMLParagraphElement>(null);
   const of: ReportOf | null = a.who ? (about ? { ...(a.of as Extract<ReportOf, { key: string }>), key: about.key } : null) : a.of;
   const canBlock = a.who ? (about && a.block !== null ? about : null) : a.block;
   const name = about?.name ?? '', key = JSON.stringify(of);
   useEffect(() => {
     let on = true;
     setTo('');
-    if (of) void whoReads(of).then((r) => { if (on) setTo(r.to); }, () => {});
+    if (of) void whoReads(of).then((r) => { if (on) { setTo(r.to); setYoung(!!r.young); } }, () => {});
     return () => { on = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sent) done.current?.focus(); }, [sent]);
@@ -61,7 +61,7 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
   if (sent) return (
     <Window size="sm" className="rpw" title="Your report is sent" onClose={onClose} initial=".rpw-ok" actions={<button type="button" className="btn primary rpw-ok" onClick={onClose}>Close</button>}>
       <p ref={done} tabIndex={-1} role="status">Thank you. Your report is with {sent}.{alsoBlock && canBlock ? ` You also blocked ${first(canBlock.name)}.` : ''}</p>
-      <p>{a.learner ? 'If you don’t feel safe, tell a grown-up you trust now.' : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>
+      <p>{a.learner ? `If you don’t feel safe, tell ${young ? 'a grown-up' : 'somebody'} you trust now.` : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>
     </Window>
   );
   const what = a.of.kind === 'person' ? `Report ${name}` : `Report ${THING[a.of.kind]}`;

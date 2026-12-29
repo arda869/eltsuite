@@ -38,8 +38,8 @@ export function AiYesHost() {
     <Window size="sm" className="ay ay-told" initial="window" onClose={() => void answer(true)} title="AI can help you here"
       actions={<button type="button" className="btn primary" disabled={busy} onClick={() => void answer(true)}>Go on</button>}>
       <p className="ay-line"><UiIcon name="present" size={22} /> <span>AI is a computer. It is not a person.</span></p>
-      <p className="ay-line"><UiIcon name={voice ? 'mic' : 'edit'} size={22} /> <span>{voice ? 'It writes down what you say.' : 'It gets what you write or say here.'}</span></p>
-      <p className="ay-line"><UiIcon name="settings" size={22} /> <span>You can turn it off in Settings.</span></p>
+      <p className="ay-line"><UiIcon name={voice ? 'mic' : 'edit'} size={22} /> <span>{voice ? 'AI writes down what you say.' : 'AI reads or hears what you write or say here.'}</span></p>
+      <p className="ay-line"><UiIcon name="settings" size={22} /> <span>You can turn AI off in Settings.</span></p>
     </Window>
   );
   return (
@@ -68,7 +68,7 @@ export function AiYesSettings({ learner, Row, Toggle }: { learner: boolean } & P
   const label = learner ? 'AI can help me' : 'Use AI with my work';
   return (
     <>
-      <Row title={label} hint={learner ? (on ? 'Your teacher chooses if your class uses AI. You can turn it off for you' : 'Off: what you do here doesn’t go to AI. Your teacher can still use AI to help with feedback') : on ? 'What an AI job needs is sent to a company whose AI we use: OpenAI, Google, Anthropic, ElevenLabs, Microsoft or Runway. This is for your classes too. Turn this off and nothing more is sent' : 'Off: nothing of yours is sent to an AI company, and AI is off in your classes. Voice notes still work, without their words'}>
+      <Row title={label} hint={learner ? (on ? 'Your teacher chooses if your class uses AI. You can turn AI off for yourself' : 'Off: what you do here doesn’t go to AI. Your teacher can still use AI to help with feedback') : on ? 'What an AI job needs is sent to a company whose AI we use: OpenAI, Google, Anthropic, ElevenLabs, Microsoft or Runway. This is for your classes too. Turn this off and nothing more is sent' : 'Off: nothing of yours is sent to an AI company, and AI is off in your classes. Voice notes still work, without their words'}>
         <Toggle label={label} on={on} onChange={save} />
       </Row>
       <p className="hint ay-more"><Link to="/privacy">Read about AI and privacy</Link></p>

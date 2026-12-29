@@ -76,7 +76,7 @@ export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { pronunciationSuggest, pronunciationTry } from './pronunciation/index.js';
 export { writingFeedback } from './writing/index.js';
-export { answerReport, blockPerson, messageWords, sendReport, whyNotSent, wordsNotAllowed } from './safety/index.js';
+export { answerReport, blockPerson, messageWords, reportReaders, sendReport, whyNotSent, wordsNotAllowed } from './safety/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
 const OWNER = 'ardanurioglu@gmail.com';
 

@@ -28,6 +28,10 @@ test('the browser asks the server about words and never has the list', () => {
   const files = (d) => readdirSync(d).flatMap((f) => { const at = d + '/' + f; return statSync(at).isDirectory() ? files(at) : /\.tsx?$/.test(f) ? [at] : []; });
   for (const f of files('src')) assert.ok(!/safety\/(words|word-list)|filters\/(words|next)/.test(readFileSync(f, 'utf8')), `${f} reads the list.`);
 });
+test('the companies in the AI window are the ones on the page of services we use', () => {
+  const ask = readFileSync('src/components/AiYes.tsx', 'utf8'), page = readFileSync('src/public/Trust.tsx', 'utf8'), list = page.slice(page.indexOf("path: '/services-we-use'"), page.indexOf("path: '/data-processing'"));
+  for (const name of ['OpenAI', 'Google', 'Anthropic', 'ElevenLabs', 'Microsoft', 'Runway']) { assert.ok(ask.includes(name), name); assert.match(list, new RegExp(`<td>[^<]*${name}`)); }
+});
 test('an email about a report has no names and none of its words', () => {
   const r = { kind: 'message', className: 'B1 Evening', orgName: 'Harbour School', org: 'o1', reason: REASONS[0], by: { name: 'Mia' }, about: { name: 'Leo' }, note: 'Every day', copy: [{ text: 'You are stupid' }] };
   for (const suite of ['suite', 'org', 'class']) for (const late of [true, false]) assert.ok(!/Mia|Leo|stupid|Every day/.test(JSON.stringify(reportEmail({ ...r, late }, suite))));

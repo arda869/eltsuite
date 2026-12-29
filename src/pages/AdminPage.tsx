@@ -237,7 +237,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {orgs !== null && <>
           {known === 'teachers' && <SuperTeachers d={d} go={go} params={params} />}
           {known === 'codes' && <InviteCodes orgs={orgs} />}
-          {known === 'reports' && <Reports wordsToo={<WordList />} />}
+          {known === 'reports' && <Reports wordsToo={(count) => <WordList count={count} />} />}
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
           {known === 'ai-routing' && <AiRoutingLab />}

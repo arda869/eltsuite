@@ -62,7 +62,7 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
     } finally { setBusy(false); }
   };
   const down = r.result === 'down' || r.result === 'both', stopped = !!r.stop && r.stop.until > Date.now(), canTake = r.copy.length > 0 && !down && !r.gone;
-  const takeDown = async () => { if (await ask(`Take this ${thing} down? Everyone ${post ? 'in the class' : 'in the chat'} stops seeing it. You can’t undo this. The copy in this report stays until the report is deleted.`, { ok: 'Take it down', danger: true })) void run({ id: r.id, action: 'down' }, `The ${thing} is down`); };
+  const takeDown = async () => { if (await ask(`Take this ${thing} down? Everyone ${post ? 'in the class' : 'in the chat'} stops seeing the ${thing}. You can’t undo this. The copy in this report stays until the report is deleted.`, { ok: `Take the ${thing} down`, danger: true })) void run({ id: r.id, action: 'down' }, `The ${thing} is down`); };
   const stop = async (days: number) => { if (await ask(`Stop ${r.about.name} writing for ${plural(days, 'day')}? ${f} can’t write in Messages, class discussions or class boards until then, and is told so. Lessons still work. You can let ${f} write again from this report.`, { ok: `Stop ${f} writing`, danger: true })) void run({ id: r.id, action: 'stop', days }, `${f} can’t write for ${plural(days, 'day')}`); };
   const how = [down && `${post ? 'Post' : 'Message'} taken down`, r.stop && (stopped ? `${f} can’t write until ${dateStr(r.stop.until)}` : `${f} was stopped for ${plural(r.stop.days, 'day')}`), r.status === 'closed' && !down && !r.stop && 'Closed'].filter(Boolean).join(' · ');
   return (

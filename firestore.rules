@@ -2019,8 +2019,12 @@ service cloud.firestore {
     // the ELT Suite team those that came to it. The person who sent one hears how it ended in reportNews.
     match /reports/{id} {
       function reads(r) { return (r.org is string && adminOfOrg(r.org)) || (r.suite == true && isOwner())
-        || (signedIn() && request.auth.token.get('proxyBy', null) == null && request.auth.uid in r.get('teachers', [])); }
-      allow read: if reads(resource.data);
+        || (namedIn(r) && teachesClass(r.readIn)); }
+      function namedIn(r) { return signedIn() && request.auth.token.get('proxyBy', null) == null && request.auth.uid in r.get('teachers', []); }
+      // A teacher reads one only while they teach the class. The server takes them off a class's reports when they leave
+      // (reportsAfterChange in functions/safety/reports.js), so a list has none of them either.
+      allow get: if reads(resource.data);
+      allow list: if (resource.data.org is string && adminOfOrg(resource.data.org)) || (resource.data.suite == true && isOwner()) || namedIn(resource.data);
       allow write: if false;
       match /media/{mediaId} {
         allow read: if reads(get(/databases/$(database)/documents/reports/$(id)).data);

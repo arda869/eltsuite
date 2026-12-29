@@ -4,7 +4,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { blockFor } from './block.js';
 import { isSuper } from './people.js';
-import { answerReportFor, sendReportFor, takeDownMessage, whyNotSentFor } from './reports.js';
+import { answerReportFor, reportsAfterChange, sendReportFor, takeDownMessage, whyNotSentFor } from './reports.js';
 import { changeWords } from './word-list.js';
 import { hasWords, hiddenWords, patternNow } from './words.js';
 
@@ -13,6 +13,9 @@ export const blockPerson = onCall(small, (req) => blockFor(getFirestore(), req.a
 export const sendReport = onCall({ ...small, timeoutSeconds: 120 }, (req) => sendReportFor(getFirestore(), req.auth, req.data));
 export const answerReport = onCall(small, (req) => answerReportFor(getFirestore(), req.auth, req.data));
 export const whyNotSent = onCall(small, (req) => whyNotSentFor(getFirestore(), req.auth, req.data, { hasWords, patternNow }));
+
+export const reportReaders = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 10, retry: true }, (event) => event.data?.before.exists
+  ? reportsAfterChange(getFirestore(), event.params.classId, event.data.before.data(), event.data.after.data()) : null);
 
 export async function wordListFor(db, auth, data) {
   if (!auth?.uid || !(await isSuper(db, auth.token))) throw new HttpsError('permission-denied', 'Only super admins can do this.');

@@ -50,7 +50,7 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       await win.getByRole('radio', { name: 'Unkind or scary' }).focus(); await p.keyboard.press('Space');
       await win.getByRole('textbox').fill('He says this every day.');
       await win.getByRole('button', { name: 'Send', exact: true }).click();
-      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Your report is with your teacher and Harbour School.').waitFor(); await done.getByText('tell a grown-up you trust now').waitFor();
+      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Your report is with your teacher and Harbour School.').waitFor(); await done.getByText('tell somebody you trust now').waitFor();
       await axe(p, 'A report is sent'); await done.getByRole('button', { name: 'Close' }).last().click();
       const [r] = await reports(p);
       want(r.org === 'o1' && !r.suite && r.about.key === d.leo && r.by.key === d.sara && r.note === 'He says this every day.', 'The report is not the school’s: ' + JSON.stringify(r).slice(0, 300));
@@ -66,7 +66,7 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       want(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The reports are wider than the phone.');
       await axe(p, 'Reports on a phone'); await p.setViewportSize({ width: 1300, height: 900 }); await axe(p, 'Reports');
       await one.getByRole('button', { name: 'Take the message down' }).click();
-      const ask = p.getByRole('dialog').filter({ hasText: 'Take this message down?' }); await ask.getByText('You can’t undo this.').waitFor(); await ask.getByRole('button', { name: 'Take it down' }).click();
+      const ask = p.getByRole('dialog').filter({ hasText: 'Take this message down?' }); await ask.getByText('You can’t undo this.').waitFor(); await ask.getByRole('button', { name: 'Take the message down' }).click();
       await p.getByText('No reports to answer').waitFor();
       await p.getByRole('button', { name: /^Closed/ }).click(); await one.getByText('Message taken down').waitFor();
       const m = await db(p, 'chats/g-class/msgs/s2'); want(m.deleted && m.takenDown && !m.text && !m.content, 'The message is still there.'); want((await db(p, 'chats/g-class')).last.text === 'Message taken down', 'The list still shows the words.');
@@ -132,8 +132,8 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
     'Words we don’t allow: the message stays with its writer, says why, and the list never comes to the page': async (b) => {
       const s = await session(b, { owner: true }), p = s.p, d = await seedSafety(p, BASE);
       await p.evaluate(() => { const a = JSON.parse(localStorage.getItem('mockauth')); a.teacher1.email = 'ardanurioglu@gmail.com'; localStorage.setItem('mockauth', JSON.stringify(a)); });
-      await p.goto(`${BASE}/admin?tab=reports`); const list = p.locator('.hq-panel', { hasText: 'Words we don’t allow' }); await list.getByText('The list is empty').waitFor();
-      await list.getByRole('textbox').fill('wobblefish\nsilly sausage'); await list.getByRole('button', { name: 'Add to the list' }).click(); await list.getByText('2 words on the list').waitFor(); want(!await list.getByRole('textbox').inputValue(), 'The words are still in the box.');
+      await p.goto(`${BASE}/admin?tab=reports`); const list = p.locator('.hq-panel', { hasText: 'Words we don’t allow' }); await list.getByText('The list is empty').waitFor(); const none = p.getByText('so no message is stopped yet'); await none.waitFor(); await axe(p, 'Reports with no list');
+      await list.getByRole('textbox').fill('wobblefish\nsilly sausage'); await list.getByRole('button', { name: 'Add to the list' }).click(); await list.getByText('2 words on the list').waitFor(); await none.waitFor({ state: 'detached' }); want(!await list.getByRole('textbox').inputValue(), 'The words are still in the box.');
       want(!(await p.locator('body').innerText()).includes('wobblefish'), 'A word is shown.'); await axe(p, 'Super Admin: Reports');
       await as(s, d.saraUid, '/messages?c=g-class'); await box(p).waitFor(); await refuse(p); await write(p, 'You are a wobblefish');
       await p.getByText('This message has words we don’t allow. Change the message and send it again.').waitFor(); want((await box(p).innerText()).includes('You are a wobblefish'), 'The words didn’t come back.');

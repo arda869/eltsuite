@@ -10,9 +10,10 @@ import './reports.css';
 type Now = { n: number; at: number | null; next?: number; added?: number; taken?: number };
 const change = (d: { add?: string; take?: string; use?: true }) => httpsCallable<typeof d, Now>(getFunctions(app, 'us-central1'), 'wordsNotAllowed')(d).then((r) => r.data);
 
-export function WordList() {
+export function WordList({ count }: { count: (n: number) => void }) {
   const [now, setNow] = useState<Now | null>(null), [text, setText] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [error, setError] = useState('');
   useEffect(() => { void change({}).then(setNow, () => setError('We couldn’t open the list. Check your connection and try again.')); }, []);
+  useEffect(() => { if (now) count(now.n); }, [now, count]);
   const save = async (what: 'add' | 'take') => {
     setBusy(true); setSaid(''); setError('');
     try {
