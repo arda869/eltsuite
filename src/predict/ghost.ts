@@ -1,3 +1,4 @@
+import { easeWordsIn } from '../typing/marks';
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
@@ -135,6 +136,7 @@ class Ghost {
     this.view.dispatch(closeHistory(state.tr.replaceWith(at, at, state.schema.text(text, marks))).setMeta(KEY, 'off').scrollIntoView());
     this.view.dispatch(closeHistory(this.view.state.tr));
     undo?.stopCapturing();
+    easeWordsIn(this.view, at, at + text.length);
   }
 
   // ------------------------------------------------------------------ learning
