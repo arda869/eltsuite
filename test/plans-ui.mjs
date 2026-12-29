@@ -87,12 +87,12 @@ export async function planAndUsage(s, BASE, axe, found) {
   const words = await part.innerText(); need(/One-to-one lessons are unlimited\. Group lessons: 5 hours every week\./.test(words) && !/learner hour|\$|£/.test(words), 'Plan and usage says something it shouldn’t: ' + words);
   need(!await part.getByText('Recycle bin').isVisible(), 'What uses space is open before anyone asks.');
   await axe(p, 'Settings: Plan and usage', found);
-  await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
-  for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
   // The weekly allowance of AI is on: its bar comes first, as a percentage alone.
   await put(p, { ...use(2), 'publicSettings/aiWeek': { on: true }, 'aiWeekUse/teacher1': { week: new Date((Math.floor(Date.now() / 864e5) - ((Math.floor(Date.now() / 864e5) + 3) % 7)) * 864e5).toISOString().slice(0, 10), percent: 29 } });
-  await p.reload(); await part.getByText('29% used').waitFor(); await part.getByText('40% used').waitFor(); const both = (await part.locator('.wk').innerText()).replace(/\s+/g, ' '); need(/^AI 29% used Group video 40% used 3 of 5 hours left this week This week\. Starts again on \w+day\.$/.test(both), 'The week’s bars are wrong: ' + both);
+  await p.reload(); await part.getByText('29% used').waitFor(); await part.getByText('40% used').waitFor(); const both = (await part.locator('.wk:has(.wk-when)').innerText()).replace(/\s+/g, ' '); need(/^AI 29% used Group video 40% used 3 of 5 hours left this week This week\. Starts again on \w+day\.$/.test(both), 'The week’s bars are wrong: ' + both);
   await put(p, { 'publicSettings/aiWeek': { on: false } });
+  await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
+  for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
   // In an organisation: its own words, no plan to choose, no bar.
   await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });
   await p.reload(); await part.getByText('Your organisation decides these amounts.').waitFor(); need(!await part.getByRole('link', { name: 'Compare the plans' }).count() && !await part.locator('.wk-when').count(), 'An organisation’s teacher is shown plans to choose.');
@@ -102,7 +102,7 @@ export async function planAndUsage(s, BASE, axe, found) {
 // The week's group video is used and the switch is on: the server refuses the next group lesson's call, and every
 // page says so. The call's own code runs on the stand-in databases.
 export async function groupVideoUsed(s, BASE, axe, found) {
-  const { p } = s, d = await lesson(s, BASE), said = /This week’s group video is used\. Starts again on \w+day\. You can teach this lesson without video\. One-to-one lessons still have video\./;
+  const { p } = s, d = await lesson(s, BASE), said = /This week’s group video is used\.\s*Starts again on \w+day\. You can teach this lesson without video\. One-to-one lessons still have video\./;
   const own = { url: 'mock:/class', room: 'class', at: 1, own: `own:class-${d.classId}` };
   await put(p, { ...use(5.2), 'accounts/teacher1': { plan: 'video' }, 'admin/calls': { classes: [d.classId], weekLimit: true }, [d.C]: { ...(await at(p, d.C)), video: own } });
   await p.evaluate(() => localStorage.setItem('mocksfu', 'http://127.0.0.1:9')); // our own tool is there; nothing gets as far as calling it
@@ -119,7 +119,7 @@ export async function groupVideoUsed(s, BASE, axe, found) {
   await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: /^(More|Class actions|More actions)/ }).first().click(); const row = p.getByRole('menuitem', { name: /Start the video room/ }); await row.waitFor(); need(/This week’s group video is used/.test(await row.innerText()) && await row.isDisabled(), 'The class’s menu doesn’t say why.');
   await put(p, { [d.C]: { ...(await at(p, d.C)), learnerCount: 1, video: own } });
   await p.evaluate(() => localStorage.removeItem('mocksfu')); // Daily's stand-in carries it
-  await teach(p, s.at); await p.getByRole('button', { name: 'Start video', exact: true }).click(); await p.locator('.rm-host .rm-pane').waitFor();
+  await p.goto(s.at); await p.locator('.live-panel').waitFor(); await p.getByRole('button', { name: 'Start video', exact: true }).click(); await p.locator('.rm-host .rm-pane').waitFor(); // the lesson is still on
   need(!(await at(p, d.C)).video.weekUntil, 'A one-to-one lesson was stopped.');
   return s;
 }
