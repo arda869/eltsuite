@@ -93,7 +93,7 @@ OpenAI options include GPT 6.2 Astra, GPT 6.2 Sol, GPT 6.1 Sol, GPT 6.1 Terra an
 | --- | --- | --- |
 | Voice generation (`recording_speech`) | GPT Realtime 2.1 Mini | OpenAI: GPT Realtime 2.1 Mini; OpenAI: GPT Realtime 2.1; OpenAI: GPT Audio 1.5; Google Cloud: Gemini 3.8 Flash TTS; Google Cloud: Gemini 3.8 Flash Lite TTS; Google Cloud: Gemini 3.1 Flash TTS; Google Cloud: Gemini 2.5 Flash TTS; Google Cloud: Gemini 2.5 Flash Lite TTS; Google Cloud: Gemini 2.5 Pro TTS; ElevenLabs: Eleven v4; ElevenLabs: Eleven v3; ElevenLabs: Eleven Multilingual v2; ElevenLabs: Eleven Flash v2.5; ElevenLabs: Eleven Flash v2 |
 | Automatic lesson recordings (`lesson_speech`) | GPT Realtime 2.1 Mini | OpenAI: GPT Realtime 2.1 Mini; OpenAI: GPT Realtime 2.1; OpenAI: GPT Audio 1.5; ElevenLabs: Eleven v4; ElevenLabs: Eleven v3; ElevenLabs: Eleven Multilingual v2; ElevenLabs: Eleven Flash v2.5; ElevenLabs: Eleven Flash v2 |
-| Recording transcription (`recording_transcription`) | GPT 4o Transcribe with speakers | OpenAI: GPT 4o Transcribe with speakers; ElevenLabs: Scribe v2; ElevenLabs: Scribe v3 |
+| Recording transcription (`recording_transcription`) | Scribe v2 | ElevenLabs: Scribe v2; ElevenLabs: Scribe v3; OpenAI: GPT 4o Transcribe with speakers, until 19 February 2027 |
 | Learner speaking conversations (`speaking_conversation`) | GPT Realtime 2.1 Mini | OpenAI: GPT Realtime 2.1 Mini; OpenAI: GPT Realtime 2.1 |
 | Learner conversation transcripts (`speaking_transcription`) | GPT 4o Mini Transcribe, and GPT Transcribe from 19 February 2027 | OpenAI: GPT 4o Mini Transcribe; OpenAI: GPT 4o Transcribe; OpenAI: GPT Transcribe |
 

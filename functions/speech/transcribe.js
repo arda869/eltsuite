@@ -112,9 +112,10 @@ export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], 
   liveStage('read');
   await reserveSpeech(req.auth, 'transcription', { size: req.data.duration });
   try {
-    const model = await liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize');
-    const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;
+    const chosen = await liveMediaModelFor('recording_transcription');
     liveStage('write');
-    return await transcribeAudio(apiKey, bytes, req.data.duration, { model });
+    const said = await transcribeWithAny(bytes, req.data.duration, { chosen, timeout: 270_000 });
+    if (!said.segments.length) throw Error('No speech heard. Your recording is still here.');
+    return said;
   } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'This clip took too long to turn into text. Try a shorter one. Your recording is safe.' : e.message); }
 });

@@ -44,7 +44,7 @@ export const AI_JOBS={
  speakingPractice:{feature:'speakingPractice',kind:'Speaking practice',label:'A speaking conversation',sure:'rough',why:'The learner speaks for half the time and the AI for most of the rest. What was said before is heard again each turn.',calls:[[VOICE,{textInput:1500}]],per:{unit:'second',calls:[[VOICE,{audioInput:7,audioCached:60,audioOutput:8.5,textOutput:2}],['gpt-transcribe',{audioSeconds:0.5}]]}},
  speech:{feature:'speech',kind:'Recordings',label:'A line said aloud',sure:'fair',why:'20 tokens a second, 14 characters a second.',calls:[[VOICE,{textInput:250,audioOutput:20}]],per:{unit:'character',calls:[[VOICE,{textInput:0.25,audioOutput:20/14}]]}},
  lessonAudio:{feature:'lessonAudio',kind:'Recordings',label:'A recording that comes with a task',sure:'fair',why:'Its lines said one by one.',calls:[[VOICE,{textInput:2500}]],per:{unit:'character',calls:[[VOICE,{textInput:0.25,audioOutput:20/14}]]}},
- transcription:{feature:'transcription',kind:'Recordings',label:'Writing down a recording',sure:'good',why:'Sold by the minute.',calls:[],per:{unit:'second',calls:[['gpt-4o-transcribe-diarize',{audioSeconds:1}]]}},
+ transcription:{feature:'transcription',kind:'Recordings',label:'Writing down a recording',sure:'good',why:'Sold by the minute.',calls:[],per:{unit:'second',calls:[['scribe_v2',{audioSeconds:1}]]}},
  dialogue:{feature:'dialogue',kind:'Recordings',label:'A script for a listening',sure:'fair',why:'One call.',calls:[text(1800,1800)]},
  messyScript:{feature:'dialogue',kind:'Recordings',label:'A script for fast talk',sure:'fair',why:'One call, and a second about half the time.',calls:[text(4000,3000)]},
  lyrics:{feature:'lyrics',kind:'Songs',label:'Song lyrics',sure:'fair',why:'One short call.',calls:[text(1500,1300)]},

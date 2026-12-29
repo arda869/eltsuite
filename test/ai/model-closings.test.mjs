@@ -81,3 +81,10 @@ test('every function that writes sound down may read the ElevenLabs key', () => 
   const may = providerSecretConsumers().get('ELT_LAB_ELEVENLABS_API_KEY');
   for (const name of ['recordingTranscript', 'voiceNoteWritten', 'voiceNoteWords', 'spokenWords']) assert.ok(may.includes(name), name);
 });
+test('recordings are written down by Scribe, on every day, and OpenAI’s model only when a super admin chose it and it is open', () => {
+  const job = 'recording_transcription', old = 'gpt-4o-transcribe-diarize';
+  for (const now of [on('2026-12-30'), LAST, STOP, on('2027-06-01')]) assert.equal(mediaModelFor(job, undefined, {}, now), 'scribe_v2');
+  assert.equal(mediaModelFor(job, undefined, { [job]: old }, LAST), old); assert.equal(mediaModelFor(job, undefined, { [job]: old }, STOP), 'scribe_v2');
+  // No job is left with a model that closes and nothing to take over.
+  for (const action of AI_ACTIONS) assert.equal(isClosing(defaultModelAt(action, on('2028-01-01')), on('2028-01-01')), false, action.id);
+});

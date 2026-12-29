@@ -21,7 +21,7 @@ const PROVIDERS = {
 const JOBS = {
   tasks: { live: 'openai:gpt-6.1-sol', candidates: ['deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'] },
   narration: { live: 'openai:gpt-realtime-2.1-mini', candidates: ['elevenlabs:eleven_v4', 'elevenlabs:eleven_v4_turbo'] },
-  transcription: { live: 'openai:gpt-4o-transcribe-diarize', candidates: ['elevenlabs:scribe_v3'] },
+  transcription: { live: 'elevenlabs:scribe_v2', candidates: ['elevenlabs:scribe_v3'] },
   music: { live: 'google:lyria-3.5', candidates: ['elevenlabs:music'] },
   images: { live: 'openai:gpt-image-2.5-flare', candidates: ['google:gemini-3.1-flash-image'] },
 };
