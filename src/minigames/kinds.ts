@@ -6,6 +6,7 @@ import { playable, type MiniGame, type MiniItem, type MiniKind, type MiniSetting
 import type { MiniPlay } from './rules';
 import { MOST_GROUPS, sortProblem } from './more';
 import { fuse, herd, holder, passedTo } from './soundRules';
+import { dressed } from './characters';
 import { huntOf, playableLines, lineProblem, sentenceOf, tokensOf, trainLeaves } from './sentences';
 import { bridgeEnds, lettersToPlace } from './spell';
 
@@ -120,7 +121,7 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // It is over for a word when it has walked past too often, so one word never ends the game.
   safari: { tall: true, each: 'Each animal keeps walking, so learners can miss a word. They’ll see it again later.', ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press the number beside the word: 1, 2, 3…' },
   drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for the small drum and 2 for the big one.' },
-  potato: { tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
+  potato: { auto: (c) => dressed(c.play, c.people), tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
   train: { tall: true, ...SENTENCE('train'), ask: (i) => i.c || 'Put the words in order.', rush: { name: 'The train leaves', hint: 'The train waits longer for a longer sentence. If you turn this setting off, the train waits until the sentence is ready.', ends: (i) => trainLeaves(tokensOf(sentenceOf(i.w)).length) }, touch: 'Tap the words in order, or drag them to the train.', keys: 'Or press the first letter of a word.' },
   bugs: { tall: true, ...SENTENCE('bugs'), ask: (i) => { const n = huntOf(i).bugs.length; return n === 1 ? 'Find the mistake and correct it.' : `Find ${n} mistakes and correct them.`; }, plain: 'mend', steps: (i) => huntOf(i).bugs.map((b) => b.put.join(' ')), touch: 'Tap a word that is wrong, then choose the right one. Some bugs sit on words that are fine.', keys: 'Or use the arrow keys and Enter, then press the number of the right words.' },
   echo: { tall: true, ...SENTENCE('echo'), ask: (i) => i.c || 'Listen, then build the sentence.', touch: 'Tap Listen, then tap the bubbles in order.', keys: 'Or press the space bar, then the first letter of each word.' },

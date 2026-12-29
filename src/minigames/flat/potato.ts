@@ -1,6 +1,6 @@
 import { picnic, seatBoxes, type Spot } from '../places';
 import type { MiniMark, MiniSteer } from '../rules';
-import { FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed } from '../soundRules';
+import { cardName, FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed } from '../soundRules';
 import type { Hit, World } from '../world';
 import { boards, fruitCut } from './parts';
 import { C, clamp, ease, settle, tilt, type Cutter, type Sheet } from './sheet';
@@ -19,10 +19,10 @@ export function potato(s: Sheet): World {
   const hit: Hit = { id: 'potato', label: 'Pass the potato', x: 0.5, y: 0.6, w: 0.3, h: 0.5, key: ' ' }, say = () => api.hits(over || !(alone() || holding === api.me) ? [] : [hit]);
   const poseAt = (p: Spot): Pose => { const { name, body } = seatBoxes(p, s.tall), W = s.w, H = s.h, R = Math.min(((body.r - body.l) * W) / 2, ((name.t - body.t) * H) / 1.9) * 0.96; return { x: ((name.l + name.r) / 2) * W, y: name.t * H - R * 0.84, R, nx: ((name.l + name.r) / 2) * W, ny: ((name.t + name.b) / 2) * H, nw: (name.r - name.l) * W, nh: (name.b - name.t) * H }; };
   /** Beside whoever holds it. */
-  const hand = (p: Pose): [number, number] => [p.x + p.R * 1.04, p.y + p.R * 0.36];
+  const hand = (p: Pose): [number, number] => [p.x + p.R * (s.tall ? 0.44 : 0.62), p.y + p.R * 0.42];
   /** Everyone moves up one: whoever has the potato comes to the middle. */
   const seat = (jump: boolean) => {
-    const all = everyone(), next = holder(all, api.seed, index, to), list = seats(all, api.seed, next), spots = picnic(list.length, s.tall), goals = spots.map(poseAt);
+    const all = everyone(), next = holder(all, api.seed, index, to), list = seats(all, api.seed, next), spots = picnic(list.length, s.api.zones().how), goals = spots.map(poseAt);
     for (const { p, place } of list) {
       const goal = goals[place]; let o = sitting.get(p.id); if (!o) { o = { id: p.id, name: p.name, now: { ...goal, R: 2 }, from: { ...goal, R: 2 }, to: { ...goal, R: 0 }, q: 0, gone: false }; sitting.set(p.id, o); }
       o.name = p.name; if (jump) o.now = goal; if (JSON.stringify(o.to) !== JSON.stringify(goal) || o.gone) { o.from = { ...o.now }; o.to = goal; o.q = jump ? 1 : 0; o.gone = false; }
@@ -53,6 +53,7 @@ export function potato(s: Sheet): World {
     if (over || fly < 0.7 || !(alone() || holding === api.me)) return; const next = nextHolder(everyone(), api.seed, holding), k = n + 1; api.steer({ to: next, n: k } satisfies Passed); api.placed(k);
   };
   return {
+    resize: () => { if (ready) { seat(true); say(); } },
     shape: () => { if (!ready) return; seat(true); say(); const h = sitting.get(holding); if (h) spud = hand(h.now); },
     load, press,
     tap: (x, y) => { if (Math.hypot(x * s.w - spud[0], y * s.h - spud[1]) < 90) press(); },
@@ -71,11 +72,11 @@ export function potato(s: Sheet): World {
         const p = o.now, i = Math.max(0, order.indexOf(o.id)), has = o.id === holding && !over, hop = calm ? 0 : (o.q < 1 ? Math.sin(k * Math.PI) * 26 : Math.abs(Math.sin(now * (over ? 6 : has ? 5 : 2) + i)) * (over ? 10 : has ? 6 : 2)), lean = tilt(i + 2, 0.05) + (over && !calm ? Math.sin(now * 9 + i) * 0.05 * clamp(2 - done, 0, 1) : 0);
         s.put(mat(i), p.x, p.y, { size: (p.R * 1.16) / 77 }); s.put(s.face(o.id, 100), p.x, p.y - hop, { size: (p.R * 0.88) / 100, turn: lean });
         if (over && !still) s.put(mash(), p.x, p.y - hop - p.R * 0.74, { size: (p.R / 74) * settle(clamp(done * 3, 0, 1)), turn: tilt(i, 0.16) });
-        if (o.name) s.put(s.label(o.name, o.to.nw, o.to.nh, { most: 46, sh: 2, lines: 1, fill: has ? '#fbdf9b' : C.cream }), p.nx, p.ny, { size: o.to.nw ? p.nw / o.to.nw : 1, turn: tilt(i + 5, 0.014) });
+        if (o.name) s.put(s.label(cardName(o.name, everyone().map((x) => x.name), api.zones().how !== 'wide'), o.to.nw, o.to.nh, { most: 46, sh: 2, lines: 1, fill: has ? '#fbdf9b' : C.cream }), p.nx, p.ny, { size: o.to.nw ? p.nw / o.to.nw : 1, turn: tilt(i + 5, 0.014) });
       }
       const h = sitting.get(holding);
       if (h && (!over || still)) {
-        const goal = hand(h.now), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 30 : 150) : 0, size = (h.now.R * (s.tall ? 0.5 : 0.6)) / 84; spud = [was[0] + (goal[0] - was[0]) * k, was[1] + (goal[1] - was[1]) * k]; const [x, y] = [spud[0], spud[1] - up - (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * 8)], swell = calm ? 1 : still ? 1.12 + (done + HUSH) * 1.2 : 1 + 0.1 * Math.max(0, 1 - beat / 0.22);
+        const goal = hand(h.now), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 30 : 150) : 0, size = (h.now.R * 0.66) / 84; spud = [was[0] + (goal[0] - was[0]) * k, was[1] + (goal[1] - was[1]) * k]; const [x, y] = [spud[0], spud[1] - up - (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * 8)], swell = calm ? 1 : still ? 1.12 + (done + HUSH) * 1.2 : 1 + 0.1 * Math.max(0, 1 - beat / 0.22);
         if (warm > 0.02) s.put(s.piece('heat', [-150, -140, 150, 140], (c) => { const a = c.g.createRadialGradient(0, 0, 30, 0, 0, 138); a.addColorStop(0, '#ff6a2acc'); a.addColorStop(1, '#ff6a2a00'); c.g.fillStyle = a; c.g.fillRect(-150, -140, 300, 280); }), x, y, { size, alpha: warm * 0.9 });
         for (let i = 0; i < 1 + Math.round(warm * 2); i++) { const q = (now * 0.6 + i / 3) % 1; s.put(s.piece('steam', [-14, -40, 14, 20], (c) => c.strip('M0 18Q-14 4 0-10T0-36', C.cream, 7, 1)), x + (i - 1) * 40 * size, y - (66 + q * 60) * size, { size: size * 0.9, alpha: calm ? 0.8 : Math.sin(q * Math.PI) * 0.9 }); }
         s.put(spudCut(), x, y, { size: size * swell, turn: calm ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.1 });

@@ -64,7 +64,7 @@ async function lists(s, BASE) {
   const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}`);
   const row = lesson(f); await row.waitFor(); const id = (await row.getAttribute('id')).slice(5), hidden = async () => !!(await store(f, `classes/${d.classId}/items/${id}`)).hidden, was = await hidden();
   const [x, y] = await middle(row);
-  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = () => f.locator('.row-swipe').waitFor({ state: 'hidden' });
+  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = () => f.locator('.row-swipe:visible').waitFor({ state: 'detached' }) /* each topic has its own */;
   // A little to the left and back again: nothing. Further: its buttons show and wait, and a touch elsewhere puts the row back.
   await touch(f, [...line(x + 80, y, -120, 0, 8), ...line(x - 40, y, 110, 0, 6)]); assert.equal(await hidden(), was, 'taken back, it changes nothing');
   await swipe(f, x + 80, y, -170, 0); await act('Share').waitFor(); await f.waitForTimeout(400); await pic(f, 'lesson-swiped'); assert.equal(await hidden(), was, 'a look at the buttons does nothing');
@@ -127,12 +127,12 @@ async function work(s, BASE) {
   await M.close();
   const f = await device(s, 390, 844);
   await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 15000 }); await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(600);
-  const say = f.getByLabel('A comment for the learner'), sub = () => f.locator('.wn').innerText(), first = await sub();
+  const say = f.getByLabel('A comment for the learner'), sub = () => f.locator('.wn').innerText(), before = await sub();
   await until(f, 'what the learner wrote isn’t where it opens', () => f.locator('.mark-paper').first().evaluate((e) => { const t = e.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2; })); // the sheet has come up
   const seen = await f.locator('.mark-paper').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top, innerHeight, document.activeElement.tagName]; });
   assert.ok(seen[0] >= 0 && seen[0] < seen[1] / 2, `what the learner wrote isn’t where it opens: ${seen}`); assert.ok(!/INPUT|TEXTAREA/.test(seen[2]), 'the keyboard is open');
   for (const field of [say, f.locator('.mark-score input')]) assert.ok((await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))) >= 16, 'a field smaller than 16 px');
-  await say.fill('A clear picture of the place.');
+  assert.match(before, /No mark yet\./); await say.fill('A clear picture of the place.'); await until(f, 'a comment is a mark too', async () => /when you press Next\./.test(await sub())); const first = await sub();
   const [x, y] = await middle(f.locator('.am-text').first());
   // Words being chosen are not a swipe.
   await f.locator('.am-text').first().evaluate((e) => getSelection().selectAllChildren(e)); await swipe(f, x + 100, y, -200, 0); assert.equal(await sub(), first, 'words are being chosen'); await f.evaluate(() => getSelection().removeAllRanges()); await f.waitForTimeout(300);

@@ -26,8 +26,8 @@ const like = (name: string) => {
   return (el: Element) => { const n = nameOf(el).toLowerCase(), one = plain(((el as HTMLElement).innerText ?? '').trim().split('\n')[0]).toLowerCase(); return tests.some((t) => t.test(n) || t.test(one)); };
 };
 const first = (sel: string, ok: (e: Element) => boolean = () => true, within: ParentNode = document) => [...within.querySelectorAll(sel)].find((e): e is HTMLElement => seenOn(e) && ok(e)) ?? null;
-// A window on top holds what can be pressed; under it, nothing can.
-const top = (): ParentNode => [...document.querySelectorAll('.wn-back')].filter(seenOn).pop() ?? document;
+// A window or a phone's sheet on top holds what can be pressed; under it, nothing can. One that is only fading away doesn't count.
+const top = (): ParentNode => [...document.querySelectorAll('.wn-back, .pho-over')].filter((e) => !e.hasAttribute('data-leaving') && seenOn(e)).pop() ?? document;
 const ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], .ctx-menu button, .menu a, .menu button';
 const lessonRow = (about: About) => first(about.item ? `a[href*="/lesson/${CSS.escape(about.item)}"]` : 'a.title[href*="/lesson/"]');
 

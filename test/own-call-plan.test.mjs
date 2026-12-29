@@ -103,3 +103,16 @@ test('a connection of a class call: silence is not a fault, and a dead one is no
   // The browser itself says it is down.
   const down = { up: false, quietFor: 0, quietLooks: 2 }; assert.equal(P.isDead({ ...down, quietLooks: 1, ever: true, downFor: 9000 }), false); assert.deepEqual([3000, 5000].map((downFor) => P.isDead({ ...down, ever: true, downFor })), [false, true]); assert.deepEqual([5000, 13000].map((downFor) => P.isDead({ ...down, ever: false, downFor })), [false, true]);
 });
+test('a line the server closed is noticed, whichever comes first: the record or our own answer', () => {
+  const had = new Set(), record = (v) => { if (v) had.add(v); return v; };
+  assert.equal(P.closedByServer('a1', record(undefined), had), false); // our line isn't on the record yet
+  // The record comes first, and only then do we know the line's name; later the teacher turns the microphone off.
+  record('a1'); assert.equal(P.closedByServer('a1', 'a1', had), false); assert.equal(P.closedByServer('a1', record(undefined), had), true);
+  // Turned on again: a new line, not taken for the closed one.
+  assert.equal(P.closedByServer('a2', record(undefined), had), false); record('a2'); assert.equal(P.closedByServer('a2', 'a2', had), false); assert.equal(P.closedByServer('a2', undefined, had), true);
+});
+test('the words the call journeys wait for are the words in the app', () => {
+  const words = ['test/own-calls-ui.mjs', 'test/own-rooms-ui.mjs'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/getByText\('([^']+)'/g)].map((m) => m[1]));
+  const app = execFileSync('git', ['grep', '-h', '-e', '[A-Za-z]', '--', 'src/components/rooms', 'src/components/CallScreen.tsx', 'src/components/VideoCall.tsx', 'src/components/CallDock.tsx', 'src/pages/admin', 'src/lib/callEngine.ts', 'src/lib/ownCall.ts', 'src/lib/calls.ts', 'src/lib/callTools.ts', 'functions/calls'], { encoding: 'utf8', maxBuffer: 1e8 });
+  assert.ok(words.length > 5); assert.deepEqual(words.filter((w) => !app.includes(w)), []);
+});

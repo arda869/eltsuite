@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { allMended, bare, bugOn, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
+import { allMended, bare, bugOn, bugRowsFor, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
 import { mix } from '../spell';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
@@ -94,7 +94,7 @@ function gardenSet(stage: Stage, { floor, near }: Ground): BugsSet {
 
 function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall;
-  const P = bugsPlan(tall), { top: TOP, h: PAGE } = P.page, PICK = P.pick;
+  const P = bugsPlan(api.zones(), bugRowsFor(words.map((w) => sentenceOf(w.w)))), { top: TOP, h: PAGE } = P.page, PICK = P.pick;
   const floor = stage.point(0.5, 0.84, { z: 0 }).y, set = dress(stage, { floor, near: tall ? 0.46 : 1 }), { makeBug } = set, { plain, lit, good, shown } = set.cards, PAINT = mix(set.paints, api.seed);
   const page = spot(stage, 0.5, TOP + PAGE / 2, P.page.w, PAGE, PAGE_Z), sheet = set.page(page.w, page.h); sheet.position.copy(page.at); scene.add(kit.bake(sheet));
   const bear = set.keeper, home = stage.point(0.5, tall ? 0.95 : 0.965, { z: 1.6 }); bear.scale.setScalar(tall ? 1.9 : 1.55); scene.add(bear);
@@ -114,7 +114,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
         const w = l.wide[i], cx = x + w / 2, s = spot(stage, cx, y, w, rowH, PAGE_Z), it = list[i], had = old.get(it.id); x += w;
         const hit: Hit = { id: it.id, label: bare(it.text), x: cx, y, w, h: rowH };
         if (had && had.w === w && (had.g.userData.text as string) === it.text) { had.to = s.at; had.hit = hit; old.delete(it.id); return had; }
-        const card = mesh(kit.box(s.w * 0.95, s.h * 0.9, 0.1, 0.05), plain, 0, 0, 0.02), text = line(kit, it.text, size * W, s.w * 0.9, set.ink); text.position.set(0, -s.h * 0.155, 0.09);
+        const card = mesh(kit.box(s.w * 0.95, s.h * 0.9, 0.1, 0.05), plain, 0, 0, 0.02), text = line(kit, it.text, size * W, s.w * 0.9, set.ink); text.position.set(0, -s.h * 0.1, 0.09);
         const g = group(card, text); g.userData.text = it.text; g.position.copy(had ? had.g.position : s.at); if (!had && !first) g.position.z += 1.4; all.add(g);
         return { id: it.id, g, text, card, to: s.at, w, hit, shake: 9, was: it.was, gone: 0, fresh: it.was < 0 };
       });
@@ -127,7 +127,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
     for (const c of list) {
       const b = bugs.find((q) => q.id === c.id);
       if (b) { if (b.word !== c.word) { b.word = c.word; b.from.copy(b.g.position); b.q = 0; } b.mistake = c.mistake; continue; }
-      const made = makeBug(paint.get(c.id) ?? '#ff5f6d'), k = (W * (tall ? 0.092 : 0.068)) / 1.2; made.g.scale.setScalar(k); all.add(made.g);
+      const made = makeBug(paint.get(c.id) ?? '#ff5f6d'), k = Math.min(W * (tall ? 0.092 : 0.068), H * rowH * 0.45) / 1.2; made.g.scale.setScalar(k); all.add(made.g);
       bugs.push({ id: c.id, ...made, word: c.word, from: new T.Vector3(0, 0, 0), q: first ? 9 : 0, away: 0, mistake: c.mistake, wake: 0 });
     }
     for (const b of bugs) if (!b.away && !list.some((c) => c.id === b.id)) { b.away = 0.001; b.from.copy(b.g.position); }
@@ -184,7 +184,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
       }
       const leaf = leafOf(b.word); if (!leaf) return;
       const c = crawl(b.id, api.seed, still ? g : 0), run = leaf.w * W * 0.5 - W * (tall ? 0.049 : 0.036), held = opened >= 0 && b.mistake === opened, x = held ? 0 : c.x * Math.max(0, run) * 0.9;
-      aim.set(leaf.to.x + x, leaf.to.y + H * rowH * (0.265 + 0.03 * c.y), leaf.to.z + (held ? 0.62 : 0.16));
+      aim.set(leaf.to.x + x, leaf.to.y + H * rowH * (0.36 + 0.03 * c.y), leaf.to.z + (held ? 0.62 : 0.16));
       b.q += dt / (api.calm ? 0.25 : 0.95); const k = ease(b.q), up = Math.sin(clamp(k, 0, 1) * Math.PI), fly = b.q < 1;
       b.g.position.lerpVectors(b.from, aim, k); b.g.position.y += up * 0.9 * still; b.g.position.z += up * 1.4;
       const way = c.turn >= 0 ? 0 : Math.PI, d = way - b.g.rotation.z; b.g.rotation.z += (fly ? way : d * Math.min(1, dt * 7 || 1)) - (fly ? b.g.rotation.z : 0) ; b.g.rotation.x = held ? Math.sin(g * 22) * 0.12 * still : 0;

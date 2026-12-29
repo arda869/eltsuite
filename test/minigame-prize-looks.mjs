@@ -55,6 +55,17 @@ WORDS.track = WORDS.ladder;
 checks['Track dash and Noughts and crosses: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['track', 'noughts']);
 // Their words go by: a word can still be pressed while its edge passes behind the clue or the foot, and minigames-more.test.mjs checks the rest.
 checks['Balloon pop and Fruit catch: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['balloon', 'fruit'], (x) => !/^(outside: mini-hit|mini-plate.* over mini-hit)/.test(x));
+const line = (...x) => x.map((w) => (Array.isArray(w) ? w : [w, ''])), LONGLINES = ['She has been learning to play the piano since she was seven.', 'If the weather is good tomorrow, we will walk to the lake.', 'My older brother usually takes the early train to work.'];
+WORDS.odd = { short: line(['*carrot, apple, banana, pear', 'It’s a vegetable.'], ['*sofa, plate, cup, bowl', 'It’s furniture.'], ['*blue, cat, dog, cow', 'It’s a colour.']), long: line(['*a pair of reading glasses | a loaf of brown bread | a bar of dark chocolate | a bottle of olive oil', 'You can’t eat or drink it.'], ['*fall asleep on the sofa | go for a long run | swim in the sea | climb up a hill', 'It isn’t exercise.']) };
+WORDS.missing = { short: line('a cup', 'a plate', 'an egg', 'a knife', 'some milk', 'a spoon', 'a fork', 'some bread'), long: line('a pair of reading glasses', 'a bottle of olive oil', 'a loaf of brown bread', 'an old alarm clock', 'a box of coloured pencils', 'a packet of green tea', 'a set of front door keys', 'a bar of dark chocolate') };
+WORDS.train = WORDS.echo = { short: line('I like tea.', 'She works here.', 'We are late.'), long: line(...LONGLINES) };
+WORDS.bugs = { short: line(['She goes to school.', 'She go to school.'], ['I am tired.', 'I is tired.']), long: line(['My sister has lived in a small village near the sea since 2015.', 'My sister lives in a small village near the sea for 2015.'], ['We were late.', 'We was late.']) };
+WORDS.safari = { short: line(['ship', 'sheep'], ['cup', 'cap'], ['pen', 'pan']), long: line(['The ship is near the harbour.', 'The sheep is near the harbour.'], ['Can you see the cup on the table?', 'Can you see the cap on the table?']) };
+WORDS.drums = { short: line(['banana', 'ba-NA-na'], ['table', 'TA-ble'], ['hotel', 'ho-TEL']), long: line(['responsibility', 're-spon-si-BI-li-ty'], ['international', 'in-ter-NA-tion-al']) };
+WORDS.potato = { short: line('Name a fruit.', 'Name a drink.', 'Name a job.'), long: line(['Say something you would do if you had a whole week with no school, no work and no phone.', 'I would'], 'Name a job.') };
+checks['Odd one out, What’s missing, Sentence train and Bug hunt: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['odd', 'missing', 'train', 'bugs']);
+// The animals walk through: a sign can be pressed while its edge is still past the side.
+checks['Sound safari, Echo cave, Stress drums, Maze run and Hot potato: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['safari', 'echo', 'drums', 'maze', 'potato'], (x) => !/^outside: mini-hit “(ship|sheep|cup|cap|pen|pan|The |Can )/.test(x));
 checks['the words under Play can be read'] = async () => {
   for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.mini-how', 'color'), await style(p, '.mini-tells', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
 };
@@ -97,11 +108,11 @@ const share = async (p, clip, like) => { const png = await p.screenshot({ clip }
 
 /** Go fish, Battleships and Secret picture have pages of their own, and the minigames' style files too. Which file comes last is not always the same, so both ways have to be right. */
 checks['the line at the top is in the middle of its place, whichever style file comes last'] = async () => {
-  for (const [name, path, top] of [['Battleships', 'grid.html?kind=ships', '.gg-plate'], ['Secret picture', 'grid.html?kind=secretPicture', '.gg-plate'], ['Go fish', 'fish.html?', '.gft-top']]) for (const size of USUAL) {
-    const p = await browser.newPage({ viewport: SIZES[size] }); await p.goto(`${BASE}/test/${path}&look=simple&motion=0`); await p.waitForSelector(`${top} .mini-plate`, { timeout: 60000 }); await p.waitForTimeout(1200);
+  for (const [name, path, top] of [['Battleships', 'grid.html?kind=ships', '.gg-plate'], ['Secret picture', 'grid.html?kind=secretPicture', '.gg-plate'], ['Go fish', 'fish.html?', '.gft-ask']]) for (const size of USUAL) {
+    const p = await browser.newPage({ viewport: SIZES[size] }); await p.goto(`${BASE}/test/${path}&look=simple&motion=0`); await p.waitForSelector(`${top} :is(.mini-plate, .gft-says)`, { timeout: 60000 }); await p.waitForTimeout(1200);
     for (const last of ['simple.css', name === 'Go fish' ? 'fishTable.css' : 'grid.css']) {
       const moved = await p.evaluate((last) => { const e = [...document.querySelectorAll('style')].find((x) => (x.dataset.viteDevId ?? '').endsWith('/' + last)); if (e) document.head.append(e); return !!e; }, last); assert.ok(moved, `${last} is not there`);
-      const t = await box(p, `${top} .mini-plate`), at = await p.locator(`${top} .mini-plate`).first().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41); if (SHOTS) await p.screenshot({ path: `${SHOTS}/line-${name}-${size}-${last}.png` });
+      const t = await box(p, `${top} :is(.mini-plate, .gft-says)`), at = await p.locator(`${top} :is(.mini-plate, .gft-says)`).first().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41); if (SHOTS) await p.screenshot({ path: `${SHOTS}/line-${name}-${size}-${last}.png` });
       assert.ok(Math.abs(at) < 1 && t.x >= 0 && t.r <= SIZES[size].width, `${name}, ${size}, with ${last} last: moved by ${Math.round(at)}, from ${Math.round(t.x)} to ${Math.round(t.r)}`);
     }
     await p.close();

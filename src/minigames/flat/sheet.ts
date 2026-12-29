@@ -169,7 +169,7 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
   tile(ch: string, size: number, fill = C.card, sh = 2) { return this.piece(['tile', ch, Math.round(size), fill].join('|'), [-size / 2, -size / 2, size / 2, size / 2], (c) => { c.rect(-size / 2, -size / 2, size, size, fill, size * 0.09, sh).words(ch, 0, 0, size * 0.8, size * 0.76, { most: size * 0.64 }); }); }
   /** Whoever plays: their own picture, on a round of cream paper. R: how large. Its middle is here. */
   face(id: string, R: number): Piece {
-    const p = (this.api as unknown as WorldApi).face?.(id), img = p?.img; return this.piece(['face', id, R, !!img].join('|'), [-R * 1.1, -R * 1.1, R * 1.1, R * 1.1], (c) => {
+    const p = (this.api as unknown as WorldApi).face?.(id), img = p?.img; return this.piece(['face', id, R, img?.src.length ?? 0, img?.src.slice(-24) ?? ''].join('|'), [-R * 1.1, -R * 1.1, R * 1.1, R * 1.1], (c) => {
       c.disc(0, 0, R * 1.09, C.cream).disc(0, 0, R, '#cfe3e6', 0); if (img) c.inside((g) => g.arc(0, 0, R, 0, 6.2832), () => c.g.drawImage(img, -R, -R, R * 2, R * 2));
     });
   }

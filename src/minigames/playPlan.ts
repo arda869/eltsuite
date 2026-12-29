@@ -17,6 +17,13 @@ type Stand = Wanted & { W: number; H: number; /** The space at its sides. */ m: 
 type Places = Pick<Zones, 'field' | 'tray'> & Partial<Pick<PlaySpots, 'clue' | 'mid' | 'right' | 'most' | 'panel'>> & { /** The whole picture, 4 by 3, where it is not as high as the screen. */ frame?: Box };
 /** One place for everything, as large as there is. */
 const all = (b: Box): Places => ({ field: b, tray: b });
+/** A picture of its own size: 4 by 3, or 3 by 4. */
+const wideOf = (h: number) => (h * 4) / 3, highOf = (w: number) => (w * 4) / 3;
+/** The clue on a wide screen, so many hundredths high. */
+const clueOf = ({ W, m, v, box }: Stand, n: number) => box(m, v(12.5), W - m * 2, v(12.5 + n) - v(12.5));
+/** On a phone on its side: a short clue between the buttons and what has been done, so all the rest is the game's. */
+const short = ({ W, m, box }: Stand, h: number) => ({ clue: box(m + 140, 10, W * 0.7 - m - 140, h), mid: box(W * 0.71, 10, 0, 38) });
+const corner = ({ W, H, m, box }: Stand) => box(W * 0.71, 10 + H * 0.02, W * 0.29 - m, 34);
 /** The picture stands at the foot, no wider than the screen. */
 const low = (W: number, H: number, b: Box, box: Stand['box']): Places => { const w = Math.min(W, (b.h * 4) / 3); return { ...all(b), frame: box(b.x + (b.w - w) / 2, H - w * 0.75, w, w * 0.75) }; };
 const PASSING: Record<How, (s: Stand) => Places> = {
@@ -59,6 +66,58 @@ const PLACES: Partial<Record<MiniKind, Record<How, (s: Stand) => Places>>> = {
       return { ...all(b), frame: round(b, look), panel: box(l + s + 26, 14, W - l - s - 26 - m, H - 28) };
     },
   },
+  // The savannah, with the animals across all of it.
+  safari: {
+    wide: (s) => ({ ...all(s.box(s.m * 0.6, s.v(29), s.W - s.m * 1.2, s.v(97.5) - s.v(29))), clue: clueOf(s, 15) }),
+    tall: ({ W, H, m, c, box }) => { const q = H * 0.125, y = c + q + 10, f = W * 1.1; return { clue: box(m, c, W - m * 2, q), ...all(box(0, y, W, H - y)), frame: box((W - f) / 2, H - highOf(f), f, highOf(f)) }; },
+    side: ({ W, H, m, c, x, box }) => { const f = W * 0.69; return { clue: box(W * 0.25, 10, W * 0.73 - m, H * 0.17), mid: box(m, c, x - 12, 34), right: box(m, c + 42, W * 0.24, 34), ...all(box(0, H * 0.2, W, H * 0.8)), frame: box((W - f) / 2 + 46, H - f * 0.735, f, f * 0.75) }; },
+  },
+  // The players, and the button to pass it on under them.
+  potato: {
+    wide: (s) => ({ ...all(s.box(s.m * 0.6, s.v(42), s.W - s.m * 1.2, s.v(97.5) - s.v(42))), clue: clueOf(s, 28), most: s.v(21.5) - s.v(12.5), panel: s.box(s.W * 0.3, s.v(88), s.W * 0.4, s.v(97.8) - s.v(88)) }),
+    tall: ({ W, H, m, c, box }) => { const q = H * 0.24, y = c + q + 10, b = Math.max(56, H * 0.08); return { clue: box(m, c, W - m * 2, q), ...all(box(6, y - 4, W - 12, H - 8 - y)), panel: box(m + 20, H - 14 - b, W - m * 2 - 40, b), frame: box(0, H - 26 - b - highOf(W), W, highOf(W)) }; },
+    side: ({ W, H, m, c, box }) => { const l = W * 0.42, f = W - l - 4, b = 52; return { clue: box(m, c, l - m, H - 52 - c), most: H * 0.16, ...all(box(l, 6, f, H - 12)), panel: box(l + f * 0.2, H - 10 - b, f * 0.6, b), frame: box(l, H - 24 - b - f * 0.75 * 0.985, f, f * 0.75) }; },
+  },
+  // The board with the sentence, and the wagons under it.
+  train: {
+    wide: (s) => { const { W, m, pic, v, box } = s, q = pic ? 25 : 16, a = q + 17; return { clue: clueOf(s, q), most: v(18.9) - v(12.5), field: box(m, v(a), W - m * 2, v(a + 20) - v(a)), tray: box(m * 0.5, v(a + 22.5), W - m, v(98) - v(a + 22.5)) }; },
+    tall: ({ W, H, m, c, pic, box }) => { const q = H * (pic ? 0.2 : 0.14), y = c + q + 14, g = Math.max(highOf(W), H * 0.8), f = g * 0.75; return { clue: box(m, c, W - m * 2, q), field: box(8, y, W - 16, H * 0.155), tray: box(6, y + H * 0.172, W - 12, H * 0.828 - 8 - y), frame: box((W - f) / 2, H - g, f, g) }; },
+    side: (s) => { const { W, H, m, box } = s, g = W * 0.75; return { ...short(s, H * 0.2), right: corner(s), field: box(m, H * 0.25, W - m * 2, H * 0.22), tray: box(8, H * 0.5, W - 16, H * 0.49), frame: box(0, (H - g) * 0.55, W, g) }; },
+  },
+  // The cards; in one row while a reason is chosen under them.
+  odd: {
+    wide: (s) => { const { W, m, asking, v, box } = s, I = W - m * 2; return { clue: clueOf(s, 13), most: v(19.3) - v(12.5), ...all(box(m, v(28), I, v(asking ? 43 : 97.5) - v(28))), panel: box(m, v(46), I, v(97.5) - v(46)) }; },
+    tall: ({ W, H, m, c, asking, box }) => { const I = W - m * 2, q = H * (asking ? 0.12 : 0.095), y = c + q + (asking ? 22 : 12), b = asking ? H * 0.235 : H - 16 - y, f = wideOf(H * 0.86); return { clue: box(m, c, I, q), ...all(box(m, y, I, b)), panel: box(m, y + b + 14, I, Math.min(H - y - b - 28, 288)), frame: box((W - f) / 2, H * 0.14, f, H * 0.86) }; },
+    side: ({ W, H, m, x, asking, box }) => ({ most: H * 0.105, ...all(box(x, 12, W - x - m, asking ? H * 0.2 : H - 24)), panel: box(x, H * 0.2 + 24, W - x - m, H * 0.8 - 36), frame: box(0, (H - W * 0.75) / 2, W, W * 0.75) }),
+  },
+  // The things on their shelves, and the answers under them or beside them.
+  missing: {
+    wide: (s) => { const { W, m, v, box } = s, I = W - m * 2; return { clue: clueOf(s, 11), most: v(18.7) - v(12.5), ...all(box(m, v(26), I, v(69) - v(26))), panel: box(m, v(71.2), I, v(97.8) - v(71.2)) }; },
+    tall: ({ W, H, m, c, box }) => { const I = W - m * 2, p = H * 0.27, f = wideOf(H * 0.88); return { clue: box(m, c, I, 54), most: 26, ...all(box(m, c + 66, I, H - 94 - p - c)), panel: box(m, H - 14 - p, I, p), frame: box((W - f) / 2, H * 0.12, f, H * 0.88) }; },
+    side: (s) => { const { W, H, m, box } = s, g = W * 0.75; return { ...short(s, 46), most: 26, right: corner(s), ...all(box(m, 66, W * 0.62 - m, H - 78)), panel: box(W * 0.62 + 18, 66, W * 0.38 - 18 - m, H - 78), frame: box(0, (H - g) / 2, W, g) }; },
+  },
+  drums: {
+    wide: (s) => ({ clue: clueOf(s, 19), most: s.v(23.5) - s.v(12.5), ...all(s.box(s.m, s.v(34), s.W - s.m * 2, s.v(97.5) - s.v(34))) }),
+    tall: ({ W, H, m, c, box }) => { const q = H * 0.14, t = c + q, g = highOf(W); return { clue: box(m, c, W - m * 2, q), most: 54, ...all(box(0, t, W, H - t)), frame: box(0, t + Math.max(0, H - t - g) * 0.7, W, g) }; },
+    side: ({ W, H, m, c, x, box }) => { const l = x - 12, g = H * 1.1, f = wideOf(g); return { clue: box(m, c, l - m, H * 0.45), most: H * 0.11, ...all(box(l, 0, W - l, H)), frame: box(l + (W - l - f) / 2, H - g, f, g) }; },
+  },
+  // The page with the sentence, and the words to choose from.
+  bugs: {
+    wide: (s) => { const { W, m, v, box } = s, I = W - m * 2; return { clue: clueOf(s, 9), most: v(17.5) - v(12.5), field: box(m, v(23.5), I, v(69.5) - v(23.5)), tray: box(m, v(71), I, v(98.5) - v(71)) }; },
+    tall: ({ W, H, m, c, box }) => { const b = H * 0.46; return { clue: box(m, c, W - m * 2, 48), most: 26, field: box(8, c + 58, W - 16, b), tray: box(8, c + 70 + b, W - 16, H * 0.2), frame: box(0, H - highOf(W), W, highOf(W)) }; },
+    side: (s) => { const { W, H, m, box } = s, g = W * 0.75; return { ...short(s, 44), most: 24, right: corner(s), field: box(m, 62, W - m * 2, H * 0.5), tray: box(W * 0.14, 70 + H * 0.5, W * 0.72, H * 0.5 - 78), frame: box(0, (H - g) / 2, W, g) }; },
+  },
+  maze: {
+    wide: (s) => ({ clue: clueOf(s, 21), ...all(s.box(0, s.v(35.5), s.W, s.v(98) - s.v(35.5))) }),
+    tall: ({ W, H, m, c, box }) => { const q = H * 0.17, y = c + q + 10; return { clue: box(m, c, W - m * 2, q), ...all(box(6, y - 4, W - 12, H - 8 - y)), frame: box(0, (y + H) / 2 - W * 0.375, W, W * 0.75) }; },
+    side: ({ W, H, x, box }) => { const f = wideOf(H); return { most: H * 0.105, ...all(box(x, 6, W - x - 8, H - 12)), frame: box(x + (W - x - f) / 2, 0, f, H) }; },
+  },
+  // The stone with the sentence, and the words over the water.
+  echo: {
+    wide: (s) => { const { W, m, v, box } = s, I = W - m * 2; return { clue: clueOf(s, 9), most: v(17.5) - v(12.5), field: box(m, v(22.5), I, v(39.5) - v(22.5)), tray: box(m, v(61), I, v(98) - v(61)) }; },
+    tall: ({ W, H, m, c, box }) => ({ clue: box(m, c, W - m * 2, 56), most: 25, field: box(8, c + 64, W - 16, H * 0.13), tray: box(8, H * 0.5, W - 16, H * 0.485), frame: box(0, H - highOf(W), W, highOf(W)) }),
+    side: (s) => { const { W, H, m, box } = s, g = W * 0.75; return { ...short(s, 44), most: 24, right: corner(s), field: box(m, 60, W - m * 2, H * 0.21), tray: box(W * 0.25, 60 + H * 0.23, W * 0.75 - m, H * 0.77 - 68), frame: box(0, (H - g) / 2, W, g) }; },
+  },
 };
 /** The frame a board in this place stands in: the board is the middle of it. */
 function round(b: Box, look?: MiniLook): Box { const [high, off] = look === 'simple' ? [0.84, 0.064] : [0.94, 0.03], h = b.h / high, w = (h * 4) / 3; return { x: Math.round(b.x + (b.w - w) / 2), y: Math.round(b.y - h * off), w: Math.round(w), h: Math.round(h) }; }
@@ -72,10 +131,10 @@ export function placeIn({ frame: f, zones: { field: a, tray: b } }: PlayShape): 
   return { x: f.x + x * f.w, y: f.y + y * f.h, w: (r - x) * f.w, h: (low - y) * f.h };
 }
 /** The same places in a picture with nothing round it: before Play, and on the cover of a downloaded game. */
-export function filled(kind: MiniKind): Zones {
-  const W = 1000, H = 750, part = (b: Box): Box => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H }), whole = { x: 0, y: 0, w: W, h: H };
-  const own = PLACES[kind]?.wide({ W, H, m: 40, c: 24, y: 24, x: 0, v: (n) => n * 7.5, pic: false, box: (x, y, w, h) => ({ x, y, w, h }) }) ?? all(whole);
-  return { how: 'wide', px: W, high: H, field: part(own.field), tray: part(own.tray) };
+export function filled(kind: MiniKind, tall = false): Zones {
+  const W = tall ? 750 : 1000, H = tall ? 1000 : 750, how = tall ? 'tall' : 'wide', part = (b: Box): Box => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H });
+  const own = PLACES[kind]?.[how]({ W, H, m: tall ? 24 : 40, c: 24, y: 24, x: 0, v: (n) => (n * H) / 100, pic: false, box: (x, y, w, h) => ({ x, y, w, h }) }) ?? all({ x: 0, y: 0, w: W, h: H });
+  return { how, px: W, high: H, field: part(own.field), tray: part(own.tray) };
 }
 
 export function playShape(kind: MiniKind, w: number, h: number, safe: Edges, { pic, asking, look }: Wanted): PlayShape {
@@ -83,8 +142,8 @@ export function playShape(kind: MiniKind, w: number, h: number, safe: Edges, { p
   const fw = (H * 4) / 3, u = (how === 'wide' ? Math.min(H, W * 0.9) : H) / 100, bw = how === 'wide' ? Math.min(W, fw) : W, bx = X + (W - bw) / 2, m = how === 'wide' ? bw * 0.04 : tall ? 12 : 14, I = bw - m * 2;
   const box = (x: number, y: number, a: number, b: number): Box => ({ x: Math.round(bx + x), y: Math.round(Y + y), w: Math.round(a), h: Math.round(b) });
   const ctl = Math.round(how === 'wide' ? Math.max(38, 7.4 * u) : side ? 38 : 40), top = how === 'wide' ? 3 * u : 10, bar = Math.max(12.5 * u, top + ctl + 6), v = (n: number) => bar + ((n - 12.5) / 87.5) * (H - bar);
-  // Where the box is higher than wide, the frame is about as wide as the box, and stands low in it.
-  const fr = how === 'wide' && W < H ? W * 1.03 : fw, whole = { x: Math.round(X + (W - fr) / 2), y: Math.round(Y + (H - fr * 0.75) * (fr < fw ? 0.9 : 1)), w: Math.round(fr), h: Math.round(fr * 0.75) }, L = Math.round(W * 0.31), low = H - 10 - 34, c = top + ctl + (how === 'wide' ? 0 : how === 'tall' ? 8 : 10), q = how === 'wide' ? v(12.5 + (pic ? 30 : 21)) - bar : H * (pic ? 0.25 : 0.17);
+  // On a screen that is higher than wide, such as a tablet held upright, the picture is as wide as the screen and has more sky over it.
+  const f = how === 'wide' && W < H ? W * 1.03 : fw, whole = { x: Math.round(X + (W - f) / 2), y: Math.round(Y + (H - f * 0.75) * (f < fw ? 0.9 : 1)), w: Math.round(f), h: Math.round(f * 0.75) }, L = Math.round(W * 0.31), low = H - 10 - 34, c = top + ctl + (how === 'wide' ? 0 : how === 'tall' ? 8 : 10), q = how === 'wide' ? v(12.5 + (pic ? 30 : 21)) - bar : H * (pic ? 0.25 : 0.17);
   const clue = how === 'wide' ? box(m, bar, I, q) : tall ? box(m, c, I, q) : box(m, c, L - m, low - 8 - c), tools = box(m, top, side ? L : I, ctl);
   const play: PlaySpots = { ctl, u, small: how === 'wide' ? Math.max(15, 3 * u) : side ? 14 : 15, tools, clue, most: how === 'wide' ? 7.6 * u : tall ? Math.min(W * 0.085, H * 0.045) : H * 0.075,
     mid: how === 'wide' ? tools : tall ? box(m + 3 * ctl + 14, top, I - 3 * ctl - 14 - 118, ctl) : box(m, low, L - m, 34), right: side ? box(m, low, L - m, 34) : tools };
@@ -97,6 +156,14 @@ export function playShape(kind: MiniKind, w: number, h: number, safe: Edges, { p
 export function clueSize(text: string, w: number, h: number, most: number) {
   const longest = Math.max(1, ...text.split(/\s+/).map((x) => x.length));
   for (let n = Math.round(most); ; n--) { const across = Math.max(4, Math.floor(w / (n * 0.51))), lines = text.length * n * 0.51 <= w ? 1 : Math.ceil((text.length * 1.12) / across); if (n <= 14 || (lines * n * 1.24 <= h && longest * n * 0.58 <= w)) return n; }
+}
+
+/** Cards of one size in this place: as many rows as make them the largest, the last row in the middle. Their middles and sizes, in parts of the frame. */
+export function cellsOf(n: number, z: Zones, b: Box = z.tray, gap = 0.018): Box[] {
+  const W = b.w * z.px, H = b.h * z.high, g = gap * Math.min(z.high, z.px); let rows = 1, most = 0;
+  for (let r = 1; r <= Math.min(4, n); r++) { const s = Math.min(W / Math.ceil(n / r) - g, (H / r - g) * 2.2); if (s > most * 1.04) { most = s; rows = r; } }
+  const per = Math.ceil(n / rows), w = (W - g * (per - 1)) / per, h = (H - g * (rows - 1)) / rows;
+  return Array.from({ length: n }, (_, i) => { const r = Math.floor(i / per), k = Math.min(per, n - r * per); return { x: b.x + (W / 2 + (i % per - (k - 1) / 2) * (w + g)) / z.px, y: b.y + (h / 2 + r * (h + g)) / z.high, w: w / z.px, h: h / z.high }; });
 }
 
 /** The loose letters: rows of them in this place, as large as they fit. In parts of the frame. */

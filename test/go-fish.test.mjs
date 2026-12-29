@@ -185,11 +185,11 @@ test('the teacher sees rounds won, and groups of about four are made when there 
 
 test('on every screen the cards, the people, the words and the buttons have places of their own', () => {
   const meet = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
-  for (const [w, h] of [[1440, 900], [1024, 640], [820, 1180], [390, 844], [360, 640], [844, 390], [667, 375]]) for (let n = 3; n <= 8; n++) for (const chosen of [-1, 0, n - 1]) {
-    const l = m.tableLayout(w, h, n, chosen >= 0), where = `${w}×${h}, ${n} cards, ${chosen}`, at = m.handPlaces(l, n, chosen).map(p => ({ x: p.x - p.w / 2, y: p.y - p.w * 0.7, w: p.w, h: p.w * 1.4 }));
+  for (const [w, h] of [[1440, 900], [1024, 640], [820, 1180], [720, 540], [390, 844], [360, 640], [844, 390], [667, 375]]) for (let n = 3; n <= 8; n++) for (const chosen of [-1, 0, n - 1]) {
+    const l = m.tableLayout(w, h, n), where = `${w}×${h}, ${n} cards, ${chosen}`, box = p => ({ x: p.x - p.w / 2, y: p.y - p.w * 0.7, w: p.w, h: p.w * 1.4 }), at = m.handPlaces(l, n, chosen).map(box), lie = m.handPlaces(l, n, -1).map(box);
     for (const p of at) assert.ok(p.x >= -1 && p.x + p.w <= w + 1 && p.y + p.h <= h + 1 && p.y >= 0, `on the screen: ${where}`);
-    for (const b of [l.seats, l.plate, l.talk, l.acts]) assert.ok(b.x >= -1 && b.y >= -1 && b.x + b.w <= w + 1 && b.y + b.h <= h + 1, `a box on the screen: ${where}`);
-    assert.ok(!at.some(p => meet(p, l.acts)), `the cards and the buttons: ${where}`); assert.ok(!meet(l.plate, l.seats) || l.plate.y < l.seats.y + 1, where);
-    if (chosen >= 0) assert.ok(at[chosen].w * m.MINI.w >= 43.5, `small pictures big enough to tap: ${where} ${at[chosen].w * m.MINI.w}`);
+    for (const b of [l.seats, l.ask, l.turn, l.acts]) assert.ok(b.x >= -1 && b.y >= -1 && b.x + b.w <= w + 1 && b.y + b.h <= h + 1, `a box on the screen: ${where}`);
+    lie.forEach((p, i) => lie.slice(i + 1).forEach(q => assert.ok(!meet(p, q), `no card covers another: ${where}`)));
+    assert.ok(lie.every(p => p.w >= 44), `large enough to tap: ${where} ${lie[0].w}`); assert.ok(!at.some(p => meet(p, l.acts) || meet(p, l.ask)), `the cards, the question and the buttons: ${where}`); assert.ok(!meet(l.ask, l.seats) && !meet(l.ask, l.acts) && !meet(l.seats, l.acts), where);
   }
 });
