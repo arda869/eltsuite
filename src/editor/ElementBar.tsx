@@ -1,3 +1,4 @@
+import { HeardFold } from './HeardFold';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
@@ -718,6 +719,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
           <div className="el-panel" role="group" aria-label={`${name}: all settings`}>
             <div className="el-panel-in">
               <ElementChoices.Provider value={placed}><Panel key={pos} {...props} /></ElementChoices.Provider>
+              <HeardFold key={`${pos}-heard`} {...props} />
             </div>
           </div>
         )}

@@ -85,7 +85,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
         if (mode === 'after') gaps.push({ task: here, what: `Script: ${title || 'Recording'}`, say: 'In ELT Suite, learners see the script after they listen. Here, they can play the recording without the script.' });
         const src = await embed(m.kind === 'link' ? m.url || '' : await soundUrl(where, id, m), where);
         return { type: 'offlineMedia', attrs: {
-          src, video: !!m.video, title: title || 'Recording', duration: m.duration || 0,
+          media: id,          src, video: !!m.video, title: title || 'Recording', duration: m.duration || 0,
           script: offlineLearnerScript(mode, shown ? (await loadTeacherManifestStrict(where, id))?.script || [] : []), scriptMode: mode === 'after' ? 'none' : mode,
           inline, size: a.size, mute: a.mute || [], ...(m.pauses?.length ? { pauses: m.pauses } : {}),
         } };

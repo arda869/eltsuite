@@ -509,6 +509,18 @@ function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
+// src/lib/recordingPart.ts
+var LEAST = 0.5;
+var round = (t) => Math.round(t * 100) / 100;
+function spanOf(x) {
+  const { a, b } = x && typeof x === "object" ? x : {};
+  return typeof a === "number" && typeof b === "number" && a >= 0 && b < Infinity && b - a >= LEAST - 1e-3 ? { a: round(a), b: round(b) } : null;
+}
+function heardOf(x) {
+  const at = spanOf(x), media = x?.media;
+  return at && typeof media === "string" && media ? { media, ...at } : null;
+}
+
 // functions/ai/guides.js
 var c = (name, max, looks, marks, teacher = false, task = false) => ({ name, max, looks, marks, ...teacher ? { teacher: true } : {}, ...task ? { task: true } : {} });
 var READY_GUIDES = [
@@ -982,6 +994,8 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        const heard = heardOf(a.heard);
+        if (heard) key[id].heard = heard;
         if (a.richWords && typeof a.richWords === "object") {
           const kept = !!out.attrs && "richWords" in out.attrs;
           const { learner, key: inKey } = splitRichWords(a);
@@ -996,7 +1010,7 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
           }
         }
         if (out.attrs) {
-          const { feedback: _f, hint: _h, ...rest } = out.attrs;
+          const { feedback: _f, hint: _h, heard: _at, ...rest } = out.attrs;
           out.attrs = rest;
         }
       }
@@ -1068,7 +1082,7 @@ function mergeKey(saved, savedKey) {
       if (n.type === "calendar" && k.kind === "calendar") out.attrs = { ...a, slots: (a.slots ?? []).map((x) => k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x), expect: k.expect, review: k.review };
       if (n.type === "clock" && k.kind === "clock") out.attrs = { ...a, answer: k.answer };
       if (n.type === "pq" && k.kind === "pack") out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind, a.data ?? {}, k.k) };
-      out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };
+      out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "", ...k.heard ? { heard: k.heard } : {} };
       const richWords = { ...a.richWords ?? {}, ...k.richWords ?? {} };
       if (Object.keys(richWords).length) out.attrs.richWords = richWords;
       if (k.ungraded === true && !k.practise) out.attrs.noCorrectAnswer = true;

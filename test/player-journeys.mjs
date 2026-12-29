@@ -185,6 +185,25 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await mp.waitFor(); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(800); assert.equal(await press.count(), 0, 'an exam'); assert.equal(await p.locator('.mp-catch-note').count(), 0);
       return s;
     },
+    'The player: a question is linked to where its answer is, and the part is heard after checking': async (b) => {
+      const s = await as(b, { width: 1200, height: 800 }, { plays: 1, seconds: 16 }), { p, demo } = s, c = `classes/${demo.classId}`, task = `${c}/items/heard/tasks/one`, read = (path) => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x] ?? null, path);
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await t.evaluate((k) => JSON.parse(localStorage.mockfs)[k].teacherId, c)); await t.setViewportSize({ width: 1200, height: 800 });
+      await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); await t.locator('.gap-chip').first().click();
+      const fold = t.getByRole('button', { name: /^Where the answer is/ }); assert.match(await fold.innerText(), /Not linked/); await fold.click(); const list = t.getByRole('group', { name: 'Sentences in the script' });
+      // One sentence, then the next one with it. The times say it too, and can be put right.
+      await list.getByRole('button').nth(1).click(); const end = t.getByRole('textbox', { name: 'End' }), from = await t.getByRole('textbox', { name: 'Start' }).inputValue(); await list.getByRole('button').nth(2).click(); assert.equal(await list.locator('[aria-pressed=true]').count(), 2); assert.equal(await t.getByRole('textbox', { name: 'Start' }).inputValue(), from);
+      await end.fill('0:11'); await end.press('Enter'); await t.getByRole('slider', { name: 'End' }).press('ArrowLeft'); await t.waitForFunction(() => [...document.querySelectorAll('.pt-times input')].at(-1)?.value === '0:10.5'); await axe(t, 'Where the answer is, in a question’s settings', out);
+      await t.waitForFunction((k) => JSON.parse(localStorage.mockfs)[k]?.g0?.heard?.b === 10.5, `${task}/private/key`); assert.equal((await read(`${task}/private/key`)).g0.heard.media, s.made.one); assert.ok(!/heard":\{/.test(JSON.stringify((await read(task)).content)), 'nothing about it is in the learners’ task'); await t.close();
+      // Before checking there is nothing to press.
+      await s.open('one'); await row(p, 'At the harbour').waitFor(); assert.equal(await p.locator('.hp').count(), 0);
+      await patch(p, `${c}/answers/one_${s.uid}`, { learnerUid: s.uid, itemId: 'heard', taskId: 'one', responses: { g0: 'y' }, checked: true, score: 0, total: 24, updatedAt: Date.now() }); await s.open('one');
+      const mp = row(p, 'At the harbour'), hear = p.getByRole('button', { name: /^Hear the part, question 1, / }); await hear.click(); await p.getByRole('button', { name: /^Stop, question 1, / }).waitFor(); await p.waitForFunction(() => window.__on() === 1); await axe(p, 'The part with the answer, for a learner', out);
+      // It stops at the end of the part, isn’t one of the plays, and the recording is where it was.
+      await hear.waitFor(); await p.waitForFunction(() => window.__on() === 0); assert.equal(await mp.locator('.mp-plays').innerText(), '1 play left'); assert.equal(await read(`${c}/plays/one_${s.made.one}_${s.uid}`), null); assert.equal(await at(mp), 0);
+      // The teacher took the recording out: nothing to press.
+      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); fs[k].content.content.shift(); localStorage.mockfs = JSON.stringify(fs); }, task); await s.open('one'); await p.getByText('Question 1:').waitFor(); assert.equal(await p.locator('.hp').count(), 0);
+      return s;
+    },
     'The player: what the class didn’t catch, with names only on the teacher’s own screen': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { caught: true, seconds: 40 }), { p, demo } = s, c = `classes/${demo.classId}`; await patch(p, c, { liveAudio: 'teacher' });
       const teacherId = await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c), now = Date.now(); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: teacherId, startedAt: { __ts: now - 60000 }, updatedAt: now });

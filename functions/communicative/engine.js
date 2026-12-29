@@ -708,10 +708,10 @@ function nextRound(c2, s) {
   s.passed = [];
   if (passWriteFinished(c2, s)) s.completed = [...s.passOrder ?? []];
 }
-function writeLine(c2, s, actorId, text, round) {
+function writeLine(c2, s, actorId, text, round2) {
   if (!s.passOrder?.includes(actorId)) throw new Error("These stories started before you joined. You\u2019ll see them all at the end.");
   if (passWriteFinished(c2, s)) throw new Error("All the stories are finished.");
-  if (round !== s.round) throw new Error("The stories have moved on. Read your new line.");
+  if (round2 !== s.round) throw new Error("The stories have moved on. Read your new line.");
   if (s.passed?.includes(actorId)) throw new Error("You\u2019ve passed this story on. Wait for the next one.");
   const line = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
   if (!line) throw new Error("Write your line first.");
@@ -2241,6 +2241,18 @@ function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
+// src/lib/recordingPart.ts
+var LEAST = 0.5;
+var round = (t) => Math.round(t * 100) / 100;
+function spanOf(x) {
+  const { a, b } = x && typeof x === "object" ? x : {};
+  return typeof a === "number" && typeof b === "number" && a >= 0 && b < Infinity && b - a >= LEAST - 1e-3 ? { a: round(a), b: round(b) } : null;
+}
+function heardOf(x) {
+  const at = spanOf(x), media = x?.media;
+  return at && typeof media === "string" && media ? { media, ...at } : null;
+}
+
 // functions/ai/guides.js
 var c = (name, max, looks, marks, teacher = false, task = false) => ({ name, max, looks, marks, ...teacher ? { teacher: true } : {}, ...task ? { task: true } : {} });
 var READY_GUIDES = [
@@ -2711,6 +2723,8 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        const heard = heardOf(a.heard);
+        if (heard) key[id].heard = heard;
         if (a.richWords && typeof a.richWords === "object") {
           const kept = !!out.attrs && "richWords" in out.attrs;
           const { learner, key: inKey } = splitRichWords(a);
@@ -2725,7 +2739,7 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
           }
         }
         if (out.attrs) {
-          const { feedback: _f, hint: _h, ...rest } = out.attrs;
+          const { feedback: _f, hint: _h, heard: _at, ...rest } = out.attrs;
           out.attrs = rest;
         }
       }
@@ -3473,7 +3487,7 @@ function matchSpoken(heard, choices, most = 3) {
   if (first2 && first2.score >= SURE && first2.score - (second?.score ?? 0) >= CLEAR) return { sure: first2.id, maybe: [first2.id] };
   return { maybe: scored.filter((c2) => c2.score >= POSSIBLE && c2.score >= first2.score - 0.35).slice(0, most).map((c2) => c2.id) };
 }
-var heardOf = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).flatMap((v) => names(wanted).map((n) => heardPart(spokenWords(v), n))));
+var heardOf2 = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).flatMap((v) => names(wanted).map((n) => heardPart(spokenWords(v), n))));
 
 // src/communicative/gridgame/hear.ts
 var SHORT2 = [[/\bcan'?t\b|\bcannot\b/g, "can not"], [/\bwon'?t\b/g, "will not"], [/\bshan'?t\b/g, "shall not"], [/n't\b/g, " not"], [/\b(do|does|did|is|are|was|were|has|have|should|would|could)nt\b/g, "$1 not"], [/'re\b/g, " are"], [/'ll\b/g, " will"], [/'ve\b/g, " have"], [/\bi'm\b|\bim\b/g, "i am"], [/\bgonna\b/g, "going to"], [/\bgotta\b/g, "have to"], [/\blet'?s\b/g, "let us"]];
@@ -3965,7 +3979,7 @@ function isGuess(said, p) {
     const t = spokenWords(v).join(" ").replace(/^(?:i think |maybe |um )?(?:it is|its|is it|is this|this is|it|is)? ?(?:the letter |the number |a |an |the )?/, "");
     return p.names.some((n) => {
       const want = spokenWords(n).join(" ").replace(/^(?:the letter |the number |a |an |the )/, "");
-      return t === want || (want.length < 3 || /^\d+$/.test(want) ? waysToHear(want).includes(t) : heardOf(t, want) >= 0.8 && spokenWords(t).length <= spokenWords(want).length + 2);
+      return t === want || (want.length < 3 || /^\d+$/.test(want) ? waysToHear(want).includes(t) : heardOf2(t, want) >= 0.8 && spokenWords(t).length <= spokenWords(want).length + 2);
     });
   });
 }
