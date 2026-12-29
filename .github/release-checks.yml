@@ -210,6 +210,7 @@ steps:
       export BASE_URL=http://localhost:5197
       node test/same-in-every-style.mjs
       node test/exam-same-room.mjs
+      node test/phon-chart-whole.mjs
       for style in adult young exam; do STYLE=$style node test/dense-every-element.mjs; done
   - name: Small movements, and none when less motion is asked for (Firebase simulated)
     timeout-minutes: 10
