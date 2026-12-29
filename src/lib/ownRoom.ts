@@ -1,6 +1,6 @@
 import { onValue } from 'firebase/database';
 import { ask, line, OwnCall, type Here, type Sig } from './ownCall';
-import { whatCame, classSizes, closedByServer, giveUp, heldOff, isDead, isTalking, LOST_AFTER, quality, quietWhenSilent, retryAfter, SCREEN_BITS, signOfLife, VOICE_BITS } from './ownCallPlan';
+import { classSizes, closeCounted, closedByServer, giveUp, heldOff, isDead, isTalking, LOST_AFTER, quality, quietWhenSilent, retryAfter, SCREEN_BITS, signOfLife, VOICE_BITS } from './ownCallPlan';
 
 // A class's call on our own tool: many people, with Cloudflare's SFU in the middle (functions/calls/classCall.js).
 // Being in it, the microphone, the camera and every word to the others are as in a call between two people
@@ -249,8 +249,7 @@ export class OwnRoom extends OwnCall {
     if (m.k === 'say') this.emit('app-message', { data: JSON.parse(m.d) as unknown, fromId: m.s });
   }
   protected wave() { this.toAll('bye', 0); }
-  protected cut() { window.clearTimeout(this.soon); this.send.close(); if (this.take.pc) this.late(this.rest()); this.take.close(); }
-  private async rest() { const seen = this.take.bytes, all = await this.take.pc!.getStats(); return Math.max(0, whatCame([...all.values()] as Stat[]).got - seen); }
+  protected cut() { window.clearTimeout(this.soon); this.send.close(); const pc = this.take.pc, seen = this.take.bytes; this.take.pc = null; this.take.close(); if (pc) this.late(closeCounted(pc, seen, true)); }
 
   // ---- keeping the connections: a dead one is replaced, for as long as the call is open
   protected look() {

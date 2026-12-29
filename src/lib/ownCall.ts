@@ -1,7 +1,7 @@
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update } from 'firebase/database';
 import { app, rtdb } from './firebase';
-import { heldOff, leads, LOST_AFTER, mayTell, nextMove, quality, SCREEN_BITS, sendFor, VOICE_BITS, whatCame, whoseFault } from './ownCallPlan';
+import { closeCounted, heldOff, leads, LOST_AFTER, mayTell, nextMove, quality, SCREEN_BITS, sendFor, VOICE_BITS, whatCame, whoseFault } from './ownCallPlan';
 
 // A call between two people on our own tool, behind the same surface as Daily's call object, so the call
 // engine (callEngine.ts) and every call screen use either one the same way. The server decides who may be
@@ -50,16 +50,8 @@ class Link {
   private was = { got: 0, lost: 0, packets: 0 };
   constructor(private call: OwnCall, readonly uid: string, readonly sid: string, readonly lead: boolean) {}
 
-  /** What came after we last looked. Asked just before the connection is closed: a short call can end before we ever looked. */
-  private async rest() {
-    const seen = this.was.got, all = await this.pc?.getStats().catch(() => null);
-    if (!all) return 0;
-    const { got, relay } = whatCame([...all.values()] as Record<string, unknown>[]);
-    return relay ? Math.max(0, got - seen) : 0;
-  }
   private make() {
-    if (this.pc) this.call.late(this.rest());
-    this.pc?.close();
+    if (this.pc) this.call.late(closeCounted(this.pc, this.was.got));
     const { ice, relay } = this.call.pass!;
     const pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: relay ? 'relay' : 'all', bundlePolicy: 'max-bundle' });
     this.pc = pc;
@@ -199,7 +191,7 @@ class Link {
     if (this.lead && this.up) void this.offer(true);
   }
   bye() { this.tell('bye', 0); }
-  close() { if (this.pc) this.call.late(this.rest()); this.pc?.close(); this.pc = null; this.up = false; }
+  close() { const pc = this.pc; this.pc = null; this.up = false; if (pc) this.call.late(closeCounted(pc, this.was.got)); }
 }
 
 type Handler = (ev: unknown) => void;
