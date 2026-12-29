@@ -1,5 +1,6 @@
 import { norm, tokens } from '../search/engine';
 import { ADD_CARDS, ADD_GOTO, addName, groupOf, liveKinds, realKinds, startKinds, type AddCard, type AddGoTo, type AddGroupId, type AddKind } from './addCatalogue';
+import { PLAY_WAY_NAME } from '../lib/playWays';
 
 // Search in the Add window and the "/" menu (SOW-016 item 7), with the words and rules of Search
 // everything (src/search/engine.ts): every word must be found, at the start of a word or inside a
@@ -48,7 +49,7 @@ const PINS: Record<string, string[]> = {
 
 type Fields = { name: string; kinds: string; words: string[]; line: string };
 const cardFields = new Map<string, Fields>();
-for (const c of ADD_CARDS) cardFields.set(c.id, { name: norm(c.name), kinds: norm([...realKinds(c), ...startKinds(c)].map((k) => k.name).join(' · ')), words: [...c.words, ...c.old, c.who, c.paper].filter(Boolean).map(norm), line: norm(c.line) });
+for (const c of ADD_CARDS) cardFields.set(c.id, { name: norm(c.name), kinds: norm([...realKinds(c), ...startKinds(c)].map((k) => k.name).join(' · ')), words: [...c.words, ...c.old, ...(c.ways ?? []).map((w) => PLAY_WAY_NAME[w]), c.paper].filter(Boolean).map(norm), line: norm(c.line) });
 
 /** Scores one set of words against the fields; -1 when a word isn't found. */
 function score(ws: string[], f: Fields, phrase: string): { s: number; also?: string } {

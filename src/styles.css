@@ -9300,6 +9300,14 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .ctx-sheet .ctx-hint:not(.is-why) { display: none; }
 .ctx-sheet .ctx-item:has(> .is-why) { flex-wrap: wrap; align-content: center; gap: 0 12px; padding-block: 4px; }
 .ctx-sheet .ctx-hint.is-why { flex: 0 0 100%; box-sizing: border-box; max-width: none; padding-left: 36px; font-size: 13px; }
+/* What an item says about itself (how a game can be played): at the end of its row, or under the name on a phone. */
+.ctx-menu:has(.ctx-about) { max-width: 560px; }
+.ctx-about { flex: none; margin-left: 16px; }
+.ctx-about .play-ways { flex-wrap: nowrap; color: var(--muted); white-space: nowrap; }
+.ctx-sheet .ctx-item:has(.ctx-about) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding-block: 8px; text-align: left; }
+.ctx-sheet .ctx-item:has(.ctx-about) > .ctx-ic { grid-row: span 2; }
+.ctx-sheet .ctx-about { grid-column: 2; margin: 0; }
+.ctx-sheet .ctx-about .play-ways { flex-wrap: wrap; }
 /* Cancel stays at the foot of a long menu. The rows go under it, and fade before they do. */
 .ctx-menu.ctx-sheet { padding-bottom: 0; scroll-padding-bottom: 72px; }
 .ctx-sheet .ctx-cancel { position: sticky; bottom: 0; z-index: 1; isolation: isolate; min-height: 56px; margin: 8px -8px 0; justify-content: center; border-radius: 0; font-weight: 700; }

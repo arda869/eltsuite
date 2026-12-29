@@ -30,6 +30,7 @@ import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-
 import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
+import { playWaysUi } from './play-ways-ui.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { lessonOpens, taskOpens } from './lesson-opens-ui.mjs';
@@ -9858,6 +9859,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'Minigames: every card says how the game can be played': async (b) => { const s = await session(b); await playWaysUi(s, BASE, axe, A11Y_FOUND); return s; },
   'Minigames: Share gives a colleague the file and a learner only the game': async (b) => { const s = await session(b); await gameShare(s, BASE, axe, A11Y_FOUND); return s; },
   'Messages: a minigame is sent, played over the chat, and its score comes back': async (b) => { const s = await session(b); await chatGames(s, BASE, axe, A11Y_FOUND); return s; },
   'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },

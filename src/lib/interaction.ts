@@ -4,7 +4,8 @@ import type { JSONContent } from '@tiptap/core';
 import type { Dist } from './groups';
 import { spacesIn, wayOfSpace } from './followWay';
 import { questionIds } from './questions';
-import { ANY_INTERACTION, KIND_INTERACTION, interactionOfMode, type Interaction, type InteractionRule } from '../communicative/interactionRules';
+import { ANY_INTERACTION, KIND_INTERACTION, TIMER_KIND, interactionOfMode, type Interaction, type InteractionRule } from '../communicative/interactionRules';
+export { TIMER_KIND } from '../communicative/interactionRules';
 export type { Interaction, InteractionRule } from '../communicative/interactionRules';
 
 export const INTERACTIONS: Interaction[] = ['class', 'own', 'groups'];
@@ -35,9 +36,6 @@ export function activitiesIn(content: JSONContent | null | undefined): { kind: s
   return found;
 }
 
-/** The timer is a classroom tool built as an activity (kind `speaking`): it is not a communicative activity,
- *  so it brings no Interaction choice and no versions of its own. */
-export const TIMER_KIND = 'speaking';
 /** The communicative activities in a task, without its timers. */
 export const communicativeIn = (content: JSONContent | null | undefined) => activitiesIn(content).filter(a => a.kind !== TIMER_KIND);
 /** Activities whose versions are inside the one activity, one for each partner (a card, a picture). */

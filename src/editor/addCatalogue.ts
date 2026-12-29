@@ -1,3 +1,5 @@
+import { TIMER_KIND } from '../communicative/interactionRules';
+import { PLAY_WAY_NAME, waysOfActivity, waysOfAll, waysOfMini, type WhoPlays } from '../lib/playWays';
 import { MINI_GAMES } from '../minigames/model';
 import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.data';
 
@@ -10,7 +12,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 
 export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'communicative' | 'games' | 'minigames' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
-/** Who takes part: for a communicative activity, the way it starts with (KIND_INTERACTION in src/communicative/interactionRules.ts). */
+/** Who takes part, for a card that isn’t an activity (AI conversation). An activity’s come from its own rules: leave it empty. */
 export type Who = '' | 'On their own' | 'In groups' | 'Whole class';
 /** Where the window opens: a task (lessons, homework, exams, standalone lessons), a Collab document or a message. */
 export type AddHost = 'lesson' | 'document' | 'message';
@@ -22,8 +24,8 @@ export type AddCardData = { id: string; group: string; name: string; line: strin
 export type AddGroupData = { id: string; name: string; rail: string; line: string; see: string; seeGroup: string; icon: string; only: string };
 export type AddGoToData = { id: string; host: string; name: string; line: string; words: string[]; tile: boolean };
 
-export type AddKind = Omit<AddKindData, 'paper'> & { paper?: PaperWord };
-export type AddCard = Omit<AddCardData, 'group' | 'who' | 'paper' | 'kinds'> & { group: AddGroupId; who: Who; paper: PaperWord; kinds: AddKind[] };
+export type AddKind = Omit<AddKindData, 'paper'> & { paper?: PaperWord; /** Every way this kind of activity can be done (lib/playWays.ts). */ ways?: readonly WhoPlays[] };
+export type AddCard = Omit<AddCardData, 'group' | 'who' | 'paper' | 'kinds'> & { group: AddGroupId; who: Who; paper: PaperWord; kinds: AddKind[]; /** Who takes part, as the card shows it: every way a game or activity can be done, or the one in `who`. */ ways?: readonly WhoPlays[] };
 export type AddGroup = Omit<AddGroupData, 'id' | 'seeGroup'> & { id: AddGroupId; seeGroup: AddGroupId | '' };
 export type AddGoTo = Omit<AddGoToData, 'host'> & { host: 'lesson' | 'document' };
 
@@ -31,9 +33,18 @@ export const ADD_GROUPS = GROUP_DATA as AddGroup[];
 // Minigames: a card for each game there is, so a new game has its place here by itself.
 const MINI_CARDS: AddCard[] = MINI_GAMES.map((g) => ({
   id: 'mini-' + g.k, group: 'minigames', name: g.name, line: g.line, who: '', paper: 'Paper: QR code', onPaper: 'Games don’t print. The worksheet says Game 1, and the lesson’s QR code opens it.',
-  words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }],
+  words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }], ways: waysOfMini(g.k),
 }));
-export const ADD_CARDS = [...(CARD_DATA as AddCard[]), ...MINI_CARDS];
+// An activity's card says every way it can be done in Teach live, and each of its kinds says its own. An ordinary question on
+// such a card (a crossword) can be done any way. The timer is a tool, and says nothing.
+const activityOf = (key: string) => (key.startsWith('activity-') && key !== 'activity-' + TIMER_KIND ? key.slice('activity-'.length) : '');
+const wayNamed = (who: Who) => (Object.keys(PLAY_WAY_NAME) as WhoPlays[]).find((w) => PLAY_WAY_NAME[w] === who)!;
+const withWays = (c: AddCard): AddCard => {
+  if (!c.kinds.some((k) => activityOf(k.key))) return c.who ? { ...c, ways: [wayNamed(c.who)] } : c;
+  const kinds = c.kinds.map((k) => ({ ...k, ways: waysOfActivity(activityOf(k.startAs ?? k.key)) }));
+  return { ...c, kinds, ways: waysOfAll(kinds.map((k) => k.ways)) };
+};
+export const ADD_CARDS = [...(CARD_DATA as AddCard[]).map(withWays), ...MINI_CARDS];
 export const ADD_GOTO = GOTO_DATA as AddGoTo[];
 export const groupOf = (id: string) => ADD_GROUPS.find((g) => g.id === id);
 
