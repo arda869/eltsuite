@@ -6,7 +6,7 @@ import type { Feel } from './feel';
 export const STAR = 'M12 2l3 6.5 7 .9-5.1 4.9 1.3 7L12 17.900l-6.2 3.4 1.3-7L2 9.400l7-.9z', HEART = 'M12 21C5 16 2 12.5 2 8.5 2 5.5 4.3 3.5 7 3.500c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2 5 5 0 4-3 7.5-10 12.500z';
 
 /** Counts from the number that was there to this one. `after`: what it waits for. */
-export function Rolling({ value, long = 300, after, still, start = value }: { value: number; long?: number; start?: number; after?: (go: () => void) => void; still?: boolean }) {
+export function Rolling({ value, long = 300, after, still, start = value, by = String }: { value: number; /** How a number is written. */ by?: (n: number) => string; long?: number; start?: number; after?: (go: () => void) => void; still?: boolean }) {
   const [shown, setShown] = useState(start), had = useRef(start), raf = useRef(0);
   useEffect(() => {
     const from = had.current; let off = false;
@@ -21,13 +21,13 @@ export function Rolling({ value, long = 300, after, still, start = value }: { va
     if (after) after(go); else go();
     return () => { off = true; window.clearTimeout(late); cancelAnimationFrame(raf.current); had.current = value; };
   }, [value, still, long]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{still ? value : shown}</>;
+  return <>{by(still ? value : shown)}</>;
 }
 
 export const Score = ({ value, feel, still }: { value: number; feel: Feel; still: boolean }) => <span className="mini-pill mini-score"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#ffd23e" /></svg><b className="mini-said">Score </b><Rolling value={value} after={(f) => feel.after(f)} still={still} /></span>;
 
 /** The tries that are left. One that is lost cracks and falls. */
-export function Tries({ left, all, feel, still }: { left: number; all: number; feel: Feel; still: boolean }) {
+export function Tries({ left, all, feel, still, one = false }: { left: number; all: number; feel: Feel; still: boolean; /** One heart and a number, where there is little room. */ one?: boolean }) {
   const [shown, setShown] = useState(left), [fell, setFell] = useState(0);
   useEffect(() => {
     if (left >= shown || still) { setShown(left); return; }
@@ -35,7 +35,7 @@ export function Tries({ left, all, feel, still }: { left: number; all: number; f
   }, [left]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!fell) return; const t = window.setTimeout(() => setFell(0), 700); return () => window.clearTimeout(t); }, [fell]);
   const n = still ? left : shown, broken = fell > 0 && !still && <span key={fell} className="mini-broken" aria-hidden="true">{[0, 1].map((k) => <svg key={k} width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>)}</span>;
-  return <span className="mini-pill mini-lives" role="img" aria-label={`${left} of ${all} tries left`}>{all > 3
+  return <span className="mini-pill mini-lives" role="img" aria-label={`${left} of ${all} tries left`}>{all > 3 || one
     ? <><i className="mini-heart"><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill="#ff5470" /></svg>{broken}</i>{n}</>
     : Array.from({ length: all }, (_, i) => <i key={i} className="mini-heart"><svg width="18" height="18" viewBox="0 0 24 24"><path d={HEART} fill={i < n ? '#ff5470' : '#ffffff4d'} /></svg>{i === n && broken}</i>)}</span>;
 }

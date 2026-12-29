@@ -67,10 +67,11 @@ test('a menu row that is there only sometimes has no Show me, and every other ro
   for (const e of rows) if (!some.includes(e.id.slice(5))) assert.ok(e.show.length, e.id);
 });
 test('the games played against the computer are the ones the app has', () => {
-  const said = entryOf('game-computer').a, games = DATA.add.filter((r) => /computer/.test(r[9]) && !r[0].includes('/')).map((r) => r[1]);
-  assert.ok(games.length > 3);
-  for (const g of games) assert.ok(said.includes(g), g);
-  assert.equal(said.split('.')[0].split(/, | and /).filter(Boolean).filter((g) => g !== 'and').length, games.length + (games.some((g) => / and /.test(g)) ? 1 : 0));
+  // The minigames are said as all but the ones without it. The others are named, each of them and nothing else.
+  const said = entryOf('game-computer').a.split('.')[0], cards = DATA.add.filter((r) => !r[0].includes('/')), has = (r) => /computer/.test(r[9]), mini = (r) => r[0].startsWith('mini-');
+  const [, not, named] = /^All the minigames except (.+), and (.+)$/.exec(said), list = (t) => t.split(/, | and /).sort();
+  assert.ok(cards.filter(mini).length > 15);
+  assert.deepEqual(list(not), cards.filter((r) => mini(r) && !has(r)).map((r) => r[1]).sort()); assert.deepEqual(list(named), cards.filter((r) => !mini(r) && has(r)).map((r) => r[1]).sort());
 });
 test('a question that goes on from the last one is left to the server, and an answer has related questions', () => {
   for (const q of ['and on paper?', 'how do I delete it?', 'what about learners?']) { assert.equal(match(q, { after: true }).kind, 'near', q); }

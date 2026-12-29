@@ -17,7 +17,7 @@ export async function playWaysUi(s, base, axe, found) {
 
   // The start page: under each game's name. A ready-made set says only what is in it.
   await p.goto(base + '/minigames'); await p.locator('.mk-card').first().waitFor();
-  assert.equal(await waysOf(p, 'Word bridge'), said(BOTH));
+  assert.equal(await waysOf(p, 'Word bridge'), said(ALL));
   assert.equal(await p.locator('.mk-kinds button').count(), 4, 'Only the kinds of game stand above the games');
   await kind(p, 'Sounds and speaking'); assert.equal(await waysOf(p, 'Hot potato'), 'In groups');
   await kind(p, 'Classroom games'); assert.equal(await waysOf(p, 'Noughts and crosses'), said(ALL)); assert.equal(await waysOf(p, 'Odd one out'), said(ALL));
