@@ -29,7 +29,7 @@ export async function startOwn(what: string) {
   const user = await read(`users/${uid}`), learner = user?.role === 'learner';
   return core.reserveOwnCall(adminDb, { uid, key: learner ? user!.learnerId : uid, learner, chatId: id, chat: await read(`chats/${id}`), connected: !!turn() }) as Promise<{ url: string; name: string } | null>;
 }
-const sfu = () => { const host = localStorage.getItem('mocksfu'); return host ? sfuService({ appId: 'app', token: localStorage.getItem('mocksfudown') ? 'wrong' : 'secret', host, fetcher: (u: string, o: RequestInit) => fetch(u, o) }) : null; };
+const sfu = () => { const host = localStorage.getItem('mocksfu'); return host ? sfuService({ appId: 'app', token: localStorage.getItem('mocksfudown') ? 'wrong' : 'secret', host, wait: 90000, fetcher: (u: string, o: RequestInit) => fetch(u, o) }) : null; }; // the stand-in makes every picture again itself, so a busy computer makes it slower than Cloudflare is
 /** Rooms for the groups of a class that is on our own tool; null when it is on Daily. */
 export async function startGroups(whats: string[]) {
   const [, classId] = whats[0].split(':'), c = await read(`classes/${classId}`);

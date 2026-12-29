@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [seven people, thirteen people, how much is sent]
+        what: [seven people, 9 whole pages, 11 whole pages, a class of 13, thirteen people, how much is sent]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
