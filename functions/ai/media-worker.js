@@ -1,5 +1,5 @@
 import {withCosts} from '../costs/callable.js';
-import {markCostFailure} from '../costs/context.js';
+import {costContext,markCostFailure} from '../costs/context.js';
 import {routedImageResponse} from './image-provider.js';
 import {liveMediaModelFor} from './live-routing.js';
 import {preparedScript} from './prepared-script.js';
@@ -19,6 +19,7 @@ import { againDone, againUndone, paidFor, takeId } from './listening-again.js';
 import { sameSpoken } from '../speech/talk.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
+import { settleKept } from './month-budget.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
 import { mediaFailureMessage } from './media-error.js';
 const PART=450*1024;
@@ -78,7 +79,7 @@ export async function saveTakes(db,classId,takes,tracks){
 export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',secrets:[],timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId'),operationId:['media',event.params.uid,event.params.jobId,event.params.assetId,event.data?.after.get('round')??0].join(':')},async()=>{
  if(event.data?.after.get('status')!=='queued')return;
  const db=getFirestore(),ref=event.data.after.ref,{uid,jobId,assetId}=event.params;
- let asset;
+ let asset,kept=null;
  try{
   const user=await getAuth().getUser(uid);
   const usagePolicy=await usageContext(db,{uid,token:{email:user.email,email_verified:user.emailVerified}});
@@ -97,10 +98,12 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    if(paidFor(a))await resumeFeature(tx,db,usagePolicy,'lessonAudio',{...use,finish:true});
    else await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio',{...use,finish:!a.round});
    // While the week is on, the line above held it in the month's limit too, and it is settled at what it cost.
-   let reservation=null;
+   // Otherwise it keeps back the most it could cost, and gives back the rest at the end.
+   let reservation=null;kept=null;
    if(usagePolicy.isAdmin||!usagePolicy.weekly){
     reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
     tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:20000000,month},{merge:true});
+    kept={budget,amount:reservation.amount,since:Date.now()};
    }
    tx.update(ref,{status:'running',startedAt:Timestamp.now(),...(reservation?{reservedMicroUsd:reservation.amount}:{}),...(a.kind==='audio'?{paidRound:a.round??0}:{})});return a;
   });
@@ -160,5 +163,8 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
   const now=(await ref.get()).data(),message=mediaFailureMessage(error);
   // The listening there was is still the one the teacher has.
   await ref.update(now?.before?againUndone(now,message):{status:'failed',error:message,failedAt:Timestamp.now()});
+ }finally{
+  // Whether or not it worked. Calls whose cost isn't known keep what was held.
+  if(kept)await settleKept(db,{...kept,generations:costContext.getStore().generations}).then(real=>ref.update({reservedMicroUsd:real})).catch(()=>console.error('ai_media_settlement_failed'));
  }
 }));
