@@ -7,6 +7,9 @@ import { callLinkUrl, openCall, readCallLink, takeHandoff, useOpenCall, type Cal
 import { callMe, DOOR, setCallMe } from '../lib/callEngine';
 import { CallScreen } from '../components/CallScreen';
 import { ShareOut } from '../components/ShareOut';
+import { UiIcon } from '../components/UiIcon';
+import { copyLink } from '../lib/shareLink';
+import { usePhone } from '../lib/useMedia';
 import { usePreview } from '../components/JoinPreview';
 import { isVisitorCode } from '../lib/visitors';
 import { JoinBox, JoinForm, JoinPage, keepName, savedName } from './JoinPage';
@@ -108,7 +111,7 @@ export function CallPage() {
 // Before joining: your camera and microphone, and your name. A meeting that hasn't started is asked about every few seconds.
 function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { code: string; link: CallLink; soon: boolean; onReady: (l: CallLink) => void; name: string; signedIn: boolean; onJoin: (name: string, mic: boolean, cam: boolean) => void }) {
   const [name, setName] = useState(() => known || savedName());
-  const [waits, setWaits] = useState(false);
+  const [waits, setWaits] = useState(false), phone = usePhone();
   const [room] = useState(() => link.url || DOOR); // one preview, also when the meeting starts meanwhile
   const p = usePreview({ url: room, title: link.title, kind: link.kind, code });
   const join = () => {
@@ -127,6 +130,6 @@ function Lobby({ code, link, soon, onReady, name: known, signedIn, onJoin }: { c
       status={soon ? 'The meeting hasn’t started yet' : 'On now'} foot={`This ${what} keeps a record of who was there.`}
       act={waits && soon ? <JoinBox title="You’re ready" acts={<button type="button" className="btn" onClick={() => setWaits(false)}>Leave</button>}>Stay on this page. You’ll join when {first} starts the meeting.</JoinBox>
         : <JoinForm name={name} setName={setName} fixed={signedIn} go={soon ? 'Join when the meeting starts' : 'Join'} onJoin={join} />}
-      after={<ShareOut link={callLinkUrl(code)} title={link.title} />} />
+      after={phone && <><button type="button" className="btn" onClick={() => void copyLink(callLinkUrl(code))}><UiIcon name="link" size={16} /> Copy link</button><ShareOut link={callLinkUrl(code)} title={link.title} /></>} />
   );
 }

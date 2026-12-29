@@ -6,6 +6,7 @@ import { db } from '../lib/firebase';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { copyText } from '../lib/copyText';
 import { classJoinLink, learnOrigin, lessonJoinLink, sessionJoinLink } from '../lib/site';
+import { ShareOut } from './ShareOut';
 import { WinCloseIcon } from './Window';
 import './joinProjector.css';
 
@@ -17,6 +18,9 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
   const [error, setError] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareSaid, setShareSaid] = useState(''); // here, because a notice would be behind the whole screen
+  const saidAt = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (shareSaid) saidAt.current?.scrollIntoView({ block: 'nearest' }); }, [shareSaid]);
   // Nobody can sign in to a class with no names yet, so say that before the code.
   const [noNames, setNoNames] = useState(false);
   useEffect(() => {
@@ -70,7 +74,7 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
         <p className="join-projector-go">Or go to <b>{address}</b> and type this code</p>
         <strong>{lessonCode ? `${lessonCode.slice(0, 3)} ${lessonCode.slice(3)}` : classCode}</strong>
         <p>{lessonCode ? 'Then type your name.' : noNames ? <span role="note">No learners in this class yet. {HOW_LEARNERS_JOIN}</span> : 'Then type your name and your PIN.'}</p>
-        <button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button>{copyError && <span role="alert">We couldn’t copy the link. Learners can type the class code instead.</span>}</div>
+        <button type="button" className="btn" onClick={() => void copyText(url).then(() => setCopied(true)).catch(() => setCopyError(true))}>{copied ? 'Link copied' : 'Copy join link'}</button><ShareOut link={url} title={lesson?.title ?? className} onSaid={setShareSaid} />{shareSaid && <span ref={saidAt} role="alert">{shareSaid}</span>}{copyError && <span role="alert">We couldn’t copy the link. Learners can type the class code instead.</span>}</div>
     </div>
     <footer>Press Esc to return to the {lesson ? 'lesson' : 'class'}.</footer>
   </div>;

@@ -2111,6 +2111,9 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
   .frame-foot > .foot-status > .exam-clock { font-size: 12px; }
   .frame-foot > .foot-status:has(> .exam-clock) + .foot-acts { flex: none; margin-left: auto; }
   .frame-foot > .foot-status:has(> .exam-clock) + .foot-acts .btn { flex: none; }
+  /* A lesson looked through on a small phone: the words at the left give way, never the name of the button. */
+  .lesson-layout:not(.learner) .frame-foot > .hint:not(:empty) + .foot-acts:not(:has(.show-answers)) { flex: none; margin-left: auto; }
+  .lesson-layout:not(.learner) .frame-foot > .hint:not(:empty) + .foot-acts:not(:has(.show-answers)) > .btn { flex: none; }
 
   /* Inputs at 16 px so phones don't zoom in when you tap them */
   input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em); }
@@ -2961,6 +2964,7 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .notes-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 6px 3px; border-bottom: 1px solid var(--hair); background: var(--paper-soft); }
 .notes-tools .tool { min-width: 30px; height: 30px; padding: 0 6px; }
 .notes-tools .tool:hover { background: var(--surface); } .notes-tools .tool.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+html[data-phone] .notes-tools { gap: 0; padding: 0; } html[data-phone] .notes-tools .tool.tool { min-width: 44px; height: 44px; min-height: 44px; max-height: none; }
 .notes-body .ProseMirror { min-height: 90px; padding: 8px 12px; font: 14px/1.55 var(--sans); outline: none; }
 .lp-notes .notes-body .ProseMirror { min-height: 240px; }
 .notes-body .ProseMirror p { margin: 0 0 6px; } .notes-body .ProseMirror h3 { font: 600 15px var(--serif); margin: 8px 0 4px; } .notes-body .ProseMirror ul, .notes-body .ProseMirror ol { margin: 0 0 6px; padding-left: 20px; }
@@ -3103,7 +3107,8 @@ html, body { background: var(--page); }
 .lh-carry { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 52px 14px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--hair); box-shadow: inset 3px 0 0 var(--accent); text-decoration: none; color: inherit; }
 .lh-carry:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .lh-carry-title { font: 17px var(--serif); }
-.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font-size: 15px; }
+.lh-carry { background: var(--accent-strong); border-color: transparent; box-shadow: none; } .lh-carry, .lh-carry :is(.eyebrow, .hint, .lh-carry-title) { color: #fff; } .lh-carry:hover { border-color: transparent; filter: brightness(1.06); }
+.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--accent-strong); font-size: 15px; }
 .lh-threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lh-threads a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; text-decoration: none; color: inherit; font: 14px var(--serif); }
 .lh-threads a:hover { background: var(--tint); }
@@ -3116,6 +3121,8 @@ html, body { background: var(--page); }
 .lh-hero .lh-cover svg { width: 100%; height: 100%; }
 .page-cover { aspect-ratio: auto; }
 @media (max-width: 900px) { .lh-hero { grid-template-columns: 1fr; } .lh-hero .lh-cover { order: -1; height: clamp(110px, 22vw, 180px); min-height: 0; } }
+/* On a phone the cover is a band once the learner has worked here: the next thing to do is on the first screen. */
+@media (max-width: 640px) { .lh-hero:not(.is-new) .lh-cover { height: 56px; } .lh-hero:not(.is-new) .lh-hello { padding: 12px 20px 14px; } }
 .home { flex-wrap: nowrap; }
 .home main { flex: 1 1 auto; }
 .home .attention { flex: 0 0 320px; max-width: 320px; }
@@ -3300,6 +3307,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .live-card .lc-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 @media (max-width: 640px) {
   .mode-list .desktop-only { display: none; }
+  .live-card { position: relative; } .live-card:has(> .lc-text) > .live-dot { position: absolute; top: 18px; right: 18px; }
   .live-card .lc-text { flex: 1 1 100%; }
   .live-card > .btn { flex: 1 1 0; justify-content: center; }
 }

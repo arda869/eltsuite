@@ -1,8 +1,8 @@
-import { monthUse } from './month-budget.js';
+import { countBefore, monthIsOut, monthUse, nextMonth } from './month-budget.js';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
-import { AI_FEATURES, validateLimits } from './feature-usage.js';
+import { AI_FEATURES, isAdminAccount, validateLimits } from './feature-usage.js';
 import { isGenerationAdmin } from './allowance.js';
 import { MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD } from './budget.js';
 import { validateReleases, validateTestingAccess } from './feature-release.js';
@@ -22,9 +22,9 @@ export const capAfter=(now,on,typed)=>!on?undefined:!now.on?WEEKLY_MONTHLY_LIMIT
 const worth={task:JOB_RATES.taskMake.base,picture:JOB_RATES.picture.base,plan:JOB_RATES.lessonPlan.base};
 async function weekSettings(db){
  const settings=await readWeeklySettings(db),used=await monthUse(db,settings.on);
- return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared};
+ return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared,monthOut:monthIsOut(settings.monthCapMicroUsd-used.all),monthStartsAgainAt:nextMonth()};
 }
-export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSeconds:30},async req=>{
+export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSeconds:60},async req=>{
  if(!req.auth)throw new HttpsError('unauthenticated','Sign in with your own super-admin account.');
  const db=getFirestore();
  if(!await isGenerationAdmin(db,req.auth))throw new HttpsError('permission-denied','Only verified super admins can manage AI allowances.');
@@ -42,7 +42,9 @@ export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSec
  if(action==='weekLookBack')return lookBack(db);
  if(action==='weekSave'){
   const next=validateWeek(req.data),ref=weeklySettingsRef(db);
-  await db.runTransaction(async tx=>{const p=await tx.get(ref),now=weeklySettings(p.data());if(now.version!==req.data.version)throw new HttpsError('aborted','Another super admin changed the weekly allowance. Reload it before saving.');const cap=capAfter(now,next.on,req.data.monthCapMicroUsd),saved={...next,...(cap===undefined?{}:{monthCapMicroUsd:cap}),version:now.version+1,updatedBy:req.auth.uid,updatedAt:Date.now()};tx.set(ref,saved);tx.set(onRef(db),{on:saved.on});tx.create(db.collection('aiWeeklySettingsAudit').doc(),saved);});
+  // What had no monthly budget until now starts from what it has already cost this month.
+  const before=next.on&&!(await readWeeklySettings(db)).on?await countBefore(db,isAdminAccount):null;
+  await db.runTransaction(async tx=>{const p=await tx.get(ref),now=weeklySettings(p.data());if(now.version!==req.data.version)throw new HttpsError('aborted','Another super admin changed the weekly allowance. Reload it before saving.');const cap=capAfter(now,next.on,req.data.monthCapMicroUsd),saved={...next,...(cap===undefined?{}:{monthCapMicroUsd:cap}),version:now.version+1,updatedBy:req.auth.uid,updatedAt:Date.now()};tx.set(ref,saved);if(before&&!now.on)tx.set(before.ref,before.record);tx.set(onRef(db),{on:saved.on});tx.create(db.collection('aiWeeklySettingsAudit').doc(),saved);});
   return weekSettings(db);
  }
  if(typeof uid!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Choose a user.');

@@ -223,7 +223,7 @@ function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const here = useLocation(), held = useSlidingPage(), { pathname } = held ?? here;
   // A video takes an address of its own at its first Save, and nothing in it may start again: VideoEditor sees to that.
   const place = pathname.replace(/^\/media\/video\/.*/, '/media/video');
-  return <Held.Provider value={held}><AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError></Held.Provider>;
+  return <Held.Provider value={held}><KeptScroll at={held ?? here} /><AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError></Held.Provider>;
 }
 
 function NoAccess() {
@@ -407,7 +407,6 @@ createRoot(document.getElementById('root')!).render(
     <FirestoreRecovery />
     <AuthProvider>
       <BrowserRouter>
-        <KeptScroll />
         <SpellingAssistant />
         <SiteGate />
         <PageAhead />

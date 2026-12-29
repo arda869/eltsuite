@@ -63,7 +63,7 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
       for (let el = spot.parentElement; el; el = el.parentElement) {
         const page = el === document.scrollingElement;
         if (!page && !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
-        el.scrollTop += Math.max(0, wordsBox(spot).bottom + 16 - (page ? top : Math.min(top, el.getBoundingClientRect().bottom)));
+        el.scrollTop += Math.max(0, wordsBox(spot).bottom + 8 - (page ? top : Math.min(top, el.getBoundingClientRect().bottom)));
       }
     };
     show();

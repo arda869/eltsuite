@@ -10,7 +10,7 @@ import './week.css';
 
 /** A job by its name in functions/ai/weekly-estimates.js, with its seconds or characters if it has a size. */
 export type AiUse = string | [job: string, size: number];
-export type AiWeek = { on: boolean; noLimit?: boolean; none?: boolean; shared?: boolean; startsAgainAt?: number; usedPercent?: number; jobs?: Record<string, [base: number, unit: number]> };
+export type AiWeek = { on: boolean; noLimit?: boolean; none?: boolean; monthOut?: boolean; monthStartsAgainAt?: number; shared?: boolean; startsAgainAt?: number; usedPercent?: number; jobs?: Record<string, [base: number, unit: number]> };
 
 /** Where a teacher sees their week. The AI windows' foot links to it. */
 export const AI_WEEK_HREF = '/settings#set-group-plan';
@@ -81,11 +81,12 @@ export function percentFor(week: AiWeek | null, uses: AiUse[]): number | null {
   for (const use of uses) { const [job, size] = typeof use === 'string' ? [use, 0] : use, rate = week.jobs[job]; if (!rate) return null; sum += rate[0] + rate[1] * size; }
   return sum;
 }
-export type Stop = 'none' | 'never' | 'over' | 'left' | '';
+export type Stop = 'none' | 'month' | 'never' | 'over' | 'left' | '';
 /** Why a job can't start now, if it can't: said before anything starts, never after. */
 export function stopFor(week: AiWeek | null, uses: AiUse[]): Stop {
   if (!week?.on || week.noLimit) return '';
   if (week.none) return 'none';
+  if (week.monthOut) return 'month';
   const needs = percentFor(week, uses), left = 100 - (week.usedPercent ?? 0);
   if (needs !== null && needs > 100) return 'never';
   if (left <= 0) return 'over';
@@ -94,6 +95,7 @@ export function stopFor(week: AiWeek | null, uses: AiUse[]): Stop {
 /** How many of these, in order, fit in what is left. */
 export function thatFit(week: AiWeek | null, jobs: AiUse[][]): number {
   if (!week?.on || week.noLimit) return jobs.length;
+  if (week.monthOut) return 0;
   let left = 100 - (week.usedPercent ?? 0), n = 0;
   for (const uses of jobs) { left -= percentFor(week, uses) ?? 0; if (week.none || left < -1e-9) break; n++; }
   return n;
@@ -103,9 +105,12 @@ export const usesWords = (n: number) => (n < 1 ? 'Uses less than 1% of this week
 export const startsAt = (now = Date.now()) => { const d = Math.floor(now / 864e5); return (d - ((d + 3) % 7) + 7) * 864e5; };
 export const startsDay = (timeZone?: string, now = Date.now()) => new Date(startsAt(now)).toLocaleDateString('en-GB', { weekday: 'long', timeZone });
 const again = () => `Starts again on ${startsDay()}.`;
+/** The limit for all teachers together is used up: nobody’s doing, and it says when it is back, by the reader’s own clock. */
+export const monthOutWords = (week: AiWeek) => `The AI that all teachers share has been used up for this month. It starts again on ${new Date(week.monthStartsAgainAt ?? Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. All your work is safe, and everything that doesn’t use AI still works.`;
 export function stopWords(week: AiWeek, uses: AiUse[], why = stopFor(week, uses)): string {
   const whose = week.shared ? 'this class’s AI for the week' : 'this week’s AI';
   if (why === 'none') return week.shared ? 'The class owner’s plan doesn’t include making things with AI. Everything else in ELT Suite works.' : 'Your plan doesn’t include making things with AI. Everything else in ELT Suite works, and what you’ve made is still here.';
+  if (why === 'month') return monthOutWords(week);
   if (why === 'never') return 'This needs more than a whole week’s AI, so it can’t be made. Choose something shorter or smaller.';
   if (why === 'left') return `This needs about ${pct(percentFor(week, uses) ?? 0)}, and there’s ${gone(100 - (week.usedPercent ?? 0))} of ${whose} left. ${again()}`;
   if (why === 'over') return `${week.shared ? 'This class has used all of its AI for this week. It comes from the class owner’s allowance.' : 'You’ve used all of this week’s AI.'} ${again()} All your work is safe, and everything that doesn’t use AI still works.`;
@@ -166,4 +171,9 @@ export function useAiUsed(): number | null {
   useEffect(() => { setOn(false); return uid ? onSnapshot(doc(db, 'publicSettings', 'aiWeek'), (s) => setOn(s.data()?.on === true), () => setOn(false)) : undefined; }, [uid]);
   useEffect(() => { setUse(null); return uid && on ? onSnapshot(doc(db, 'aiWeekUse', uid), (s) => setUse(s.data() ?? {}), () => setUse(null)) : undefined; }, [uid, on]);
   return on && use ? (use.week === weekNow() ? use.percent ?? 0 : 0) : null;
+}
+/** Under a teacher’s week in Settings, only while the AI that all teachers share is used up for the month. */
+export function AiMonthOut() {
+  const week = useAiWeek();
+  return week?.monthOut ? <p className="hint" role="status">{monthOutWords(week)}</p> : null;
 }

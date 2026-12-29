@@ -166,7 +166,8 @@ async function slides(s, BASE) {
   await into(); await lesson(f).waitFor(); assert.deepEqual((await moves()).filter((m) => 'page' in m), [{ page: 'in' }]);
   assert.equal(await f.evaluate(() => document.documentElement.dataset.slide), undefined, 'nothing of it stays');
   await f.getByRole('button', { name: 'Learners', exact: true }).tap(); assert.deepEqual((await moves()).map((m) => m.ms), [180], 'the tab');
-  await back(f); assert.equal(await where(f), '/classes'); assert.deepEqual((await moves()).filter((m) => 'page' in m), [{ page: 'back' }]);
+  await back(f); await until(f, 'Back isn’t the first tab', async () => (await where(f)) === cls); assert.deepEqual((await moves()).filter((m) => 'page' in m), [], 'back to the first tab, the page stays');
+  await back(f); await until(f, 'Back isn’t the classes', async () => (await where(f)) === '/classes'); assert.deepEqual((await moves()).filter((m) => 'page' in m), [{ page: 'back' }]);
   await f.getByRole('link', { name: 'People' }).tap(); await until(f, 'People doesn’t open', async () => (await where(f)) === '/people'); assert.deepEqual((await moves()).filter((m) => 'page' in m), [], 'a place along the bottom changes at once');
   await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await settled(f); await moves(); const next = f.getByRole('button', { name: /^Next task/ });
   await next.tap(); await settled(f); assert.deepEqual((await moves()).map((m) => [m.part.split(' ')[0], m.ms]), [['frame-head', 180], ['frame-body', 180]]);

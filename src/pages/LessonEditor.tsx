@@ -131,7 +131,7 @@ import { PhoneSheet } from '../components/phone/PhoneSheet';
 import { NeedYou, PhoneTeach, type TeachSheet } from '../components/PhoneTeach';
 import { ClassTools, type ClassTool } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
-import { ModeMenu, type Mode } from '../components/ModeMenu';
+import { CORRECT_WORDS, ModeMenu, type Mode } from '../components/ModeMenu';
 import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/LessonChat';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
@@ -2340,6 +2340,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const ic = (name: string) => phone && <UiIcon name={name} size={22} />;
   const moreRows = (role?: 'menuitem') => (
     <>
+      {onlyOpens && canEdit && (isFile || c?.status === 'active') && <span className="pt-more-say hint">{CORRECT_WORDS}</span>}
       {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>{ic('present')}Teach live</button>}
       {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>{ic('eye')}
         View as a learner…

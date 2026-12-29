@@ -98,7 +98,7 @@ export function LearnerJoin(_: { home?: boolean }) {
       <form className="jn-step" onSubmit={submit} noValidate>
         <CodeChip raw={code} onChange={again} />
         <h1>Hello. Who are you?</h1>
-        <NameField max={LEARNER_NAME_MAX} value={name} onChange={setName} hint="Write it the same way as your teacher." error={missing.name} />
+        <NameField max={LEARNER_NAME_MAX} value={name} onChange={setName} hint="Write it the same way as your teacher. For example: Mia Chan" error={missing.name} />
         <fieldset className="jn-field">
           <legend>{usePassword ? 'Your password' : 'Your PIN'}</legend>
           <div className="jn-pin-row">
