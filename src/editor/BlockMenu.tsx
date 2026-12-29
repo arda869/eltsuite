@@ -348,7 +348,6 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
           if (d instanceof HTMLElement && e.clientY >= d.getBoundingClientRect().top - 2 && e.clientY <= d.getBoundingClientRect().bottom + 2) { pos = start + off; t = d; }
         });
       }
-      const isTable = editor.state.doc.nodeAt(pos)?.type.name === 'table';
       // Once an element (a question, a box, a table…) is being edited, its dots are in its rail (ElementBar).
       const own = !!elements?.(editor.state.doc.nodeAt(pos)?.type.name ?? '');
       const lifted = (own && t.matches('.el-lift')) || liftedAt(pos, own);
@@ -361,8 +360,7 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
       // The + for a new line shows where that line goes: in the space under this block.
       const next = t.nextElementSibling as HTMLElement | null;
       const gap = next ? Math.max(0, next.getBoundingClientRect().top - r.bottom) / 2 : 4;
-      // A table's handles sit above its top-left corner, clear of the row and column handles.
-      const top = isTable ? (r.top - w.top) / z - 14 : (r.top - w.top) / z + Math.min(lh, 24, r.height / z) / 2;
+      const top = (r.top - w.top) / z + Math.min(lh, 24, r.height / z) / 2;
       const left = (r.left - w.left) / z - HANDLE_GAP;
       const below = (r.bottom + gap - w.top) / z;
       setHover((old) => (old && old.pos === pos && old.own === own && old.lifted === lifted && Math.abs(old.top - top) < 0.5 && Math.abs(old.left - left) < 0.5 && Math.abs(old.below - below) < 0.5 ? old : { pos, top, left, below, own, lifted }));
@@ -408,13 +406,14 @@ export function BlockHandles({ editor, host, space, elements }: { editor: Editor
             <UiIcon name="plus" />
           </button>
           <span className={'line-add-guide' + cls} style={{ top: hover.below }} aria-hidden="true" />
-          {!hover.lifted && <span
+          {/* A table's own corner moves it (TableHandles). */}
+          {!hover.lifted && node.type.name !== 'table' && <span
             className={'block-handle' + cls}
             style={{ top: hover.top, left: hover.left }}
             role="button"
             tabIndex={visible ? 0 : -1}
-            aria-label={node?.type.name==='table'?'Table: drag to move, click for options':'Drag to move, click for options'}
-            data-tip={node?.type.name==='table'?'Move table · click to move or delete the whole table':'Drag to move · click for options'}
+            aria-label="Drag to move, click for options"
+            data-tip="Drag to move · click for options"
             onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setMenu({pos:hover.pos,anchor:e.currentTarget.getBoundingClientRect()});}}}
             onMouseEnter={keep}
             onMouseLeave={() => !menu && later()}

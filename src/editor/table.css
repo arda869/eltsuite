@@ -13,8 +13,9 @@
 .ProseMirror table .selectedCell::after { content: ''; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); pointer-events: none; }
 
 /* Handles: a row's at its left, a column's above it, the whole table's at the corner, its size at the other. */
-.tbl-corner { position: absolute; z-index: 5; display: grid; place-items: center; width: 14px; height: 14px; margin: -20px 0 0 0; padding: 0; border: 0; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--soft); cursor: pointer; }
+.tbl-corner { position: absolute; z-index: 5; display: grid; place-items: center; width: 14px; height: 14px; margin: -20px 0 0 0; padding: 0; border: 0; border-radius: 4px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair-strong); color: var(--soft); cursor: grab; touch-action: none; }
 .tbl-corner:hover { color: var(--ink); }
+.tbl-corner:active { cursor: grabbing; }
 .tbl-size { position: absolute; z-index: 5; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--accent); cursor: nwse-resize; touch-action: none; }
 .tbl-size::before { content: ''; position: absolute; inset: -6px; }
 .tbl-guide { position: absolute; z-index: 6; background: var(--accent); pointer-events: none; }

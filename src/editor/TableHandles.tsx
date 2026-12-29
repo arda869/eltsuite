@@ -1,4 +1,5 @@
 import { zoomOf } from '../lib/zoom';
+import { dragBlock } from './liftDrag';
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { TableMap } from '@tiptap/pm/tables';
@@ -163,7 +164,7 @@ export function TableHandles({ editor, host }: { editor: Editor; host: HTMLEleme
     <>
       {s && !drawn && (
         <>
-          <button type="button" tabIndex={-1} className="tbl-corner" style={{ top: s.top, left: s.left - 23 }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(editor, 'table', { pos: s.tablePos, r: 0, c: 0 })} onPointerDown={menu('table')} aria-label="Select the table" data-tip="Select the table"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden="true"><path d="M1 1h8v8H1zM5 1v8M1 5h8" /></svg></button>
+          <button type="button" tabIndex={-1} className="tbl-corner" style={{ top: s.top, left: s.left - 23 }} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(editor, 'table', { pos: s.tablePos, r: 0, c: 0 })} onPointerDown={(e) => { menu('table')(e); if (e.button === 0) dragBlock(editor, s.tablePos, e, { onStart: () => setSpot(null) }); }} aria-label="Table: click to select, drag to move" data-tip="Click to select the table · drag to move it">{dots(false)}</button>
           <button type="button" tabIndex={-1} className="tbl-handle row" style={{ top: s.cell.top + s.cell.h / 2, left: s.left - 23 }} onPointerDown={(e) => { menu('row')(e); startMove(e, 'row'); }} aria-label="Row: click to select, drag to move" data-tip="Click to select the row · drag to move it">{dots(false)}</button>
           <button type="button" tabIndex={-1} className="tbl-handle col" style={{ top: s.top - 13, left: s.cell.left + s.cell.w / 2 }} onPointerDown={(e) => { menu('column')(e); startMove(e, 'column'); }} aria-label="Column: click to select, drag to move" data-tip="Click to select the column · drag to move it">{dots(true)}</button>
           <span className="tbl-size" style={{ top: s.bottom, left: s.right }} onPointerDown={startSize} aria-hidden="true" />
