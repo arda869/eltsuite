@@ -26,7 +26,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   const [lost, setLost] = useState('');
   const phone = usePhone(), [low, setLow] = useState(false); // on a phone the line is at the foot of the screen, or at the top when the button is there
   const layer = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), me = useRef<Moving>();
-  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, back: 0, opening: 0, rect: '', el: null as HTMLElement | null, keys: false, place: null as null | { name: string; ready: boolean } });
+  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, back: 0, opening: 0, rect: '', el: null as HTMLElement | null, keys: false, seen: null as HTMLElement | null, place: null as null | { name: string; ready: boolean } });
 
   // Home, and back to sleep: unless Schwa was asked something else on the way.
   const mine = useRef(schwa().now), sleep = () => { if (schwa().now === mine.current) rest(); };
@@ -104,7 +104,10 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       if (a.lost) { a.lost = false; setLost(''); }
       a.el = target;
       const r = target.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > innerHeight) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
+      // Off the screen, or under a phone's bar at the foot (looked at once for each thing: some are in that bar).
+      const over = a.seen === target ? null : document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      a.seen = target;
+      if (r.top < 0 || r.bottom > innerHeight || (over && !target.contains(over) && !over.contains(target) && !layer.current?.contains(over))) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
       const b = target.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].map(Math.round).join();
       if (key === a.rect) return;
       const first = !a.rect;

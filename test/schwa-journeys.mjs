@@ -251,6 +251,8 @@ async function onPhone(s, BASE, { axe }) {
   must(!wrong.length, `Show me went wrong on a phone:\n${wrong.join('\n')}`);
   // Not in a lesson, not while teaching; and away when it is put away in Settings.
   const lesson = `${cls}/lesson/${demo.itemId}`; await f.goto(lesson); await f.locator('.pho-back').waitFor(); await f.waitForTimeout(1500); must(!(await btn(f).count()), 'Schwa was in a lesson on a phone');
+  // A lesson started on a computer, opened on the phone.
+  await f.evaluate(async ([c, itemId]) => { const { setLive } = await import('/src/lib/live.ts'); await setLive(c, { teaching: true, itemId, taskId: 'read', teacherUid: 'teacher1', teacherName: 'Arda' }); }, [demo.classId, demo.itemId]);
   await f.goto(`${lesson}?teach=1`); await f.getByRole('button', { name: 'End the lesson' }).waitFor(); must(!(await btn(f).count()), 'Schwa was there while teaching on a phone');
   await f.goto(`${BASE}/settings#set-schwa`); await btn(f).waitFor(); await f.getByRole('switch', { name: 'Schwa in the bar' }).tap(); await btn(f).waitFor({ state: 'detached', timeout: 5000 });
   await f.context().close();
