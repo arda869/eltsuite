@@ -123,6 +123,12 @@
 .ttb-ev.picked { z-index: 4; box-shadow: inset 3px 0 0 var(--ev), 0 0 0 2px var(--ev), 0 10px 24px -10px var(--shadow); }
 .ttb-ev.lifted { opacity: .32; }
 .ttb-ev.landing { z-index: 6; pointer-events: none; box-shadow: inset 3px 0 0 var(--ev), 0 0 0 1px color-mix(in srgb, var(--ev) 55%, transparent), 0 16px 34px -12px rgba(0, 0, 0, .3); }
+.ttb-ev.landing.by-finger { background: color-mix(in srgb, var(--ev) 12%, transparent); box-shadow: none; outline: 2px dashed color-mix(in srgb, var(--ev) 70%, var(--ink)); outline-offset: -2px; } .ttb-ev.landing.by-finger > * { visibility: hidden; }
+/* What a finger carries: the name, and the time it would have. */
+.ttb-lift.ttb-lift { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: max-content; min-width: 132px; max-width: 260px; padding: 10px 16px 10px 18px; border-radius: 14px; font: 14px/1.35 var(--sans); color: var(--ink); overflow: hidden; }
+.ttb-lift::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--ev); }
+.ttb-lift b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ttb-lift span { font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--ink) 78%, var(--paper)); white-space: nowrap; }
 .ttb-ev.sizing { z-index: 6; box-shadow: inset 3px 0 0 var(--ev), 0 0 0 2px var(--ev), 0 16px 34px -12px rgba(0, 0, 0, .3); }
 .ttb-ev-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; cursor: ns-resize; }
 .ttb-ev-grip::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 20px; height: 3px; margin-left: -10px; border-radius: 2px; background: var(--ev); opacity: 0; transition: opacity var(--t-show) var(--e-move); }

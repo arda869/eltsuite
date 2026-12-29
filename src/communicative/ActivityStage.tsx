@@ -7,6 +7,7 @@ import { ProgressPanel, type PaneCommand, type PaneExtras } from './ProgressPane
 import { ActivitySide, usePhone, FitBox, MainAction, PlayerPiece, PlayersRow, PromptCard, callName, pieceLetters, playerColour, playerColours, useFitFrame } from './players';
 import { whatNow } from './whatNow';
 import { KEYS_SAY, notForGame, useGameKeys } from '../lib/gameKeys';
+import { carry, mayCarry } from '../lib/touch';
 import { keyed } from '../minigames/together';
 import { useTaskInteraction } from './wayContext';
 import type { JSONContent } from '@tiptap/core';
@@ -266,10 +267,17 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
       else if (step && up) { taken(); if (n + step >= 0 && n + step < order.length) { keyed(e.currentTarget, { moved: true }); move(n, n + step); setLiftSaid(`${n + step + 1} of ${order.length}`); } }
       else if (step) { const next = flipBox.current?.querySelector<HTMLElement>(`[data-flip="${CSS.escape(order[n + step] ?? '')}"]`); taken(); next?.focus(); }
     } });
+  // With a finger: the grip or the number goes at once, the rest of it after a moment's hold.
+  const ordering = useRef({ order, move });
+  ordering.current = { order, move };
+  const byFinger = (id: string) => (e: React.PointerEvent<HTMLElement>) => canAct && !(e.target as Element).closest('button, a, input, textarea, audio, video') && carry(e, {
+    hold: (e.target as Element).closest('.ca-strip-grip, .ca-rank-n, .n') ? 0 : 200, onto: '[data-lift]', within: e.currentTarget.parentElement,
+    drop: (to) => { const { order: now, move: go } = ordering.current; if (to) go(now.indexOf(id), now.indexOf(to.dataset.flip ?? '')); },
+  });
   const orderControls = (index: number, label: string) => <span className="ca-move-tools"><button type="button" aria-label={`Move ${label} up`} disabled={!canAct || index === 0} onClick={() => move(index, index - 1)}>↑</button><button type="button" aria-label={`Move ${label} down`} disabled={!canAct || index === order.length - 1} onClick={() => move(index, index + 1)}>↓</button></span>;
-  const ranked = () => <div className={c.settings.layout === 'diamond' ? 'ca-diamond ca-diamond-live' : 'ca-rank'}>{order.map((id, n) => {
+  const ranked = () => <div className={c.settings.layout === 'diamond' ? 'ca-diamond ca-diamond-live' : 'ca-rank'} ref={mayCarry}>{order.map((id, n) => {
     const item = itemById(id); if (!item) return null;
-    return <div key={id} data-flip={id} role="group" {...liftOf(id, n, item.title || plainText(item.content))} className={`ca-rank-item ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''}`} draggable={canAct} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-rank-n">{n + 1}</span><span>{body(item)}</span>{orderControls(n, item.title || `item ${n + 1}`)}</div>;
+    return <div key={id} data-flip={id} role="group" {...liftOf(id, n, item.title || plainText(item.content))} className={`ca-rank-item ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''}`} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-rank-n">{n + 1}</span><span>{body(item)}</span>{orderControls(n, item.title || `item ${n + 1}`)}</div>;
   })}</div>;
   const agreement = <div className="ca-agreement-card"><div className="ca-agree">{s.people.map(p => <span key={p.id} className={s.agreed.includes(p.id) ? 'yes' : 'wait'} title={`${p.name}: ${s.agreed.includes(p.id) ? 'agrees' : 'waiting'}`}>{avatar(p)}</span>)}</div><p role="status">{s.submitted ? 'Everyone has agreed.' : `${s.agreed.length} of ${s.people.length} have agreed.`}</p>{!teacher && <button type="button" className="btn primary small-btn" disabled={!canAct || s.agreed.includes(selfId)} onClick={() => send({ type: 'agree' })}>{s.agreed.includes(selfId) ? 'Agreed' : 'We agree'}</button>}</div>;
   // Whose turn it is shows in the side (the players row and the line under the card), never in a strip above.
@@ -324,9 +332,9 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     }
     case 'strips':
       // Torn paper strips you drag into order. Keyboard: liftOf, above.
-      inner = <><ol className={`ca-strips ca-torn ${dragging ? 'is-dragging' : ''}`} aria-label="Story strips">{order.map((id, n) => {
+      inner = <><ol className={`ca-strips ca-torn ${dragging ? 'is-dragging' : ''}`} aria-label="Story strips" ref={mayCarry}>{order.map((id, n) => {
         const item = itemById(id); if (!item) return null;
-        return <li key={id} data-flip={id} className={`ca-strip ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''} ${s.checked && s.correct ? 'ok' : ''}`} {...liftOf(id, n, item.title || plainText(item.content))} draggable={canAct} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-strip-grip" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span><span className="ca-strip-text">{body(item)}</span></li>;
+        return <li key={id} data-flip={id} className={`ca-strip ${dragging === id ? 'lift' : ''} ${dropAt === n && dragging !== id ? 'drop' : ''} ${s.checked && s.correct ? 'ok' : ''}`} {...liftOf(id, n, item.title || plainText(item.content))} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => { setDragging(''); setDropAt(-1); }} onDragOver={e => { e.preventDefault(); if (dropAt !== n) setDropAt(n); }} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); setDragging(''); setDropAt(-1); }}><span className="ca-strip-grip" aria-hidden="true"><i /><i /><i /><i /><i /><i /></span><span className="ca-strip-text">{body(item)}</span></li>;
       })}</ol>{agreement}<button type="button" className="btn ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Not quite. Move the strips and try again.'}</p>}</>;
       break;
     case 'dominoes':
@@ -351,10 +359,10 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
         </>;
         break;
       }
-      inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'}>{order.map((id, n) => {
+      inner = <><div className={c.kind === 'dominoes' ? 'ca-chain' : 'ca-strips'} ref={mayCarry}>{order.map((id, n) => {
         const item = itemById(id); if (!item) return null;
         const tile = item.dominoRight ? {left:item.title,leftPicture:item.picture,right:item.dominoRight.text,rightPicture:item.dominoRight.picture} : dominoTiles(c.items).find(t => t.id === id)!;
-        return <div data-flip={id} role="group" {...liftOf(id, n, c.kind === 'dominoes' ? `${tile.left} | ${tile.right}` : item.title || plainText(item.content))} className={c.kind === 'dominoes' ? 'ca-domino' : 'ca-strip'} key={id} draggable={canAct} onDragStart={e => e.dataTransfer.setData('text/plain', id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); }}><span className="n">{n + 1}</span>{c.kind === 'dominoes' ? <><span><Picture item={{...item,picture:tile.leftPicture}}/>{tile.left}</span><span><Picture item={{...item,picture:tile.rightPicture}}/>{tile.right}</span></> : <span>{body(item)}</span>}{orderControls(n, item.title || `strip ${n + 1}`)}</div>;
+        return <div data-flip={id} role="group" {...liftOf(id, n, c.kind === 'dominoes' ? `${tile.left} | ${tile.right}` : item.title || plainText(item.content))} className={c.kind === 'dominoes' ? 'ca-domino' : 'ca-strip'} key={id} draggable={canAct} onPointerDown={byFinger(id)} onDragStart={e => e.dataTransfer.setData('text/plain', id)} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(order.indexOf(e.dataTransfer.getData('text/plain')), n); }}><span className="n">{n + 1}</span>{c.kind === 'dominoes' ? <><span><Picture item={{...item,picture:tile.leftPicture}}/>{tile.left}</span><span><Picture item={{...item,picture:tile.rightPicture}}/>{tile.right}</span></> : <span>{body(item)}</span>}{orderControls(n, item.title || `strip ${n + 1}`)}</div>;
       })}</div><button type="button" className="btn primary ca-go" disabled={!canAct} onClick={() => send({ type: 'check' })}>Check the order</button>{s.checked && <p role="status">{s.correct ? 'The order is correct.' : 'Check the order and try again.'}</p>}</>;
       break;
     case 'memory': {
