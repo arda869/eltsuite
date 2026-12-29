@@ -350,8 +350,9 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await teach(p, s.at); await here(p, d, { Mia: {}, Leo: {}, Sara: {}, Ken: { voice: 'blocked' }, Ana: {}, Yuki: { net: 'weak' } }); await call(p);
     const pane = p.locator('.rm-pane'), row = (n) => pane.locator('.rm-body .rm-row', { hasText: n });
     await seat(p, d, 'mock:/class', Object.fromEntries(['Mia', 'Leo', 'Sara', 'Ken', 'Ana', 'Yuki'].map((n) => [n, { audio: n === 'Mia' }])));
-    // One number for who is here, the same as in the bar.
-    const n = (await p.locator('.live-chip-here').innerText()).match(/\d+/)[0]; need(n === '6', 'The bar counts ' + n);
+    // One number for who is here, the same as in the bar. The bar shows news of who is here twice a second at most (usePresence).
+    const n = async () => (await p.locator('.live-chip-here').innerText()).match(/\d+/)[0];
+    await until(async () => await n() === '6', 'The bar doesn’t count 6').catch(async (e) => { throw new Error(`${e.message} but ${await n()}`); });
     await pane.locator('.cv-line', { hasText: '6 here' }).waitFor();
     // Everyone is listed, with one button for the microphone that says what it does; a problem says what is happening.
     await row('Ken').getByText('Microphone blocked. Ken can see how to fix this.').waitFor(); await row('Yuki').getByText('Weak connection').waitFor();
@@ -399,7 +400,8 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // The camera is on; the class's microphones are off, so hers starts off and it says so. Nobody sees her yet.
     await look.getByRole('button', { name: 'Turn off your camera' }).waitFor(); await look.getByRole('button', { name: 'Turn on your microphone' }).waitFor(); await look.getByText('Microphones are off now.').waitFor();
     need(!(await seatOf(l, 'Mia')) && !(await stats(l)).joins.length, 'She is in the call before pressing Join');
-    const fit = async (what) => { const m = await l.evaluate(() => { const w = document.querySelector('.kp-window').getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { size: `${Math.round(w.width)}×${Math.round(w.height)}`, top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
+    // Measured once the window has opened: it comes in from 98% of its size.
+    const fit = async (what) => { const m = await l.evaluate(async () => { const el = document.querySelector('.kp-window'); await Promise.all(el.getAnimations().map((a) => a.finished)); const w = el.getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { size: `${Math.round(w.width)}×${Math.round(w.height)}`, top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
     const usual = await fit('Phone'); need(usual.go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
     await look.getByRole('button', { name: 'More' }).click(); await look.getByRole('menuitemradio', { name: 'Headset' }).waitFor(); await look.getByRole('menuitemradio', { name: 'Front camera' }).waitFor();
     await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.is-blur[aria-checked=true]').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
@@ -410,7 +412,11 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await ask.click(); await look.locator('video').waitFor(); await l.goBack(); await gone('Back');
     // What is chosen is what she joins with: microphone on, camera off.
     await ask.click(); await look.locator('video').waitFor(); await look.getByRole('button', { name: 'Turn on your microphone' }).click(); await look.getByRole('button', { name: 'Turn off your camera' }).click(); await look.getByText('Your camera is off').waitFor();
+    // What fades as it closes is as tall as the window was, though the note about microphones has gone.
+    await look.getByText('Microphones are off now.').waitFor({ state: 'detached' });
+    const tall = await l.evaluate(() => { new MutationObserver(() => { const w = document.querySelector('[data-leaving] .kp-window'); if (w) window.__faded ??= w.offsetHeight; }).observe(document.body, { childList: true, subtree: true }); return document.querySelector('.kp-window').offsetHeight; });
     await look.getByRole('button', { name: 'Join', exact: true }).click(); await l.locator('.rm-strip').waitFor();
+    const faded = await l.evaluate(() => window.__faded); need(faded === tall, `The window changes its height as it closes: ${tall}, then ${faded}`);
     await until(async () => { const x = await seatOf(l, 'Mia'); return x?.mic && !x.cam; }, 'She didn’t join with her microphone on and her camera off');
     const st = await stats(l); need(st.made - st.destroyed === 1 && st.joins.length === 1, 'The preview and the call are two call objects: ' + JSON.stringify(st));
     // “Hand up” is at the foot with its word, and only there; Leave has the place in the strip.
@@ -513,7 +519,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // Every way in asks the same: themselves first, camera and microphone on. Closing it starts nothing.
     await open(); await start.locator('video').waitFor(); await start.getByRole('button', { name: 'Turn off your camera' }).waitFor(); await start.getByRole('button', { name: 'Turn off your microphone' }).waitFor();
     await axe(p, 'Rooms: starting to teach', out); need(!(await live())?.teaching && !(await stats(p)).joins.length, 'The lesson or the call started before the teacher pressed');
-    const box = () => p.locator('.kp-window').evaluate((w) => { const r = w.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)].join(); }), was = await box();
+    const box = () => p.locator('.kp-window').evaluate(async (w) => { await Promise.all(w.getAnimations().map((a) => a.finished)); const r = w.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)].join(); }), was = await box();
     await start.getByRole('button', { name: 'Turn off your camera' }).click(); await start.getByText('Your camera is off').waitFor(); need(await box() === was, 'The window changes its size');
     await start.getByRole('button', { name: 'Close' }).click(); await start.waitFor({ state: 'detached' }); await p.waitForTimeout(500);
     need(!(await live())?.teaching, 'Closing the window started the lesson'); await until(async () => { const x = await stats(p); return x.made === x.destroyed; }, 'The camera is still on after closing');

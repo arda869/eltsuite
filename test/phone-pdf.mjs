@@ -29,8 +29,8 @@ async function opens(s, BASE, axe) {
   for (const [w, h, scheme] of [[390, 844], [360, 640, 'dark'], [844, 390]]) {
     const at = `at ${w} px`, d = await phone(s, w, h, scheme), larger = d.getByRole('button', { name: 'Make the page larger' }), smaller = d.getByRole('button', { name: 'Make the page smaller' });
     await d.goto(`${BASE}/doc/${id}`); await drawn(d); await until(d, `the white at the sides is still there ${at}`, async () => { const a = await across(d, 0), room = await d.evaluate(() => document.querySelector('.pdff-page').clientWidth); return a.right - a.left > room * .85; });
-    // The words that can be chosen are laid out again a moment after the page.
-    const said = async (n) => { let got; await until(d, 'words', async () => { const a = await across(d, n), v = await d.evaluate(() => { const r = document.querySelector('.pdff-page').getBoundingClientRect(); return [r.left, r.right]; }); got = [a, v]; return a && a.left >= v[0] + 4 && a.right <= v[1] - 4; }, 5000).catch(() => assert.fail(`words of page ${n + 1} are past the edge ${at}: ${JSON.stringify(got)}`)); };
+    // The words that can be chosen are laid out again after the page is, some seconds later on a slow phone.
+    const said = async (n) => { let got; await until(d, 'words', async () => { const a = await across(d, n), v = await d.evaluate(() => { const r = document.querySelector('.pdff-page').getBoundingClientRect(); return [r.left, r.right]; }); got = [a, v]; return a && a.left >= v[0] + 4 && a.right <= v[1] - 4; }).catch(() => assert.fail(`words of page ${n + 1} are past the edge ${at}: ${JSON.stringify(got)}`)); };
     await said(0); await wide(d, at); await fingers(d, '.ppdf-top', `the buttons over the page ${at}`); await axe(d, `A PDF as it opens ${at}`); await pic(d, `pdf-open-${w}`);
     // A finger that slips sideways doesn’t move the words off the screen.
     const x = (await place(d)).x; await drag(d, [w * .7, w * .4], h * .7, h * .6); await d.waitForTimeout(300); assert.ok(Math.abs((await place(d)).x - x) < .005, `the page went sideways ${at}`);
@@ -39,7 +39,14 @@ async function opens(s, BASE, axe) {
     await drag(d, [w * .5, w * .5], h * .8, h * .35); await until(d, `the buttons stay over the words ${at}`, async () => (await seen()) === '0'); await pic(d, `pdf-down-${w}`);
     await drag(d, [w * .5, w * .5], h * .5, h * .6); await until(d, `the buttons don’t come back on the way up ${at}`, async () => (await seen()) === '1');
     await drag(d, [w * .5, w * .5], h * .8, h * .5); await until(d, `the buttons stay ${at}`, async () => (await seen()) === '0'); await d.touchscreen.tap(w / 2, h * .6); await until(d, `the buttons don’t come back with a tap ${at}`, async () => (await seen()) === '1');
-    await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await d.waitForTimeout(500);
+    // A tap that stops pages still gliding from a quick flick brings them back too: the browser sends no click for it.
+    const cdp = await d.context().newCDPSession(d), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: w / 2, y }] : [] });
+    for (let n = 0; n < 10; n++) {
+      await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await until(d, `not at the top ${at}`, async () => (await seen()) === '1'); await d.waitForTimeout(150);
+      await touch('touchStart', h * .8); for (let i = 1; i <= 12; i++) { await touch('touchMove', h * (.8 - .025 * i)); await d.waitForTimeout(4); } await touch('touchEnd');
+      if (n % 2) await d.waitForTimeout(80); await d.touchscreen.tap(w / 2, h * .6); await until(d, `a tap on gliding pages is lost ${at}, flick ${n + 1}`, async () => (await seen()) === '1', 4000); await d.waitForTimeout(250); assert.equal(await seen(), '1', `the buttons went again after the tap ${at}`);
+    }
+    await cdp.detach(); await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await d.waitForTimeout(500);
     // The button does what two taps do: closer, and back to how it was.
     const open = await place(d); await larger.tap(); await smaller.waitFor(); assert.ok((await place(d)).wide > open.wide * 2, `the button doesn’t go close ${at}`); await smaller.tap(); await larger.waitFor(); await until(d, `the button doesn’t go back ${at}`, async () => Math.abs((await place(d)).wide - open.wide) < 3); await said(0);
     const y = h > 500 ? 400 : 250; await twoTaps(d, w / 2, y); await smaller.waitFor(); await twoTaps(d, w / 2, y); await larger.waitFor(); await said(0);

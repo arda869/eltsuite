@@ -369,7 +369,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Bring a Quizlet set…', icon: 'import', run: () => setImporting('quizlet') },
       'sep',
       { label: 'Share', icon: 'groups', items: [{ label: 'With a class…', icon: 'classes', run: () => setSharing(true) }, ...(onSharePeople ? [{ label: 'With colleagues…', icon: 'groups', run: onSharePeople }] : [])] },
-      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'task', run: () => setPlacing(true) }] : []),
+      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'plus', run: () => setPlacing(true) }] : []),
       { label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards'), keys: ['print'] }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list'), keys: ['print'] }] },
     ] },
     { label: 'Edit', items: [
