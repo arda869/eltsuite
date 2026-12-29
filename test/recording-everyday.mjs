@@ -254,7 +254,7 @@ export async function takes(s, base, axe, out) {
   assert.equal((await names(p)).filter((n) => n.startsWith('Speaker 1, clip')).length, 1);
   assert.deepEqual((await names(p)).filter((n) => !n.startsWith('Speaker 1')), rest, 'the other tracks are unchanged');
   await p.waitForFunction(() => window.mic.live() === 0);
-  await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => x.textContent.trim() === 'Recording stopped.'));
+  await p.waitForFunction(() => [...document.querySelectorAll('.sx [role=status]')].some((x) => /^(Recording stopped\.|Tidy up (cuts|makes) .*)$/.test(x.textContent.trim()))); // and then that Tidy up is there
 
   // A stretch of Maya’s track: the box has its line, and only that stretch is new.
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await select(p, 7.2, 9.4);

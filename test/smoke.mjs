@@ -131,6 +131,7 @@ import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
 import { smallThings } from './small-things.mjs';
+import { betterRecordings } from './better-recordings.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
 import { AI_ACTIONS, ALL_MODELS } from '../functions/ai/models.js';
 
@@ -12550,6 +12551,7 @@ const J = {
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...Object.fromEntries(Object.entries(smallThings).map(([name, run]) => [name, async (b) => { const s = await session(b); await run(s, BASE, (p, what) => axe(p, what, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries(betterRecordings).map(([name, run]) => [name, async (b) => { const s = await session(b); await run(s, BASE, (p, what) => axe(p, what, A11Y_FOUND)); return s; }])),
   ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
