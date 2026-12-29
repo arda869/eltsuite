@@ -3,14 +3,13 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { useAuth } from '../lib/auth';
-import { postAnnouncement, useAnnouncements } from '../lib/announce';
 import type { Card, FlashConfig } from '../lib/flash';
 import { downloadCsv } from '../lib/survey';
 import { Chevron } from '../components/Chevron';
+import { RemindLearners } from '../components/RemindLearners';
 import { MoreButton } from '../components/MoreButton';
 import { UiIcon } from '../components/UiIcon';
-import { Avatar, showToast } from '../components/Window';
+import { Avatar } from '../components/Window';
 import { MODES } from './Modes';
 import { learning, sidesOf, summarise, type Progress } from './study';
 import {
@@ -37,7 +36,6 @@ const cardsOf = (n: number) => (n === 1 ? '1 card' : `${n} cards`);
 const people = (n: number) => (n === 1 ? '1 learner' : `${n} learners`);
 
 export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[]; use: DeckUse; title: string; closed?: string }) {
-  const { user } = useAuth();
   const params = useParams<{ itemId?: string }>();
   const itemId = deckKey.startsWith('i_') ? deckKey.slice(2) : params.itemId ?? '';
   const who = use.who;
@@ -48,10 +46,6 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const [opened, setOpened] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [reuse, setReuse] = useState<{ kind: ReuseKind; ids: string[] } | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
-  const announcements = useAnnouncements(classId);
   useEffect(() => onSnapshot(query(collection(db, 'classes', classId, 'deckProgress'), where('deckKey', '==', deckKey)),
     (s) => setRows(s.docs.map((d) => {
       const x = d.data();
@@ -93,32 +87,9 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
       ...notStarted.map((l) => [l.name, '', '', 0, 0, 0, 0, 0, 0, 0, 0, cards.length, '', '', STATUS_LABEL['not started'], 0, '', 0, 0, 0, 0])];
     downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
   };
-  // One reminder, only to the learners who haven't started, through class announcements: it shows
-  // on their class page and as a notification on their devices.
-  const last = announcements.find((a) => a.deck === deckKey);
-  async function remind() {
-    if (sending || !notStarted.length || closed) return;
-    setSending(true);
-    setError('');
-    try {
-      const link = itemId && location.protocol === 'https:' ? `${location.origin}/learn/${itemId}` : '';
-      await postAnnouncement(classId, {
-        text: `Your flashcards “${title}” are waiting. Open them from your class page and practise for a few minutes.`,
-        ...(link ? { link } : {}), to: notStarted.map((l) => l.id), chime: true, byName: (user?.displayName || 'Teacher').split(' ')[0], deck: deckKey,
-      });
-      setSent(true);
-      showToast(`Reminder sent to ${people(notStarted.length)}.`);
-    } catch {
-      setError('We couldn’t send the reminder. Check your connection and try again.');
-    } finally {
-      setSending(false);
-    }
-  }
-  const reminder = notStarted.length > 0 && who === 'individual' && (
-    <button type="button" className="btn deck-remind-b" disabled={sending || !!closed || sent} onClick={() => void remind()}
-      data-tip={closed ? closed : last ? `You last sent a reminder on ${fmt(last.sendAt)}` : `Only the ${notStarted.length === 1 ? 'learner who hasn’t' : `${notStarted.length} learners who haven’t`} opened it`}>
-      <UiIcon name="bell" size={16} /> {sent ? 'Reminder sent' : sending ? 'Sending…' : `Remind ${people(notStarted.length)}`}
-    </button>
+  const reminder = who === 'individual' && (
+    <RemindLearners classId={classId} about={deckKey} people={notStarted} closed={closed} link={itemId && location.protocol === 'https:' ? `${location.origin}/learn/${itemId}` : ''}
+      text={`Your flashcards “${title}” are waiting. Open them from your class page and practise for a few minutes.`} />
   );
   const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved for each learner. To see each learner here, set the cards for individual learners.</p>;
   if (!rows.length) {
@@ -134,7 +105,6 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
           <strong>No one has studied these cards yet</strong>
           <span className="hint">{roster.length ? `${roster.length === 1 ? 'Your learner appears' : `All ${roster.length} learners appear`} here when they start, with the number of cards they know.` : 'Learners appear here when they start, with the number of cards they know.'}</span>
           {reminder}
-          {error && <span className="error" role="alert">{error}</span>}
         </>}
       </div>
     );
@@ -173,7 +143,6 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
         <MoreButton label="More for these results" items={() => [{ label: 'Download as CSV', icon: 'download', onClick: csv }]} />
       </div>
       {groups}
-      {error && <p className="error" role="alert">{error}</p>}
       {view === 'learners' ? (
         <div className="deck-tablewrap" role="region" aria-label="Each learner’s progress">
           <table className="deck-table deck-who-t">
