@@ -295,7 +295,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       if (fileTaskHasExpired(record)) return existingFileTaskReply(expireFileTask(tx, job, record), binding);
       return reply;
     }
-    const reserved = reserveBudget(balance.get('committedMicroUsd') ?? 0, 1, context.isAdmin);
+    const reserved = reserveBudget(balance.get('committedMicroUsd') ?? 0, 1, context.isAdmin, context.monthCapMicroUsd);
     await chargeFeature(tx, db, context, 'lessonActivities', { job: d.mode === 'edit' ? 'taskEdit' : d.mode === 'answers' ? 'taskAnswers' : 'taskMake' });
     tx.set(budget, { committedMicroUsd: reserved.balance, month }, { merge: true });
     tx.create(job, { action: 'fileTaskAiDraft', fingerprint, executionToken, executionDeadlineMs: deadline, executionExpiresAtMs: startedAt + 1020000, fileId: d.fileId, mode: d.mode, taskId: selected?.id ?? '', variantLabel: d.variantLabel === 'Stretch' ? 'Stretch' : 'Supported', sourceHash: sourceHash(scope), status: 'running', reserved: reserved.reserved, createdAt: Timestamp.now() });
@@ -307,7 +307,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   const reserve = async () => db.runTransaction(async tx => {
     const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
     if (j.get('status') !== 'running' || j.get('executionToken') !== executionToken || Date.now() >= deadline) throw new GenerationError('timeout');
-    const reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin);
+    const reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, context.monthCapMicroUsd);
     tx.update(budget, { committedMicroUsd: reservation.balance }); tx.update(job, { reserved: j.get('reserved') + reservation.reserved });
   });
   try {

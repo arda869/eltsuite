@@ -32,8 +32,21 @@ await assert.rejects(call(ayla,{action:'weekGet'}),{code:'permission-denied'});
 await assert.rejects(call(ayla,{action:'weekSave',on:true,plans:{free:9e8,teacher:9e8,ai:9e8,video:9e8,school:9e8},version:0}),{code:'permission-denied'});
 await assert.rejects(call(ayla,{action:'weekLookBack'}),{code:'permission-denied'});
 let settings=await call(boss,{action:'weekGet'});assert.equal(settings.on,false);assert.equal(settings.plans.teacher,1150000);
+// The limit for all teachers together moves with the switch, in the same write: 20 off, 100 on, whatever is sent.
+const capNow=async()=>(await usageContext(db,ayla)).monthCapMicroUsd??20_000_000,control=async()=>(await db.doc('aiWeeklySettings/control').get()).data();
+assert.equal(settings.monthCapMicroUsd,20_000_000);assert.equal(await capNow(),20_000_000);
+settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,monthCapMicroUsd:900_000_000,version:settings.version});
+assert.equal(settings.monthCapMicroUsd,20_000_000,'it can’t be raised while the week is off');assert.equal(await capNow(),20_000_000);
 settings=await call(boss,{action:'weekSave',on:true,plans:{free:0,teacher:1150000,ai:1150000,video:1150000,school:1150000},version:settings.version});
-assert.equal(settings.on,true);
+assert.equal(settings.on,true);assert.equal(settings.monthCapMicroUsd,100_000_000);assert.equal(await capNow(),100_000_000);
+assert.equal((await control()).monthCapMicroUsd,100_000_000);assert.equal((await control()).on,true);
+assert.equal((await db.doc('publicSettings/aiWeek').get()).get('monthCapMicroUsd'),undefined,'teachers can’t read it');
+await assert.rejects(call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:-1,version:settings.version}),{code:'invalid-argument'});
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});assert.equal(await capNow(),60_000_000);
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});assert.equal(await capNow(),60_000_000,'saving the amounts leaves it');
+// Off: back to the one before. On again: 100.
+settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});assert.equal(settings.monthCapMicroUsd,20_000_000);assert.equal(await capNow(),20_000_000);assert.equal((await control()).monthCapMicroUsd,undefined);
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});assert.equal(await capNow(),100_000_000);
 await assert.rejects(call(boss,{action:'weekSave',on:false,plans:settings.plans,version:settings.version-1}),{code:'aborted'});
 
 // ---- held while it runs, then the calculated cost, never more than the estimate
@@ -109,7 +122,7 @@ await job(stranger,'lyrics',()=>spend(100),{},inClass);
 w=await week('wk_deniz');assert.equal(w.usedMicroUsd,3000);assert.deepEqual(await week('wk_kid'),{});assert.deepEqual(await week('wk_ece'),{});
 assert.equal((await week('wk_stranger')).usedMicroUsd,1000,'naming somebody’s class never spends their week');
 await db.doc(`aiWeeks/wk_deniz/weeks/${weekId()}`).update({usedMicroUsd:1150000});
-await assert.rejects(job(kid,'speakingPractice',undefined,{size:60},inClass),e=>e.message==='Your teacher’s AI help has run out for this week. Your work is safe.'&&!/%/.test(e.message));
+await assert.rejects(job(kid,'speakingPractice',undefined,{size:60},inClass),e=>e.message==='Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.'&&!/%/.test(e.message));
 await job(kid,'speakingFeedback',()=>spend(100),{finish:true},inClass);
 await job(kid,'speakingPractice',()=>spend(100),{size:60,finish:true},inClass);
 await db.doc(`aiFeatureUsage/wk_kid/days/${day}`).set({counts:{speakingPractice:10}});

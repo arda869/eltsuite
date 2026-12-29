@@ -734,14 +734,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   }
   if (name === 'adminAiUsage') {
     const START = 1150000, control = doc(db, 'aiWeeklySettings', 'control'), worth = { task: JOB_RATES.taskMake.base, picture: JOB_RATES.picture.base, plan: JOB_RATES.lessonPlan.base };
-    const week = { on: false, plans: { free: START, teacher: START, ai: START, video: START, school: START }, version: 0, ...((await getDoc(control)).data() ?? {}) } as { on: boolean; plans: Record<string, number>; version: number };
+    const week = { on: false, plans: { free: START, teacher: START, ai: START, video: START, school: START }, version: 0, monthCapMicroUsd: 20000000, ...((await getDoc(control)).data() ?? {}) } as { on: boolean; plans: Record<string, number>; version: number; monthCapMicroUsd: number };
     if (d.action === 'weekSave') {
       if (d.version !== week.version) throw Error('Another super admin changed the weekly allowance. Reload it before saving.');
       await setDoc(doc(db, 'publicSettings', 'aiWeek'), { on: d.on });
-      await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1 });
-      Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1 });
+      const cap = d.on ? { monthCapMicroUsd: week.on ? d.monthCapMicroUsd ?? week.monthCapMicroUsd : 100000000 } : {};
+      await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
+      Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
     }
-    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, monthCapMicroUsd: 20000000, monthUsedMicroUsd: 6240000 } };
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, monthUsedMicroUsd: Number(localStorage.getItem('mockMonthUsed') ?? 6240000) } };
     if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 
@@ -884,7 +885,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'speakingTask') {
     const {setDoc,doc,getDoc}=await import('./firestore');
     if(d.action==='configure'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId),{...d.config,enabled:d.enabled!==false});return {data:{saved:true}};}
-    if(d.action==='start'&&localStorage.getItem('mockTeachersAiUsed'))throw Object.assign(Error('Your teacher’s AI help has run out for this week. Your work is safe.'),{code:'functions/resource-exhausted',details:{weekly:true,learner:true}});
+    if(d.action==='start'&&localStorage.getItem('mockTeachersAiUsed'))throw Object.assign(Error('Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.'),{code:'functions/resource-exhausted',details:{weekly:true,learner:true}});
     if(d.action==='start'){
       const config=(await getDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId))).data();
       const focus=config.feedbackMode==='learner'?config.focusOptions[d.focusChoice]:config.focus;

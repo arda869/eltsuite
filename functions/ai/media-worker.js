@@ -96,8 +96,8 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    const use=a.kind==='image'?{job:'taskPicture'}:{job:'lessonAudio',size:a.lines.reduce((n,line)=>n+line.text.length,0)};
    if(paidFor(a))await resumeFeature(tx,db,usagePolicy,'lessonAudio',{...use,finish:true});
    else await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio',{...use,finish:!a.round});
-   const reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
-   tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:20000000,month},{merge:true});
+   const reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin,usagePolicy.monthCapMicroUsd);
+   tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:usagePolicy.monthCapMicroUsd??20000000,month},{merge:true});
    tx.update(ref,{status:'running',startedAt:Timestamp.now(),reservedMicroUsd:reservation.amount,...(a.kind==='audio'?{paidRound:a.round??0}:{})});return a;
   });
   if(!asset)return;

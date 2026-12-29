@@ -4,12 +4,12 @@ import {generate} from './provider.js';
 // Internal checking/repair shares the monthly budget, without counting as a new
 // teacher import. Reserve before each provider call; failed calls retain their
 // conservative reservation because provider usage may be unknown.
-export function meteredImportReview({db,budget,job,isAdmin,apiKey,model}){
+export function meteredImportReview({db,budget,job,isAdmin,cap,apiKey,model}){
  return async options=>{
   // Reject an overlarge internal request before reserving money. The extra framing
   // margin is conservative; source-image transport is bounded separately.
   checkRequestSize({model,schema:options.schema,instructions:options.instructions,input:JSON.stringify(options.input),framingMargin:' '.repeat(1500)});
-  const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,isAdmin);tx.set(budget,{committedMicroUsd:r.balance},{merge:true});return r.reserved;});
+  const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,isAdmin,cap);tx.set(budget,{committedMicroUsd:r.balance},{merge:true});return r.reserved;});
   if(!costContext.getStore()?.feature)selectCostFeature('materialImport',costContext.getStore()?.uid);
   const r=await generate({apiKey,model,...options});
   await db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]),s=settleBudget(b.get('committedMicroUsd'),reserved,[r.usage]);tx.update(budget,{committedMicroUsd:s.balance});tx.update(job,{reviewCostMicroUsd:(j.get('reviewCostMicroUsd')??0)+s.cost});});

@@ -96,7 +96,7 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
       throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, context.monthCapMicroUsd); }
     catch (error) { throw new HttpsError('resource-exhausted', error.message); }
     await chargeFeature(tx, db, context, 'lessonActivities', { job: 'adapt' });
     tx.set(budget, { committedMicroUsd: reservation.balance, month: new Date().toISOString().slice(0, 7) }, { merge: true });
@@ -170,7 +170,7 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
       throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, context.monthCapMicroUsd); }
     catch (error) { throw new HttpsError('resource-exhausted', error.message); }
     await chargeFeature(tx, db, context, 'lessonActivities', { job: 'adapt' });
     tx.set(budget, { committedMicroUsd: reservation.balance, month: new Date().toISOString().slice(0, 7) }, { merge: true });

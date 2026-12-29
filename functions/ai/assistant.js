@@ -218,9 +218,9 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     // Reserve the first pass; research, editorial checks and repairs reserve before each call.
     await chargeFeature(tx,db,usagePolicy,feature,{job:d.action==='activities'?'lessonTasks':feature});
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, units, usagePolicy.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, units, usagePolicy.isAdmin, usagePolicy.monthCapMicroUsd); }
     catch (e) { throw new HttpsError('resource-exhausted', e.message); }
-    tx.set(budget, { committedMicroUsd: reservation.balance, limitMicroUsd: 20_000_000, month }, { merge: true });
+    tx.set(budget, { committedMicroUsd: reservation.balance, limitMicroUsd: usagePolicy.monthCapMicroUsd ?? 20_000_000, month }, { merge: true });
     tx.set(quota, { calls: (q.get('calls') ?? 0) + units });
     tx.set(globalQuota, dailyGlobalUsage(g.data(),units,generationAdmin), {merge:true});
     tx.create(job, { status: 'running', brief, fingerprint, classId:d.classId, action:d.action, creationType, duration:brief.duration, ...(d.action==='activities'?{sourcePlan:d.plan}:{}), budgetMonth: month, reservedMicroUsd: reservation.reserved, createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 86400000) });
@@ -239,7 +239,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     const reserveExtra = () => db.runTransaction(async tx => {
       const [b,j,q,g]=await Promise.all([tx.get(budget),tx.get(job),tx.get(quota),tx.get(globalQuota)]);
       if(j.get('status')!=='running') throw new GenerationError('content');
-      const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin);
+      const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin,usagePolicy.monthCapMicroUsd);
       tx.update(budget,{committedMicroUsd:reservation.balance});
       tx.set(quota,{calls:(q.get('calls')??0)+1});
       tx.set(globalQuota,dailyGlobalUsage(g.data(),1,generationAdmin),{merge:true});

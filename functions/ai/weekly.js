@@ -5,6 +5,7 @@ import {getFirestore} from 'firebase-admin/firestore';
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {costContext} from '../costs/context.js';
+import {MONTHLY_LIMIT_MICRO_USD} from './budget.js';
 import {AI_JOBS,FEATURE_JOB,JOB_RATES,estimateMicroUsd} from './weekly-estimates.js';
 
 // Where every plan starts: about US$5 a month (5 × 12 ÷ 52). The one place this figure is written.
@@ -26,7 +27,10 @@ export const weekEnd=(now=Date.now())=>weekStart(now)+7*DAY;
 
 export function weeklySettings(data){
  const plans=Object.fromEntries(WEEKLY_PLANS.map(plan=>[plan,whole(data?.plans?.[plan],MAX_WEEKLY_MICRO_USD)?data.plans[plan]:START_WEEKLY_MICRO_USD]));
- return {on:data?.on===true,plans,version:whole(data?.version,Number.MAX_SAFE_INTEGER)?data.version:0};
+ // The cap for all teachers together is part of the same record, so it changes in the same write as the switch. Off, it
+ // is always the one that stood before.
+ const on=data?.on===true,monthCapMicroUsd=on&&whole(data.monthCapMicroUsd,MAX_WEEKLY_MICRO_USD)?data.monthCapMicroUsd:MONTHLY_LIMIT_MICRO_USD;
+ return {on,plans,monthCapMicroUsd,version:whole(data?.version,Number.MAX_SAFE_INTEGER)?data.version:0};
 }
 export const readWeeklySettings=async db=>weeklySettings((await db.doc(SETTINGS).get()).data?.());
 export const weeklySettingsRef=db=>db.doc(SETTINGS);
@@ -58,12 +62,12 @@ export async function payerOf(db,{uid,classId='',feature}){
 
 // ------------------------------------------------------------------ holding
 
-export const startsAgainWords='Your AI starts again on Monday.';
-const LEARNER_WORDS='Your teacher’s AI help has run out for this week. Your work is safe.';
+export const startsAgainWords='Starts again on Monday.';
+const LEARNER_WORDS='Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.';
 function refusal({payer,left,amount,micro}){
  const details={weekly:true,startsAgainAt:weekEnd()};
  if(payer.learner)return new HttpsError('resource-exhausted',LEARNER_WORDS,{...details,learner:true});
- if(!payer.own)return new HttpsError('resource-exhausted','This class’s AI has been used up for this week. It comes from the class owner’s allowance, and starts again on Monday. All your work is safe.',details);
+ if(!payer.own)return new HttpsError('resource-exhausted','This class’s AI has been used up for this week. It comes from the class owner’s allowance. Starts again on Monday. All your work is safe.',details);
  if(!amount)return new HttpsError('resource-exhausted','Your plan doesn’t include making things with AI. Everything else in ELT Suite works, and what you’ve made is still here.',details);
  if(micro>amount)return new HttpsError('resource-exhausted','This is more than a whole week’s AI. Choose something shorter or smaller. All your work is safe.',details);
  if(left>0)return new HttpsError('resource-exhausted',`There isn’t enough of this week’s AI left for this. It needs about ${percentOf(micro,amount)}%, and you have ${Math.floor(left/amount*100)<1?'less than 1':Math.floor(left/amount*100)}% left. ${startsAgainWords} All your work is safe.`,details);

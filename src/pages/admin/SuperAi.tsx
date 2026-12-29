@@ -34,7 +34,7 @@ export function SuperAi({ teachers, loading }: { teachers: Teacher[]; loading: b
     <AiWeekSettings />
     <AiUsage />
     <Panel title="Lesson assistant access and budget">
-      <p>Teachers with access share a US$20 monthly budget. When it’s used up, the assistant stops until next month, but they can still open saved plans. Super admins have no limit, and their use is counted separately.</p>
+      <p>Teachers with access share the monthly limit for all teachers together (above). When it’s used up, the assistant stops until next month, but they can still open saved plans. Super admins have no limit, and their use is counted separately.</p>
       <p className="hint">If you turn access off, teachers can’t ask for anything new. A request that has already started may finish.</p>
     </Panel>
     <Panel title="Teacher access">

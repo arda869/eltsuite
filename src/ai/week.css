@@ -17,7 +17,7 @@ html[data-theme='dark'] .aw-bar:is(.is-near, .is-out) i { background: #e6a45c; }
 .aw-top { display: flex; justify-content: space-between; gap: 16px; font: 14px/1.4 var(--sans); }
 .aw-top span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .week-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
-.week-plan > b { flex: 0 0 88px; }
+.week-plan > b { flex: 0 0 152px; }
 .week-plan label { display: inline-flex; align-items: center; gap: 8px; }
 .week-plan input:not([type="checkbox"]) { width: 104px; }
 .week-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }

@@ -3,21 +3,25 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { AI_FEATURES, validateLimits } from './feature-usage.js';
 import { isGenerationAdmin } from './allowance.js';
-import { MONTHLY_LIMIT_MICRO_USD } from './budget.js';
+import { MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD } from './budget.js';
 import { validateReleases, validateTestingAccess } from './feature-release.js';
 import { MAX_WEEKLY_MICRO_USD, START_WEEKLY_MICRO_USD, WEEKLY_PLANS, amountFor, kindsOf, lookBack, onRef, shownPercent, shownRef, planOf, readWeeklySettings, weekEnd, weekId, weeklySettings, weeklySettingsRef } from './weekly.js';
 import { JOB_RATES } from './weekly-estimates.js';
 const money=(n,most=MAX_WEEKLY_MICRO_USD)=>Number.isSafeInteger(n)&&n>=0&&n<=most;
-export function validateWeek({on,plans,version}={}){
+export function validateWeek({on,plans,version,monthCapMicroUsd}={}){
  if(typeof on!=='boolean'||!plans||typeof plans!=='object'||Object.keys(plans).length!==WEEKLY_PLANS.length||WEEKLY_PLANS.some(plan=>!money(plans[plan])))throw new HttpsError('invalid-argument','Give each plan an amount from $0 to $1,000 a week.');
  if(!Number.isSafeInteger(version)||version<0)throw new HttpsError('invalid-argument','Reload the weekly allowance before saving.');
+ if(monthCapMicroUsd!==undefined&&!money(monthCapMicroUsd))throw new HttpsError('invalid-argument','Give the limit for all teachers together as an amount from $0 to $1,000 a month.');
  return {on,plans:Object.fromEntries(WEEKLY_PLANS.map(plan=>[plan,plans[plan]]))};
 }
+// Turning the week on raises the cap for all teachers together, in the same write; turning it off puts back the one that
+// stood before. In between, a super admin can change it.
+export const capAfter=(now,on,typed)=>!on?undefined:!now.on?WEEKLY_MONTHLY_LIMIT_MICRO_USD:typed??now.monthCapMicroUsd;
 // Three things teachers make, for saying what an amount is worth.
 const worth={task:JOB_RATES.taskMake.base,picture:JOB_RATES.picture.base,plan:JOB_RATES.lessonPlan.base};
 async function weekSettings(db){
  const settings=await readWeeklySettings(db),month=new Date().toISOString().slice(0,7);
- return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,monthCapMicroUsd:MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:(await db.doc('aiBudgets/'+month).get()).get('committedMicroUsd')??0};
+ return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:(await db.doc('aiBudgets/'+month).get()).get('committedMicroUsd')??0};
 }
 export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSeconds:30},async req=>{
  if(!req.auth)throw new HttpsError('unauthenticated','Sign in with your own super-admin account.');
@@ -37,7 +41,7 @@ export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSec
  if(action==='weekLookBack')return lookBack(db);
  if(action==='weekSave'){
   const next=validateWeek(req.data),ref=weeklySettingsRef(db);
-  await db.runTransaction(async tx=>{const p=await tx.get(ref),now=weeklySettings(p.data());if(now.version!==req.data.version)throw new HttpsError('aborted','Another super admin changed the weekly allowance. Reload it before saving.');const saved={...next,version:now.version+1,updatedBy:req.auth.uid,updatedAt:Date.now()};tx.set(ref,saved);tx.set(onRef(db),{on:saved.on});tx.create(db.collection('aiWeeklySettingsAudit').doc(),saved);});
+  await db.runTransaction(async tx=>{const p=await tx.get(ref),now=weeklySettings(p.data());if(now.version!==req.data.version)throw new HttpsError('aborted','Another super admin changed the weekly allowance. Reload it before saving.');const cap=capAfter(now,next.on,req.data.monthCapMicroUsd),saved={...next,...(cap===undefined?{}:{monthCapMicroUsd:cap}),version:now.version+1,updatedBy:req.auth.uid,updatedAt:Date.now()};tx.set(ref,saved);tx.set(onRef(db),{on:saved.on});tx.create(db.collection('aiWeeklySettingsAudit').doc(),saved);});
   return weekSettings(db);
  }
  if(typeof uid!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(uid))throw new HttpsError('invalid-argument','Choose a user.');

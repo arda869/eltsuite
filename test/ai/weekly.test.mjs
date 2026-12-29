@@ -45,7 +45,7 @@ test('the number a teacher sees is whole, and never says 100% before it is', () 
 });
 test('damaged settings never give more than the plan starts with, or turn the week on', () => {
   const s = weeklySettings({ on: 'yes', plans: { free: -1, teacher: 1.5, school: Infinity }, version: 'x' });
-  assert.deepEqual(s, { on: false, plans: Object.fromEntries(['free', 'teacher', 'ai', 'video', 'school'].map(p => [p, START_WEEKLY_MICRO_USD])), version: 0 });
+  assert.deepEqual(s, { on: false, plans: Object.fromEntries(['free', 'teacher', 'ai', 'video', 'school'].map(p => [p, START_WEEKLY_MICRO_USD])), monthCapMicroUsd: 20_000_000, version: 0 });
 });
 test('what a super admin saves is checked', () => {
   const plans = { free: 0, teacher: 0, ai: 1_150_000, video: 1_150_000, school: 2_000_000 };
@@ -54,7 +54,8 @@ test('what a super admin saves is checked', () => {
     assert.throws(() => validateWeek(bad), { code: 'invalid-argument' });
 });
 test('every AI feature teachers use has an estimate, and the free ones have none', () => {
-  for (const f of AI_FEATURES) assert.equal(Object.hasOwn(FEATURE_JOB, f.id), !f.internal, f.id);
+  // Schwa helps with ELT Suite itself, so the week never takes from it or stops it (its daily limit stays).
+  for (const f of AI_FEATURES) assert.equal(Object.hasOwn(FEATURE_JOB, f.id), !f.internal && f.id !== 'schwa', f.id);
   for (const [id, job] of Object.entries(AI_JOBS)) {
     assert.ok(job.kind && job.label && job.why && ['good', 'fair', 'rough'].includes(job.sure), id);
     const micro = estimateMicroUsd(id, 60);
@@ -82,4 +83,31 @@ test('the estimates are worked out again from the ledger, without failed calls o
   const call = (generationId, costMicroUsd, status = 'success', feature = 'lessonActivities') => ({ generationId, costMicroUsd, status, feature });
   const rows = summarise([call('a', 100), call('a', 50), call('a', 999, 'failed'), call('b', 400), call('c', null), call('d', 10, 'success', 'voiceNotes'), call('e', 70)], [{ generationId: 'a', job: 'taskMake' }, { generationId: 'b', job: 'taskMake' }]);
   assert.deepEqual(rows.map(r => [r.name, r.jobs, r.middle, r.most, r.enough]), [['feature lessonActivities', 1, 70, 70, false], ['taskMake', 2, 150, 400, false]]);
+});
+test('the cap for all teachers together moves with the switch, and only for the budget they share', async () => {
+  const { reserveBudget, MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD } = await import('../../functions/ai/budget.js');
+  const { mediaReservation } = await import('../../functions/ai/media-contract.js');
+  const { weeklySettings } = await import('../../functions/ai/weekly.js');
+  const { capAfter } = await import('../../functions/ai/admin-usage.js');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  assert.equal(MONTHLY_LIMIT_MICRO_USD, 20_000_000); assert.equal(WEEKLY_MONTHLY_LIMIT_MICRO_USD, 100_000_000);
+  // Off, or a record that can't be read, is always the lower one.
+  for (const data of [undefined, {}, { on: false, monthCapMicroUsd: 90_000_000 }, { on: true }, { on: true, monthCapMicroUsd: '90' }, { on: true, monthCapMicroUsd: 2e9 }]) assert.equal(weeklySettings(data).monthCapMicroUsd, 20_000_000, JSON.stringify(data));
+  assert.equal(weeklySettings({ on: true, monthCapMicroUsd: 100_000_000 }).monthCapMicroUsd, 100_000_000);
+  const off = weeklySettings({}), on = weeklySettings({ on: true, monthCapMicroUsd: 60_000_000 });
+  assert.equal(capAfter(off, true, 1), 100_000_000); assert.equal(capAfter(on, true, 70_000_000), 70_000_000); assert.equal(capAfter(on, true), 60_000_000);
+  assert.equal(capAfter(on, false, 60_000_000), undefined); assert.equal(capAfter(off, false, 5), undefined);
+  assert.throws(() => reserveBudget(20_000_000, 1)); assert.throws(() => reserveBudget(20_000_000, 1, false, NaN));
+  assert.equal(reserveBudget(20_000_000, 1, false, 100_000_000).balance, 20_440_000); assert.throws(() => reserveBudget(99_900_000, 1, false, 100_000_000));
+  const image = { kind: 'image', source: 'generated' }, now = Date.parse('2026-12-28');
+  assert.throws(() => mediaReservation(image, 20_000_000, now)); assert.ok(mediaReservation(image, 20_000_000, now, false, 100_000_000)); assert.throws(() => mediaReservation(image, 100_000_000, now, false, 100_000_000));
+  // Every reservation against the shared budget passes its cap, and nothing else does.
+  const files = ['ai', 'definitions', 'games', 'learning', 'linguistics', 'schwa'].flatMap((d) => readdirSync(`functions/${d}`).filter((f) => f.endsWith('.js')).map((f) => `functions/${d}/${f}`));
+  let shared = 0;
+  for (const file of files) {
+    const code = readFileSync(file, 'utf8'); if (/export function (reserveBudget|mediaReservation)/.test(code)) continue;
+    const calls = code.match(/(?:=|return )\s*(?:reserveBudget|mediaReservation)\(.*?isAdmin[^)]*\)/g) ?? [];
+    for (const c of calls) { const usesShared = /aiBudgets|meteredImportReview\(\{db/.test(code); assert.equal(/,\s*(?:\w+\.monthCapMicroUsd|cap)\)$/.test(c), usesShared, `${file}: ${c}`); shared += Number(usesShared); }
+  }
+  assert.equal(shared, 15);
 });
