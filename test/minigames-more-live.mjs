@@ -131,7 +131,9 @@ const ways = async (p, game) => {
   const s = m.playShape(game, at.w, at.h, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }); assert.ok(Math.abs(s.frame.w - at.frame) < 1.5, `the frame is ${at.frame} wide, not ${s.frame.w} as planned`);
   // The words are a little nearer than the middle of the scene (three/pick.ts).
   const f = m.pickField(s.zones), { foot, clue } = m.wayOf(f), near = 15.39 / (15.39 - 0.1);
-  return ([x, y, h, id]) => { const top = game === 'fruit' ? m.topOf(f) - (Number(id.slice(4)) < 2 ? 0 : 0.8) : clue; return [((x - 0.5) * m.FIELD.w) / near / f.lane, (((0.5 - y + h / 2) * m.FIELD.h) / near - f.sign.h / 2 - foot) / (top - foot)]; };
+  // Where a word is going behind the clue only its lower part can be pressed, so there its middle is told from its foot.
+  const up = (y, h) => (y - h / 2 < s.zones.field.y + 0.002 ? ((0.5 - y - h / 2) * m.FIELD.h) / near + f.sign.h / 2 : ((0.5 - y + h / 2) * m.FIELD.h) / near - f.sign.h / 2);
+  return ([x, y, h, id]) => { const top = game === 'fruit' ? m.topOf(f) - (Number(id.slice(4)) < 2 ? 0 : 0.8) : clue; return [((x - 0.5) * m.FIELD.w) / near / f.lane, (up(y, h) - foot) / (top - foot)]; };
 };
 export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = {}) => {
   const g = GAMES[game], id = await lesson(T, d, BASE, game, 'groups');
