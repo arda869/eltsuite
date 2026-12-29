@@ -1,3 +1,4 @@
+import { partOf, placeKey } from './recordingPart';
 import { answerIn } from '../pdf/answerBox';
 import { fieldsOf } from '../training/whoFills';
 import { officeWords } from './officeWords';
@@ -1043,8 +1044,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'media':
         if (a.media) {
-          cur.push({ kind: 'media', id: String(a.media), title: String(a.title || (a.kind === 'video' ? 'Video' : 'Listening')), video: a.kind === 'video', mode: String(a.scriptMode || 'karaoke') });
-          mediaUsed.push(String(a.media));
+          cur.push({ kind: 'media', id: placeKey(String(a.media), partOf(a)), title: String(a.title || (a.kind === 'video' ? 'Video' : 'Listening')), video: a.kind === 'video', mode: String(a.scriptMode || 'karaoke') });
+          mediaUsed.push(placeKey(String(a.media), partOf(a)));
         }
         return;
       case 'dictCut':
@@ -1089,9 +1090,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   // The videos in a line and the words with a definition are listed under the task, before an activity that ends it.
   const list = (b: Block) => { let end = blocks.length; while (end && blocks[end - 1].kind === 'activity') end--; blocks.splice(end, 0, b); };
   const inlineRefs = (node: JSONContent) => {
-    if (node.type === 'inlineMedia' && node.attrs?.media && !mediaUsed.includes(String(node.attrs.media))) {
-      const a = node.attrs; mediaUsed.push(String(a.media));
-      list({kind:'media',id:String(a.media),title:String(a.title || 'Video'),video:a.kind === 'video',mode:String(a.scriptMode || 'none')});
+    if (node.type === 'inlineMedia' && node.attrs?.media && !mediaUsed.includes(placeKey(String(node.attrs.media), partOf(node.attrs)))) {
+      const a = node.attrs, id = placeKey(String(a.media), partOf(a)); mediaUsed.push(id);
+      list({kind:'media',id,title:String(a.title || 'Video'),video:a.kind === 'video',mode:String(a.scriptMode || 'none')});
     }
     node.content?.forEach(inlineRefs);
   };

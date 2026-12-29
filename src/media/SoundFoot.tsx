@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { placeKey } from '../lib/recordingPart';
 import { goToPlayer } from './goToPlayer';
 import { classMedia, learnerMayPlay, onClassMedia } from '../lib/liveAudio';
 import { CatchButton, type Catch } from './CaughtUi';
@@ -35,9 +36,9 @@ export function SoundFoot({ itemId, onOpen }: { itemId: string; onOpen: (taskId:
   useEffect(() => { if (!paused) return; const t = window.setTimeout(() => later((n) => n + 1), JUST); return () => window.clearTimeout(t); }, [paused, version]);
   // Only the teacher’s device plays, and the player here is out of sight: the button to mark a moment stays at hand.
   const media = useSyncExternalStore(onClassMedia, classMedia), mine = media ? openSounds().find((x) => x.mediaId === media && x.itemId === itemId) : undefined, unseen = useSyncExternalStore(mine?.subscribe ?? NONE, () => !!mine && !mine.st.seen);
-  if (mine && unseen && mine.memo.caught) return <div className="sf" role="group" aria-label="The recording"><button type="button" className="sf-name" onClick={() => goToPlayer(media)} data-tip="Back to the recording"><span>{mine.name || 'Recording'}</span></button><CatchButton {...(mine.memo.caught as Catch)} /></div>;
+  if (mine && unseen && mine.memo.caught) return <div className="sf" role="group" aria-label="The recording"><button type="button" className="sf-name" onClick={() => goToPlayer(placeKey(media, mine.part))} data-tip="Back to the recording"><span>{mine.name || 'Recording'}</span></button><CatchButton {...(mine.memo.caught as Catch)} /></div>;
   if (!on || shut === s!.key) return null;
-  return <Bar s={s!} onClose={() => { s!.pause(); setShut(s!.key); }} onBack={() => { onOpen(s!.taskId); goToPlayer(s!.mediaId); }} />;
+  return <Bar s={s!} onClose={() => { s!.pause(); setShut(s!.key); }} onBack={() => { onOpen(s!.taskId); goToPlayer(placeKey(s!.mediaId, s!.part)); }} />;
 }
 const NONE = () => () => {};
 const nowKey = () => { const s = soundNow(); return s ? `${s.key}|${s.version}` : ''; };

@@ -7,6 +7,8 @@ import { brandMark } from '../lib/brand';
 import { auth } from '../lib/firebase';
 import { hasLessonCode } from '../lib/lessonCode';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
+import { placeOfKey } from '../lib/recordingPart';
+import { cutPart } from '../media/cutPart';
 import { collectMedia, mediaNumbers, type Block, type WsItem } from '../lib/worksheet';
 import { inlineWorksheetHtml, plainCoverColours } from '../lib/worksheetHtml';
 import { linkOf } from '../minigames/share';
@@ -83,7 +85,9 @@ export async function gather(at: Place, items: WsItem[], look: CardLook, style: 
     if (!info[id]) return null;
     try {
       // What is on another site stays a link: only our own sounds go inside.
-      const m = await loadTeacherManifest(at.space, id), url = !m ? '' : m.kind !== 'link' ? await soundUrl(at.space, id, m) : m.url?.startsWith('data:') ? m.url : '', blob = url ? await (await fetch(url)).blob() : null;
+      const { media, part } = placeOfKey(id), m = await loadTeacherManifest(at.space, media), url = !m ? '' : m.kind !== 'link' ? await soundUrl(at.space, media, m) : m.url?.startsWith('data:') ? m.url : '', whole = url ? await (await fetch(url)).blob() : null;
+      // Only a part of it is used: a file of that part.
+      const blob = whole && part ? await cutPart(whole, part) : whole;
       return { m, url, blob };
     } catch { return null; } // it stays a link
   }, 4);

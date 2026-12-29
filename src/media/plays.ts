@@ -75,7 +75,7 @@ export function usePlays(e: Engine, allowed: number, itemId = '', taskId = '', c
     return kept.get(key)!;
   }, [keep, classId, itemId, taskId, media, uid]);
   useSyncExternalStore(c.subscribe, c.state);
-  c.allowed = allowed; c.long = e.duration || e.m?.duration || 0; c.stop = e.pause;
+  c.allowed = allowed; c.long = (e.to ?? (e.duration || e.m?.duration || 0)) - e.from; c.stop = e.pause;
   useEffect(() => (keep ? c.read() : undefined), [c, keep]);
   // A sound goes on while its player is out of sight, and is counted then too. A video is counted where it is.
   const { sound, on } = e, film = useRef(e.ends);

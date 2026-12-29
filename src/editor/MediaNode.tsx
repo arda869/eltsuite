@@ -5,7 +5,10 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor
 import { useEffect, useState } from 'react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { registerElement, type BarChoice, type ElementProps } from './elementKinds';
-import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
+import { clock, partOf, type Span } from '../lib/recordingPart';
+import { PartPick } from '../media/PartPick';
+import { tr } from '../lib/terms';
+import { ElementPanel, PCheck, PField, PFold, PHint, PSeg } from './ElementPanel';
 import { useEditorClass } from './context';
 import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '../lib/archive';
 import { updateDoc, doc } from 'firebase/firestore';
@@ -27,7 +30,7 @@ const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.Med
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is
 // the same in every lesson that uses it.
 
-export type MediaAttrs = { media: string; archiveId: string; kind: 'audio' | 'video'; title: string; scriptMode: ScriptMode; plays: number; mute?: string[]; space?: string; size?: string };
+export type MediaAttrs = { media: string; archiveId: string; kind: 'audio' | 'video'; title: string; scriptMode: ScriptMode; plays: number; mute?: string[]; space?: string; size?: string; /** Only this part of the recording. */ part?: Span | null };
 
 // A new script for media in a class: through the archive when the teacher has it there, so
 // every class that uses it gets the new script.
@@ -65,9 +68,9 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
     window.addEventListener(MEDIA_ACT, on);
     return () => window.removeEventListener(MEDIA_ACT, on);
   }, [getPos]);
-  const make = useMaker({ classId: space, lessonId, into: 'task', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space }) });
+  const make = useMaker({ classId: space, lessonId, into: 'task', onPick: (p) => updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, part: null, space: classId ? '' : space }) });
   const label = a.kind === 'video' ? 'Video' : 'Recording';
-  if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
+  if (!editor.isEditable) return <NodeViewWrapper as={inline?'span':'div'} className={inline?'inline-media im-'+(a.size||'m'):'task-media'} contentEditable={false}><MediaPlayer inline={inline} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} part={partOf(a)} teaching={profile?.role==='teacher'} mute={a.mute??[]}/></NodeViewWrapper>;
 
   const start = (
     <div className="md-start">
@@ -104,7 +107,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           <span className="im-chip-t">{a.title || label}</span>
         </>
       ) : (
-        <MediaPlayer inline={false} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} teacher={profile?.role !== 'learner'} mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
+        <MediaPlayer inline={false} classId={space} mediaId={a.media} title={a.title} scriptMode={a.scriptMode} plays={a.plays} part={partOf(a)} teacher={profile?.role !== 'learner'} mute={a.mute ?? []} onMute={(m) => updateAttributes({ mute: m })} />
       )}
       {dialog && (
         <MediaDialog
@@ -113,7 +116,7 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
           onMake={make}
           onClose={() => setDialog(null)}
           onPick={(p) => {
-            updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : space });
+            updateAttributes({ media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, part: null, space: classId ? '' : space });
             setDialog(null);
             if (dialog !== 'archive' && dialog !== 'link') showToast('It’s in your task.');
           }}
@@ -123,11 +126,21 @@ function MediaView({ node, updateAttributes, editor, getPos, selected }: NodeVie
   );
 }
 
-function MediaPanel({ node, update }: ElementProps) {
+/** The task uses only a part of the recording. The file stays as it is. */
+function PartFold({ a, space, update }: { a: MediaAttrs; space: string; update: (x: Record<string, unknown>) => void }) {
+  const part = partOf(a);
+  return (
+    <PFold title="Part to play" name="part" now={part ? `${clock(part.a)}–${clock(part.b)}` : 'All of the recording'}>
+      <PartPick space={mediaSpace(a, space)} media={a.media} at={part} set={(x) => update({ part: x })} none={tr('Learners hear all of the recording.')} clear="Play all" cuts />
+    </PFold>
+  );
+}
+
+function MediaPanel({ node, update, space }: ElementProps) {
   const a = node.attrs as MediaAttrs & { notes?: boolean; caught?: boolean };
   const inline = node.type.name === 'inlineMedia';
   if (!a.media) return <ElementPanel sound={<PHint>Choose a sound or video first: from My Files, an upload, a recording or a link.</PHint>} />;
-  return (
+  return (<>
     <ElementPanel
       look={inline && a.kind === 'video' && (
         <PSeg label="Size" value={a.size || 'm'} options={[['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['full', 'Full width']] as const} set={(v) => update({ size: v })} />
@@ -155,7 +168,8 @@ function MediaPanel({ node, update }: ElementProps) {
       }
       more={<PCheck on={!!a.notes} set={(on) => update({ notes: on })}>Allow comments at a moment in the sound or video, for feedback</PCheck>}
     />
-  );
+    {a.kind !== 'video' && <PartFold {...{ a, space, update }} />}
+  </>);
 }
 
 function mediaChoices({ node, pos, space, editor }: ElementProps): BarChoice[] {

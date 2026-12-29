@@ -1,7 +1,8 @@
 import './pausePoints.css';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PausePoint } from '../lib/archive';
 import type { Responses } from '../lib/questions';
+import type { Span } from '../lib/recordingPart';
 import { tr } from '../lib/terms';
 import type { Engine } from './engine';
 
@@ -12,20 +13,20 @@ import type { Engine } from './engine';
 export type PauseUse = { answers?: Responses; onAnswer?: (id: string, text: string) => void; locked?: (id: string) => boolean };
 export const pauseAnswerId = (mediaId: string, p: PausePoint) => `pause_${mediaId}_${p.id}`;
 
-export function usePausePoints(e: Engine, on: boolean) {
-  const points = on ? e.m?.pauses ?? NONE : NONE, { rules } = e;
+export function usePausePoints(e: Engine, on: boolean, part?: Span) {
+  const all = on ? e.m?.pauses ?? NONE : NONE, { rules } = e, points = useMemo(() => (part ? all.filter((p) => p.t > part.a && p.t <= part.b) : all), [all, part]);
   useLayoutEffect(() => { rules.set({ points }); }, [rules, points]);
   const playOn = () => {
     rules.close();
-    if (!e.playing && !(e.duration && e.now() >= e.duration - 0.05)) e.play(); // one at the very end has nothing after it
+    if (!e.playing && !(e.duration && e.now() >= (e.to ?? e.duration) - 0.05)) e.play(); // one at the very end has nothing after it
   };
   return { points, open: on ? rules.open : null, show: (p: PausePoint) => { if (e.playing) e.pause(); rules.show(p); }, playOn };
 }
 const NONE: PausePoint[] = [];
 
-export function PauseTicks({ points, duration, open, onShow }: { points: PausePoint[]; duration: number; open: PausePoint | null; onShow: (p: PausePoint) => void }) {
+export function PauseTicks({ points, from, duration, open, onShow }: { points: PausePoint[]; from: number; duration: number; open: PausePoint | null; onShow: (p: PausePoint) => void }) {
   if (!duration) return null;
-  return <>{points.map((p, i) => <button key={p.id} type="button" className={'pp-tick' + (open?.id === p.id ? ' on' : '')} style={{ left: `${Math.min(100, (p.t / duration) * 100)}%` }} aria-label={`Question ${i + 1}`} data-tip={`Question ${i + 1}`} onClick={() => onShow(p)} />)}</>;
+  return <>{points.map((p, i) => <button key={p.id} type="button" className={'pp-tick' + (open?.id === p.id ? ' on' : '')} style={{ left: `${Math.min(100, ((p.t - from) / duration) * 100)}%` }} aria-label={`Question ${i + 1}`} data-tip={`Question ${i + 1}`} onClick={() => onShow(p)} />)}</>;
 }
 
 // Only phrasing elements, so it can sit in a line of text with an inline player.

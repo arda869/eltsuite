@@ -67,6 +67,14 @@ try {
   assert.equal((await issueLessonCode(admin, auth(coId), ask())).code, code, 'a co-teacher’s print has the same code');
   assert.notEqual((await issueLessonCode(admin, auth(teacherId), ask({ items: items.slice(1) }))).code, code, 'another list is another code');
   assert.equal(new Set(Array.from({ length: 500 }, newCode)).size, 500);
+  // Two parts of one recording are Listening 1 and Listening 2, and each plays only its part. A part the teacher changed plays as it is now.
+  const one = { a: 0, b: 1 }, two = { a: 1, b: 2 }, halves = (...parts) => parts.map((part) => { const m = media('rec1', 'karaoke'); return { ...m, attrs: { ...m.attrs, part } }; });
+  await admin.doc(`${tasks}/t5`).set(task({}, ...halves(one, two)));
+  const parts = await issueLessonCode(admin, auth(teacherId), ask({ items: [{ ...item('rec1', 't5'), part: one }, { ...item('rec1', 't5'), part: two }] })), opened = async () => (await openLessonCode(admin, { code: parts.code })).items.map((x) => [x.label, x.part]);
+  assert.deepEqual(await opened(), [['Listening 1', one], ['Listening 2', two]]);
+  await admin.doc(`${tasks}/t5`).set(task({}, ...halves(one, { a: 1.2, b: 1.9 }))); assert.deepEqual((await opened())[0], ['Listening 1', one]);
+  await admin.doc(`${tasks}/t5`).set(task({}, media('rec1', 'karaoke'))); assert.deepEqual(await opened(), [['Listening 1', undefined], ['Listening 2', undefined]]);
+  await admin.doc(`${tasks}/t5`).delete(); await admin.doc(`lessonCodes/${parts.code}`).delete();
 
   // Nobody reads, lists or writes the records in the browser: the address can only be opened, never found.
   for (const db of [env.authenticatedContext(teacherId, { email: 't@example.com' }), env.authenticatedContext(otherId, { email: 'o@example.com' }), env.authenticatedContext(learnerId, { email: 'l@learners.lesson-lit.firebaseapp.com' }), env.unauthenticatedContext()].map(c => c.firestore())) {

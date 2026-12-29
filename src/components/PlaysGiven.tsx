@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { onSnapshot } from 'firebase/firestore';
 import { givePlay, playsRef, type PlaysKept } from '../media/plays';
+import { partOf, placeKey } from '../lib/recordingPart';
 import { tell } from '../lib/ask';
 
 type Limited = { media: string; title: string; plays: number };
 function limitedIn(node: JSONContent | null | undefined, out = new Map<string, Limited>()) {
   const a = node?.attrs;
-  if (a?.media && Number(a.plays) > 0 && !out.has(a.media)) out.set(a.media, { media: String(a.media), title: String(a.title || 'The recording'), plays: Number(a.plays) });
+  const key = a?.media ? placeKey(String(a.media), partOf(a)) : '';
+  if (a && key && Number(a.plays) > 0 && !out.has(key)) out.set(key, { media: key, title: String(a.title || 'The recording'), plays: Number(a.plays) });
   node?.content?.forEach((x) => limitedIn(x, out));
   return [...out.values()];
 }

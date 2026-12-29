@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from '../errors/schedule.js';
+import { linesIn, partOf, partsIn, samePart } from './recording-part.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
@@ -51,7 +52,7 @@ export async function issueMediaQrGrantForTeacher(db, auth, input) {
 }
 
 export async function accessMediaScript(db, auth, input, now = Date.now()) {
-  const { classId, itemId, taskId, mediaId, action = 'read', session = '', grant = '' } = input || {};
+  const { classId, itemId, taskId, mediaId, action = 'read', session = '', grant = '', part = null } = input || {};
   if (![classId, itemId, taskId, mediaId].every(id) || !['read', 'start'].includes(action) || (session && !id(session)) || (grant && !id(grant)))
     throw new HttpsError('invalid-argument', 'Choose a recording in a task.');
   if (auth?.token?.proxyBy) throw denied();
@@ -81,14 +82,17 @@ export async function accessMediaScript(db, auth, input, now = Date.now()) {
   if (!mode) throw denied();
   if (!teacher && mode === 'none') return { mode, script: [] };
   const privateRef = cls.collection('mediaScripts').doc(mediaId);
-  const script = (await privateRef.get()).get('script');
+  const whole = (await privateRef.get()).get('script');
+  // Only of the part this player has: one that is in the task, or all the parts there are.
+  const parts = partsIn(content, mediaId), asked = partOf({ part }), mine = parts.filter(p => samePart(p, asked)), used = teacher ? [null] : mine.length ? mine.slice(0, 1) : parts;
+  const script = Array.isArray(whole) ? linesIn(whole, used) : whole;
   if (!Array.isArray(script) || !script.length) return { mode, script: [] };
   if (teacher || mode !== 'after') return { mode, script };
 
   if (action === 'start') {
     const media = await cls.collection('media').doc(mediaId).get();
     if (!media.exists) throw denied();
-    const seconds = Number(media.get('duration'));
+    const seconds = used.some(p => !p) ? Number(media.get('duration')) : Math.max(...used.map(p => p.b - p.a));
     const waitMs = Number.isFinite(seconds) && seconds > 0 ? Math.min(4 * 3600e3, Math.max(1000, Math.ceil(seconds * 1000))) : 30000;
     const token = randomUUID();
     await db.doc(`mediaScriptSessions/${token}`).set({ classId, itemId, taskId, mediaId, uid: auth?.uid || '', notBefore: now + waitMs, expiresAt: new Date(now + Math.max(waitMs + 3600e3, 2 * 3600e3)) });

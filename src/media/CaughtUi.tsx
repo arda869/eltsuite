@@ -2,6 +2,7 @@ import './caught.css';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { missedParts, partAt, recordingsIn, type Missed } from '../lib/caughtParts';
+import { inside, within, type Span } from '../lib/recordingPart';
 import { tr } from '../lib/terms';
 import { fmtTime } from '../lib/sound';
 import type { Sentence } from '../lib/sentenceTimes';
@@ -33,14 +34,14 @@ export function CatchNote({ marks }: { marks: Caught }) {
   useSyncExternalStore(marks.subscribe, marks.state);
   return wasTold() || marks.list.length ? null : <span className="mp-note mp-catch-note">{tr('Press “I didn’t catch that” when you miss something. Your teacher will see what you mark.')}</span>;
 }
-export function CaughtDots({ marks, duration }: { marks: Caught; duration: number }) {
+export function CaughtDots({ marks, part, from, duration }: { marks: Caught; part?: Span; from: number; duration: number }) {
   const list = useSyncExternalStore(marks.subscribe, marks.state);
-  return duration ? <>{list.map((x) => <i key={x.key} className="mp-dot" style={{ left: `${Math.min(100, (x.t / duration) * 100)}%` }} />)}</> : null;
+  return duration ? <>{list.filter((x) => within(x.t, part)).map((x) => <i key={x.key} className="mp-dot" style={{ left: `${Math.min(100, Math.max(0, (x.t - from) / duration) * 100)}%` }} />)}</> : null;
 }
 
 /** The learner’s answers are in: each moment again, slower, then with the words. */
-export function CaughtReview({ marks, e, sentences }: { marks: Caught; e: Engine; sentences: Sentence[] }) {
-  const list = useSyncExternalStore(marks.subscribe, marks.state);
+export function CaughtReview({ marks, e, part, sentences }: { marks: Caught; e: Engine; part?: Span; sentences: Sentence[] }) {
+  const list = useSyncExternalStore(marks.subscribe, marks.state).filter((x) => within(x.t, part));
   if (!list.length || !e.sound) return null;
   return (
     <div className="cau" role="group" aria-label="What you marked">
@@ -50,7 +51,7 @@ export function CaughtReview({ marks, e, sentences }: { marks: Caught; e: Engine
   );
 }
 function Again({ x, e, sentences, onGot }: { x: Moment; e: Engine; sentences: Sentence[]; onGot: () => void }) {
-  const long = e.duration || e.m?.duration || Infinity, part = partAt(sentences, x.t, long), [on, setOn] = useState(0), [heard, setHeard] = useState(false), [words, setWords] = useState(false);
+  const long = e.duration || e.m?.duration || Infinity, heard0 = partAt(sentences, x.t, long), part = { ...heard0, ...inside(heard0, e.to ? { a: e.from, b: e.to } : null) }, [on, setOn] = useState(0), [heard, setHeard] = useState(false), [words, setWords] = useState(false);
   const apart = !!e.sound?.apart && (e.playing || !!e.starting);
   useEffect(() => { if (!apart) setOn(0); }, [apart]);
   const go = (rate: number) => { if (on === rate && apart) return e.pause(); e.sound!.playApart(part.a, part.b, rate); setOn(rate); setHeard(true); };
@@ -69,9 +70,9 @@ function Again({ x, e, sentences, onGot }: { x: Moment; e: Engine; sentences: Se
 
 const range = (p: { a: number; b: number }) => `${fmtTime(p.a)}–${fmtTime(p.b)}`;
 /** The teacher, in class: the part most learners marked, how many, their names at a press, and a play for everyone. */
-export function MissedNow({ classId, taskId, media, since, title }: { classId: string; taskId: string; media: string; since: number; /** More than one recording in the task. */ title?: string }) {
+export function MissedNow({ classId, taskId, media, part, since, title }: { part?: Span; classId: string; taskId: string; media: string; since: number; /** More than one recording in the task. */ title?: string }) {
   const docs = useClassCaught(classId, taskId, media), { sentences, long } = useSentences(classId, media), here = useHere(), [k, setK] = useState(0), [open, setOpen] = useState(false);
-  const parts = useMemo(() => missedParts(sentences, docs.flatMap((d) => momentsOf(d.m).filter((x) => x.at >= since).map((x) => ({ who: d.uid, t: x.t }))), long), [docs, sentences, long, since]);
+  const parts = useMemo(() => missedParts(sentences, docs.flatMap((d) => momentsOf(d.m).filter((x) => x.at >= since && within(x.t, part)).map((x) => ({ who: d.uid, t: x.t }))), long), [docs, sentences, long, since, part]);
   const key = useRef(''), p: Missed | undefined = parts[Math.min(k, parts.length - 1)], now = p ? `${p.a}` : '';
   // The names belong to one part: another one starts closed.
   if (key.current !== now) { key.current = now; if (open) setOpen(false); }

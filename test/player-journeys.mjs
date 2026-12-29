@@ -204,6 +204,26 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); fs[k].content.content.shift(); localStorage.mockfs = JSON.stringify(fs); }, task); await s.open('one'); await p.getByText('Question 1:').waitFor(); assert.equal(await p.locator('.hp').count(), 0);
       return s;
     },
+    'The player: a task uses only a part of a recording, and everything goes by the part': async (b) => {
+      const s = await as(b, { width: 1200, height: 800 }, { plays: 2, seconds: 16 }), { p, demo } = s, c = `classes/${demo.classId}`, task = `${c}/items/heard/tasks/one`, read = (path) => p.evaluate((x) => JSON.parse(localStorage.mockfs)[x] ?? null, path);
+      const t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await t.evaluate((k) => JSON.parse(localStorage.mockfs)[k].teacherId, c)); await t.setViewportSize({ width: 1200, height: 800 });
+      await t.goto(`${BASE}/class/${demo.classId}/lesson/heard?task=one`); await row(t, 'At the harbour').waitFor();
+      await t.evaluate(() => { const e = document.querySelector('.ProseMirror:has([data-sound])').editor; e.commands.setNodeSelection(0); e.commands.focus(); });
+      const fold = t.getByRole('button', { name: /^Part to play/ }); assert.match(await fold.innerText(), /All of the recording/); await fold.click(); await t.getByRole('group', { name: 'Sentences in the script' }).getByRole('button').nth(1).click();
+      await t.waitForFunction((k) => JSON.parse(localStorage.mockfs)[k].content.content[0].attrs.part?.a === 4, task); await row(t, 'At the harbour').getByText('0:03', { exact: true }).waitFor(); await axe(t, 'A part of a recording, in its settings', out);
+      const part = (await read(task)).content.content[0].attrs.part; assert.ok(part.b > 7 && part.b < 8.1, JSON.stringify(part)); await t.close();
+      // The same recording twice, with another part: two things to play, each with its own plays.
+      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs), x = fs[k].content.content; x.splice(1, 0, { type: 'media', attrs: { ...x[0].attrs, title: 'The weather', part: { a: 8, b: 11.8 } } }); localStorage.mockfs = JSON.stringify(fs); }, task);
+      await s.open('one'); const first = row(p, 'At the harbour'), second = row(p, 'The weather'); assert.match(await first.innerText(), /0:03/); assert.equal(await first.locator('.mp-plays').innerText(), '2 plays left');
+      await first.locator('.mp-play').click(); await plays(p, 'At the harbour'); await first.getByText('We went to the harbour.').waitFor(); assert.ok((await at(first)) <= 2, 'its time begins at 0:00');
+      await first.getByRole('button', { name: 'Show the script' }).click(); assert.equal(await first.locator('.kl:not(.kl-one) .kl-line').count(), 1, 'only the lines of the part'); await axe(p, 'A part of a recording, for a learner', out);
+      await plays(p, 'At the harbour', false); assert.equal(await first.locator('.mp-plays').innerText(), '1 play left'); assert.equal(await second.locator('.mp-plays').innerText(), '2 plays left'); assert.equal((await read(`${c}/plays/one_${s.made.one}~400-${Math.round(part.b * 100)}_${s.uid}`)).n, 1);
+      await second.locator('.mp-play').click(); await plays(p, 'The weather'); await second.getByText('Was it cold there?').waitFor(); assert.equal(await p.evaluate(() => window.__on()), 1); assert.ok(await p.evaluate(() => window.__sounds.some((x) => !x.paused && x.currentTime >= 7.9)));
+      // On paper: Listening 1 and Listening 2, and each script is the part’s.
+      const paper = await p.evaluate(async ({ c, k }) => { const w = await import('/src/lib/worksheet.ts'), m = await import('/src/lib/sheetMedia.ts'), t = { ...JSON.parse(localStorage.mockfs)[k], id: 'one' }, items = [{ kind: 'task', task: w.flattenTask(t) }]; return { n: Object.values(w.mediaNumbers(items)).map((x) => x.label), s: Object.values(await m.sheetSounds(c, items)).map((x) => x.script.join(' ')).sort() }; }, { c: demo.classId, k: task });
+      assert.deepEqual(paper, { n: ['Listening 1', 'Listening 2', 'Listening 3'], s: ['', 'Ana: Was it cold there?', 'Ben: We went to the harbour.'] });
+      return s;
+    },
     'The player: what the class didn’t catch, with names only on the teacher’s own screen': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { caught: true, seconds: 40 }), { p, demo } = s, c = `classes/${demo.classId}`; await patch(p, c, { liveAudio: 'teacher' });
       const teacherId = await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c), now = Date.now(); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: teacherId, startedAt: { __ts: now - 60000 }, updatedAt: now });

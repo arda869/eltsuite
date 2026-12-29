@@ -78,10 +78,10 @@ export function useClassCaught(classId: string, taskId: string, media: string) {
 }
 /** The sentences of a recording with their times, for its teacher, whatever learners may see. */
 export function useSentences(classId: string, media: string) {
-  const [x, set] = useState<{ sentences: Sentence[]; long: number }>({ sentences: [], long: Infinity });
+  const [x, set] = useState<{ sentences: Sentence[]; long: number; /** What its script is like. */ script?: 'none' | 'untimed' | 'timed' }>({ sentences: [], long: Infinity });
   useEffect(() => {
     let on = true;
-    void loadTeacherManifest(classId, media).then((m) => { if (on && m) set({ sentences: m.script?.length ? sentencesOf(m.script, m.duration) : [], long: m.duration || Infinity }); }).catch(() => {});
+    void loadTeacherManifest(classId, media).then((m) => { if (on && m) set({ sentences: m.script?.length ? sentencesOf(m.script, m.duration) : [], long: m.duration || Infinity, script: !m.script?.length ? 'none' : m.script.some((l) => l.t !== null) ? 'timed' : 'untimed' }); }).catch(() => {});
     return () => { on = false; };
   }, [classId, media]);
   return x;

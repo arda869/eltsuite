@@ -1,3 +1,4 @@
+import { within } from '../lib/recordingPart';
 import { learnerMayPlay } from '../lib/liveAudio';
 import { loadManifest, soundUrl, type Manifest } from '../lib/archive';
 import { claimSound, releaseSound } from '../lib/oneSound';
@@ -304,9 +305,10 @@ export function playFrom(mediaId: string, a: number, b?: number, taskId?: string
 if (typeof window !== 'undefined') window.addEventListener('ll:live-play', (ev) => {
   const v = (ev as CustomEvent).detail as { k: string; media?: string; t?: number; playing?: boolean; at: number };
   if (v.k !== 'media' || !v.media) return;
-  const mine = soundsOf(v.media).filter((s) => s.follows && (s.owners || s === current)), s = mine.find((x) => x === current) ?? mine[0];
+  // Two parts of one recording can be in a task: the one the teacher is in.
+  const t = (v.t ?? 0) + (v.playing ? (Date.now() - v.at) / 1000 : 0), all = soundsOf(v.media).filter((s) => s.follows && (s.owners || s === current)), mine = all.some((s) => within(v.t ?? 0, s.part)) ? all.filter((s) => within(v.t ?? 0, s.part)) : all;
+  const s = mine.find((x) => x === current) ?? mine[0];
   if (!s) return;
-  const t = (v.t ?? 0) + (v.playing ? (Date.now() - v.at) / 1000 : 0);
   if (!v.playing || s.apart) s.pause();
   if (Math.abs(s.now() - t) > 0.6) s.seek(t);
   if (v.playing) s.play(); else s.rules.follow(v.t ?? -9);

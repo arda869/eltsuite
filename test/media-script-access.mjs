@@ -81,6 +81,16 @@ try{
   assert.deepEqual((await accessMediaScript(admin,auth(learnerId),input('after',{session:started.session,scriptMode:'karaoke'}),now+100)).script,[],'a changed requested mode cannot bypass the delay');
   assert.deepEqual((await accessMediaScript(admin,auth(learnerId),input('after',{session:started.session}),now+2100)).script,script);
   await denies(accessMediaScript(admin,auth(outsiderId),input('after',{session:started.session}),now+2100));
+  // A task that uses only a part of the recording gives out the script of that part, and waits only as long as the part.
+  const long=[0,10,20,30].map((t,i)=>({t,text:`Line ${i+1}.`})), parted=(...parts)=>({type:'doc',content:parts.map(part=>({type:'media',attrs:{media:'talk',scriptMode:'after',part}}))}), said=x=>x.script.map(l=>l.text).join(' ');
+  await admin.doc(`classes/${classId}/media/talk`).set({kind:'audio',title:'Talk',size:0,public:true,duration:40,parts:1});
+  await admin.doc(`classes/${classId}/mediaScripts/talk`).set({script:long});
+  await seedTask('parted','after',{content:parted({a:10,b:20},{a:30,b:38})});
+  const talk=extra=>({classId,itemId,taskId:'parted',mediaId:'talk',...extra}), first=await accessMediaScript(admin,auth(learnerId),talk({action:'start',part:{a:10,b:20}}),now);
+  assert.equal(first.waitMs,10000);
+  assert.equal(said(await accessMediaScript(admin,auth(learnerId),talk({session:first.session,part:{a:10,b:20}}),now+10100)),'Line 2.');
+  assert.equal(said(await accessMediaScript(admin,auth(learnerId),talk({session:first.session,part:{a:0,b:40}}),now+10100)),'Line 2. Line 4.','asking for more than the task has gives no more');
+  assert.equal(said(await accessMediaScript(admin,auth(teacherId),talk({}),now)),'Line 1. Line 2. Line 3. Line 4.');
 
   const grant=(await issueMediaQrGrantForTeacher(admin,auth(teacherId),input('karaoke'))).grant;
   assert.ok(grant);
