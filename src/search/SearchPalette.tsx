@@ -11,14 +11,15 @@ import { WinCloseIcon } from '../components/Window';
 import { AppLogo } from '../components/AppGrid';
 import { FileIcon } from '../components/FileIcon';
 import { useAuth } from '../lib/auth';
-import { search, tokens, type Group, type Hit } from './engine';
+import { indexed, search, tokens, type Group, type Hit } from './engine';
+import { commandsHere } from './here';
 import { useSearchIndex } from './sources';
 import './search.css';
 
 // Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
 // Hub and apps. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
-const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Admin'];
+const ORDER: Group[] = ['This lesson', 'Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Admin'];
 const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Class notebooks', label: 'Class notebooks' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }];
 // Learners look in what they have.
 const LEARNER_FILTERS: typeof FILTERS = [{ k: 'all', label: 'Everything' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Messages', label: 'Messages' }, { k: 'Class notebooks', label: 'Notebook' }];
@@ -53,7 +54,10 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const [filter, setFilter] = useState<Group | 'all'>('all');
   const [more, setMore] = useState<string | null>(null);
   const [sel, setSel] = useState(0);
-  const { entries, status } = useSearchIndex(true);
+  const { entries: found, status } = useSearchIndex(true);
+  // What the open page can do, as in its menus.
+  const [here] = useState(() => commandsHere().map((c, i) => indexed({ key: 'here:' + i, group: 'This lesson', title: c.title, sub: c.sub, keys: c.keys, icon: c.icon, to: '', run: c.run })));
+  const entries = useMemo(() => (here.length ? [...here, ...found] : found), [here, found]);
   const { profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   // Admin is there for those who have something in it.
@@ -87,6 +91,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   useSchwaSearch(dq.trim().length, hits.length, !status);
   const go = (h: Hit, e?: Click) => {
     searchOpened();
+    if (h.e.run) { onClose(); return void window.setTimeout(h.e.run, 0); }
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
     if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();
@@ -146,7 +151,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                 const i = n;
                 return (
                   <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={(e) => go(h, e)} onAuxClick={(e) => e.button === 1 && go(h, e)}>
-                    <span className={'sp-ico' + (h.e.file ? ' is-file' : '')} aria-hidden="true" data-icon={h.e.icon}>{h.e.file ? <FileIcon kind={h.e.file.kind} sub={h.e.file.sub} size={24} /> : APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
+                    <span className={'sp-ico' + (h.e.file ? ' is-file' : '')} aria-hidden="true" data-icon={h.e.icon}>{h.e.file ? <FileIcon kind={h.e.file.kind} sub={h.e.file.sub} size={24} /> : APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={h.e.run ? h.e.icon : ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
                     <span className="sp-main">
                       <span className="sp-title"><Mark text={h.e.title} q={words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>
                       {h.snippet ? <span className="sp-snip">{h.snippet.before}<mark>{h.snippet.match}</mark>{h.snippet.after}</span> : h.e.sub ? <span className="sp-sub">{h.e.sub}</span> : null}

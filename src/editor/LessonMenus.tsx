@@ -22,6 +22,8 @@ import { canDefine } from './fromWords';
 // runs what the lesson already does somewhere else: the toolbar, the task list, the right pane. They sit
 // in the top bar, under the lesson's title (TopBar's `menus`), and hold what the bar's Actions and
 // ••• menu held.
+/** Other words for Check this lesson, in the menus' own search and in Search. */
+export const CHECK_KEYS = ['ready', 'empty tasks', 'missing answers', 'broken sound', 'problems', 'mistakes'];
 export type LessonMenuContext = {
   api: TaskEditorApi | null;
   canEdit: boolean;
@@ -85,6 +87,7 @@ export type LessonMenuContext = {
   // The class's video room isn't ready (or is paused): the note the top bar used to show.
   videoNote?: string;
   accessibility?: () => void;
+  /** Everything in the lesson that isn’t ready. */ check?: () => void;
   // The top bar's Actions (the AI jobs on this lesson), and a lesson file's own rows from its ••• menu.
   ai?: DocumentMenuItem[];
   teachExtra?: DocumentMenuItem[];
@@ -248,6 +251,7 @@ export function LessonMenus(c: LessonMenuContext) {
     ] as DocumentMenuItem[] }] : []),
     { label: 'Tools', items: [
       ...(c.ai?.length ? [...c.ai, 'sep' as const] : []),
+      ...(c.check ? [{ label: 'Check this lesson…', icon: 'check', keys: CHECK_KEYS, run: c.check }] : []),
       ...(c.accessibility ? [{ label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], disabled: !ed, run: c.accessibility }, 'sep' as const] : []),
       { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${ed ? wordCount(ed.getJSON()) : 0} words. The whole lesson: about ${c.lessonWords()} words.`) },
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'poll', keys: ['learner answers', 'insights'], run: c.insights }] : []),

@@ -148,3 +148,7 @@ html:root .document-find.mm-pane .btn:not(.primary):hover:not(:disabled) { backg
 .document-version-list summary { display: flex; align-items: center; gap: 8px; list-style: none; color: var(--soft); font-size: 13px; }
 .document-version-list summary::-webkit-details-marker { display: none; }
 .document-version-list details[open] > summary .ui-chevron.is-side { transform: none; }
+/* Check this lesson (src/editor/LessonCheck.tsx) stands over the settings, so what it goes to can be put right under it. */
+.lesson-check .document-check-item > small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.lesson-check .document-check-item q { overflow-wrap: anywhere; }
+html:root .lesson-editor-shell .task-side > .document-find.document-find.document-check.lesson-check.lesson-check { flex: 0 1 auto; height: auto; max-height: 55%; border-width: 0 0 1px; border-style: solid; border-color: var(--hair); }

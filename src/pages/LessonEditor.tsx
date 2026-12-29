@@ -77,6 +77,9 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
+import { selectPlace, useLessonCheck } from '../editor/LessonCheck';
+import type { Place } from '../lib/lessonCheck';
+import { useCommandsHere, type HereCommand } from '../search/here';
 import { askToJoin, joinClassVideo, previewTeaching } from '../components/VideoCall';
 import { noVideoUntil, startsAgain, VIDEO_USED } from '../lib/videoStop';
 import { external } from '../lib/meetings';
@@ -155,7 +158,7 @@ import { isOnline, usePresence } from '../lib/presence';
 import { TopBar } from '../components/TopBar';
 import { IdleToolRow, TaskEditor, type TaskEditorApi } from '../editor/TaskEditor';
 import { ToolRowContext } from '../editor/toolRow';
-import { LessonMenus } from '../editor/LessonMenus';
+import { CHECK_KEYS, LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { wordCount } from '../collab/documentStats';
 import { INSTR_PICTURES } from '../editor/Picture';
@@ -900,8 +903,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [fileRows, setFileRows] = useState<FileMenuRows>({ teach: [], format: [] });
   const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
   const [charsOpen, setCharsOpen] = useState(false);
+  const hereCommands = useRef<HereCommand[]>([]);
+  useCommandsHere(() => hereCommands.current);
   const a11yOthers = useMemo(() => tasks.filter((t) => t.kind !== 'section' && t.id !== selected && t.content).map((t) => ({ id: t.id, title: t.title, content: t.content })), [tasks, selected]);
   const lessonA11y = useAccessibilityCheck(taskApi?.editor ?? null, () => canEdit && !viewer, {}, { list: a11yOthers, open: (id) => void select(id) });
+  // An element of a task to select, once that task is open to write in.
+  const goPlace = useRef<{ task: string; place?: Place } | null>(null);
+  const goTo = (id: string, place?: Place) => { goPlace.current = { task: id, place }; if (mode === 'preview') void changeMode('edit'); if (planOpen) setPlanOpen(false); if (id !== selected) void select(id); else arrive(); };
+  const arrive = () => { const to = goPlace.current; if (!to || !taskApi || !editorKey.startsWith(to.task + ':')) return; goPlace.current = null; window.setTimeout(() => { if (taskApi.editor.isDestroyed) return; selectPlace(taskApi.editor, to.place); }, 60); };
+  useEffect(arrive, [taskApi, editorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lessonCheck = useLessonCheck({ classId, itemId, home: media, tasks, open: task && draft ? { id: task.id, title: draft.title, instructions: draft.instructions, content: draft.content } : null, marks: checksAnswers(item ? modeOfItem(item) : null), exam: item?.type === 'exam' ? { minutes: item.exam?.minutes ?? null } : null, number: (id) => numberInList(id), canEdit: canEdit && !viewer, goTo });
   const [copyingLesson, setCopyingLesson] = useState(false);
   const [sharingLesson, setSharingLesson] = useState(false);
   const [present, setPresent] = useState(false);
@@ -2609,6 +2620,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const settingsOpen = settingsHere && !settingsEmpty;
   // The accessibility check stands in the pane until it is closed, as in Collab; with no pane it is a window.
   const a11yInPane = settingsOpen && panels.right && !panels.compact;
+  const checkLesson = () => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonA11y.close(); lessonCheck.open(); };
+  hereCommands.current = item && !viewer && !phone && !teachScreen && !present && !boardView && mode !== 'teach' ? [{ title: 'Check this lesson', sub: 'Tools', icon: 'check', keys: CHECK_KEYS.join(' '), run: checkLesson }] : [];
   // Editing during the lesson: the class video stays, over the tabs of the settings.
   const callEditing = callOn && teachingHere && editWhileTeaching && settingsOpen && panels.right && !panels.compact && !phone;
   // The menus under the top bar (File, Edit, View…): only while building the lesson.
@@ -2665,7 +2678,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}
-    accessibility={() => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonA11y.open(); }}
+    accessibility={() => { if (settingsOpen && !panels.right && !panels.compact) panels.toggleRight(); lessonCheck.close(); lessonA11y.open(); }}
+    check={checkLesson}
     lessonWords={() => tasks.reduce((n, t) => n + (t.id === task?.id && draft ? wordCount(draft.content) : t.content ? wordCount(t.content) : 0), 0)}
   /> : null;
   // One row of text tools for the whole lesson, under its menus: the same place whatever is being edited.
@@ -2961,7 +2975,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || undefined : undefined} above={callEditing && <div className="cv-over" ref={setCallPane} />}>
+            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || undefined : undefined} above={<>{callEditing && <div className="cv-over" ref={setCallPane} />}{a11yInPane && lessonCheck.panel}</>}>
               {nbShown ? <>{panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close the page settings</button>}<div ref={setNbPane} /></> : <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}
@@ -3260,6 +3274,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         onClose={() => { setOwnAi(false); insertBefore.current = null; }}
       />}
       {!a11yInPane && lessonA11y.panel}
+      {!a11yInPane && lessonCheck.panel}
       {fixPick && <FixPick onClose={() => setFixPick(false)} />}
       {fix && <FixSheet at={fixAt ?? fix.at} was={fix.was} text={fix.text} gone={!fixAt} onText={(text) => setFix((f) => f && { ...f, text })} onSave={saveFix} onClose={closeFix} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
