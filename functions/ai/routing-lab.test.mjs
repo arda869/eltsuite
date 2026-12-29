@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { routingLab as actualRoutingLab, adminAiRoutingLab, checkCredential, destroySecret } from './routing-lab.js';
@@ -668,7 +668,7 @@ test('direct DeepSeek checks reuse a legacy saved key and record production usag
 });
 
 test('learner ASR checks use the current OpenAI key and stay separate from timed recording transcripts', async () => {
-  const db = fakeDb(), model = 'gpt-4o-transcribe';
+  const db = fakeDb(), model = 'gpt-transcribe';
   const checked = await routingLab(db, admin, { action: 'checkModel', model }, { openaiKey: 'openai-asr-fixture',
     providerFetchImpl: (url, init) => trackedFetch(url, init, async (actual, options) => {
       assert.equal(actual, 'https://api.openai.com/v1/audio/transcriptions');
@@ -681,6 +681,29 @@ test('learner ASR checks use the current OpenAI key and stay separate from timed
   await routingLab(db, admin, { action: 'saveRoutes', routes: { speaking_transcription: model }, version: 0 });
   await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { recording_transcription: model }, version: 1 }), { code: 'invalid-argument' });
   assert.equal(JSON.stringify([...db.documents.values()]).includes('openai-asr-fixture'), false);
+});
+
+test('a saved model that is about to close is set aside, shown, refused, and can be taken away', async () => {
+  const db = fakeDb();
+  await db.doc(LIVE_ROUTING_DOCUMENT).set({ routes: { speaking_transcription: 'gpt-4o-transcribe', outline: 'gpt-6.1-terra' }, thinking: {}, version: 4 });
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-02-18T12:00:00Z') });
+  try {
+    const job = status => status.actions.find(action => action.id === 'speaking_transcription');
+    let status = await routingLab(db, admin, {});
+    assert.equal(status.routes.speaking_transcription, 'gpt-4o-transcribe'); assert.equal(job(status).setAside, undefined); assert.ok(job(status).models.includes('gpt-4o-transcribe'));
+    assert.equal(status.models['gpt-4o-transcribe'].closesAt, Date.parse('2027-02-26T00:00:00Z'));
+    await assert.rejects(routingLab(db, admin, { action: 'forgetClosed', id: 'speaking_transcription', version: 4 }), { code: 'failed-precondition' });
+    mock.timers.setTime(Date.parse('2027-02-19T00:00:00Z'));
+    status = await routingLab(db, admin, {});
+    assert.equal(status.routes.speaking_transcription, 'gpt-transcribe'); assert.equal(job(status).setAside, 'gpt-4o-transcribe'); assert.deepEqual(job(status).models, ['gpt-transcribe']);
+    assert.equal(await liveMediaModelFor('speaking_transcription', undefined, { db }), 'gpt-transcribe');
+    await assert.rejects(routingLab(db, admin, { action: 'saveRoutes', routes: { speaking_transcription: 'gpt-4o-mini-transcribe' }, version: 4 }), { code: 'failed-precondition' });
+    await assert.rejects(routingLab(db, admin, { action: 'forgetClosed', id: 'outline', version: 4 }), { code: 'failed-precondition' });
+    await assert.rejects(routingLab(db, admin, { action: 'forgetClosed', id: 'speaking_transcription', version: 3 }), { code: 'aborted' });
+    assert.equal((await routingLab(db, admin, { action: 'forgetClosed', id: 'speaking_transcription', version: 4 })).version, 5);
+    assert.deepEqual(db.documents.get(LIVE_ROUTING_DOCUMENT).routes, { outline: 'gpt-6.1-terra' });
+    status = await routingLab(db, admin, {}); assert.equal(job(status).setAside, undefined); assert.equal(status.routes.speaking_transcription, 'gpt-transcribe');
+  } finally { mock.timers.reset(); }
 });
 
 test('Anthropic capability checks use the locked saved key and native counted production path', async () => {

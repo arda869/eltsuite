@@ -11,8 +11,8 @@ import { ask } from '../../lib/ask';
 
 type ProviderId = 'openai' | 'googleAIStudio' | 'runway' | 'deepseek' | 'elevenlabs' | 'anthropic';
 type Credential = { stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
-type Model = { label?: string; slow?: boolean; provider?: string; family?: string; modality?: string; preview?: boolean; ready?: boolean; requiresCheck?: boolean; canCheck?: boolean; checkStatus?: 'verified' | 'unavailable' | 'not_checked'; requiredKey?: ProviderId; status?: string; checkedAt?: number | null; note?: string; message?: string; reasoningEfforts?: string[]; defaultReasoningEffort?: string | null; reasoningNote?: string };
-type Action = { id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[]; defaultReasoningEffort?: string; gated?: boolean; wholeLesson?: boolean; tasksOnlyOnSlow?: boolean };
+type Model = { closesAt?: number | null; stopsUsingAt?: number | null; promisedUntil?: number | null; label?: string; slow?: boolean; provider?: string; family?: string; modality?: string; preview?: boolean; ready?: boolean; requiresCheck?: boolean; canCheck?: boolean; checkStatus?: 'verified' | 'unavailable' | 'not_checked'; requiredKey?: ProviderId; status?: string; checkedAt?: number | null; note?: string; message?: string; reasoningEfforts?: string[]; defaultReasoningEffort?: string | null; reasoningNote?: string };
+type Action = { setAside?: string; id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[]; defaultReasoningEffort?: string; gated?: boolean; wholeLesson?: boolean; tasksOnlyOnSlow?: boolean };
 type CloudConnection = { status: string; project?: string; region?: string; authentication?: string; checkedAt?: number | null; message?: string; models?: Record<string, { status: string; checkedAt?: number | null; message?: string }> };
 type RoutingSettings = {
   groups: { id: string; label: string }[];
@@ -35,10 +35,11 @@ const invoke = async <T,>(data: unknown): Promise<T> =>
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Try again.';
 const hasKey = (credential?: Credential) => credential?.stored === true || (credential?.stored !== false && credential?.connected === true);
 const dateText = (date?: number | null) => date ? new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const dayText = (date: number) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const modelLabel = (id: string, models: Record<string, Model>) => models[id]?.label || id;
 const optionLabel = (id: string, models: Record<string, Model>) => {
   const model = models[id];
-  return modelLabel(id, models) + (model?.preview ? ' (Preview)' : '') + (model?.ready === false ? model.status === 'key_required' ? ' · Add key first' : ' · Check first' : '');
+  return modelLabel(id, models) + (model?.preview ? ' (Preview)' : '') + (model?.closesAt ? ` · Closes ${dayText(model.closesAt)}` : '') + (model?.ready === false ? model.status === 'key_required' ? ' · Add key first' : ' · Check first' : '');
 };
 const capabilityLabels: Record<string, string> = { text: 'Text', image: 'Images', voice: 'Voice', transcription: 'Transcription', music: 'Music', realtime: 'Live conversation', asr: 'Speech recognition' };
 const providerLabel = (provider: string) => provider === 'DeepSeek' ? 'DeepSeek · Direct' : provider === 'Google AI Studio' ? 'Google AI Studio / Gemini API' : provider;
@@ -131,6 +132,19 @@ export function AiRoutingLab() {
       setSettings(previous => previous && { ...previous, ...result, routes: savedRoutes, thinking: savedThinking });
       setDraft(savedRoutes); setDraftThinking(savedThinking); setBrowsedProviders({}); setConflict(false);
       setNotice('Model choices saved. They’re used from the next request.');
+    } catch (cause) {
+      setError(errorText(cause));
+      if ((cause as ProviderError)?.code?.endsWith('aborted')) setConflict(true);
+    } finally { setBusy(''); }
+  }
+  /** Takes away a saved choice that is set aside because its model closes: the job simply uses the default. */
+  async function forgetClosed(action: Action) {
+    if (!settings || dirty) return;
+    setBusy('save'); setError(''); setNotice('');
+    try {
+      const result = await invoke<{ version: number; updatedAt: number }>({ action: 'forgetClosed', id: action.id, version: settings.version });
+      setSettings({ ...settings, ...result, actions: settings.actions.map(item => item.id === action.id ? { ...item, setAside: undefined } : item) });
+      setNotice(`${action.label} now uses ${modelLabel(settings.routes[action.id], settings.models)}.`);
     } catch (cause) {
       setError(errorText(cause));
       if ((cause as ProviderError)?.code?.endsWith('aborted')) setConflict(true);
@@ -309,6 +323,9 @@ export function AiRoutingLab() {
                   {families.length > 1 ? families.map(family => <optgroup key={family} label={family}>{models.filter(id => (settings.models[id]?.family || 'Models') === family).map(renderOption)}</optgroup>) : models.map(renderOption)}
                 </NSelect></div>
                 <div className="routing-thinking-field">{!browsing && !!selected?.reasoningEfforts?.length && <><label className="routing-field-label" htmlFor={'routing-thinking-' + action.id}>Thinking</label><NSelect id={'routing-thinking-' + action.id} value={selectedEffort} disabled={!!busy} aria-label={action.label + ' thinking effort'} aria-describedby={selected.reasoningNote ? 'routing-thinking-note-' + action.id : undefined} onChange={event => { setDraftThinking(previous => ({ ...previous, [action.id]: event.target.value })); setNotice(''); }}>{selected.reasoningEfforts.map(effort => <option key={effort} value={effort}>{effortLabels[effort] || effort}</option>)}</NSelect></>}</div>
+                {action.setAside && !changed && <p className="routing-choice-state needs-check">{modelLabel(action.setAside, settings.models)}, the model you saved here, {(settings.models[action.setAside]?.closesAt ?? 0) <= Date.now() ? 'closed' : 'closes'} on {dayText(settings.models[action.setAside]?.closesAt ?? 0)}. We use {modelLabel(settings.routes[action.id], settings.models)} instead. Choose another model above, or <button type="button" className="routing-link" disabled={!!busy || dirty} onClick={() => void forgetClosed(action)}>keep {modelLabel(settings.routes[action.id], settings.models)}</button></p>}
+                {!action.setAside && !browsing && !!selected?.closesAt && <p className="routing-choice-state">{modelLabel(draft[action.id], settings.models)} closes on {dayText(selected.closesAt)}. We stop using it on {dayText(selected.stopsUsingAt ?? selected.closesAt)}.</p>}
+                {!browsing && !!selected?.promisedUntil && <p className="routing-choice-state">{modelLabel(draft[action.id], settings.models)} is only promised until {dayText(selected.promisedUntil)}, and may stop after that.</p>}
                 {(browsing || changed || selected?.ready === false) ? <p id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Choose a model to change this job.' : changed ? 'Not saved yet.' : ''}{!browsing && selected?.ready === false ? selected.status === 'key_required' ? ' This model needs a key first.' : ' This model needs a check first.' : ''}{(changed || browsing) && <span className="routing-current-model"> Now: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ', ' + (effortLabels[savedEffort] || savedEffort).toLowerCase() + ' thinking' : ''}.</span>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}> {selected.reasoningNote}</small>}</p> : <span id={'routing-state-' + action.id} hidden>In use</span>}
               </div>;
             })}

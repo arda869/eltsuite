@@ -28,12 +28,12 @@ export async function liveRoutingFor(name, requested, { db, scope } = {}) {
   }
 }
 
-export async function liveMediaModelFor(name, requested, { db } = {}) {
-  return readLiveRoute(mediaModelFor, name, requested, db);
+export async function liveMediaModelFor(name, requested, { db, now } = {}) {
+  return readLiveRoute((...route) => mediaModelFor(...route, now), name, requested, db);
 }
 
 async function readLiveRoute(resolve, name, requested, db) {
-  if (!db && !process.env.K_SERVICE && !process.env.FIRESTORE_EMULATOR_HOST) return resolve(name, requested);
+  if (!db && !process.env.K_SERVICE && !process.env.FIRESTORE_EMULATOR_HOST) return resolve(name, requested, {});
   try {
     const snapshot = await (db ?? getFirestore()).doc(LIVE_ROUTING_DOCUMENT).get();
     return resolve(name, requested, snapshot.exists ? snapshot.data()?.routes : {});

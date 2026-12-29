@@ -203,7 +203,7 @@ export function SuperOverview({ d, go }: { d: SuperData; go: Go }) {
   const used = teachers.reduce((n, t) => n + usedOf(accounts[t.uid], t), 0);
   const fresh = teachers.filter((t) => daysSince(t.createdAt) < 7 && t.createdAt).length;
   const paused = teachers.filter((t) => isPaused(accounts[t.uid])).length;
-  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, ai.month, ai.pricesUntil);
+  const items = d.loading ? [] : superAttention(teachers, accounts, orgs, classes, invites, d.asking, ai.month, ai.pricesUntil, ai.closing);
   // Sign-ups, a bar a week, for the last eight weeks.
   const weeks = useMemo(() => {
     const out: Bar[] = [];

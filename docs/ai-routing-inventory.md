@@ -95,7 +95,7 @@ OpenAI options include GPT 6.2 Astra, GPT 6.2 Sol, GPT 6.1 Sol, GPT 6.1 Terra an
 | Automatic lesson recordings (`lesson_speech`) | GPT Realtime 2.1 Mini | OpenAI: GPT Realtime 2.1 Mini; OpenAI: GPT Realtime 2.1; OpenAI: GPT Audio 1.5; ElevenLabs: Eleven v4; ElevenLabs: Eleven v3; ElevenLabs: Eleven Multilingual v2; ElevenLabs: Eleven Flash v2.5; ElevenLabs: Eleven Flash v2 |
 | Recording transcription (`recording_transcription`) | GPT 4o Transcribe with speakers | OpenAI: GPT 4o Transcribe with speakers; ElevenLabs: Scribe v2; ElevenLabs: Scribe v3 |
 | Learner speaking conversations (`speaking_conversation`) | GPT Realtime 2.1 Mini | OpenAI: GPT Realtime 2.1 Mini; OpenAI: GPT Realtime 2.1 |
-| Learner conversation transcripts (`speaking_transcription`) | GPT 4o Mini Transcribe | OpenAI: GPT 4o Mini Transcribe; OpenAI: GPT 4o Transcribe |
+| Learner conversation transcripts (`speaking_transcription`) | GPT 4o Mini Transcribe, and GPT Transcribe from 19 February 2027 | OpenAI: GPT 4o Mini Transcribe; OpenAI: GPT 4o Transcribe; OpenAI: GPT Transcribe |
 
 ## Music and songs
 

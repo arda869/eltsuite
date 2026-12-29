@@ -5,6 +5,7 @@
 // https://cloud.google.com/model-garden/partner-models/pricing
 // https://platform.claude.com/docs/en/about-claude/pricing
 // Saved routes never change the default or permit an arbitrary provider/model/endpoint.
+import { isClosing, closingOf, CLOSING_NOTICE_DAYS } from './model-closings.js';
 export const TEXT_MODELS = {
   'gpt-6.1-sol': { label: 'GPT 6.1 Sol', provider: 'OpenAI', family: 'GPT', input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 24000, supportsImages: true, note: 'Current default for planning and checking teaching materials.' },
   'gpt-6.1-terra': { label: 'GPT 6.1 Terra', provider: 'OpenAI', family: 'GPT', input: 1, cachedInput: 0.05, output: 5, maxOutputTokens: 24000, supportsImages: true, note: 'A faster option for short, well-defined jobs.' },
@@ -60,9 +61,10 @@ export const MEDIA_MODELS = {
   'eleven_multilingual_v2': { label: 'Eleven Multilingual v2', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
   'eleven_flash_v2_5': { label: 'Eleven Flash v2.5', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses an ElevenLabs voice and your saved key.' },
   'eleven_flash_v2': { label: 'Eleven Flash v2', provider: 'ElevenLabs', family: 'Eleven Voice', api: 'elevenlabs', modality: 'voice', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'English-only speech using an ElevenLabs voice and your saved key. Live check required.' },
-  'gpt-4o-transcribe-diarize': { label: 'GPT 4o Transcribe with speakers', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', pricingNote: 'Transcription with speaker labels.' },
-  'gpt-4o-mini-transcribe': { label: 'GPT 4o Mini Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', deprecated: true, pricingNote: 'Current learner conversation transcription default. Provider retirement announced for 26 February 2027.' },
-  'gpt-4o-transcribe': { label: 'GPT 4o Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', requiresCheck: true, deprecated: true, pricingNote: 'Learner conversation transcription. Provider retirement announced for 26 February 2027.' },
+  'gpt-4o-transcribe-diarize': { label: 'GPT 4o Transcribe with speakers', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', deprecated: true, pricingNote: 'Transcription with speaker labels. Closes on 26 February 2027.' },
+  'gpt-4o-mini-transcribe': { label: 'GPT 4o Mini Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', deprecated: true, pricingNote: 'Learner conversation transcription. Closes on 26 February 2027.' },
+  'gpt-4o-transcribe': { label: 'GPT 4o Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', requiresCheck: true, deprecated: true, pricingNote: 'Learner conversation transcription. Closes on 26 February 2027.' },
+  'gpt-transcribe': { label: 'GPT Transcribe', provider: 'OpenAI', family: 'GPT Transcribe', api: 'openai', modality: 'transcription', requiresCheck: true, pricingNote: 'Learner conversation transcription, sold by the minute. No speaker labels or word times, so not for recordings. Live check required.' },
   'scribe_v2': { label: 'Scribe v2', provider: 'ElevenLabs', family: 'Scribe', api: 'elevenlabs', modality: 'transcription', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
   'scribe_v3': { label: 'Scribe v3', provider: 'ElevenLabs', family: 'Scribe', api: 'elevenlabs', modality: 'transcription', requiredKey: 'elevenlabs', requiresCheck: true, pricingNote: 'Uses your ElevenLabs plan and saved key.' },
   'lyria-3-clip-preview': { label: 'Lyria 3 Clip', provider: 'Google AI Studio', family: 'Lyria', api: 'google-music', modality: 'music', pricingNote: '30-second songs using the existing Google music connection.' },
@@ -202,11 +204,11 @@ export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
 
 // A route saved before a job was gated (or for a model that has not passed its
 // test) is set aside, with its thinking level, so the job runs on its default.
-// The stored settings are not changed.
-export function provenRouting(settings = {}) {
+// The stored settings are not changed. The same goes for a model that is about to close.
+export function provenRouting(settings = {}, now = Date.now()) {
   const routes = { ...(settings?.routes ?? {}) }, thinking = { ...(settings?.thinking ?? {}) };
   for (const action of TEXT_ACTIONS) {
-    if (action.gated && Object.hasOwn(routes, action.id) && !action.models.includes(routes[action.id])) {
+    if (Object.hasOwn(routes, action.id) && (isClosing(routes[action.id], now) || action.gated && !action.models.includes(routes[action.id]))) {
       delete routes[action.id];
       delete thinking[action.id];
     }
@@ -229,11 +231,49 @@ export const MEDIA_ACTIONS = [
   { id: 'recording_transcription', label: 'Recording transcription', detail: 'Transcribe recordings with speaker labels.', group: 'audio', modality: 'transcription', defaultModel: 'gpt-4o-transcribe-diarize', models: ['gpt-4o-transcribe-diarize', 'scribe_v2', 'scribe_v3'] },
   { id: 'voice_note_transcription', label: 'Voice notes in messages', detail: 'Write down voice notes in English, with a time for each word.', group: 'audio', modality: 'transcription', defaultModel: 'scribe_v2', models: ['scribe_v2', 'scribe_v3', 'gpt-4o-transcribe-diarize'] },
   { id: 'speaking_conversation', label: 'Learner speaking conversations', detail: 'Respond to learners in live speaking practice.', group: 'audio', modality: 'voice', defaultModel: 'gpt-realtime-2.1-mini', models: ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'] },
-  { id: 'speaking_transcription', label: 'Learner conversation transcripts', detail: 'Transcribe the learner during live speaking practice.', group: 'audio', modality: 'transcription', defaultModel: 'gpt-4o-mini-transcribe', models: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe'] },
+  // Forced by a closing model, with no side-by-side result: both older models close on 26 February 2027, so from 19 February
+  // this job runs on GPT Transcribe (written 29 December 2026). Until then a super admin can choose it and try it.
+  // Not GPT Live Transcribe: OpenAI's reference says it turns off turn detection, and without that our partner would never
+  // know when the learner has finished speaking.
+  { id: 'speaking_transcription', label: 'Learner conversation transcripts', detail: 'Transcribe the learner during live speaking practice.', group: 'audio', modality: 'transcription', defaultModel: 'gpt-4o-mini-transcribe', laterModel: 'gpt-transcribe', models: ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'gpt-transcribe'] },
   { id: 'song_music_clip', label: 'Short teaching songs', detail: 'Compose a 30-second teaching song.', group: 'music', modality: 'music', defaultModel: 'lyria-3-clip-preview', models: ['lyria-3-clip-preview', 'music_v1', 'music_v2', 'music_v2_5'] },
   { id: 'song_music_full', label: 'Full teaching songs', detail: 'Compose a longer teaching song.', group: 'music', modality: 'music', defaultModel: 'lyria-3.5', models: ['lyria-3.5', 'music_v1', 'music_v2', 'music_v2_5'] },
 ];
+// `laterModel` is the default once the first one is about to close. Read when asked, so every place that shows or uses a
+// default agrees on the day.
+for (const action of MEDIA_ACTIONS) if (action.laterModel) {
+  const first = action.defaultModel, later = action.laterModel;
+  delete action.laterModel;
+  Object.defineProperty(action, 'defaultModelAt', { value: now => (isClosing(first, now) ? later : first) });
+  Object.defineProperty(action, 'defaultModel', { enumerable: true, get: () => action.defaultModelAt(Date.now()) });
+}
 export const AI_ACTIONS = [...TEXT_ACTIONS, ...MEDIA_ACTIONS];
+/** The model a job runs on when nobody has chosen one. */
+export const defaultModelAt = (action, now = Date.now()) => action.defaultModelAt?.(now) ?? action.defaultModel ?? DEFAULT_TEXT_MODEL;
+
+/** The jobs as AI models shows them: without the models that are about to close, and with the saved choice our server had to
+ *  set aside for that reason. `routes` are the saved ones, untouched. */
+export function actionsNow(routes = {}, now = Date.now()) {
+  return AI_ACTIONS.map(action => {
+    const saved = Object.hasOwn(routes ?? {}, action.id) ? routes[action.id] : undefined, first = defaultModelAt(action, now);
+    return { ...action, defaultModel: first, models: action.models.filter(model => !isClosing(model, now)), ...(isClosing(saved, now) && action.models.includes(saved) ? { setAside: saved } : {}) };
+  });
+}
+
+/** The models in use that close, or are only promised, within a month, soonest first, for the notice in Super Admin. For each
+ *  job: whether a super admin chose the model, and what the job runs on afterwards (nothing when there is no other). */
+export function closingSoon(routes = {}, now = Date.now()) {
+  const found = new Map();
+  for (const action of AI_ACTIONS) {
+    const own = Object.hasOwn(routes ?? {}, action.id) && action.models.includes(routes[action.id]);
+    const model = own ? routes[action.id] : defaultModelAt(action, now), dates = closingOf(model);
+    if (!dates || (dates.closesAt ?? dates.promisedUntil) - now > CLOSING_NOTICE_DAYS * 864e5) continue;
+    const after = defaultModelAt(action, dates.stopsUsingAt ?? now);
+    if (!found.has(model)) found.set(model, { model, label: ALL_MODELS[model].label, ...dates, jobs: [] });
+    found.get(model).jobs.push({ id: action.id, label: action.label, saved: own, next: after === model ? null : ALL_MODELS[after].label });
+  }
+  return [...found.values()].sort((a, b) => (a.closesAt ?? a.promisedUntil) - (b.closesAt ?? b.promisedUntil));
+}
 
 export function modelFor(name, requested, routes = {}) {
   const action = TEXT_ACTIONS.find(action => action.id === name);
@@ -265,7 +305,8 @@ export function reasoningFor(name, model, thinking = {}) {
   return entry.reasoningEfforts.includes(preferred) ? preferred : entry.defaultReasoningEffort;
 }
 
-export function mediaModelFor(name, requested, routes = {}) {
+// A model that is about to close is never picked, even when a super admin saved it: the job runs on its default.
+export function mediaModelFor(name, requested, routes = {}, now = Date.now()) {
   const action = MEDIA_ACTIONS.find(action => action.id === name);
   if (!action) throw Error('The media action is not supported.');
   const saved = Object.hasOwn(routes ?? {}, name) ? routes[name] : undefined;
@@ -273,7 +314,8 @@ export function mediaModelFor(name, requested, routes = {}) {
   // an administrator explicitly saves its separate route. Google TTS does not
   // return an independently verified transcript, so it cannot be inherited.
   const inherited = name === 'lesson_speech' && saved === undefined && action.models.includes(routes?.recording_speech) ? routes.recording_speech : undefined;
-  const chosen = saved ?? inherited ?? action.defaultModel ?? requested;
+  const own = saved ?? inherited;
+  const chosen = own && action.models.includes(own) && isClosing(own, now) ? defaultModelAt(action, now) : own ?? defaultModelAt(action, now) ?? requested;
   if (!action.models.includes(chosen) || !Object.hasOwn(MEDIA_MODELS, chosen) || saved === null) throw Error('The saved media model route is invalid.');
   return chosen;
 }

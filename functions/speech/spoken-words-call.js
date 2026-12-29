@@ -8,7 +8,7 @@ import { readProviderSecret } from '../ai/provider-secrets.js';
 import { guestGame, limitSounds } from '../minigames/link.js';
 import { generateSpeech } from './provider.js';
 import { elevenVoiceOptions } from './elevenlabs.js';
-import { transcribeAudio } from './transcribe.js';
+import { transcribeWithAny } from './transcribe.js';
 import { spokenWordsService, toMp3 } from './spoken-words.js';
 
 let eleven = { until: 0, voices: null };
@@ -16,17 +16,16 @@ async function elevenVoices(model) {
   if (Date.now() > eleven.until) eleven = { until: Date.now() + 3600_000, voices: null };
   return eleven.voices ??= await elevenVoiceOptions(await readProviderSecret('elevenlabs'), { model });
 }
-/** What was heard in a new recording, from the listener chosen for recordings, or the other one when it can't answer. */
-export async function listen(bytes, seconds, { model = () => liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize'), readSecret = readProviderSecret, fetchImpl, openaiSecretProvider } = {}) {
-  const chosen = await model(), order = [...new Set([chosen, 'gpt-4o-transcribe-diarize', 'scribe_v2'])];
-  let last;
-  for (const m of order) try {
-    const key = m.startsWith('scribe_') ? await readSecret('elevenlabs') : undefined;
-    const { segments } = await transcribeAudio(key, bytes, seconds, { model: m, mime: 'audio/wav', allowEmpty: true, language: 'en', short: true, timeout: 25_000, openaiSecretProvider, ...(fetchImpl ? { fetchImpl } : {}) });
+/** What was heard in a new recording, from the listener chosen for recordings, or another one when it can't answer. */
+export async function listen(bytes, seconds, { model = () => liveMediaModelFor('recording_transcription'), ...options } = {}) {
+  const chosen = await model();
+  try {
+    const { segments } = await transcribeWithAny(bytes, seconds, { chosen, mime: 'audio/wav', language: 'en', short: true, timeout: 25_000, within: 75_000, ...options });
     return segments.map(s => s.text).join(' ');
-  } catch (error) { last = error; }
-  // Nobody could listen, so nothing is known about the recording: it isn't kept, and the word isn't marked as failed.
-  throw Object.assign(Error('We couldn’t check the recording.', { cause: last }), { why: 'unavailable' });
+  } catch (cause) {
+    // Nobody could listen, so nothing is known about the recording: it isn't kept, and the word isn't marked as failed.
+    throw Object.assign(Error('We couldn’t check the recording.', { cause }), { why: 'unavailable' });
+  }
 }
 export const realVoices = {
   model: () => liveMediaModelFor('spoken_words', 'gemini-3.8-flash-tts'),

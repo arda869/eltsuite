@@ -49,17 +49,19 @@ export async function openSpeakingConnection(sdp, session, uid, { apiKey, fetchI
     body: form, signal: AbortSignal.timeout(30000),
   });
 }
-export async function prepareSpeakingSession(config, { db } = {}) {
+// The older models take one language, the newer one a list of the languages to expect (OpenAI's Realtime reference).
+const hearing = model => (model === 'gpt-transcribe' ? { model, languages: ['en'] } : { model, language: 'en' });
+export async function prepareSpeakingSession(config, { db, now } = {}) {
   const [model, transcriptionModel] = await Promise.all([
-    liveMediaModelFor('speaking_conversation', 'gpt-realtime-2.1-mini', { db }),
-    liveMediaModelFor('speaking_transcription', 'gpt-4o-mini-transcribe', { db }),
+    liveMediaModelFor('speaking_conversation', 'gpt-realtime-2.1-mini', { db, now }),
+    liveMediaModelFor('speaking_transcription', 'gpt-transcribe', { db, now }),
   ]);
-  // Full Realtime's largest rate increase is 10x (text output); full ASR is 2x.
+  // Full Realtime's largest rate increase is 10x (text output); a dearer transcript is up to 2x.
   // Keep the existing default guard and reserve the higher rate before connecting.
-  const ceilingMicroUsd = 2_000_000 * Math.max(model === 'gpt-realtime-2.1' ? 10 : 1, transcriptionModel === 'gpt-4o-transcribe' ? 2 : 1);
+  const ceilingMicroUsd = 2_000_000 * Math.max(model === 'gpt-realtime-2.1' ? 10 : 1, transcriptionModel === 'gpt-4o-mini-transcribe' ? 1 : 2);
   return { model, transcriptionModel, ceilingMicroUsd, session: {
     type: 'realtime', model, instructions: roleplayInstructions(config), output_modalities: ['audio'], max_output_tokens: 250,
-    audio: { input: { transcription: { model: transcriptionModel, language: 'en' }, turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true } }, output: { voice: 'marin' } },
+    audio: { input: { transcription: hearing(transcriptionModel), turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true } }, output: { voice: 'marin' } },
   } };
 }
 // Feedback as the teacher chose it. What comes back is checked against what was said; a reply that doesn't hold is asked

@@ -159,7 +159,7 @@ test('transcription checks allow empty synthetic silence but normal transcriptio
 });
 
 test('conversation ASR checks use plain JSON without enabling incompatible editor transcript shapes', async () => {
-  for (const model of ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe']) {
+  for (const model of ['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'gpt-transcribe']) {
     await checkTranscriptionModel(model, { key: 'test', fetchImpl: async (_url, opts) => {
       assert.equal(opts.body.get('model'), model); assert.equal(opts.body.get('response_format'), 'json'); return json({ text: '' });
     } });

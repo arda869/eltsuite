@@ -6,7 +6,8 @@ import { commentStore } from './deleted';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { JOB_RATES } from '../../functions/ai/weekly-estimates.js';
 import { nextMonth } from '../../functions/ai/month-budget.js';
-import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS, actionsNow, closingSoon } from '../../functions/ai/models.js';
+import { closingOf, isClosing } from '../../functions/ai/model-closings.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
 import { streamOf } from './live';
@@ -117,10 +118,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const cloudChecked = model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady;
       const verified = !state.failedModels?.[id] && (!!state.checkedModels?.[id] || cloudChecked);
       const ready = keyReady && (!model.requiresCheck || verified);
-      return [id, { ...model, requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
+      return [id, { ...model, ...closingOf(id), requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
     }));
     const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
-    const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
+    const mockNow = Number(localStorage.getItem('mockAiNow')) || Date.now(), shown = actionsNow(state.routes, mockNow);
+    const routes = { ...Object.fromEntries(shown.map(action => [action.id, action.defaultModel])), ...Object.fromEntries(Object.entries(state.routes).filter(([, model]) => !isClosing(model as string, mockNow))) } as Record<string,string>;
     const effectiveThinking = (selectedRoutes: Record<string,string>, overrides: Record<string,string> = {}) => Object.fromEntries(AI_ACTIONS.flatMap(action => {
       const model = models[selectedRoutes[action.id]], allowed = model?.reasoningEfforts || [];
       if (!allowed.length) return [];
@@ -128,7 +130,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return [[action.id, effort]];
     }));
     if (d.action === 'status') return { data: {
-      groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, models, routes, thinking: effectiveThinking(routes, state.thinking),
+      groups: AI_ACTION_GROUPS, actions: shown, models, routes, thinking: effectiveThinking(routes, state.thinking),
       version: state.version, updatedAt: state.updatedAt, credentials: state.credentials, googleCloud,
       nonRoutable: [
         { id: 'video_render', label: 'Video rendering', model: 'Runway Gen 4.5', detail: 'The existing video integration uses a fixed rendering model.' },
@@ -150,6 +152,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       }
       state.routes = { ...state.routes, ...d.routes }; state.thinking = nextThinking; state.version++; state.updatedAt = Date.now(); persist();
       return { data: { routes: nextRoutes, thinking: effectiveThinking(nextRoutes, nextThinking), version: state.version, updatedAt: state.updatedAt } };
+    }
+    if (d.action === 'forgetClosed') {
+      if (!isClosing(state.routes[d.id], mockNow)) throw Error('This job has no closed model to take away. Reload the page.');
+      delete state.routes[d.id]; state.version++; state.updatedAt = Date.now(); persist();
+      return { data: { version: state.version, updatedAt: state.updatedAt } };
     }
     if (d.action === 'checkGoogleCloud') {
       state.cloudReady = true; state.checkedAt = Date.now(); persist();
@@ -798,7 +805,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
       Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
     }
-    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth(), pricesGoodUntil: Date.now() + Number(localStorage.getItem('mockPriceDays') ?? 90) * 864e5 }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth(), pricesGoodUntil: Date.now() + Number(localStorage.getItem('mockPriceDays') ?? 90) * 864e5, modelsClosing: closingSoon(JSON.parse(localStorage.getItem('mockAiRouting') || '{}').routes ?? {}, Number(localStorage.getItem('mockAiNow')) || Date.parse('2026-12-29T12:00:00Z')) }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
     if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 

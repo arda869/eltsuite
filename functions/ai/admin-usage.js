@@ -8,6 +8,8 @@ import { MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD, PRICE_REVIEW_A
 import { validateReleases, validateTestingAccess } from './feature-release.js';
 import { MAX_WEEKLY_MICRO_USD, START_WEEKLY_MICRO_USD, WEEKLY_PLANS, amountFor, kindsOf, lookBack, onRef, shownPercent, shownRef, planOf, readWeeklySettings, weekEnd, weekId, weeklySettings, weeklySettingsRef } from './weekly.js';
 import { JOB_RATES } from './weekly-estimates.js';
+import { closingSoon } from './models.js';
+import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 const money=(n,most=MAX_WEEKLY_MICRO_USD)=>Number.isSafeInteger(n)&&n>=0&&n<=most;
 export function validateWeek({on,plans,version,monthCapMicroUsd}={}){
  if(typeof on!=='boolean'||!plans||typeof plans!=='object'||Object.keys(plans).length!==WEEKLY_PLANS.length||WEEKLY_PLANS.some(plan=>!money(plans[plan])))throw new HttpsError('invalid-argument','Give each plan an amount from $0 to $1,000 a week.');
@@ -21,8 +23,8 @@ export const capAfter=(now,on,typed)=>!on?undefined:!now.on?WEEKLY_MONTHLY_LIMIT
 // Three things teachers make, for saying what an amount is worth.
 const worth={task:JOB_RATES.taskMake.base,picture:JOB_RATES.picture.base,plan:JOB_RATES.lessonPlan.base};
 async function weekSettings(db){
- const settings=await readWeeklySettings(db),used=await monthUse(db,settings.on);
- return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared,monthOut:monthIsOut(settings.monthCapMicroUsd-used.all),monthStartsAgainAt:nextMonth(),pricesGoodUntil:PRICE_REVIEW_AFTER};
+ const settings=await readWeeklySettings(db),[used,routing]=await Promise.all([monthUse(db,settings.on),db.doc(LIVE_ROUTING_DOCUMENT).get()]);
+ return {...settings,worth,startMicroUsd:START_WEEKLY_MICRO_USD,capBeforeMicroUsd:MONTHLY_LIMIT_MICRO_USD,capOnMicroUsd:WEEKLY_MONTHLY_LIMIT_MICRO_USD,monthUsedMicroUsd:used.all,sharedUsedMicroUsd:used.shared,monthOut:monthIsOut(settings.monthCapMicroUsd-used.all),monthStartsAgainAt:nextMonth(),pricesGoodUntil:PRICE_REVIEW_AFTER,modelsClosing:closingSoon(routing.get('routes')??{})};
 }
 export const adminAiUsage=onCall({region:'us-central1',maxInstances:2,timeoutSeconds:60},async req=>{
  if(!req.auth)throw new HttpsError('unauthenticated','Sign in with your own super-admin account.');
