@@ -57,7 +57,7 @@ try {
   await m.locator('.cnb-note', { hasText: 'Used to is for' }).waitFor({ timeout: 60000 });
   assert.equal(await m.getByRole('button', { name: 'Add a section' }).count(), 0);
   const mNote = m.locator('.cnb-note', { hasText: 'Used to is for' }).locator('.ProseMirror');
-  await mNote.click(); await m.keyboard.press('Control+End');
+  await mNote.click(); await m.waitForTimeout(150); await m.keyboard.press('Control+End');
   const tNote = t.locator('.cnb-note', { hasText: 'Used to is for' }).locator('.ProseMirror');
   // What the cursor did, told only when the words end up in the wrong place.
   await t.evaluate(() => {
@@ -67,7 +67,8 @@ try {
     document.addEventListener('selectionchange', () => say('the browser says', at()), true);
     for (const k of ['keydown', 'mousedown', 'mouseup', 'focusin', 'focusout']) el.addEventListener(k, (e) => say(k, e.key ?? '', at()), true);
   });
-  await tNote.click(); await t.keyboard.press('Control+Home');
+  // The editor sets the cursor once more 20 ms after a click; no hand gets from the mouse to a key in that time.
+  await tNote.click(); await t.waitForTimeout(150); await t.keyboard.press('Control+Home');
   await t.waitForTimeout(150); // a person’s hands take a moment; the caret must stay at the start through the other’s arrival
   await Promise.all([m.keyboard.type(' and are not now.', { delay: 25 }), t.keyboard.type('Grammar: ', { delay: 40 })]);
   const said = 'Grammar: Used to is for things that were true before and are not now.';
