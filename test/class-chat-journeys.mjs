@@ -163,7 +163,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
   },
   'Classroom lesson: no class chat beside it, and Messages is where it was': async (b) => {
     const s = await session(b), { p } = s, d = await lesson(s, BASE); await p.evaluate(([C, i]) => { const fs = JSON.parse(localStorage.mockfs); fs[`${C}/items/${i}`].mode = 'devices'; localStorage.mockfs = JSON.stringify(fs); }, [d.C, d.itemId]);
-    await teach(p, s.at); await p.locator('.rm-tablist [role=tab]').first().waitFor(); need(!await p.locator('.rm-tablist [data-tab="chat"]').count(), 'A classroom lesson has a Chat tab.');
+    await teach(p, s.at, null); await p.locator('.rm-tablist [role=tab]').first().waitFor(); need(!await p.locator('.rm-tablist [data-tab="chat"]').count(), 'A classroom lesson has a Chat tab.');
     const l = await learner(s, BASE, 'Mia', true); await l.goto(`${BASE}/learn/${d.itemId}?task=meet-a`); await l.getByRole('link', { name: /^Messages/ }).waitFor(); need(!await l.getByRole('button', { name: /^Class chat/ }).count(), 'A learner in the classroom is offered the lesson chat.');
     return s;
   },
