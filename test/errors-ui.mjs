@@ -30,6 +30,7 @@ export async function errorsPage(s, BASE, axe, found) {
   await other.getByRole('button', { name: 'Stop emails' }).click(); await p.getByText('Nothing to fix').waitFor();
   await p.getByRole('button', { name: /^No emails/ }).or(p.getByRole('tab', { name: /^No emails/ })).or(p.getByRole('radio', { name: /^No emails/ })).first().click();
   await other.getByRole('button', { name: 'Move to “To fix”' }).click();
+  await until(p, (l) => l.some((e) => e.state === 'open'), 'The error wasn’t moved back to “To fix”');
   // The overview says one is waiting, and leads here.
   await p.goto(`${BASE}/admin`); await p.getByText('error to fix').waitFor();
   return s;
