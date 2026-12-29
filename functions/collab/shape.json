@@ -269,6 +269,7 @@
   "inlineMedia": {
    "attrs": {
     "archiveId": "",
+    "caught": false,
     "kind": "audio",
     "media": "",
     "mute": [],
@@ -361,6 +362,7 @@
   "media": {
    "attrs": {
     "archiveId": "",
+    "caught": false,
     "kind": "audio",
     "media": "",
     "mute": [],
