@@ -33,11 +33,9 @@ const APPS: App[] = [
   // Extra tools: small tools for one job, under the apps in the grid. They are always there for teachers, with no switch
   // of their own; what they make is kept in My Files, so they go with it (`needs`).
   { k: 'flashcards', icon: 'flash', group: 'tools', name: 'Flashcards', about: 'Sets of cards to practise, print and play', to: '/flashcards', teacher: true, needs: 'files', color: TOOL_COLOURS.flashcards },
-  { k: 'writing', icon: 'writefeedback', group: 'tools', name: 'Writing feedback', about: 'Set a writing task, then read the texts and give feedback', to: '/writing-feedback', teacher: true, needs: 'files', color: TOOL_COLOURS.writing },
+  { k: 'feedback', icon: 'languagefeedback', group: 'tools', name: 'AI Language Feedback', about: 'Writing and speaking tasks, with feedback you check first', to: '/language-feedback', teacher: true, needs: 'files', color: TOOL_COLOURS.feedback },
   { k: 'maps', icon: 'mapmaker', group: 'tools', name: 'Map maker', about: 'Maps and plans for lessons and exam practice', to: '/map-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.maps },
   { k: 'charts', icon: 'chartmaker', group: 'tools', name: 'Chart maker', about: 'Charts and tables from your own figures', to: '/chart-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.charts },
-  { k: 'talks', icon: 'aitalk', group: 'tools', name: 'AI conversation', about: 'Learners practise a conversation with an AI partner', to: '/ai-conversation', teacher: true, needs: 'files', color: TOOL_COLOURS.talks },
-  { k: 'pronunciation', icon: 'pronounce', group: 'tools', name: 'Pronunciation', about: 'Learners practise saying words, then record a sentence for you', to: '/pronunciation', teacher: true, needs: 'files', color: TOOL_COLOURS.pronunciation },
 ];
 /** The switch an app goes by: an extra tool has none of its own. */
 export const switchOf = (k: string) => APPS.find((a) => a.k === k)?.needs ?? k;
@@ -59,7 +57,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'flashcards', 'writing', 'maps', 'charts', 'talks', 'pronunciation'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'feedback', 'flashcards', 'maps', 'charts'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -75,11 +73,9 @@ const appModules: Record<string, () => Promise<unknown>> = {
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
   minigames: () => import('../pages/AppFiles'),
-  writing: () => import('../pages/AppFiles'),
+  feedback: () => import('../pages/AppFiles'),
   maps: () => import('../pages/AppFiles'),
   charts: () => import('../pages/AppFiles'),
-  talks: () => import('../pages/AppFiles'),
-  pronunciation: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),
   superadmin: () => import('../pages/AdminPage'),

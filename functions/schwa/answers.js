@@ -137,9 +137,9 @@ const A = [
   // Ready-made and other things to make
   ['hub', 'Where can I find ready-made lessons?', 'resource hub materials download free library topic level', 'Open the Resource Hub from All apps. You can copy a lesson into your class.', ['@hub']],
   ['minigame', 'How do I make a minigame?', 'game play words maze balloon fun', 'Open Minigames and press New minigame.', ['@minigames', 'button:+ New minigame']],
-  ['pronunciation', 'How do I set pronunciation practice?', 'speak sounds record learners listen say accent', 'Open Pronunciation and press Your own words, or choose a ready-made one.', ['@pronunciation', 'button:Your own words*']],
-  ['ai-talk', 'Can learners practise talking with AI?', 'conversation ai speaking partner chat roleplay', 'Yes. Open AI conversation and choose a situation, or write your own.', ['@ai-conversation', 'button:Your own situation*']],
-  ['writing-task', 'How do I set a writing task?', 'essay letter email feedback composition mark', 'Open Writing feedback and press Your own task.', ['@writing', 'button:Your own task*']],
+  ['pronunciation', 'How do I set pronunciation practice?', 'speak sounds record learners listen say accent', 'Open AI Language Feedback, press Make a speaking task and choose Pronunciation.', ['@feedback', 'button:Make a speaking task', 'button:Pronunciation*']],
+  ['ai-talk', 'Can learners practise talking with AI?', 'conversation ai speaking partner chat roleplay', 'Yes. Open AI Language Feedback, press Make a speaking task and choose A conversation.', ['@feedback', 'button:Make a speaking task', 'button:A conversation*']],
+  ['writing-task', 'How do I set a writing task?', 'essay letter email feedback composition mark', 'Open AI Language Feedback and press Make a writing task.', ['@feedback', 'button:Make a writing task']],
   ['map', 'How do I draw a map?', 'directions town plan streets', 'Open Map maker and press Blank map, or choose one to change.', ['@map', 'button:Blank map*']],
   ['chart', 'How do I make a chart?', 'graph bar pie line ielts data table', 'Open Chart maker and press Blank chart, or choose one to change.', ['@chart', 'button:Blank chart*']],
 ];

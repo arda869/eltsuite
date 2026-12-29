@@ -194,16 +194,16 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       const s = await session(b), p = s.p;
       const made = (kind, tool) => p.evaluate(async ({ kind, tool }) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, '', '', tool ? { tool } : {}), { kind, tool });
       await p.goto(`${BASE}/doc/${await made('say')}`);
-      const form = p.locator('.sy-form'), text = form.getByLabel('What learners record'), talk = form.getByLabel('Topic to discuss next'); await form.waitFor();
+      const form = p.locator('.xt-form'), text = form.getByLabel('What learners record'), talk = form.getByLabel('Topic to discuss next'); await form.waitFor();
       await text.click(); await p.keyboard.type('They live here now', { delay: 30 }); await talk.click(); await p.keyboard.type('Your week and mine', { delay: 30 });
       want(await text.inputValue() === 'They live here now' && await talk.inputValue() === 'Your week and mine', 'Spaces went: ' + await text.inputValue() + ' / ' + await talk.inputValue());
       await form.getByRole('button', { name: 'Add two words' }).click(); await form.getByLabel('Pair 1, the first word').waitFor(); await p.waitForTimeout(200);
       await p.keyboard.type('live'); await form.getByLabel('Pair 1, the second word').fill('leave');
       want(await form.getByLabel('Pair 1, the first word').inputValue() === 'live', 'The new row does not have the cursor.');
-      await p.getByRole('radio', { name: 'They practise' }).click();
+      await p.getByRole('radio', { name: 'Task', exact: true }).click();
       want(!/Listen to the words/.test(await p.locator('body').innerText()), 'Learners are told to listen with no examples.');
       // A ready-made practice gets a row too.
-      await p.goto(`${BASE}/pronunciation`); await p.getByRole('button', { name: /Long and short vowels/ }).first().click(); await form.waitFor();
+      await p.goto(`${BASE}/language-feedback?show=speaking`); await p.getByRole('button', { name: /Long and short vowels/ }).first().click(); await form.waitFor();
       const rows = form.locator('.sy-pairs li'), had = await rows.count(); await form.getByRole('button', { name: 'Add two words' }).click(); await rows.nth(had).waitFor();
 
       // A chart: 1,200 is a number, a word is not, and cells are pasted from a spreadsheet.
@@ -244,22 +244,22 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       await p.goto(`${BASE}/`);
       const card = p.locator('main').getByRole('link', { name: new RegExp(`${mia.name} recorded`) }); await card.first().waitFor();
       want(await card.count() === 1 && /recorded “Live or leave\?” again/.test(await card.innerText()), 'Home says: ' + await card.allInnerTexts());
-      await card.click(); await p.waitForURL(/\/pronunciation\/check\//); await p.getByRole('heading', { name: 'What we heard' }).or(p.locator('.chw')).first().waitFor();
+      await card.click(); await p.waitForURL(/\/language-feedback\/recordings\//); await p.getByRole('heading', { name: 'What we heard' }).or(p.locator('.chw')).first().waitFor();
       // The class: Mark them opens the same page.
-      await p.goto(`${BASE}/class/${classId}`); await p.locator('.cw-needs').filter({ hasText: 'to mark' }).click(); await p.waitForURL(/\/pronunciation\/check\//);
+      await p.goto(`${BASE}/class/${classId}`); await p.locator('.cw-needs').filter({ hasText: 'to mark' }).click(); await p.waitForURL(/\/language-feedback\/recordings\//);
       const at = new URL(p.url()).pathname;
-      want(at === `/pronunciation/check/${classId}/${itemId}/saytask/say1`, 'Mark them opened ' + at);
+      want(at === `/language-feedback/recordings/${classId}/${itemId}/saytask/say1`, 'Mark them opened ' + at);
       // Answered, it waits nowhere.
       await p.evaluate(async ({ classId, uid }) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'classes', classId, 'answers', `saytask_${uid}`), { marks: { say1: { score: null, comment: '', given: true, say: [{ file: 'f1' }, { file: 'f2' }] } }, waiting: false }); }, { classId, uid: mia.uid });
       await p.goto(`${BASE}/`); await p.locator('main').waitFor(); await p.waitForTimeout(2500); want(!await card.count(), 'Home still has a card for a recording that was answered.');
 
       // A conversation: the same strip on the class page, to its own page.
       await p.evaluate(async ({ classId, uid, name }) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); const check = (id, turns) => setDoc(doc({}, 'classes', classId, 'feedbackChecks', 'talk_' + id), { kind: 'talk', taskKey: 'talk_act1', link: `/ai-conversation/check/${classId}/act1`, title: 'At the café', uid, name, itemId: '', sessionId: id, activityId: 'act1', turns, draft: { kind: 'general', areas: [], guide: null, well: 'You ask clearly.', quotes: [], fix: null, next: 'Say please.' }, mistakes: [], state: 'waiting', opened: false, edit: null, at: Date.now() }); await check('one', []); }, { classId, ...mia });
-      await p.goto(`${BASE}/class/${classId}`); const strip = p.locator('.cw-needs').filter({ hasText: 'conversation to check in “At the café”' }); await strip.click(); await p.waitForURL(new RegExp(`/ai-conversation/check/${classId}/act1`));
+      await p.goto(`${BASE}/class/${classId}`); const strip = p.locator('.cw-needs').filter({ hasText: 'conversation to check in “At the café”' }); await strip.click(); await p.waitForURL(new RegExp(`/language-feedback/conversations/${classId}/act1`));
       await p.locator('.chq-row').getByText('Didn’t say anything', { exact: false }).waitFor(); await p.locator('.chq-row').click(); await p.getByText(`${first} didn’t say anything in this conversation.`).waitFor();
 
       // Writing: a code put on before the feedback is sent counts once it is sent, and so does one added after.
-      const read = `${BASE}/writing-feedback/read/${classId}/${itemId}/writetask/wr1`, sentence = 'My brother go there every day. He like the park.';
+      const read = `${BASE}/language-feedback/texts/${classId}/${itemId}/writetask/wr1`, sentence = 'My brother go there every day. He like the park.';
       await p.evaluate(async ({ classId, itemId, uid, sentence, learnerId }) => { const { doc, setDoc, addDoc, collection, serverTimestamp } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'classes', classId, 'answers', `writetask_${uid}`), { itemId, taskId: 'writetask', learnerId: Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => k.startsWith(`classes/${classId}/learners/`) && v.authUid === uid)[0].split('/').pop(), learnerUid: uid, checked: true, waiting: true, toMark: ['wr1'], responses: { wr1: sentence }, submittedAt: Date.now(), at: serverTimestamp() });
         window.__code = 0; }, { classId, itemId, uid: mia.uid, sentence });
       const code = (quote, code) => p.evaluate(async ({ classId, itemId, uid, sentence, quote, code }) => { const { addAnnotation } = await import('/src/lib/annotations.ts'); await addAnnotation(classId, { taskId: 'writetask', target: 'answer', qid: 'wr1', learnerUid: uid, start: sentence.indexOf(quote), end: sentence.indexOf(quote) + quote.length, quote, kind: 'code', code, visibility: 'private', replies: [] }, itemId); }, { classId, itemId, uid: mia.uid, sentence, quote, code });

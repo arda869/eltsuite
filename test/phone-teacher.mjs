@@ -67,8 +67,8 @@ async function marking(s, BASE) {
     await f.getByRole('button', { name: 'Your class', exact: true }).tap();
     await f.locator('.lgrid .lg-name.clickable').filter({ hasText: 'Mia' }).tap(); await f.locator('.wn .am-text').first().waitFor();
     await code('was', 'Agreement (he goes, they go)', 'Teach live');
-    // Writing feedback: choosing a code, and opening one to change it
-    await f.goto(`${BASE}/writing-feedback/read/${d.classId}/${d.itemId}/fresh/x`); await f.locator('.chq-row').first().tap(); await f.locator('.wfr .am-text').waitFor();
+    // AI Language Feedback: choosing a code, and opening one to change it
+    await f.goto(`${BASE}/language-feedback/texts/${d.classId}/${d.itemId}/fresh/x`); await f.locator('.chq-row').first().tap(); await f.locator('.wfr .am-text').waitFor();
     await code('have', 'Tense', 'Writing feedback');
     await f.locator('.am-pick').first().tap(); await inReach(f, f.locator('.wfr-mark'), '.wfr-codes button', `A code opened at ${width} px`); await pic(f, `code-${width}`);
     await f.locator('.wfr-mark').getByRole('button', { name: 'Done', exact: true }).tap();
@@ -147,7 +147,7 @@ async function headings(s, BASE) {
 }
 
 export const phoneTeacherJourneys = {
-  'A teacher marks writing on a phone: the codes open over the keyboard, inside the screen, in To mark, Teach live and Writing feedback': marking,
+  'A teacher marks writing on a phone: the codes open over the keyboard, inside the screen, in To mark, Teach live and AI Language Feedback': marking,
   'A phone says lessons are written on a bigger screen before it makes one, everywhere a lesson can be made; a tablet makes it': lessons,
   'Teaching from a phone: Previous and Next stay on the screen in every task': teaching,
   'Teach live: the names of a task’s questions can be read in the narrowest Task pane': headings,
