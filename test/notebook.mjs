@@ -60,6 +60,7 @@ try {
   await mNote.click(); await m.keyboard.press('Control+End');
   const tNote = t.locator('.cnb-note', { hasText: 'Used to is for' }).locator('.ProseMirror');
   await tNote.click(); await t.keyboard.press('Control+Home');
+  await t.waitForTimeout(150); // a person’s hands take a moment; the caret must stay at the start through the other’s arrival
   await Promise.all([m.keyboard.type(' and are not now.', { delay: 25 }), t.keyboard.type('Grammar: ', { delay: 40 })]);
   const said = 'Grammar: Used to is for things that were true before and are not now.';
   const words = (p) => p.locator('.cnb-note').first().locator('.ProseMirror').evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll('[class*=collaboration-cursor]').forEach((x) => x.remove()); return c.textContent.replace(/\u2060/g, ''); });

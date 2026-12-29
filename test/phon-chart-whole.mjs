@@ -16,7 +16,8 @@ const look = () => [...document.querySelectorAll('.page .ph-chart')].map((c) => 
 });
 let bad = 0;
 const say = (ok, name, why) => { if (!ok) bad++; if (!ok || process.env.ALL) console.log(ok ? '✓' : '✗', name, ok ? '' : why); };
-const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1500, height: 1000 } }), t = await c.newPage(), demo = await demoReady(t, B + '/dev.html?seed&as=teacher');
+function watch(p) { const l = []; p.on('pageerror', (e) => l.push(e.message)); p.on('response', (r) => r.status() >= 400 && l.push(`${r.status()} ${r.url()}`)); return l; }
+const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1500, height: 1000 } }), t = await c.newPage(), wrong = watch(t), demo = await demoReady(t, B + '/dev.html?seed&as=teacher');
 const sheet = (content, opts) => t.evaluate(async ({ content, opts }) => {
   const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
   const task = (id, content) => ({ kind: 'task', task: flattenTask({ id, title: '', instructions: 'Say the sounds.', content: { type: 'doc', content } }, opts.lessonStyle) });
@@ -54,7 +55,7 @@ for (const style of ['adult', 'young', 'exam']) for (const density of ['cozy', '
     localStorage.mockfs = JSON.stringify(fs);
     return id;
   }, { cls: demo.classId, style, density, lines, long, content: [words('Say these words.'), chart(), words('Now say them again.')] });
-  await t.goto(`${B}/class/${demo.classId}/lesson/${id}`); await t.locator('.task-list').first().waitFor({ timeout: 120000 }); // the first lesson is slow to open on a busy machine
+  await t.goto(`${B}/class/${demo.classId}/lesson/${id}`); await t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(async (e) => { throw Error(`${style}, ${density}, ${lines} lines, ${t.url()} never opened. ${wrong.slice(-5).join(' | ')} On the page: ${(await t.locator('body').innerText()).slice(0, 400)}`, { cause: e }); }); // the first lesson is slow to open on a busy machine
   await t.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
   await t.locator('.sh-block .ph-chart').first().waitFor({ state: 'attached' }); await t.waitForTimeout(1200);
   const got = await t.evaluate(() => {
