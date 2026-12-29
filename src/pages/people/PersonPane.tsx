@@ -5,6 +5,7 @@ import { FileIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
 import { useTeacherProfile, type Org } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
+import type { MenuItem } from '../../components/ContextMenu';
 import { MoreButton } from '../../components/MoreButton';
 import { chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
 import { managesGroup } from '../../lib/groupMembers';
@@ -29,7 +30,7 @@ const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGrou
 
 export type Between = { theirs: Thing[]; mineTo: Thing[]; classes: Thing[]; loading: boolean };
 
-function Pane({ label, face, name, edit, lines, onClose, children }: { label: string; face: ReactNode; name: string; edit?: ReactNode; lines: string[]; onClose: () => void; children: ReactNode }) {
+function Pane({ label, face, name, edit, lines, safety, onClose, children }: { /** Block and Report, at the foot. */ safety?: MenuItem[]; label: string; face: ReactNode; name: string; edit?: ReactNode; lines: string[]; onClose: () => void; children: ReactNode }) {
   return (
     <>
       <button type="button" className="icon-btn pp-pan-x" onClick={onClose} aria-label={`Close: ${label}`} data-tip="Close"><UiIcon name="close" size={18} /></button>
@@ -39,11 +40,12 @@ function Pane({ label, face, name, edit, lines, onClose, children }: { label: st
         {lines.filter(Boolean).map((l) => <span key={l}>{l}</span>)}
       </header>
       {children}
+      {!!safety?.length && <div className="pp-safety">{safety.map((r) => typeof r === 'object' && 'label' in r && <button key={String(r.label)} type="button" className="pp-link" onClick={() => r.onClick?.()}>{r.label}</button>)}</div>}
     </>
   );
 }
 
-export function ColleaguePane({ m, st, known, org, uid, classes, onGone, onClose }: { m: Mate; st?: Status; known: boolean; org: Org | null; uid: string; classes: Thing[]; onGone: () => void; onClose: () => void }) {
+export function ColleaguePane({ m, st, known, org, uid, classes, safety, onGone, onClose }: { safety: MenuItem[]; m: Mate; st?: Status; known: boolean; org: Org | null; uid: string; classes: Thing[]; onGone: () => void; onClose: () => void }) {
   const asks = !!org?.policy?.profiles && m.inOrg;
   const profile = useTeacherProfile(asks ? m.id : undefined);
   const answers = answersOf(org, profile);
@@ -57,7 +59,7 @@ export function ColleaguePane({ m, st, known, org, uid, classes, onGone, onClose
     }
   };
   return (
-    <Pane label={`About ${m.first}`} face={<Face m={m} size={72} st={st} />} name={m.name} lines={[m.title || 'Teacher', m.orgName ?? '']} onClose={onClose}>
+    <Pane label={`About ${m.first}`} face={<Face m={m} size={72} st={st} />} name={m.name} lines={[m.title || 'Teacher', m.orgName ?? '']} safety={safety} onClose={onClose}>
       {!!classes.length && (
         <section aria-labelledby="pp-p-classes">
           <h3 className="pp-k" id="pp-p-classes">You teach together</h3>
@@ -98,7 +100,7 @@ const dueLine = (due: number) => {
   return d === 0 ? 'Due today' : d === 1 ? 'Due tomorrow' : d < 7 ? `Due on ${new Date(due).toLocaleDateString('en-GB', { weekday: 'long' })}` : `Due on ${new Date(due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 };
 
-export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; onClose: () => void }) {
+export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p: Person; cls?: ClassDoc; onClose: () => void }) {
   const first = p.name.split(' ')[0];
   const classId = cls?.id ?? '';
   const answers = useMyAnswersState(classId, p.authUid, true);
@@ -118,7 +120,7 @@ export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; on
   }, [items, answers.list]);
   const loading = !!p.authUid && !!classId && (items === null || !answers.loaded);
   return (
-    <Pane label={`About ${first}`} face={<Face m={{ id: p.key, name: p.name }} size={72} />} name={p.name} lines={[cls ? `Learner in ${cls.name}` : 'Learner']} onClose={onClose}>
+    <Pane label={`About ${first}`} face={<Face m={{ id: p.key, name: p.name }} size={72} />} name={p.name} lines={[cls ? `Learner in ${cls.name}` : 'Learner']} safety={safety} onClose={onClose}>
       {cls && (
         <section aria-labelledby="pp-p-work">
           <h3 className="pp-k" id="pp-p-work">{first}’s work</h3>

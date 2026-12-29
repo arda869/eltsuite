@@ -24,7 +24,7 @@ export const finishReservedRoom = (url: string) => {
 };
 
 // What to tell someone when a call cannot start: no free room, or the organisation's call minutes used up.
-export const callStartError = (e: unknown, fallback: string) => (e instanceof NoRoomError || e instanceof LimitError ? e.message : fallback);
+export const callStartError = (e: unknown, fallback: string) => (e instanceof NoRoomError || e instanceof LimitError ? e.message : (e as { code?: string })?.code === 'permission-denied' ? 'You can’t call them just now.' : fallback);
 
 export class NoRoomError extends Error {
   constructor() {

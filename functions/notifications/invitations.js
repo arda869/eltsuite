@@ -4,6 +4,8 @@ import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
 import { keepNamesApart } from './code-uses.js';
 import { deliverPendingInvitations } from './invitation-delivery-logic.js';
+import { mailReports, reportsRound } from '../safety/reports.js';
+import { button, esc, frame, h1, p, pad } from './email-layout.js';
 
 // GitHub's scheduled workflow can arrive late, so invitations use Cloud Scheduler.
 export const sendPendingInvitations = onSchedule({
@@ -16,15 +18,22 @@ export const sendPendingInvitations = onSchedule({
 }, async () => {
   // On its own: the names move even when email can't be sent.
   await keepNamesApart(getFirestore()).catch((e) => console.error('Could not move the names off the invitation codes.', e?.code ?? 'unknown'));
+  // Reports nobody answered in a day, and the closed ones whose ninety days are over. On its own, like the names.
+  await reportsRound(getFirestore()).catch((e) => console.error('Could not go through the reports.', e?.code ?? 'unknown'));
   const smtp = process.env.SMTP_URL;
   if (!smtp) throw new Error('SMTP_URL is not bound to the scheduled invitation function.');
   const mail = nodemailer.createTransport(smtp);
   await mail.verify();
+  const from = process.env.MAIL_FROM || 'ELT Suite <hello@eltsuite.com>';
+  await mailReports(getFirestore(), (to, m) => mail.sendMail({
+    from, to, subject: m.subject, text: [...m.said, m.link].join('\n\n'),
+    html: frame({ title: m.title, preview: m.said[0], body: pad(h1(m.title) + m.said.map((x) => p(esc(x))).join('') + button(m.link, 'Open the report')) }),
+  })).catch((e) => console.error('Could not send the report emails.', e?.code ?? 'unknown'));
   const result = await deliverPendingInvitations({
     db: getFirestore(),
     auth: getAuth(),
     mail,
-    from: process.env.MAIL_FROM || 'ELT Suite <hello@eltsuite.com>',
+    from,
   });
   console.log('Invitation delivery:', result);
 });

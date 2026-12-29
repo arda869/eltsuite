@@ -74,6 +74,8 @@ import type { Editor } from '@tiptap/react';
 import { oldIcon, reactionKey } from '../emoji/icons';
 import { isEmoji, onlyEmoji } from '../emoji/parse';
 import type { ClassDoc } from '../lib/classes';
+import { stopLine, useBlocked, useMyStop, whyRefused } from '../lib/safety';
+import { askToBlock, openReport } from '../components/ReportWindow';
 
 // The chat itself: what the People app (pages/people), the small chat windows (ChatDock) and Record
 // together all show. Messages use the same tools as tasks (formatting, IPA, word stress, definitions,
@@ -351,7 +353,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     if (now - typedAt.current > 2500) (typedAt.current = now), setTyping(c.id, me.key, true);
   };
   useEffect(() => () => setTyping(c.id, me.key, false), [c.id, me.key]);
-  const typing = useTyping(c.id, me.key);
+  // Someone they blocked: the two can't write to each other, and in a group what the other wrote is folded.
+  const blocked = useBlocked(me.key), stopped = useMyStop(me.key);
+  const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, shut = !!other && !!blocked[other];
+  const typing = useTyping(c.id, me.key).filter((k) => !blocked[k]);
   const quote = () => (replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null);
   // A voice note stands in the writing box while it is made (src/messages/voice).
   const maySpeak = useMaySpeak(teacher, dir) && (teacher || talk.can('voice'));
@@ -417,7 +422,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           setContent(joined);
           draft.write(JSON.stringify(joined(JSON.parse(draft.read() ?? 'null')))); // also when another chat is open by now
           setEdKey((k) => k + 1);
-          void tell('We couldn’t send your message. It’s back in the writing box.');
+          void whyRefused(e, m.text).then((why) => tell(why ? `${why.replace(' Your message is still here.', '')} It’s back in the writing box.` : 'We couldn’t send your message. It’s back in the writing box.'));
         });
       } catch (e) {
         console.error(e);
@@ -427,7 +432,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         setEditing(was.editing);
         before.current = was.before;
         if (!was.editing) keepDraft(was.content);
-        setErr('We couldn’t send your message. Check your connection and try again. What you wrote is still here.');
+        const usual = 'We couldn’t send your message. Check your connection and try again. What you wrote is still here.';
+        const why = await whyRefused(e, m.text, other ? title.split(' ')[0] : '');
+        setErr(why ?? usual);
       }
     } finally {
       setBusy(false);
@@ -533,7 +540,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {msgs === null && <Loader label="Opening the chat" />}
         {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
-        {msgs && msgs.length === 0 && !c.shut && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
+        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}
@@ -547,6 +554,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
                 first={i === 0 || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
                 last={i === list.length - 1 || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
                 teacher={teacher}
+                folded={!!blocked[m.by]}
+                own={me.role === 'learner' && m.role === 'teacher'}
                 onReply={() => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
                 onForward={() => setForwarding(m)}
                 onInfo={() => setInfo(m)}
@@ -574,7 +583,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           </>
         )}
       </div>
-      {talk.words ? <p className="chat-shut" role="status">{talk.words}</p> : <div
+      {(shut || (!!stopped && !isSelf(c))) && !c.shut ? (
+        <div className="chat-shut">
+          {shut ? <>
+            <p>You blocked {title}. You can’t write to each other.</p>
+            <button type="button" className="btn small-btn" onClick={() => void askToBlock({ key: other!, name: title }, false)}>Unblock</button>
+          </> : <p role="status">{stopLine(stopped)}</p>}
+        </div>
+      ) : talk.words ? <p className="chat-shut" role="status">{talk.words}</p> : <div
         className="chat-compose"
         onKeyDownCapture={(e) => {
           // Not in a window opened from the box (a picture to add): its keys come through here too.
@@ -669,7 +685,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
 /** A minigame in it: it is played in a card, and its scores are kept apart from the answers. */
 const gameIn = (n?: JSONContent | null) => !!n && questionIds(n).some((q) => q.type === 'miniGame');
 
-function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
+function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; /** From someone they blocked. */ folded: boolean; /** From a learner's teacher, who can't be blocked. */ own: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
   const mine = m.by === me.key, past = !!c.shut; // only to read
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
@@ -758,7 +774,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
   // One emoji by itself is large, and two or three nearly so.
   const faces = !gifAlone && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share && !fileOf(m) && !callOf(m) ? onlyEmoji(m.text ?? '') : 0;
-  const [facing, setFacing] = useState(false);
+  const [facing, setFacing] = useState(false), [unfolded, setUnfolded] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
@@ -771,11 +787,22 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
     ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
+    ...(!mine ? ['sep', { label: callOf(m) ? 'Report this call…' : 'Report this message…', icon: 'flag', onClick: () => openReport({
+      of: callOf(m) ? { kind: 'call', chatId: c.id, key: m.by, at: m.at } : { kind: 'message', chatId: c.id, msgId: m.id },
+      name: who, learner: !teacher, block: own || folded ? null : { key: m.by, name: who },
+      ...(callOf(m) && c.members.length > 2 ? { who: c.members.filter((k) => k !== me.key).map((k) => ({ key: k, name: c.names[k] ?? 'Someone' })) } : {}),
+    }) }] as MenuItem[] : []),
     ...(!past && mine ? ['sep', ...(m.fwd || m.voice || m.att ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   // On a phone all of it is in a sheet from below, by holding the message or tapping it.
   const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
   const act = () => { if (past && !rows.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
+  if (folded && !unfolded && !m.deleted) return (
+    <div data-mid={m.id} id={'m-' + m.id} className={'bub theirs' + (first ? ' first' : '') + (last ? ' last' : '')}>
+      <span className="bub-av-space" />
+      <div className="bub-col"><div className="bub-box"><span className="bub-fold">A message from someone you blocked. <button type="button" className="btn link small" onClick={() => setUnfolded(true)}>Show</button></span></div></div>
+    </div>
+  );
   return (
     <div
       data-mid={m.id}
@@ -809,7 +836,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           )}
           {m.deleted ? (
             <span className="hint bub-del">
-              Message deleted
+              {m.takenDown ? 'This message was taken down' : 'Message deleted'}
             </span>
           ) : (
             <>

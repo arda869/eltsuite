@@ -260,3 +260,6 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 .dock-face-main .pp-face .pz { display: none; }
 .dock-face-btn > .dock-face-main > .pp-new { position: absolute; top: -2px; right: -2px; margin: 0; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--paper); border-radius: 50%; }
 :root .dock-face-btn.has-new .dock-face-main { box-shadow: 0 0 0 2px var(--app-c), 0 6px 18px var(--shadow); }
+
+/* Block and Report, at the foot of a person's pane. */
+.pp-safety { display: grid; justify-items: start; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }

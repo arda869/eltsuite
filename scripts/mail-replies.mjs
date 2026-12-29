@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { pairOf } from '../functions/safety/pairs.js';
+import { hasWords } from '../functions/safety/words.js';
 
 const address = value => String(value ?? '').trim().toLowerCase();
 const dmId = (a, b) => 'dm_' + [a, b].sort().join('_');
@@ -93,12 +95,15 @@ export async function postEmailReply(db, thread, text, messageId, at = Date.now(
   const id = dmId(thread.teacher, thread.learnerId);
   const ref = db.collection('chats').doc(id), messageRef = ref.collection('msgs').doc(messageId);
   return db.runTransaction(async tx => {
-    const [chat, existing, classSnap, learnerSnap, memberSnap] = await Promise.all([
+    const [chat, existing, classSnap, learnerSnap, memberSnap, blocked, stop, words] = await Promise.all([
       tx.get(ref), tx.get(messageRef), tx.get(db.collection('classes').doc(thread.classId)),
       tx.get(db.collection('users').doc(thread.learnerUid)),
       tx.get(db.collection('classes').doc(thread.classId).collection('members').doc(thread.learnerUid)),
+      tx.get(db.collection('blockedPairs').doc(pairOf(thread.teacher, thread.learnerId))), tx.get(db.collection('writingStops').doc(thread.learnerId)), tx.get(db.collection('filters').doc('words')),
     ]);
     if (existing.exists || chat.get('shut')) return false;
+    // What the rules ask of a message written in the app (canReach, mayWrite and goodWords in firestore.rules).
+    if (blocked.exists || Number(stop.get('until') ?? 0) > at || hasWords(words.get('plain') ?? '', text)) return false;
     if (!classSnap.exists || !teacherStillTeaches({
       teacherId: classSnap.get('teacherId'), coTeachers: classSnap.get('coTeachers'), status: classSnap.get('status'),
     }, thread.teacher)) return false;

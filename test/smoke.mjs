@@ -21,6 +21,7 @@ import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { safetyJourneys } from './safety-journeys.mjs';
 import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
@@ -337,6 +338,7 @@ async function axe(p, name, out) {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  ...safetyJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...Object.fromEntries(Object.entries(aiWeekJourneys((...a) => session(...a), openRecordingComposer)).map(([name, run]) => [name, (b) => run(b, BASE, (p, n) => axe(p, n, A11Y_FOUND))])),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
@@ -3075,7 +3077,7 @@ const J = {
     const fresh = p.locator('.pp-row').filter({ hasText: 'No messages yet' }).first(), who = await fresh.locator('b').innerText();
     same(await open(fresh), ['Message', 'Audio call', 'Video call'], 'A learner in the list');
     await choose('Message'); await p.waitForURL(/[?&]c=/); await p.locator('.chat-head', { hasText: who }).waitFor();
-    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Delete chat for everyone'], 'Their chat in the list');
+    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Block Ana…', 'Report Ana…', 'Delete chat for everyone'], 'Their chat in the list');
     await close();
     // The Timetable: a session, and an empty time.
     await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();

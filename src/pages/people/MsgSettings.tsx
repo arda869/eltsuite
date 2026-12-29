@@ -77,7 +77,7 @@ export function PrivateMessages() {
       <div className="msg-empty msg-private">
         <UiIcon name="lock" size={30} />
         <strong>Messages are private</strong>
-        <span className="hint">Learners’ messages are only for the people in each chat. You can’t read them by viewing as a learner, and teachers can’t read them either.</span>
+        <span className="hint">Learners’ messages are only for the people in each chat. You can’t read them by viewing as a learner, and teachers can’t read them either. When someone reports a message, the admins see a copy of that message and the two before it.</span>
         <Link className="btn" to="/">
           Back
         </Link>

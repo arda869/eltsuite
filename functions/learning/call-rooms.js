@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { rulesOfLearner } from '../messaging/class-check.js';
 import { mayCall } from '../messaging/class-rules.js';
+import { pairOf } from '../safety/pairs.js';
 import { callKeys } from '../calls/keys.js';
 import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
 import { classOnOwn, openGroups } from '../calls/classCall.js';
@@ -34,6 +35,8 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
     // A learner rings the people their class allows.
     const rules = learner ? await rulesOfLearner(db, chatKey, user.classId) : null;
     if (rules && !mayCall(rules, chat)) throw new HttpsError('permission-denied', 'You can’t start a call in this chat.');
+    // Two people, one of whom has blocked the other, don't ring each other (functions/safety/block.js).
+    if (chat.members.length === 2 && (await db.doc(`blockedPairs/${pairOf(...chat.members)}`).get()).exists) throw new HttpsError('permission-denied', 'You can’t call this person just now.');
   } else if (teacher && kind === 'instant' && id === uid && !extra) {
     // The teacher's own instant room.
   } else if (teacher && kind === 'session' && !extra) {

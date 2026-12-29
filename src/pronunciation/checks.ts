@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, db } from '../lib/firebase';
+import { aiCallable } from '../lib/aiYes';
+import { db } from '../lib/firebase';
 import { examAt, saveMark, setCorrection, type AnswerDoc } from '../lib/tasks';
 import { checkRef, type FeedbackCheck } from '../feedback/checks';
 import { backText, type SayBack, type SentTry, type Suggested } from './model';
 
 // Between the teacher and what learners sent: suggestions, the feedback the teacher sends, and what a learner sent before.
 
-const call = <T,>(data: Record<string, unknown>) => httpsCallable<Record<string, unknown>, T>(getFunctions(app, 'us-central1'), 'pronunciationSuggest', { timeout: 130_000 })(data).then((r) => r.data);
+const call = <T,>(data: Record<string, unknown>) => aiCallable<Record<string, unknown>, T>('pronunciationSuggest', { timeout: 130_000 })(data).then((r) => r.data);
 export type Ready = { on: boolean; ready: boolean };
 export const askReady = () => call<Ready>({ action: 'status' });
 let asked: Promise<Ready> | null = null;

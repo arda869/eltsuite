@@ -5,6 +5,8 @@ import { AppError, OverPage, watchChunkErrors } from './components/AppError';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
+import { ReportHost } from './components/ReportWindow';
+import { AiYesHost } from './components/AiYes';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
@@ -427,8 +429,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
-          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
-          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin" also="reports"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin" also="reports"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
           <Route path="/class/:classId/assistant" element={<TeacherOnly><ClassAssistantRedirect /></TeacherOnly>} />
           <Route path="/class/:classId" element={<TeacherOnly><AppGate app="classes"><ClassPage /></AppGate></TeacherOnly>} />
           <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><AppGate app="classes"><LessonEditor /></AppGate></TeacherOnly>} />
@@ -513,6 +515,8 @@ createRoot(document.getElementById('root')!).render(
         <MenuHost />
         </PausedGate>
         <AskHost />
+        <AiYesHost />
+        <ReportHost />
         <ToastHost />
         <WaitingHost />
         </ProxyGate>
