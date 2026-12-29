@@ -136,6 +136,7 @@ for (const fails of [true, false]) {
     if (name === './messaging/preview.js') return preview;
     if (name === './messaging/class-rules.js') return classRules;
     if (name === './safety/pairs.js') return { ...pairs, whoBlocked: async (_db, keys) => new Set(keys.filter((k) => shutOut.has(k))) };
+    if (name === './messaging/later-job.js') return { laterJob: () => () => {} };
     if (name === './push-delivery.js') return { sendDevices: (a,b,c,d) => sendDevices(a,b,c,{ ...d, log() {} }) };
     return {};
   } });
