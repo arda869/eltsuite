@@ -84,7 +84,7 @@ test('the estimates are worked out again from the ledger, without failed calls o
   const rows = summarise([call('a', 100), call('a', 50), call('a', 999, 'failed'), call('b', 400), call('c', null), call('d', 10, 'success', 'voiceNotes'), call('e', 70)], [{ generationId: 'a', job: 'taskMake' }, { generationId: 'b', job: 'taskMake' }]);
   assert.deepEqual(rows.map(r => [r.name, r.jobs, r.middle, r.most, r.enough]), [['feature lessonActivities', 1, 70, 70, false], ['taskMake', 2, 150, 400, false]]);
 });
-test('the cap for all teachers together moves with the switch, and only for the budget they share', async () => {
+test('the cap for all teachers together moves with the switch, and every job but Schwa’s counts against it', async () => {
   const { reserveBudget, MONTHLY_LIMIT_MICRO_USD, WEEKLY_MONTHLY_LIMIT_MICRO_USD } = await import('../../functions/ai/budget.js');
   const { mediaReservation } = await import('../../functions/ai/media-contract.js');
   const { weeklySettings } = await import('../../functions/ai/weekly.js');
@@ -101,13 +101,24 @@ test('the cap for all teachers together moves with the switch, and only for the 
   assert.equal(reserveBudget(20_000_000, 1, false, 100_000_000).balance, 20_440_000); assert.throws(() => reserveBudget(99_900_000, 1, false, 100_000_000));
   const image = { kind: 'image', source: 'generated' }, now = Date.parse('2026-12-28');
   assert.throws(() => mediaReservation(image, 20_000_000, now)); assert.ok(mediaReservation(image, 20_000_000, now, false, 100_000_000)); assert.throws(() => mediaReservation(image, 100_000_000, now, false, 100_000_000));
-  // Every reservation against the shared budget passes its cap, and nothing else does.
-  const files = ['ai', 'definitions', 'games', 'learning', 'linguistics', 'schwa'].flatMap((d) => readdirSync(`functions/${d}`).filter((f) => f.endsWith('.js')).map((f) => `functions/${d}/${f}`));
+  // Every monthly reservation asks for the shared limit, except Schwa's.
+  const files = ['ai', 'definitions', 'games', 'learning', 'linguistics', 'schwa', 'songs', 'speech', 'speaking', 'video', 'writing'].flatMap((d) => readdirSync(`functions/${d}`).filter((f) => f.endsWith('.js')).map((f) => `functions/${d}/${f}`));
   let shared = 0;
   for (const file of files) {
     const code = readFileSync(file, 'utf8'); if (/export function (reserveBudget|mediaReservation)/.test(code)) continue;
-    const calls = code.match(/(?:=|return )\s*(?:reserveBudget|mediaReservation)\(.*?isAdmin[^)]*\)/g) ?? [];
-    for (const c of calls) { const usesShared = /aiBudgets|meteredImportReview\(\{db/.test(code); assert.equal(/,\s*(?:\w+\.monthCapMicroUsd|cap)\)$/.test(c), usesShared, `${file}: ${c}`); shared += Number(usesShared); }
+    for (const c of code.match(/(?:=|return )\s*(?:reserveBudget|mediaReservation)\(.*?sAdmin.*?\)(?=[;,\s]|$)/gm) ?? []) { const own = file === 'functions/schwa/index.js'; assert.equal(/sAdmin, ?(?:await monthCap\(tx, ?db, ?\w+\)|cap)\)/.test(c), !own, `${file}: ${c}`); shared += Number(!own); }
   }
-  assert.equal(shared, 15);
+  assert.equal(shared, 21);
+});
+test('one monthly budget while the week is on: what the others hold counts, and off each has its own', async () => {
+  const { JOINED_BUDGETS, monthBudget, monthCap, monthUse } = await import('../../functions/ai/month-budget.js');
+  const month = '2026-12', docs = Object.fromEntries(JOINED_BUDGETS.map((name, i) => [`${name}/${month}`, (i + 1) * 1_000_000]));
+  docs[`aiBudgets/${month}`] = 5_000_000; docs[`schwaBudgets/${month}`] = 9_000_000; docs[`flashcardAdminBudgets/${month}`] = 9_000_000;
+  const db = { doc: (path) => ({ path, get: async () => ({ get: () => docs[path] }) }) }, tx = { get: (ref) => ref.get() };
+  const on = { uid: 't', isAdmin: false, day: '2026-12-29', monthCapMicroUsd: 100_000_000 }, off = { uid: 't', isAdmin: false, day: '2026-12-29' }, admin = { ...on, isAdmin: true };
+  assert.equal(monthBudget(db, on, 'flashcardBudgets').path, 'aiBudgets/2026-12'); assert.equal(monthBudget(db, off, 'flashcardBudgets').path, 'flashcardBudgets/2026-12'); assert.equal(monthBudget(db, admin, 'flashcardAdminBudgets').path, 'flashcardAdminBudgets/2026-12');
+  assert.equal(await monthCap(tx, db, on), 79_000_000); assert.equal(await monthCap(tx, db, off), undefined); assert.equal(await monthCap(tx, db, admin), undefined);
+  assert.equal(await monthCap(tx, db, { ...on, monthCapMicroUsd: 1_000_000 }), 0);
+  assert.deepEqual(await monthUse(db, true, month), { shared: 5_000_000, all: 26_000_000 }); assert.deepEqual(await monthUse(db, false, month), { shared: 5_000_000, all: 5_000_000 });
+  docs[`gameBudgets/${month}`] = 'x'; await assert.rejects(monthCap(tx, db, on));
 });

@@ -60,7 +60,7 @@ export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t
 export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth = 0): Attention[] {
   const out: Attention[] = [];
   // The month's limit of AI for all teachers together, from 80% (AiWeek.tsx).
-  if (aiMonth) out.push({ k: 'aimonth', n: aiMonth, title: '% of this month’s AI limit is used', text: 'When it runs out, making tasks, lessons and imports with AI stops for every teacher until next month.', go: { tab: 'ai' }, act: 'See the limit' });
+  if (aiMonth) out.push({ k: 'aimonth', n: aiMonth, title: '% of this month’s AI limit is used', text: 'When it runs out, most AI stops for every teacher until next month.', go: { tab: 'ai' }, act: 'See the limit' });
   // People who asked for an invitation on the public site, and have had no answer yet.
   if (asking.length) out.push({ k: 'asking', n: asking.length, title: asking.length === 1 ? 'person asked for an invitation' : 'people asked for an invitation', text: names(asking.map((r) => r.name || r.email)), go: { tab: 'codes' }, act: 'See invitations' });
   const nm = (t: Teacher) => t.name || t.email;

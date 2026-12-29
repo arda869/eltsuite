@@ -6,9 +6,8 @@ import { TEXT_MODELS } from './models.js';
 // https://cloud.google.com/model-garden/partner-models/pricing
 export const PILOT_MODEL = 'gpt-6.1-sol';
 export const MONTHLY_LIMIT_MICRO_USD = 20_000_000;
-// What the cap becomes when a super admin turns the weekly allowance on (ai/weekly.js), and can then change. It is
-// passed in only for the budget all teachers' tasks and lesson media share (aiBudgets); every other budget keeps the
-// one above.
+// What the cap becomes when a super admin turns the weekly allowance on (ai/weekly.js), and can then change. Every
+// job with a monthly budget then draws on that one (ai/month-budget.js); Schwa keeps its own.
 export const WEEKLY_MONTHLY_LIMIT_MICRO_USD = 100_000_000;
 // The cap is shared by every teacher. With the weekly allowance on, teachers see no money, so the server puts other
 // words in place of these (ai/feature-usage.js). The browser uses this file too: nothing here may need Node.

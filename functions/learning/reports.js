@@ -1,3 +1,4 @@
+import { monthCap } from '../ai/month-budget.js';
 import {withCosts} from '../costs/callable.js';
 import {markCostFailure} from '../costs/context.js';
 import {onDocumentCreated,onDocumentWritten} from 'firebase-functions/v2/firestore';
@@ -63,7 +64,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
    for(let offset=0;offset<eligible.length;offset+=5){
     const batch=eligible.slice(offset,offset+5),input={kind:job.kind,classProfile:cls.get('learningProfile')??{},targets:data.targets,learners:batch.map(({code,summary,records})=>({code,summary,records}))};
     if(Buffer.byteLength(JSON.stringify(input))>45000){aiStatus='partial';continue;}
-    const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,context.monthCapMicroUsd);tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});return r.reserved;});
+    const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});return r.reserved;});
     const generated=await generateImpl({apiKey,model,schema,name:'learningReport',input,instructions});
     const seen=new Set();for(const result of generated.value.learners){const learner=batch.find(l=>l.code===result.code);if(!learner||seen.has(result.code))throw Error('Invalid learner reference');seen.add(result.code);const allowed=new Set(learner.records.map(r=>r.id));for(const r of [...result.evidenceIds,...result.suggestions.flatMap(s=>s.evidenceIds)])if(!allowed.has(r))throw Error('Unsupported evidence reference');if(!result.evidenceIds.length||result.suggestions.some(s=>!s.evidenceIds.length))throw Error('Missing evidence reference');Object.assign(reports.find(r=>r.code===result.code),result);}
     if(seen.size!==batch.length)throw Error('Incomplete learner report');

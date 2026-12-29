@@ -1,3 +1,4 @@
+import { monthCap } from './month-budget.js';
 import { creationTypeOf } from './creation-type.js';
 import { activityMainInstruction } from './activities.js';
 import {restorePreparedScript} from './prepared-script.js';
@@ -215,10 +216,11 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       }
       throw new HttpsError('failed-precondition', j.get('status') === 'running' ? 'This request is still running. Try again in a moment.' : 'We couldn’t finish this request. Start a new generation.');
     }
+    const cap = await monthCap(tx, db, usagePolicy);
     // Reserve the first pass; research, editorial checks and repairs reserve before each call.
     await chargeFeature(tx,db,usagePolicy,feature,{job:d.action==='activities'?'lessonTasks':feature});
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, units, usagePolicy.isAdmin, usagePolicy.monthCapMicroUsd); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, units, usagePolicy.isAdmin, cap); }
     catch (e) { throw new HttpsError('resource-exhausted', e.message); }
     tx.set(budget, { committedMicroUsd: reservation.balance, limitMicroUsd: usagePolicy.monthCapMicroUsd ?? 20_000_000, month }, { merge: true });
     tx.set(quota, { calls: (q.get('calls') ?? 0) + units });
@@ -239,7 +241,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     const reserveExtra = () => db.runTransaction(async tx => {
       const [b,j,q,g]=await Promise.all([tx.get(budget),tx.get(job),tx.get(quota),tx.get(globalQuota)]);
       if(j.get('status')!=='running') throw new GenerationError('content');
-      const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin,usagePolicy.monthCapMicroUsd);
+      const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin,await monthCap(tx,db,usagePolicy));
       tx.update(budget,{committedMicroUsd:reservation.balance});
       tx.set(quota,{calls:(q.get('calls')??0)+1});
       tx.set(globalQuota,dailyGlobalUsage(g.data(),1,generationAdmin),{merge:true});
