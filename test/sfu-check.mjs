@@ -9,6 +9,8 @@ const sfu = await startSfu(b);
 try {
   const ctx = await b.newContext({ permissions: ['camera', 'microphone'] }), p = await ctx.newPage();
   await p.goto(`http://127.0.0.1:${web.address().port}/`);
+  // The stand-in notes once a second what it passes on, and a quick computer is done with a size sooner than that.
+  await p.exposeFunction('passedOn', async () => { let r; for (let i = 0; i < 60 && (r = (await sfu.passed('cam')).large) !== 'f'; i++) await new Promise((y) => setTimeout(y, 250)); return r; });
   const out = await p.evaluate(async (address) => {
     const ask = async (m, path, body) => (await fetch(address + 'app' + path, { method: m, headers: { Authorization: 'Bearer secret' }, ...(body ? { body: JSON.stringify(body) } : {}) })).json();
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), done = async (pc) => { while (pc.iceGatheringState !== 'complete') await wait(50); };
@@ -26,7 +28,7 @@ try {
     // What the sending browser says about each size: whether it is switched on, what it aims for, and what holds it back.
     const limits = [], look = async (n) => { const on = c.sender.getParameters().encodings, all = [...(await a.getStats()).values()], room = all.find((r) => r.type === 'candidate-pair' && r.nominated)?.availableOutgoingBitrate; limits.push({ n, room, sizes: all.filter((r) => r.type === 'outbound-rtp' && r.kind === 'video').map((r) => ({ rid: r.rid, on: on.find((e) => e.rid === r.rid)?.active, active: r.active, lines: r.frameHeight, fps: r.framesPerSecond, target: r.targetBitrate, sent: r.bytesSent, reason: r.qualityLimitationReason, seconds: r.qualityLimitationDurations })) }); return limits.at(-1); };
     const m = t1.find((t) => t.trackName === 'cam').mid;
-    out.q = await until(m, 180); await ask('PUT', `/sessions/${s2}/tracks/update`, { tracks: [{ mid: m, simulcast: { preferredRid: 'f' } }] }); out.f = await until(m, 720); out.large = await look('large asked for');
+    out.q = await until(m, 180); await ask('PUT', `/sessions/${s2}/tracks/update`, { tracks: [{ mid: m, simulcast: { preferredRid: 'f' } }] }); out.f = await until(m, 720); out.large = await look('large asked for'); out.asked = await window.passedOn();
     await ask('PUT', `/sessions/${s2}/tracks/update`, { tracks: [{ mid: m, simulcast: { preferredRid: 'h' } }] }); out.h = await until(m, 360);
     out.sound = (await seen(t1[0].mid))?.packetsReceived;
 
@@ -35,7 +37,6 @@ try {
     out.sent = [...(await a.getStats()).values()].filter((r) => r.type === 'outbound-rtp').map((r) => [r.kind, r.rid, r.frameHeight, r.bytesSent]);
     return out;
   }, sfu.address);
-  out.asked = (await sfu.passed('cam')).large;
   console.log(JSON.stringify(out), JSON.stringify(await sfu.meter()));
   // The three sizes are three pictures of their own, each switched on, and the large one is what is passed on when it is asked
   // for. How many lines it has can be fewer only when the browser itself says what holds it back (it is a weak computer's

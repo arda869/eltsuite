@@ -1,7 +1,7 @@
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update } from 'firebase/database';
 import { app, rtdb } from './firebase';
-import { heldOff, leads, LOST_AFTER, mayTell, nextMove, quality, SCREEN_BITS, sendFor, VOICE_BITS, whoseFault } from './ownCallPlan';
+import { heldOff, leads, LOST_AFTER, mayTell, nextMove, quality, SCREEN_BITS, sendFor, VOICE_BITS, whatCame, whoseFault } from './ownCallPlan';
 
 // A call between two people on our own tool, behind the same surface as Daily's call object, so the call
 // engine (callEngine.ts) and every call screen use either one the same way. The server decides who may be
@@ -48,7 +48,15 @@ class Link {
   private was = { got: 0, lost: 0, packets: 0 };
   constructor(private call: OwnCall, readonly uid: string, readonly sid: string, readonly lead: boolean) {}
 
+  /** What came after we last looked. Asked just before the connection is closed: a short call can end before we ever looked. */
+  private async rest() {
+    const seen = this.was.got, all = await this.pc?.getStats().catch(() => null);
+    if (!all) return 0;
+    const { got, relay } = whatCame([...all.values()] as Record<string, unknown>[]);
+    return relay ? Math.max(0, got - seen) : 0;
+  }
   private make() {
+    if (this.pc) this.call.late(this.rest());
     this.pc?.close();
     const { ice, relay } = this.call.pass!;
     const pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: relay ? 'relay' : 'all', bundlePolicy: 'max-bundle' });
@@ -177,10 +185,9 @@ class Link {
     for (const r of all) {
       if (r.type === 'inbound-rtp') { lost += Number(r.packetsLost) || 0; packets += Number(r.packetsReceived) || 0; if (r.kind === 'audio' && (r.mid === undefined || r.mid === this.lines()[0]?.mid)) this.level = Number(r.audioLevel) || 0; }
     }
-    const t = all.find((r) => r.type === 'transport'), pair = all.find((r) => r.id === t?.selectedCandidatePairId) ?? all.find((r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded');
-    const local = all.find((r) => r.id === pair?.localCandidateId), got = Number(t?.bytesReceived ?? pair?.bytesReceived) || 0;
+    const { got, relay, pair } = whatCame(all);
     // Only what the relay sends us is counted: a direct connection costs nothing.
-    if (local?.candidateType === 'relay' && got > this.was.got) this.got += got - this.was.got;
+    if (relay && got > this.was.got) this.got += got - this.was.got;
     const dl = lost - this.was.lost, dp = packets - this.was.packets;
     this.was = { got, lost, packets };
     if (dp + dl > 20 || !this.up) this.net = this.up ? quality(dl / Math.max(1, dl + dp), (Number(pair?.currentRoundTripTime) || 0) * 1000) : 'bad';
@@ -190,7 +197,7 @@ class Link {
     if (this.lead && this.up) void this.offer(true);
   }
   bye() { this.tell('bye', 0); }
-  close() { this.pc?.close(); this.pc = null; this.up = false; }
+  close() { if (this.pc) this.call.late(this.rest()); this.pc?.close(); this.pc = null; this.up = false; }
 }
 
 type Handler = (ev: unknown) => void;
@@ -333,6 +340,9 @@ export class OwnCall {
   }
   protected start: number | undefined;
   protected spent = 0;
+  private lates: Promise<unknown> = Promise.resolve();
+  /** The last of what a connection brought, known a moment after it closed. */
+  late(n: Promise<number>) { this.lates = Promise.all([this.lates, n.then((x) => { this.spent += x; }, () => {})]); }
   protected got() { return Math.round(this.spent + (this.link?.got ?? 0)); }
   protected beat() {
     if (!this.online || this.over) return;
@@ -579,7 +589,11 @@ export class OwnCall {
     this.stops = [];
     this.cut();
     this.quiet();
+    // Leaving is done when the last of it is written down, half a second at most: the server counts the call after that (calls.ts).
+    const was = this.got(), use = stand && this.pass && this.path(`use/${this.pass.uid}/${this.sid}`);
+    this.ending = Promise.race([this.lates.then(() => { if (use && this.got() > was) return update(use, { to: serverTimestamp(), got: this.got() }); }).catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
   }
-  async leave() { const was = !this.over && !!this.pass; this.finish(); if (was) this.emit('left-meeting'); }
-  async destroy() { this.finish(); this.on_ = {}; }
+  private ending: Promise<unknown> = Promise.resolve();
+  async leave() { const was = !this.over && !!this.pass; this.finish(); if (was) this.emit('left-meeting'); await this.ending; }
+  async destroy() { this.finish(); this.on_ = {}; await this.ending; }
 }

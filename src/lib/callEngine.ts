@@ -373,7 +373,7 @@ export function startEngine(call: OpenCall) {
         if (!co || switching) return;
         const c = co;
         co = null;
-        void c.destroy().catch(() => {});
+        gone = within(6000, c.destroy()).catch(() => {});
         emit({ ...blank() });
         ended?.();
       });
@@ -464,6 +464,9 @@ async function stopNow() {
     /* gone */
   }
 }
+let gone: Promise<unknown> = Promise.resolve();
+/** Once the call that was just left has really been left, with what it used written down. A few seconds at most. */
+export const engineLeft = () => Promise.race([Promise.all([queue, gone]).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 // Leaves the call. Returns how many others were still in it.
 export function stopEngine() {
   giveUp?.();
