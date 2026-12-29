@@ -205,6 +205,16 @@ try {
     for (const d of (await db.collection('classes').where('org', '==', 'hill').get()).docs) assert.ok(org.teachers[d.get('teacherId')] || d.get('teacherId') === NO_TEACHER, `${d.id}: ${d.get('teacherId')}, ${left}`);
   });
 
+  await test('a removal that waits too long for another write is started again, and goes through', async () => {
+    // Somebody holds the organisation, so two other writes wait for it one after the other, holding the note between them.
+    const org = db.doc('orgs/hill'), note = db.doc(noteOf('hill', 'sam')), wait = (ms) => new Promise((go) => setTimeout(go, ms));
+    const holds = db.runTransaction(async (tx) => { await tx.get(org); await wait(4500); });
+    const waits = (ms) => db.runTransaction(async (tx) => { await tx.get(org); await wait(ms); tx.update(org, { waited: ms }); tx.set(note, {}, { merge: true }); }, { maxAttempts: 1 }).catch(() => {});
+    const others = [waits(200), waits(1600)]; await wait(700);
+    assert.equal((await ask('head', { action: 'leave', uid: 'sam', give: { solo: 'ben', bin: 'ben' } })).done, true); await Promise.all([holds, ...others]);
+    assert.equal((await read('orgs/hill')).teachers.sam, undefined); assert.equal((await read('classes/solo')).teacherId, 'ben'); assert.equal((await read(noteOf('hill', 'sam'))).state, 'done');
+  });
+
   await test('a super admin moves a teacher; a teacher goes by answering an invitation, and the admins are told', async () => {
     await ask('sue', { action: 'leave', uid: 'sam', to: 'dale', give: { solo: 'ben', bin: 'ben' } });
     assert.deepEqual((await read('orgs/dale')).teachers.sam, { name: 'Sam Lee', email: mail('sam') }); assert.equal((await read('accounts/sam')).org, 'dale'); assert.equal((await read('accounts/sam')).limitGb, 60); await shutOut('sam', ['solo', 'help']);

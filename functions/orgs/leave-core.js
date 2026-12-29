@@ -21,6 +21,14 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const nameIn = (org, uid) => String(org?.teachers?.[uid]?.name || org?.teachers?.[uid]?.email || '');
 const read = async (db, path) => (await db.doc(path).get()).data();
 const inTens = async (list, what) => { for (let i = 0; i < list.length; i += 10) await Promise.all(list.slice(i, i + 10).map(what)); };
+/** Everything a transaction needs, in one read, and the only one it makes. A read that waits too long for another write is
+ *  sent again by the library: the first read of a transaction starts afresh, but a second one asks again inside a
+ *  transaction the database has already closed. */
+const readOnce = async (tx, ...refs) => {
+  const wanted = refs.filter(Boolean), found = await tx.getAll(...wanted);
+  return refs.map((x) => (x ? found[wanted.indexOf(x)].data() : null));
+};
+const codeOf = (db, c) => (typeof c?.classCode === 'string' && c.classCode ? db.doc(`classCodes/${c.classCode}`) : null);
 export const noteOf = (org, uid) => `orgLeavers/${org}_${uid}`;
 const noteOfClass = (classId) => `orgLeavers/class_${classId}`;
 
@@ -79,8 +87,7 @@ async function leave(db, me, data, now) {
   if (to && !me.above && !invite) fail('permission-denied', 'Only ELT Suite can move a teacher to another organisation.');
   const [user, mine] = await Promise.all([read(db, `users/${uid}`), classesOf(db, orgId)]);
   await db.runTransaction(async (tx) => {
-    const org = (await tx.get(db.doc(`orgs/${orgId}`))).data(), note = (await tx.get(ref)).data();
-    const next = to ? (await tx.get(db.doc(`orgs/${to}`))).data() : null, asked = invite ? (await tx.get(db.doc(`orgInvites/${invite}`))).data() : null;
+    const [org, note, next, asked] = await readOnce(tx, db.doc(`orgs/${orgId}`), ref, to && db.doc(`orgs/${to}`), invite && db.doc(`orgInvites/${invite}`));
     if (!org || !(self || runs(me, org))) fail('permission-denied', 'Only an admin of the organisation can do this.');
     // Already gone: two admins at once, or somebody asking again. What is left to do goes on, with the first one's choices.
     if (!org.teachers?.[uid]) { if (!note) fail('not-found', 'This teacher isn’t in the organisation any more.'); return; }
@@ -121,24 +128,25 @@ async function giveClass(db, me, data, now) {
   const ref = db.doc(noteOfClass(classId)), at = db.doc(`classes/${classId}`);
   const org = await read(db, `orgs/${orgId}`);
   if (!runs(me, org)) fail('permission-denied', 'Only an admin of the organisation can do this.');
-  if ((await at.get()).get('org') !== orgId) fail('permission-denied', 'This class isn’t in the organisation.');
+  const seen = (await at.get()).data(), code = codeOf(db, seen);
+  if (seen?.org !== orgId) fail('permission-denied', 'This class isn’t in the organisation.');
   await handOverDocuments(db, data.rtdb, classId, NO_TEACHER, to);
   await db.runTransaction(async (tx) => {
-    const [cls, now2, before] = [await tx.get(at), (await tx.get(db.doc(`orgs/${orgId}`))).data(), (await tx.get(ref)).data()], c = cls.data();
+    const [c, now2, before, kept] = await readOnce(tx, at, db.doc(`orgs/${orgId}`), ref, code);
     if (!c || c.org !== orgId || !runs(me, now2)) fail('permission-denied', 'This class isn’t in the organisation.');
     if (c.teacherId === to && before?.state === 'going') return;
     if (c.teacherId !== NO_TEACHER) fail('failed-precondition', c.teacherId === to ? `${nameIn(now2, to)} already teaches this class.` : 'Another admin has just given this class a teacher.');
     if (!now2.teachers?.[to]) fail('failed-precondition', 'This teacher isn’t in the organisation any more. Choose another one.');
-    await takeOver(db, tx, at, c, NO_TEACHER, to, now2);
+    if (c.classCode !== seen.classCode) fail('aborted', 'This class has just been changed. Try again.');
+    takeOver(tx, at, c, code, kept, NO_TEACHER, to, now2);
     tx.set(ref, { org: orgId, uid: NO_TEACHER, name: '', email: '', by: me.uid, at: now, run: now, one: true, give: {}, classes: { [classId]: { to, name: String(c.name ?? ''), owned: true, state: 'moved' } }, state: 'going' });
     tx.set(db.doc(`orgs/${orgId}/log/class_${classId}_${now}`), { by: me.uid, byName: String(now2.teachers?.[me.uid]?.name || data.byName || me.email).slice(0, 80), at: now, what: 'Gave a class a teacher', detail: `${c.name}: ${nameIn(now2, to)}`.slice(0, 400) });
   });
   return ref.path;
 }
 
-/** The class's teacher changes, in the class and in its code. Reads before it writes, as a transaction must. */
-async function takeOver(db, tx, at, c, from, to, org, more = {}) {
-  const code = typeof c.classCode === 'string' && c.classCode ? db.doc(`classCodes/${c.classCode}`) : null, kept = code && (await tx.get(code)).data();
+/** The class's teacher changes, in the class and in its code (`kept` is what the code says now). It only writes. */
+function takeOver(tx, at, c, code, kept, from, to, org, more = {}) {
   const drop = (k) => k !== from && k !== to, email = lower(org?.teachers?.[to]?.email), { [emailKey(email) || '-']: _asked, ...invites } = more.invites ?? c.invites ?? {};
   tx.update(at, {
     ...more, teacherId: to, teacherName: to === NO_TEACHER ? FieldValue.delete() : nameIn(org, to),
@@ -159,18 +167,18 @@ async function leaveClass(db, rtdb, ref, note, classId) {
     const expected = c.teacherId === note.uid ? nextFor(c, org, { ...note, id: classId }) : null;
     // The class's shared documents know who has the class before it changes hands, so nobody loses one in between.
     if (expected) await handOverDocuments(db, rtdb, classId, note.uid, expected);
-    const done = await db.runTransaction(async (tx) => {
-      const now = (await tx.get(at)).data(), school = (await tx.get(db.doc(`orgs/${note.org}`))).data(), live = (await tx.get(state)).data();
+    const code = codeOf(db, c), done = await db.runTransaction(async (tx) => {
+      const [now, school, live, kept] = await readOnce(tx, at, db.doc(`orgs/${note.org}`), state, code);
       if (!now || now.org !== note.org || !placesIn(now, note.uid, note.email) || school?.teachers?.[note.uid]) return true;
       const owned = now.teacherId === note.uid, to = owned ? nextFor(now, school, { ...note, id: classId }) : null;
-      if (owned && to !== expected) return false; // somebody else has just changed the class or the organisation: look again
+      if (owned && (to !== expected || now.classCode !== c.classCode)) return false; // somebody else has just changed the class or the organisation: look again
       const key = emailKey(note.email), { [key || '-']: _mine, ...invites } = now.invites ?? {}, without = {
         ...(now.lessonEditorIds?.includes(note.uid) ? { lessonEditorIds: now.lessonEditorIds.filter((k) => k !== note.uid) } : {}),
         ...(now.invites?.[key] ? { invites } : {}), ...(now.inviteEmails?.includes(note.email) ? { inviteEmails: now.inviteEmails.filter((e) => e !== note.email) } : {}),
       };
       // The lesson they are teaching ends, and any lesson in a class that has nobody to teach it now.
       const ends = live?.teaching === true && (live.teacherUid ? live.teacherUid === note.uid : owned || to === NO_TEACHER);
-      if (owned) await takeOver(db, tx, at, now, note.uid, to, school, without);
+      if (owned) takeOver(tx, at, now, code, kept, note.uid, to, school, without);
       else tx.update(at, {
         ...without, ...(now.coTeachers?.[note.uid] ? { coTeachers: Object.fromEntries(Object.entries(now.coTeachers).filter(([k]) => k !== note.uid)) } : {}),
         ...(now.teacherIds?.includes(note.uid) ? { teacherIds: now.teacherIds.filter((k) => k !== note.uid) } : {}),
@@ -245,7 +253,7 @@ export async function finishLeaving({ db, rtdb, tools = {} }, path) {
     await ref.update({ [`classes.${classId}.state`]: 'done' });
   }
   return db.runTransaction(async (tx) => {
-    const note = (await tx.get(ref)).data();
+    const [note] = await readOnce(tx, ref);
     if (!note || note.run !== first.run || note.state === 'done') return note ?? null; // a newer note is somebody else's to finish
     const needs = Object.values(note.classes ?? {}).filter((x) => x.to === NO_TEACHER).map((x) => x.name);
     const end = { state: 'done', doneAt: Date.now(), needs, email: FieldValue.delete(), ...(note.self && needs.length ? { tell: 'waiting' } : {}) };
