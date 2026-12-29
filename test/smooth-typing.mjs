@@ -218,7 +218,9 @@ async function calm(s, BASE) {
     // The bars soften and can still be read and found; the handles at the sides go.
     const bars = await opacity(bar); assert.ok(bars.length && bars.every((o) => o >= .7 && o < 1), `${where}: the bar is at ${bars}`); assert.ok((await opacity('.suite-menus')).every((o) => o >= .7));
     assert.ok((await opacity('.panel-toggle')).every((o) => o === 0), `${where}: the handles`); assert.ok((await opacity('.mode-go, .dp-share, .suite-title')).every((o) => o === 1), `${where}: what matters stays`);
-    assert.ok(await p.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bold', exact: true }).isEnabled());
+    const bold = p.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bold', exact: true }); assert.ok(await bold.isEnabled());
+    // As it is drawn: something laid out as though it weren’t there fades nothing in it.
+    const drawn = await bold.evaluate((e) => { let o = 1; for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).display !== 'contents') o *= +getComputedStyle(x).opacity; return o; }); assert.ok(drawn >= .7 && drawn < 1, `${where}: Bold is drawn at ${drawn}`);
     // Back with the pointer, Escape, a key for the menus and when a key goes somewhere else.
     await p.mouse.move(640, 470); await p.mouse.move(660, 460); await until(p, `${where}: back with the pointer`, async () => !(await on()), 1000); await settled(); assert.ok((await opacity('.panel-toggle, ' + bar)).every((o) => o === 1));
     assert.equal(await p.evaluate(() => document.documentElement.hasAttribute('data-calm')), false);
