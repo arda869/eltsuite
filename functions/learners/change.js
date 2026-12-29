@@ -1,6 +1,8 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { CLASS_CHAT } from '../messaging/class-rules.js';
+import { chatsFollowClass } from '../messaging/class-shut.js'; // its chat follows the class by itself (messaging/class-chat.js)
 import { looseName } from '../learning/learner-name.js';
 import { lessonTakes } from '../learning/assessment.js';
 
@@ -221,7 +223,9 @@ export async function moveLearnerTo(db, identities, auth, data, now = Date.now()
 async function tidyMove(db, { from, to, classId, learnerId, uid, name, avatar }) {
   try {
     for (const d of (await db.collection('chats').where('members', 'array-contains', learnerId).get()).docs)
-      if (d.get('kind') === 'group' && d.get('classId') === classId) await d.ref.update({ members: d.get('members').filter(k => k !== learnerId) });
+      if (d.get('kind') === 'group' && d.get('classId') === classId && d.get('createdBy') !== CLASS_CHAT) await d.ref.update({ members: d.get('members').filter(k => k !== learnerId) });
+    // A chat with a teacher that had closed is open again, when that teacher teaches them in the new class.
+    await chatsFollowClass(db, classId, FieldValue.delete());
   } catch (error) { console.error('Could not take a moved learner out of their old groups', learnerId, error); }
   try {
     for (const d of (await from.collection('avatars').where('uid', '==', uid).get()).docs) await d.ref.delete();

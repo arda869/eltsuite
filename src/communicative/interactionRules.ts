@@ -57,6 +57,9 @@ export const KIND_INTERACTION: Record<string, InteractionRule> = {
   pairedCrossword: { allowed: ['groups', 'class'], start: 'groups', why: { own: 'Learners need a partner with the other half of the crossword.' } },
   hangman: { allowed: ['own', 'groups', 'class'], start: 'class' },
 };
+/** The timer is a classroom tool built as an activity (kind `speaking`): it is not a communicative activity,
+ *  so it brings no Interaction choice and no versions of its own. */
+export const TIMER_KIND = 'speaking';
 /** An ordinary task (no communicative activity): every way works. */
 export const ANY_INTERACTION: InteractionRule = { allowed: ['own', 'groups', 'class'], start: 'own' };
 export const roomLayout = (rule: InteractionRule, way: Interaction): RoomLayout => rule.rooms?.[way] ?? (way === 'own' ? 'solo' : way);

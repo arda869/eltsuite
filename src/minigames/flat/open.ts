@@ -43,7 +43,8 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   setRoom(room);
   return {
     world,
-    resize: (r) => { if (gone) return; setRoom(r); if (!on) draw(0); },
+    // A screen that is turned is drawn again at once, so what can be pressed is never where it was before.
+    resize: (r) => { if (gone) return; const other = r.w !== at.w || r.h !== at.h; setRoom(r); if (!on || other) draw(0); },
     run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
     strike: (list) => { const ms = performance.now(), long = Math.max(0, ...list.map((x) => HELD[x.how] ?? 0)); struck = going(struck, list, ms); if (long && on) { draw(0, ms); held = ms + long * 1000; struck.forEach((x) => { x.at += long * 1000; }); } },
     dispose: () => { gone = true; on = false; cancelAnimationFrame(raf); world.dispose?.(); canvas.width = canvas.height = 1; },

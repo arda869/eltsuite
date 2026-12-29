@@ -1,4 +1,4 @@
-import { load, mutate, serverSkew, serverTime, subscribe } from './store';
+import { load, mutate, peek, serverSkew, serverTime, subscribe } from './store';
 type Ref = { path: string; limit?: number };
 export const limitToLast = (limit: number) => ({ limit });
 export const query = (r: Ref, ...constraints: { limit?: number }[]) => ({ ...r, ...Object.assign({}, ...constraints) });
@@ -41,7 +41,7 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
   let last = '';
   const fire = () => {
     // The stand-in is always connected.
-    const raw = r.path === '.info/connected' ? true : r.path === '.info/serverTimeOffset' ? serverSkew() : getAt(tree(), r.path) ?? null;
+    const raw = r.path === '.info/connected' ? true : r.path === '.info/serverTimeOffset' ? serverSkew() : getAt(peek<Record<string, unknown>>('mockrtdb', {}), r.path) ?? null;
     const v = r.limit && raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).slice(-r.limit)) : raw;
     const j = JSON.stringify(v);
     if (j === last) return;
@@ -49,7 +49,7 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
     cb({ val: () => (v === null ? null : JSON.parse(j)), exists: () => v !== null });
   };
   setTimeout(fire, 0);
-  return subscribe(fire);
+  return subscribe(fire, 'mockrtdb');
 }
 export async function set(r: Ref, v: unknown) {
   await slowly(await beforeWrite(r.path), [r.path], (t) => setAt(t, r.path, v));
@@ -81,7 +81,7 @@ function childWatch(r: Ref, kind: 'added' | 'changed' | 'removed', cb: (s: Snap)
   let last: Record<string, string> = {};
   let first = true;
   const fire = () => {
-    const v = (getAt(tree(), r.path) ?? {}) as Record<string, unknown>;
+    const v = (getAt(peek<Record<string, unknown>>('mockrtdb', {}), r.path) ?? {}) as Record<string, unknown>;
     const now: Record<string, string> = {};
     for (const [k, x] of Object.entries(v)) now[k] = JSON.stringify(x);
     for (const k of Object.keys(now).sort()) {
@@ -94,7 +94,7 @@ function childWatch(r: Ref, kind: 'added' | 'changed' | 'removed', cb: (s: Snap)
     first = false;
   };
   setTimeout(fire, 0);
-  return subscribe(fire);
+  return subscribe(fire, 'mockrtdb');
 }
 export const onChildAdded = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'added', cb);
 export const onChildChanged = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'changed', cb);

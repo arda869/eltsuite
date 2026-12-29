@@ -52,10 +52,11 @@ const colRef = (path: string): any => ({
   // Also those that only have something under them.
   listDocuments: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((id) => docRef(path + '/' + id)),
 });
-const narrowed = (path: string, filters: [string, string, unknown][], most?: number): any => ({
-  limit: (n: number) => narrowed(path, filters, n),
-  where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]]),
-  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(most ? [fs.limit(most)] : [])] as never[])))),
+const narrowed = (path: string, filters: [string, string, unknown][], most?: number, order?: [string, 'asc' | 'desc']): any => ({
+  limit: (n: number) => narrowed(path, filters, n, order),
+  orderBy: (f: string, way: 'asc' | 'desc' = 'asc') => narrowed(path, filters, most, [f, way]),
+  where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]], most, order),
+  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(order ? [fs.orderBy(...order)] : []), ...(most ? [fs.limit(most)] : [])] as never[])))),
 });
 const wrap = (s: unknown) => ({ docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
 
@@ -73,7 +74,7 @@ export const adminDb = {
     for (const k of all) await fs.deleteDoc(fs.doc({}, k) as never);
   },
   runTransaction: (fn: (tx: any) => Promise<unknown>) => fs.runTransaction({}, (raw: any) => fn({
-    get: (r: { path: string }) => snap(r.path),
+    get: (r: { path: string; where?: unknown; id?: string; get?: () => Promise<unknown> }) => (r.where || !r.path ? r.get!() : snap(r.path)), // a document, a collection or a search
     getAll: (...refs: { path: string }[]) => Promise.all(refs.map(r => snap(r.path))),
     delete: (r: { path: string }) => raw.delete(fs.doc({}, r.path)),
     update: (r: { path: string }, v: Data) => raw.update(fs.doc({}, r.path), v),

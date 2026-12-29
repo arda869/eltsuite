@@ -116,6 +116,48 @@ try {
   assert.equal((await db.doc('ownCallUse/' + core.monthOf(Date.now())).get()).data().kinds.together.bytes, 5e5);
   ok('Record together: the relay for its own people only, as before without it, and its data is counted');
 
+  // Super Admin → Use of video: only a super admin asks, no browser reads the counts, and no learner is named.
+  const { videoUseFor } = await import('../functions/calls/use.js'), { keepGroupCounts, tidyGroupCounts } = await import('../functions/calls/use-core.js');
+  const day = Date.parse('2027-03-10T10:00:00Z'), hour = 3600e3, boss = { uid: 'boss', token: { email: 'boss@example.com', email_verified: true } };
+  await db.doc('superAdmins/boss@example.com').set({ name: 'Boss' });
+  await db.doc('callLogs/v1').set({ kind: 'class', room: 'c-v', startedAt: day, endedAt: day + hour, savedAt: day + hour, readers: ['tea'], people: { tea: { name: 'Tea', role: 'teacher', spans: [{ in: day, out: day + hour }] }, mia: { name: 'Mia', role: 'learner', spans: [{ in: day, out: day + hour }] } } });
+  await keepGroupCounts(db, [{ room: 'r-g', by: 'tom', at: day, to: day + hour, minutes: 120 }]); await keepGroupCounts(db, [{ room: 'r-h', by: 'tom', at: day, to: day + hour, minutes: 60 }]);
+  const seen = await videoUseFor(db, boss, { month: '2027-03' }, day + 2 * hour);
+  assert.deepEqual(Object.fromEntries(seen.teachers.map((t) => [t.uid, t.oneToOne])), { tea: 1, tom: 0 }); assert.equal(seen.week.tea, 0); assert.equal(seen.weekHours, 5); assert.ok(!/mia/i.test(JSON.stringify(seen)));
+  await no(videoUseFor(db, { uid: 'tea', token: { email: 'tea@example.com', email_verified: true } }, { month: '2027-03' }), 'permission-denied');
+  await no(videoUseFor(db, { ...boss, token: { ...boss.token, email_verified: false } }, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, null, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, boss, { month: 'x' }), 'invalid-argument');
+  const bossFs = env.authenticatedContext('boss', { email: 'boss@example.com', email_verified: true }).firestore();
+  for (const f of [who('tea').fs, bossFs]) { await assertFails(getDoc(doc(f, 'videoRoomUse', '2027-03'))); await assertFails(setDoc(doc(f, 'videoRoomUse', '2027-03'), { rooms: {} })); }
+  await assertFails(getDoc(doc(bossFs, 'callLogs', 'v1')));
+  // Settings → Plan and usage: a teacher gets their own week, never anyone else's, and never a list or a name.
+  const { teacherVideoUseFor } = await import('../functions/calls/use.js'), me = (uid) => ({ uid, token: { email: `${uid}@example.com`, email_verified: true } });
+  for (const [uid, role] of [['tea', 'teacher'], ['tom', 'teacher'], ['mia', 'learner']]) await db.doc('users/' + uid).set({ role }, { merge: true });
+  assert.deepEqual(await teacherVideoUseFor(db, me('tea'), {}, day + 2 * hour), { used: 0, oneToOne: 1, calls: 1, next: Date.parse('2027-03-15T00:00:00Z') });
+  assert.equal((await teacherVideoUseFor(db, me('tom'), { uid: 'tom' }, day + 2 * hour)).oneToOne, 0); assert.equal((await teacherVideoUseFor(db, boss, { uid: 'tea' }, day + 2 * hour)).oneToOne, 1);
+  assert.equal((await teacherVideoUseFor(db, me('tea'), null, Date.parse('2027-03-15T00:00:00Z'))).oneToOne, 0); // Monday: a new week
+  await no(teacherVideoUseFor(db, me('tom'), { uid: 'tea' }), 'permission-denied'); await no(teacherVideoUseFor(db, me('mia'), {}), 'permission-denied'); await no(teacherVideoUseFor(db, null, {}), 'unauthenticated'); await no(teacherVideoUseFor(db, me('tea'), { uid: 'a/b' }), 'invalid-argument');
+  ok('plan and usage: a teacher gets only their own week, and a learner none');
+
+  // A plan, space, allowances and notes: only a super admin writes them; codes with a plan are theirs too.
+  await db.doc('accounts/tea').set({ plan: 'free', usedBytes: 5, org: 'orgn' }); await db.doc('orgs/orgn').set({ name: 'N', adminEmails: ['orgadmin@example.com'], teachers: { tea: {} } });
+  const teaFs = env.authenticatedContext('tea', { email: 'tea@example.com', email_verified: true }).firestore();
+  for (const x of [{ plan: 'video' }, { plan: 'ai' }, { limitGb: 99 }, { apps: { schwa: true } }, { teacherTrainer: true }, { usedBytes: 0 }]) { await assertFails(setDoc(doc(teaFs, 'accounts', 'tea'), x, { merge: true })); await assertFails(setDoc(doc(teaFs, 'accounts', 'tom'), x, { merge: true })); }
+  for (const f of [['aiPilot', 'tea'], ['aiAllowances', 'tea'], ['aiFeatureUsage', 'tea', 'days', '2027-03-10'], ['superAdmins', 'tea@example.com']]) await assertFails(setDoc(doc(teaFs, ...f), { on: true, enabled: true }));
+  await assertSucceeds(getDoc(doc(teaFs, 'accounts', 'tea'))); await assertFails(getDoc(doc(teaFs, 'accounts', 'tom')));
+  for (const plan of ['teacher', 'ai', 'video', 'free']) await assertSucceeds(setDoc(doc(bossFs, 'accounts', 'tea'), { plan, limitGb: 20 }, { merge: true }));
+  const planCode = (by, x) => ({ by, uses: 0, usedBy: {}, maxUses: 1, on: true, at: 1, ...x });
+  for (const plan of ['teacher', 'ai', 'video']) { await assertSucceeds(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODE' + plan), planCode('boss', { plan }))); await assertFails(setDoc(doc(teaFs, 'inviteCodes', 'TEACODE1' + plan), planCode('tea', { plan }))); }
+  await assertFails(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODEschool'), planCode('boss', { plan: 'school' })));
+  // A super admin's note: only super admins read or write it.
+  const { serverTimestamp: when, deleteDoc } = await import('firebase/firestore'), said = (by, x) => ({ note: 'Met in Leeds', by, at: when(), ...x });
+  await assertSucceeds(setDoc(doc(bossFs, 'teacherNotes', 'tea'), said('boss'))); await assertSucceeds(getDoc(doc(bossFs, 'teacherNotes', 'tea')));
+  for (const x of [said('tea'), said('boss', { note: 'x'.repeat(5001) }), said('boss', { more: 1 })]) await assertFails(setDoc(doc(bossFs, 'teacherNotes', 'tea'), x));
+  for (const f of [teaFs, who('mia').fs, env.authenticatedContext('orgadmin', { email: 'orgadmin@example.com', email_verified: true }).firestore(), env.unauthenticatedContext().firestore()]) { await assertFails(getDoc(doc(f, 'teacherNotes', 'tea'))); await assertFails(setDoc(doc(f, 'teacherNotes', 'tea'), said('tea'))); await assertFails(deleteDoc(doc(f, 'teacherNotes', 'tea'))); }
+  ok('plans and notes: only a super admin sets a plan, space, apps or a code with a plan');
+
+  await tidyGroupCounts(db, day + 500 * 24 * hour); assert.equal((await db.doc('videoRoomUse/2027-03').get()).exists, false);
+  ok('use of video: only a super admin gets it, with numbers and no learners, and no browser reads the counts');
+
   // ---- a class
   const K = await import('../functions/calls/classCall.js');
   for (const [k, v] of Object.entries({
@@ -168,7 +210,9 @@ try {
   await no(K.spareRoom(cit('u-mia', { call })), 'permission-denied'); assert.equal((await K.chooseClass(cit('', { class: 'c1', on: false }))).now, 'later', 'A call that is on keeps its tool'); assert.equal(await own(), 'own:class-c1'); await K.chooseClass(cit('', { class: 'c1', on: true }));
   await K.spareRoom(cit('tea', { call })); assert.equal((await get(R(mia, id, 'moved'))).val(), 'https://daily.example/c-1'); assert.equal(await own(), null); assert.deepEqual(await K.joinClassCall(cit('u-mia', { call })), { moved: 'https://daily.example/c-1' });
   const now = Date.now(); await core.tidyOwnCalls({ db, rtdb, now: now + 600000 }); await K.tidyClasses({ db, rtdb, connected: true, now: now + 600000 }); assert.equal(await own(), null); await K.tidyClasses({ db, rtdb, connected: true, now: now + 4 * 3600e3 }); assert.equal(await own(), 'own:class-c1');
-  await db.doc('classes/c1').update({ 'video.paused': true }); await no(K.joinClassCall(cit('tea', { call })), 'resource-exhausted'); await db.doc('classes/c1').update({ 'video.paused': false, status: 'archived' }); await no(K.joinClassCall(cit('tea', { call })), 'failed-precondition'); await db.doc('classes/c1').update({ status: 'active' });
+  await db.doc('classes/c1').update({ 'video.paused': true }); await no(K.joinClassCall(cit('tea', { call })), 'resource-exhausted'); await db.doc('classes/c1').update({ 'video.paused': false, status: 'archived' });
+  for (const status of ['archived', 'deleted']) { await db.doc('classes/c1').update({ status }); for (const who of ['tea', 'u-mia']) await no(K.joinClassCall(cit(who, { call })), 'failed-precondition'); await no(K.joinClassCall(cit('tea', { call: 'class-c1/g1' })), 'failed-precondition'); }
+  await db.doc('classes/c1').update({ status: 'active' });
   const again = (await K.joinClassCall(cit('tea', { call }))).call; for (let i = 0; i < 15; i++) await rtdb.ref(`ownCalls/${again}/here/p${i}`).set({ sid: 'p' + i, beat: Date.now() }); assert.deepEqual(await K.joinClassCall(cit('u-mia', { call })), { moved: 'https://daily.example/c-1' }, 'The sixteenth takes everyone to Daily');
   ok('the spare room, the next lesson, a paused or closed class, and one person too many');
   console.log(`${n} checks passed.`);

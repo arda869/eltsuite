@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
-import { beastAt, beastHit, inSight, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
+import { beastAt, beastHit, inSight, pastEdge, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
 import type { Hit, World } from '../world';
 import { at, ease, group, mesh, type Kit, type Sign, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -168,7 +168,8 @@ export function safariWorld(stage: Stage): World {
 
   let count = 3, index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0;
   const REST = 1.1; let same: number | undefined;
-  const say = () => api.hits(over ? [] : walkers.filter((w, i) => w.word && !tried.includes(w.word) && inSight(i, w.x, stage.tall)).map((w) => w.hit));
+  const past = () => pastEdge(api.zones());
+  const say = () => api.hits(over ? [] : walkers.filter((w, i) => w.word && !tried.includes(w.word) && inSight(i, w.x, stage.tall, past())).map((w) => w.hit));
   /** The animals of the walk that is on now. */
   const setWalk = (k: number) => {
     walk = k; start = from + 0.9;
@@ -186,9 +187,9 @@ export function safariWorld(stage: Stage): World {
     walkers.forEach((w, i) => {
       if (!w.word) return;
       const x = strollAt(i, now - start, to, stage.tall, count), b = beastAt(i, x, stage.tall);
-      w.x = x; Object.assign(w.hit, beastHit(i, x, stage.tall)); w.g.position.set(...b.at); w.g.scale.setScalar(b.by); w.g.visible = x > -1.4 && x < 2.4;
+      w.x = x; Object.assign(w.hit, beastHit(i, x, stage.tall, past())); w.g.position.set(...b.at); w.g.scale.setScalar(b.by); w.g.visible = x > -1.4 && x < 2.4;
       // The sign goes up as its animal comes in, and down as it leaves: outside the frame there is nothing to read.
-      const up = signUp(i, x, stage.tall); w.board.visible = up > 0.02; w.board.scale.setScalar(signSize(up)); w.rise = up;
+      const up = signUp(i, x, stage.tall, past()); w.board.visible = up > 0.02; w.board.scale.setScalar(signSize(up)); w.rise = up;
     });
   };
   const showPhoto = (kind: 'right' | 'missed') => {

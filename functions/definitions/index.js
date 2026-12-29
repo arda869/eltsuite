@@ -1,3 +1,4 @@
+import { monthBudget, monthCap } from '../ai/month-budget.js';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
@@ -31,20 +32,20 @@ export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl
   }
  }
  checkModel('gpt-6.1-sol');
- const policy=await usageContext(db,req.auth),job=db.doc(`aiPrivate/${uid}/jobs/definition_${req.data.requestId}`),budget=db.doc(`definition${policy.isAdmin?'Admin':''}Budgets/${policy.day.slice(0,7)}`),fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex');
+ const policy=await usageContext(db,req.auth),job=db.doc(`aiPrivate/${uid}/jobs/definition_${req.data.requestId}`),budget=monthBudget(db, policy, `definition${policy.isAdmin ? 'Admin' : ''}Budgets`),fingerprint=createHash('sha256').update(JSON.stringify(input)).digest('hex');
  const reservation=await db.runTransaction(async tx=>{
   const [old,b]=await Promise.all([tx.get(job),tx.get(budget)]);
   if(old.exists){if(old.get('fingerprint')!==fingerprint)throw new HttpsError('invalid-argument','Start a new request for the changed word or context.');if(old.get('status')==='complete')return {saved:old.get('result')};throw new HttpsError('failed-precondition','That definition isn’t ready. Wait a moment, then try again. What you’ve filled in is still here.');}
   if(req.data.action==='picture')throw new HttpsError('failed-precondition','Create the definition before retrying its picture.');
-  const r=reserveBudget(b.get('committedMicroUsd')??0,1,policy.isAdmin);await chargeFeature(tx,db,policy,'definitions');
-  tx.set(budget,{committedMicroUsd:r.balance});tx.set(job,{fingerprint,action:'definition',classId:input.classId,status:'working',expiresAt:Timestamp.fromMillis(Date.now()+86400000)});return r;
+  const r=reserveBudget(b.get('committedMicroUsd')??0,1, policy.isAdmin, await monthCap(tx, db, policy));await chargeFeature(tx,db,policy,'definitions');
+  tx.set(budget,{committedMicroUsd:r.balance}, { merge: true });tx.set(job,{fingerprint,action:'definition',classId:input.classId,status:'working',expiresAt:Timestamp.fromMillis(Date.now()+86400000)});return r;
  });
  if(reservation.saved)return req.data.action==='picture'?prepareDefinitionPicture({db,job,policy,apiKey,result:reservation.saved,generateImage}):reservation.saved;
  try{
   showJob('teaching_definition',definitionView(input.word),{read:[lesson?.title?`Reading how it’s used in “${lesson.title.slice(0,60)}”.`:input.context?'Reading the words around it.':'',`Writing for ${profile.level} learners.`]});
   const r=await generateImpl({apiKey,model:'gpt-6.1-sol',schema:definitionSchema,name:'teaching_definition',instructions:definitionInstructions+'\n'+illustrationInstructions,input:{word:input.word,surroundingText:input.context,teacherFocus:input.focus,learners:profile,lesson,translationLanguages:languages}});
   const value=checkDefinition(r.value,languages),result={...value,level:profile.level,ageGroup:profile.ageGroup,requestId:req.data.requestId,picture:{status:input.hasImage?'existing':!value.illustration.useful||value.needsContext?'not-needed':'pending',style:definitionStyle(profile,kind)}};
-  await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.set(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reservation.reserved,[r.usage]).balance});tx.update(job,{status:'complete',result});});
+  await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.set(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reservation.reserved,[r.usage]).balance}, { merge: true });tx.update(job,{status:'complete',result});});
   if(result.picture.status==='pending')liveStage('pictures');
   return await prepareDefinitionPicture({db,job,policy,apiKey,result,generateImage});
  }catch(e){await job.update({status:'failed'}).catch(()=>{});throw new HttpsError('unavailable','We couldn’t draft this definition. What you’ve filled in is still here. Check the context and try again, or contact support.');}

@@ -118,7 +118,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
 /** The same picker beside a button that is in something small or scrolling: it stands over the page. */
 export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTMLElement>; onPick: (emoji: string) => void; onClose: () => void }) {
   const shut = () => { onClose(); anchor.current?.focus({ preventScroll: true }); };
-  const pop = useDismiss<HTMLDivElement>(true, () => (pop.current?.contains(document.activeElement) ? shut() : onClose())), style = usePopPos(anchor, true, 340, 6, pop);
+  const pop = useDismiss<HTMLDivElement>(true, () => (pop.current?.contains(pop.current.ownerDocument.activeElement) ? shut() : onClose())), style = usePopPos(anchor, true, 340, 6, pop);
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   // Out here it keeps the colour of the app its button is in.
   const [accent] = useState(() => (anchor.current ? getComputedStyle(anchor.current).getPropertyValue('--accent') : ''));

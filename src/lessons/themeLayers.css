@@ -122,11 +122,6 @@
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child { color: #fff !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child::after { color: #fff !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.wrong { text-decoration: line-through; }
-/* A right answer the learner didn't choose: outlined, never filled in. */
-.task-frame[data-lesson-style='exam'] .opt.right.missed :is(.letter, .radio) { border: 1.5px dashed var(--x-ink) !important; background: none !important; color: var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed { background: none; color: var(--x-ink); outline: 1.5px dashed var(--x-ink); outline-offset: -5px; }
-.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed > span:last-child { color: var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .slash-opt.right.missed { border-style: dashed !important; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) { gap: 0 !important; margin-left: 10px; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) > .q-num { margin-right: 10px !important; }
 /* Matching: grey number cell joined to an answer cell (Part 7) */
@@ -425,7 +420,6 @@
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.on { border-color: var(--x-strong); background: var(--x-strong) !important; color: var(--x-on) !important; }
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.right { border-color: var(--right); background: var(--right) !important; color: var(--x-on) !important; }
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.wrong { border-color: var(--wrong); background: var(--paper, #fff) !important; color: var(--wrong) !important; }
-.task-frame[data-lesson-style='exam'] .pq-mm-opt.missed { border: 1.5px dashed var(--right); color: var(--right) !important; }
 /* What to choose from is a boxed list: a letter, then its words. */
 .task-frame[data-lesson-style='exam'] .pq-mm-legend { display: grid; grid-template-columns: max-content; gap: calc(6px * var(--dn-space, 1)); width: fit-content; max-width: 100%; margin: 0 0 calc(16px * var(--dn-space, 1)); padding: calc(10px * var(--dn-space, 1)) 24px calc(10px * var(--dn-space, 1)) 16px; border: 1px solid var(--x-ink); font: 400 16px/1.4 var(--exam-face); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .pq-mm-legend strong { display: inline-block; min-width: 1.6em; }

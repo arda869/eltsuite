@@ -1,3 +1,4 @@
+import type { AiUse } from '../ai/week';
 import './way.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AiButton } from '../components/AiMark';
@@ -35,7 +36,7 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
   const rewrites = way === 'messy' && !line && !isMessyTalk(lines), write = rewrites && !script;
   const plan = (voices: string[]) => againLines(p, lines, way, voices, rewrites ? script?.lines : undefined);
   const keyOf = (r: AgainLine, i: number) => `${way}:${i}:${r.who}:${r.text}`;
-  const rows = plan([]), left = rows.filter((r, i) => !takes.current.has(keyOf(r, i))).length;
+  const rows = plan([]), missing = rows.filter((r, i) => !takes.current.has(keyOf(r, i))), left = missing.length;
   const writeScript = async () => {
     if (busy) return;
     setError('');
@@ -76,8 +77,8 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
       actions={<>
         <button type="button" className="btn" disabled={!!busy} onClick={onClose}>Cancel</button>
         {write
-          ? <AiButton type="button" className="btn primary" disabled={!!busy || !calm.length} working={!!busy} credits={1} onClick={() => void writeScript()}>Write the new script</AiButton>
-          : <AiButton type="button" className="btn primary" disabled={!!busy || !way || !lines.length} working={!!busy} credits={left || undefined} onClick={() => void make()}>{line ? 'Make the line again' : 'Make it again'}</AiButton>}
+          ? <AiButton type="button" className="btn primary" disabled={!!busy || !calm.length} working={!!busy} credits={1} uses="messyScript" onClick={() => void writeScript()}>Write the new script</AiButton>
+          : <AiButton type="button" className="btn primary" disabled={!!busy || !way || !lines.length} working={!!busy} credits={left || undefined} uses={missing.map((r): AiUse => ['speech', r.text.length])} onClick={() => void make()}>{line ? 'Make the line again' : 'Make it again'}</AiButton>}
       </>}>
       <div className="way-again">
         {line && <p>“{spokenText(line.text)}”</p>}

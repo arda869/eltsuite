@@ -88,7 +88,7 @@ export async function processDeletion(db, identities, realtime, uid) {
       if (lessonCode) await dropLessonCode(db, lessonCode, claim => claim.get('classId') === c.id);
       await purge(c.ref);
     }
-    for (const collection of ['sharedDocs', 'sharedFolders', 'guides', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessions']) {
+    for (const collection of ['sharedDocs', 'sharedFolders', 'guides', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessionInvites', 'sessions']) {
       for (const item of (await db.collection(collection).where('owner', '==', uid).get()).docs) {
         const key = collection === 'sharedDocs' && item.get('docKey')?.replace(/[.#$[\]]/g, '_');
         if (key && await ownsWords(db, realtime, key, { id: item.id, owner: uid, createTime: item.createTime })) await realtime.ref('collab/' + key).remove();
@@ -113,7 +113,8 @@ export async function processDeletion(db, identities, realtime, uid) {
       await c.ref.update(new FieldPath('coTeachers', uid), FieldValue.delete(), 'teacherIds', FieldValue.arrayRemove(uid));
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();
     }
-    for (const root of ['users', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiPilot', 'spokenWordUse', 'photos', 'zones']) await purge(db.doc(`${root}/${uid}`));
+    for (const root of ['users', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes']) await purge(db.doc(`${root}/${uid}`));
+    for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();
     for (const token of (await db.collection('pushTokens').where('key', '==', uid).get()).docs) await token.ref.delete();
     await realtime.ref(`presence/${uid}`).remove();
     await ignoreMissing(() => identities.deleteUser(uid));

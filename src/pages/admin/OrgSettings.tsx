@@ -15,6 +15,7 @@ import {
   CEFR,
   EMAIL_CHOICES,
   NAME_CHOICES,
+  ORG_PLANS,
   PLANS,
   appDefault,
   appNames,
@@ -28,13 +29,15 @@ import {
   saveOutside,
   savePerTeacher,
   savePolicy,
-  saveVoiceNotes,
+  saveTalk,
   useFeatures,
   type OrgPolicy,
   type Plan,
   type ProfileField,
 } from '../../lib/admin';
 import { RECORDING_DAYS, watchRecordingSwitches } from '../../lib/recordings';
+import { CALL_NAMES, HoursSelect, KIND_NAMES, WHO_NAMES } from '../../components/ClassTalk';
+import { CALLS, KINDS, WHO, hoursText, type MessagePolicy } from '../../lib/classRules';
 import { GB, GbInput, Meter, PageHead, Panel, Setting, Switch, fmtBytes, fmtGb, plural } from './ui';
 import { givenGb, orgGbOf } from './attention';
 import { askAppOff } from './askAppOff';
@@ -51,6 +54,8 @@ export function OrgRules({ d }: { d: OrgData }) {
   useEffect(() => watchRecordingSwitches((s) => setRecording(s.on === true)), []);
   const set = (x: OrgPolicy, what: string) => void savePolicy(org, x).then(() => d.note('Changed a rule', what));
   const on = (v: boolean) => (v ? 'on' : 'off');
+  const talk = p.messages ?? {};
+  const setTalk = (x: Partial<MessagePolicy>, what: string) => void saveTalk(org, { messages: { ...talk, ...x } }).then(() => d.note('Changed a rule', what));
   const teachers = Object.keys(org.teachers).length;
   const changeApp = async (k: { k: string; name: string }, v: boolean) => {
     if (!v && teachers && !(await askAppOff(k.name, `${plural(teachers, 'teacher')} in ${org.name}`))) return;
@@ -96,9 +101,32 @@ export function OrgRules({ d }: { d: OrgData }) {
           </Setting>
         )}
       </Panel>
-      <Panel title="Messages">
+      <Panel title="Messages and discussions">
+        <Setting title="Messages in classes" about="Teachers decide for each class. When this setting is off, no class has messages.">
+          <Switch on={talk.on !== false} onChange={(v) => setTalk({ on: v }, `Messages in classes: ${on(v)}`)} label="Messages in classes" />
+        </Setting>
+        {talk.on !== false && <>
+          <Setting title="Class chats" about="Every class with messages has a chat for the whole class. When this setting is off, learners don’t see class chats. The messages stay.">
+            <Switch on={talk.chats !== false} onChange={(v) => setTalk({ chats: v }, `Class chats: ${on(v)}`)} label="Class chats" />
+          </Setting>
+          <Setting title="Learners can message" about="The most teachers can choose for a class.">
+            <Select value={talk.who ?? 'free'} options={WHO.map((v) => ({ v, label: v === 'groups' ? 'Teachers, and groups teachers make' : WHO_NAMES[v] }))} onChange={(who) => setTalk({ who }, `Learners can message: ${WHO_NAMES[who].toLowerCase()}`)} label="Learners can message" />
+          </Setting>
+          <Setting title="Learners can call" about="The most teachers can choose for a class.">
+            <Select value={talk.calls ?? 'free'} options={CALLS.map((v) => ({ v, label: CALL_NAMES[v] }))} onChange={(calls) => setTalk({ calls }, `Learners can call: ${CALL_NAMES[calls].toLowerCase()}`)} label="Learners can call" />
+          </Setting>
+          <Setting title="Learners can send" about="Choose what teachers can allow. Learners can always send words and emoji.">
+            <MultiSelect value={KINDS.filter((k) => !talk.no?.includes(k))} options={KINDS.map((v) => ({ v, label: KIND_NAMES[v] }))} none="Only words and emoji" onChange={(v) => setTalk({ no: KINDS.filter((k) => !v.includes(k)) }, `Learners can send: ${v.map((k) => KIND_NAMES[k]).join(', ') || 'only words and emoji'}`)} label="Learners can send" all="Each teacher decides" />
+          </Setting>
+          <Setting title="When learners can write" about="Teachers can choose shorter times, not longer.">
+            <HoursSelect value={talk.hours} label="When learners can write" onChange={(hours) => setTalk({ hours }, `When learners can write: ${hours ? hoursText(hours).toLowerCase() : 'any time'}`)} />
+          </Setting>
+        </>}
+        <Setting title="Discussions in classes" about="Teachers decide for each class. When this setting is off, no class has discussions.">
+          <Switch on={p.discussions?.on !== false} onChange={(v) => void saveTalk(org, { discussions: { on: v } }).then(() => d.note('Changed a rule', `Discussions in classes: ${on(v)}`))} label="Discussions in classes" />
+        </Setting>
         <Setting title="Voice notes in Messages" about="Teachers and learners can send short recordings of their voice. When this setting is off, older voice notes still play.">
-          <Switch on={p.voiceNotes !== false} onChange={(v) => void saveVoiceNotes(org, v).then(() => d.note('Changed a rule', `Voice notes in Messages: ${on(v)}`))} label="Voice notes in Messages" />
+          <Switch on={p.voiceNotes !== false} onChange={(v) => void saveTalk(org, { voiceNotes: v }).then(() => d.note('Changed a rule', `Voice notes in Messages: ${on(v)}`))} label="Voice notes in Messages" />
         </Setting>
         {p.voiceNotes !== false && (
           <Setting title="Write down what is said" about="Each voice note is written down in English and its words light up as it plays. The sound goes to a transcription service to make the words. When this setting is off, no sound is sent.">
@@ -480,7 +508,7 @@ function OwnerSettings({ d }: { d: OrgData }) {
         <input className="hq-in" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== org.name && void saveOrg(org.id, { name: name.trim() }).then(() => d.note('Renamed the organisation', name.trim()))} aria-label="Name of the organisation" maxLength={80} />
       </Setting>
       <Setting title="Plan">
-        <Select value={org.plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveOrg(org.id, { plan: v as Plan }).then(() => d.note('Changed the plan', PLANS.find((p) => p.k === v)?.label ?? v))} label="Plan" />
+        <Select value={org.plan} options={ORG_PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveOrg(org.id, { plan: v as Plan }).then(() => d.note('Changed the plan', PLANS.find((p) => p.k === v)?.label ?? v))} label="Plan" />
       </Setting>
       <Setting title="Space for the organisation">
         <GbInput value={org.limitGb} max={100000} onSave={(gb) => void saveOrg(org.id, { limitGb: gb }).then(() => d.note('Changed the space for the organisation', `${gb} GB`))} label="Space for the organisation in GB" />

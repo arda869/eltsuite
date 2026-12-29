@@ -4,6 +4,7 @@ import { suggestStore } from './suggest';
 import { deletedComments } from '../../functions/collab/deleted-core.js';
 import { commentStore } from './deleted';
 import { AI_FEATURES } from '../../functions/ai/features.js';
+import { JOB_RATES } from '../../functions/ai/weekly-estimates.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
@@ -384,6 +385,17 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'adminVideoUse') {
+    if (localStorage.getItem('mockVideoUseDown')) throw Error('internal');
+    // @ts-expect-error the server's own file, without types
+    return { data: await (await import('../../functions/calls/use-core.js')).videoUseReport((await import('./quiz-admin')).adminDb, d.month) };
+  }
+  if (name === 'teacherVideoUse') {
+    if (localStorage.getItem('mockVideoUseDown')) throw Error('internal');
+    const { getAuth } = await import('./auth'), me = getAuth().currentUser?.uid ?? '';
+    // @ts-expect-error the server's own file, without types
+    return { data: await (await import('../../functions/calls/use-core.js')).videoUseOf((await import('./quiz-admin')).adminDb, d.uid ?? me) };
+  }
   if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
     const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
@@ -519,6 +531,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await learnerDiscussionTimelineFor(adminDb as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) }; }
     catch (e) { throw Object.assign(e as Error, { code: 'functions/' + String((e as { code?: string }).code ?? 'internal').replace('functions/', '') }); }
   }
+  if (name === 'openClassChats') {
+    const [{ openClassChatsFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/class-chat.js'), import('./quiz-admin'), import('./auth')]);
+    return { data: await openClassChatsFor(adminDb as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
+  }
+  if (name === 'deleteConversation') {
+    const [{ deleteConversationFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/delete.js'), import('./quiz-admin'), import('./auth')]);
+    try { return { data: await deleteConversationFor(adminDb as never, { uid: getAuth().currentUser?.uid } as never, d as never) }; }
+    catch (e) { throw Object.assign(e as Error, { code: 'functions/' + String((e as { code?: string }).code ?? 'internal').replace('functions/', '') }); }
+  }
   if (name === 'startChat') {
     const [{ startChatFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/start.js'), import('./quiz-admin'), import('./auth')]);
     const me = getAuth().currentUser;
@@ -541,6 +562,17 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const data = await emailMaterialFor({ db: adminDb as never, auth, caller: { uid: me?.uid, token: { email: me?.email, email_verified: me?.emailVerified !== false } } as never, data: d as never, send: send as never, from: 'ELT Suite <hello@eltsuite.com>', learn: 'https://learn.eltsuite.com', now: Date.now() });
       if (sessionStorage.getItem('mockMailLost') === 'after') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       return { data };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
+  // Calendar invitations and the door of a class's video: the server's own code. The emails are kept in mockMail.
+  if (name === 'sessionInvitations' || name === 'visitorDoor' || name === 'answerVisitor') {
+    const [I, V, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/notifications/session-invitations-logic.js'), import('../../functions/learning/visitors-core.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser as { uid: string; email?: string } | null, caller = me ? { uid: me.uid, token: { email: me.email } } : null;
+    const users = { getUser: async (uid: string) => ({ email: uid === me?.uid ? me?.email : JSON.parse(localStorage.getItem('mockauth') ?? '{}')[uid]?.email, emailVerified: true }) };
+    const send = async (m: object) => { localStorage.setItem('mockMail', JSON.stringify([...JSON.parse(localStorage.getItem('mockMail') ?? '[]'), m])); };
+    try {
+      if (sessionStorage.getItem('mockDoor') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      return { data: name === 'visitorDoor' ? await V.visitorDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, now: serverTime() } as never) : name === 'answerVisitor' ? await V.answerVisitorFor({ db: adminDb, caller, data: d, now: serverTime() } as never) : await I.saveSessionInvitations({ db: adminDb, auth: users, caller, data: d, send, from: 'ELT Suite <hello@eltsuite.com>', now: serverTime() } as never) };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
@@ -722,16 +754,36 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const {fields}=await import('../../functions/definitions/contract.js');
     return {data:{requestId:d.requestId,picture,illustration:{useful:true,prompt:'A grassy bank beside a river.',alt:'A grassy bank beside a river.',reason:'A picture makes this meaning clear.'},data:{...Object.fromEntries(fields.map(k=>[k,''])),pos:'noun',meaning:'The land at the side of a river.',example:'We sat on the river bank.',ipa:'/bæŋk/',collocations:'river bank',mistakes:'Here, bank is land beside water, not a place for money.'},translations:[],needsContext:false,note:'The river context selects the land meaning; wording is kept simple for A1.',level:'A1',ageGroup:'Young learners'}};
   }
+  // The weekly allowance (functions/ai/weekly.js), off unless a test turns it on. `mockWeek` in localStorage: { amount,
+  // used } in millionths of a dollar, `shared` or `noLimit`. The estimates are the real ones.
+  if (name === 'aiWeek') {
+    const set = (await getDoc(doc(db, 'aiWeeklySettings', 'control'))).data();
+    if (!set?.on) return { data: { on: false } };
+    const m = { amount: set.plans.teacher, used: 0, ...JSON.parse(localStorage.getItem('mockWeek') ?? '{}') }, share = (n: number) => (m.amount ? (n / m.amount) * 100 : 0);
+    if (m.noLimit) return { data: { on: true, noLimit: true } };
+    return { data: { on: true, noLimit: false, none: !m.amount, shared: !!m.shared, startsAgainAt: Date.now() + 3 * 864e5, usedPercent: Math.min(100, share(m.used)), jobs: Object.fromEntries(Object.entries(JOB_RATES).map(([k, r]) => [k, [share(r.base), share(r.unit)]])) } };
+  }
   if (name === 'adminAiUsage') {
+    const START = 1150000, control = doc(db, 'aiWeeklySettings', 'control'), worth = { task: JOB_RATES.taskMake.base, picture: JOB_RATES.picture.base, plan: JOB_RATES.lessonPlan.base };
+    const week = { on: false, plans: { free: START, teacher: START, ai: START, video: START, school: START }, version: 0, monthCapMicroUsd: 20000000, ...((await getDoc(control)).data() ?? {}) } as { on: boolean; plans: Record<string, number>; version: number; monthCapMicroUsd: number };
+    if (d.action === 'weekSave') {
+      if (d.version !== week.version) throw Error('Another super admin changed the weekly allowance. Reload it before saving.');
+      await setDoc(doc(db, 'publicSettings', 'aiWeek'), { on: d.on });
+      const cap = d.on ? { monthCapMicroUsd: week.on ? d.monthCapMicroUsd ?? week.monthCapMicroUsd : 100000000 } : {};
+      await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
+      Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
+    }
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
+    if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 
     const ref=doc(db,'aiAllowances',d.uid),old=(await getDoc(ref)).data()??{};
     if(d.action==='save'){
       if(d.limits.song===999)throw Error('Test save unavailable. Your changes have not been saved.');
-      await setDoc(ref,{limits:d.limits,testingAccess:d.testingAccess??[],version:(old.version??0)+1});
+      await setDoc(ref,{limits:d.limits,testingAccess:d.testingAccess??[],version:(old.version??0)+1,weeklyMicroUsd:d.weeklyMicroUsd??null});
     }
     const current=(await getDoc(ref)).data()??{};
-    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1'}};
+    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan:'teacher',planMicroUsd:week.plans.teacher,ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans.teacher,usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
   }
   // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
   // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
@@ -864,6 +916,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'speakingTask') {
     const {setDoc,doc,getDoc}=await import('./firestore');
     if(d.action==='configure'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId),{...d.config,enabled:d.enabled!==false});return {data:{saved:true}};}
+    if(d.action==='start'&&localStorage.getItem('mockTeachersAiUsed'))throw Object.assign(Error('Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.'),{code:'functions/resource-exhausted',details:{weekly:true,learner:true}});
     if(d.action==='start'){
       const config=(await getDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId))).data();
       const focus=config.feedbackMode==='learner'?config.focusOptions[d.focusChoice]:config.focus;

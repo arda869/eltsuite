@@ -16,7 +16,7 @@ export function useLongPress() {
     const loose = () => { stop(); held?.removeAttribute('data-held'); held = null; };
     const down = (e: TouchEvent) => {
       loose();
-      sent = 0;
+      sent = eat = 0; // a new finger down: its tap is meant
       const t = e.target as HTMLElement | null, one = e.touches[0], it = t?.closest?.('[data-hold], [data-menu-row], [data-sel]');
       if (e.touches.length !== 1 || !t || !it || t.closest('input, textarea, [contenteditable="true"]')) return;
       // A thing, not the whole page or list it is on.

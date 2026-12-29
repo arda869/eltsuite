@@ -91,7 +91,7 @@ export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], 
   let bytes;
   try { bytes = validateAudio(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
   liveStage('read');
-  await reserveSpeech(req.auth, 'transcription');
+  await reserveSpeech(req.auth, 'transcription', { size: req.data.duration });
   try {
     const model = await liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize');
     const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;

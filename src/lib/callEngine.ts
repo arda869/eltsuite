@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DailyCall, DailyParticipant } from '@daily-co/daily-js';
 import type { OpenCall } from './calls';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { currentOrg } from './admin';
 import { askFor } from './ownCallPlan';
@@ -193,6 +193,9 @@ async function devices() {
 }
 
 declare const __BUILD__: string;
+/** Where the page before a call shows somebody their own camera, before it knows the room. */
+export const DOOR = 'door:';
+const standIn = (url: string) => __BUILD__ === 'dev' && (url.startsWith('mock:') || url === DOOR);
 // A call object: Daily's; our own (ownCall.ts), which has the same surface, for calls called “own:”; or in
 // development and tests the stand-in for rooms called “mock:”.
 async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
@@ -202,7 +205,7 @@ async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
     own.onMoved = (to) => moved?.(to);
     return own as unknown as DailyCall;
   }
-  if (__BUILD__ === 'dev' && url.startsWith('mock:')) return new (await import('./callStandIn')).StandInCall() as unknown as DailyCall;
+  if (standIn(url)) return new (await import('./callStandIn')).StandInCall() as unknown as DailyCall;
   const Daily = (await import('@daily-co/daily-js')).default;
   await Daily.getCallInstance()?.destroy();
   canHide = Daily.supportedBrowser().supportsVideoProcessing; // without it, Daily leaves backgrounds out and says nothing
@@ -212,7 +215,7 @@ async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
 // The microphone, before it is needed: asked for in the main room, so a learner finds out there, not
 // alone in a group. Safari and Firefox may only answer by asking, so this asks and lets go at once.
 export async function checkMic(): Promise<boolean> {
-  if (__BUILD__ === 'dev' && (st.call?.url ?? trying?.url ?? '').startsWith('mock:')) {
+  if (standIn(st.call?.url ?? trying?.url ?? '')) {
     const blocked = sessionStorage.getItem('mockmic') === 'blocked';
     emit({ micBlocked: blocked });
     return !blocked;
@@ -311,7 +314,7 @@ export function startEngine(call: OpenCall) {
     // Coming back to the class from a group: the camera is as this person had it, never on by itself.
     if (from?.group && !call.group && from.classId === call.classId && !mainCam) call = { ...call, camOff: true };
     // From the preview: the same call object, with the camera, microphone and background as they are there.
-    const kept = co && st.status === 'preview' && trying?.url === call.url ? st : null;
+    const kept = co && st.status === 'preview' && (trying?.url === call.url || (trying?.url === DOOR && !isOwn(call.url))) ? st : null;
     if (!kept) {
       await stopNow();
       if (!from?.classId || from.classId !== call.classId) told = false;
@@ -411,7 +414,9 @@ const within = <T>(ms: number, p: Promise<T>) => new Promise<T>((yes, no) => {
   const t = setTimeout(() => no(new Error('Daily took too long')), ms);
   p.then((v) => (clearTimeout(t), yes(v)), (e) => (clearTimeout(t), no(e)));
 });
-const joinAs = (call: OpenCall, token?: string) => ({ url: call.url, userName: me.name, userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff || !covered(), startAudioOff: !!call.micOff });
+// In a class's video a learner goes by their first name, as visitors can be there too. Teachers see who it is from the class list.
+const nameIn = (call: OpenCall) => (call.classId && me.role === 'learner' ? me.name.split(' ')[0] : me.name);
+const joinAs = (call: OpenCall, token?: string) => ({ url: call.url, userName: nameIn(call), userData: { key: me.key, role: me.role, avatar: me.avatar, photo: me.photo }, ...(token ? { token } : {}), startVideoOff: call.kind === 'audio' || !!call.camOff || !covered(), startAudioOff: !!call.micOff });
 // The microphone and camera follow the room even where the call object kept its last setting.
 function follow(call: OpenCall) {
   if (!co) return;
@@ -638,6 +643,28 @@ export function host(cmd: HostCmd, to: string | '*' = '*') {
     co.updateParticipants(Object.fromEntries(ids.map((id) => [id, cmd === 'mute' ? { setAudio: false } : { setVideo: false }])));
   }
 }
+/** How loud this person's own microphone is now, from 0 to 1. */
+let meter: { track: MediaStreamTrack; ctx: AudioContext; an: AnalyserNode; data: Float32Array } | null = null;
+export function micLevel(): number {
+  const own = co as unknown as { level?: () => number } | null;
+  if (own?.level) return co!.localAudio() ? own.level() : 0;
+  const t = co?.localAudio() ? co.participants().local?.tracks.audio.persistentTrack : undefined;
+  if (!t) return 0;
+  try {
+    if (meter?.track !== t) {
+      void meter?.ctx.close().catch(() => {});
+      const ctx = new AudioContext(), an = ctx.createAnalyser();
+      an.fftSize = 512;
+      ctx.createMediaStreamSource(new MediaStream([t])).connect(an);
+      meter = { track: t, ctx, an, data: new Float32Array(an.fftSize) };
+    }
+    if (meter.ctx.state === 'suspended') void meter.ctx.resume();
+    meter.an.getFloatTimeDomainData(meter.data);
+    return Math.min(1, Math.sqrt(meter.data.reduce((n, x) => n + x * x, 0) / meter.data.length) * 8);
+  } catch {
+    return 0;
+  }
+}
 export const removeOther = (id: string) => co?.updateParticipant(id, { eject: true });
 export const clearError = () => emit({ error: undefined });
 export const clearAsk = () => emit({ ask: null, note: null });
@@ -675,7 +702,7 @@ export type CallLog = {
   people: Record<string, LogPerson>;
 };
 const MAX_MARKS = 300;
-let log: { id: string; data: CallLog; dirty: boolean; timer: number } | null = null;
+let log: { id: string; data: CallLog; dirty: boolean; timer: number; names?: Record<string, string> } | null = null;
 let logOpening = false;
 const roomOf = (url: string) => url.split('?')[0].split('/').filter(Boolean).pop() ?? '';
 const kindOf = (c: OpenCall): CallLog['kind'] => (c.classId ? 'class' : c.chatId ? 'chat' : c.sessionId ? 'meeting' : 'link');
@@ -759,7 +786,9 @@ async function openLog() {
       };
     }
     data.recorder = me.key;
-    log = { id, data, dirty: true, timer: window.setInterval(() => void saveLog(), 60_000) };
+    // Learners show their first name in the call; the record has the name in the class list.
+    const names = c.classId ? await getDocs(collection(db, 'classes', c.classId, 'learners')).then((s) => Object.fromEntries(s.docs.map((d) => [d.id, String(d.data().displayName ?? '')])), () => undefined) : undefined;
+    log = { id, data, dirty: true, names, timer: window.setInterval(() => void saveLog(), 60_000) };
     markPeople();
     void saveLog();
   } finally {
@@ -773,8 +802,9 @@ function markPeople() {
   const d = log.data;
   const here = new Map(st.tiles.map((t) => [keyOf(t), t]));
   for (const [k, t] of here) {
-    const p = (d.people[k] ??= { name: t.name, role: t.role ?? 'guest', spans: [], ...(d.media ? { mic: [], cam: [] } : {}) });
-    if (p.name !== t.name) p.name = t.name;
+    const name = log.names?.[k] || t.name;
+    const p = (d.people[k] ??= { name, role: t.role ?? 'guest', spans: [], ...(d.media ? { mic: [], cam: [] } : {}) });
+    if (p.name !== name) p.name = name;
     const last = p.spans[p.spans.length - 1];
     if (!last || last.out !== undefined) {
       p.spans.push({ in: !last && t.joinedAt && t.joinedAt > d.startedAt - 60_000 ? Math.min(t.joinedAt, now) : now });

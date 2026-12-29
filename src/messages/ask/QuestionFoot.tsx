@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { rightSay } from '../../lib/rightSay';
 import './question.css';
 
 /** Under the questions in a message: one button, then the result in its place. The same in “As a learner”. */
@@ -9,7 +10,7 @@ export function QuestionFoot({ score, ready, busy = false, handIn = false, sentT
   /** The answers go to be read, not marked: the button says so, as in a lesson. */
   handIn?: boolean;
   sentTo: string;
-  onCheck: () => void; onAgain: () => void; children?: ReactNode;
+  onCheck: () => void; /** Left out where the answers can only be read. */ onAgain?: () => void; children?: ReactNode;
 }) {
   const all = !!score?.total && score.score >= score.total;
   // The button pressed goes away: the keyboard stays here, by the result, instead of falling to the page.
@@ -20,9 +21,9 @@ export function QuestionFoot({ score, ready, busy = false, handIn = false, sentT
       {score ? (
         <>
           <span className={'aq-result' + (!score.total ? '' : all ? ' is-right' : ' is-wrong')} role="status">
-            {!score.total ? `${sentTo} has your answer.` : score.total === 1 ? (all ? 'Right. Well done.' : 'Not right.') : `${Math.round(score.score * 10) / 10} of ${score.total} correct`}
+            {!score.total ? `${sentTo} has your answer.` : score.total === 1 ? (all ? 'Right. Well done.' : 'Not right.') : rightSay(score.score, score.total)}
           </span>
-          <button type="button" className="btn link small" onClick={() => { pressed.current = true; onAgain(); }}>Try again</button>
+          {onAgain && <button type="button" className="btn link small" onClick={() => { pressed.current = true; onAgain(); }}>Try again</button>}
         </>
       ) : (
         <button type="button" className="btn primary aq-go" disabled={busy || !ready} onClick={() => { pressed.current = true; onCheck(); }}>{handIn ? 'Hand in' : 'Check'}</button>

@@ -1,3 +1,4 @@
+import { AiFoot, useWeekOn } from '../ai/week';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { useBackCloses, usePullDown } from '../lib/touch';
 import { createPortal } from 'react-dom';
@@ -45,7 +46,7 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
  * `initial`; 'window' for the window itself), and focus goes back to where it was when the window closes. Returns the window's
  * onKeyDown.
  */
-export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true }: { initial?: string; enabled?: boolean } = {}) {
+export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () => void, { initial, enabled = true, back = onClose }: { initial?: string; enabled?: boolean; /** A window over another: a phone's Back goes to that one. */ back?: () => void } = {}) {
   const close = useRef(onClose);
   close.current = onClose;
   // What had focus before the window opened, read while it is first drawn (a field inside with
@@ -62,7 +63,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
   }
   shown.current = enabled;
   // A phone's Back closes the window, and a sheet goes down with the finger, as its Close does.
-  useBackCloses(enabled, onClose);
+  useBackCloses(enabled, back);
   usePullDown(box, onClose, enabled);
   useEffect(() => {
     const el = box.current;
@@ -122,7 +123,8 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     if (e.key === 'Escape') {
       if (e.defaultPrevented || e.nativeEvent.isComposing) return;
       // An open menu or picker inside the window closes first (they listen for Escape themselves).
-      if (box.current?.querySelector('.menu, .ks-menu, .hl-pop, .def-pop, .gap-pop')) return;
+      // The account sheet is itself a menu's rows, always there: that is no menu open inside it.
+      if (box.current?.querySelector('.menu:not(.pho-sheet > .menu), .ks-menu, .hl-pop, .def-pop, .gap-pop')) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();
@@ -184,10 +186,11 @@ export function WinPopOutIcon() {
  * costs), the actions on the right, the main one last. */
 export function WinFoot({ note, children, className = '' }: { note?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <footer className={'wn-foot ' + className}>
+    <AiFoot>{(week) => <footer className={'wn-foot ' + className}>
+      {week}
       <span className="wn-note" role={typeof note === 'string' ? 'status' : undefined}>{note}</span>
       {children && <span className="wn-acts">{children}</span>}
-    </footer>
+    </footer>}</AiFoot>
   );
 }
 
@@ -200,9 +203,10 @@ export function WinActions({ note, children }: { note?: ReactNode; children?: Re
   return slot && createPortal(<WinFoot note={note}>{children}</WinFoot>, slot);
 }
 
-/** “2 credits · nothing changes until you apply”: what an AI window says before anything runs. */
-export function creditNote(credits: number, after = 'nothing changes until you apply') {
-  return `${credits} ${credits === 1 ? 'credit' : 'credits'} · ${after}`;
+/** “2 credits · nothing changes until you apply”: what an AI window says before anything runs. With the weekly
+ * allowance on, the foot's own line says how much it uses, and this says the rest. */
+export function CreditNote({ credits, after = 'nothing changes until you apply' }: { credits: number; after?: string }) {
+  return <>{useWeekOn() ? after[0].toUpperCase() + after.slice(1) : `${credits} ${credits === 1 ? 'credit' : 'credits'} · ${after}`}</>;
 }
 
 // ------------------------------------------------------------------ the window
@@ -384,7 +388,7 @@ export function AssistWindow({ ask, see, seeLabel = 'Preview', credits, note, mi
       hidden={minimised || win.hidden}
       className={'wn-assist-win ' + (win.className ?? '')}
       bodyClassName={'wn-assist ' + (win.bodyClassName ?? '')}
-      note={note ?? (credits !== undefined ? creditNote(credits) : undefined)}
+      note={note ?? (credits !== undefined ? <CreditNote credits={credits} /> : undefined)}
       headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon /></button>}
     >
       <div className="wn-ask">{ask}</div>

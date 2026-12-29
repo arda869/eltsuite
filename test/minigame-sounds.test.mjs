@@ -222,7 +222,7 @@ test('the look comes from the class, unless the teacher chooses one', () => {
 });
 test('safari: signs stand in the frame, apart, and long enough to read; what is pressed never leaves the frame', () => {
   for (const size of SCREENS) {
-    const { tall, frame: f } = shapeFor('safari', size);
+    const { tall, frame: f, zones } = shapeFor('safari', size), past = w.pastEdge(zones);
     for (let seed = 0; seed < 40; seed++) for (let i = 0; i < words.length; i++) {
       const { signs, to } = r.herd(words, i, seed % 3, `s${seed}`), whole = signs.map(() => 0), where = `${size}, seed ${seed}, word ${i}`;
       for (let s = 0; s < r.walkTime(signs.length); s += 0.1) {
@@ -231,8 +231,8 @@ test('safari: signs stand in the frame, apart, and long enough to read; what is 
           if (a.r <= 0 || a.l >= 1) return;
           assert.ok(f.y + a.t * f.h >= -2 && f.y + a.b * f.h <= size[1] + 2, where); if (shown(a, f, size)) whole[k] += 0.1;
           boards.forEach((b, j) => { if (j > k && b.r > 0 && b.l < 1) assert.ok(!meet(a, b), `${where}: the signs ${signs[k]} and ${signs[j]} at ${s}`); });
-          if (x[k] <= from || x[k] >= 1 - from) return;
-          const h = w.beastHit(k, x[k], tall); assert.ok(near(boxOf(h)), where); assert.ok(h.w * f.w >= 44 && h.h * f.h >= 44, `${where}: ${h.w * f.w} by ${h.h * f.h}`);
+          if (x[k] <= from + past || x[k] >= 1 - from - past) return;
+          const h = w.beastHit(k, x[k], tall, past); assert.ok(near(boxOf(h)), where); assert.ok(h.w * f.w >= 44 && h.h * f.h >= 44, `${where}: ${h.w * f.w} by ${h.h * f.h}`);
         });
       }
       whole.forEach((t, k) => assert.ok(t > 3.5, `${where}: ${signs[k]} is whole for ${t} seconds`));
@@ -296,4 +296,15 @@ test('potato: everybody looks different, the same on every screen and until the 
   const friends = r.FRIENDS.map((p) => wear.wornBy(null, [], p.id)); assert.equal(new Set(friends.map((x) => x.k)).size, friends.length); assert.equal(new Set(friends.map((x) => x.n)).size, friends.length);
   // It is kept in the play as the game goes on, and when it is played again.
   const game = { ...wear.newMini('potato'), game: 'potato', items: [{ w: 'Name a fruit.', c: '' }] }, kept = wear.tidy(game, play, 0.1, 'm', [a, b]); assert.deepEqual(kept.f, wear.dressed(play, [a, b]).f); assert.deepEqual(wear.newPlay('k', 9, kept).f, kept.f);
+});
+
+test('safari: on a phone nothing to press and no sign that is up reaches past the screen', () => {
+  for (const size of SCREENS) { const { tall, frame: f, zones } = shapeFor('safari', size), past = w.pastEdge(zones); let up = 0;
+    for (let n = 0; n < 4; n++) for (let x = -0.5; x < 1.5; x += 0.005) {
+      const at = (v) => f.x + v * f.w, sign = w.signAt(n, x, tall), h = w.beastHit(n, x, tall, past);
+      if (w.signUp(n, x, tall, past) >= 1) { up++; assert.ok(at(sign.l) >= -1 && at(sign.r) <= size[0] + 1, `${size}: the sign of ${n} at ${x} is cut off`); }
+      if (w.inSight(n, x, tall, past)) assert.ok(at(h.x - h.w / 2) >= -1 && at(h.x + h.w / 2) <= size[0] + 1, `${size}: ${n} at ${x} is pressed past the edge`);
+    }
+    assert.ok(up, `${size}: no sign ever comes up`);
+  }
 });

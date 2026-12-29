@@ -1,5 +1,6 @@
 import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
+import type { JSONContent } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { dayAndTime, time } from './days';
 import { db } from './firebase';
@@ -26,18 +27,22 @@ export type Session = {
   tz?: string; // the time zone a weekly session keeps its time in (IANA name)
   weeks?: number; // before repeat: weekly, this many times in all (1 = once)
   repeat?: Repeat | null; // how it repeats (lib/repeat.ts); none: once
-  // A meeting's guests from outside: emailed a link and a calendar invitation (scripts/mail.mjs),
-  // and again when it changes. h: what the last email said; gone: taken off, to be told.
+  // A meeting's guests from outside: emailed a link and a calendar invitation, and again when it changes
+  // (functions/notifications/session-invitations-logic.js). Who is invited to a class is never here, because the class's
+  // learners can read this: it is in sessionInvites (src/lib/visitors.ts).
   guests?: Guest[];
   gone?: Guest[];
   hasGuests?: boolean;
-  cancelled?: number; // taken out, with guests still to be told; the mail job then deletes it
+  cancelled?: number; // taken out, with guests still to be told; the server then deletes it
   online: boolean;
   video?: { kind: 'eltsuite' | 'meet' | 'teams' | 'zoom' | 'link'; url?: string; by?: string } | null; // online in another tool (lib/meetings.ts)
   place?: string; // in person: where
   attendees?: string[]; // meeting: colleagues' uids
   names?: Record<string, string>;
-  notes?: string;
+  notes?: string; // in plain words
+  notesDoc?: JSONContent | null; // the same with its formatting (src/editor/NotesEditor.tsx); none on older sessions
+  showNotes?: boolean; // people from outside see the notes: in their email and before they join
+  from?: string; // one time moved out of this series: whoever was invited to the series is invited to it
   skip?: number[]; // weeks (0-based) taken out of a weekly session
   live?: { url: string; room: string; at: number; by: string; byName: string } | null;
   gcal?: Record<string, { id: string; h: string; at?: number } | null>; // each teacher's Google Calendar event (see lib/gcal.ts)
@@ -190,7 +195,7 @@ export function skipWeek(s: Session, week: number): Promise<Undo> {
 export async function replaceOccurrence(series: Session, week: number, replacement: New) {
   const ref = doc(col), o = timeNo(series, week), stays = replacement.kind === 'class' && replacement.classId === series.classId;
   const undo = await change([
-    { id: ref.id, from: null, to: { tz: localZone(), ...replacement, at: Date.now(), id: ref.id } },
+    { id: ref.id, from: null, to: { tz: localZone(), ...replacement, from: series.id, at: Date.now(), id: ref.id } },
     { id: series.id, from: series, to: without(series, week) },
   ], {
     set: 'new',

@@ -1,3 +1,4 @@
+import { monthCap } from './month-budget.js';
 import { createHash } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -96,9 +97,9 @@ export async function resourceAdapt(req, { db, uid, cls, apiKey, model, generate
       throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, await monthCap(tx, db, context)); }
     catch (error) { throw new HttpsError('resource-exhausted', error.message); }
-    await chargeFeature(tx, db, context, 'lessonActivities');
+    await chargeFeature(tx, db, context, 'lessonActivities', { job: 'adapt' });
     tx.set(budget, { committedMicroUsd: reservation.balance, month: new Date().toISOString().slice(0, 7) }, { merge: true });
     tx.create(job, { action: 'resourceAdapt', status: 'running', classId: d.classId, resourceId: d.resourceId, requestId: d.requestId, fingerprint, reserved: reservation.reserved, createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 86400000) });
     return null;
@@ -170,9 +171,9 @@ async function editionAdapt(req, { db, uid, cls, apiKey, model, generateImpl }) 
       throw new HttpsError('failed-precondition', current.get('status') === 'running' ? 'This activity is still being prepared. Try again in a moment.' : 'We couldn’t finish adapting this activity. Start again.');
     }
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, await monthCap(tx, db, context)); }
     catch (error) { throw new HttpsError('resource-exhausted', error.message); }
-    await chargeFeature(tx, db, context, 'lessonActivities');
+    await chargeFeature(tx, db, context, 'lessonActivities', { job: 'adapt' });
     tx.set(budget, { committedMicroUsd: reservation.balance, month: new Date().toISOString().slice(0, 7) }, { merge: true });
     tx.create(job, { action: 'resourceAdapt', status: 'running', classId: d.classId, resourceId: d.resourceId ?? '', editionId: d.editionId ?? '', nodeId: d.nodeId ?? '', requestId: d.requestId, fingerprint, reserved: reservation.reserved, createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() + 86400000) });
     return null;
