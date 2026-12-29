@@ -62,7 +62,7 @@ import { criteriaOf, guideOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { Marked, TheAnswer, TICK } from './TheAnswer';
 import { answerFromKey } from '../lib/pack';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DefCard, type DefData } from '../editor/Definition';
 import { speakerVars } from '../editor/Dialogue';
 import { StressedWord } from '../editor/Stress';
@@ -1679,7 +1679,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const answeredThere = !!sides && sides.ids[sides.q].some((id) => isAnswered(responses[id]));
   if (tabbed && sides.ids[sides.q].length && (tab === sides.q || answeredThere)) seenSide.current = taskId ?? '';
   const unseen = tabbed && sides.ids[sides.q].length > 0 && seenSide.current !== (taskId ?? '');
-  useEffect(() => {
+  // Before the page is drawn: the button in the foot must never stand beside questions it no longer goes to.
+  useLayoutEffect(() => {
     onSides?.(tabbed ? { unseen, at: tab, questions: () => setTab(sides.q), show: (id) => { const i = sides.ids.findIndex((l) => l.includes(id)); if (i >= 0) setTab(i); } } : null);
   }, [tabbed, unseen, tab, sides]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onSides?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
