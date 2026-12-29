@@ -10,7 +10,7 @@ import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } f
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -26,7 +26,8 @@ import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion'
 import { messageRules, useOrgShown } from '../lib/classRules';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
-import { strongAccent } from '../lib/lessonStyle';
+import { miniLookOf, strongAccent } from '../lib/lessonStyle';
+import { onGamePhone } from '../minigames/phone/phone';
 import { dueText, shownItems, whatNext } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -49,6 +50,9 @@ import { UiIcon } from '../components/UiIcon';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
 import { PdfTile } from '../pdf/given/PdfTile';
+
+// A learner's games, on a phone: its code comes with the first look at it.
+const GamesShelf = lazy(() => import('../components/GamesShelf').then((m) => ({ default: m.GamesShelf })));
 
 function whenText(at: number) {
   return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
@@ -107,14 +111,17 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   }, [classId]);
 
   // On a phone the lessons have a place of their own in the bar.
-  const [params] = useSearchParams(), onlyLessons = usePhone() && params.get('show') === 'lessons';
+  const [params, setParams] = useSearchParams(), shelf = onGamePhone(), onGames = shelf && params.get('part') === 'games', onlyLessons = usePhone() && params.get('show') === 'lessons';
   const t = theme(c?.themeColor);
   const visible = shownItems(items, topics);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
   // learner who answered it on screen before can still open their answers.
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
-  const [section, setSection] = useState<Group>('lesson');
+  const [section, setPart] = useState<Group>('lesson');
+  // The games are in the address, so leaving one comes back to them.
+  const showGames = (on: boolean) => setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('part', 'games'); else n.delete('part'); return n; }, { replace: true });
+  const setSection = (g: Group) => { setPart(g); if (onGames) showGames(false); };
   const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
@@ -194,12 +201,15 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               const n = visible.filter((i) => groupOf(i.type) === t).length;
               if (t === 'exam' && !n) return null;
               return (
-                <button key={t} className={section === t ? 'on' : ''} onClick={() => setSection(t)}>
+                <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setSection(t)}>
                   {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
                 </button>
               );
             })}
+            {shelf && <button className={onGames ? 'on' : ''} onClick={() => showGames(true)}>Games</button>}
           </nav>
+          {onGames ? <Suspense fallback={<p className="hint" role="status">One moment…</p>}><GamesShelf classId={classId} items={visible.filter((i) => i.type !== 'exam' && i.type !== 'flashcards' && !i.givenPdf && !lockedItem(i) && !onPaper(i))} answers={answers} learnerId={learnerId ?? ''} look={miniLookOf(c)}
+            me={learnerId && !isProxyTab() ? { key: learnerId, name, role: 'learner', classId, authUid: user?.uid } : null} /></Suspense> :
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {groups.length === 0 ? (
               <p className="sub" style={{ margin: 0 }}>
@@ -247,7 +257,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 </div>
               ))
             )}
-          </section>
+          </section>}
     </>
   );
   // What to do now comes first: the class that is about to start, else the work they have begun.

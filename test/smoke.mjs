@@ -119,6 +119,7 @@ import { phoneRecordJourneys } from './phone-record.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { readyJourneys } from './lesson-ready.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
+import { phoneGamesJourneys } from './phone-games.mjs';
 import { fingerDragJourneys } from './finger-drag.mjs';
 import { phoneBuzzJourneys } from './phone-buzz.mjs';
 import { phoneStillJourneys } from './phone-still.mjs';
@@ -1673,7 +1674,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...readyJourneys, ...afterLessonJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...fingerDragJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -3091,7 +3092,7 @@ const J = {
     const fresh = p.locator('.pp-row').filter({ hasText: 'No messages yet' }).first(), who = await fresh.locator('b').innerText();
     same(await open(fresh), ['Message', 'Audio call', 'Video call'], 'A learner in the list');
     await choose('Message'); await p.waitForURL(/[?&]c=/); await p.locator('.chat-head', { hasText: who }).waitFor();
-    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Block Ana…', 'Report Ana…', 'Delete chat for everyone'], 'Their chat in the list');
+    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Pin', 'Block Ana…', 'Report Ana…', 'Delete chat for everyone'], 'Their chat in the list');
     await close();
     // The Timetable: a session, and an empty time.
     await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();
@@ -3384,16 +3385,16 @@ const J = {
     // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
     await open('pane-gap');
     await pane.locator('.tp-title:has-text("Teach live")').waitFor();
-    if(await sections()!=='who,check,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, then On paper, not '+await sections());
+    if(await sections()!=='who,check,time,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, Time, then On paper, not '+await sections());
     if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
     for(const gone of ['Hide this task','Who sees this','History','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
     await open('pane-board');
-    if(await sections()!=='who,paper')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    if(await sections()!=='who,time,paper')throw Error('A board game has nothing to check, so only Interaction and Time: '+await sections());
     await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
     // A task with nothing to check keeps its pane, with how it prints.
     await open('pane-text');
     await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();
-    if(await sections()!=='paper')throw Error('A task with only words has nothing to set but how it prints: '+await sections());
+    if(await sections()!=='time,paper')throw Error('A task with only words has nothing to set but its time and how it prints: '+await sections());
     // What left the pane is in the Teach menu.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
     const teach=s.p.getByRole('menu',{name:'Teach',exact:true});

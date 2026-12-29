@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { runs } from '../phone/spot';
 import { BESIDE_SIZE, besideAt, besideX, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
 import type { Mood } from '../rival';
@@ -188,6 +189,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
         const x0 = mid.x, y0 = mid.y + (1 - come) * 6 + sway * 0.4, big = Math.min((to.x - mid.x) / 1.08, (to.y - mid.y) / 0.54) * (over ? 1.15 + Math.sin(Math.min(1, sofar / 0.35) * Math.PI) * 0.15 : 1);
         b.g.position.set(x0 + ((l - 1) * WIDE - x0) * k, y0 + (dress.top - y0) * k, HOVER.z + (gz + 0.12 - HOVER.z) * k); b.g.scale.setScalar(big + (1 - big) * k); b.g.rotation.z = calm ? 0 : Math.sin(g * 1.3 + l) * 0.012 * (1 - k); b.tick(g);
       });
+      { const p = stage.place(new T.Vector3(X - 0.55, 2, 0)), q = stage.place(new T.Vector3(X + 0.55, 0, 0)); runs.row = row; runs.at = { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y }; }
       if (asked) hits(); else if (was) hits();
       // Dust at its feet.
       if (puffs.length && speed > 5 && at.jump === null && Math.floor(stride * (at.low ? 8 : 2)) !== step) { step = Math.floor(stride * (at.low ? 8 : 2)); const p = puffs[nextPuff++ % puffs.length]; p.age = 0; p.x = X + (step % 2 ? 0.16 : -0.16); }

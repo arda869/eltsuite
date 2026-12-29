@@ -1,0 +1,151 @@
+/* A minigame on a phone, as an app of its own (phone.ts): the whole screen, one button while it is played, and everything that is
+   pressed at the start, in the pause and at the end under the thumb. Nothing here reaches a computer, a tablet or a class's screen. */
+html[data-game-on], html[data-game-on] body { overscroll-behavior: none; }
+.mini.is-app { overflow: clip; touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+.mini.is-app * { -webkit-touch-callout: none; }
+.mini.is-app :is(button, .mini-cover, .mini-plate) { touch-action: manipulation; }
+.mini.is-app :is(.mini-pad, .mini-hit) { touch-action: none; }
+.mini.is-app input { user-select: text; -webkit-user-select: text; }
+
+/* On the page: the picture, its name and Play. All the rest waits inside. */
+.mini.is-door { cursor: pointer; }
+.mini.is-door :is(.mini-tells, .mini-foot .mini-pill, .mini-foot .mini-even) { display: none; }
+
+/* The start, on the whole screen. */
+.mini-leave { position: absolute; z-index: 4; top: calc(12px + var(--st)); left: calc(12px + var(--sl)); display: grid; place-items: center; width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 50%; color: #fff; background: #14303fd1; cursor: pointer; }
+.mini[data-look='simple'] .mini-leave { border-radius: 15px; color: var(--m-ink); background: var(--m-cream); box-shadow: var(--m-lie); }
+.mini-leave:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #17334acc; }
+.mini.is-app .is-title .mini-name { margin-top: calc(72px + var(--st)); }
+.mini.is-app .mini-foot { gap: 16px; padding: 4px calc(24px + var(--sr)) calc(32px + var(--sb)) calc(24px + var(--sl)); }
+.mini.is-app .mini-foot :is(.mini-pill, .mini-even) { display: none; }
+.mini.is-app .mini-foot .mini-row { width: 100%; flex-direction: column-reverse; gap: 12px; }
+.mini.is-app .is-title:not(.is-beside) .mini-foot .mini-go { width: min(100%, 320px); height: 72px; border-radius: 36px; font-size: 32px; }
+.mini.is-app[data-look='adult'] .is-title:not(.is-beside) .mini-foot .mini-go { border-radius: 18px; font-size: 28px; }
+.mini.is-app[data-look='simple'] .is-title:not(.is-beside) .mini-foot .mini-go { border-radius: 18px; font-size: 28px; }
+.mini.is-app .is-title:not(.is-beside) .mini-foot .mini-tells p { font-size: 17px; }
+.mini.is-app .is-title.is-beside :is(.mini-name, .mini-foot) { margin-left: calc(12px + var(--sl)); }
+.mini.is-app .is-title.is-beside .mini-foot { padding: 4px 0 calc(12px + var(--sb)); gap: 8px; }
+.mini.is-app .is-title.is-beside .mini-go { width: 100%; height: 56px; font-size: 24px; }
+
+/* The picture drawn for the page has another shape than the screen: all of it is shown, and its own colours go on round it. */
+.mini-scene:not(.is-other) img + img { display: none; }
+html:root .mini-scene.is-other img:first-child { filter: blur(24px); transform: scale(1.2); }
+html:root .mini-scene.is-other img + img { --at: calc(50vw / var(--r)); object-fit: contain; -webkit-mask: linear-gradient(#0000 calc(50% - var(--at)), #000 calc(62% - var(--at)) calc(38% + var(--at)), #0000 calc(50% + var(--at))); mask: linear-gradient(#0000 calc(50% - var(--at)), #000 calc(62% - var(--at)) calc(38% + var(--at)), #0000 calc(50% + var(--at))); }
+html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r)); -webkit-mask: linear-gradient(90deg, #0000 calc(50% - var(--at)), #000 calc(60% - var(--at)) calc(40% + var(--at)), #0000 calc(50% + var(--at))); mask: linear-gradient(90deg, #0000 calc(50% - var(--at)), #000 calc(60% - var(--at)) calc(40% + var(--at)), #0000 calc(50% + var(--at))); }
+/* The ropes of a painted sign. A strip of paper and an enamel plate hang on nothing. */
+.mini.is-app:is([data-look='simple'], [data-look='adult']) .is-title .mini-name::before, .mini.is-app:is([data-look='simple'], [data-look='adult']) .is-title .mini-name::after { display: none; }
+
+/* While it is played: one button, and what has been done beside it. */
+.mini.is-app .mini-tools .mini-round { width: 48px; height: 48px; }
+.mini.is-app .mini-tools svg { width: 24px; height: 24px; }
+.mini.is-app.is-paused .mini-tools { visibility: hidden; }
+.mini.is-app.is-tall:not(.is-planned) .mini-facts { top: calc(8px + var(--st)); bottom: auto; left: calc(64px + var(--sl)); right: calc(8px + var(--sr)); height: 48px; justify-content: flex-end; align-items: center; }
+.mini.is-app.is-tall:not(.is-planned) .mini-time { top: calc(60px + var(--st)); left: 50%; right: auto; width: 60%; height: 8px; padding: 0; transform: translateX(-50%); }
+.mini.is-app.is-planned.is-tall :is(.pp-mid, .pp-right) .mini-pill { height: 40px; font-size: 18px; }
+.mini.is-app.is-planned.is-tall .pp-mid { justify-content: flex-start; }
+.mini.is-app.is-planned.is-side :is(.pp-mid, .pp-right) .mini-pill { height: 34px; }
+.mini.is-app.is-side .mini-quiz-answers button { padding-left: 12px; }
+
+/* Paused. */
+.mini.is-app .mini-cover.is-hung { align-items: end; justify-items: stretch; padding: calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }
+.mini.is-app .is-hung .mini-card { width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 20px 24px; box-sizing: border-box; overscroll-behavior: contain; }
+.mini.is-app.is-paused .is-sheet .mini-card { animation: mini-sheet var(--t-pane) var(--e-out) both; }
+@keyframes mini-sheet { from { transform: translateY(60%); opacity: 0; } }
+.mini-howto { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; text-align: left; }
+.mini-howto > i { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.mini-howto svg { width: 28px; height: 35px; fill: currentColor; }
+.mini .mini-howto h4 { margin: 0; font: 800 15px/1.3 Karla, sans-serif; letter-spacing: 0; color: inherit; }
+.mini .mini-card .mini-howto p { margin: 4px 0 0; font-size: 17px; line-height: 1.35; }
+.mini.is-app .mini-switches { margin-top: 16px; flex-wrap: nowrap; }
+.mini.is-app .mini-switches .mini-switch { flex: 1; justify-content: space-between; flex-direction: row-reverse; height: 52px; padding: 0 12px 0 16px; border-radius: 16px; font-size: 17px; }
+.mini-thumb { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.mini-thumb .mini-go { grid-column: 1 / -1; }
+.mini.is-app .mini-card :is(.mini-go, .mini-other) { justify-content: center; min-width: 0; padding: 0 12px; }
+.mini.is-app .is-hung .mini-go { height: 64px; font-size: 26px; border-radius: 32px; }
+.mini.is-app .is-hung .mini-other { height: 52px; font-size: 19px; }
+.mini.is-app:is([data-look='adult'], [data-look='simple']) .is-hung .mini-go { border-radius: 16px; font-size: 22px; }
+
+/* The end: how it went, then what comes next, under the thumb. */
+.mini.is-app .is-end .mini-row { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
+.mini.is-app .is-end .mini-row:has(.mini-next) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.mini.is-app .is-end .mini-row:has(.mini-next) .mini-go { grid-column: 1 / -1; }
+.mini.is-app .is-end .mini-row:has(.mini-next) .mini-other { height: 60px; }
+.mini.is-app .is-end .mini-next { justify-content: space-between; line-height: 1.15; text-align: left; }
+.mini.is-app .is-end .mini-next span { min-width: 0; font-size: 17px; white-space: nowrap; }
+.mini.is-app .is-end .mini-next small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 14px/1.2 Karla, sans-serif; letter-spacing: 0; opacity: 0.85; }
+.mini.is-app .is-end .mini-next svg { flex: none; }
+.mini.is-app .mini-card :is(.mini-go, .mini-close) { white-space: nowrap; }
+.mini.is-app .is-end .mini-bests { font-size: 17px; }
+
+.mini .mini-card .mini-total { margin: 4px 0 0; font: inherit; font-size: 20px; line-height: 1; color: var(--m-ink, inherit); }
+.mini .mini-total span { display: block; font: 800 15px/1.3 Karla, sans-serif; letter-spacing: 0; }
+.mini .mini-total b { font-size: 64px; font-weight: inherit; font-variant-numeric: tabular-nums; }
+.mini[data-look='simple'] .mini-total:not(.is-long) b { font: 600 60px/1.05 Fraunces, serif; }
+.mini .mini-total.is-long b { font-size: min(52px, 13.5vw); white-space: nowrap; }
+.mini.is-app .is-end .mini-total + h3 { margin-top: 4px; font-size: 24px; }
+
+/* On its side: the words at the left, the buttons under the right thumb. */
+@media (orientation: landscape) {
+  .mini.is-app .mini-cover.is-hung { align-items: center; }
+  .mini.is-app .is-hung .mini-card { max-width: 720px; padding: 12px 20px 16px; }
+  .mini.is-app .is-sheet .mini-card { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: center; }
+  .mini.is-app .is-sheet .mini-thumb { margin-top: 0; }
+  .mini.is-app .is-hung .mini-go { height: 56px; }
+  .mini.is-app .is-end .mini-row { grid-template-columns: 1fr 1fr; }
+  .mini.is-app .is-end .mini-row:has(.mini-next) { grid-template-columns: minmax(max-content, 1.2fr) minmax(0, 1.2fr) minmax(max-content, 0.8fr); }
+  .mini.is-app .is-end .mini-row:has(.mini-next) .mini-go { grid-column: auto; }
+  .mini.is-app .is-end :is(.mini-go, .mini-next, .mini-close) { height: 52px; }
+  .mini .mini-total { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+  .mini .mini-total b, .mini .mini-total.is-long b, .mini[data-look='simple'] .mini-total b { font-size: 40px; line-height: 1; }
+}
+
+/* The keyboard is up: the question stays at the top and what is typed in stands on the keyboard. The picture keeps its shape behind them. */
+.mini.is-app[data-typing] { top: var(--seen-top, 0); bottom: auto; height: var(--seen-h, 100dvh); }
+.mini.is-app[data-typing] .mini-over { inset: auto calc(8px + var(--sr)) 8px calc(8px + var(--sl)) !important; width: auto !important; height: auto !important; z-index: 2; }
+.mini.is-app[data-typing] .mini-over .mini-ask { width: 100%; max-width: none; }
+.mini.is-app .mini-ask.is-type :is(form, label) { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+.mini.is-app .mini-ask.is-type label { flex: 1 1 auto; }
+.mini.is-app .mini-ask.is-type input { flex: 1 1 0; width: 0; min-width: 0; }
+.mini.is-app .mini-ask.is-type .mini-go { flex: none; }
+.mini.is-app[data-typing] .mini-canvas { bottom: auto; height: var(--whole-h, 100%); }
+@media (orientation: landscape) {
+  .mini.is-app[data-typing] .mini-plate { top: calc(8px + var(--st)) !important; left: calc(72px + var(--sl)) !important; width: auto !important; right: calc(8px + var(--sr)); height: auto !important; min-height: 48px !important; max-width: none; font-size: min(var(--text), 20px); transform: none !important; }
+  .mini.is-app[data-typing] .mini-facts { visibility: hidden; }
+}
+
+/* The finger that shows how, once (Finger.tsx). */
+.mini-finger { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; animation: mini-finger-in var(--t-move) var(--e-out); }
+@keyframes mini-finger-in { from { opacity: 0; } }
+.mini-finger span { padding: 8px 14px; border-radius: 18px; color: #fff; background: #14303fe6; font: 700 17px/1.2 Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
+.mini-finger i { position: relative; width: 48px; height: 72px; }
+.mini-finger svg { position: absolute; left: 0; top: 8px; width: 48px; height: 60px; fill: #fff; stroke: #17334a; stroke-width: 2.6; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #0b1f2e59); transform-origin: 40% 90%; }
+.mini-finger.is-low { flex-direction: row; justify-content: center; }
+.mini-finger.is-low i { flex: none; width: 40px; height: 60px; }
+.mini-finger.is-low:not(.is-tap) i { margin: 0 32px; --go: 32px; }
+.mini-finger.is-low svg { width: 40px; height: 50px; }
+.mini-finger b { position: absolute; left: 2px; top: -8px; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #17334a80; opacity: 0; }
+.mini-finger.is-tap svg { animation: mini-tap 1.3s ease-in-out infinite; }
+.mini-finger.is-tap b { animation: mini-tap-ring 1.3s ease-out infinite; }
+.mini-finger:is(.is-swipe, .is-drag) i { animation: mini-swipe 1.7s cubic-bezier(.3, 0, .2, 1) infinite; }
+.mini-finger:is(.is-swipe, .is-drag) b { opacity: 1; left: 2px; }
+@keyframes mini-tap { 0%, 100% { transform: translateY(6px); } 40% { transform: translateY(0) scale(0.94); } 55% { transform: translateY(6px); } }
+@keyframes mini-tap-ring { 0%, 35% { opacity: 0; transform: scale(0.4); } 45% { opacity: 1; } 90%, 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes mini-swipe { 0% { transform: translateX(calc(-1 * var(--go, 64px))); opacity: 0; } 15% { transform: translateX(calc(-1 * var(--go, 64px))); opacity: 1; } 70% { transform: translateX(var(--go, 64px)); opacity: 1; } 90%, 100% { transform: translateX(var(--go, 64px)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mini-finger, .mini-finger *, .mini-finger i { animation: none !important; }
+  .mini-finger.is-tap b { opacity: 1; }
+  .mini-finger:is(.is-swipe, .is-drag) i::before, .mini-finger:is(.is-swipe, .is-drag) i::after { content: ''; position: absolute; top: 8px; width: 14px; height: 14px; border: solid #fff; border-width: 4px 0 0 4px; filter: drop-shadow(0 0 1px #17334a); }
+  .mini-finger:is(.is-swipe, .is-drag) i::before { left: -34px; transform: rotate(-45deg); } .mini-finger:is(.is-swipe, .is-drag) i::after { right: -34px; transform: rotate(135deg); }
+  .mini.is-app.is-paused .is-sheet .mini-card { animation: none; }
+}
+
+/* Opened from a picture (AppGame.tsx): the picture while the game is on its way, and the game over everything. */
+.mini-app-host { position: fixed; inset: 0; z-index: 4000; pointer-events: none; }
+.mini-app-host > * { pointer-events: auto; }
+.mini-coming.is-crossing { position: fixed; z-index: 4001; }
+.mini-coming { position: absolute; inset: 0; overflow: hidden; background: #17334a; }
+html:root .mini-coming img { width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
+/* Against the computer, both scores have room for a million coins. */
+.mini.is-app.is-side .is-end .riv-end[data-long] .riv-side { max-width: 260px; }
+/* A picture with no words has the whole card, and all of it is seen. */
+html:root .mini.is-app .mini-plate .mini-worn.is-only img { width: calc(var(--plate-w) - 24px); height: calc(var(--plate) - 20px); max-width: none; max-height: none; object-fit: contain; background: none; }

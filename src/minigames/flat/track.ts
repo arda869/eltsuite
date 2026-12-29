@@ -1,3 +1,4 @@
+import { runs } from '../phone/spot';
 import { BESIDE_SIZE, besideAt, besideX, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
 import type { Mood } from '../rival';
@@ -159,6 +160,7 @@ export function track(s: Sheet): World {
         }
         return { x, y, s: size };
       });
+      { const [x0, y0] = see(X - 0.55, 2, 0), [x1, y1] = see(X + 0.55, 0, 0); runs.row = row; runs.at = { x: x0 / s.w, y: y0 / s.h, w: (x1 - x0) / s.w, h: (y1 - y0) / s.h }; }
       if (asked || was) hits();
       if (over && won) { const [x, y] = see((through - 1) * WIDE, 1.6, -1.5); s.bits(x, y, sofar, { n: 34, r: 330 }); }
     },
