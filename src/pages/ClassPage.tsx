@@ -25,6 +25,7 @@ import { MoreButton } from '../components/MoreButton';
 import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
 import { joinClassVideo } from '../components/VideoCall';
+import { noVideoUntil, startsAgain, VIDEO_USED } from '../lib/videoStop';
 import { useOpenCall } from '../lib/calls';
 import { usePhone } from '../lib/useMedia';
 import { useBackCloses } from '../lib/backStep';
@@ -173,7 +174,7 @@ export function ClassPage() {
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && k.status === 'active' && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
     k.video?.url
-      ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
+      ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused || !!noVideoUntil(k), hint: noVideoUntil(k) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(k)!)}.` : k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
     ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
     ...(!edits ? [] : ['sep' as const, k.status === 'active'

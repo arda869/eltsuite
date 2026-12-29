@@ -21,7 +21,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const listening = async (page) => { await page.goto(`${BASE}/media/recording/new`); await openComposer(page, 'Make a listening'); return page.getByRole('dialog', { name: 'Make a listening', exact: true }); };
     let d = await listening(p); await d.locator('.ai-credit[title="Uses 1 AI credit"]').first().waitFor();
     must(!(await d.locator('.aw-line').count()), 'The week shows while it is off');
-    await p.goto(`${BASE}/settings`); await p.locator('.set-sec[data-group=plan]').waitFor(); must(!(await p.locator('.set-sec[data-group=plan] .wk-when').count()), 'Settings has the week while it is off');
+    await p.goto(`${BASE}/settings`); await p.locator('.set-sec[data-group=plan]').waitFor({ state: 'attached' }); must(!(await p.locator('.set-sec[data-group=plan] .wk-when').count()), 'Settings has the week while it is off');
 
     // A third used.
     await set(p, { used: 0.38 * START });
@@ -34,7 +34,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await d.getByRole('textbox').first().fill('Two friends plan a trip to Bath'); must(await write.isEnabled(), 'There is room, but the button is off');
     await axe(p, 'An AI window with the week of AI'); await pic(p, '1-window-38');
     await p.goto(`${BASE}/settings#set-group-plan`);
-    const use = p.locator('.set-sec[data-group=plan] .wk'); await use.getByText('38% used', { exact: true }).waitFor(); await use.getByText('This week. Starts again on Monday.', { exact: true }).waitFor();
+    const use = p.locator('.set-sec[data-group=plan] .wk:has(.wk-when)'); await use.getByText('38% used', { exact: true }).waitFor(); await use.getByText('This week. Starts again on Monday.', { exact: true }).waitFor();
     must((await use.innerText()).replace(/\s+/g, ' ').trim() === 'AI 38% used This week. Starts again on Monday.', 'Settings says more than the bar: ' + await use.innerText());
     await axe(p, 'Settings, the week of AI'); await pic(p, '2-settings');
 
@@ -65,7 +65,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
     const kept = await p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
     await phone.addInitScript(([l, x]) => { for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); localStorage.setItem('ll.theme', 'dark'); }, kept);
-    const q = await phone.newPage(); await q.goto(`${BASE}/settings#set-group-plan`); await q.locator('.set-sec[data-group=plan] .wk').getByText('100% used', { exact: true }).waitFor();
+    const q = await phone.newPage(); await q.goto(`${BASE}/settings#set-group-plan`); await q.locator('.set-sec[data-group=plan] .wk:has(.wk-when)').getByText('100% used', { exact: true }).waitFor();
     must(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The phone page scrolls sideways');
     await axe(q, 'Settings, the week of AI, on a phone in dark'); await pic(q, '5-phone-dark-settings');
     // On a phone Media Editor starts with Record; the window is opened as its own card opens it.

@@ -77,6 +77,7 @@ import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
 import { askToJoin, joinClassVideo, previewTeaching } from '../components/VideoCall';
+import { noVideoUntil, startsAgain, VIDEO_USED } from '../lib/videoStop';
 import { external } from '../lib/meetings';
 import { isNow, isSeries, occurrences, useClassSessionsState } from '../lib/sessions';
 import {
@@ -1096,7 +1097,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const room = !noVideo && !viewer && videoHere && !!c?.video?.url && !item.schedule?.url && !(now && (!now.s.online || external(now.s)));
     const here = callOpen?.classId === classId, there = callElsewhere()?.classId === classId;
     let video = here;
-    if (room && !here && c.video?.paused) showToast('The lesson is on without video. Your organisation has used its call minutes for this month.');
+    if (room && !here && noVideoUntil(c)) showToast(`The lesson is on without video. ${VIDEO_USED}. ${startsAgain(noVideoUntil(c)!)}.`);
+    else if (room && !here && c.video?.paused) showToast('The lesson is on without video. Your organisation has used its call minutes for this month.');
     else if (room && !here) {
       if (there) await joinClassVideo(c, true);
       const how = there ? 'video' : await previewTeaching(c);
@@ -2640,8 +2642,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
     afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
-    videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
-    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : c?.video?.paused ? 'Video paused until next month' : undefined}
+    videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused && !noVideoUntil(c) ? () => void joinClassVideo(c, true) : undefined}
+    videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : noVideoUntil(c) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(c)!)}.` : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
     teachExtra={isFile ? fileRows.teach : undefined}
     formatExtra={isFile ? fileRows.format : undefined}

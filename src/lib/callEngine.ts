@@ -75,6 +75,9 @@ export const onEngineEnded = (f: () => void) => void (ended = f);
 // A call on our own tool goes on in a Daily room when a third person comes or our tool can't carry it.
 let moved: ((url: string) => void) | null = null;
 export const onEngineMoved = (f: (url: string) => void) => void (moved = f);
+// This week's video is used, so the lesson goes on without a call.
+let noVideo: ((why: string) => void) | null = null;
+export const onNoVideo = (f: (why: string) => void) => void (noVideo = f);
 /** On our own tool (ownCall.ts), not Daily. The server chooses when a call starts. */
 export const isOwn = (url: string) => url.startsWith('own:');
 /** A class's call on our own tool. */
@@ -387,6 +390,7 @@ export function startEngine(call: OpenCall) {
     } catch (e) {
       if (e === GIVEN_UP) return; // the next step in the queue follows at once
       if (e instanceof Error && 'url' in e && isOwn(call.url)) return moved?.(String(e.url));
+      if (e instanceof Error && 'noVideo' in e) return noVideo?.(e.message);
       console.error(e);
       emit({ status: 'error', error: e instanceof Error && 'say' in e ? e.message : 'We couldn’t join the call. Check your connection and try again.' });
     }

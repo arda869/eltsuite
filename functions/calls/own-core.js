@@ -17,9 +17,10 @@ import { keepGroupCounts } from './use-core.js';
 
 /** A no with a reason for the person. Not HttpsError: the scheduled job uses this file without firebase-functions. */
 export class CallRefused extends Error {
-  constructor(code, message) {
+  constructor(code, message, details) {
     super(message);
     this.code = code;
+    if (details) this.details = details;
   }
 }
 
@@ -30,7 +31,7 @@ export const FREE_GB = 1000; // Cloudflare's, each month, for the relay and the 
 const PASSES = 200; // for one call: joining again after a bad connection takes one
 const MOST_BYTES_A_SECOND = 750_000;
 const KEEP_MS = 30 * 864e5;
-export const refuse = (code, message) => { throw new CallRefused(code, message); };
+export const refuse = (code, message, details) => { throw new CallRefused(code, message, details); };
 export const ENDED = 'This call has ended.';
 export const okId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,140}$/.test(v);
 export const read = async (db, path) => (await db.doc(path).get()).data();

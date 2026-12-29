@@ -26,6 +26,8 @@ const BEAT = 8000;
 const say = (e: unknown, fallback: string) => (typeof (e as { code?: string })?.code === 'string' && !/internal|unavailable|deadline|unknown/.test((e as { code: string }).code) && (e as Error).message ? (e as Error).message : fallback);
 /** An error with words for the person in the call. */
 export class CallError extends Error { say = true; }
+/** The class's teacher has used this week's video, so this lesson runs without. */
+export class NoVideo extends CallError { noVideo = true; }
 /** The call is in a Daily room now: a third person came, or our own tool isn't working. */
 export class CallMoved extends Error { constructor(public url: string) { super('The call moved.'); } }
 export const ask = async <T>(data: Record<string, unknown>): Promise<T> => (await httpsCallable<unknown, T>(getFunctions(app, 'us-central1'), 'ownCall', { timeout: 30000 })(data)).data;
@@ -244,7 +246,7 @@ export class OwnCall {
     this.userData = o.userData ?? {};
     let pass: Pass;
     try { pass = await ask<Pass>({ do: 'join', call: this.address, ...(this.code ? { code: this.code } : {}) }); }
-    catch (e) { throw new CallError(say(e, 'We couldn’t join the call. Check your connection and try again.')); }
+    catch (e) { throw new ((e as { details?: { weekUntil?: number } }).details?.weekUntil ? NoVideo : CallError)(say(e, 'We couldn’t join the call. Check your connection and try again.')); }
     if (pass.moved) throw new CallMoved(pass.moved);
     if (this.over) return;
     this.pass = pass;

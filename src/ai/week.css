@@ -23,3 +23,4 @@ html[data-theme='dark'] .aw-bar:is(.is-near, .is-out) i { background: #e6a45c; }
 .week-more ul { list-style: none; margin: 4px 0 0; padding: 0; max-width: 420px; }
 .week-more li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
 .week-own .aw-bar { margin-left: 8px; }
+.hq-drawer .week-own .week-plan { padding: 0; border-bottom: 0; }

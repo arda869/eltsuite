@@ -4,6 +4,7 @@ import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
 import { joinLiveLesson, VideoButton } from '../components/VideoCall';
+import { noVideoUntil, NO_VIDEO_LEARNER } from '../lib/videoStop';
 import { SharedRecordings } from '../components/Recordings';
 import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
@@ -274,6 +275,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Live now</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{liveNow.title}</span>
                 <span className="hint">{live?.teacherName ?? tr('Your teacher')} is teaching</span>
+                {!live?.video && noVideoUntil(c) && hasVideoRoom(modeOfItem(liveNow)) && <span className="hint">{NO_VIDEO_LEARNER}</span>}
                 <LiveWho classId={classId} itemId={liveNow.id} teacherName={live?.teacherName} selfId={profile?.role === 'learner' ? profile.learnerId : ''} compact />
               </span>
               {showCall && (

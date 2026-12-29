@@ -5,6 +5,7 @@ import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { tidyRecordings } from '../functions/learning/recording-core.js';
 import { groupCount, keepGroupCounts, tidyGroupCounts } from '../functions/calls/use-core.js';
+import { BACK_IN, tidyWeekLimit } from '../functions/calls/week-limit.js';
 
 const KEY = process.env.DAILY_API_KEY;
 if (!KEY) {
@@ -159,6 +160,27 @@ try {
   console.log(`Call minutes counted for ${orgs.size} organisations.`);
 } catch (e) {
   console.error('Call minutes could not be counted', e?.message);
+}
+
+// ------------------------------------------------------------------ the week's video, for teachers on the plan with video
+// Off until a super admin turns it on (functions/calls/week-limit.js). A room with a lesson in it, or one that ended a
+// moment ago, is left alone. When Daily doesn't say who is where, no room is closed.
+try {
+  const busy = new Set();
+  let known = true;
+  for (let page = 0, after = ''; page < 50; page++) {
+    const r = await api(`/meetings?timeframe_start=${Math.floor((Date.now() - 12 * 3600e3) / 1000)}&limit=100${after ? `&starting_after=${after}` : ''}`);
+    if (!r.ok) { known = false; break; }
+    const list = r.j.data ?? [];
+    for (const m of list) if (m.ongoing || (Number(m.start_time || 0) + Number(m.duration || 0)) * 1000 > Date.now() - BACK_IN) busy.add(m.room);
+    if (list.length < 100) break;
+    after = list[list.length - 1].id;
+  }
+  const accounts = new Map((await db.collection('accounts').where('plan', '==', 'video').get()).docs.map((d) => [d.id, d.data()]));
+  const r = await tidyWeekLimit({ db, classes: classes.docs, accounts, busy: known ? busy : { has: () => true }, setRoom: async (name, properties) => (await api('/rooms/' + name, { properties })).ok });
+  if (r.stopped || r.opened) console.log(`The week's video: ${r.stopped} rooms closed until Monday, ${r.opened} open again.`);
+} catch (e) {
+  console.error('The week’s video could not be checked', e?.message);
 }
 
 let gone = 0;
