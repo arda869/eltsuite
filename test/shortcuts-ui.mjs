@@ -21,13 +21,13 @@ export async function lists(s, base, axe, found) {
   await p.keyboard.press('g'); await menu(p, 'Go to…').waitFor(); await p.keyboard.press('f'); await p.waitForURL('**/my-files**');
   // The arrows and Enter do the same. The first row has the keyboard.
   await toClasses(p, base); await p.keyboard.press('g'); await menu(p, 'Go to…').waitFor(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForURL('**/my-files**');
-  // N: a page's own thing comes first, then the four that are everywhere.
+  // N: a page's own things (in Classes, a class and joining one) come first, then the four that are everywhere.
   await toClasses(p, base); await p.keyboard.press('n'); await menu(p, 'New…').waitFor(); await shot(p, 'n-list'); if (axe) await axe(p, 'Shortcuts: the N list', found);
-  const rows = await menu(p, 'New…').getByRole('menuitem').allInnerTexts(); assert.match(rows[0], /^Class\b/); assert.equal(rows.length, 5);
+  const rows = await menu(p, 'New…').getByRole('menuitem').allInnerTexts(); assert.match(rows[0], /^Class\b/); assert.match(rows[1], /^Join a class\b/); assert.equal(rows.length, 6);
   await p.keyboard.press('c'); await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape');
   // The ? panel lists the same things as N does here.
   await p.getByRole('dialog').first().waitFor({ state: 'detached' }); await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('?');
-  assert.deepEqual(await p.locator('.sc-panel .sc-letters').nth(1).locator('kbd').allInnerTexts(), ['C', 'D', 'L', 'R', 'V']); await p.keyboard.press('Escape'); await p.locator('.sc-panel').waitFor({ state: 'detached' });
+  assert.deepEqual(await p.locator('.sc-panel .sc-letters').nth(1).locator('kbd').allInnerTexts(), ['C', 'J', 'D', 'L', 'R', 'V']); await p.keyboard.press('Escape'); await p.locator('.sc-panel').waitFor({ state: 'detached' });
   // Calendar: N and then D is a Collab document, chosen from a list that says so, and never made by one quick press.
   await p.goto(base + '/timetable'); await p.getByRole('radio', { name: 'Week', exact: true }).waitFor(); await p.waitForTimeout(500);
   await p.keyboard.press('n'); await menu(p, 'New…').waitFor(); await p.keyboard.press('c'); await p.locator('.ttb-dialog').waitFor(); await p.keyboard.press('Escape'); await p.locator('.ttb-dialog').waitFor({ state: 'detached' });
