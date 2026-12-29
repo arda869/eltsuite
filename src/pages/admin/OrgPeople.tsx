@@ -22,6 +22,7 @@ import {
   limitMessage,
   orgLimit,
   orgUsed,
+  orgWith,
   profileFieldsOf,
   removeOrgAdmin,
   resendInvite,
@@ -29,7 +30,6 @@ import {
   setJobTitle,
   setTeacherGb,
   setTeacherOrg,
-  staysAdmin,
   setTeacherTags,
   setTrainer,
   useTeacherProfile,
@@ -37,7 +37,7 @@ import {
 } from '../../lib/admin';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Sheet, Switch, TextInput, Who, ago, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { AskEltSuite } from './AskEltSuite';
-import { askTakeOut, takeOutFacts } from './askTakeOut';
+import { LeaveWindow, type Leaver } from './LeaveWindow';
 import { fromText, type InviteRow } from './inviteList';
 import { WAIT_DAYS, orgGbOf, teachesIn } from './attention';
 import { saveOrgWorkbook } from './sheets';
@@ -51,6 +51,7 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
   const [q, setQ] = useState(params.get('q') || '');
   const [toast, say] = useNote();
   const [sheet, setSheet] = useState<'' | 'space' | 'add'>('');
+  const [leaving, setLeaving] = useState<Leaver[] | null>(null);
   const f = params.get('f') || 'all';
   const open = params.get('t') || '';
   const active = classes.filter((c) => c.status === 'active');
@@ -99,12 +100,9 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
     d.note(on ? `Made ${plural(chosen.length, 'teacher')} teacher trainers` : `Removed the trainer role from ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
     say(on ? `${plural(chosen.length, 'teacher trainer')} now.` : 'Done.');
   };
-  const bulkRemove = async () => {
-    if (!(await askTakeOut(org, chosen.map((uid) => ({ uid, name: nameOf(uid), email: org.teachers[uid]?.email })), classes, accounts))) return;
-    for (const uid of chosen) await setTeacherOrg(d.allTeachers.find((x) => x.uid === uid) ?? { uid, name: org.teachers[uid]?.name ?? '', email: org.teachers[uid]?.email ?? '' }, null, org);
-    d.note(`Removed ${plural(chosen.length, 'teacher')}`, chosen.map(nameOf).join(', '));
-    sel.clear();
-  };
+  // An admin of the organisation is removed by ELT Suite, which chooses its admins.
+  const removable = chosen.filter((uid) => org.teachers[uid] && (owner || !isAdmin(d, org.teachers[uid].email)));
+  const remove = (uids: string[]) => setLeaving(uids.map((uid) => ({ uid, name: nameOf(uid), from: org })));
   return (
     <div className="hq-page">
       <PageHead
@@ -212,16 +210,17 @@ export function OrgTeachers({ d, params, go }: { d: OrgData; params: URLSearchPa
         <button type="button" className="btn small-btn" onClick={() => void saveOrgWorkbook(org, classes, accounts, d.invites, 'teachers', chosen)}>
           Export
         </button>
-        {owner && (
-          <button type="button" className="btn small-btn danger" onClick={() => void bulkRemove()}>
-            Remove
+        {removable.length > 0 && (
+          <button type="button" className="btn small-btn danger" onClick={() => remove(removable)}>
+            Remove{removable.length < chosen.length ? ` ${removable.length}, not the admins` : ''}
           </button>
         )}
       </BulkBar>
       <TagsPanel d={d} />
-      {open && org.teachers[open] && <TeacherDrawer d={d} uid={open} onClose={() => go({ tab: 'teachers', f: f === 'all' ? '' : f, replace: true })} go={go} />}
+      {open && org.teachers[open] && <TeacherDrawer d={d} uid={open} onClose={() => go({ tab: 'teachers', f: f === 'all' ? '' : f, replace: true })} go={go} onRemove={() => remove([open])} />}
+      {leaving && <LeaveWindow who={leaving} byName={d.me.name} onClose={() => setLeaving(null)} onDone={(m) => { setLeaving(null); sel.clear(); say(m); if (open) go({ tab: 'teachers', f: f === 'all' ? '' : f, replace: true }); }} />}
       {sheet === 'space' && <BulkSpace d={d} uids={chosen} onClose={() => setSheet('')} onDone={(m) => (say(m), setSheet(''))} />}
-      {sheet === 'add' && <AddExisting d={d} onClose={() => setSheet('')} />}
+      {sheet === 'add' && <AddExisting d={d} onClose={() => setSheet('')} onDone={(m) => (say(m), setSheet(''))} />}
       {toast}
     </div>
   );
@@ -258,35 +257,39 @@ function BulkSpace({ d, uids, onClose, onDone }: { d: OrgData; uids: string[]; o
 }
 
 // The owner adds a teacher who already has an account, at once.
-function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
+function AddExisting({ d, onClose, onDone }: { d: OrgData; onClose: () => void; onDone: (m: string) => void }) {
   const [add, setAdd] = useState('');
+  const [moving, setMoving] = useState<Leaver | null>(null);
   const free = d.allTeachers.filter((t) => !d.org.teachers[t.uid]);
-  const chosen = d.allTeachers.find((t) => t.uid === add), from = d.orgs.find((o) => o.id === d.allAccounts[add]?.org);
+  const chosen = d.allTeachers.find((t) => t.uid === add), from = orgWith(add, d.allAccounts[add]?.org, d.orgs);
   const go = async () => {
     const t = d.allTeachers.find((x) => x.uid === add);
     if (!t) return;
-    await setTeacherOrg(t, d.org, d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org) ?? null);
+    // In another organisation: they leave its classes too, so who takes them over comes first.
+    if (from) return setMoving({ uid: t.uid, name: t.name || t.email, from });
+    await setTeacherOrg(t, d.org);
     d.note('Added a teacher', t.name || t.email);
-    onClose();
+    onDone(`${t.name || t.email} is in ${d.org.name} now.`);
   };
+  if (moving) return <LeaveWindow who={[moving]} to={d.org} byName={d.me.name} onClose={onClose} onDone={(m) => (d.note('Added a teacher', moving.name), onDone(m))} />;
   return (
     <Sheet title="Add a teacher with an account" onClose={onClose}>
-      <span className="hint">They join {d.org.name} straight away, with its plan and space, and leave their current organisation. To ask them first, send an invitation instead.</span>
-      {chosen && staysAdmin(chosen, from, d.org) && <span className="hint" role="status">{chosen.name || chosen.email} is an admin of {from!.name}. They’ll become an admin of {d.org.name} instead.</span>}
+      <span className="hint">They join {d.org.name} straight away, with its plan and space, and leave their current organisation and its classes. To ask them first, send an invitation instead.</span>
+      {chosen && from && <span className="hint" role="status">{chosen.name || chosen.email} is in {from.name} now. Next, you choose who takes over the classes there.</span>}
       <Select value={add} search placeholder="Choose a teacher…" options={free.map((t) => ({ v: t.uid, label: t.name || t.email, hint: t.email + (d.allAccounts[t.uid]?.org ? ` · now in ${d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org)?.name ?? 'another organisation'}` : '') }))} onChange={setAdd} label="Teacher to add" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="btn primary" disabled={!add} onClick={() => void go()}>
-          Add to {d.org.name}
+          {from ? 'Next' : `Add to ${d.org.name}`}
         </button>
       </WinActions>
     </Sheet>
   );
 }
 
-function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClose: () => void; go: Go }) {
+function TeacherDrawer({ d, uid, onClose, go, onRemove }: { d: OrgData; uid: string; onClose: () => void; go: Go; onRemove: () => void }) {
   const { org, owner } = d;
   const t = org.teachers[uid];
   const prof = useTeacherProfile(uid);
@@ -304,14 +307,14 @@ function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClo
       pic={<Avatar k={d.pics[uid]} name={name} size={46} />}
       onClose={onClose}
       foot={
-        owner ? (
-          <button type="button" className="btn small-btn danger" onClick={() => void askTakeOut(org, [{ uid, name, email: t.email }], d.classes, d.accounts).then(async (ok) => { if (!ok) return; await setTeacherOrg(d.allTeachers.find((x) => x.uid === uid) ?? { uid, name: t.name, email: t.email }, null, org); d.note('Removed a teacher', name); onClose(); })}>
+        owner || !isAdmin(d, t.email) ? (
+          <button type="button" className="btn small-btn danger" onClick={onRemove}>
             Remove from {org.name}
           </button>
         ) : (
           <span className="hq-asks">
-            <span className="hint">For now, only ELT Suite can remove a teacher from {org.name}.</span>
-            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll remove them. We’ve started the email for you. ${takeOutFacts(org, [{ uid, name, email: t.email }], d.classes, d.accounts)}`} say={[`Please remove this teacher from ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
+            <span className="hint">{name} is an admin of {org.name}. Only ELT Suite can remove an admin.</span>
+            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and who takes over the classes. We’ve started the email for you.`} say={[`Please remove this teacher from ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`, 'Who takes over the classes: ']} />
           </span>
         )
       }

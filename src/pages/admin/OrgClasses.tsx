@@ -12,7 +12,9 @@ import type { Learner } from '../../lib/learners';
 import { createClass, type ClassDoc } from '../../lib/classes';
 import { classDefaults, levelsFor, type OrgClass } from '../../lib/admin';
 import { BulkBar, Check, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
-import { classEnded } from './attention';
+import { giveClassTo, saidBy } from '../../lib/leaveOrg';
+import { classEnded, noTeacher, teacherOf } from './attention';
+import './leave-window.css';
 import { saveOrgWorkbook } from './sheets';
 import type { Go, OrgData } from './types';
 
@@ -28,9 +30,9 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   const open = params.get('c') || '';
   const making = params.get('new') === '1';
   const cur = classes.find((c) => c.id === open);
-  const nameOf = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || 'A teacher';
   const FILTERS: Record<string, (c: OrgClass) => boolean> = {
     active: (c) => c.status === 'active',
+    noteacher: noTeacher,
     empty: (c) => c.status === 'active' && !c.learnerCount,
     ended: classEnded,
     training: (c) => c.status === 'active' && c.kind === 'training',
@@ -39,6 +41,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   };
   const pills = [
     { v: 'active', label: 'Active' },
+    ...(classes.some(noTeacher) || f === 'noteacher' ? [{ v: 'noteacher', label: 'Without a teacher' }] : []),
     { v: 'empty', label: 'Without learners' },
     { v: 'ended', label: 'Past their finish date' },
     ...(classes.some((c) => c.kind === 'training') ? [{ v: 'training', label: 'Teacher training' }] : []),
@@ -46,7 +49,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
     { v: 'all', label: 'All' },
   ].map((p) => ({ ...p, n: classes.filter(FILTERS[p.v]).length }));
   const s = q.trim().toLowerCase();
-  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co') && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${nameOf(c.teacherId)} ${c.level}`.toLowerCase().includes(s)));
+  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co') && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${teacherOf(org, c)} ${c.level}`.toLowerCase().includes(s)));
   const sel = useSelection(shown.map((c) => c.id));
   const chosen = classes.filter((c) => sel.has(c.id));
   const levels = [...new Set(classes.map((c) => c.level).filter(Boolean))].sort();
@@ -124,7 +127,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
                       </span>
                     </td>
                     <td data-label="Teacher">
-                      <Who name={nameOf(c.teacherId)} sub={cos.length ? `with ${cos.map(([, x]) => x.name).join(', ')}` : undefined} pic={pics[c.teacherId]} size={28} />
+                      {noTeacher(c) ? <span className="hq-late">No teacher</span> : <Who name={teacherOf(org, c)} sub={cos.length ? `with ${cos.map(([, x]) => x.name).join(', ')}` : undefined} pic={pics[c.teacherId]} size={28} />}
                     </td>
                     <td data-label="Level">{c.level}</td>
                     <td className="hq-n" data-label="Learners">
@@ -272,10 +275,9 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
   }, [c.id]);
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const own = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
-  const teacher = org.teachers[c.teacherId];
   const cos = Object.values(c.coTeachers ?? {}).filter((x) => x.role === 'co');
   const facts: [string, string][] = [
-    ['Teacher', teacher?.name || teacher?.email || 'A teacher'],
+    ['Teacher', teacherOf(org, c)],
     ...(cos.length ? ([['Co-teachers', cos.map((x) => x.name).join(', ')]] as [string, string][]) : []),
     [c.kind === 'training' ? 'Course' : 'Level', c.level],
     ['Class code', c.classCode],
@@ -295,6 +297,7 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
         title={c.name}
         lede="You can add learners, give new PINs and print their sign-in cards. You can’t see lessons or answers unless the teacher shares them."
       />
+      {noTeacher(c) && <GiveClass d={d} c={c} />}
       <dl className="hq-facts">
         {facts.map(([k, v]) => (
           <div key={k}>
@@ -307,5 +310,39 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
         <LearnersTab c={c as unknown as ClassDoc} learners={learners} pins={pins} own={own} manage />
       </div>
     </div>
+  );
+}
+
+// A class whose teacher left, with nobody else to take it: an admin chooses who teaches it now.
+function GiveClass({ d, c }: { d: OrgData; c: OrgClass }) {
+  const [who, setWho] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const teachers = Object.entries(d.org.teachers).map(([uid, t]) => ({ v: uid, label: t.name || t.email, hint: t.title })).sort((a, b) => a.label.localeCompare(b.label));
+  const give = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await giveClassTo(d.org.id, c.id, who, d.me.name);
+    } catch (e) {
+      console.error(e);
+      setError(saidBy(e) || 'We couldn’t give this class a teacher. Check your connection and try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="lv-none" aria-label="This class has no teacher">
+      <h2 className="hq-sub">This class has no teacher</h2>
+      <p>{teachers.length ? `The lessons and learners’ work are all still here. Choose who teaches ${c.name} now.` : `The lessons and learners’ work are all still here. Nobody is a teacher in ${d.org.name} yet. Invite one, then choose who teaches ${c.name} here.`}</p>
+      {teachers.length > 0 && (
+        <div className="lv-pick">
+          <Select value={who} placeholder="Choose a teacher" options={teachers} onChange={setWho} label={`Teacher for ${c.name}`} disabled={busy} />
+          <button type="button" className="btn primary" disabled={!who || busy} onClick={() => void give()}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

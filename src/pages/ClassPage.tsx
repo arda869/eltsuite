@@ -187,7 +187,7 @@ export function ClassPage() {
             {why.code === 'deleted'
               ? 'It may have been deleted, or the link may be wrong.'
               : why.code === 'permission-denied'
-                ? tr('Your account doesn’t have access to this class. A co-teacher may have removed you, or the class may belong to another of your accounts.')
+                ? tr('Your account doesn’t have access to this class. You may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
                 : why.code === 'unavailable'
                   ? 'Check your connection and try again.'
                   : 'We couldn’t open it. Try again in a moment.'}

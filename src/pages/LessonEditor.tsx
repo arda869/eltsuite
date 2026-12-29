@@ -406,7 +406,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   });
 
-  useEffect(() => { if (!cls) return; return onSnapshot(doc(db, 'classes', cls), (s) => s.exists() && setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) })); }, [cls]);
+  // Somebody who stops teaching the class while its lesson is open (they left its organisation, or a colleague removed
+  // them) goes to the class's page, which says so. The rules refuse everything here by then.
+  useEffect(() => {
+    if (!cls) return;
+    let timer = 0;
+    const stop = onSnapshot(doc(db, 'classes', cls), (s) => s.exists() && setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }), (e) => {
+      console.error('class', cls, e);
+      if (isFile || e.code !== 'permission-denied') return;
+      timer = window.setTimeout(() => void getDoc(doc(db, 'classes', cls)).catch((again) => again.code === 'permission-denied' && navigate(`/class/${cls}`, { replace: true })), 900);
+    });
+    return () => (stop(), clearTimeout(timer));
+  }, [cls, isFile]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => isFile ? undefined :
       onSnapshot(

@@ -1,3 +1,4 @@
+import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { currentOrg } from './admin';
 import { shownName, type MessagingMode } from './classes';
 import { useEffect, useState } from 'react';
@@ -32,7 +33,7 @@ export function useDirectory(): Directory | null {
         // Names as the class shows them to learners; who learners may write to.
         const me: Person = { key: profile.learnerId, name: shownName(profile.displayName, profile.learnerId, cd), role: 'learner', classId: profile.classId };
         const mode: MessagingMode = cd?.messaging?.mode ?? 'free';
-        const teachers: Person[] = cd ? [{ key: cd.teacherId, name: cd.teacherName || 'Your teacher', role: 'teacher' }, ...Object.entries(cd.coTeachers ?? {}).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Teacher', role: 'teacher' as const }))] : [];
+        const teachers: Person[] = cd ? [...(hasTeacher(cd) ? [{ key: cd.teacherId, name: cd.teacherName || 'Your teacher', role: 'teacher' as const }] : []), ...Object.entries(cd.coTeachers ?? {}).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Teacher', role: 'teacher' as const }))] : [];
         const code = cd?.classCode ? await getDoc(doc(db, 'classCodes', cd.classCode)).catch(() => null) : null;
         const roster = ((code?.data()?.roster ?? []) as { id: string; name: string }[]).filter((r) => r.id !== me.key).sort((a, b) => a.name.localeCompare(b.name));
         if (!dead)
@@ -76,7 +77,7 @@ export function useDirectory(): Directory | null {
         classOrder = classes.map((c) => c.id);
         for (const c of classes) {
           const co = Object.entries(c.coTeachers ?? {}).filter(([k]) => k !== user.uid).map(([k, t]) => ({ key: k, name: t.name || 'Teacher', role: 'teacher' as const }));
-          const owner = c.teacherId !== user.uid ? [{ key: c.teacherId, name: (c as ClassDoc & { teacherName?: string }).teacherName || 'Class teacher', role: 'teacher' as const }] : [];
+          const owner = c.teacherId !== user.uid && hasTeacher(c) ? [{ key: c.teacherId, name: (c as ClassDoc & { teacherName?: string }).teacherName || 'Class teacher', role: 'teacher' as const }] : [];
           groups.set(c.id, { id: c.id, label: c.name, people: [...owner, ...co] });
         }
         publish(true);

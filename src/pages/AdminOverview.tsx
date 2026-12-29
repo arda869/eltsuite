@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
 import { PLANS } from '../lib/admin';
-import { givenGb, isPaused, limitGbOf, orgAttention, orgSetup, superAttention, usedOf, type Attention } from './admin/attention';
+import { givenGb, isPaused, limitGbOf, orgAttention, orgSetup, superAttention, teacherOf, usedOf, type Attention } from './admin/attention';
 import { EventList, orgEvents } from './admin/OrgActivity';
 import { GB, Meter, PageHead, Panel, daysSince, dateStr, fmtBytes, fmtGb, plural, Search } from './admin/ui';
 import type { Go, OrgData, SuperData } from './admin/types';
@@ -170,7 +170,7 @@ export function OrgOverview({ d, go }: { d: OrgData; go: Go }) {
                     <span className="hq-rank-n">
                       <b>{c.name}</b>
                       <span>
-                        {org.teachers[c.teacherId]?.name ?? ''}, {c.level}
+                        {teacherOf(org, c)}, {c.level}
                       </span>
                     </span>
                     <span className="hq-bar" aria-hidden="true">
