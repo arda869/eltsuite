@@ -94,7 +94,7 @@ export function AiWeekSettings() {
         <div className="week-plan"><b>All teachers together</b>{saved.on
           ? <Dollars label="Limit for all teachers together, dollars a month" per="a month" value={cap} disabled={busy} onChange={(v) => { setCap(v); setNote(''); }} />
           : <span>{short(saved.monthCapMicroUsd)} a month</span>}<span className="hint">{micro(cap) === null ? 'Write an amount from 0 to 1,000.' : `${usd(saved.monthUsedMicroUsd)} of it is used or set aside this month.${saved.on ? '' : ` It goes to ${short(saved.capOnMicroUsd)} when you turn the allowance on.`}`}</span></div>
-        {near && <p role="status" className="week-near"><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, AI stops for every teacher until next month. {saved.on ? 'Raise the limit here if you need to.' : ''}</p>}
+        {near && <p role="status" className="week-near"><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, making tasks, lessons and imports with AI stops for every teacher until next month. {saved.on ? 'Raise the limit here if you need to.' : ''}</p>}
         <div className="week-acts">
           <button type="button" className="btn primary" disabled={!dirty || bad || busy} onClick={() => void save(saved.on, { ...saved.plans, ...amounts })}>{busy ? 'Saving…' : 'Save the amounts'}</button>
           <button type="button" className="btn" disabled={!dirty || busy} onClick={() => take(saved)}>Discard changes</button>
