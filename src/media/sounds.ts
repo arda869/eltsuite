@@ -1,5 +1,7 @@
+import { learnerMayPlay } from '../lib/liveAudio';
 import { loadManifest, soundUrl, type Manifest } from '../lib/archive';
 import { claimSound, releaseSound } from '../lib/oneSound';
+import { endPlaying, showPaused, showPlaying } from '../lib/nowPlaying';
 import { keepPlace, placeOf } from './places';
 import { Rules } from './rules';
 
@@ -206,6 +208,7 @@ export class Sound {
 
   // ---- told by the element
   begins() { this.wants = true; this.set({ playing: true, starting: el!.readyState < 3 }); this.rules.started();
+    showPlaying(this, { title: this.name || 'Recording', play: () => { if (!this.spent && !(this.follows && !learnerMayPlay())) this.play(); }, pause: () => { if (!(this.follows && !learnerMayPlay())) this.pause(); }, back: this.fixed ? undefined : () => this.seek(this.at - 5) });
   }
   heard(t: number) {
     if (this.part && t >= this.part.b) { this.over(); return; }
@@ -220,12 +223,13 @@ export class Sound {
     this.stoppedAt = Date.now();
     this.tell(t);
     if (was || this.st.starting) this.set({ playing: false, starting: false });
-    if (was) { this.rules.stopped(); this.mark(); }
+    if (was) { this.rules.stopped(); this.mark(); showPaused(this); }
     if (!soundIsHeld()) releaseSound(this);
   }
   over() {
     if (el && !el.paused) el.pause();
     this.settle(this.end || this.at);
+    endPlaying(this);
     this.set({ ends: this.st.ends + 1 });
   }
 
@@ -240,6 +244,7 @@ export class Sound {
   forget() {
     this.stoppedAt = 0;
     this.recalled = false;
+    endPlaying(this);
     this.rules.fresh();
     this.tell(this.from);
     if (this.st.begun) this.set({ begun: false });

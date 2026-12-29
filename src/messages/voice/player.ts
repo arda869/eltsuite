@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Msg } from '../../lib/chat';
+import { endPlaying, showPaused, showPlaying } from '../../lib/nowPlaying';
 import { claimSound, releaseSound } from '../../lib/oneSound';
 import { heardIt, markHeard, voiceUrl } from './voice';
 
@@ -24,8 +25,8 @@ function sound() {
   el = new Audio();
   const mark = () => { if (el && real && now) { places.set(keyOf(now), el.currentTime); set({ time: el.currentTime }); } };
   const tick = () => { mark(); frame = requestAnimationFrame(tick); };
-  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); claimSound(told, pause); };
-  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); releaseSound(told); };
+  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); claimSound(told, pause); showPlaying(told, { title: 'Voice note', play: () => { if (now) void play(now); }, pause, back: () => { if (now) seek(now, Math.max(0, state.time - 5)); } }); };
+  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); releaseSound(told); showPaused(told); };
   // A page in the background gets no frames, but the note plays on.
   el.ontimeupdate = () => { if (document.hidden) mark(); };
   el.onerror = () => { if (real) set({ on: false, loading: false, error: true }); };
@@ -34,7 +35,7 @@ function sound() {
     const was = now;
     places.delete(keyOf(was)); set({ on: false, time: 0 });
     const next = after(was);
-    if (next) void play(next);
+    if (next) void play(next); else endPlaying(told);
   };
   return el;
 }
@@ -82,7 +83,7 @@ export function useVoiceList(chatId: string, me: string, msgs: Msg[] | null) {
   useEffect(() => {
     const l = mine.current;
     lists.set(chatId, l);
-    return () => { if (lists.get(chatId) !== l) return; lists.delete(chatId); if (now?.chatId === chatId) pause(); };
+    return () => { if (lists.get(chatId) !== l) return; lists.delete(chatId); if (now?.chatId === chatId) { pause(); endPlaying(told); } };
   }, [chatId]);
   // A note that is taken back while it plays goes quiet.
   useEffect(() => { if (now?.chatId === chatId && state.on && msgs?.some((x) => x.id === now!.m.id && x.deleted)) pause(); }, [chatId, msgs]);
