@@ -202,7 +202,12 @@ const standIn = (url: string) => __BUILD__ === 'dev' && (url.startsWith('mock:')
 // A call object: Daily's; our own (ownCall.ts), which has the same surface, for calls called “own:”; or in
 // development and tests the stand-in for rooms called “mock:”.
 async function makeCall({ url, code }: OpenCall): Promise<DailyCall> {
+  const could = canHide;
   canHide = !isOwn(url);
+  if (canHide !== could) told = warned = false; // another tool: what they were told may not be so there
+  hidden = waiting = false; // nothing is behind them on a new call object, and nothing of the old one is waited for
+  hiding = null;
+  turn++;
   if (isOwn(url)) {
     const own = url.startsWith('own:class-') ? new (await import('./ownRoom')).OwnRoom(code) : new (await import('./ownCall')).OwnCall(code);
     own.onMoved = (to) => moved?.(to);
@@ -253,7 +258,7 @@ export function startPreview(call: OpenCall) {
   queue = queue.then(async () => {
     if (st.call || st.status === 'preview') return;
     await stopNow();
-    told = false;
+    told = warned = false;
     emit({ ...blank(), status: 'preview', mic: !call.micOff, cam: false });
     try {
       const c = (co = await makeCall(call));
@@ -285,9 +290,8 @@ export async function retryPreview(what: 'mic' | 'cam', on = true) {
   if (what === 'mic') return void ((await retryMic()) && !on && setMic(false));
   if (!co) return;
   emit({ camBlocked: false });
-  await co.setInputDevicesAsync({ videoDeviceId: st.cams ?? 'default' }).catch(() => {});
-  co.setLocalVideo(true);
-  refresh();
+  await changeCamera(st.cams ?? 'default');
+  setCam(true); // they may have joined meanwhile
 }
 /** Closed without joining: the camera and its light go off. */
 export function stopPreview() {
@@ -320,7 +324,7 @@ export function startEngine(call: OpenCall) {
     const kept = co && st.status === 'preview' && (trying?.url === call.url || (trying?.url === DOOR && !isOwn(call.url))) ? st : null;
     if (!kept) {
       await stopNow();
-      if (!from?.classId || from.classId !== call.classId) told = false;
+      if (!from?.classId || from.classId !== call.classId) told = warned = false;
     }
     emit({ ...blank(), ...(kept && { bg: kept.bg, noise: kept.noise, devices: kept.devices, mics: kept.mics, cams: kept.cams, micBlocked: kept.micBlocked }), status: 'joining', call });
     try {
@@ -353,9 +357,9 @@ export function startEngine(call: OpenCall) {
         if (data?.cmd && from?.owner === true && (data.to === '*' || data.to === mine?.id) && mine?.owner !== true) {
           const by = from?.name ?? 'Your teacher';
           if (data.cmd === 'mute' && co?.localAudio()) (co.setLocalAudio(false), emit({ note: `${by} turned off your microphone` }));
-          if (data.cmd === 'camOff' && co?.localVideo()) (setCam(false), emit({ note: `${by} turned off your camera` }));
+          if (data.cmd === 'camOff' && (co?.localVideo() || waiting)) (setCam(false), emit({ note: `${by} turned off your camera` }));
           if (data.cmd === 'askMic' && !co?.localAudio()) emit({ ask: { what: 'mic', by } });
-          if (data.cmd === 'askCam' && !co?.localVideo()) emit({ ask: { what: 'cam', by } });
+          if (data.cmd === 'askCam' && !co?.localVideo() && !waiting) emit({ ask: { what: 'cam', by } });
           refresh();
         }
         if (data && 'hand' in data) {
@@ -484,7 +488,9 @@ export function stopEngine() {
 
 export const toggleMic = () => co && (co.setLocalAudio(!co.localAudio()), refresh());
 export const setMic = (on: boolean) => co && co.localAudio() !== on && (co.setLocalAudio(on), refresh());
-export const toggleCam = () => co && setCam(!co.localVideo() && !waiting);
+export const toggleCam = () => co && (co.localVideo() || waiting ? setCam(false) : turnCamOn());
+// Pressed by the person: after the warning, that is their answer.
+const turnCamOn = () => { told ||= warned; setCam(true); };
 export function toggleShare() {
   if (!co) return;
   if (st.sharing) co.stopScreenShare();
@@ -508,18 +514,22 @@ const recall = (k: string, d: string) => {
 };
 // Backgrounds: none, blurred, one of ours, or a picture of your own. The choice is remembered for next time; a
 // picture of your own is only kept while the page is open, and after that the room is blurred.
-// Somebody who hides their room stays hidden: in a call the camera is only turned on by setCam, which puts the
-// background on first. Where that can't be done, the camera stays off until they turn it on, knowing it.
+// Somebody who hides their room stays hidden: in a call the camera is only on while the background is surely behind
+// them. It waits while one is put on, changed for another, or made for another camera (hidden is false meanwhile),
+// and where that can't be done it stays off until they turn it on, knowing it.
 let canHide = true; // this call can have a background
-let told = false; // they know that their room will be seen in this call
+let warned = false; // they have been told that their room will be seen if their camera is on
+let told = false; // and it was before joining, or they have turned the camera on since: it is as they want it
+let hidden = false; // a background is on, and nothing is changing it
 let waiting = false; // the camera comes on when the background is there
 let mine: ArrayBuffer | null = null;
 let turn = 0, broken = 0;
-let hiding: Promise<boolean> | null = null;
+let hiding: Promise<unknown> | null = null; // the last change on its way; each waits for the one before
 const wanted = () => { const k = recall('ll.callBg', 'none'); return k === 'own' && mine ? k : backgroundNow(k); };
-const covered = () => st.bg !== 'none' || told || wanted() === 'none';
+const covered = () => told || wanted() === 'none' || (hidden && !hiding);
 const noBackground = (seen: boolean) => {
-  told = true;
+  warned = true;
+  told = seen;
   emit({ bg: 'none', error: `${canHide ? 'Your background doesn’t work on this device.' : isOwn((st.call ?? trying)?.url ?? '') ? 'Backgrounds don’t work in this call.' : 'Backgrounds don’t work in this browser.'} ${seen ? 'People will see your room when your camera is on.' : 'Your camera is off. If you turn it on, people will see your room.'}` });
 };
 export const ownBackgroundFailed = () => emit({ error: 'We couldn’t use that picture. Choose another one.' });
@@ -529,40 +539,51 @@ function setCam(on: boolean) {
   if (!c) return;
   waiting = on && st.status !== 'preview' && !covered();
   if (!waiting) c.setLocalVideo(on);
-  else void hide().then((ok) => { if (co === c && waiting) { waiting = false; if (ok) c.setLocalVideo(true); refresh(); } });
+  else {
+    if (c.localVideo()) c.setLocalVideo(false);
+    void hide().then((ok) => { if (co === c && waiting) { waiting = false; if (ok) c.setLocalVideo(true); refresh(); } });
+  }
   refresh();
 }
+// The camera goes off here while something behind the person changes, and comes back when it is there.
+const pause = () => { if (st.status !== 'preview' && co?.localVideo() && !covered()) setCam(true); };
+const inTurn = (p: Promise<unknown>) => { const q = p.catch(() => {}).finally(() => { if (hiding === q) hiding = null; }); hiding = q; };
+
 // The remembered background, put on. False when it can't be, and then they have been told.
 async function hide(): Promise<boolean> {
   const c = co;
-  while (hiding) await hiding;
-  if (co !== c || st.bg !== 'none' || wanted() === 'none') return co === c;
-  const theme = (st.call ?? trying)?.theme, k = wanted();
-  if (await put(k, nearSkin(theme) && recall('ll.callBgColour', '') === theme ? theme : drawnUnasked(k, theme), true)) return co === c;
-  // While joining it isn't said yet: the camera is off, and turning it on (follow) tries once more.
-  if (co === c && !told && st.status !== 'joining') noBackground(st.status === 'preview');
-  return false;
+  for (;;) {
+    while (hiding) await hiding;
+    if (co !== c) return false;
+    if (hidden || wanted() === 'none') return true;
+    const theme = (st.call ?? trying)?.theme, k = wanted();
+    if (await put(k, nearSkin(theme) && recall('ll.callBgColour', '') === theme ? theme : drawnUnasked(k, theme), true)) continue; // on, or another was chosen
+    // While joining it isn't said yet: the camera is off, and turning it on (follow) tries once more.
+    if (co === c && !warned && st.status !== 'joining') noBackground(st.status === 'preview');
+    return false;
+  }
 }
 /** One chosen in the menu. */
 export async function setBackground(bg: string, own?: ArrayBuffer) {
   if (own) mine = own;
-  const before = recall('ll.callBg', 'none'), had = st.bg !== 'none', theme = (st.call ?? trying)?.theme, colour = BACKGROUNDS.find((b) => b.k === bg)?.drawn && drawnIn(bg, theme);
+  const before = recall('ll.callBg', 'none'), theme = (st.call ?? trying)?.theme, colour = BACKGROUNDS.find((b) => b.k === bg)?.drawn && drawnIn(bg, theme);
   remember('ll.callBg', bg);
   if (colour) remember('ll.callBgColour', colour);
-  const c = co, ok = await put(bg, colour || undefined);
+  if (bg !== 'none') told = warned = false; // from now on their room isn't seen, unless they are told again
+  const c = co, going = put(bg, colour || undefined);
+  if (!hidden) pause(); // else the one before stays until the new one is ready to go on
+  const ok = await going;
   if (!c || co !== c) return;
-  if (ok) return void (st.error && emit({ error: undefined }));
+  if (ok) return void ((hidden || bg === 'none') && st.error && emit({ error: undefined }));
+  if (ok === null) emit({ error: 'We couldn’t get that background. Check your connection and try again.' }); // the one before is still there
   if (st.status === 'joining' || waiting) return; // the camera is off until hide() has tried it, and said so
   remember('ll.callBg', before);
-  if (ok === null) return emit({ error: 'We couldn’t get that background. Check your connection and try again.' }); // the one before is still there
-  // The room was hidden until now: nobody sees it before this person knows.
-  if (had && st.status !== 'preview') (c.setLocalVideo(false), refresh());
-  noBackground(!had || st.status === 'preview');
+  if (ok === false && bg !== 'none') noBackground(st.status === 'preview');
 }
 // True once it is on, or another was chosen meanwhile. Null when its picture can't be had: nothing has changed,
 // or (safe) the room is blurred instead.
 function put(bg: string, theme?: string, safe = false): Promise<boolean | null> {
-  const c = co, n = ++turn, b = broken;
+  const c = co, n = ++turn, before = hiding;
   const now = (async () => {
     if (!c) return false;
     if (bg !== 'none' && !canHide) return false;
@@ -573,33 +594,60 @@ function put(bg: string, theme?: string, safe = false): Promise<boolean | null> 
         if (!source) throw new Error('No picture');
       } catch (e) {
         console.warn(e);
+        if (n !== turn) return true;
         if (!safe) return null;
         bg = 'blur';
       }
     }
+    await before;
     if (co !== c) return false;
     if (n !== turn) return true;
+    const b = broken;
+    hidden = false; // until it is there, nobody knows what the camera shows
+    pause();
+    let ok = true;
     try {
       await within(20_000, c.updateInputSettings({ video: { processor: bg === 'none' ? { type: 'none' } : source ? { type: 'background-image', config: { source } } : { type: 'background-blur', config: { strength: 0.6 } } } }));
-      if (broken !== b) return false;
-      if (co === c && n === turn) emit({ bg });
-      return true;
+      ok = broken === b;
     } catch (e) {
       console.warn(e);
-      return false;
+      ok = false;
     }
+    if (co !== c) return false;
+    if (ok && n === turn) emit({ bg });
+    hidden = ok && bg !== 'none';
+    return ok || n !== turn;
   })();
-  const p = now.then((ok) => !!ok).finally(() => { if (hiding === p) hiding = null; });
-  hiding = p;
+  inTurn(now);
   return now;
+}
+// Another camera starts with nothing behind the person, so theirs is put on again before it is seen.
+async function changeCamera(id: string) {
+  const c = co;
+  if (!c) return;
+  const before = hiding, again = hidden || !!hiding;
+  const now = (async () => {
+    await before;
+    if (co !== c) return;
+    hidden = false;
+    pause();
+    await c.setInputDevicesAsync({ videoDeviceId: id }).catch(() => {});
+    if (waiting && c.localVideo()) c.setLocalVideo(false);
+  })();
+  inTurn(now);
+  pause();
+  await now;
+  if (again && co === c) await hide();
 }
 // Daily can also say later that a background has stopped working. The camera goes off at once.
 function watchBackground(c: DailyCall) {
   c.on('nonfatal-error', (ev) => {
     if (co !== c || !['input-settings-error', 'video-processor-error'].includes(ev.type) || /audio|noise|krisp/i.test(ev.errorMsg)) return;
     broken++;
-    if (st.bg === 'none') return; // one on its way: put() says it
+    if (!hidden) return; // one on its way: put() says it
+    hidden = false;
     if (st.status !== 'preview') (c.setLocalVideo(false), refresh());
+    if (st.status === 'joining') return void emit({ bg: 'none' }); // follow() tries again, and says it
     noBackground(st.status === 'preview');
   });
 }
@@ -626,7 +674,8 @@ export function raiseHand(up: boolean) {
 }
 export async function useDevice(kind: 'audioinput' | 'videoinput', id: string) {
   if (!co) return;
-  await co.setInputDevicesAsync(kind === 'audioinput' ? { audioDeviceId: id } : { videoDeviceId: id }).catch(() => {});
+  if (kind === 'videoinput') await changeCamera(id);
+  else await co.setInputDevicesAsync({ audioDeviceId: id }).catch(() => {});
   emit(kind === 'audioinput' ? { mics: id } : { cams: id });
 }
 // Teachers: everyone (or one person) off at once, or asked to turn on. Everyone in a call uses
@@ -678,7 +727,7 @@ export const clearAsk = () => emit({ ask: null, note: null });
 export const turnOn = (what: 'mic' | 'cam') => {
   if (!co) return;
   if (what === 'mic') co.setLocalAudio(true);
-  else setCam(true);
+  else turnCamOn();
   emit({ ask: null });
   refresh();
 };
