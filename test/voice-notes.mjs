@@ -73,7 +73,7 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
       // The save is refused: it is still here, and goes the second time.
       const before = (await notes(p)).length;
       await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'batch', path: '', count: 1, code: 'permission-denied' }])));
-      await btn('Send').click(); await p.locator('.chat-compose [role=alert]', { hasText: 'It’s still here.' }).waitFor(); want((await notes(p)).length === before, 'A refused note is in the chat.');
+      await btn('Send').click(); await p.locator('.chat-compose [role=alert]', { hasText: 'You can’t write to Mia just now. Your voice note is still here.' }).waitFor(); want(!await p.locator('.ask-scrim').count(), 'A window is over the note.'); want((await notes(p)).length === before, 'A refused note is in the chat.');
       await btn('Send').click(); await p.locator('.vn').waitFor(); await btn('Record a voice note').waitFor();
       // Sent, so nothing is offered after a reload.
       await p.reload(); await p.locator('.vn').waitFor(); await btn('Record a voice note').waitFor(); await p.waitForTimeout(700); want(!await kept.count(), 'A sent note is offered as unsent.');
