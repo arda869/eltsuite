@@ -943,26 +943,29 @@ export function LearnerLesson() {
   const checkFirst = () => { if (phone && counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: false }); else void check(); };
   const answerThem = () => { setAsked({ ...asked!, open: false }); toMissing(); };
   const [sides, setSides] = useState<Sides | null>(null);
-  // A tab that has just opened needs a moment before anything in it can be found.
-  const soon = (then: () => void) => window.setTimeout(then, 80);
+  // A tab that has just opened needs a moment before anything in it can be found, longer on a slow phone.
+  const whenThere = (find: string, then: (el: HTMLElement) => void, tries = 30) => {
+    const el = bodyRef.current?.querySelector<HTMLElement>(find);
+    if (el) then(el); else if (tries > 0) window.setTimeout(() => whenThere(find, then, tries - 1), 50);
+  };
   function toQuestion({ id, row }: LookAt) {
     sides?.show(id);
-    soon(() => {
-      const box = bodyRef.current?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`), el = (row === undefined ? null : box?.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
-      if (!el) return;
+    whenThere(`[data-qid="${CSS.escape(id)}"]`, (box) => {
+      const el = (row === undefined ? null : box.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
       el.scrollIntoView({ block: 'center' }); el.tabIndex = -1; el.focus({ preventScroll: true });
       el.classList.remove('look-here'); void el.offsetWidth; el.classList.add('look-here'); el.addEventListener('animationend', () => el.classList.remove('look-here'), { once: true });
     });
   }
   function toQuestions() {
     sides?.questions();
-    soon(() => bodyRef.current?.querySelector('.task-tabs')?.scrollIntoView({ block: 'nearest' }));
+    whenThere('.task-tabs', (el) => el.scrollIntoView({ block: 'nearest' }));
   }
-  function toMissing(again = true) {
-    if (again && sides && !bodyRef.current?.querySelector('[data-missing]')) { sides.questions(); soon(() => toMissing(false)); return; }
-    const first = bodyRef.current?.querySelector<HTMLElement>('[data-missing]'), box = first?.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]');
-    first?.scrollIntoView({ block: 'center' });
-    box?.focus({ preventScroll: true });
+  function toMissing() {
+    if (sides && !bodyRef.current?.querySelector('[data-missing]')) sides.questions();
+    whenThere('[data-missing]', (first) => {
+      first.scrollIntoView({ block: 'center' });
+      first.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]')?.focus({ preventScroll: true });
+    });
   }
   const showEmpty = looking || (answerRest && examState === 'running');
   useEffect(() => {
@@ -980,6 +983,10 @@ export function LearnerLesson() {
     if (felt) buzz(felt);
   }, [checked, key, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const onwards = (then: () => void) => { if (!phone || performance.now() - justChecked.current > 1000) then(); };
+  // Home doesn't ask for a picture straight after work finished alone: the next visit does. After a live lesson it asks.
+  const wasLive = useRef(false);
+  if (liveHere) wasLive.current = true;
+  useEffect(() => { if (user && !session && !wasLive.current && (ended || examEnd)) try { sessionStorage.setItem(`ll.pictureLater:${user.uid}`, '1'); } catch { /* it asks today */ } }, [user, session, ended, examEnd]);
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
   const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect' || isGame(q))));
   // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).
