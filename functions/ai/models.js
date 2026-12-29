@@ -105,6 +105,7 @@ export const JOB_MODEL = {
   paper_instruction: 'gpt-6.1-sol', // candidate: Terra; short rewrite of one instruction
   lesson_plan_draft: 'gpt-6.1-sol', // the default the other lesson tools run on; fills the empty places in a lesson plan, which the teacher checks
   flashcard_drafts: 'gpt-6.1-sol', // the default the other lesson tools run on; short chunks the teacher checks
+  typing_suggestion: 'gpt-6-luna', // the next few words as a teacher writes: it has to be quick, and it costs next to nothing
   // Around the suite
   teaching_definition: 'gpt-6.1-sol', // candidate: Terra
   classroom_game: 'gpt-6.1-sol', // candidate: Terra
@@ -152,6 +153,7 @@ const actions = [
   ['resource_adapt', 'Resource adaptation', 'Adapt a resource for a class or language level.', 'tools'],
   ['task_ideas', 'Task ideas', 'Suggest classroom task ideas.', 'tools'],
   ['paper_instruction', 'Paper instructions', 'Rewrite a task instruction for the printed worksheet.', 'tools'],
+  ['typing_suggestion', 'Predictive typing', 'Suggest the next few words as a teacher writes, for teachers who have turned it on.', 'tools'],
   ['lesson_plan_draft', 'Lesson plan suggestions', 'Suggest aims, times, problems and a language analysis for the empty places in a lesson plan.', 'tools'],
   ['flashcard_drafts', 'Flashcard drafts', 'Draft flashcards as chunks, with meanings, examples and picture searches, for the teacher to check.', 'tools'],
   ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],
@@ -188,7 +190,7 @@ export const PROVEN_MODELS = {
 };
 export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
-  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : 'low',
+  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : id === 'typing_suggestion' ? 'none' : 'low',
   ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
   ...(WHOLE_LESSON_ACTIONS.has(id) ? { wholeLesson: true } : SHARED_LESSON_ACTIONS.has(id) ? { tasksOnlyOnSlow: true } : {}),
   // DeepSeek image token accounting has not been verified for this integration.

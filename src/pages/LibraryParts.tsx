@@ -56,7 +56,7 @@ export function TaskWindow({ uid, task, onClose }: { uid: string; task: LibTask;
     timer.current = window.setTimeout(() => void flush(), 800);
   };
   useEffect(() => () => void flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const predictIn = (kind: 'title' | 'instruction' | 'text') => ({ uid, ctx: { kind, ...(kind === 'title' ? {} : { prev: kind === 'text' ? instr.text : title, task: questionIn(content) }) } });
+  const predictIn = (kind: 'title' | 'instruction' | 'text') => ({ uid, about: { topic: kind === 'title' ? '' : title }, ctx: { kind, ...(kind === 'title' ? {} : { prev: kind === 'text' ? instr.text : title, task: questionIn(content) }) } });
   const close = async () => {
     await flush();
     onClose();

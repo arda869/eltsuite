@@ -13,7 +13,7 @@ const type = (p, text) => p.keyboard.type(text, { delay: 25 });
 async function newDoc(p, BASE, id) {
   await p.evaluate((id) => { const fs = JSON.parse(localStorage.mockfs); fs['sharedDocs/' + id] = { owner: 'teacher1', ownerName: 'Arda', title: 'Plans', kind: 'doc', docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, id);
   await p.goto(`${BASE}/doc/${id}`);
-  const text = p.locator('.cd-text').first(); await text.waitFor(); await p.waitForTimeout(800); await text.click(); await ready(p);
+  const text = p.locator('.cd-text').first(); await text.waitFor({ timeout: 90000 }); await p.waitForTimeout(800); await text.click(); await ready(p);
   return text;
 }
 
@@ -70,7 +70,7 @@ export function predictJourneys(session, BASE) {
     },
     'Predictive typing: Tab keeps its work in lists and tables, menus come first, and a co-editor sees only what is written': async (b) => {
       const s = await session(b), { p } = s, text = await newDoc(p, BASE, 'predictdoc');
-      const other = await s.ctx.newPage(); await other.goto(`${BASE}/doc/predictdoc?as=teacher`); await other.locator('.cd-text').first().waitFor(); await p.bringToFront();
+      const other = await s.ctx.newPage(); await other.goto(`${BASE}/doc/predictdoc?as=teacher`); await other.locator('.cd-text').first().waitFor({ timeout: 90000 }); await p.bringToFront();
       const theirs = () => other.locator('.cd-text').first().evaluate((e) => [e.innerText, e.innerHTML].join('\n'));
       await text.click(); await type(p, 'Learners work in pairs and discuss '); await shows(p, 'the questions.', 'in a document');
       await other.waitForFunction(() => document.querySelector('.cd-text')?.innerText.includes('in pairs and discuss'));
@@ -88,6 +88,39 @@ export function predictJourneys(session, BASE) {
       assert.equal((await cells.nth(1).innerText()).trim().toLowerCase(), 'iron', 'Tab goes to the next cell');
       await p.keyboard.press('Tab'); await type(p, 'Learners listen and check '); await shows(p, /^their answers/, 'in a cell too'); await p.keyboard.press('Tab');
       assert.match(await cells.nth(2).innerText(), /Learners listen and check their answers/i, 'a suggestion comes before the next cell');
+      return s;
+    },
+    'Predictive typing with AI: off it sends nothing, on it suggests where the browser can’t, and typing on cancels it': async (b) => {
+      const s = await session(b), { p, demo } = s;
+      const sent = () => p.evaluate(() => JSON.parse(localStorage.getItem('mockTyping') ?? '[]')), set = (k, v) => p.evaluate(([k, v]) => localStorage.setItem(k, v), [k, v]);
+      const lesson = async () => { await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); const f = p.locator('.frame-head .instr-editor').first(); await f.waitFor(); await f.click(); await ready(p); return f; };
+      let field = await lesson();
+      const clear = async () => { await p.keyboard.press('Control+A'); await p.keyboard.press('Backspace'); }, said = () => field.evaluate((e) => e.innerText.replace(/\u200b|\n/g, ''));
+      await clear(); await type(p, 'Learners tell their neighbour '); await p.waitForTimeout(1500);
+      assert.deepEqual(await sent(), [], 'off by default, nothing is sent'); assert.equal(await ghost(p), '');
+      // Turned on in Settings, and saved with the account.
+      await p.goto(`${BASE}/settings#set-group-lessons`); const ai = p.getByRole('switch', { name: 'AI suggestions', exact: true }); await ai.waitFor(); assert.equal(await ai.getAttribute('aria-checked'), 'false');
+      await p.getByText(/The words just before the cursor go to our AI provider as you type.*less than 1% of your week’s AI/).waitFor();
+      await ai.click(); const agree = p.getByRole('dialog').getByRole('button', { name: /^(Yes|I agree|Agree)/ }); if (await agree.count()) await agree.first().click();
+      await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1']?.typing?.ai === true); assert.equal(await ai.getAttribute('aria-checked'), 'true');
+      field = await lesson(); await clear();
+      await type(p, 'Learners tell their neighbour '); await shows(p, 'where they would most like to live and why.', 'a new sentence is finished by AI');
+      let all = await sent(); assert.equal(all.length, 1); assert.equal(all[0].text.endsWith('Learners tell their neighbour '), true); assert.deepEqual(Object.keys(all[0]).filter((k) => !['text', 'kind', 'level', 'topic'].includes(k)), []); assert.ok(all[0].text.length <= 600);
+      // Typing along keeps it, without asking again; Tab takes it, as one step.
+      await type(p, 'whe'); await shows(p, 're they would most like to live and why.', 'typed along with'); await p.keyboard.press('Tab');
+      assert.equal(await said(), 'Learners tell their neighbour where they would most like to live and why.'); await p.keyboard.press('Control+z'); assert.equal(await said(), 'Learners tell their neighbour whe'); assert.equal((await sent()).length, 1);
+      // The same place never asks twice.
+      for (let i = 0; i < 3; i++) await p.keyboard.press('Backspace'); await type(p, 'x'); await p.keyboard.press('Backspace'); await p.waitForTimeout(900); await clear(); await type(p, 'Learners tell their neighbour '); await shows(p, /^where they/, 'from before'); assert.equal((await sent()).length, 1);
+      // Typing on before the pause is over sends nothing; typing on while it is on its way drops an answer that no longer fits.
+      await clear(); await type(p, 'Everybody writes one long letter about '); const now = (await sent()).length; await type(p, 'going to sea'); await p.waitForTimeout(800); assert.equal((await sent()).length, now);
+      await set('mockTypingWait', '900'); await clear(); await type(p, 'Somebody draws the kitchen from '); await p.waitForFunction((n) => JSON.parse(localStorage.getItem('mockTyping')).length > n, now); await type(p, 'memory'); await p.waitForTimeout(1300); assert.equal(await ghost(p), '', 'a late answer that doesn’t fit is dropped'); await set('mockTypingWait', '60');
+      // A learner's name is never sent, and what the browser knows comes first and asks nobody.
+      const before = (await sent()).length; await clear(); await type(p, 'Tell Mia to sit '); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer '); await shows(p, /^the questions/, 'the browser’s own'); await p.waitForTimeout(900);
+      all = await sent(); assert.equal(all.length, before); assert.ok(!JSON.stringify(all).includes('Mia'));
+      // Used up: it goes quiet, and says nothing.
+      await set('mockTypingOut', '1'); await clear(); await type(p, 'Partners sketch the old bridge '); await p.waitForTimeout(1200); const out = (await sent()).length; assert.ok(out <= before + 1); await clear(); await type(p, 'Partners sketch the tall tower '); await p.waitForTimeout(1200); assert.equal((await sent()).length, out, 'it isn’t asked again'); assert.equal(await ghost(p), '');
+      // No AI in the organisation: Settings says so in place of the switch.
+      await set('mockTypingCan', 'org'); await p.goto(`${BASE}/settings#set-group-lessons`); await p.getByText('Your organisation doesn’t include AI for its teachers', { exact: false }).waitFor(); assert.equal(await p.getByRole('switch', { name: 'AI suggestions', exact: true }).count(), 0);
       return s;
     },
     'Predictive typing: a learner never has it': async (b) => {

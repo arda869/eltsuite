@@ -432,7 +432,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const barRef = useRef<Editor | null>(null);
   // Predictive typing, for a teacher who is editing: never while suggesting, and never for learners.
   const predictRef = useRef<() => Writer | null>(() => null);
-  predictRef.current = () => (profileTeacher && eff === 'edit' && !reading && !suggests ? { uid: me.uid, ctx: { kind: 'doc' } } : null);
+  predictRef.current = () => (profileTeacher && eff === 'edit' && !reading && !suggests ? { uid: me.uid, ctx: { kind: 'doc' }, about: { names: Object.values(everyone).map((x) => x.name) } } : null);
   const editor = useEditor(
     {
       extensions: [

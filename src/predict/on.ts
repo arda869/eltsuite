@@ -3,8 +3,9 @@ import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 
 // Whether this teacher wants predictive typing. Saved with the account (users/{uid}.typing), and remembered on this
-// device so the first key of a visit already knows. On unless it has been turned off.
-export type Typing = { on?: boolean };
+// device so the first key of a visit already knows. On unless it has been turned off. `ai`: suggestions from AI as well,
+// off unless it has been turned on; our server looks at the account's own copy (functions/ai/typing.js).
+export type Typing = { on?: boolean; ai?: boolean };
 const KEY = 'll.typing', said = new Map<string, Typing>(), listeners = new Set<() => void>();
 const cached = (uid: string): Typing => { try { return JSON.parse(localStorage.getItem(`${KEY}.${uid}`) || '{}') as Typing; } catch { return {}; } };
 let watching = '', stop = () => {};

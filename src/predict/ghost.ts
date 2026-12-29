@@ -4,7 +4,7 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
 import type { Offer } from './engine';
-import { announce, brainFor, showsKey, usedKey, wake, type Elsewhere, type Writer } from './live';
+import { announce, became, brainFor, elsewhereFor, showsKey, usedKey, wake, type Elsewhere, type Writer } from './live';
 import { rest } from './cut';
 import { edgeOf, fitTo, showIn } from './show';
 import './predict.css';
@@ -74,22 +74,22 @@ class Ghost {
     if (live && at.before.startsWith(live.before)) {
       const left = rest(live.text, live.before, at.before);
       if (left) keep = { ...live, before: at.before, text: left };
-      else { if (left === '') brain.p.cameTrue(live.offer); else brain.p.turnedDown(live.offer); brain.touched(); }
+      else became(brain, live.offer, left === '' ? 'typed' : 'not');
     }
     if (w.names) brain.p.setNames(w.names);
     const offer = brain.p.offer(at.before, this.context(state, w).ctx);
     // Typing along with a suggestion only shortens it, unless there is now more to say.
     if (offer && (!keep || (offer.text.length > keep.text.length && offer.text.startsWith(keep.text)))) keep = { offer, before: at.before, text: offer.text };
     this.live = keep;
-    if (!keep) { this.ask(at.before, w); return (this.set = null); }
+    if (!keep) { this.ask(at.before, this.context(state, w)); return (this.set = null); }
     this.asking?.abort();
     showIn(this.el, keep.text, showsKey(brain));
     return (this.set = DecorationSet.create(state.doc, [Decoration.widget(at.pos, () => this.el, { side: 1, key: 'predict', marks: state.storedMarks ?? state.selection.$from.marks(), ignoreSelection: true })]));
   }
   private ask(before: string, w: Writer) {
     this.asking?.abort();
-    const { elsewhere } = this.options;
-    if (!elsewhere) return;
+    const elsewhere = this.options.elsewhere ?? elsewhereFor(w.uid);
+    if (!elsewhere || !/\s$/.test(before)) return;
     const stop = (this.asking = new AbortController());
     void elsewhere(before, w, stop.signal).then((text) => { if (text && !stop.signal.aborted && !this.view.isDestroyed) this.late(before, text); }, () => {});
   }
@@ -120,8 +120,8 @@ class Ghost {
     if (!this.live || e.isComposing || this.view.composing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
     const w = this.writer(), brain = w && brainFor(w.uid);
     if (!brain) return false;
-    if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.took = true; const { offer, text } = this.live; this.take(text); brain.p.took({ ...offer, text }); usedKey(brain); return true; }
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); brain.p.turnedDown(this.live.offer, true); brain.touched(); this.hide(); return true; }
+    if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); this.took = true; const { offer, text } = this.live; this.take(text); became(brain, { ...offer, text }, 'took'); usedKey(brain); return true; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); became(brain, this.live.offer, 'escape'); this.hide(); return true; }
     return false;
   }
   // The field must not think Tab has just brought somebody here.

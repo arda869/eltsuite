@@ -133,6 +133,8 @@ export class Predictor {
   setNames(names: string[]) {
     for (const n of names) for (const t of tokens(n)) if (t.w.length > 1) this.names.add(t.w);
   }
+  /** Words with a capital that nothing here knows: they may be somebody's name. */
+  strangers = (text: string) => tokens(text).filter((x) => /^\p{Lu}/u.test(x.s) && (!this.vocab.has(x.w) || ALSO_NAMES.has(x.w) || this.names.has(x.w))).map((x) => x.s);
   /** A word that is not kept: a name, a number, an address, a password. What stands on each side of it still is. */
   private wall(t: Tok[], i: number, first: boolean, line: string): boolean {
     const { w, s } = t[i];

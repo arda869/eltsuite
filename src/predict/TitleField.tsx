@@ -1,7 +1,7 @@
 import { useEffect, useRef, type InputHTMLAttributes } from 'react';
 import type { Offer } from './engine';
 import { rest } from './cut';
-import { announce, brainFor, showsKey, usedKey, wake, type Writer } from './live';
+import { announce, became, brainFor, showsKey, usedKey, wake, type Writer } from './live';
 import { fitTo, showIn } from './show';
 import './predict.css';
 
@@ -19,7 +19,7 @@ export function TitleField({ writer, ...props }: InputHTMLAttributes<HTMLInputEl
     let keep: Live | null = null;
     if (old) {
       const left = rest(old.text, old.before, before);
-      if (left) keep = { ...old, before, text: left }; else { if (left === '') brain.p.cameTrue(old.offer); else brain.p.turnedDown(old.offer); brain.touched(); }
+      if (left) keep = { ...old, before, text: left }; else became(brain, old.offer, left === '' ? 'typed' : 'not');
     }
     if (w.names) brain.p.setNames(w.names);
     const offer = brain.p.offer(before, w.ctx);
@@ -44,8 +44,8 @@ export function TitleField({ writer, ...props }: InputHTMLAttributes<HTMLInputEl
     const { brain } = brainNow(), { offer, text } = live.current, el = input.current!;
     if (!brain) return;
     e.preventDefault(); e.stopPropagation(); hide();
-    if (e.key === 'Escape') { brain.p.turnedDown(offer, true); brain.touched(); return; }
-    took.current = true; brain.p.took({ ...offer, text }); usedKey(brain);
+    if (e.key === 'Escape') { became(brain, offer, 'escape'); return; }
+    took.current = true; became(brain, { ...offer, text }, 'took'); usedKey(brain);
     // A step of its own for the box's Undo: moving the cursor ends what was being typed.
     const at = el.value.length;
     el.setSelectionRange(0, 0); el.setSelectionRange(at, at);
