@@ -94,6 +94,7 @@ import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { oneLookJourneys } from './one-look.mjs';
+import { languageFeedbackJourneys } from './language-feedback.mjs';
 import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
@@ -1649,7 +1650,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -5959,7 +5960,7 @@ const J = {
     await s.p.getByText('Your conversation · 1 speaking turns').click();
     await see(s.p,'text=That sounds good. See you then!','their own conversation');
     if(await s.p.getByText('You gave a reason for your choice',{exact:false}).count())throw Error('A learner saw feedback their teacher had not checked');
-    await s.p.goto(BASE+'/ai-conversation/check/speech-class/speaking-check?as=teacher');
+    await s.p.goto(BASE+'/language-feedback/conversations/speech-class/speaking-check?as=teacher');
     await s.p.locator('.chq-row').first().click();
     await s.p.getByRole('textbox',{name:'Try this next',exact:true}).fill('Ask one more question.');
     await axe(s.p,'Checking a conversation’s feedback',A11Y_FOUND);
@@ -6027,7 +6028,7 @@ const J = {
   },
   'Writing feedback: a task goes to a lesson, and a learner reads feedback only when their teacher has sent it': async (b) => {
     const s = await session(b), p = s.p;
-    await p.goto(BASE + '/writing-feedback');
+    await p.goto(BASE + '/language-feedback');
     await p.getByRole('button', { name: /An essay/ }).first().click();
     await p.waitForURL(/\/doc\//);
     await see(p, '[role="radio"][aria-checked="true"]:has-text("General feedback")', 'general feedback to start with', 60000);
@@ -6050,18 +6051,18 @@ const J = {
     await p.locator('.frame-foot').last().getByRole('button', { name: 'Hand in' }).click();
     await p.getByRole('button', { name: /Hand in/ }).last().click({ timeout: 2000 }).catch(() => {}); // it is short, so it may ask first
     await see(p, 'text=Your teacher has your answers.', 'the text handed in');
-    await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
+    await p.goto(`${BASE}/language-feedback/texts/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
     await p.locator('.chq-row').first().waitFor();
     await p.evaluate((task) => { const uid = Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.includes(`/answers/${task}_`)).split(`${task}_`)[1]; localStorage.writingFixture = JSON.stringify({ [uid]: { marks: [{ quote: 'help', code: 'Agr', fix: 'helps', why: 'We add -s after “a park”.' }, { quote: 'go', code: 'Agr', fix: 'goes', why: '' }] } }); }, at.taskId);
     await p.getByRole('button', { name: 'Get a first draft' }).click();
     await p.locator('.chq-row').filter({ hasText: 'You give a clear reason' }).waitFor();
-    await axe(p, 'Texts to read', A11Y_FOUND);
+    await axe(p, 'Texts to check', A11Y_FOUND);
     await learn();
     if (await p.getByText('You give a clear reason', { exact: false }).count()) throw Error('A learner saw feedback their teacher had not sent');
-    await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
+    await p.goto(`${BASE}/language-feedback/texts/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
     await p.locator('.chq-row').first().click();
     await p.getByRole('textbox', { name: 'What went well' }).fill('Your opinion is clear.');
-    await axe(p, 'A learner’s text to read', A11Y_FOUND);
+    await axe(p, 'A learner’s text to check', A11Y_FOUND);
     // A mark taken off goes at once, and Undo puts it back.
     const codes = p.locator('.wfr .am-code'), had = await codes.count(); if (!had) throw Error('The first draft put no marks on the text');
     await codes.first().click(); await p.getByRole('button', { name: 'Remove the mark', exact: true }).click();

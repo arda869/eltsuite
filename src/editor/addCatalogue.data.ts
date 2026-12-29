@@ -38,9 +38,19 @@ export const GROUP_DATA: AddGroupData[] = [
   "name": "Speaking and writing",
   "rail": "Answers you check yourself",
   "line": "Open answers. You listen, read or mark.",
-  "see": "Pair and group activities are in Communicative activities.",
-  "seeGroup": "communicative",
+  "see": "Writing, AI conversation and Pronunciation are in Language feedback.",
+  "seeGroup": "feedback",
   "icon": "discuss",
+  "only": ""
+ },
+ {
+  "id": "feedback",
+  "name": "Language feedback",
+  "rail": "Writing, speaking, pronunciation",
+  "line": "Learners write, talk or record. You check the feedback before they see it.",
+  "see": "Speaking prompts and files to hand in are in Speaking and writing.",
+  "seeGroup": "speaking",
+  "icon": "message",
   "only": ""
  },
  {
@@ -1064,7 +1074,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "ai-conversation",
-  "group": "speaking",
+  "group": "feedback",
   "name": "AI conversation",
   "line": "Each learner talks with an AI partner.",
   "who": "On their own",
@@ -1087,7 +1097,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "writing",
-  "group": "speaking",
+  "group": "feedback",
   "name": "Writing",
   "line": "Learners write a paragraph or more. Lines on paper.",
   "who": "",
@@ -2259,7 +2269,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "pronunciation",
-  "group": "words",
+  "group": "feedback",
   "name": "Pronunciation",
   "line": "Learners say words and record a sentence.",
   "who": "",

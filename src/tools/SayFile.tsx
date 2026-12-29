@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SayActivity } from '../pronunciation/SayActivity';
 import { BackBand, BackWords, BackWork } from '../pronunciation/SayBackView';
-import { SayForm } from '../pronunciation/SayForm';
+import { SayFeedback, SayTask } from '../pronunciation/SayForm';
 import { chosenWords } from '../../functions/pronunciation/areas.js';
 import { newSay, practiceOf, sayTyped, soundFor, type SayAttrs, type SayBack } from '../pronunciation/model';
 import { noName, ownName } from './model';
@@ -23,8 +23,8 @@ export default function SayFile({ d, title, tool, canEdit, onChange, onTitle, on
   const set = (p: Partial<SayAttrs>) => { const { id: _i, ...rest } = { ...typed, ...p }; onChange({ ...tool, say: rest }); if (p.feedback) setBack(true); };
   const b = sample(a);
   return (
-    <ToolPage app="say" label="Practice settings" title="What they practise" form={canEdit ? <SayForm value={a} space={space} name={<NameField {...{ title, onTitle, onRename }} own={() => ownName('say', tool)} />} onChange={set} /> : null} modes={['They practise', 'They get back']} back={back} setBack={setBack}>
-      {back ? <section className="sy" aria-label="Feedback for learners"><h3 className="sy-title">{title}</h3><BackBand a={a} back={b} /><BackWords back={b} /><BackWork a={a} back={b} /><p className="sy-note">This is an example. Your learners read the feedback you send.</p></section>
+    <ToolPage app="say" d={d} task={canEdit ? <SayTask value={a} space={space} name={<NameField {...{ title, onTitle, onRename }} own={() => ownName('say', tool)} />} onChange={set} /> : null} feedback={<SayFeedback headed value={a} onChange={set} />} back={back} setBack={setBack}>
+      {back ? <section className="sy" aria-label="Example feedback"><h3 className="sy-title">{title}</h3><BackBand a={a} back={b} /><BackWords back={b} /><BackWork a={a} back={b} /><p className="sy-note">This is an example. Your learners read the feedback you send.</p></section>
         : <SayActivity teacher attrs={{ ...a, title }} classId="" space={space} />}
     </ToolPage>
   );

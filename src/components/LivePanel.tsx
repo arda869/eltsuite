@@ -607,7 +607,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(handedIn(q.id))), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
-              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/pronunciation/check/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
+              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <MarkBlock key={q.id} on={!phone} short={!!criteriaOf(nodes[q.id]?.attrs)}>
@@ -622,7 +622,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                   <EarlierVersions of={answer.learnerUid + q.id} versions={versionsOf({ ...answer, handedIn: undefined }, q.id, annotations.filter((n) => n.qid === q.id && n.learnerUid === answer.learnerUid))} codes={codes} classId={classId} files={files ? nodes[q.id].attrs as UploadAttrs : undefined} mark={(x) => x.comment.trim() ? <div className="t-mark"><span className="eyebrow">Comment</span><p>{x.comment}</p></div> : null} />
                 </div>
                 <div className="mk-side">
-                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/writing-feedback/read/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked || changing ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked || changing} /> : <>
+                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/language-feedback/texts/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked || changing ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked || changing} /> : <>
                 {!open && criteriaOf(nodes[q.id]?.attrs) && (
                   <div className="rubric-mark">
                     {criteriaOf(nodes[q.id]?.attrs)!.map((c) => {
