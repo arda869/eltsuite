@@ -116,6 +116,15 @@ test('removed from the room by Daily: the call closes here, once', async () => {
   await e.startEngine(main); Fake.live.room = ''; Fake.live.emit('left-meeting');
   assert.equal(ended, 1); assert.equal(e.engineState().status, 'idle');
 });
+test('the server is told that a call is over only once it has been left, and also when leaving hangs', async () => {
+  const e = await fresh(); await e.startEngine(main);
+  const order = [], leave = Fake.live.leave.bind(Fake.live);
+  Fake.live.leave = async () => { await new Promise((r) => real(r, 40)); await leave(); order.push('left, and what it used written down'); };
+  e.stopEngine(); await e.engineLeft(); order.push('the server is told');
+  assert.deepEqual(order, ['left, and what it used written down', 'the server is told']);
+  await e.startEngine(main); Fake.live.leave = () => new Promise(() => {});
+  await quick(async () => { e.stopEngine(); await e.engineLeft(); });
+});
 test('our own connection dropping shows, and clears when it is back', async () => {
   const e = await fresh();
   await e.startEngine(main); Fake.live.emit('network-connection', { type: 'signaling', event: 'interrupted' }); assert.equal(e.engineState().lost, true);
