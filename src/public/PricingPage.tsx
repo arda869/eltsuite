@@ -44,7 +44,7 @@ export function PricingPage() {
         <header className="pr-intro">
           <h1>Pricing</h1>
           <p>We made ELT Suite because we love English language teaching. Start with the free plan, and pay only if you need more.</p>
-          <p className="pr-today">Only the free plan is open today. We’ll show you the price and what’s included again before you pay for anything.</p>
+          <p className="pr-today">Only the free plan is open today. Until the other plans open, teachers can go on using everything they have now, including AI and video. We’ll show you the price and what’s included again before you pay for anything.</p>
         </header>
         <div className="pr-offer">
           <ul className="pr-plans">
