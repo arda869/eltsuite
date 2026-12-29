@@ -147,3 +147,5 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 html:root .mini-coming img { width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 /* Against the computer, both scores have room for a million coins. */
 .mini.is-app.is-side .is-end .riv-end[data-long] .riv-side { max-width: 260px; }
+/* A picture with no words has the whole card, and all of it is seen. */
+html:root .mini.is-app .mini-plate .mini-worn.is-only img { width: calc(var(--plate-w) - 24px); height: calc(var(--plate) - 20px); max-width: none; max-height: none; object-fit: contain; background: none; }

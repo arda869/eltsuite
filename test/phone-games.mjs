@@ -36,9 +36,11 @@ async function phone(s, BASE, { full = false, reduce = false, shown = [], width,
   const whole = () => f.evaluate(() => { const g = document.querySelector('.mini.is-app'), b = g?.getBoundingClientRect(); return !!b && b.x === 0 && b.y === 0 && Math.abs(b.width - innerWidth) < 1 && Math.abs(b.height - innerHeight) < 1 && g.contains(document.elementFromPoint(innerWidth / 2, 3)) && g.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 3)); });
   const awake = () => f.evaluate(() => window.awake.some((l) => l.on));
   const answer = (w) => f.locator('.mini-quiz-answers button').filter({ hasText: new RegExp(`${w}$`) }).first();
+  // A question takes no answer in its first moments, so a double tap never answers the next one (SETTLE in prizeRules.ts). A person takes longer than this to read it.
+  const choose = async (w) => { await answer(w).and(f.locator(':not([aria-disabled=true])')).waitFor(); await f.waitForTimeout(600); await answer(w).tap(); };
   const pictureTap = async () => { const b = await f.locator('.task-frame .mini').boundingBox(); await f.touchscreen.tap(b.x + b.width / 2, b.y + b.height * 0.45); };
   const turn = async (w, h) => { await f.setViewportSize({ width: w, height: h }); await f.waitForTimeout(700); };
-  return { ...x, game, end, open, whole, awake, answer, pictureTap, turn };
+  return { ...x, game, end, open, whole, awake, answer, choose, pictureTap, turn };
 }
 /** Everything that can be pressed is large enough for a thumb, on the screen, and not under anything. */
 const thumbs = (f, what) => f.evaluate(async () => { await Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))); return [...document.querySelectorAll('.mini.is-app button, .mini.is-app input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]'); }).flatMap((e) => {
@@ -64,7 +66,7 @@ async function openPlayLeave(s, BASE, axe) {
   assert.equal(await f.evaluate(() => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector('.mini.is-app').dispatchEvent(e); return e.defaultPrevented && getComputedStyle(document.querySelector('.mini.is-app')).userSelect === 'none' && getComputedStyle(document.querySelector('.mini.is-app')).touchAction !== 'auto'; }), true, 'no held menu, no chosen words, no zoom');
   assert.deepEqual(await f.locator('.mini.is-app .mini-tools button:visible').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['Pause'], 'Pause is the only button'); await thumbs(f, 'While playing');
   const low = await x.answer('am').boundingBox(); assert.ok(low.y > 300, 'the answers are in the lower half');
-  await x.answer('am').tap(); await x.answer('gets').waitFor();
+  await x.choose('am'); await x.answer('gets').waitFor();
   // Turned both ways, the same question is there with all its answers.
   await x.turn(844, 390); assert.ok(await x.whole()); await x.answer('gets').waitFor(); await thumbs(f, 'On its side'); await pic(f, 'game-side');
   await x.turn(390, 844); await x.answer('gets').waitFor();
@@ -82,12 +84,12 @@ async function openPlayLeave(s, BASE, axe) {
 async function endAndNext(s, BASE, axe) {
   const x = await phone(s, BASE, { shown: ['ladder', 'noughts', 'maze'] }), { f } = x, { end } = x;
   await x.open('top'); await f.locator('.task-frame .mini-go').tap(); await f.locator('.mini.is-app.is-on').waitFor();
-  const play = async (l) => { for (const w of l) { await x.answer(w).tap(); await until(f, `After ${w}`, async () => (await end.count()) > 0 || !(await x.answer(w).isVisible())); } await end.waitFor(); };
+  const play = async (l) => { for (const w of l) { await x.choose(w); await until(f, `After ${w}`, async () => (await end.count()) > 0 || !(await x.answer(w).isVisible())); } await end.waitFor(); };
   await play(['am', 'gets', 'went']); await end.getByText('Best score on this phone: 1,000,000').waitFor(); await until(f, 'The coins are counted', async () => /1,000,000/.test(await end.locator('.mini-total').innerText())); await thumbs(f, 'The end'); await axe(f, 'The end of a minigame on a phone'); await pic(f, 'game-end');
   await x.turn(844, 390); await thumbs(f, 'The end on its side'); await x.turn(390, 844);
   // The best stays on this phone only: nothing of it is in what is saved for the teacher.
   assert.equal(await f.evaluate(() => /mini-bests|Best score/.test(localStorage.mockfs)), false); assert.ok(await f.evaluate(() => !!localStorage.getItem('mini-bests')));
-  await end.getByRole('button', { name: 'Play again' }).tap(); await end.waitFor({ state: 'detached' }); await x.answer('am').waitFor(); await x.answer('is').tap(); await end.waitFor(); await end.getByText('Best score on this phone: 1,000,000').waitFor();
+  await end.getByRole('button', { name: 'Play again' }).tap(); await end.waitFor({ state: 'detached' }); await x.answer('am').waitFor(); await x.choose('is'); await end.waitFor(); await end.getByText('Best score on this phone: 1,000,000').waitFor();
   // Next game is the next one of the lesson, on the whole screen all the way.
   await end.getByRole('button', { name: /^Next game/ }).tap(); await f.locator('.mini.is-app[data-game=noughts] .mini-go').waitFor(); assert.ok(await x.whole()); assert.equal(await f.locator('.mini.is-app').count(), 1); await until(f, 'Only the game is there', async () => (await f.locator('.is-crossing').count()) === 0);
   await f.getByRole('button', { name: 'Leave the game', exact: true }).tap(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); assert.equal(await x.title(), 'Three in a row', 'and leaving it is that task');
@@ -121,11 +123,11 @@ async function shelf(s, BASE, axe) {
   await f.goto(`${BASE}/?show=lessons`); await f.getByRole('button', { name: 'Games', exact: true }).tap(); await tile('Win the prize').waitFor(); await f.locator('.gs[aria-busy=false]').waitFor(); await pic(f, 'shelf');
   const names = await f.locator('.gs-tile b').allInnerTexts(); for (const n of ['Win the prize', 'Three in a row', 'Find the place']) assert.ok(names.includes(n), n); for (const n of ['Hidden game', 'Locked game', 'Exam game', 'Closed game', 'Unseen game']) assert.ok(!names.includes(n), `${n} isn’t theirs to play now`);
   assert.deepEqual(names.slice(0, 3), ['Win the prize', 'Three in a row', 'Find the place'], 'the newest lesson is first'); await axe(f, 'The shelf of games');
-  await tile('Win the prize').tap(); await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'The game has the screen', x.whole); await f.locator('.mini.is-app .mini-go').tap(); await x.answer('am').tap(); await x.answer('gets').waitFor();
+  await tile('Win the prize').tap(); await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'The game has the screen', x.whole); await f.locator('.mini.is-app .mini-go').tap(); await x.choose('am'); await x.answer('gets').waitFor();
   await f.goBack(); await f.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Leave', exact: true }).tap(); await f.waitForURL(/part=games/);
   // What was begun is over the others, and goes on where it was.
   await f.getByRole('heading', { name: 'Carry on' }).waitFor(); await f.getByRole('button', { name: /^Carry on Win the prize/ }).waitFor(); await pic(f, 'shelf-carry-on'); await f.getByRole('button', { name: /^Carry on Win the prize/ }).tap();
-  await f.locator('.mini.is-app').getByRole('button', { name: 'Carry on', exact: true }).tap(); await x.answer('gets').tap(); await x.answer('went').tap(); await x.end.waitFor(); await x.end.getByRole('button', { name: 'Leave', exact: true }).tap(); await f.waitForURL(/part=games/); await f.getByRole('button', { name: /^Play Win the prize/ }).waitFor(); assert.equal(await f.getByRole('heading', { name: 'Carry on' }).count(), 0);
+  await f.locator('.mini.is-app').getByRole('button', { name: 'Carry on', exact: true }).tap(); await x.choose('gets'); await x.choose('went'); await x.end.waitFor(); await x.end.getByRole('button', { name: 'Leave', exact: true }).tap(); await f.waitForURL(/part=games/); await f.getByRole('button', { name: /^Play Win the prize/ }).waitFor(); assert.equal(await f.getByRole('heading', { name: 'Carry on' }).count(), 0);
   await tile('Win the prize').locator('.gamecard-stars').waitFor();
   // Nothing shared yet says how games get here.
   await f.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (/\/items\/[^/]+$/.test(k)) fs[k].hidden = true; localStorage.mockfs = JSON.stringify(fs); }); await f.reload(); await f.getByText('No games yet').waitFor(); await pic(f, 'shelf-empty');
@@ -146,7 +148,7 @@ async function everywhere(s, BASE, axe) {
   const x = await phone({ ...s, demo }, BASE, { shown: ['ladder'] }), { f } = x, card = f.locator('.gamecard', { hasText: 'Holiday questions' }).last();
   // In a message the picture opens it, and the score goes to whoever sent it.
   await f.goto(`${BASE}/people?c=${demo.miaChat}`); await card.waitFor(); const pic1 = await card.locator('img').first().boundingBox(); await f.touchscreen.tap(pic1.x + pic1.width / 2, pic1.y + pic1.height / 2); await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'From a chat it has the whole screen', x.whole); await axe(f, 'A minigame opened from a message on a phone'); await pic(f, 'game-from-chat');
-  await f.locator('.mini.is-app .mini-go').tap(); for (let i = 0; i < 3; i++) { await x.answer('am').and(f.locator(':enabled:not([aria-disabled=true])')).tap(); await f.locator('.mini-quiz-answers .is-right').waitFor({ timeout: 5000 }).catch(() => {}); } await x.end.waitFor(); await x.end.getByText('Arda can see your best score.').waitFor(); await thumbs(f, 'The end of a game from a chat'); await pic(f, 'game-from-chat-end');
+  await f.locator('.mini.is-app .mini-go').tap(); for (let i = 0; i < 3; i++) { await x.choose('am'); await f.locator('.mini-quiz-answers .is-right').waitFor({ timeout: 5000 }).catch(() => {}); } await x.end.waitFor(); await x.end.getByText('Arda can see your best score.').waitFor(); await thumbs(f, 'The end of a game from a chat'); await pic(f, 'game-from-chat-end');
   await x.end.getByRole('button', { name: 'Leave', exact: true }).tap(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); assert.match(f.url(), /people\?c=/); await card.locator('.gamecard-score').waitFor();
   // From a link, for somebody with no account.
   await f.addInitScript(() => sessionStorage.setItem('mockuid', '')); await f.goto(`${BASE}/g/${code.code}`); await f.getByLabel('Nickname', { exact: true }).fill('Mia'); await f.getByRole('button', { name: 'Go to the game', exact: true }).tap();
