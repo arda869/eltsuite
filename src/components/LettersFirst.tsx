@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Loader } from './Loader';
 
 // A page whose parts may not move once they show. Words in a stand-in typeface can take a line more than in ours, so
-// what is under them jumps when ours arrives. This page waits for it: at most one second
+// what is under them jumps when ours arrives. This page waits for it: at most one second,
 // and not at all when it is here already or the device is offline.
 const LETTERS = [['Karla', '400'], ['Karla', '500'], ['Karla', '600'], ['Fraunces', '600']];
 // document.fonts.check says yes to a typeface still on its way in some browsers, so each one's own state is read.
