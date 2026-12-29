@@ -26,6 +26,8 @@ const checks = [], check = (group, name, run) => checks.push({ name: `${group}: 
 /** Everything a live region has said, in order. */
 const heard = (p) => p.evaluate(() => window.__heard ?? []), count = async (p) => (await heard(p)).length;
 const until = async (p, f, what, ms = 45000) => { for (const end = Date.now() + ms; ;) { const r = await f(); if (r) return r; if (Date.now() > end) throw Error(`Waited for: ${what}. It last said “${(await heard(p)).slice(-4).join(' / ')}”.`); await p.waitForTimeout(50); } };
+/** What happened when, one line for each thing. */
+const notes = (p) => p.evaluate(() => window.__notes.map((x) => `${x.s.toFixed(1)} s ${x.w}${x.n > 1 ? ` × ${x.n}` : ''} (${x.f} pictures)`).join('\n'));
 const says = (p, words, from = 0) => until(p, async () => (await heard(p)).slice(from).some((x) => (words instanceof RegExp ? words.test(x) : x.includes(words))), `it to say “${words}”`, 15000);
 const axe = async (p, where) => {
   if (!(await p.evaluate(() => !!window.axe))) await p.evaluate(axeSource);
@@ -50,8 +52,11 @@ const open = async (path, { look, calm = false, plain = false, size = [1000, 760
     for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { configurable: true, value: undefined });
     window.__keyed = []; addEventListener('mini-keyed', (e) => window.__keyed.push(e.target.dataset?.point ?? e.target.className), true);
     // What is said: every change of the words in a live region.
+    // What happened when, for a check that waits in vain: what was said, the keys, and how many pictures were drawn since the note before.
+    let frames = 0; const notes = (window.__notes = []), note = (w) => { const l = notes.at(-1); if (l?.w === w) { l.n++; l.f += frames; } else notes.push({ s: performance.now() / 1000, w, n: 1, f: frames }); frames = 0; }, turn = () => { frames++; raf(turn); }, raf = requestAnimationFrame.bind(window); raf(turn);
+    addEventListener('keydown', (e) => { const v = window.miniPlay?.()?.m?.v; note(`key ${e.key} on ${document.activeElement?.className || document.activeElement?.tagName}${v ? ' ' + JSON.stringify(v) : ''}`); }, true);
     const said = (window.__heard = []), last = new WeakMap();
-    const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) said.push(t); last.set(e, t); });
+    const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) { said.push(t); note(`“${t}”`); } last.set(e, t); });
     new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
   }, [plain]);
   await p.goto(`${BASE}/test/${path}${look ? `&look=${look}` : ''}`); return p;
@@ -162,7 +167,9 @@ check('move', 'track', async () => {
   const spot = () => p.evaluate(() => JSON.stringify(window.miniPlay?.()?.m?.v ?? null));
   for (const k of ['ArrowLeft', 'ArrowRight', 'a', 'd', 'w']) { const was = await spot(); await press(p, k); await until(p, async () => (await spot()) !== was, `${k} to steer`, 4000); await p.waitForTimeout(700); } await held(p, 'running');
   // The question and its answers are read at one go: the runner is at the gates a few seconds after they come up, and a machine that draws slowly takes a second for each look.
-  await until(p, async () => { const { ask, list } = await p.evaluate(() => ({ ask: document.querySelector('.mini-plate > span')?.innerText ?? '', list: [...document.querySelectorAll('.mini-hit')].map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })) })); if (!list.length) return isOver(p); const at = list.find((x) => x.name === WORD[ask]); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000);
+  await until(p, async () => { const { ask, list } = await p.evaluate(() => ({ ask: document.querySelector('.mini-plate > span')?.innerText ?? '', list: [...document.querySelectorAll('.mini-hit')].map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })) })); if (!list.length) return isOver(p); const at = list.find((x) => x.name === WORD[ask]); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000).catch(async (e) => { throw Error(`${e.message}\n${await notes(p)}`); });
+  // Three questions take about forty seconds. Longer: some were asked again, and the log says why.
+  const long = await p.evaluate(() => performance.now() / 1000); if (long > 75) console.log(`The run took ${Math.round(long)} s:\n${await notes(p)}`);
   assert.match(await done(p).innerText(), /3 of 3 right/); await says(p, /is right/); await finish(p); return p;
 });
 
@@ -422,7 +429,7 @@ for (const c of checks) {
   // TRIES=2 (the workflows): a check that fails is run once more, and the log says so. A busy machine draws slowly.
   for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true;
   try { const p = await c.run(); assert.deepEqual(p.errors, [], 'errors in the page'); console.log(`✓ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)`); }
-  catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 5).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
+  catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 80).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
   for (const x of browser.contexts()) await x.close().catch(() => {});
   if (ok) break; }
 }
