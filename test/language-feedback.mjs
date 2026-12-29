@@ -131,6 +131,9 @@ async function oldAddresses({ p, demo, errors }, BASE) {
 
 async function onAPhone(s, BASE, axe) {
   const { p, demo, errors } = s; await seedFeedback(p, demo); await watchPlaces(p);
+  // Our typeface comes late, and the one that stands in for it is much wider, as it is on some devices: still nothing moves.
+  await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: ':root:root { --sans: Karla, monospace; }' }))));
+  const late = async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue().catch(() => {}); }; await p.route('**/_fonts/**', late);
   for (const width of [390, 360]) {
     await p.setViewportSize({ width, height: 844 }); await twoVisits(p, BASE, ` at ${width} px`); await p.locator('.fbs-n').first().waitFor();
     const [a, b] = [await cards(p).nth(0).boundingBox(), await cards(p).nth(1).boundingBox()]; assert.ok(b.y >= a.y + a.height && a.x >= 0 && a.x + a.width <= width, 'the cards are one under the other, inside the screen');
