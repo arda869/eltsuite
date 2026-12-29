@@ -37,7 +37,7 @@ async function finish(s, BASE, axe) {
     // Nothing written: there is nothing to check, and the page says what is still to do.
     await M.goto(`${BASE}/learn/${id}?task=${id}-b`); await gaps.first().waitFor({ timeout: 60000 }); await end.click();
     await head(M, 'You’ve reached the end, Mia').waitFor(); assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started', 'The way back · Not started']);
-    await M.getByRole('link', { name: /The way back/ }).click(); await gaps.first().fill('had');
+    await M.locator('.le-todo').getByRole('link', { name: /The way back/ }).click(); await gaps.first().fill('had');
     await end.click(); await ask.getByText('2 not answered.').waitFor(); assert.match(await ask.innerText(), /Finish anyway\?/); assert.equal(await M.locator('.le').count(), 0); await pic(M, `${id}-asks`);
     await M.getByRole('button', { name: 'Answer the rest' }).click(); assert.equal(await gaps.nth(1).evaluate((e) => e === document.activeElement), true, 'it goes to the first empty gap');
     assert.ok(!(await answer(M, d, `${id}-b`))?.checked, 'nothing is checked by asking');
@@ -45,7 +45,7 @@ async function finish(s, BASE, axe) {
     await head(M, 'You’ve reached the end, Mia').waitFor(); await until(M, 'The last task is checked', async () => (await answer(M, d, `${id}-b`))?.checked === true);
     await until(M, 'What is right is said', async () => { const l = await rows(M, 'Your answers'); return JSON.stringify(l) === JSON.stringify(['The way back · 2 of 3 right']) || l; });
     assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started']); await pic(M, `${id}-half`);
-    await M.getByRole('link', { name: /At the harbour/ }).click(); await gaps.first().fill('went'); await gaps.nth(1).fill('walk'); await M.getByRole('button', { name: /^Check/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor();
+    await M.locator('.le-acts .btn.primary', { hasText: 'Go to “At the harbour”' }).click(); await gaps.first().fill('went'); await gaps.nth(1).fill('walk'); await M.getByRole('button', { name: /^Check/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor();
     await M.goto(`${BASE}/learn/${id}?task=${id}-b`); await M.waitForTimeout(1200); await end.click(); await head(M, 'Well done, Mia').waitFor();
     await M.getByText('You’ve finished this self-practice. Both tasks are done. Your answers are saved.').waitFor();
     assert.deepEqual(await rows(M, 'Your answers'), ['At the harbour · 1 of 2 right', 'The way back · 2 of 3 right']); assert.ok(await fits(M)); await pic(M, `${id}-done`);
