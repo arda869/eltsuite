@@ -155,7 +155,31 @@ async function everywhere(s, BASE, axe) {
   await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'From a link it has the whole screen', x.whole); await f.locator('.mini.is-app .mini-go').tap(); await x.answer('am').waitFor(); await f.goBack(); await f.getByRole('dialog', { name: 'Paused' }).waitFor(); await f.goBack(); await f.getByLabel('Nickname', { exact: true }).waitFor(); await x.ctx.close();
 }
 
+/** A teacher with a phone: the page of a game in My Files, made on the Minigames page and opened from its list. */
+async function teachersOwn(s, BASE, axe) {
+  const kept = await s.p.evaluate(() => {
+    const fs = JSON.parse(localStorage.mockfs), g = (id, title, game, look, items) => { fs[`sharedDocs/${id}`] = { kind: 'minigame', title, owner: 'teacher1', ownerName: 'Arda', docKey: 'k', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now(), mini: { game, title: '', look, items, settings: { time: 0, lives: 3, shuffle: false, sound: true, rush: false } } }; };
+    g('mg-paper', 'Holiday questions', 'ladder', 'simple', ['I … late.', 'I … here.', 'I … at home.'].map((c) => ({ w: 'am | is | are | be', c }))); g('mg-3d', 'At the market', 'maze', 'young', [['stall', 'a small open shop'], ['coin', 'round money'], ['bag', 'you carry it'], ['price', 'what it costs']].map(([w, c]) => ({ w, c })));
+    localStorage.mockfs = JSON.stringify(fs); return { ...localStorage };
+  });
+  const ctx = await s.ctx.browser().newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: process.env.PHONE_SHOTS ? 3 : 1 }), f = await ctx.newPage(); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); f.on('pageerror', (e) => s.errors.push('Phone: ' + e.message));
+  await f.addInitScript((l) => { window.__miniQuality = 0; window.__miniIntro = false; delete Element.prototype.requestFullscreen; if (!localStorage.copied) { for (const k in l) localStorage.setItem(k, l[k]); localStorage.copied = '1'; } sessionStorage.setItem('mockuid', 'teacher1'); }, kept);
+  const app = f.locator('.mini.is-app'), sheet = f.getByRole('dialog', { name: 'Paused' });
+  for (const [id, title] of [['mg-paper', 'Holiday questions'], ['mg-3d', 'At the market']]) {
+    // From the list of games, as a teacher comes to it.
+    await f.goto(`${BASE}/minigames`); await f.getByText(title, { exact: true }).first().tap(); await f.waitForURL(`**/doc/${id}*`); const at = f.url(); await f.locator('.mini-go').waitFor(); await axe(f, `The page of a teacher’s own game on a phone: ${title}`); await pic(f, `own-${id}`);
+    await f.locator('.mini-go').first().tap(); await f.locator('.mini.is-app.is-on').waitFor(); await until(f, 'It has the whole screen', () => f.evaluate(() => { const r = document.querySelector('.mini.is-app').getBoundingClientRect(); return r.x === 0 && r.y === 0 && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1 && document.querySelector('.mini.is-app').contains(document.elementFromPoint(195, 820)); }));
+    await f.waitForTimeout(700); await thumbs(f, `Playing ${title}`); await pic(f, `own-${id}-playing`);
+    if (id === 'mg-paper') { await f.locator('.mini-quiz-answers button').filter({ hasText: /am$/ }).tap(); await f.locator('.mini-quiz-answers .is-right').waitFor(); }
+    // Pause, go on, then Back twice: paused, and out to the page it came from.
+    await f.getByRole('button', { name: 'Pause', exact: true }).tap(); await sheet.waitFor(); await thumbs(f, `Paused: ${title}`); await sheet.getByRole('button', { name: 'Carry on', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    await f.goBack(); await sheet.waitFor(); await f.goBack(); await app.waitFor({ state: 'detached' }); assert.equal(f.url(), at); await f.getByRole('button', { name: 'Game settings' }).tap(); await f.locator('.side-sheet').getByRole('tab', { name: 'Game', exact: true }).waitFor(); await pic(f, `own-${id}-settings`);
+  }
+  await ctx.close();
+}
+
 export const phoneGamesJourneys = {
+  'A minigame on a phone: a teacher’s own game opens, plays, pauses and is left, from Minigames and its page': teachersOwn,
   'A minigame on a phone: it opens from its picture like an app, Back pauses it and then leaves, and turning keeps the place': openPlayLeave,
   'A minigame on a phone: the end counts the score, keeps the best on the phone and goes on to the next game': endAndNext,
   'A minigame on a phone: the keyboard never covers the question or the field, and turning keeps what was typed': typing,

@@ -24,7 +24,7 @@ import './games-shelf.css';
 // the place in the lesson and what the teacher sees are the lesson's own.
 
 type Shelved = { key: string; name: string; game: MiniGame; look: MiniLook; at: number; from: string } & ({ lesson: Item; task: string; id: string } | { lesson?: undefined; chat: string; m: Msg; attrs: JSONContent['attrs']; sender: string });
-type InLesson = { task: string; id: string; mini: MiniGame };
+type InLesson = { task: string; /** The task's own name, for a game that has none. */ called: string; id: string; mini: MiniGame };
 
 /** How many lessons are looked in at a time, the newest first. */
 const SOME = 12, CHATS = 6, LAST = 60;
@@ -39,7 +39,7 @@ async function gamesIn(classId: string, item: Item, learnerId: string): Promise<
     if (isVariant(m) && all.some((x) => x.id === m.family)) continue;
     const t = familyOf(all, m).filter(mine)[0]; if (!t) continue;
     const content = t.restricted ? ((await getDoc(bodyRef(classId, item.id, t.id)).catch(() => null))?.data()?.content as JSONContent | undefined) : t.content;
-    for (const g of minisIn(content)) out.push({ task: t.id, ...g });
+    for (const g of minisIn(content)) out.push({ task: t.id, called: /^(new|untitled) task$/i.test(t.title?.trim() ?? '') ? '' : t.title?.trim() ?? '', ...g });
   }
   return out;
 }
@@ -76,7 +76,7 @@ function useShelf(classId: string, items: Item[], learnerId: string, me: Person 
   }, [chatKey, me?.key, again]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = sent !== null && open.slice(0, many).every((i) => read[i.id]);
   const list = useMemo(() => [
-    ...open.flatMap((i) => (read[i.id] ?? []).map(({ task, id, mini }): Shelved => { const game = miniOf({ mini }); return { key: `${i.id}/${id}`, name: game.title.trim() || miniName(game.game), game, look: lookOf(game, look), at: madeAt(i), from: i.title, lesson: i, task, id }; })),
+    ...open.flatMap((i) => (read[i.id] ?? []).map(({ task, called, id, mini }): Shelved => { const game = miniOf({ mini }); return { key: `${i.id}/${id}`, name: game.title.trim() || called || miniName(game.game), game, look: lookOf(game, look), at: madeAt(i), from: i.title, lesson: i, task, id }; })),
     ...(sent ?? []),
   ].filter((g) => g.game.items.length > 0 && !miniNeeds(g.game)).sort((a, b) => b.at - a.at), [open, read, sent, look]);
   return { list, ready, failed, retry: () => setAgain((n) => n + 1), more: open.length > many ? () => setMany((n) => n + SOME) : null };

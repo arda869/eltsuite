@@ -34,8 +34,8 @@ async function made(name, game) {
   const path = resolve(OUT, name + '.html'); writeFileSync(path, file.html); return { ...file, path, data: JSON.parse(/<script id="offline-data" type="application\/json">(.*?)<\/script>/s.exec(file.html)[1]) };
 }
 /** It, open on a device with no network. Whatever it asks for that isn't in it is written down. */
-async function opened(file, { size = { width: 1280, height: 800 }, plain = false, calm = false } = {}) {
-  const ctx = await browser.newContext({ offline: true, viewport: size, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(60000);
+async function opened(file, { size = { width: 1280, height: 800 }, plain = false, calm = false, phone = false, forgets = false } = {}) {
+  const ctx = await browser.newContext({ offline: true, viewport: size, reducedMotion: calm ? 'reduce' : 'no-preference', ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2, screen: size } : {}) }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(60000);
   await p.addInitScript((plain) => {
     window.__miniQuality = 0; window.__miniScene = true; if (plain) window.__miniPlain = true;
     // __said: how many sounds that came as a file were played, and not the game's own effects, which it makes itself.
@@ -44,6 +44,10 @@ async function opened(file, { size = { width: 1280, height: 800 }, plain = false
     AudioBufferSourceNode.prototype.start = function (...a) { if (files.has(this.buffer)) window.__said++; return go.apply(this, a); };
     window.__played = 0; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && Math.abs(this.buffer.duration - 0.5) < 0.02) window.__played++; return start.apply(this, a); };
   }, plain);
+  // An iPhone has no real full screen, and a window in it can't be turned here.
+  if (phone) await p.addInitScript(() => { delete Element.prototype.requestFullscreen; });
+  // A device that lets a file keep nothing: asking for the storage is itself an error, as in a private window.
+  if (forgets) await p.addInitScript(() => { for (const k of ['localStorage', 'sessionStorage', 'indexedDB']) Object.defineProperty(window, k, { configurable: true, get() { throw new DOMException('Not allowed', 'SecurityError'); } }); });
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
   p.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   const go = async () => { await p.goto(pathToFileURL(file.path).href, { waitUntil: 'commit' }); await p.locator('#offline-cover-title').waitFor(); };
@@ -87,6 +91,25 @@ const checks = {
     // The next go ends at once, and says what there was to beat.
     await result.getByRole('button', { name: 'Play again' }).click(); await result.waitFor({ state: 'detached' }); await p.locator('.mini-quiz-answers button:not([aria-disabled])').first().waitFor(); await p.waitForTimeout(450);
     const asked = await p.locator('.mini-quiz-ask').innerText(), right = ask.find(([, c]) => asked.includes(c.split('___ ')[1]))[0].split(' | ')[0]; await p.keyboard.press('abcd'[(await p.locator('.mini-quiz-word').allInnerTexts()).findIndex((x) => x !== right)]); await result.waitFor(); await result.getByText('Your best score on this device is 1,000,000.').waitFor(); await axe(p, 'the end'); await end();
+  },
+  'on a phone with nothing kept, a 3D game and one in cut paper: opened like an app, paused, turned and played to the end': async () => {
+    const quiz = ['I … late.', 'I … here.', 'I … at home.'].map((c) => ({ w: 'am | is | are | be', c }));
+    for (const [name, game] of [['phone-balloon', mini('balloon', 'young', WORDS.map(([w, c]) => ({ w, c })))], ['phone-prize', mini('ladder', 'simple', quiz)]]) {
+      const file = await made(name, { title: 'At the market', mini: game }); assert.deepEqual(file.warnings, []);
+      const { p, ready, end } = await opened(file, { size: { width: 390, height: 844 }, phone: true, forgets: true }); await ready();
+      const pic = (n) => p.screenshot({ path: `${OUT}/${name}-${n}.png` }), done = p.locator('.mini-card.is-end'), sheet = p.getByRole('dialog', { name: 'Paused' });
+      await pic('start'); await p.getByRole('button', { name: 'Play', exact: true }).tap(); await p.locator('.mini.is-app.is-on').waitFor(); assert.equal(await p.locator('.mini-plain').count(), 0, 'it is not drawn');
+      await p.locator('.mini-count3').waitFor({ state: 'detached' }); await until(p, 'the first question', () => p.locator('.mini-plate, .mini-quiz-ask').first().isVisible()); await p.waitForTimeout(4500); await pic('playing');
+      await p.getByRole('button', { name: 'Pause', exact: true }).tap(); await sheet.waitFor(); await pic('paused'); await sheet.getByRole('button', { name: 'Carry on', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+      await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(900); await pic('sideways'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(900);
+      const play = async () => { for (let i = 0; i < 400 && !(await done.count()); i++) {
+        if (game.game === 'ladder') await p.locator('.mini-quiz-answers button:not([aria-disabled=true])').filter({ hasText: /am$/ }).tap({ timeout: 1500 }).catch(() => {});
+        else { const at = await p.evaluate((words) => { const clue = document.querySelector('.mini-plate')?.textContent ?? '', w = words.find(([, c]) => clue.includes(c))?.[0], r = w && [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label')?.includes(w))?.getBoundingClientRect(); return r && r.top > 170 && r.bottom < innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, WORDS); if (at) await p.touchscreen.tap(...at); }
+        await p.waitForTimeout(350); } if (!(await done.count())) await pic('stuck'); await done.waitFor({ timeout: 5000 }); };
+      await play(); await p.waitForTimeout(1500); await pic('end'); assert.equal(await done.getByRole('button', { name: /^Next game/ }).count(), 0, 'a file has only its own game'); await axe(p, `${name}, the end`);
+      // Again, from the same card, and it is a new game.
+      await done.getByRole('button', { name: 'Play again', exact: true }).tap(); await done.waitFor({ state: 'detached' }); await p.locator('.mini.is-app.is-on').waitFor(); await p.getByRole('button', { name: 'Pause', exact: true }).tap(); await sheet.getByRole('button', { name: 'Leave', exact: true }).tap(); await p.locator('.mini.is-app').waitFor({ state: 'detached' }); await pic('left'); await end();
+    }
   },
   'a game in cut paper, on a phone, with a teacher’s own recording and less movement': async () => {
     await source.evaluate(async (url) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await setDoc(doc(db, 'classes/offline-games/media/said'), { data: url, type: 'audio/wav', size: url.length, use: 'minigame' }); }, WAV);

@@ -44,8 +44,9 @@ export function handBack() {
   for (const [k, v] of Object.entries(kept)) sessionStorage.setItem(k, v);
 }
 
-if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
-  try { boot(); } catch { /* storage or history is blocked: the tab stays the teacher's */ }
+if (typeof window !== 'undefined') {
+  // Where storage is blocked, even asking what it is throws, and would stop everything that is loaded with this.
+  try { if (typeof sessionStorage !== 'undefined') boot(); } catch { /* storage or history is blocked: the tab stays the teacher's */ }
 }
 function boot() {
   const marked = (s: unknown) => (s as { learning?: string } | null)?.learning ?? '';
