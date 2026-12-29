@@ -56,7 +56,8 @@ function docSpot(el: HTMLElement, view: EditorView): Spot | null {
       const tr = state.tr;
       if (words) tr.replaceWith(a, b, state.schema.text(words, marks)); else tr.delete(a, b);
       view.dispatch(closeHistory(tr));
-      view.dispatch(closeHistory(view.state.tr));
+      // What is typed next is a step of its own too. That can wait until the key is done with.
+      if (!undo) window.setTimeout(() => { if (!view.isDestroyed && !view.composing) view.dispatch(closeHistory(view.state.tr)); }, 0);
       undo?.stopCapturing();
       return true;
     },
