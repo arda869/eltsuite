@@ -27,6 +27,9 @@ import { ChatGame } from '../minigames/inChat';
 import type { MiniGame } from '../minigames/model';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
+import { changeLater, keepForLater, ONLY_WORDS, onlyWords, sendLaterNow, useLater, type Later } from '../messages/later/later';
+import { LaterWindow } from '../messages/later/LaterWindow';
+import { Waiting } from '../messages/later/Waiting';
 import { closeUnlessTyped, tell } from '../lib/ask';
 import { useBackCloses } from '../lib/touch';
 import { showUndo } from '../components/UndoToast';
@@ -453,6 +456,45 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       if (editing) setBusy(false); else setOnWay((n) => n - 1);
     }
   };
+  // Send later: what is in the box, or new words, waits where only its writer sees it (src/messages/later).
+  const waiting = useLater(me.key).filter((l) => l.chat === c.id);
+  const [putOff, setPutOff] = useState<Later | true | null>(null);
+  const openLater = () => {
+    if (editing) return;
+    const no = isEmptyContent(content) ? '' : cantSend(content) || (onlyWords(content) ? '' : ONLY_WORDS);
+    setErr(no);
+    if (!no) setPutOff(true);
+  };
+  // Written without a connection and refused once it was back. A new one goes back to the box; a change leaves the message as it was.
+  const notKept = (words: JSONContent, back = false) => (e: unknown) => {
+    console.error(e);
+    if (back) {
+      const now = written.current, both = isEmptyContent(now) ? words : { type: 'doc', content: [...(words.content ?? []), ...(now.content ?? [])] };
+      setContent(both); keepDraft(both); setEdKey((k) => k + 1);
+    }
+    void whyRefused(e, plainOf(words)).then((why) => tell(why ?? (back ? 'We couldn’t save your message to send later. Your words are back in the box.' : 'We couldn’t change your message. It goes as it was.')));
+  };
+  const keepLater = async (words: JSONContent, at: number): Promise<string> => {
+    const was = putOff === true ? null : putOff, fromBox = !was && !isEmptyContent(content);
+    try {
+      if (was) await changeLater(me, was, words, at, notKept(words));
+      else {
+        await keepForLater(c, me, words, at, quote(), notKept(words, true)); // it shows at the foot of the chat, with Change and Delete
+        if (fromBox) reset();
+        else setReplyTo(null);
+      }
+      setPutOff(null);
+      return '';
+    } catch (e) {
+      console.error(e);
+      return (await whyRefused(e, plainOf(words), other ? title.split(' ')[0] : '')) ?? 'We couldn’t save your message. Check your connection and try again. Your words are still here.';
+    }
+  };
+  const goNow = (l: Later) => {
+    nearBottom.current = true;
+    const failed = (e: unknown) => { console.error(e); void whyRefused(e, l.text).then((why) => tell(why ?? 'We couldn’t send your message. It still waits below the chat.')); };
+    void sendLaterNow(c, me, l, failed).then(() => chime('out'), failed);
+  };
   const sendOne = async (f: File) => {
     const stop = fileStop(f);
     if (stop) return setErr(stop);
@@ -506,6 +548,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
     ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
+    ...(editing ? [] : [{ label: 'Send later…', icon: 'timer', onClick: () => (plus(), openLater()) } as MenuItem]),
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
@@ -587,6 +630,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {since > 0 && msgs && !firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}
         <div ref={end} />
       </div>
+      <Waiting list={waiting} may={!c.shut && !shut && !talk.words && (!stopped || isSelf(c))} onChange={setPutOff} onNow={goNow} />
       <div className="chat-typing" aria-live="polite">
         {typing.length > 0 && (
           <Typing>
@@ -663,7 +707,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
             {(teacher || talk.can('gifs')) && <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
               GIF
             </button>}
-            {mic ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onMouseDown={(e) => e.preventDefault() /* the cursor, and a phone’s keyboard, stay */} onClick={() => void send()} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send'}>
+            {mic ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onMouseDown={(e) => e.preventDefault() /* the cursor, and a phone’s keyboard, stay */} onClick={() => void send()} data-hold={editing ? undefined : ''} onContextMenu={editing ? undefined : (e) => (e.preventDefault(), openLater())} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send. Hold or right-click to send it later'}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {editing ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />}
               </svg>
@@ -687,6 +731,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
           group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
       )}
+      {putOff && <LaterWindow words={putOff === true && !isEmptyContent(content) ? content : null} was={putOff === true ? undefined : putOff} people={people} space={'chat:' + c.id} onKeep={keepLater} onClose={() => setPutOff(null)} />}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
       {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}

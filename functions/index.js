@@ -59,6 +59,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
 import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
+import { laterJob } from './messaging/later-job.js';
 import { whoBlocked } from './safety/pairs.js';
 
 initializeApp();
@@ -186,6 +187,9 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   for (const k of complete) patch[`pushed.${k}`] = d.lastAt;
   if (Object.keys(patch).length) await event.data.after.ref.update(patch);
 });
+
+// Messages written to go later (functions/messaging/later.js).
+export const sendLaterMessages = laterJob(sendTo);
 
 // Someone is called into a call that's already on (a class's video room): their devices ring too.
 export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', region: 'us-central1', maxInstances: 5 }, async (event) => {

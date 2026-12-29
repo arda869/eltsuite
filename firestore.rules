@@ -2117,6 +2117,23 @@ service cloud.firestore {
         allow write: if false;
       }
     }
+    // Messages written to go later (functions/messaging/later.js). They are kept apart from the chat, so nobody in it can
+    // find out that one waits: only the person who wrote it reads it. Our server looks again at the time, and sends it once.
+    match /laterMessages/{id} {
+      function mayWait(m) {
+        let c = chatOf(m.chat);
+        return m.keys().hasOnly(['by', 'chat', 'title', 'name', 'role', 'made', 'at', 'due', 'text', 'content', 'mentions', 'replyTo', 'has'])
+          && m.by == chatKey() && m.by in c.members && !c.keys().hasAny(['shut', 'off'])
+          && m.at is number && m.due == m.at && m.at > request.time.toMillis() && m.at < request.time.toMillis() + 366 * 86400000
+          && m.text is string && m.text.size() > 0 && m.text.size() <= 20000
+          && canReach(c) && mayWrite() && chatWords(c, m.text)
+          && (!learnerAccount() || (m.role == 'learner' && learnerMessage(c, m)));
+      }
+      allow read: if signedIn() && resource.data.by == chatKey();
+      allow create: if working() && mayWait(request.resource.data);
+      allow update: if working() && resource.data.by == chatKey() && request.resource.data.chat == resource.data.chat && mayWait(request.resource.data);
+      allow delete: if signedIn() && resource.data.by == chatKey();
+    }
     // How much of a person's voice notes was written down today: the server's count.
     match /voiceNoteUse/{key} { allow read, write: if false; }
 

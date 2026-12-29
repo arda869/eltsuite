@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { clearBlocks } from '../safety/block.js';
+import { clearLater } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 import { clearChecks } from '../learning/feedback-checks.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -43,6 +44,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   await clearVoices(db, classId, uid);
   await clearLeftClasses(db, profile, uid);
   await clearBlocks(db, learnerId);
+  await clearLater(db, 'by', learnerId);
   await clearSafety(db, learnerId);
   for (const root of ['spokenWordUse', 'aiAgreements']) await db.doc(`${root}/${uid}`).delete();
   return { deleted: true };

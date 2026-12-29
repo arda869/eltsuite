@@ -98,6 +98,7 @@ export const TRUST: TrustDoc[] = [
         <li>A voice note: the sound and its words stay as long as the message. When you delete the message, both are deleted a minute or two later, so you have time to undo it. If someone forwarded it to another chat, that copy stays there.</li>
         <li>A report: until it’s answered, and 90 days after that. It keeps a copy of the message and the two before it, with their pictures and sound, or of the post. This copy stays until then even if the message is deleted. It also keeps who sent the report, who it’s about, what they wrote and how it was answered.</li>
         <li>Who you’ve blocked: until you unblock them.</li>
+        <li>A message you write to send later: we keep it until it’s sent or you delete it. Only you can see it before that. It’s deleted with your account, and with the chat.</li>
         <li>A file a learner sends in a message: the file stays as long as the message. When the learner deletes the message, the file is deleted a minute or two later.</li>
         <li>A class: until the teacher deletes it. A deleted class waits in Recently deleted for 30 days, then it’s deleted for good.</li>
         <li>Chats of a class (the class chat, groups with its learners, and chats between a teacher and a learner): as long as the class. When a class is archived or deleted, people can only read its chats. When the class is deleted for good, its chats are deleted with it, with their messages, voice notes, pictures and files. A teacher of the class can delete one of these chats for good sooner.</li>

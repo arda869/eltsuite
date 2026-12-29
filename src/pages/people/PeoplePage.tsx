@@ -1,5 +1,6 @@
 import { listLine } from '../../lib/chatLast';
 import { ReportNews } from '../../components/ReportNews';
+import { LaterLeft } from '../../messages/later/Waiting';
 import { safetyRows } from '../../components/ReportWindow';
 import { useBlocked } from '../../lib/safety';
 import { useClassChats } from '../../messages/classChat/useClassChats';
@@ -462,6 +463,7 @@ function People() {
               <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s online, and shared files</span><UiIcon name="next" size={16} /></button>
             )}
             {me && <ReportNews me={me.key} />}
+            {me && <LaterLeft me={me.key} chats={every} />}
             {sections.length || folded ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} folded={folded} empty={<p className="pp-none" role="status">{nobody}</p>} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
           </Side>
