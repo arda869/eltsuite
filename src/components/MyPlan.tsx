@@ -1,3 +1,4 @@
+import { AiMonthOut } from '../ai/week';
 import { Link } from 'react-router-dom';
 import { useAccount, useMyOrg } from '../lib/admin';
 import { planOf, VIDEO_WORDS } from '../lib/plans';
@@ -18,6 +19,7 @@ export function MyPlan({ uid }: { uid: string }) {
         {!waiting && !org && <span className="set-row-c"><Link className="btn small-btn" to="/pricing">Compare the plans</Link></span>}
       </div>
       {week.list.length > 0 && <div className="set-row"><WeekBars {...week} /></div>}
+      <AiMonthOut />
       <StorageCard uid={uid} />
     </>
   );

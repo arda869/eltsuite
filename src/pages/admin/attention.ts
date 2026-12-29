@@ -1,3 +1,4 @@
+import type { AiMonth } from './AiWeek';
 import { localDay } from '../../lib/days';
 import { spaceOf } from '../../lib/plans';
 import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
@@ -58,10 +59,11 @@ export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested |
 export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth = 0): Attention[] {
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null): Attention[] {
   const out: Attention[] = [];
   // The month's limit of AI for all teachers together, from 80% (AiWeek.tsx).
-  if (aiMonth) out.push({ k: 'aimonth', n: aiMonth, title: '% of this month’s AI limit is used', text: 'When it runs out, most AI stops for every teacher until next month.', go: { tab: 'ai' }, act: 'See the limit' });
+  if (aiMonth?.out && aiMonth.on) out.push({ k: 'aimonth', n: 100, title: '% of this month’s AI limit is used', text: `Making things with AI has stopped for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'Raise the limit' });
+  else if (aiMonth) out.push({ k: 'aimonth', n: aiMonth.percent, title: '% of this month’s AI limit is used', text: `When it runs out, making ${aiMonth.on ? 'things' : 'tasks, lessons and imports'} with AI stops for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'See the limit' });
   // People who asked for an invitation on the public site, and have had no answer yet.
   if (asking.length) out.push({ k: 'asking', n: asking.length, title: asking.length === 1 ? 'person asked for an invitation' : 'people asked for an invitation', text: names(asking.map((r) => r.name || r.email)), go: { tab: 'codes' }, act: 'See invitations' });
   const nm = (t: Teacher) => t.name || t.email;
