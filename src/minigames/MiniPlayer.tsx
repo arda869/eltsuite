@@ -42,8 +42,6 @@ import { Finger } from './phone/Finger';
 import { arrived } from './phone/cross';
 import { unitOf } from './final';
 import { gameAhead, type Next } from './phone/ahead';
-import { arrived } from './phone/cross';
-import { unitOf } from './final';
 import { HowTo, PausedOnPhone } from './phone/PausedOnPhone';
 import './phone/phone.css';
 

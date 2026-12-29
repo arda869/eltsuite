@@ -22,7 +22,7 @@ export function gameAhead(game: MiniKind, look: MiniLook, still = 800): () => vo
       if (!roomAhead()) return;
       had.add(`${look}/${game}`);
       new Image().src = pictureOf(game, look);
-      quietly(() => import('../MiniPlayer').then(() => (look === 'simple' ? import('../flat/engine') : import('../three/engine'))));
+      quietly(async () => { await import('../MiniPlayer'); await (look === 'simple' ? import('../flat/engine') : import('../three/engine')); });
     };
     if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 3000 }); else go();
   }, still);
