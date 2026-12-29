@@ -102,10 +102,10 @@ export async function speedPlayed(s, base) {
   for (const [width, height] of [[1280, 720], [390, 797]]) {
     await p.setViewportSize({ width, height });
     await faults(p, [{ op: 'get', path: `classes/${demo.classId}/media/${media}_p`, count: 1, delay: 4000 }]);
-    await p.goto(`${base}/learn/${demo.itemId}?task=slowly`); const rate = p.locator('.mp-rate[aria-haspopup=menu]'); await rate.click();
-    const half = p.getByRole('menuitemradio', { name: '0.5×' }); await half.waitFor();
-    const out = await p.getByRole('menuitemradio').evaluateAll((l) => l.filter((b) => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.contains(e); }).map((b) => b.innerText)); assert.deepEqual(out, [], `speeds that can’t be pressed at ${width}`);
-    await half.click(); await p.waitForFunction(() => !document.querySelector('.mp-play').disabled, null, { timeout: 30000 }); await p.locator('.mp-play').click(); await p.waitForFunction(() => window.heard.length);
-    assert.match(await rate.innerText(), /0\.5/); assert.equal(await p.evaluate(() => window.heard.at(-1).playbackRate), 0.5);
+    await p.goto(`${base}/learn/${demo.itemId}?task=slowly`); await p.locator('.mp-play').click(); const more = p.locator('.mp-more-b'); await more.click();
+    const speeds = p.getByRole('group', { name: 'Speed' }).getByRole('button'), half = speeds.filter({ hasText: '0.5×' }); await half.waitFor();
+    const out = await speeds.evaluateAll((l) => l.filter((b) => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !b.contains(e); }).map((b) => b.innerText)); assert.deepEqual(out, [], `speeds that can’t be pressed at ${width}`);
+    await half.click(); await p.locator('.mp-row .wv-c').first().waitFor({ timeout: 30000 }); await p.waitForFunction(() => window.heard.length);
+    assert.equal(await half.getAttribute('aria-pressed'), 'true'); assert.equal(await p.evaluate(() => window.heard.at(-1).playbackRate), 0.5);
   }
 }

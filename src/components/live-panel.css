@@ -156,3 +156,7 @@ html:root .live-popout-head .win-acts { flex-direction: row; gap: 6px; } html:ro
 .spot-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; color: var(--muted); font: 13px/1.4 var(--sans); }
 .spot-btns { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 720px) { .mark-block { grid-template-columns: minmax(0, 1fr); } .mark-paper .am-text { min-height: 0; } }
+/* How often this learner has played a recording that has a number of plays. */
+.plays-given { display: grid; gap: 8px; margin: 0 0 16px; font: 13px/1.4 var(--sans); }
+.plays-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0; }
+.plays-row > span { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; }

@@ -13,6 +13,7 @@ import { teachesIn } from './places.js';
 import { gameLinkNow, makeGameLink } from '../minigames/link.js';
 import { gameIn } from '../minigames/play.js';
 import { issueMediaQrGrantForTeacher, qrGrant, savedMediaMode } from './script-access.js';
+import { partOf, partsIn, samePart } from './recording-part.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You can’t make a code for this lesson.');
@@ -33,7 +34,7 @@ export async function issueLessonCode(db, auth, input) {
   const { classId, itemId, title = '', accent = '', items } = input || {};
   if (![classId, itemId].every(id) || typeof title !== 'string' || !Array.isArray(items) || !items.length || items.length > MAX
     || items.some(x => !x || id(x.mediaId) === id(x.gameId) || !id(x.taskId) || typeof x.title !== 'string' || typeof x.video !== 'boolean')
-    || new Set(items.map(x => x.mediaId ?? x.gameId)).size !== items.length)
+    || new Set(items.map(x => { const p = partOf(x); return (x.mediaId ?? x.gameId) + (p ? `~${p.a}-${p.b}` : ''); })).size !== items.length)
     throw new HttpsError('invalid-argument', 'Choose a lesson with a recording, a video or a game.');
   if (!auth?.uid || auth.token?.proxyBy) throw denied();
   const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
@@ -62,7 +63,7 @@ export async function issueLessonCode(db, auth, input) {
     // plays the sound, and the script stays closed, as a learner's printed codes always did.
     if (!teacher && (!mode || closed)) throw denied();
     const grant = teacher && mode && mode !== 'none' ? (await issueMediaQrGrantForTeacher(db, auth, { classId, itemId, taskId: x.taskId, mediaId: x.mediaId })).grant : '';
-    entries.push({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, title: x.title.trim().slice(0, 200), video: x.video, mediaId: x.mediaId, taskId: x.taskId, grant });
+    entries.push({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, title: x.title.trim().slice(0, 200), video: x.video, mediaId: x.mediaId, taskId: x.taskId, grant, ...(partOf(x) ? { part: partOf(x) } : {}) });
   }
   const list = { classId, itemId, title: title.trim().slice(0, 200), accent: /^[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : '', entries };
   const key = createHash('sha256').update(JSON.stringify(list)).digest('hex');
@@ -76,6 +77,12 @@ export async function issueLessonCode(db, auth, input) {
   const code = newCode();
   await codes.doc(code).create({ ...list, key, by: auth.uid, learner: !teacher, createdAt: new Date() });
   return { code };
+}
+
+/** The part of the recording that plays: the one that was printed, or, if the teacher has changed it, the one there is now. */
+function partNow(content, e) {
+  const parts = partsIn(content, e.mediaId), now = parts.some(p => samePart(p, e.part)) ? e.part : parts[0];
+  return now ? { part: now } : {};
 }
 
 /** What a code opens, without signing in: the lesson's name and its list, each item checked now. */
@@ -116,15 +123,15 @@ export async function openLessonCode(db, input) {
     // A lesson or task the teacher keeps locked: not even its title.
     if (itemSnap.get('locked') || taskSnap.get('locked')) return { ...said, state: 'locked' };
     const task = taskSnap.data();
-    const mode = task && task.kind !== 'section' ? savedMediaMode(await contentOf(taskRef, task), e.mediaId) : null;
-    if (mode) return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode, ...(e.grant ? { grant: e.grant } : {}) };
+    const content = task && task.kind !== 'section' ? await contentOf(taskRef, task) : null, mode = content ? savedMediaMode(content, e.mediaId) : null;
+    if (mode) return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode, ...partNow(content, e), ...(e.grant ? { grant: e.grant } : {}) };
     // The teacher took it out of its task: it plays only if it is in another task of the lesson.
     const now = await elsewhere(e.mediaId);
     if (!now) return { ...said, state: 'gone' };
     if (now.locked) return { ...said, state: 'locked' };
     const moved = savedMediaMode(now.content, e.mediaId);
     const grant = e.grant && moved !== 'none' ? await qrGrant(db, { classId, itemId, taskId: now.id, mediaId: e.mediaId }) : '';
-    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: now.id, mode: moved, ...(grant ? { grant } : {}) };
+    return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: now.id, mode: moved, ...partNow(now.content, e), ...(grant ? { grant } : {}) };
   }));
   return { title, accent, classId, itemId, items, credit: await creditOf(db, author) };
 }

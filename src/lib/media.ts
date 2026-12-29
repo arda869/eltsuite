@@ -1,3 +1,4 @@
+import { playShort } from './oneSound';
 import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { onItsWay } from './onItsWay';
@@ -54,5 +55,5 @@ export function audioUrl(classId: string, id: string) {
 
 export async function playAudio(classId: string, id: string) {
   const url = await audioUrl(classId, id);
-  if (url) await new Audio(url).play().catch(() => {});
+  if (url) await playShort(new Audio(url)).catch(() => {});
 }

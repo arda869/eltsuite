@@ -8,6 +8,8 @@ import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
 import { addGroupSet, autoGroups, familyOf, hereOr, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
 import { PickWhoDraws } from './PickPlay';
+import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
+import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { togetherIn, INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
 import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
@@ -384,6 +386,19 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 )}
               </div>
             )}
+          </section>
+        )}
+        {parts.listening && (
+          <section className="lesson-setting" data-setting="listening">
+            <h3>Listening</h3>
+            <label className="tp-row tp-switch">
+              <span className="tp-tile" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="1.6" /><rect x="16.5" y="14" width="4.5" height="6" rx="1.6" /></svg></span>
+              <span className="tp-main">
+                <span className="tp-label">{caughtLabel()}</span>
+                <span className="tp-sub">{caughtTip()}</span>
+              </span>
+              <input type="checkbox" className="switch" checked={recordingsIn(content).every((x) => x.caught)} onChange={(e) => { keepCaught(e.target.checked); onContent(withCaught(content, e.target.checked)); }} />
+            </label>
           </section>
         )}
         {parts.checking && (

@@ -801,6 +801,62 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['given']) && request.resource.data.get('given', {}) is map;
       }
 
+      // How often a learner has played a recording that has a number of plays. They can only add one to their own;
+      // the class's teachers read it and can give one more.
+      match /plays/{pid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'n', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && pid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.n == 1 && request.resource.data.at == request.time;
+        allow update: if memberOf(classId) && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'at'])
+          && request.resource.data.n == resource.data.n + 1 && request.resource.data.at == request.time;
+        allow update: if teachesClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['more'])
+          && request.resource.data.more == resource.data.get('more', 0) + 1;
+        allow delete: if teachesClass(classId);
+      }
+
+      // “I didn’t catch that”: the moments a learner marked in a recording. A learner reads, changes and clears only their
+      // own; the class's teachers read them. Nobody can write another person's.
+      match /caught/{cid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'm', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && cid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.m is map && request.resource.data.m.size() <= 60 && request.resource.data.at == request.time
+          && (resource == null || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'at']));
+        allow delete: if teachesClass(classId) || (memberOf(classId) && resource.data.uid == request.auth.uid);
+      }
+
+      // The parts of a recording a class played again: totals, with nothing about who added to them. A learner adds one, for
+      // having played it (`all`) or to the parts named in `now`, eight at most; only the class's teachers read them.
+      match /replays/{rid} {
+        function data() { return request.resource.data; }
+        // Each part named goes up by one, and never past how many learners played the recording.
+        function oneMore(i) {
+          return data().now.size() <= i || (data().n[data().now[i]] == resource.data.get('n', {}).get(data().now[i], 0) + 1 && data().n[data().now[i]] <= resource.data.all);
+        }
+        function sameRecording() {
+          return memberOf(classId) && data().keys().hasOnly(['itemId', 'taskId', 'media', 'v', 'all', 'n', 'now'])
+            && data().itemId is string && data().taskId is string && data().media is string && data().v is int && data().now is list
+            && rid == data().taskId + '_' + data().media + '_' + string(data().v);
+        }
+        allow create: if sameRecording() && data().all == 1 && !('n' in data()) && data().now.size() == 0;
+        allow update: if sameRecording() && data().diff(resource.data).affectedKeys().hasOnly(['all', 'now'])
+          && data().all == resource.data.all + 1 && data().now.size() == 0;
+        allow update: if sameRecording() && data().diff(resource.data).affectedKeys().hasOnly(['n', 'now'])
+          && data().n is map && data().n.size() <= 2000 && data().now.size() > 0 && data().now.size() <= 8
+          && data().now.join('.').matches('[0-9]{1,5}([.][0-9]{1,5})*') && data().now.toSet().size() == data().now.size()
+          && data().n.diff(resource.data.get('n', {})).affectedKeys().hasOnly(data().now)
+          && oneMore(0) && oneMore(1) && oneMore(2) && oneMore(3) && oneMore(4) && oneMore(5) && oneMore(6) && oneMore(7);
+        allow read: if viewsClass(classId);
+        allow delete: if teachesClass(classId);
+      }
+
       // The level a learner chose for a task with level versions
       match /levelChoices/{cid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.uid == request.auth.uid);

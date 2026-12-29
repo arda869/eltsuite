@@ -17,6 +17,7 @@ import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
+import { playerJourneys } from './player-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import { practiseJourneys } from './practise-again-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
@@ -2306,9 +2307,9 @@ const J = {
       return control instanceof HTMLButtonElement && !control.disabled;
     });
     await play.click();
-    await s.p.locator('.frame-body .mp-play[aria-label="Pause"]').waitFor();
+    await s.p.locator('.frame-body .mp-play[aria-label^="Pause"]').waitFor();
     await s.p.waitForFunction(() => {
-      const label = document.querySelector('.frame-body .mp-time')?.textContent ?? '';
+      const label = document.querySelector('.frame-body .mp-now')?.textContent ?? '';
       return /0:0[1-3]/.test(label);
     });
     return s;
@@ -5650,7 +5651,11 @@ const J = {
       finally{sessionStorage.removeItem('mockfs-faults');}
       if(!lessonCopyFailed||!read()[sourceTask]||Object.keys(read()).some(k=>k.startsWith('classes/copy-failure-lesson-target/items/')))throw Error('A failed lesson copy changed the source or created an incomplete lesson');
     },{...s.demo,mediaId:copied});
-    await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&mode=player&class='+s.demo.classId+'&media='+copied);await s.p.getByRole('button',{name:'Vocals off · sing-along',exact:true}).waitFor();await s.p.getByRole('button',{name:'Play',exact:true}).click();await s.p.getByRole('button',{name:'Pause',exact:true}).waitFor();await s.p.getByRole('button',{name:'Vocals off · sing-along',exact:true}).click();await s.p.getByRole('button',{name:'Vocals on',exact:true}).waitFor();await s.p.getByRole('button',{name:'Vocals on',exact:true}).click();await s.p.getByRole('button',{name:'Vocals off · sing-along',exact:true}).waitFor();await s.p.getByRole('button',{name:'Pause',exact:true}).waitFor();await axe(s.p,'Copied song vocals-off player',A11Y_FOUND);return s;}finally{await s.ctx.tracing.stop({path:'outputs/song-stems-trace.zip'});}
+    await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&mode=player&class='+s.demo.classId+'&media='+copied);
+    // A song that was saved without its voice plays without it. The switch puts the voice back while it plays.
+    const play=s.p.locator('.mp-play'),along=s.p.getByRole('switch',{name:'Sing along, without the voice'});await play.click();await s.p.locator('.mp-play[aria-label^="Pause"]').waitFor();await s.p.getByRole('button',{name:'More',exact:true}).click();
+    for(const on of ['false','true']){await along.waitFor();if(await along.getAttribute('aria-checked')===on)throw Error('The voice is not as it was saved');await along.click();await s.p.waitForFunction(v=>document.querySelector('.mp-menu [role=switch]')?.getAttribute('aria-checked')===v,on);}
+    await s.p.locator('.mp-play[aria-label^="Pause"]').waitFor();await axe(s.p,'Copied song vocals-off player',A11Y_FOUND);return s;}finally{await s.ctx.tracing.stop({path:'outputs/song-stems-trace.zip'});}
   },
   'Songs: topic-only lyric drafting and non-blocking AI activity': async(b)=>{const s=await session(b);await backgroundSongAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Songs: lesson-linked brief, music styles, exact lyrics and timeline': async (b) => {
@@ -12469,13 +12474,13 @@ const J = {
     // Choose one, play it, go back, choose the next: with the button here and the phone's own Back. Nothing plays by itself.
     await rows.nth(0).getByRole('button').click();
     await phone.getByRole('heading', { name: 'Weekend plans', exact: true }).waitFor();
-    await phone.getByRole('button', { name: 'Play', exact: true }).click();
-    await phone.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play Weekend plans', exact: true }).click();
+    await phone.getByRole('button', { name: 'Pause Weekend plans', exact: true }).waitFor();
     await axe(phone, 'Listen and watch player', A11Y_FOUND);
     await phone.getByRole('button', { name: 'Back to the list', exact: true }).click();
     await rows.nth(1).getByRole('button').click();
     await phone.getByRole('heading', { name: 'At the airport', exact: true }).waitFor();
-    await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play At the airport', exact: true }).waitFor();
     if (await phone.locator('.mp').count() !== 1) throw Error('One player at a time.');
     await phone.goBack();
     await rows.nth(2).waitFor();
@@ -12505,7 +12510,7 @@ const J = {
     }, code);
     await phone.goto(`${BASE}/p/${alone}`);
     await phone.getByRole('heading', { name: 'At the airport', exact: true }).waitFor();
-    await phone.getByRole('button', { name: 'Play', exact: true }).waitFor();
+    await phone.getByRole('button', { name: 'Play At the airport', exact: true }).waitFor();
     if (await phone.locator('.pl-list, .pl-back').count()) throw Error('One recording should open its player, with no list.');
     await phone.goto(`${BASE}/p/aaaaaaaaaaaa`);
     await phone.getByRole('heading', { name: 'We couldn’t find this page' }).waitFor();
@@ -12555,6 +12560,7 @@ const J = {
   ...Object.fromEntries(Object.entries(betterRecordings).map(([name, run]) => [name, async (b) => { const s = await session(b); await run(s, BASE, (p, what) => axe(p, what, A11Y_FOUND)); return s; }])),
   ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...playerJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...practiseJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...learnerChangeJourneys({ session, BASE }),

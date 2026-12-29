@@ -247,7 +247,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   if (step === 'done') return (
     <>
       <ListenView name={name} onName={(to) => { typed.current = true; named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
-        card={<SoundCard url={url} length={shape?.duration ?? made.current?.duration ?? 0} />}
+        card={<SoundCard title={name} url={url} length={shape?.duration ?? made.current?.duration ?? 0} />}
         changes={inLesson || !shape ? [] : [
           ...(failed ? [{ words: failed }] : []),
           ...(busy ? [{ words: 'Changing the recording…' }] : undo.length ? [{ words: undo[undo.length - 1].words, label: 'Undo', go: () => { wear(undo[undo.length - 1].was); setUndo(undo.slice(0, -1)); setFailed(''); void keeper.flush(); } }] : []),

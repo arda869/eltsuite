@@ -26,9 +26,6 @@
 :root[data-theme='dark'] :is(.menu,.apps-pop,.sel-list,.ctx-menu) { border:1px solid var(--hair-strong); box-shadow:0 12px 36px var(--shadow); }
 :root :is(.btn,.sel-btn):focus-visible { outline:2px solid var(--accent-text); outline-offset:3px; }
 /* The saved player also fits a narrow Resources inspector. */
-.mp-bar { flex-wrap:wrap; }
-.mp-bar .mp-wave { flex:1 1 80px; }
-.mp-bar .btn { max-width:100%; white-space:normal; height:auto; min-height:28px; }
 @media(max-width:700px) {
   :root { --suite-gutter:8px; --suite-header-height:60px; --suite-space:12px; }
   :root .suite-topbar .suite-mark b { max-width:145px; font-size:17px; }

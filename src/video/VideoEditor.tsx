@@ -1,3 +1,4 @@
+import { useSoundTurn } from '../lib/useSoundTurn';
 import { hintOf, pressed, tipOf, useShortcutPlace, type ShortcutId } from "../lib/shortcuts";
 import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
@@ -500,6 +501,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   useEffect(() => {
     if (engine.current) engine.current.range = !loop || recording ? null : stretch ?? { a: 0, b: long };
   });
+  useSoundTurn(playing, () => { engine.current?.pause(); setPlaying(false); });
   const play = () => {
     if (playing) {
       engine.current?.pause();

@@ -1,3 +1,4 @@
+import { playShort } from './oneSound';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import type { Accent } from './phonemes';
@@ -37,7 +38,7 @@ export async function playSound(a: Accent, id: string, by?: string, fromTeacher 
   if (!src) return false;
   playing?.pause();
   playing = new Audio(src);
-  await playing.play().catch(() => {});
+  await playShort(playing).catch(() => {});
   return true;
 }
 

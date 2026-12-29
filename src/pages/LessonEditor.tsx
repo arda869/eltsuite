@@ -1,3 +1,7 @@
+import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
+import { useClassHere } from '../media/soundReady';
+import { MissedInTask } from '../media/CaughtUi';
+import { OwnScreen } from '../media/HearAlike';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -620,6 +624,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
+  useClassHere(teachingHere ? inLesson : null);
   const hereIds = teachingHere ? inLesson.map((p) => p.learnerId) : undefined; // who groups made now are made from
   const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
   // Flashcards race: the sets in this lesson, and the learners in it now.
@@ -1136,6 +1141,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chats stay out of the way while you teach or present.
   useHideMessages(mode === 'teach' || mode === 'present');
+  // A recording goes on while the teacher moves to another task, where there is a foot to stop it from.
+  useLessonSounds(itemId, mode === 'edit' || phone ? [] : tasks.map((t) => t.id));
   // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
   const startMade = useRef('');
   useEffect(() => {
@@ -2558,6 +2565,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       )}
     </span>
   ) : null;
+  // What learners didn’t catch, with names at a press: only where the class can’t see it. Full screen and a shared screen are
+  // what learners see, and so is the page while the live answers have a window of their own.
+  const since = live?.startedAt?.toMillis?.() ?? Infinity, ownScreen = useMemo(() => (teachScreen && !present && !sharingScreen && !popout ? { since } : null), [teachScreen, present, sharingScreen, !!popout, since]);
   const livePanel = task && draft && previewKey && liveReady && livePlace.render ? (
             <LivePanel
               classId={classId}
@@ -2579,6 +2589,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               top={toolsInPane && !popout && !callDocked ? classTools : undefined}
               pane={{ ...(popout && !callDocked ? { only: ['people', 'task'], tab: popTab, onTab: setPopTab } : { tab: paneTab, onTab: setPaneTab }), hand: hands.length + stuckN > 0, note: toolsNote, onClose: phone && panels.right ? panels.toggleRight : undefined, video: videoStart, chat: lessonChat, task: nb.open && canNotebook ? 'Page' : undefined }}
               instead={nb.open && canNotebook ? <div ref={setNbPane} /> : undefined}
+              missed={popout ? <MissedInTask classId={classId} taskId={task.id} content={previewKey.content} since={since} /> : undefined}
               tools={draft && pickWayNow ? <>
                 {picksIn(draft.content).length > 0 && <PickPlay content={draft.content} way={pickWayNow} onChange={(content) => change({ content })} />}
                 <MiniTools content={draft.content} way={pickWayNow} finals={finals} onChange={(content) => change({ content })} />
@@ -3167,7 +3178,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {!preview && <AnnotationLayer itemId={itemId} container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}
                   {!preview && fam.length > 1 && famMain && <TeacherVersionComparison classId={classId} itemId={itemId} taskId={famMain.id} />}
-                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><MiniTogether.Provider value={preview ? null : miniTogether}><MiniFinals.Provider value={preview ? null : finals}><TaskRenderer
+                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><MiniTogether.Provider value={preview ? null : miniTogether}><MiniFinals.Provider value={preview ? null : finals}><OwnScreen.Provider value={ownScreen}><TaskRenderer
                     content={previewKey?.content ?? null}
                     responses={!preview && copies.active ? copies.responses : previewResponses}
                     onChange={(id, v) => (!preview && copies.active ? copies.write(id, v) : setPreviewResponses((r) => ({ ...r, [id]: v })))}
@@ -3191,10 +3202,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     pickTogether={pickWayNow === 'class'}
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, itemId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
-                  /></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
+                  /></OwnScreen.Provider></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                   {lessonCredits}
                 </div>
                 {(!phoneTeach || copies.active) && <div className="frame-foot">
+                  <SoundFoot itemId={itemId} onOpen={(id) => id !== selected && select(id, true)} />
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : `${byTouch() ? 'Tap' : 'Click'} a question to show its answer to the class`}</span>
                   {!phoneTeach && <span className="foot-acts">
                     {!preview && qCount > 0 && (

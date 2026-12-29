@@ -19,6 +19,7 @@ import { isOldScript, readOldScript } from '../lib/oldScript';
 import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
+import { heardOf } from '../lib/recordingPart';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Selection } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
@@ -840,6 +841,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     extensions: [
       Extension.create({name:'questionSpellingOverride',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{spellingOverride:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-spelling-override'),renderHTML:(attrs:Record<string,unknown>)=>attrs.spellingOverride?{'data-spelling-override':''}:{}}}}];}}),
       Extension.create({name:'questionNoCorrectAnswer',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{noCorrectAnswer:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-no-correct-answer'),renderHTML:(attrs:Record<string,unknown>)=>attrs.noCorrectAnswer?{'data-no-correct-answer':''}:{}}}}];}}),
+      // Where its answer is said (src/lib/recordingPart.ts).
+      Extension.create({ name: 'questionHeard', addGlobalAttributes: () => [{ types: [...QUESTION_TYPES], attributes: { heard: { default: null, parseHTML: (el: HTMLElement) => { try { return heardOf(JSON.parse(el.getAttribute('data-heard') ?? 'null')); } catch { return null; } }, renderHTML: (a: Record<string, unknown>) => (a.heard ? { 'data-heard': JSON.stringify(a.heard) } : {}) } } }] }),
       StarterKit.configure({ heading: { levels: [3] }, orderedList: false, listItem: false }),
       HeadingSigns,
       // A list item may start with a dialogue (1. A: … B: …) as well as a paragraph.

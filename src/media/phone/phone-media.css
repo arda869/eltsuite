@@ -51,13 +51,8 @@
 .pm-name input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 14px; border: 1px solid var(--pm-text); border-radius: 14px; background: var(--paper); color: var(--ink); font: 600 18px/1.3 var(--serif); }
 .pm-name input:focus-visible { outline: 2px solid var(--pm-text); outline-offset: 0; }
 .pm-card { padding: 20px; border: 1px solid var(--hair); border-radius: 18px; background: var(--paper); }
+.pm-player { --accent: #3f7a50; --accent-text: var(--pm-text); } .pm-player .mp { max-width: none; }
 .pm-failed { display: grid; justify-items: start; gap: 12px; font: 16px/1.5 var(--sans); } .pm-failed .btn { height: 44px; }
-.pm-wave { position: relative; display: flex; align-items: center; justify-content: space-between; height: 72px; }
-.pm-wave i { width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 26%, var(--paper)); } .pm-wave i.on { background: var(--pm-text); }
-.pm-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; } .pm-wave:has(input:focus-visible) { outline: 2px solid var(--pm-text); outline-offset: 4px; border-radius: 8px; }
-.pm-times { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font: 14px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
-.pm-play { display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 8px; }
-.pm-play button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; } .pm-skip { width: 52px; height: 52px; background: none; color: var(--ink); } .pm-go { width: 70px; height: 70px; background: var(--pm); color: #fff; } .pm-play button:disabled { opacity: .5; }
 .pm-script h2 { margin-bottom: 8px; font: 600 15px/1.3 var(--sans); } .pm-script p { margin-top: 6px; font: 16.5px/1.5 var(--serif); } .pm-script b { color: var(--pm-text); } .pm-script .pm-writing { color: var(--muted); font: 15px/1.5 var(--sans); }
 .pm-tidy { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; } .pm-tidy p { margin: 0; font: 16px/1.4 var(--sans); } .pm-tidy .btn { flex: none; min-width: 96px; height: 44px; justify-content: center; }
 .pm-line { display: flex; align-items: flex-start; gap: 8px; } .pm-line p { flex: 1; min-width: 0; padding: 4px 0; } .pm-line .sx-sayagain { flex: none; margin: -4px -12px 0 0; }

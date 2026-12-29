@@ -1,3 +1,4 @@
+import { SoundPlayer } from '../../media/Player';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -111,7 +112,7 @@ function Kept({ r }: { r: Report }) {
   return (
     <>
       {pics.map((p, i) => <img key={i} className="rq-pic" src={p} alt="A picture in the reported message" />)}
-      {sound && <audio controls src={sound} aria-label="The reported voice note" />}
+      {sound && <SoundPlayer url={sound} title="The reported voice note" />}
     </>
   );
 }

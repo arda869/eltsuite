@@ -1,3 +1,4 @@
+import { playShort } from '../lib/oneSound';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { learnerMayPlay } from '../lib/liveAudio';
@@ -32,7 +33,7 @@ export function usePlay(from: From, /** An example, which waits while the teache
       mine.current = playing = a;
       a.onended = a.onpause = () => { if (mine.current === a) set(''); };
       if (range) { a.currentTime = Math.max(0, range.s - 0.08); a.ontimeupdate = () => { if (a.currentTime >= range.e + 0.12) a.pause(); }; }
-      await a.play();
+      await playShort(a);
       set('on');
     } catch (e) { if ((e as Error).name !== 'AbortError') set('failed'); }
   };

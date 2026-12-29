@@ -1,3 +1,7 @@
+import { PlaysGiven } from './PlaysGiven';
+import { KeepPlays } from '../media/HearAlike';
+import { MarkedBy } from '../media/CaughtUi';
+import { ReplayedMost } from '../media/ReplayedMost';
 import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
@@ -82,6 +86,7 @@ type Props = {
   people?: React.ReactNode;
   /** Settings for what the task holds that are changed while teaching (how a pack of cards is played). */
   tools?: React.ReactNode;
+  /** In a window of its own: what learners didn’t catch in the task’s recordings. */ missed?: React.ReactNode;
   /** The class isn't at a task (the notebook is open): this stands where the task's answers were. */
   instead?: React.ReactNode;
   onNotes?: (v: string) => void;
@@ -164,7 +169,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ show, onShown, classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ show, onShown, classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, missed, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   // The task as it is shown, and below every answer in the places shown (lib/keptPlaces.ts).
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
   const placeKey = `${classId}:${taskId}`;
@@ -351,6 +356,8 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
           ))}
         </div>
       )}
+      {missed}
+      {!exam && <ReplayedMost classId={classId} taskId={taskId} content={saved} />}
       {/* A task with nothing to answer (a timer, a text) has no one to count. */}
       {qs.length > 0 && way !== 'class' && <>
       <div className="lp-status" role="group" aria-label={way === 'groups' ? 'Show groups' : 'Show learners'}>
@@ -628,11 +635,13 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
+      {!group && <PlaysGiven classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
+      {!group && <MarkedBy classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div ref={formBox} className={'detail-body' + (about ? ' is-marking' : '')}>
-          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
+          <KeepPlays.Provider value={null}><TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
-            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} />
+            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></KeepPlays.Provider>
         </div>}
         {onSpotlight && answer && questions.some(q => !isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">

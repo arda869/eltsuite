@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
+import type { Span } from '../lib/recordingPart';
 import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
 import { PlayShell } from './PlayShell';
@@ -12,7 +13,7 @@ import { PlayShell } from './PlayShell';
 // Listening 1, Listening 2, Video 1, Game 1. Choosing one opens its player, or the game (MinigamePage.tsx); Back, here or on the phone, returns to the
 // list. With only one there is no list. The list is as it was printed; the server checks each item every time
 // (functions/media/lesson-code.js).
-type Entry = { label: string; video: boolean; /** A minigame, and the code of its link. */ game?: boolean; link?: string; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string };
+type Entry = { label: string; video: boolean; /** A minigame, and the code of its link. */ game?: boolean; link?: string; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string; /** Only this part of the recording. */ part?: Span };
 type Lesson = { title: string; accent: string; classId: string; itemId: string; items: Entry[]; credit?: Credit };
 
 const WHY = { locked: 'Your teacher hasn’t opened this yet.', gone: 'We couldn’t find this. Ask your teacher.' };
@@ -105,7 +106,7 @@ function Item({ lesson, x }: { lesson: Lesson; x: Entry }) {
   const m = useManifest(lesson.classId, x.mediaId);
   const mode = ['karaoke', 'after', 'button', 'none'].includes(x.mode ?? '') ? (x.mode as ScriptMode) : 'none';
   if (m === null) return <p className="play-note">{WHY.gone}</p>;
-  return <MediaPlayer bare classId={lesson.classId} mediaId={x.mediaId!} itemId={lesson.itemId} taskId={x.taskId} qrGrant={x.grant} manifest={m} scriptMode={mode} />;
+  return <MediaPlayer bare classId={lesson.classId} mediaId={x.mediaId!} itemId={lesson.itemId} taskId={x.taskId} qrGrant={x.grant} manifest={m} scriptMode={mode} part={x.part} />;
 }
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', viewBox: '0 0 24 24', 'aria-hidden': true } as const;

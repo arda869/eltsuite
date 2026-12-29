@@ -94,6 +94,8 @@ import { RevealBlock } from '../editor/Reveal';
 import { NextSub, subLetter, subShown, subTasksOf, useOpenSubs } from '../editor/SubTask';
 import type { CoverMode, CoverProps } from '../editor/PicEdit';
 import { MediaPlayer } from '../media/Player';
+import { HearPart } from '../media/HearPart';
+import { inside, partOf, soundsIn } from '../lib/recordingPart';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { SayActivity } from '../pronunciation/SayActivity';
 import type { SayAnswer } from '../pronunciation/model';
@@ -353,6 +355,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const [picked, setPicked] = useState<string | null>(null); // word picked from a word bank
   const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string; under: boolean } | null>(null); // half-made match
   const hidden = (id: string) => !!hideAnswers && !revealed?.[id]; // “Try again” keeps the answers back, until the teacher shows them to the class
+  const sounds = useMemo(() => soundsIn(content), [content]), checkedNow = (id: string) => (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const checkedId = (id: string) => !ungraded.has(id) && (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!results);
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
@@ -1075,14 +1078,17 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
 
   // Hints and feedback for wrong answers, shown under the line they belong to.
   const notesFor = (node: JSONContent) => {
-    if (!results) return null;
+    if (!resultsIn && !revealedIn) return null;
     const ids: string[] = [];
     const collect = (x: JSONContent) => {
       if (x.attrs?.id && QTYPES.includes(x.type ?? '')) ids.push(x.attrs.id);
       x.content?.forEach(collect);
     };
     collect(node);
-    const notes = ids
+    // Checked, or shown by the teacher: the part of the recording with the answer.
+    const heard = ids.flatMap((id) => { const at = (checkedNow(id) && resultsIn?.[id]?.heard) || revealedIn?.[id]?.heard, on = at && sounds.filter((s) => s.media === at.media).map((s) => inside(at, s.part)).find(Boolean); return on ? [{ id, at: { media: at.media, ...on } }] : []; });
+    const hear = heard.length > 0 && <div className="hps">{heard.map(({ id, at }) => <HearPart key={id} at={at} taskId={boardMe?.taskId ?? taskId} teacher={!!teacher} said={said(id)} n={heard.length > 1 ? <sup className="q-num">{numbers[id]}</sup> : undefined} />)}</div>;
+    const notes = !results ? [] : ids
       .map((id) => {
         const e = results[id];
         if (!e || scoreQuestion(e, responses[id]).got === scoreQuestion(e, responses[id]).max) return null;
@@ -1099,8 +1105,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         return text ? { id, text: marked?.content?.length ? <RichInline nodes={inlineOf(marked)} classId={classId} /> : text } : null;
       })
       .filter(Boolean) as { id: string; text: ReactNode }[];
-    if (!notes.length) return null;
-    return (
+    if (!notes.length) return hear || null;
+    return (<>
       <div className={'q-notes' + (hideAnswers ? ' hint' : '')}>
         {notes.map((nt) => (
           <span key={nt.id}>
@@ -1109,7 +1115,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {nt.text}
           </span>
         ))}
-      </div>
+      </div>{hear}</>
     );
   };
 
@@ -1505,11 +1511,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'speakingPractice':
         return <SpeakingActivity key={key} config={node.attrs as SpeakingConfig} classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} teacher={!!teacher} classmates={classmates} disabled={locked} />;
       case 'inlineMedia':
-        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
+        return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} part={partOf(node.attrs)} teaching={teacher} pauses={pauseUse} caught={node.attrs.caught === true} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
       case 'media':
         return node.attrs?.media ? (
           <div key={key} data-bk={key} className="task-media">
-            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <MomentNotes itemId={itemId} taskId={taskId} classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
+            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} part={partOf(node.attrs)} teaching={teacher} pauses={pauseUse} caught={node.attrs.caught === true} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <MomentNotes itemId={itemId} taskId={taskId} classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
           </div>
         ) : null;
       case 'linkCard':

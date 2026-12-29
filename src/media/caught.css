@@ -1,0 +1,31 @@
+/* “I didn’t catch that” (CaughtUi.tsx). */
+.mp-catch { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: 36px; margin: 0 4px; padding: 0 12px 0 8px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); color: var(--ink); font: 600 13.5px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.mp-catch:hover { border-color: var(--accent); } .mp-catch[data-done] { border-color: var(--accent-text); color: var(--accent-text); }
+/* “Marked” takes the same room as the words it stands for, so nothing beside it moves. */
+.mp-catch-t { display: grid; min-width: 118px; text-align: left; }
+.mp-catch:focus-visible, .cau button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.mp-catch { position: relative; } .mp-catch::before { content: ''; position: absolute; inset: -5px -5px; } /* 44 px for a finger */
+/* A narrow player keeps its wave: the plays left were said before Play, and ••• has only the volume. */
+@container (max-width: 460px) { .mp-row:not(.mp-inline *) > .mp-plays:has(~ .mp-catch) { display: none; } }
+@container (max-width: 400px) { .mp-row:not(.mp-inline *) > :is(.mp-catch ~ .mp-more, .mp-time:has(~ .mp-catch):has(~ .mp-script-b)) { display: none; } }
+.mp-dot { position: absolute; bottom: 3px; z-index: 1; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--accent-text); box-shadow: 0 0 0 1.5px var(--paper); pointer-events: none; }
+.mp-inline > .mp-row > .mp-catch { height: 24px; margin: 0; padding: 0 8px; border: 0; background: none; font-size: 13px; } .mp-inline .mp-catch-t { min-width: 0; }
+
+/* What was marked: under the player for a learner, and for the teacher. */
+.cau { display: block; margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 10px; font: 14px/1.4 var(--sans); }
+.mp > .cau { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.cau p { margin: 0; } .cau-head { font-weight: 600; }
+.cau-row { display: flex; flex-wrap: wrap; align-items: center; margin-left: -8px; }
+.cau-at { min-width: 36px; padding: 0 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cau-b { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font: 600 13.5px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.cau-b:hover:not(:disabled) { background: var(--surface); } .cau-b:disabled { color: var(--muted); cursor: default; } .cau-b[aria-pressed='true'] { background: var(--tint-strong); }
+.cau-got { margin-left: auto; color: var(--ink); }
+.cau-words { flex-basis: 100%; padding: 0 8px 8px 48px; font-size: 15px; }
+.cau-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cau-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cau-of { flex: none; margin-right: -10px; }
+.cau-n { min-width: 0; text-align: left; height: 36px; padding: 0; border: 0; background: none; color: var(--ink); font: 14px/1.3 var(--sans); text-decoration: underline; text-decoration-color: var(--hair-strong); text-underline-offset: 4px; cursor: pointer; } .cau-n:hover { text-decoration-color: currentColor; }
+.cau-names { padding-bottom: 4px; color: var(--muted); }
+html:root[data-phone] .cau :is(.cau-b, .cau-n, .btn) { height: 44px; } html:root[data-phone] .cau-b { padding: 0 8px; }
+.cau-part { display: flex; align-items: center; gap: 4px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 4px 0; border: 0; background: none; color: var(--ink); font: 14px/1.4 var(--sans); text-align: left; cursor: pointer; } .cau-part svg { flex: none; color: var(--accent-text); } .cau-part:hover .cau-said { text-decoration: underline; text-underline-offset: 3px; }
+.cau-again { align-items: flex-start; } .cau-again > svg { flex: none; margin-top: 3px; } .cau-again .cau-said { display: -webkit-box; flex: 1; padding: 0 4px; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .cau-many { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; } .cau p.cau-foot { padding-top: 4px; color: var(--muted); font-size: 12.5px; }
+@media print { .cau { display: none; } }

@@ -1,9 +1,10 @@
 import { CantOpen } from '../components/CantOpen';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../lib/firebase';
 import { useManifest } from '../lib/archive';
+import { spanOf } from '../lib/recordingPart';
 import type { Credit } from '../lib/credit';
 import { MediaPlayer, type ScriptMode } from '../media/Player';
 import { PlayShell } from './PlayShell';
@@ -14,6 +15,8 @@ export function PlayPage() {
   const { classId = '', mediaId = '' } = useParams();
   const [q] = useSearchParams();
   const s = q.get('s') as ScriptMode | null;
+  // Only a part of the recording: p=20.5-65.
+  const p = q.get('p') ?? '', part = useMemo(() => { const [a, b] = p.split('-').map(Number); return p ? spanOf({ a, b }) : null; }, [p]);
   const m = useManifest(classId, mediaId);
   const [page, setPage] = useState<{ credit: Credit } | null | undefined>();
   useEffect(() => {
@@ -35,7 +38,7 @@ export function PlayPage() {
       ) : (
         <div className="pl-one">
           {m.title && <h1 className="pl-title">{m.title}</h1>}
-          <MediaPlayer bare classId={classId} mediaId={mediaId} itemId={q.get('i') || undefined} taskId={q.get('t') || undefined} qrGrant={q.get('g') || undefined} manifest={m} scriptMode={s && ['karaoke', 'after', 'button', 'none'].includes(s) ? s : 'karaoke'} />
+          <MediaPlayer bare classId={classId} mediaId={mediaId} itemId={q.get('i') || undefined} taskId={q.get('t') || undefined} qrGrant={q.get('g') || undefined} manifest={m} part={part} scriptMode={s && ['karaoke', 'after', 'button', 'none'].includes(s) ? s : 'karaoke'} />
         </div>
       )}
     </PlayShell>

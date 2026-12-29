@@ -1,3 +1,4 @@
+import { useSoundTurn } from '../lib/useSoundTurn';
 import { tapWords } from '../lib/tapWords';
 import { FileName } from '../components/FileName';
 import { Choice, Do, Flip, Row, StretchActions } from './PaneRows';
@@ -338,6 +339,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setPlaying(false);
     setMeter(0);
   };
+  useSoundTurn(playing, stop);
   useEffect(() => () => (stop(), void ctx.current?.close()), []);
   const wanted = useRef<[number, number?] | null>(null); // Play pressed before the first mix was ready
   const playFrom = (t: number, until?: number, buf = mix) => {

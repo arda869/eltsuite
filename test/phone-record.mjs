@@ -51,7 +51,7 @@ async function record(s, BASE, axe) {
     assert.doesNotMatch(await d.locator('.pm').innerText(), /\bsav(e|ed|ing)\b/i);
     // Its own name, and 5 seconds on and back.
     await name.fill('At the café: ordering lunch'); await name.press('Enter'); await until(d, 'the name isn’t kept', async () => (await kept(d))[0].name === 'At the café: ordering lunch'); assert.equal((await kept(d)).length, 1);
-    const place = d.getByRole('slider', { name: 'Place in the recording' }); await button(d, 'Play').tap(); await button(d, 'Pause').tap(); await button(d, 'Forward 5 seconds').tap(); assert.ok(+(await place.inputValue()) > 3); await button(d, 'Back 5 seconds').tap(); assert.ok(+(await place.inputValue()) < 2);
+    const place = d.getByRole('slider', { name: 'Place in the recording' }); const at5 = () => place.getAttribute('aria-valuenow').then(Number); await d.locator('.mp-play').tap(); await d.locator('.mp-play[aria-label^=Pause]').tap(); await place.focus(); await d.keyboard.press('ArrowRight'); assert.ok(await at5() >= 3); await button(d, 'Back 5 seconds').tap(); assert.ok(await at5() < 2);
     // Into a lesson, at its end.
     if (w === 390) {
       await button(d, 'Add to a lesson').tap(); const add = d.getByRole('dialog', { name: 'Add to a lesson' }); await add.waitFor(); await add.getByRole('radio').nth(1).tap(); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to lesson').tap(); await add.waitFor({ state: 'detached' });
@@ -61,12 +61,12 @@ async function record(s, BASE, axe) {
     await button(d, 'Record another').tap(); await button(d, 'Stop').waitFor(); await say(d, 3); await button(d, 'Cancel').tap(); await button(d, 'Delete recording').tap(); await d.waitForURL(/\/media$/); await until(d, 'what was thrown away is kept', async () => !(await takes(d))); assert.equal((await kept(d)).length, 1); assert.equal(await live(d), 0);
     // Your recordings: tap one and it plays; a swipe has Share and Delete, with Undo.
     const row = d.locator('.pm-rows li', { hasText: 'At the café' }); await row.waitFor(); await fingers(d, '.pm-rows', `the rows ${at}`); await axe(d, `Your recordings ${at}`); await pic(d, `home-${w}`);
-    await row.locator('a').tap(); await name.waitFor(); await button(d, 'Pause').waitFor(); await d.getByText('Of course.').waitFor(); await d.getByRole('link', { name: 'Back to Media Editor' }).tap(); await row.waitFor();
+    await row.locator('a').tap(); await name.waitFor(); await d.locator('.mp-play[aria-label^=Pause]').waitFor(); await d.getByText('Of course.').waitFor(); await d.getByRole('link', { name: 'Back to Media Editor' }).tap(); await row.waitFor();
     await row.scrollIntoViewIfNeeded(); const b = await row.boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); await d.locator('.row-swipe').getByRole('button', { name: 'Delete' }).tap(); if (w === 390) { await d.getByText('A lesson uses the recording:').waitFor(); await button(d, 'Delete recording').tap(); } await row.waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row.waitFor();
     // See all: the whole list, and the other ways to make a sound or a video.
     await button(d, 'See all').tap(); await d.locator('.af-row', { hasText: 'At the café' }).waitFor(); await button(d, 'Make').tap(); await d.getByRole('button', { name: /^Make a listening/ }).waitFor(); await wide(d, at); await d.waitForTimeout(400); await axe(d, `Ways to make a recording ${at}`); await pic(d, `ways-${w}`); await button(d, 'Close').tap(); await back(d); await button(d, 'Record').waitFor();
     // From My Files, a tap plays it too, and the arrow goes back there.
-    if (w === 390) { await d.goto(`${BASE}/my-files`); await d.getByText('At the café: ordering lunch').first().tap(); await name.waitFor(); await button(d, 'Pause').waitFor(); await d.getByRole('link', { name: 'Back to My Files' }).tap(); await d.waitForURL(/\/my-files/); }
+    if (w === 390) { await d.goto(`${BASE}/my-files`); await d.getByText('At the café: ordering lunch').first().tap(); await name.waitFor(); await d.locator('.mp-play[aria-label^=Pause]').waitFor(); await d.getByRole('link', { name: 'Back to My Files' }).tap(); await d.waitForURL(/\/my-files/); }
     await d.context().close();
   }
 }

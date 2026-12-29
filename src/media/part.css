@@ -1,0 +1,22 @@
+/* Choosing a part of a recording (PartPick.tsx), and hearing one under a question (HearPart.tsx). */
+.pt { display: flex; flex-direction: column; gap: 8px; }
+.pt-top { display: flex; align-items: center; gap: 8px; } .pt-top .mp-play { flex: none; margin-left: -4px; }
+.pt-wave { position: relative; flex: 1; min-width: 0; margin: 4px 8px 4px 4px; }
+.pt-h { position: absolute; top: -4px; bottom: -4px; z-index: 1; width: 24px; margin-left: -12px; cursor: ew-resize; touch-action: none; }
+.pt-h::before { content: ''; position: absolute; inset: 0 10px; border-radius: 4px; background: var(--accent-text); }
+.pt-h::after { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; height: 16px; margin-top: -8px; border-radius: 6px; background: var(--accent-text); }
+.pt-h:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; border-radius: 6px; }
+.pt-times { display: flex; align-items: flex-end; gap: 8px; } .pt-times .el-field { flex: 1 1 0; } .pt-times .btn { flex: none; }
+.pt-list { position: relative; display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; margin: 0 -8px; }
+.pt-list button { display: flex; gap: 8px; flex: none; box-sizing: border-box; min-height: 36px; padding: 8px; border: 0; border-radius: 0; background: none; color: var(--ink); font: 400 13px/1.45 var(--sans); text-align: left; cursor: pointer; }
+.pt-list button:hover { background: var(--surface); } .pt-list button[aria-pressed='true'] { background: var(--tint-strong); }
+.pt-list button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.pt-at { flex: none; min-width: 30px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.hps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.hp { position: relative; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--hair-strong); border-radius: 99px; background: var(--paper); color: var(--accent-text); font: 600 13px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.hp:hover { border-color: var(--accent); } .hp:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.hp::before { content: ''; position: absolute; inset: -7px 0; } /* 44 px for a finger */
+.hp .q-num { margin: 0; } .hp > span { min-width: 88px; text-align: left; }
+.match-q > .hps { grid-column: 1 / -1; }
+@media print { .hps { display: none; } }

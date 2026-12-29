@@ -1,5 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Msg } from '../../lib/chat';
+import { endPlaying, showPaused, showPlaying } from '../../lib/nowPlaying';
+import { keepPitch } from '../../media/sounds';
+import { claimSound, releaseSound } from '../../lib/oneSound';
 import { heardIt, markHeard, voiceUrl } from './voice';
 
 // One player for every voice note, so only one is ever heard. It is one sound element for the whole visit: a phone lets a
@@ -21,10 +24,11 @@ let real = false; // the note is in the element, not the silence
 function sound() {
   if (el) return el;
   el = new Audio();
+  keepPitch(el);
   const mark = () => { if (el && real && now) { places.set(keyOf(now), el.currentTime); set({ time: el.currentTime }); } };
   const tick = () => { mark(); frame = requestAnimationFrame(tick); };
-  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'voice' })); };
-  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); };
+  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); claimSound(told, pause); showPlaying(told, { title: 'Voice note', play: () => { if (now) void play(now); }, pause, back: () => { if (now) seek(now, Math.max(0, state.time - 5)); } }); };
+  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); releaseSound(told); showPaused(told); };
   // A page in the background gets no frames, but the note plays on.
   el.ontimeupdate = () => { if (document.hidden) mark(); };
   el.onerror = () => { if (real) set({ on: false, loading: false, error: true }); };
@@ -33,17 +37,15 @@ function sound() {
     const was = now;
     places.delete(keyOf(was)); set({ on: false, time: 0 });
     const next = after(was);
-    if (next) void play(next);
+    if (next) void play(next); else endPlaying(told);
   };
-  // Another sound in the app starts: this one stops.
-  window.addEventListener('elt:sound', (e) => { if ((e as CustomEvent).detail !== 'voice') pause(); });
-  document.addEventListener('play', (e) => { if (e.target !== el) pause(); }, true);
   return el;
 }
 export const pause = () => { turn++; if (state.loading) set({ loading: false }); if (real) el?.pause(); };
 export async function play(n: Note, from?: number) {
   const a = sound(), key = keyOf(n), mine = ++turn, same = real && !!now && keyOf(now) === key && !state.error;
   const at = from ?? places.get(key) ?? 0;
+  claimSound(told, pause); // what was playing stops at the press, not when this one is here
   if (!same) {
     a.pause(); real = false; now = n;
     set({ key, on: false, loading: true, time: at, error: false });
@@ -83,7 +85,7 @@ export function useVoiceList(chatId: string, me: string, msgs: Msg[] | null) {
   useEffect(() => {
     const l = mine.current;
     lists.set(chatId, l);
-    return () => { if (lists.get(chatId) !== l) return; lists.delete(chatId); if (now?.chatId === chatId) pause(); };
+    return () => { if (lists.get(chatId) !== l) return; lists.delete(chatId); if (now?.chatId === chatId) { pause(); endPlaying(told); } };
   }, [chatId]);
   // A note that is taken back while it plays goes quiet.
   useEffect(() => { if (now?.chatId === chatId && state.on && msgs?.some((x) => x.id === now!.m.id && x.deleted)) pause(); }, [chatId, msgs]);

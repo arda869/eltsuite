@@ -1,3 +1,4 @@
+import { claimSound, quietSounds, releaseSound } from '../../lib/oneSound';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { letGo, micError, openMic } from '../../media/TakeCheck';
 import { drafts, flagDrafts, freeTakes, holdTake, type KeptTake } from '../../media/draftStore';
@@ -76,7 +77,7 @@ export function useRecording(chatId: string, me: string, name: string) {
     const mine = ++turn.current, back: RecState = id.current ? 'paused' : 'idle';
     setError(''); setNote(''); setState('asking');
     quiet();
-    window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'voice' })); // anything playing in the app stops
+    quietSounds(); // anything playing in the app stops
     let stream: MediaStream;
     try { stream = await openMic({ device: '', noise: true, echo: true, auto: true }); }
     catch (e) { if (alive.current && mine === turn.current) { setError(navigator.mediaDevices ? micError(e) : 'This browser can’t record. Try the newest version of it, or another one.'); setState(back); } return; }
@@ -162,9 +163,9 @@ export function useRecording(chatId: string, me: string, name: string) {
   // Another recording or sound starts while this one is being made: this one waits.
   useEffect(() => {
     if (state !== 'on') return;
-    const other = () => void pause();
-    window.addEventListener('elt:sound', other);
-    return () => window.removeEventListener('elt:sound', other);
+    const me = {};
+    claimSound(me, () => void pause());
+    return () => releaseSound(me);
   }, [state, pause]);
 
   const left = Math.ceil(VOICE_LONGEST - secs);
