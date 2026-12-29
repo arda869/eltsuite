@@ -133,7 +133,8 @@ export async function openWorld<A extends { calm: boolean; /** Asked between the
   setRoom(room);
   return {
     world,
-    resize: (r) => { if (gone) return; setRoom(r); if (!on) { world.tick(0, now()); draw(); } },
+    // A screen that is turned is drawn again at once, so what can be pressed is never where it was before.
+    resize: (r) => { if (gone) return; const other = r.w !== at.w || r.h !== at.h; setRoom(r); if (!on || other) { world.tick(0, now()); if (!gone) draw(); } },
     run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
     strike: (list) => { const ms = performance.now(); struck = going(struck, list, ms); const long = Math.max(0, ...list.map((s) => HELD[s.how] ?? 0)); if (long && on) { world.tick(0, now()); if (!gone) draw(ms); held = ms + long * 1000; struck.forEach((s) => { s.at += long * 1000; }); } },
     dispose: () => {

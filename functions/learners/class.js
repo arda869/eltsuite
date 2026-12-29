@@ -41,6 +41,8 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     const code = await db.doc(`classCodes/${c.classCode}`).get();
     if (code.exists && code.get('classId') === classId) await code.ref.delete();
   }
+  // Who was invited to its lessons, and who came to the video with a link.
+  for (const kind of ['sessionInvites', 'visitorPasses']) for (const d of (await db.collection(kind).where('classId', '==', classId).get()).docs) await d.ref.delete();
   await ref.delete();
   return { deleted: true };
 }

@@ -22,7 +22,7 @@ export async function report(name, pages, { asked, notes } = {}) {
   const live = await pages[0]?.evaluate(() => JSON.parse(localStorage.mockrtdb || '{}').ownCalls ?? {}).catch(() => ({}));
   for (const [id, c] of Object.entries(live ?? {})) console.log(`server ${id}`, JSON.stringify({ who: Object.fromEntries(Object.entries(c.who ?? {}).map(([k, w]) => [k, w.name])), here: c.here, on: c.on, off: c.off, sfu: c.sfu, moved: c.moved }));
   if (notes?.length) console.log('notes', notes.join(' | '));
-  if (asked) console.log('asked of the SFU, the last 60', JSON.stringify(asked.slice(-60).map((a) => [a.method, a.path, a.session?.slice(0, 4), a.status, a.error, (a.tracks ?? []).map((t) => t.trackName ?? t.mid).join(',')])));
+  if (asked) console.log('asked of the SFU, the last 60', JSON.stringify(asked.slice(-60).map((a) => [a.method, a.path, a.session?.slice(0, 4), a.status, a.error, (a.tracks ?? []).map((t) => t.trackName ?? t.mid).join(','), a.at && `${Math.round((a.at - asked[0].at) / 100) / 10}s +${a.ms}ms`])));
   console.log('---- end of report');
 }
 /** `--only=words` (or ONLY=words) runs the parts whose name has those words, `a|b` either; `--list` prints the names. */

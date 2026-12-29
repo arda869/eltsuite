@@ -63,6 +63,12 @@ for (const [id, token] of [['false', 'false'], ['true', 'false'], ['true', 'true
     const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables))"], { env: { ...process.env, ELT_CALLS_TURN_ID: id, ELT_CALLS_TURN_TOKEN: token }, encoding: 'utf8' }));
     assert.deepEqual(out.map((x) => x.key), id === 'true' && token === 'true' ? ['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_TOKEN'] : []);
   });
+test('class calls can be chosen only with both of their keys, and the function has those only then', () => {
+  const env = (...on) => Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, String(on.includes(k))]));
+  for (const on of [[], ['SFU_ID'], ['SFU_TOKEN'], ['TURN_ID', 'TURN_TOKEN']]) assert.equal(callKeys(env(...on)).classes, false);
+  const bound = (e) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables.map((x) => x.key)))"], { env: { ...process.env, ...e }, encoding: 'utf8' }));
+  assert.deepEqual(bound(env('SFU_ID')), []); assert.deepEqual(bound(env('SFU_ID', 'SFU_TOKEN')), CLASS_CALLS_PROVEN ? ['CLOUDFLARE_SFU_APP_ID', 'CLOUDFLARE_SFU_APP_TOKEN'] : []);
+});
 test('class calls stay shut until they are proven, whatever keys there are', () => {
   const all = Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, 'true'])), k = callKeys(all);
   assert.equal(k.connected, true); assert.equal(k.classes, CLASS_CALLS_PROVEN); assert.equal(callKeys({}).classes, false);
@@ -115,4 +121,11 @@ test('the words the call journeys wait for are the words in the app', () => {
   const words = ['test/own-calls-ui.mjs', 'test/own-rooms-ui.mjs'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/getByText\('([^']+)'/g)].map((m) => m[1].replace(/^Mia /, ''))); // the app puts the name in
   const app = execFileSync('git', ['grep', '-h', '-e', '[A-Za-z]', '--', 'src/components/rooms', 'src/components/CallScreen.tsx', 'src/components/VideoCall.tsx', 'src/components/CallDock.tsx', 'src/pages/admin', 'src/lib/callEngine.ts', 'src/lib/ownCall.ts', 'src/lib/calls.ts', 'src/lib/callTools.ts', 'functions/calls'], { encoding: 'utf8', maxBuffer: 1e8 });
   assert.ok(words.length > 5); assert.deepEqual(words.filter((w) => !app.includes(w)), []);
+});
+test('a connection still being made is not thrown away because something about the network changed', () => {
+  // A busy computer needs 6 seconds to make one, and the browser says every second that its guess of the speed changed.
+  for (let t = 0; t <= 6000; t += 1000) assert.equal(P.giveUp({ up: false, ever: false, downFor: t }), false);
+  assert.equal(P.giveUp({ up: false, ever: false, downFor: 9000 }), true); // it won't come
+  assert.deepEqual([500, 3000].map((downFor) => P.giveUp({ up: false, ever: true, downFor })), [false, true]); // it was up, and broke
+  assert.equal(P.giveUp({ up: true, ever: true, downFor: 60000 }), false);
 });

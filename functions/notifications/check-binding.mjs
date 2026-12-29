@@ -10,6 +10,8 @@ for (const [functionName, interval, validSchedules] of [
   ['sendPendingInvitations', '5-minute', ['every 5 minutes', '*/5 * * * *']],
   ['deliverAccountEmail', null, null],
   ['emailMaterial', null, null],
+  ['sessionInvitations', null, null],
+  ['sessionChanged', null, null],
   ['retryAccountEmails', '1-minute', ['* * * * *']],
 ]) {
   const name = `projects/lesson-lit/locations/us-central1/functions/${functionName}`;

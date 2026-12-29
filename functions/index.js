@@ -2,6 +2,8 @@ export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './a
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
 export { emailMaterial } from './notifications/material-email.js';
+export { sessionInvitations, sessionChanged, tidyInvitedPeople } from './notifications/session-invitations.js';
+export { visitorDoor, answerVisitor } from './learning/visitors.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';

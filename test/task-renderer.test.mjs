@@ -61,7 +61,8 @@ test('after Check, a right option the learner missed is told from one they chose
   for (const display of ['letters', 'radio', 'dropdown']) {
     const html = checked(doc(para(text('Fruit: '), choice(display))), { q1: [0, 1] });
     const states = [...html.matchAll(/class="(?:opt|slash-opt) ([^"]*)"/g)].map((x) => x[1].trim());
-    assert.deepEqual(states, ['right', 'wrong', 'right missed'], display);
+    assert.deepEqual(states, ['right', 'wrong', 'missed'], display);
+    assert.equal((html.match(/The answer</g) ?? []).length, 1, `${display}: it says it is the answer`); assert.ok(!/class="(?:opt|slash-opt) missed[^>]*>(?:(?!<\/label>|<\/button>).)*class="tick/.test(html), `${display}: no tick on it`);
   }
 });
 

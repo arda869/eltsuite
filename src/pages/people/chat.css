@@ -46,6 +46,8 @@
 
 /* On a phone every button of a chat has 44 px to press, and what can be done with a message is in a sheet. */
 html[data-phone] .chat-head .icon-btn, html[data-phone] .pp .chat-acts .icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+/* A long name has two lines. */
+html[data-phone] .pp .chat-head-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
 html[data-phone] .chat-head > button.chat-head-t { min-height: 44px; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; } html[data-phone] .chat-head > button.chat-head-t:active { background: var(--menu-hover); }
 html[data-phone] .pp .chat-acts { gap: 0; }
 html[data-phone] .pp .chat-acts .icon-btn { border-color: transparent; background: none; }

@@ -89,9 +89,8 @@ try {
 
   {
     const { ctx, p, go } = await learner({ width: 390, height: 844 });
-    await go(1); const hand = p.getByRole('button', { name: 'Hand in the exam' }); await hand.waitFor();
-    const f = await hand.evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth + 1, one: at(b).h < 60, inside: at(b).r <= innerWidth && at(b).x >= 0 }));
-    assert.deepEqual(f, { cut: false, one: true, inside: true });
+    const whole = async (name) => { const b = p.getByRole('button', { name }); await b.waitFor(); assert.deepEqual(await b.evaluate((b) => ({ cut: b.scrollWidth > b.clientWidth + 1, one: at(b).h < 60, inside: at(b).r <= innerWidth && at(b).x >= 0 })), { cut: false, one: true, inside: true }, name); };
+    await go(1); await whole('Next part'); await go(TASKS.length); await whole('Hand in the exam');
     await p.setViewportSize({ width: 844, height: 390 }); await go(4); await p.locator('.exam-clock').waitFor();
     const side = await p.evaluate(() => ['.x-part-qs', '.task-title', '.task-instr', '.frame-foot'].map((s) => at(document.querySelector('.task-frame ' + s))).every((r, i, all) => r.r <= innerWidth && all.every((o, k) => k === i || r.r <= o.x + 1 || o.r <= r.x + 1 || r.b <= o.y + 1 || o.b <= r.y + 1)));
     assert(side, 'nothing overlaps on a phone held sideways');

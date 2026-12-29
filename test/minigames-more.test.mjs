@@ -143,3 +143,10 @@ test('Balloon pop and Fruit catch: on every screen a word can be pressed at the 
     assert.ok(Math.abs(open - (game === 'balloon' ? 6.09 : i < 2 ? 3.79 : 3.71)) < 0.03, `${game}, ${f.name}, word ${i}: ${open} s`);
   }
 });
+
+test('Balloon pop and Fruit catch: nothing to press reaches past the screen, on a phone upright or on its side', () => {
+  for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375], [1000, 750]]) for (const [game, at] of [['balloon', m.balloonAt], ['fruit', m.fruitAt]]) {
+    const s = m.playShape(game, w, h, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }), f = m.pickField(s.zones), H = f.sign.h / m.FIELD.h, z = s.zones.field;
+    for (let i = 0; i < 4; i++) for (let t = 20; t < 45; t += 0.05) { const p = at(t, i, false, f); if (!p) continue; const y = 0.5 - p.y / m.FIELD.h; if (y - H / 2 < z.y - H * 0.12 || y + H / 2 > z.y + z.h + H * 0.12) continue; const b = m.within(y - H / 2, y + H / 2, z), top = s.frame.y + (b.y - b.h / 2) * s.frame.h, foot = s.frame.y + (b.y + b.h / 2) * s.frame.h; assert.ok(top >= -0.5 && foot <= h + 0.5, `${game} at ${w} by ${h}: ${top} to ${foot}`); }
+  }
+});
