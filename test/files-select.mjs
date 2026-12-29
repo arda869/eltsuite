@@ -93,15 +93,15 @@ export async function filesSelect(s, b, base, axe, out) {
   await p.getByRole('navigation', { name: 'My Files' }).getByRole('button', { name: /^Starred/ }).click(); await item('Charlie plan').waitFor(); assert.equal(await item('Alpha notes').count(), 0);
   await item('Charlie plan').click({ button: 'right' }); await menu.getByRole('menuitem', { name: 'Remove star', exact: true }).click(); await item('Charlie plan').waitFor({ state: 'detached' });
 
-  // Touch: a tap opens, holding chooses, then a tap adds; the bar's Clear lets go.
+  // Touch: a tap opens. On a phone holding opens the menu, with Choose several; then a tap or holding adds, and the bar's Clear lets go.
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await s.ctx.storageState() });
   const f = await c.newPage(); f.on('pageerror', (e) => s.errors.push('touch: ' + e.message));
   await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
   await f.goto(base + '/my-files?show=files'); await item('Alpha notes', f).waitFor();
   const cdp = await c.newCDPSession(f);
   const hold = async (n) => { const r = await item(n, f).boundingBox(); const at = [{ x: r.x + 90, y: r.y + r.height / 2 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); await f.waitForTimeout(700); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-  await item('Charlie plan', f).scrollIntoViewIfNeeded(); await hold('Charlie plan'); await f.getByText('1 selected').waitFor(); assert.ok(f.url().includes('/my-files'), 'holding doesn’t open');
-  assert.equal(await f.locator('.ctx-menu').count(), 0, 'holding chooses, it doesn’t also open a menu');
+  await item('Charlie plan', f).scrollIntoViewIfNeeded(); await hold('Charlie plan'); await f.getByRole('menuitem', { name: 'Choose several' }).waitFor(); await f.waitForTimeout(400); assert.equal(await f.getByText('1 selected').count(), 0, 'holding chooses'); await f.getByRole('menuitem', { name: 'Choose several' }).tap(); await f.getByText('1 selected').waitFor(); assert.ok(f.url().includes('/my-files'), 'holding doesn’t open');
+  await hold('Alpha notes'); await f.getByText('2 selected').waitFor(); assert.equal(await f.locator('.ctx-menu').count(), 0, 'once one is chosen, holding adds, with no menu'); await item('Alpha notes', f).tap({ position: { x: 90, y: 20 } }); await f.getByText('1 selected').waitFor();
   await item('Alpha notes', f).tap({ position: { x: 90, y: 20 } }); await f.getByText('2 selected').waitFor(); await axe(f, 'Files chosen on a phone', out);
   await f.getByRole('button', { name: 'Clear', exact: true }).tap(); await f.getByText(/ selected$/).waitFor({ state: 'detached' });
   await item('Alpha notes', f).tap({ position: { x: 90, y: 20 } }); await f.waitForURL('**/doc/*'); await f.locator('.ProseMirror').waitFor();

@@ -1,3 +1,4 @@
+import { fileLinkRows } from '../lib/shareLink';
 import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
 import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
@@ -338,15 +339,16 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
       ] : []),
       ...(m?.item || m?.project ? [
-        ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
+        ...(m.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(m.item!) }] : []),
         ...(m.item && withClasses ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
-        { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
+        { label: 'Delete', icon: 'trash', swipe: 'Delete', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
-        { label: 'Share…', icon: 'person', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
+        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
+        ...fileLinkRows(d),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
@@ -356,7 +358,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
-        { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => remove(d) },
+        { label: 'Delete', icon: 'trash', swipe: 'Delete', hint: hintOf('remove'), danger: true, onClick: () => remove(d) },
       ] : []),
     ];
   };
@@ -395,7 +397,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       </svg>
     </button>
   );
-  const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
+  const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, picks.several(e.id, menuFor(e)))}><UiIcon name="more" size={18} /></button>;
   const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} />);
   const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color, img: worldOf(e.doc), word: firstIn(e.doc), page: e.page ?? pageOfFile(e.doc) }} />;
   const things = FILTER[app].replace('Filter these ', '');
@@ -478,7 +480,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', tool ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
-                <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, menuFor(e)))}>
+                <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, picks.several(e.id, menuFor(e))))}>
                   <FileLink to={e.to} className="af-open" data-main draggable={false} aria-describedby="file-how" {...picks.press(e.id)}>
                     {picks.sel.has(e.id) && <span className="sr-only">Chosen: </span>}
                     {icon(e)}

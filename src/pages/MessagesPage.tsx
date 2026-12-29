@@ -33,10 +33,16 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
+import { later } from '../components/later';
+import { QuestionFoot } from '../messages/ask/QuestionFoot';
+import { AnswerTally, askedIn, choicesIn, resultOf, sumUp, tallyOf } from '../messages/ask/tally';
+import type { AskDraft } from '../messages/ask/ask';
+import { handsIn } from '../lib/lessonEnd';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { afterCheck, buzz } from '../lib/buzz';
+import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, useChats, useMessageHistory, useTyping, chime, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, withoutSealedBoxes, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
@@ -49,6 +55,7 @@ import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { Loader } from '../components/Loader';
+import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
 import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
@@ -72,7 +79,6 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
 const dayOf = (at: number) => {
   return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?';
 
 // Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
 // as a group (Everyone or None beside its name) and the role and class under each name.
@@ -178,6 +184,11 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
 export type ChatPage = { /** Under the name: what else there is of this person. */ tabs?: ReactNode; /** Another tab's page, in place of the messages. */ instead?: ReactNode; face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
 
+// The question window and the list of answers are fetched when they are first opened.
+// Its fields come with it, so an option can be typed in the moment the window shows.
+const AskQuestion = later(() => Promise.all([import('../messages/ask/AskQuestion'), import('../communicative/CardEditor')]).then(([m]) => m.AskQuestion));
+const EachAnswer = later(() => import('../messages/ask/EachAnswer').then((m) => m.EachAnswer));
+
 export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage }) {
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
   // From search: go to the message found, and show it for a moment.
@@ -210,6 +221,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       return EMPTY;
     }
   });
+  // The question window keeps its own draft for this chat, apart from the box: neither changes the other.
+  const [askDraft] = useState(() => chatDraft('ask:' + c.id));
+  const [asked, setAsked] = useState<AskDraft | null>(() => { try { return JSON.parse(askDraft.read() ?? 'null') as AskDraft | null; } catch { return null; } });
+  const [asking, setAsking] = useState(false);
+  const keepAsked = (d: AskDraft | null) => { setAsked(d); askDraft.write(d && JSON.stringify(d)); };
   const draftT = useRef(0);
   const keepDraft = (v: JSONContent | null) => {
     window.clearTimeout(draftT.current);
@@ -320,18 +336,48 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const maySpeak = useMaySpeak(teacher, dir);
   const voice = useVoiceNote(c, me, quote, () => { setReplyTo(null); nearBottom.current = true; if (matchMedia('(hover: hover)').matches) write(); });
   useVoiceList(c.id, me.key, msgs);
+  // Why a message can't go, or '': the same for the box and the question window.
+  const cantSend = (content: JSONContent): string => {
+    const hasLiveActivity = (node: JSONContent): boolean => node.type === 'communicativeActivity' || !!node.content?.some(hasLiveActivity);
+    if (hasLiveActivity(content)) return 'Live activities don’t work in messages. Add the activity to a class lesson instead. Your message is still here.';
+    if (!teacher && gameIn(content)) return 'Only teachers can send a minigame. Remove the minigame to send your message.';
+    if (!elementsOk && blocksIn(content) + questionIds(content).length) return 'Your teacher has turned off questions in messages. Remove them to send your message.';
+    return '';
+  };
+  const messageOf = (content: JSONContent, share: boolean, before?: JSONContent) => {
+    const { content: whole, key } = splitKey(content, false, before), body = withoutSealedBoxes(whole);
+    return { text: plainOf(content).trim(), content: body, key, blocks: blocksIn(content) + questionIds(content).length, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: share } : {}) };
+  };
+  // A question goes by itself, straight from its window. What is in the box stays there, with the message it replies to.
+  const sendAsked = async (question: JSONContent, share: boolean): Promise<string> => {
+    const no = cantSend(question);
+    if (no) return no;
+    const reply = isEmptyContent(content) ? quote() : null, was = askDraft.read() ?? (asked && JSON.stringify(asked));
+    try {
+      nearBottom.current = true;
+      await voice.flush(); // a voice note let go of a moment ago comes before it
+      chime('out');
+      await sendMsg(c, me, { ...messageOf(question, share), replyTo: reply }, (e) => {
+        // Written without a connection and refused once it was back: the question waits in its window again.
+        console.error(e);
+        if (was && !askDraft.read()) { askDraft.write(was); setAsked(JSON.parse(was) as AskDraft); }
+        void tell('We couldn’t send your question. The question is kept above the writing box.');
+      });
+      if (reply) setReplyTo(null);
+      return '';
+    } catch (e) {
+      console.error(e);
+      return 'We couldn’t send your question. Check your connection and try again. What you wrote is still here.';
+    }
+  };
   const send = async (keepFocus = false) => {
     if (isEmptyContent(content) || busy) return;
-    const hasLiveActivity = (node: JSONContent): boolean => node.type === 'communicativeActivity' || !!node.content?.some(hasLiveActivity);
-    if (hasLiveActivity(content)) return setErr('Live activities don’t work in messages. Add the activity to a class lesson instead. Your message is still here.');
-    if (!teacher && gameIn(content)) return setErr('Only teachers can send a minigame. Remove the minigame to send your message.');
-    const tasky = blocksIn(content) + questionIds(content).length;
-    if (!elementsOk && tasky) return setErr('Your teacher has turned off questions in messages. Remove them to send your message.');
+    const no = cantSend(content);
+    if (no) return setErr(no);
     setErr('');
     setBusy(true);
     try {
-      const { content: whole, key } = splitKey(content, false, editing?.content), body = withoutSealedBoxes(whole);
-      const m = { text: plainOf(content).trim(), content: body, key, blocks: tasky, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: shareAns } : {}) };
+      const m = messageOf(content, shareAns, editing?.content ?? undefined);
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
       const was = { content, replyTo, editing, before: before.current };
       const reply = quote();
@@ -341,7 +387,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       else reset();
       try {
         if (was.editing) await editMsg(c, was.editing, m);
-        else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
+        else await voice.flush(), chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
           // Written without a connection and refused once it was back: the words return, above anything written since.
           console.error(e);
           const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
@@ -390,10 +436,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   ];
   // The + in the writing box: what else can go in a message. The same menu for everyone, with what their class allows.
   const plus = () => boxRef.current?.querySelector<HTMLElement>('.chat-plus')?.focus();
-  // The writing box opens its own windows, so what is chosen goes where the cursor is, with words round it.
-  const inBox = (what: 'picture' | 'questions') => {
+  // The writing box opens its own window for pictures, so the picture goes where the cursor is, with words round it.
+  const inBox = () => {
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: unknown }>('.ProseMirror')?.editor;
-    if (editor) window.dispatchEvent(what === 'picture' ? new CustomEvent('ll:add-picture', { detail: editor }) : new CustomEvent('ll:add-open', { detail: { editor, start: 'questions' } }));
+    if (editor) window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: editor }));
   };
   const addGame = (g: MiniGame) => {
     setGaming(false);
@@ -402,29 +448,31 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   };
   const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
   const adds: MenuItem[] = [
-    { label: 'Picture…', icon: 'picture', onClick: () => inBox('picture') },
+    { label: 'Picture…', icon: 'picture', onClick: () => inBox() },
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
-    ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => inBox('questions') } as MenuItem] : []),
+    ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
     ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
+  // On a phone the name at the top opens About, so nothing else there has to.
+  const phone = usePhone(), byName = phone && !!page?.about, Head = byName ? 'button' : 'span';
   return (
     <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
       <header className="chat-head">
-        <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
+        {phone ? <PhoneBack label="all chats" onClick={onBack} /> : <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
           <UiIcon name="prev" size={18} />
-        </button>
+        </button>}
         {page?.face ?? <span className={'msg-av' + (c.kind === 'group' ? ' group' : '') + (isSelf(c) ? ' self' : '')}>{c.kind === 'group' ? <UiIcon name="groups" size={16} /> : isSelf(c) ? <UiIcon name="pen" size={15} /> : <PersonFace id={c.members.find((k) => k !== me.key)} name={title} size={36} status />}</span>}
-        <span className="chat-head-t">
+        <Head className="chat-head-t" {...(byName ? { type: 'button', onClick: page!.about!.toggle, 'aria-expanded': page!.about!.open, 'aria-label': `${title}. ${page!.about!.label}` } : {})}>
           <b data-tip={c.kind === 'dm' && !isSelf(c) ? whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner') : undefined}>{title}</b>
           <span className="hint">{page?.sub ? page.sub : isSelf(c) ? (teacher ? 'Only you can see this' : 'Notes for yourself. Your teacher can see class chats') : c.kind === 'group' ? `${c.members.length} people: ${c.members.map((k) => (k === me.key ? 'you' : (c.names[k] ?? '').split(' ')[0])).join(', ')}` : whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner')}</span>
-        </span>
+        </Head>
         {page ? (
           <span className="chat-acts">
             {!isSelf(c) && <CallButtons c={c} me={me} />}
-            {page.about && (
+            {page.about && !phone && (
               <button type="button" className={'icon-btn chat-about' + (page.about.open ? ' on' : '')} onClick={page.about.toggle} aria-expanded={page.about.open} aria-label={page.about.label} data-tip={page.about.label}>
                 <UiIcon name="info" size={18} />
               </button>
@@ -516,6 +564,13 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
             </button>
           </span>
         )}
+        {asked && !asking && elementsOk && (
+          <span className="chat-replying aq-waits">
+            <span><b><UiIcon name="task" size={13} /> Your question isn’t sent yet</b></span>
+            <button type="button" className="btn link small" onClick={() => (plus(), setAsking(true))}>Open the question</button>
+            <button type="button" className="icon-btn" aria-label="Delete the question" data-tip="Delete the question" onClick={() => { const was = asked; keepAsked(null); plus(); showUndo('Question deleted.', () => keepAsked(was)); }}><UiIcon name="trash" size={16} /></button>
+          </span>
+        )}
         {err && <span className="error">{err}</span>}
         {busy && <span className="hint" role="status">Sending your message…</span>}
         <VoiceAbove v={voice} />
@@ -556,6 +611,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         )}
       </div>
       </>}
+      {asking && (
+        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={me.name.split(' ')[0]} onSend={sendAsked} onClose={() => setAsking(false)}
+          sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
+          group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
+      )}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
       {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}
@@ -580,7 +640,14 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   // Answers are saved: the sender sees everyone's, the others see theirs (and everyone's once
   // they have answered, if the sender allowed it).
   const ans = useAnswers(c.id, m, me.key, qs.length > 0 && !m.deleted);
-  const [viewing, setViewing] = useState<ChatAnswer | null>(null);
+  const [listing, setListing] = useState(false);
+  // With others in the chat, a question is theirs to answer: its sender sees how it was answered. In your own notes you answer it yourself.
+  const sender = mine && !isSelf(c), two = c.members.length < 3;
+  const answers = ans.all ?? [], people = useMemo(() => askedIn(c, m.by, ans.all ?? []), [c, m.by, ans.all]);
+  const choiceIds = useMemo(() => (sender ? choicesIn(m.content).map((q) => q.id) : []), [sender, m.content]);
+  // Something other than a choice, with an answer to show (writing has none).
+  const hasKey = sender && scoreTask(qs.filter((q) => !choiceIds.includes(q.id)), m.key ?? {}, {}).total > 0;
+  const tally = useMemo(() => (ans.all && (sender || checked) ? tallyOf(m.content, ans.all, sender && two ? (ans.all[0]?.name ?? '').split(' ')[0] : undefined) : null), [ans.all, sender, checked, m.content, two]);
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -592,6 +659,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     try {
       await saveAnswer(c.id, m.id, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total });
       setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
+      buzz(afterCheck({ score: sc.score, total: sc.total })!);
     } catch (e) {
       console.error(e);
       setChecked(null);
@@ -605,7 +673,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   // On a phone, as in WhatsApp: swipe a message right to reply; swipe your own left for when it
   // was sent, delivered and read.
   const [swipe, setSwipe] = useState<{ dx: number }>({ dx: 0 });
-  const touch = useRef<{ x: number; y: number; on: boolean | null } | null>(null);
+  const touch = useRef<{ x: number; y: number; on: boolean | null; sure?: boolean } | null>(null);
   const swipeStart = (e: React.TouchEvent) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: null });
   const swipeMove = (e: React.TouchEvent) => {
     const t = touch.current;
@@ -615,14 +683,16 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     if (t.on === null && Math.hypot(dx, dy) > 10) t.on = Math.abs(dx) > Math.abs(dy) * 1.4; // sideways, not scrolling
     if (!t.on) return;
     const max = 84;
-    setSwipe({ dx: dx > 0 ? Math.min(max, dx) : mine && !isSelf(c) ? Math.max(-max, dx) : 0 });
+    const to = dx > 0 ? Math.min(max, dx) : mine && !isSelf(c) ? Math.max(-max, dx) : 0, sure = Math.abs(to) > (t.sure ? 46 : 56);
+    if (sure !== !!t.sure) { t.sure = sure; buzz('tick'); } // letting go now does it, or no longer does
+    setSwipe({ dx: to });
   };
   const swipeEnd = () => {
-    const d = swipe.dx;
+    const d = swipe.dx, sure = !!touch.current?.sure;
     touch.current = null;
     setSwipe({ dx: 0 });
-    if (d > 56) onReply();
-    else if (d < -56) onInfo();
+    if (sure && d > 0) onReply();
+    else if (sure && d < 0) onInfo();
   };
   // On a phone there is no hover: a tap on the message shows Reply, reactions and the rest.
   const [sel, setSelRaw] = useState(false);
@@ -664,9 +734,12 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
     ...(mine ? ['sep', ...(m.fwd || m.voice ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
+  // On a phone all of it is in a sheet from below, by holding the message or tapping it.
+  const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
   return (
     <div
       data-mid={m.id}
+      data-hold={m.deleted ? undefined : ''}
       className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '') + (swipe.dx ? ' swiping' : '')}
       id={'m-' + m.id}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
@@ -675,7 +748,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
-      onContextMenu={(e) => { if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
+      onContextMenu={(e) => { if (phone && !m.deleted && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); buzz('tick'); return setActing(true); } if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
@@ -688,7 +761,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && setActing(true) : setSel((v) => !v))}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
@@ -708,68 +781,29 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               {m.voice && <VoiceNote m={m} chatId={c.id} me={me.key} />}
               {callOf(m) && <CallCard m={m} c={c} me={me} mine={mine} />}
               {m.content && !isEmptyContent(m.content) && !(fileOf(m) && !m.file && /^I shared .* with you/.test(m.text)) && (
-                <div className={'bub-doc doc' + (m.blocks ? ' has-blocks' : '')} onCopy={(e) => setClip(e, clip(), window.getSelection()?.toString() || m.text)}>
-                  <ChatGame.Provider value={playable}><TaskRenderer content={m.content} responses={viewing ? (viewing.responses as Responses) : responses} onChange={(id, r) => !viewing && setResponses((x) => ({ ...x, [id]: r }))} results={viewing ? m.key ?? {} : checked} revealed={showKey && !viewing ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} /></ChatGame.Provider>
+                <div className={'bub-doc doc' + (m.blocks ? ' has-blocks' : '') + (qs.length ? ' aq-card' : '') + (sender ? ' is-asker' : '')} onCopy={(e) => setClip(e, clip(), window.getSelection()?.toString() || m.text)}>
+                  <ChatGame.Provider value={playable}><AnswerTally.Provider value={tally}>
+                    <TaskRenderer content={m.content} responses={responses} onChange={(id, r) => !sender && setResponses((x) => ({ ...x, [id]: r }))} results={sender ? m.key ?? {} : checked} checkedQuestionIds={sender ? choiceIds : undefined} disabled={sender || saving} revealed={showKey ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} />
+                  </AnswerTally.Provider></ChatGame.Provider>
                   <PictureCredits contents={[m.content]} />
                 </div>
               )}
-              {viewing && (
-                <span className="bub-viewing">
-                  {viewing.by === me.key ? 'Your answers' : `${first1(viewing.name)}’s answers`}
-                  <button type="button" className="btn link small" onClick={() => setViewing(null)}>
-                    {mine ? 'Hide' : 'Back to mine'}
-                  </button>
-                </span>
+              {qs.length > 0 && !sender && (
+                <QuestionFoot score={score} ready={Object.keys(responses).length > 0} busy={saving} handIn={!mine && handsIn(m.content, qs)} sentTo={first1(who)}
+                  onCheck={() => (mine ? setChecked(m.key ?? {}) : void submit())} onAgain={() => (setChecked(null), setResponses({}))}>
+                  {!mine && !two && checked && answers.length > 0 && <button type="button" className="btn small-btn" onClick={() => setListing(true)}>See everyone’s answers</button>}
+                </QuestionFoot>
               )}
-              {qs.length > 0 && mine && !viewing && (
-                <span className="bub-check">
-                  {checked ? (
-                    <>
-                      <span className="ld-pct">{score!.total ? `${score!.score} of ${score!.total}` : 'Checked'}</span>
-                      <button type="button" className="btn link small" onClick={() => (setChecked(null), setResponses({}))}>
-                        Try again
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn small-btn" disabled={!Object.keys(responses).length} onClick={() => setChecked(m.key ?? {})} data-tip="Only you see this check">
-                      Check
-                    </button>
-                  )}
-                  <button type="button" className={'btn small-btn bub-key' + (showKey ? ' on' : '')} onClick={() => setShowKey((v) => !v)} aria-pressed={showKey}>
-                    <UiIcon name="check" size={13} /> {showKey ? 'Hide the answers' : 'Show the answers'}
-                  </button>
-                </span>
+              {qs.length > 0 && !mine && !checked && <span className="hint aq-who-sees">{m.shareAnswers && !two ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees your answers.`}</span>}
+              {qs.length > 0 && sender && (
+                <div className="aq-foot">
+                  <span className="aq-sum">{!two ? sumUp(people.length, answers) : answers[0] ? `${first1(answers[0].name)} answered${answers[0].total ? ' · ' + resultOf(answers[0]).toLowerCase() : ''}` : `${first1(c.names[people[0]] ?? 'Nobody')} hasn’t answered yet`}</span>
+                  {/* The right option is marked already; the other kinds say their answers when asked. */}
+                  {hasKey && <button type="button" className={'btn small-btn' + (showKey ? ' on' : '')} onClick={() => setShowKey((v) => !v)} aria-pressed={showKey}>{showKey ? 'Hide the answers' : 'Show the answers'}</button>}
+                  {answers.length > 0 && !(two && qs.length === 1 && choiceIds.length === 1) && <button type="button" className="btn small-btn" onClick={() => setListing(true)}>{two ? `See ${first1(answers[0].name)}’s answers` : people.every((k) => c.roles[k] === 'learner') ? 'See each learner' : 'See each person'}</button>}
+                </div>
               )}
-              {qs.length > 0 && !mine && !viewing && (
-                <span className="bub-check">
-                  {checked ? (
-                    <>
-                      <span className="ld-pct">{score!.total ? `${score!.score} of ${score!.total}` : 'Sent'}</span>
-                      <button type="button" className="btn link small" onClick={() => (setChecked(null), setResponses({}))}>
-                        Try again
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn small-btn primary" disabled={saving || !Object.keys(responses).length} onClick={() => void submit()}>
-                      Send my answers
-                    </button>
-                  )}
-                </span>
-              )}
-              {qs.length > 0 && (ans.all ? (
-                <span className="bub-answers">
-                  <span className="bub-answers-h">{ans.all.length ? `Answers · ${ans.all.length}` : 'No answers yet'}</span>
-                  {ans.all.map((a) => (
-                    <button key={a.by} type="button" className={'bub-ans' + (viewing?.by === a.by ? ' on' : '')} onClick={() => setViewing(viewing?.by === a.by ? null : a)}>
-                      <span className="bub-ans-av">{initial(a.name)}</span>
-                      {a.by === me.key ? 'You' : first1(a.name)}
-                      <b>{a.total ? `${a.score}/${a.total}` : '✓'}</b>
-                    </button>
-                  ))}
-                </span>
-              ) : !mine && (
-                <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
-              ))}
+              {listing && <EachAnswer m={m} c={c} me={me.key} asked={people} answers={answers} title={people.every((k) => c.roles[k] === 'learner') && sender ? 'Each learner’s answers' : 'Everyone’s answers'} onClose={() => setListing(false)} />}
               {fileOf(m) && !hasGame && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
               {m.place && <PlaceCard place={m.place} />}
               {m.share && (
@@ -800,7 +834,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             ))}
           </span>
         )}
-        {!m.deleted && (
+        {phone && !m.deleted && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={() => setActing(true)}>More for this message</button>}
+        {!phone && !m.deleted && (
           <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
             {facing ? (
               <span className="bub-emo" role="group" aria-label="React">
@@ -821,6 +856,16 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           </span>
         )}
       </div>
+      {acting && (
+        <PhoneSheet title={mine ? 'Your message' : `Message from ${who.split(' ')[0]}`} sub={(m.text ?? '').slice(0, 80) || undefined} onClose={() => setActing(false)} className="bub-sheet">
+          <span className="bub-emo" role="group" aria-label="React">
+            {QUICK_REACTS.map((k) => <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} aria-pressed={(m.reactions?.[k] ?? []).includes(me.key)} onClick={done(() => react(c, m, k, me.key))} aria-label={oldIcon(k)?.[1]}><Icon name={k} size="26" /></button>)}
+            <MoreReacts onPick={(k) => done(() => react(c, m, k, me.key))()} />
+          </span>
+          <SheetRow icon="reply" label="Reply" onClick={done(onReply)} />
+          {rows.map((r) => r !== 'sep' && <SheetRow key={r.label} icon={r.drawn ?? r.icon} label={r.label} danger={r.danger} disabled={r.disabled} onClick={done(r.onClick)} />)}
+        </PhoneSheet>
+      )}
     </div>
   );
 }

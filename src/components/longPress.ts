@@ -1,36 +1,43 @@
 import { useEffect } from 'react';
+import { PHONE } from '../lib/useMedia';
 
-// Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (a file, data-sel, is chosen instead). Most phones and tablets send
+// Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (on a tablet a file, data-sel, is chosen instead: filePicks.ts). Most phones and tablets send
 // that themselves; where the browser doesn't (an iPhone, an iPad) it is sent here. Lifting the finger then opens nothing.
-const HOLD = 520, TAP = ['mousedown', 'mouseup', 'click'] as const;
+// What is held says so at once (data-held, src/motion.css), long before its menu: the same answer on a phone that can't
+// vibrate. The menu itself makes the phone tick (openMenu).
+const HELD = 40, HOLD = 520, TAP = ['mousedown', 'mouseup', 'click'] as const;
 export function useLongPress() {
   useEffect(() => {
-    let timer = 0, x = 0, y = 0;
+    let timer = 0, soon = 0, x = 0, y = 0;
+    let held: Element | null = null;
     let sent = 0; // when the menu opened, while the finger is still down
     let eat = 0; // when that finger was lifted
-    const stop = () => window.clearTimeout(timer);
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(soon); };
+    const loose = () => { stop(); held?.removeAttribute('data-held'); held = null; };
     const down = (e: TouchEvent) => {
-      stop();
+      loose();
       sent = 0;
-      const t = e.target as HTMLElement | null, one = e.touches[0];
-      if (e.touches.length !== 1 || !t?.closest?.('[data-hold], [data-menu-row], [data-sel]')?.matches('[data-hold], [data-menu-row]') || t.closest('input, textarea, [contenteditable="true"]')) return;
+      const t = e.target as HTMLElement | null, one = e.touches[0], it = t?.closest?.('[data-hold], [data-menu-row], [data-sel]');
+      if (e.touches.length !== 1 || !t || !it || t.closest('input, textarea, [contenteditable="true"]')) return;
+      // A thing, not the whole page or list it is on.
+      if (it.clientHeight < window.innerHeight / 2) soon = window.setTimeout(() => { held = it; it.setAttribute('data-held', ''); }, HELD);
       x = one.clientX;
       y = one.clientY;
+      if (!it.matches('[data-hold], [data-menu-row]') && !window.matchMedia(PHONE).matches) return;
       timer = window.setTimeout(() => {
-        navigator.vibrate?.(12);
         t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
         sent = Date.now();
       }, HOLD);
     };
     // A finger that shakes a little doesn't close the menu it has just opened.
-    const move = (e: TouchEvent) => { const p = e.touches[0]; if (sent) e.stopImmediatePropagation(); else if (Math.hypot(p.clientX - x, p.clientY - y) > 8) stop(); };
+    const move = (e: TouchEvent) => { const p = e.touches[0]; if (sent) e.stopImmediatePropagation(); else if (Math.hypot(p.clientX - x, p.clientY - y) > 8) loose(); };
     // The browser's own long press: first, it is the one that counts; after ours, it is the same press again.
     const menu = (e: MouseEvent) => {
       if (!e.isTrusted) return;
       stop();
       if (sent) (e.preventDefault(), e.stopImmediatePropagation());
     };
-    const up = () => { stop(); if (sent) (sent = 0, eat = Date.now()); };
+    const up = () => { loose(); if (sent) (sent = 0, eat = Date.now()); };
     // The tap a browser makes of the lifted finger would close the menu, or open what is behind it.
     const tap = (e: MouseEvent) => { if (Date.now() - eat < 400) (e.preventDefault(), e.stopImmediatePropagation()); };
     window.addEventListener('touchstart', down, { passive: true, capture: true });
@@ -40,7 +47,7 @@ export function useLongPress() {
     window.addEventListener('contextmenu', menu, true);
     for (const k of TAP) window.addEventListener(k, tap, true);
     return () => {
-      stop();
+      loose();
       window.removeEventListener('touchstart', down, true);
       window.removeEventListener('touchmove', move, true);
       window.removeEventListener('touchend', up, true);

@@ -54,7 +54,7 @@ async function marking(s, BASE) {
     // To mark
     await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 });
     await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor();
-    if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
+    if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: /^(Next|Skip)$/ }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
     await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap();
@@ -111,6 +111,15 @@ async function teaching(s, BASE) {
       await seen(`Teaching, task ${i + 1}`);
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
       const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
+    }
+    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner still stays when chosen.
+    if (width < 640) for (const back of ['?teach=1', '']) {
+      await f.goto(`${BASE}/`); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}${back}`);
+      await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
+    }
+    if (width < 640) {
+      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
+      await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
     }
     await f.context().close();
   }

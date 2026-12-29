@@ -189,7 +189,7 @@ export const MISSING: Partial<KindRules> = {
     const t = trayNow(c.game, seedOf(c.play), c.i), k = markOf(c.play, c.i), all = things(c.game), s = c.game.settings, id = `${c.i}:${k.p ?? 0}`;
     if (c.ended || c.g - c.from < asksFrom(t)) return null;
     const next = t.answers.findIndex((x) => x !== k.q);
-    if (s.by === BY.say) return { id, how: 'say', can: true, note: s.frame?.trim() ? `Say it in a sentence: ${s.frame.trim()}` : 'Say it aloud. Then look at the answer.', show: t.answers.map((_, n) => cap(whole(c.game, all, t, n).join(''))).join(' '), first: true, yes: 'I was right', no: 'Not this time' };
+    if (s.by === BY.say) return { id, how: 'say', can: true, note: s.frame?.trim() ? `Say the answer in a sentence: ${s.frame.trim()}` : 'Say the answer aloud. Then look at it.', show: t.answers.map((_, n) => cap(whole(c.game, all, t, n).join(''))).join(' '), first: true, yes: 'I was right', no: 'Not this time' };
     if (s.by === BY.type) { const [a, , b] = whole(c.game, all, t, next); return { id, how: 'type', can: true, frame: s.frame?.trim() ? [a, b] : undefined }; }
     return { id, how: 'choose', can: true, options: trayChoices(all, t, seedOf(c.play), c.i).map((x) => ({ v: 'a:' + all[x].w, label: all[x].w, tried: k.w?.includes(all[x].w), got: !!k.p && k.q === x })) };
   },

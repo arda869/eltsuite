@@ -2,8 +2,8 @@ import { openFlat, type FlatWorld } from '../../minigames/flat/open';
 import { flower, grass } from '../../minigames/flat/parts';
 import { C, clamp, ease, scatter, shake, type Cutter, type Piece, type Sheet } from '../../minigames/flat/sheet';
 import type { Engine, Room } from '../../minigames/three/open';
-import type { Art, Face } from '../fish3d/cards';
-import { handPlaces, MINI, type Box, type TableLayout } from '../fish3d/layout';
+import { wordLines, type Art, type Face } from '../fish3d/cards';
+import { handPlaces, type Box, type TableLayout } from '../fish3d/layout';
 import type { SeatView, TableApi, TableView, TableWorld } from '../fish3d/table';
 
 // The card table of Go fish in the simple look: a picnic on the grass, seen from above and cut from paper. The others sit round the
@@ -27,11 +27,10 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
   /** One row, or two or three where that leaves more room for each of them. */
   const seat = () => {
     places.clear(); if (!l || !v || !v.seats.length) return;
-    // On a phone held upright they stay clear of the chosen card, so everybody's name can always be read.
-    const n = v.seats.length, b = l.how === 'tall' && l.hand.y < l.h ? { ...l.seats, h: Math.max(110, Math.min(l.seats.h, l.big.y - l.big.h / 2 - 8 - l.seats.y)) } : l.seats, edge = l.how === 'wide' ? 24 : 6, W = b.w - 2 * edge, foot = (h: number) => clamp(h * 0.2, 30, 50), size = (rows: number) => { const w = W / Math.ceil(n / rows), h = b.h / rows; return Math.min(w * 0.36, (h - foot(h) - 6) / 3.1, v!.hand.length ? 78 : 96); };
-    const rows = l.how !== 'tall' ? 1 : [1, 2, 3].reduce((a, r) => (n >= r && size(r) > size(a) * 1.08 ? r : a), 1), per = Array.from({ length: rows }, (_, r) => Math.floor((n + r) / rows)), R = size(rows), h = b.h / rows, th = foot(h);
+    const n = v.seats.length, b = l.seats, edge = l.how === 'wide' ? 24 : 6, W = b.w - 2 * edge, foot = (h: number) => clamp(h * 0.33, 32, Math.max(60, 8.5 * l!.u)), size = (rows: number) => { const w = W / Math.ceil(n / rows), h = b.h / rows; return Math.min(w * 0.36, (h - foot(h) - 6) / 3.1, Math.max(v!.hand.length ? 78 : 96, 10 * l!.u)); };
+    const rows = l.how !== 'tall' || v.hand.length ? 1 : [1, 2, 3].reduce((a, r) => (n >= r && size(r) > size(a) * 1.08 ? r : a), 1), per = Array.from({ length: rows }, (_, r) => Math.floor((n + r) / rows)), R = size(rows), h = b.h / rows, th = foot(h);
     let i = 0; per.forEach((many, r) => {
-      const w = Math.min(W / many, R * 5.2, 300);
+      const w = Math.min((l!.how === 'wide' ? l!.ask.w : W) / many, Math.max(340, 46 * l!.u));
       for (let k = 0; k < many; k++, i++) {
         const off = many > 1 ? (k / (many - 1)) * 2 - 1 : 0, all = R * 3.1 + th, spare = h - all, x = b.x + b.w / 2 + (k - (many - 1) / 2) * w, top = b.y + r * h + (rows > 1 ? spare / 2 : Math.min(spare, 14) * off * off + Math.max(0, spare - 14) * 0.4), tw = Math.min(w - 8, Math.max(R * 2.9, l!.how === 'tall' ? 108 : 120)), y = top + R * 1.3;
         const tag = { x: x - tw / 2, y: top + R * 3.1, w: tw, h: th }; places.set(v!.seats[i].id, { x, y, R, fan: R * 0.66, tag, box: { x: Math.min(tag.x, x - R * 1.3), y: top - 2, w: Math.max(tw, R * 2.6), h: all + 4 } });
@@ -41,13 +40,12 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
   };
 
   // Cards ----------------------------------------------------------------------------------
-  const deck = (): Slot => ({ x: l ? l.w / 2 : 0, y: l ? l.talk.y + l.talk.h * 0.4 : 0, turn: 0.1, w: l ? l.hand.w * 0.7 : 60 });
+  const deck = (): Slot => ({ x: l ? l.w / 2 : 0, y: l ? l.seats.y + l.seats.h : 0, turn: 0.1, w: l ? l.hand.w * 0.7 : 60 });
   const slots = (zone: string, n: number): Slot[] => {
     if (!l || !v) return [];
     if (zone === 'me') { const chosen = v.hand.indexOf(v.chosen); return handPlaces(l, n, chosen).map((p, i) => ({ ...p, turn: i === chosen ? 0 : (i - (n - 1) / 2) * 0.01 })); }
     if (zone === 'family') {
-      if (l.how !== 'tall') return handPlaces(l, n, -1).map((p, i) => ({ ...p, turn: (i - (n - 1) / 2) * 0.012 }));
-      const w = Math.min(130, (l.w - 40) / 4.24, (l.talk.y + l.talk.h - l.plate.y - l.plate.h) / 1.75), y = l.talk.y + l.talk.h - w * 0.72; return Array.from({ length: n }, (_, i) => ({ x: l!.w / 2 + (i - (n - 1) / 2) * w * 1.07, y, w, turn: 0 }));
+      return handPlaces(l, n, -1).map((p, i) => ({ ...p, turn: (i - (n - 1) / 2) * 0.012 }));
     }
     const p = places.get(zone); if (!p) return []; const step = Math.min(0.24, 1.05 / Math.max(1, n)), reach = p.fan * 2.5;
     return Array.from({ length: n }, (_, i) => { const a = (i - (n - 1) / 2) * step; return { x: p.x + Math.sin(a) * reach, y: p.y + p.R * 1.38 + (1 - Math.cos(a)) * reach, turn: a, w: p.fan }; });
@@ -63,28 +61,21 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
     for (const [zone, cards] of zones) { const up = zone === 'me' || zone === 'family'; slots(zone, cards.length).forEach((p, i) => { const c = cards[i], m = moved.has(c); go(c, p, up, dealing ? 0.55 : m ? (zone === 'family' ? 0.9 : 1) : 0.32, dealing ? 30 : m ? 46 : 0, dealing ? 0.25 + (nth.get(c) ?? 0) * 0.085 : zone === 'family' ? i * 0.16 : 0, dealing || m, up); }); }
   };
   /** A picture on a card, or its word where there is none. */
-  const art = (c: Cutter, a: Art, x: number, y: number, w: number, h: number, faint = false) => {
-    const { g } = c; if (!a.image) { c.words(a.word, x, y, w, h, { lines: 2 }); return; }
-    const k = Math.min(w / a.image.width, h / a.image.height), W = a.image.width * k, H = a.image.height * k; g.save(); g.globalAlpha = faint ? 0.42 : 1; if (!faint) { g.shadowColor = 'rgba(43,33,24,0.26)'; g.shadowBlur = w * 0.03 * c.k; g.shadowOffsetY = w * 0.018 * c.k; }
-    try { g.drawImage(a.image, x - W / 2, y - H / 2, W, H); } catch { g.restore(); c.words(a.word, x, y, w, h, { lines: 2 }); return; } g.restore();
+  const art = (c: Cutter, a: Art, x: number, y: number, w: number, h: number) => {
+    const { g } = c, word = () => { const t = wordLines((q, n) => s.wide(q, n), a.word, w, h, w * 0.24); s.write(t.lines, x, y, t.size, { colour: C.ink }, g); }; if (!a.image) { word(); return; }
+    const k = Math.min(w / a.image.width, h / a.image.height), W = a.image.width * k, H = a.image.height * k; g.save(); g.shadowColor = 'rgba(43,33,24,0.26)'; g.shadowBlur = w * 0.03 * c.k; g.shadowOffsetY = w * 0.018 * c.k;
+    try { g.drawImage(a.image, x - W / 2, y - H / 2, W, H); } catch { g.restore(); word(); return; } g.restore();
   };
-  /** The face of a card: its picture on a sheet of coloured paper, its word, and the three others of its family. */
+  /** The face of a card: its picture on a sheet of coloured paper, and its word. */
   const front = (id: string, w: number): Piece => {
     const { key, face } = api.face(id), wide = Math.round(w); return s.piece(`card|${key}|${wide}`, [-w / 2, -w * 0.7, w / 2, w * 0.7], (c) => paint(c, face, w, ground(id)));
   };
   /** Each card has the paper of its family. */
-  const ground = (id: string) => { const all = [id, ...api.face(id).face.rest.map((r) => r.art.word)], name = [api.face(id).face.main.word, ...all.slice(1)].sort().join(); let n = 0; for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return ['#cfe8d5', '#fbe3ad', '#cfe3ee', '#fbd5c4', '#e2d7f3'][n % 5]; };
+  const ground = (id: string) => { let n = 0; for (const ch of api.face(id).face.set) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return ['#cfe8d5', '#fbe3ad', '#cfe3ee', '#fbd5c4', '#e2d7f3'][n % 5]; };
   const paint = (c: Cutter, f: Face, w: number, dye: string) => {
-    const h = w * HIGH, L = -w / 2, T = -h / 2, line = T + h * MINI.line, m = w * 0.055, word = f.words && f.main.image ? h * 0.115 : 0;
-    c.rect(L, T, w, h, C.cream, w * 0.08, w > 60 ? 2 : 1).rect(L + m, T + m, w - m * 2, line - T - m - word - h * 0.018, dye, w * 0.05, 0);
-    art(c, f.main, 0, (T + m + line - word - h * 0.018) / 2, w * 0.7, line - T - m - word - h * 0.07); if (word) c.words(f.main.word, 0, line - word * 0.56, w * 0.86, word * 0.98, { most: w * 0.15, lines: 1 });
-    if (f.rest.length) c.strip((g) => { g.moveTo(L + w * 0.07, line); g.lineTo(-L - w * 0.07, line); }, C.off, Math.max(1, w * 0.008), 0);
-    f.rest.slice(0, 3).forEach((r, i) => {
-      const q = w * MINI.w, x = L + w * MINI.x[i], y = T + h * MINI.y;
-      if (r.want) c.rect(x - q * 0.56, y - q * 0.56, q * 1.12, q * 1.12, C.hot, q * 0.17, 1).rect(x - q * 0.46, y - q * 0.46, q * 0.92, q * 0.92, C.cream, q * 0.12, 0); else c.rect(x - q * 0.5, y - q * 0.5, q, q, r.have ? '#f1eadb' : dye, q * 0.14, r.have ? 0 : 1);
-      art(c, r.art, x, y, q * 0.78, q * 0.78, r.have);
-      if (r.have) { const X = x + q * 0.34, Y = y + q * 0.34, R = q * 0.2; c.disc(X, Y, R, C.wood, 1).strip((g) => { g.moveTo(X - R * 0.45, Y); g.lineTo(X - R * 0.1, Y + R * 0.36); g.lineTo(X + R * 0.5, Y - R * 0.36); }, C.cream, R * 0.3, 0); }
-    });
+    const h = w * HIGH, L = -w / 2, T = -h / 2, m = w * 0.055, under = f.words && f.main.image ? h * 0.38 : 0;
+    c.rect(L, T, w, h, C.cream, w * 0.08, 2).rect(L + m, T + m, w - m * 2, h - m * 2 - under, dye, w * 0.05, 0); art(c, f.main, 0, T + m + (h - m * 2 - under) / 2, w * 0.9, h - m * 2 - under - h * 0.05);
+    if (under) { const t = wordLines((q, n) => s.wide(q, n), f.main.word, w * 0.88, under * 0.9, w * 0.2); s.write(t.lines, 0, h / 2 - m * 0.6 - under / 2, t.size, { colour: C.ink }, c.g); }
   };
   /** The back: waves, and a paper fish. */
   const back = (w: number): Piece => s.piece('back' + Math.round(w), [-w / 2, -w * 0.7, w / 2, w * 0.7], (c) => {
@@ -99,7 +90,7 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
   };
 
   // The picnic -------------------------------------------------------------------------------
-  const cloth = () => { const { w, h } = s, side = l?.how === 'wide' ? 40 : 14, p = [...places.values()], top = p.length ? Math.min(...p.map((x) => x.y)) : 100; return { l: side, r: w - side, t: Math.max(l ? l.plate.y + l.plate.h * 0.5 : 0, top - 6), b: h + 40 }; };
+  const cloth = () => { const { w, h } = s, side = l?.how === 'wide' ? 40 : 14, p = [...places.values()], top = p.length ? Math.min(...p.map((x) => x.y)) : 100; return { l: side, r: w - side, t: Math.max(l ? l.ask.y + l.ask.h * 0.5 : 0, top - 6), b: h + 40 }; };
   const picnic = (c: Cutter) => {
     const { w, h } = s, q = cloth(), u = clamp(w / 24, 22, 40); c.fill(C.moss);
     for (let i = 0; i < 9; i++) c.disc(scatter(i + 3) * w, scatter(i + 40) * h, 60 + scatter(i) * 90, '#9fcbab', 0, 40 + scatter(i + 9) * 50);
@@ -110,7 +101,7 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
       c.disc(70, -30, 24, C.wood, 1, 17).disc(98, 0, 17, C.deep, 1, 12); flower(c, 70, -33, 8, C.cream, 1);
     }, { size: k });
     if (l?.how === 'tall') pond(w - 40, 40, 0.62); else pond(w * 0.94, 44, clamp(w / 1000, 0.6, 1));
-    for (let i = 0; i < 46; i++) { const x = scatter(i + 11) * w, y = scatter(i + 77) * h; if ((x > q.l - 10 && x < q.r + 10 && y > q.t - 14) || (x > w * 0.76 && y < 170) || (l && y > l.plate.y - 10 && y < l.plate.y + l.plate.h + 24 && Math.abs(x - w / 2) < 220)) continue; if (i % 3) grass(c, x, y + 10, 0.42, [C.leaf, C.hill][i % 2]); else flower(c, x, y, 7, [C.cream, C.yellow, C.lilac, C.peach][(i / 3) % 4 | 0], 1); }
+    for (let i = 0; i < 46; i++) { const x = scatter(i + 11) * w, y = scatter(i + 77) * h; if ((x > q.l - 10 && x < q.r + 10 && y > q.t - 14) || (x > w * 0.76 && y < 170) || (l && y > l.ask.y - 10 && y < l.ask.y + l.ask.h + 24 && Math.abs(x - w / 2) < 220)) continue; if (i % 3) grass(c, x, y + 10, 0.42, [C.leaf, C.hill][i % 2]); else flower(c, x, y, 7, [C.cream, C.yellow, C.lilac, C.peach][(i / 3) % 4 | 0], 1); }
     // The cloth: two papers woven, with a fringe.
     const box = (g: CanvasRenderingContext2D) => g.roundRect(q.l, q.t, q.r - q.l, q.b - q.t, 10);
     for (let x = q.l + 7; x < q.r - 4; x += 13) c.rect(x, q.t - 9, 5.5, 16, C.cream, 2, 1); c.cut(box, C.cream, 2).inside(box, () => {
@@ -121,7 +112,7 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
     const melon = () => { for (const [t, d] of [[-0.5, 0], [0.7, 1]] as const) c.at(d * 14 - 8, d * 12 - 4, () => { c.cut('M-36 0A36 36 0 0 0 36 0Z', C.wood, 1).cut('M-31 0A31 31 0 0 0 31 0Z', C.cream, 0).cut('M-27 0A27 27 0 0 0 27 0Z', C.red, 0); for (const X of [-13, 0, 13]) c.disc(X, 9, 2.2, C.ink, 0, 3); }, { turn: t }); };
     const buns = () => { for (const [x, y, d] of [[-16, -12, C.kraft], [18, -4, C.gold], [-4, 20, C.clay]] as const) c.disc(x, y, 19, d, 1).disc(x - 5, y - 6, 4, C.cream, 0, 2.6); }, cup = (x: number, y: number, k: number, d: string, e: string) => c.at(x, y, () => { c.disc(0, 0, 27, d, 2).disc(0, 0, 20, e, 0).strip('M6-6L30-34', C.cream, 6, 1); }, { size: k });
     if (l?.how === 'wide') {
-      const y = l.talk.y + l.talk.h * 0.35, k = clamp(w / 1100, 0.7, 1.05); plate(q.l + 84 * k, y - 6, k, melon); cup(q.l + 178 * k, y + 36 * k, k, C.purple, C.plum); if (!v?.hand.length || w > 900) { plate(q.r - 84 * k, y - 20 * k, k, buns); cup(q.r - 176 * k, y + 20 * k, k, C.yellow, C.gold); }
+      const y = l.seats.y + l.seats.h * 0.9, k = clamp(w / 1100, 0.7, 1.05); plate(q.l + 84 * k, y - 6, k, melon); cup(q.l + 178 * k, y + 36 * k, k, C.purple, C.plum); if (!v?.hand.length || w > 900) { plate(q.r - 84 * k, y - 20 * k, k, buns); cup(q.r - 176 * k, y + 20 * k, k, C.yellow, C.gold); }
     }
   };
   /** One of the others: a round of paper with their picture, their name and what they have won. */
@@ -136,7 +127,7 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
   const tag = (x: SeatView) => {
     const p = places.get(x.id); if (!p) return; const { w, h } = p.tag, wins = x.wins, note = x.note; s.put(s.piece(`tag|${x.id}|${w | 0}|${h | 0}|${x.name}|${note}|${wins}|${x.now}|${x.asked}|${api.accent}`, [-w / 2, -h / 2, w / 2, h / 2], (c) => {
       const dark = x.asked, paper = dark ? C.pine : x.now ? C.yellow : C.cream, ink = dark ? C.cream : C.ink, under = !!note || wins > 0; c.rect(-w / 2, -h / 2, w, h, paper, 7, 2); if (!dark && !x.now) c.inside((g) => g.roundRect(-w / 2, -h / 2, w, h, 7), () => c.rect(-w / 2, -h / 2, 6, h, x.colour, 0, 0));
-      const size = clamp(Math.min(h * (under ? 0.46 : 0.58), (w - 22) / Math.max(1, s.wide(x.name, 1))), Math.min(15, h * 0.46), 25), small = clamp(h * 0.3, 11.5, 15); s.write([cut(x.name, w - 20, size)], 0, under ? -h * 0.19 : 0, size, { colour: ink }, c.g); if (!under) return;
+      const size = clamp(Math.min(h * (under ? 0.5 : 0.62), (w - 22) / Math.max(1, s.wide(x.name, 1))), Math.min(15, h * 0.46), Math.max(34, 5 * l!.u)), small = clamp(h * 0.3, 14, Math.max(22, 3 * l!.u)); s.write([cut(x.name, w - 20, size)], 0, under ? -h * 0.19 : 0, size, { colour: ink }, c.g); if (!under) return;
       const y = h * 0.27, text = [note, wins ? String(wins) : ''].filter(Boolean), W = s.wide(note, small, { sans: true }) + (note && wins ? 8 : 0) + (wins ? small * 1.25 + s.wide(String(wins), small, { sans: true }) : 0); let X = -W / 2; if (!text.length) return;
       if (note) { const n = s.wide(note, small, { sans: true }); s.write([note], X + n / 2, y, small, { sans: true, colour: ink }, c.g); X += n + 8; }
       if (wins) { const r = small * 0.56, cx = X + r; c.cut((g) => { for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.2832 - 1.571, z = k % 2 ? r * 0.46 : r; g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * z, y + Math.sin(a) * z); } g.closePath(); }, dark ? C.yellow : C.hot, 0); const n = s.wide(String(wins), small, { sans: true, weight: 800 }); s.write([String(wins)], X + small * 1.25 + n / 2, y, small, { sans: true, weight: 800, colour: ink }, c.g); }
@@ -161,7 +152,7 @@ function table(s: Sheet<TableApi>): TableWorld & FlatWorld {
     },
     tick: (dt, now) => {
       if (!l || !v) return; won += dt; for (const m of moods.values()) m.q += dt;
-      s.scene(`picnic:${s.w}x${s.h}|${l.how}|${v.seats.length}|${l.plate.y}`, picnic);
+      s.scene(`picnic:${s.w}x${s.h}|${l.how}|${v.seats.length}|${l.ask.y}`, picnic);
       for (const x of v.seats) person(x, now);
       const flying: Card[] = []; for (const cards of zones.values()) for (const c of cards) { if (c.wait > 0) c.wait -= dt; else if (c.k < c.long) { if (c.k === 0 && c.loud) api.sound('card'); c.k = Math.min(c.long, c.k + dt); } if (c.k > 0 && c.k < c.long && c.arc) flying.push(c); }
       const lying = (zone: string) => { for (const c of zones.get(zone) ?? []) if (!flying.includes(c) && !(c.wait > 0 && c.k === 0 && same(c.from, deck()))) draw(c); };

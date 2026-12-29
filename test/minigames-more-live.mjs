@@ -3,6 +3,7 @@
 //   MINI_PORT=5933 node test/minigames-more-live.mjs [part of a name…]      MINI_SHOTS=dir saves pictures.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
 
 const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch((e) => { if (e.code === 'ERR_ASSERTION') throw e; return false; })) return; await p.waitForTimeout(100); } assert.fail(what); };
 const WORDS = [['airport', 'A place where planes land.'], ['ticket', 'You need it to travel.'], ['suitcase', 'You carry your clothes in it.'], ['passport', 'You show it at the border.']];
@@ -122,20 +123,31 @@ export const pane3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = 
   if (shots) await T.screenshot({ path: `${shots}/live-${game}-end.png` });
 };
 
+/** Where the words of Balloon pop and Fruit catch stand in the part of the picture this screen has for them, from the game's own layout. Across: -1 and
+ * 1 are the two columns. Up: 0 at the foot, 1 as high as they go. A phone's part is narrower and higher than a laptop's, so only this can be compared. */
+const ways = async (p, game) => {
+  const { outputFiles: [o] } = await build({ stdin: { contents: "export * from './src/minigames/more.ts'; export { playShape } from './src/minigames/playPlan.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  const m = await import('data:text/javascript;base64,' + Buffer.from(o.text).toString('base64')), at = await p.evaluate(() => { const q = document.querySelector('.mini-frame').closest('.mini'), f = document.querySelector('.mini-frame').getBoundingClientRect(); return { w: q.clientWidth, h: q.clientHeight, frame: f.width }; });
+  const s = m.playShape(game, at.w, at.h, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }); assert.ok(Math.abs(s.frame.w - at.frame) < 1.5, `the frame is ${at.frame} wide, not ${s.frame.w} as planned`);
+  // The words are a little nearer than the middle of the scene (three/pick.ts).
+  const f = m.pickField(s.zones), { foot, clue } = m.wayOf(f), near = 15.39 / (15.39 - 0.1);
+  return ([x, y, h, id]) => { const top = game === 'fruit' ? m.topOf(f) - (Number(id.slice(4)) < 2 ? 0 : 0.8) : clue; return [((x - 0.5) * m.FIELD.w) / near / f.lane, (((0.5 - y + h / 2) * m.FIELD.h) / near - f.sign.h / 2 - foot) / (top - foot)]; };
+};
 export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = {}) => {
   const g = GAMES[game], id = await lesson(T, d, BASE, game, 'groups');
   const M = await learner(ctx, BASE, d, 'Mia', id, { width: 1180, height: 820 }), L = await learner(ctx, BASE, d, 'Leo', id, { width: 390, height: 844 }), finger = await fingerOf(L);
   await M.locator('.mini-go').click();
   for (const p of [M, L]) { await p.locator('.mini-hit').first().waitFor({ timeout: 90000 }); await frameIs43(p); }
-  // The same answers at the same place in the frame at the same moment, whatever the size of the screen and however
+  // The same answers at the same place in the game's part of the picture at the same moment, whatever the size of the screen and however
   // slowly this machine draws: both clocks move in whole seconds here, so frames of the same second show the same moment.
   for (const p of [M, L]) await p.evaluate(() => { window.stepped(true); window.seen = {}; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => { window.began = Date.now(); f(t); }); const l = document.querySelector('.mini-hits'); window.look = new MutationObserver(() => {
     if (window.began !== Date.now()) return; // the second changed while this frame was drawn: it may show either
-    window.seen[Date.now()] = Object.fromEntries([...l.children].filter((e) => e.dataset.point !== 'parcel').map((e) => [e.getAttribute('aria-label'), [parseFloat(e.style.left) / 100, parseFloat(e.style.top) / 100]]));
+    window.seen[Date.now()] = Object.fromEntries([...l.children].filter((e) => e.dataset.point !== 'parcel').map((e) => [e.getAttribute('aria-label'), [...['left', 'top', 'height'].map((k) => parseFloat(e.style[k]) / 100), e.dataset.point]]));
   }); window.look.observe(l, { subtree: true, childList: true, attributes: true }); });
+  const [placeM, placeL] = game === 'sort' ? [(x) => x, (x) => x] : await Promise.all([M, L].map((p) => ways(p, game)));
   await until(L, 'no frames of the two screens to compare', async () => {
     const [a, b] = await Promise.all([M, L].map((p) => p.evaluate(() => window.seen))), shared = Object.keys(a).filter((t) => b[t] && Object.keys(a[t]).length).slice(1, -1);
-    for (const t of shared) for (const k of Object.keys(a[t])) if (b[t][k]) assert.ok(Math.abs(a[t][k][0] - b[t][k][0]) < 0.01 && Math.abs(a[t][k][1] - b[t][k][1]) < 0.01, `the two screens show ${k} in different places: ${JSON.stringify([a[t], b[t]])}`);
+    for (const t of shared) for (const k of Object.keys(a[t])) if (b[t][k]) { const [x, y] = placeM(a[t][k]), [X, Y] = placeL(b[t][k]); assert.ok(Math.abs(x - X) < 0.01 && Math.abs(y - Y) < 0.01, `the two screens show ${k} in different places: ${JSON.stringify([[x, y], [X, Y], a[t], b[t]])}`); }
     return shared.filter((t) => Object.keys(a[t]).some((k) => b[t][k])).length >= 5;
   }, 90000);
   for (const p of [M, L]) await p.evaluate(() => { window.look.disconnect(); window.stepped(false); });

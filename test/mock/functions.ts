@@ -239,6 +239,33 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.action === 'history') return { data: { runs: [{ ...run, participantCount: state.participants.length }] } };
     if (d.action === 'result') return { data: { run: { ...run, participantCount: state.participants.length }, participants: state.participants, answers: d.taskId ? state.answers.filter((answer: any) => answer.taskId === d.taskId) : [], task: d.taskId ? task : null } };
   }
+  // Pictures from a phone to an import (functions/media/phone-pictures.js), on this browser's database: a computer and
+  // a phone are two tabs. `mock.phoneMinutes` makes a code last less; `mock.phoneDown` is a lost connection.
+  if (name === 'phonePictures') {
+    const no = (code: string, message: string, why: string) => Object.assign(Error(message), { code: 'functions/' + code, details: { why } }), ended = () => no('not-found', 'This code has expired. Get a new code on your computer.', 'ended');
+    const { getAuth } = await import('./auth'), uid = getAuth().currentUser?.uid, at = (id: string) => doc(db, 'phonePictures', id);
+    if (localStorage.getItem('mock.phoneDown') && d.action !== 'end') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+    const phoneOn = async () => (await getDocs(collection(db, 'pushTokens'))).docs.some((x: any) => x.data().uid === uid && /iphone|android/i.test(x.data().device));
+    if (d.action === 'start') {
+      const code = Array.from({ length: 43 }, () => 'abcdefghjkmnpqrstvwxyz23456789'[Math.floor(Math.random() * 30)]).join(''), id = 'h' + code, lasts = Number(localStorage.getItem('mock.phoneMinutes') || 10) * 60_000;
+      await setDoc(at(id), { uid, title: d.title, room: d.room, keys: [], expiresAt: Date.now() + lasts, openedAt: 0, doneAt: 0 });
+      sessionStorage.setItem('mock.phoneCode', code);
+      return { data: { id, code, lasts, sent: await phoneOn() } };
+    }
+    if (d.action === 'again') return { data: { sent: await phoneOn() } };
+    if (d.action === 'got') { for (const k of d.keys) await deleteDoc(doc(db, 'phonePictures', d.id, 'pictures', k)); return { data: { ok: true } }; }
+    if (d.action === 'end') { await deleteDoc(at(d.id)); return { data: { ok: true } }; }
+    const ref = at('h' + d.code), s = (await getDoc(ref)).data();
+    if (!s || s.doneAt || s.expiresAt <= Date.now()) throw ended();
+    if (d.action === 'open') { await updateDoc(ref, { openedAt: Date.now() }); return { data: { title: s.title, left: s.room - s.keys.length, sent: s.keys.length, lasts: s.expiresAt - Date.now() } }; }
+    if (d.action === 'done') { await updateDoc(ref, { doneAt: Date.now() }); return { data: { ok: true } }; }
+    const { cleanJpeg } = await import('../../functions/media/jpeg.js'), clean = cleanJpeg(Uint8Array.from(atob(d.picture), (c) => c.charCodeAt(0)));
+    if (!clean) throw no('invalid-argument', 'We couldn’t read that picture. Take another one.', 'picture');
+    if (s.keys.length >= s.room) throw no('resource-exhausted', 'You can’t add more pictures to this import. Choose Done.', 'full');
+    await setDoc(doc(db, 'phonePictures', ref.id, 'pictures', d.key), { uid: s.uid, data: d.picture, n: s.keys.length, at: Date.now() });
+    await updateDoc(ref, { keys: [...s.keys, d.key] });
+    return { data: { left: s.room - s.keys.length - 1 } };
+  }
   // A printed lesson's one QR code (functions/media/lesson-code.js): the same list has the same code.
   if (name === 'makeLessonCode') {
     if (localStorage.getItem('mock.lessonCodeFails')) throw Object.assign(Error('unavailable'), { code: 'functions/unavailable' });
@@ -357,7 +384,12 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
+    const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
+    if (own) return { data: own };
+    const mine = d.forWhats?.[0]?.startsWith('breakout:') ? await (await import('./own-calls')).startGroups(d.forWhats) : null;
+    if (mine) return { data: { rooms: mine } };
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
@@ -448,6 +480,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       tx.set(done, { surveyId: d.surveyId, uid, learnerId: member.data()?.learnerId ?? '', at: Date.now() });
       return { saved: true, alreadyDone: false };
     }) };
+  }
+  // A teacher who is a learner in another class: the real service, against the mock databases and sign-in accounts.
+  // `mockLearningDown` in sessionStorage: no answer from it.
+  if (name === 'learningClass') {
+    if (sessionStorage.getItem('mockLearningDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ learningClassService }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learning/learning-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();

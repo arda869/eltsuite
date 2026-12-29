@@ -1,5 +1,0 @@
-/* A row under a finger (rowSwipe.ts): what letting go does stands in the room it leaves at the right. */
-[data-swipe-does] { position: relative; }
-[data-swipe-does]::after { content: attr(data-swipe-does); position: absolute; inset: 0 auto 0 100%; box-sizing: border-box; display: flex; align-items: center; width: 100vw; padding: 0 16px; background: var(--accent-text); color: var(--paper); font: 600 14px/1.2 var(--sans); white-space: nowrap; }
-/* The room is inside the list: nothing of it shows beside the list, and the page grows no wider. */
-:is(ul, ol, div):has(> [data-swipe-does]) { overflow-x: clip; }

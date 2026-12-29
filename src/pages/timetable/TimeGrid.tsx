@@ -4,6 +4,7 @@ import { byTouch, pinch } from '../../lib/touch';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
+import { within } from '../../lib/buzz';
 
 // The Day and Week views: hours down the side, a column a day. Drag across empty time to add a
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
@@ -103,7 +104,7 @@ export function TimeGrid({
       may: () => !!size.current.onHour,
       move: ({ scale, y, dy }) => {
         const top = el.getBoundingClientRect().top, now = size.current.hour;
-        exact.current = hourFits(exact.current * scale);
+        exact.current = within(exact.current, exact.current * scale, HOURS_FROM, HOURS_TO);
         const next = Math.round(exact.current);
         if (next === now) { el.scrollTop -= dy; return; }
         keep.current = { mins: (el.scrollTop + y - dy - top) / (now / 60), y: y - top };

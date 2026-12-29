@@ -18,6 +18,7 @@ import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { isLearningTab } from '../lib/learningTab';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Avatar } from '../components/avatars';
@@ -27,6 +28,7 @@ import { AppSetupDialog, usePush } from '../components/AppSetup';
 import { TextSizes } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
 import { ThemeChoice } from '../lib/theme';
+import { buzz, buzzOn, canBuzz, setBuzz } from '../lib/buzz';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
 import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
@@ -72,7 +74,7 @@ const GROUPS: Group[] = [
 const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
   const teacher = useAuth().profile?.role === 'teacher';
-  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k)).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
+  return (teacher ? GROUPS.filter((g) => g.k !== 'sounds' || !isOwner()) : GROUPS.filter((g) => !TEACHER_ONLY.includes(g.k) && !(g.k === 'account' && isLearningTab())).map((g) => (g.k === 'messages' ? { ...g, label: 'Messages', icon: 'message' } : g)));
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
@@ -148,7 +150,7 @@ export function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
   const [enter, setEnter] = useState(enterSendOn());
   const lessonStartHidden = useLessonStartHidden();
-  const [sounds, setS] = useState(soundsOn());
+  const [sounds, setS] = useState(soundsOn()), [vibrates, setVibrates] = useState(buzzOn);
   const push = usePush();
   const [naming, setNaming] = useState(false);
   const [nameSaid, setNameSaid] = useState('');
@@ -267,6 +269,9 @@ export function SettingsPage() {
           <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
           </Row>
+          {canBuzz() && <Row title="Vibration" hint="Your phone vibrates when you hold, move or finish something.">
+            <Toggle label="Vibration" on={vibrates} onChange={(v) => { setBuzz(v); setVibrates(v); buzz('tick'); }} />
+          </Row>}
           {!isStandalone() && <Row title="Add ELT Suite to your home screen" hint="ELT Suite then opens like an app">
             <button type="button" className="btn small-btn" onClick={() => setAppOpen(true)}>
               Show me how
@@ -288,7 +293,7 @@ export function SettingsPage() {
         {user&&<Section icon="edit" title="Spelling"><SpellingSettings uid={user.uid} learner={!teacher} /></Section>}
         {teacher && user && <SchwaSettings uid={user.uid} Section={Section} Row={Row} Toggle={Toggle} />}
         <Section icon="message" title="Messages">
-          <PushRow push={push} more={() => setAppOpen(true)} />
+          {!isLearningTab() && <PushRow push={push} more={() => setAppOpen(true)} />}
           <Row title="Enter to send" hint="When this setting is off, Enter starts a new line and you press the button to send">
             <Toggle label="Enter to send" on={enter} onChange={(v) => (saveEnterSend(v), setEnter(v))} />
           </Row>
@@ -362,11 +367,11 @@ export function SettingsPage() {
           </Section>
         )}
 
-        {!teacher && user && profile?.role === 'learner' && <LearnerAccount uid={user.uid} classId={profile.classId} />}
+        {!teacher && user && profile?.role === 'learner' && !isLearningTab() && <LearnerAccount uid={user.uid} classId={profile.classId} />}
 
         {teacher && user?.email && !learnerAcct && <Section icon="lock" title="Sign-in and security"><TeacherPassword key={user.uid} user={user} /></Section>}
 
-        <Section icon="lock" title="Account">
+        {!isLearningTab() && <Section icon="lock" title="Account">
           <Row title="Sign out" hint="On this device">
             <button type="button" className="btn small-btn" onClick={signOutNow}>
               Sign out
@@ -380,7 +385,7 @@ export function SettingsPage() {
               </button>
             </Row>
           )}
-        </Section>
+        </Section>}
       </main>
       </SearchCtx.Provider>
       </GroupCtx.Provider>
@@ -638,7 +643,7 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
 export function AccountNudge({ uid, required }: { uid: string; required: boolean }) {
   const [need, setNeed] = useState(false);
   useEffect(() => {
-    if (!required) return setNeed(false);
+    if (!required || isLearningTab()) return setNeed(false); // a teacher here as a learner keeps their email to themselves
     const google = auth.currentUser?.providerData.some((p) => p.providerId === 'google.com');
     if (google) return setNeed(false);
     getDoc(doc(db, 'users', uid)).then((s) => setNeed(!s.data()?.contactEmail), () => {});

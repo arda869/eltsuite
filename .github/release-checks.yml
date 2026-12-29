@@ -4,7 +4,7 @@ steps:
   - name: Lesson AI checks
     run: node --test test/ai/*.test.mjs test/survey-integrity.mjs
   - name: Copies, sharing, menus, sounds and PDFs keep working
-    run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/communicative-same-card.test.mjs test/play-teams.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs test/clip-count.test.mjs test/things.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs
+    run: node --test test/web-pictures.test.mjs test/ask-question.test.mjs test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/communicative-same-card.test.mjs test/play-teams.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/schwa-engine.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/buzz.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs test/clip-count.test.mjs test/things.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs test/jpeg.test.mjs
   - name: Recording and speaking checks
     run: node --test test/speech/*.test.mjs
   - name: Push registration and delivery regression checks
@@ -22,6 +22,8 @@ steps:
     run: |
       # Match PR checks: respect the app lockfile and keep the Firebase CLI in npx's tool cache.
       npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-feature-discovery "ONBOARDING_TEST_PROJECT=demo-feature-discovery node test/onboarding-access.mjs && ANSWER_TEST_PROJECT=demo-feature-discovery node test/learner-answer-access.mjs && GROUPS_TEST_PROJECT=demo-feature-discovery node test/group-rooms-access.mjs && node test/invitation-requests-access.mjs && ORG_TEST_PROJECT=demo-feature-discovery node test/org-access.mjs && SONG_TEST_PROJECT=demo-feature-discovery node test/speech/song-jobs.mjs"
+  - name: Pictures from a teacher’s phone to their import, with nothing really sent
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phone-pictures "node test/phone-pictures-rules.mjs"
   - name: Resource Hub draft, edition and shelf access
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-resource-hub 'node test/resource-hub-access.mjs && SESSION_TEST_PROJECT=demo-resource-hub node test/lesson-session-access.mjs' && node --test test/resource-hub-metrics.mjs test/resource-lesson-live.mjs test/lesson-session.mjs test/hub-lesson-copy.test.mjs test/organisation-join.test.mjs
   - name: Lesson plan logic, AI draft and who may read it
@@ -52,6 +54,21 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/survey-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/chat-groups.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
   - name: Recording a lesson, off until it is turned on
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
+  - name: Calls on our own tool, who may be in one and what is counted
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-own-calls "node test/own-calls-access.mjs"
+  - name: Calls on our own tool, real pages through a stand-in relay
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-calls-ui.mjs
+  - name: The stand-in SFU itself carries sound and three sizes of a picture
+    run: |
+      npx playwright install --with-deps chromium
+      node test/sfu-check.mjs
+  # Its long parts, with seven and with thirteen people, are in pr-checks.yml (“calls”) until they have passed on GitHub.
+  - name: Class calls on our own tool, two to five real pages through a stand-in SFU
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-rooms-ui.mjs --only='a camera that|turns off|one learner|groups:|moves the class|changes tool|Super Admin'
   - name: Class recording script privacy, QR access and migration
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs"
   - name: Learner discussion timeline and access
@@ -77,13 +94,15 @@ steps:
   - name: Applied Linguistics privacy and reuse journeys
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
   - name: Video editor and storyboard checks
-    run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
+    run: node --test test/room-plan.test.mjs test/call-engine.test.mjs test/own-call-plan.test.mjs test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-secret-binding.test.mjs test/video-connection.test.mjs
   - name: Video access rules and service checks
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
   - name: Independent teacher-trainer permission rules
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-trainer-access "node test/trainer-access.mjs"
   - name: Google and password sign-in retain the same identity
     run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
+  - name: A teacher who is a learner in another class (rules and the service)
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-learning-class "node test/learning-class.mjs"
   - name: Class notebook rules, clean-up and who may open it
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-notebook "node test/notebook-rules.mjs"
   - name: File retention regression checks
@@ -154,7 +173,7 @@ steps:
     run: node test/admin-trainer-ui.mjs
 
   - name: Spelling and scoped teaching controls
-    run: node --test test/waiting.test.mjs test/file-names.test.mjs test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/side-by-side.test.mjs test/first-visit.test.mjs test/late-styles.test.mjs test/task-ahead.test.mjs test/shortcuts.test.mjs test/lesson-open.test.mjs test/lesson-work.test.mjs test/class-settings-save.test.mjs test/discussion.test.mjs test/easier-version.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/dense-plan.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/feedback-choice.test.mjs test/extra-tools.test.mjs test/task-check.test.mjs test/class-mistakes.test.mjs test/writing-feedback.test.mjs test/pronunciation.test.mjs test/pronunciation-ipa.test.mjs test/pronunciation-check.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-prize.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs
+    run: node --test test/waiting.test.mjs test/file-names.test.mjs test/spelling.test.mjs test/reveal-credit.test.mjs test/lesson-modes.test.mjs test/copies.test.mjs test/side-by-side.test.mjs test/first-visit.test.mjs test/late-styles.test.mjs test/task-ahead.test.mjs test/shortcuts.test.mjs test/lesson-open.test.mjs test/lesson-work.test.mjs test/class-settings-save.test.mjs test/discussion.test.mjs test/easier-version.test.mjs test/lesson-slides.test.mjs test/consistency-words.test.mjs test/add-catalogue.test.mjs test/dense-plan.test.mjs test/paper-instruction.test.mjs test/held-slash.test.mjs test/star-keys.test.mjs test/copy-exam-task.test.mjs test/feedback-choice.test.mjs test/extra-tools.test.mjs test/task-check.test.mjs test/class-mistakes.test.mjs test/writing-feedback.test.mjs test/pronunciation.test.mjs test/pronunciation-ipa.test.mjs test/pronunciation-check.test.mjs test/start-templates.test.mjs test/go-fish.test.mjs test/spoken-match.test.mjs test/grid-games.test.mjs test/minigame-rules.test.mjs test/minigame-classic.test.mjs test/play-ways.test.mjs test/minigame-props.test.mjs test/minigame-sounds.test.mjs test/minigame-start.test.mjs test/minigame-track.test.mjs test/minigame-prize.test.mjs test/minigame-voice.test.mjs test/minigames-more.test.mjs test/minigames-sentences.test.mjs
   - name: Task insertion and spelling journey (Firebase simulated)
     run: node test/tuesday-teaching-ui.mjs
   - name: Gallery, table controls and print layout (Firebase simulated)
@@ -218,3 +237,11 @@ steps:
 
   - name: Material import review and every native task type (AI and Firebase simulated)
     run: node test/material-import.mjs && node test/material-native-types.mjs
+
+  - name: Flashcard scores teachers can trust (Firebase simulated)
+    timeout-minutes: 10
+    run: node test/flash-trust.mjs
+
+  - name: Scored questionnaires, from the editor to a phone, the results and paper (Firebase simulated)
+    timeout-minutes: 10
+    run: node --test test/survey-score.mjs && node test/survey-score-ui.mjs

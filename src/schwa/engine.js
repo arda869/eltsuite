@@ -6,7 +6,10 @@
 //   const s = Schwa(parent, { x, y, size, state, less })   x, y: where it stands, in px inside parent
 //   s.to('happy')      dormant say wake happy rest think found done point sleep
 //   s.go(x, y, { size, then, how })   travels, then e.g. 'point'. how: 'hop' (default) or 'roll'
-//   s.look(x, y)       looks towards a place on the page, while it is awake
+//   s.look(x, y)       its eyes follow a place on the page, whenever it is awake and waiting. s.look(): at the person
+//   s.please()         a short, pleased look. False when it is busy with something else
+//   s.pose()           how it stands now: another Schwa can go on from there ({ pose })
+//   { asleep }         called when it has fallen asleep and nothing runs, in place of breathing
 //   s.end()
 const root = window;
 const M = '#f28b5b', D = '#cb5f3b', LID = '#dd7446', INK = '#2f2a26';
@@ -20,6 +23,9 @@ const CURL = {
   point: [58, -190, 30, -211, -6, -219, -46, -224, -90, -232],
   tap: [58, -188, 28, -207, -12, -213, -62, -214, -114, -214],
   cheer: [66, -199, 49, -235, 18, -259, -18, -262, -48, -240],
+  // The wave of its tail: up and over, and out.
+  beck: [62, -200, 46, -237, 22, -265, -9, -280, -43, -282],
+  flick: [58, -192, 32, -214, -3, -226, -45, -220, -85, -197],
   flop: [52, -186, 20, -203, -18, -201, -54, -184, -84, -155],
 };
 const look = (curl, o) => ({ curl, lidL: 0, lidR: 0, arch: 0, lx: 0, ly: 0, grin: 1, wide: 1, talk: 0, rot: 0, lift: 0, sq: 1, er: 0, ...o });
@@ -34,11 +40,21 @@ const STATES = {
   happy: [[0, happy], [7000, rest, 0.5]],
   rest: [[0, rest]],
   think: [[0, look('scratch', { ...both(0.24), lx: -3, ly: -3, rot: 4, er: 1 })]],
+  unsure: [[0, look('scratch', { ...both(0.24), lx: -3, ly: -3, rot: 4, er: 1 })]],
   found: [[0, { sq: 0.96, ...both(0.1) }], [110, look('show', { lx: -3, ly: -4, sq: 1.02 })], [330, look('show', { lx: -3, ly: -4 })]],
   done: [[0, { ...look('cheer', { ...both(1), arch: 1, talk: 1, rot: 3, sq: 0.93 }) }], [120, { lift: 26, rot: 7, sq: 1.04 }, 0.8], [330, { lift: 0, sq: 1 }, 0.9], [2300, happy, 0.6]],
   point: [[0, look('point', { rot: -9, lx: -4, ly: -2 })], [420, { curl: 'tap', rot: -13 }, 1.3], [590, { curl: 'point', rot: -9 }]],
+  // The pointer comes to rest on it in the bar: one eye, both, up with its head, and a wave of its tail.
+  greet: [[0, { lidL: 0.42, lx: 2 }, 0.8], [130, { lidL: 0.1, lidR: 0.5, rot: -11 }], [250, look('beck', { rot: 4, sq: 1.05 }), 1.5], [430, { curl: 'flick', rot: -5, sq: 1 }, 2.1], [610, { curl: 'beck', rot: 3 }, 2.1], [790, { curl: 'flick', rot: -5 }, 2.1], [970, { curl: 'beck', rot: 1 }, 1.8], [1160, look('rest', { ...both(0.12), rot: -4 }), 0.75]],
+  yawn: [[0, look('cheer', { ...both(0.8), rot: 3, talk: 0.75, wide: 0.7, grin: 1.1, sq: 1.02 }), 0.8], [200, both(1)], [560, { talk: 0, wide: 1, grin: 0.62, sq: 1 }, 0.9], [620, asleep, 0.6]],
+  peek: [[0, { ...asleep, lidR: 0.6, lidL: 0.14, grin: 0.8 }], [120, { lidR: 0.14 }]],
+  nod: [[0, { ...both(0.5), arch: 0, talk: 0, wide: 1, lift: 0, sq: 1 }, 0.6], [220, asleep, 0.5]],
   sleep: [[0, look('cheer', { ...both(0.8), rot: 5, talk: 1, wide: 0.62, grin: 1.25, sq: 1.03 }), 0.7], [260, both(1)], [760, { talk: 0, wide: 1, grin: 0.62, sq: 1 }, 0.8], [840, asleep, 0.55]],
 };
+// It is waiting for the person in these, once it has said, shown or pointed (ms): then its eyes are free to follow.
+const FREE = { happy: 500, rest: 0, wake: 700, greet: 330, peek: 200, found: 1300, unsure: 1500, point: 1500, done: 2300, say: 400 };
+// How far the eyes go, and the head after them.
+const EYES = [9, 6], HEAD = 3.5;
 // How quickly each part follows, and how long after the body it starts.
 const PACE = { rot: [15, 0], lift: [24, 0], sq: [24, 0], lidL: [44, 0], lidR: [44, 25], arch: [40, 0], lx: [24, 0], ly: [24, 0], grin: [18, 50], wide: [18, 50], talk: [26, 50], er: [9, 260], x: [48, 0], y: [48, 0], size: [13, 0], shade: [14, 0], tx: [26, 0], ty: [26, 0] };
 for (let i = 0; i < 10; i++) PACE['c' + i] = [19 - (i >> 1) * 1.7, 20 + (i >> 1) * 16];
@@ -73,8 +89,8 @@ export function Schwa(parent, o = {}) {
   const box = document.createElement('div');
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none';
-  const eye = (s) => `<clipPath id="${id}${s}"><path data-p="clip${s}"/></clipPath><clipPath id="${id}l${s}"><ellipse data-p="ball${s}"/></clipPath><ellipse data-p="ink${s}" fill="${INK}" clip-path="url(#${id}${s})"/><circle data-p="glint${s}" fill="#fffdf9" clip-path="url(#${id}${s})"/><path data-p="lid${s}" fill="${LID}" clip-path="url(#${id}l${s})"/><path data-p="lash${s}" fill="none" stroke="${INK}" stroke-linecap="round"/>`;
-  box.innerHTML = `<svg width="1" height="1" style="overflow:visible;display:block;transform-origin:0 0"><g data-p="all"><ellipse data-p="shade" fill="var(--gs,#e9e4dc)" ry="6.5" cy="1"/><g data-p="paper">${PAPER.map((p) => `<g>${p[4] ? `<circle r="7" fill="${p[3]}"/>` : `<path d="M-9 -6H9V6H-9z" fill="${p[3]}"/>`}</g>`).join('')}</g><g data-p="me"><mask id="${id}m" maskUnits="userSpaceOnUse" x="-260" y="-420" width="520" height="460"><path d="M-260-420h520v460h-520z" fill="#fff"/><path data-p="hole"/></mask><g mask="url(#${id}m)"><g id="${id}s" fill="${D}"><path d="M-88 -146H88L99 -128C100.5 -46 60 0 0 0C-57.4 0 -104 -52 -104 -124V-130Q-104 -146 -88 -146z"/><path data-p="curl"/></g><g fill="${M}" transform="translate(0 -8)"><path d="M-88 -146H88L99 -128C100.5 -46 60 0 0 0C-57.4 0 -104 -52 -104 -124V-130Q-104 -146 -88 -146z"/><path data-p="curl2"/></g></g><clipPath id="${id}t"><path data-p="open"/></clipPath><g data-p="talk" clip-path="url(#${id}t)"><path data-p="throat" fill="#742f30"/><path data-p="tongue" fill="#f08d8f"/></g><g data-p="cheeks" fill="${D}"><ellipse cx="-70" cy="-90" rx="9.5" ry="6.5"/><ellipse cx="66" cy="-90" rx="9.5" ry="6.5"/></g>${eye('L')}${eye('R')}</g><g font-family="Fraunces, Georgia, serif" font-weight="600" fill="var(--ink,${INK})"><text data-p="er" x="-150" y="-232" font-size="46" font-style="italic">er…</text><text data-p="z" font-size="40" text-anchor="middle">ə</text></g></g></svg>`;
+  const eyeOf = (s) => `<clipPath id="${id}${s}"><path data-p="clip${s}"/></clipPath><clipPath id="${id}l${s}"><ellipse data-p="ball${s}"/></clipPath><ellipse data-p="ink${s}" fill="${INK}" clip-path="url(#${id}${s})"/><circle data-p="glint${s}" fill="#fffdf9" clip-path="url(#${id}${s})"/><path data-p="lid${s}" fill="${LID}" clip-path="url(#${id}l${s})"/><path data-p="lash${s}" fill="none" stroke="${INK}" stroke-linecap="round"/>`;
+  box.innerHTML = `<svg width="1" height="1" style="overflow:visible;display:block;transform-origin:0 0"><g data-p="all"><ellipse data-p="shade" fill="var(--gs,#e9e4dc)" ry="6.5" cy="1"/><g data-p="paper">${PAPER.map((p) => `<g>${p[4] ? `<circle r="7" fill="${p[3]}"/>` : `<path d="M-9 -6H9V6H-9z" fill="${p[3]}"/>`}</g>`).join('')}</g><g data-p="me"><mask id="${id}m" maskUnits="userSpaceOnUse" x="-260" y="-420" width="520" height="460"><path d="M-260-420h520v460h-520z" fill="#fff"/><path data-p="hole"/></mask><g mask="url(#${id}m)"><g id="${id}s" fill="${D}"><path d="M-88 -146H88L99 -128C100.5 -46 60 0 0 0C-57.4 0 -104 -52 -104 -124V-130Q-104 -146 -88 -146z"/><path data-p="curl"/></g><g fill="${M}" transform="translate(0 -8)"><path d="M-88 -146H88L99 -128C100.5 -46 60 0 0 0C-57.4 0 -104 -52 -104 -124V-130Q-104 -146 -88 -146z"/><path data-p="curl2"/></g></g><clipPath id="${id}t"><path data-p="open"/></clipPath><g data-p="talk" clip-path="url(#${id}t)"><path data-p="throat" fill="#742f30"/><path data-p="tongue" fill="#f08d8f"/></g><g data-p="cheeks" fill="${D}"><ellipse cx="-70" cy="-90" rx="9.5" ry="6.5"/><ellipse cx="66" cy="-90" rx="9.5" ry="6.5"/></g>${eyeOf('L')}${eyeOf('R')}</g><g font-family="Fraunces, Georgia, serif" font-weight="600" fill="var(--ink,${INK})"><text data-p="er" x="-150" y="-232" font-size="46" font-style="italic">er…</text><text data-p="z" font-size="40" text-anchor="middle">ə</text></g></g></svg>`;
   parent.appendChild(box);
   const P = {}; box.querySelectorAll('[data-p]').forEach((e) => { P[e.dataset.p] = e; });
   const set = (e, a) => { for (const k in a) { const s = a[k] + ''; if (e['_' + k] !== s) e.setAttribute(k, e['_' + k] = s); } };
@@ -83,31 +99,36 @@ export function Schwa(parent, o = {}) {
   // Each part: x where it is, v its speed, t where it is going, w how quickly.
   const v = {}, start = { ...STATES.dormant[0][1], x: o.x || 0, y: o.y || 0, size: o.size || 36, shade: o.shade === 0 ? 0 : 1, tx: 0, ty: 0 };
   const flat = (t) => { const r = { ...t }; if (r.curl) { CURL[r.curl].forEach((c, i) => { r['c' + i] = c; }); delete r.curl; } return r; };
-  let steps = [], now = o.manual ? 0 : performance.now(), last = now, state = 'dormant', since = now, trip = null, paper = -1, blink = 0, blinks = 0, away = 0, raf = 0, timer = 0, breath = null, dead = false, sway = 0;
+  let steps = [], eye = null, free = false, now = o.manual ? 0 : performance.now(), last = now, state = 'dormant', since = now, trip = null, paper = -1, blink = 0, blinks = 0, raf = 0, timer = 0, breath = null, dead = false, sway = 0;
   const less = () => o.less !== undefined ? o.less : root.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const aim = (targets, pace = 1, at = now) => { const f = flat(targets); for (const k in f) steps.push([at + ((k === 'er' && !f[k] ? 0 : PACE[k][1])), k, f[k], (k === 'er' && !f[k] ? 30 : PACE[k][0]) * pace]); };
+  const home = flat(start); // where the state itself has each part, before the eyes follow anything
   for (const k in flat(start)) v[k] = { x: flat(start)[k], v: 0, t: flat(start)[k], w: PACE[k][0] };
 
+  // Between two moves nothing ran, so the time is asked for again.
+  const wake = () => { if (!o.manual) now = Math.max(now, performance.now()); };
   function to(name) {
     if (dead || !STATES[name] || (name === state && !trip)) return api; // the same again is one “er…”, not two
-    wakeUp(); state = name; since = now; blinks = 0; blink = now + 1500 + Math.random() * 1500; away = 0;
+    wake(); wakeUp(); state = name; since = now; blinks = 0; blink = now + 1500 + Math.random() * 1500; free = false;
     steps = steps.filter((s) => 'x y size shade'.includes(s[1]));
+    // Less motion: its eyes are open, or shut, and nothing else has moved.
+    if (less() && /peek|nod/.test(name)) { steps = []; STATES[name].forEach((s) => snap(s[1])); aimed(); draw(); if (name === 'nod' && o.asleep) o.asleep(); return api; }
     if (less()) return fade(() => { STATES[name].forEach((s) => { if (s[0] < 1500 || name === 'sleep') snap(s[1]); }); });
     STATES[name].forEach((s) => aim(s[1], s[2], now + s[0]));
     // A sleeper only opens its eyes to say something: nothing else moves.
     if (name === 'done') paper = now + 170;
     run(); return api;
   }
-  const snap = (t) => { const f = flat(t); for (const k in f) { v[k].x = v[k].t = f[k]; v[k].v = 0; } };
+  const snap = (t) => { const f = flat(t); for (const k in f) { v[k].x = v[k].t = home[k] = f[k]; v[k].v = 0; } };
   function fade(change) {
     steps = []; trip = null; paper = -1;
     const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, fill: 'forwards' });
-    a.onfinish = () => { if (dead) return; change(); draw(); a.cancel(); box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130 }); };
+    a.onfinish = () => { if (dead) return; change(); aimed(); draw(); a.cancel(); box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 130 }); };
     return api;
   }
   function go(x, y, q = {}) {
     if (dead) return api;
-    wakeUp();
+    wake(); wakeUp();
     const size = q.size || v.size.t, shade = q.shade === undefined ? 1 : q.shade;
     if (less()) { state = q.then || 'happy'; return fade(() => { snap({ x, y, size, shade }); STATES[state].forEach((s) => snap(s[1])); }); }
     const ax = v.x.x, ay = v.y.x, far = Math.hypot(x - ax, y - ay), t = 380 + 320 * Math.min(1, far / 620);
@@ -120,14 +141,37 @@ export function Schwa(parent, o = {}) {
     run(); return api;
   }
   function gaze(px, py) {
-    if (!/happy|rest|wake/.test(state) || less()) return api;
-    const r = box.getBoundingClientRect(), dx = px - r.left, dy = py - r.top + v.size.x * 0.42, l = Math.hypot(dx, dy) || 1, k = Math.min(1, l / 60) * 4.5;
-    v.lx.t = dx / l * k; v.ly.t = dy / l * k * 0.8; away = now + 2600; run(); return api;
+    if (dead) return api;
+    wake(); eye = px === undefined ? {} : { px, py };
+    if (blinks > 3) { blinks = 0; blink ||= now + 1200; } // looked at again: it blinks again
+    if (less()) { aimed(); draw(); } else { free = false; run(); }
+    return api;
+  }
+  // Where the eyes go for the place they follow, and the head a very little after them.
+  function aimed() {
+    if (!eye) return;
+    const quiet = less(); if (quiet && FREE[state] === undefined) return;
+    let x = 0, y = 0, lean = 0;
+    if (eye.px !== undefined) {
+      const r = box.getBoundingClientRect(), dx = eye.px - r.left, dy = eye.py - r.top + v.size.x * 0.41, l = Math.hypot(dx, dy) || 1, k = Math.min(1, l / 70);
+      x = dx / l * k * EYES[0]; y = dy / l * k * EYES[1]; lean = clamp(dx / 700, -1, 1) * HEAD;
+    }
+    v.lx.t = x; v.ly.t = y; v.lx.w = v.ly.w = 15;
+    if (quiet) { v.lx.x = x; v.ly.x = y; return; }
+    v.rot.t = home.rot + lean; if (now - since > 1500) v.rot.w = 7;
+  }
+  const waits = () => !trip && FREE[state] !== undefined && now - since >= FREE[state];
+  function please() {
+    wake();
+    if (dead || less() || !waits() || v.lidL.t > 0.9) return false;
+    Object.assign(v.lidL, { t: 1, w: 46 }); Object.assign(v.lidR, { t: 1, w: 46 }); Object.assign(v.arch, { t: 1, w: 70 }); v.grin.t = 1.18; v.sq.v += 0.9; v.lift.v += 150;
+    for (const [k, w] of [['lidL', 30], ['lidR', 30], ['grin', 14]]) steps.push([now + 330, k, home[k], w]);
+    steps.push([now + 470, 'arch', home.arch, 40]); blink = now + 2200; run(); return true;
   }
 
   function tick(t) {
     const dt = clamp((t - last) / 1000, 0, 0.034); now = last = t;
-    steps = steps.filter((s) => { if (s[0] > now) return true; v[s[1]].t = s[2]; v[s[1]].w = s[3]; return false; });
+    steps = steps.filter((s) => { if (s[0] > now) return true; v[s[1]].t = home[s[1]] = s[2]; v[s[1]].w = s[3]; if (/^(lx|ly|rot)$/.test(s[1])) free = false; return false; });
     let lean = 0;
     if (trip) {
       const u = clamp((now - trip.at) / trip.t, 0, 1), e = mix(u, soft(u), 0.75), hu = e * trip.hops, h = Math.min(trip.hops - 1, Math.floor(hu)), part = hu - h;
@@ -143,12 +187,12 @@ export function Schwa(parent, o = {}) {
       }
     }
     if (state === 'think') { const s = (now - since) / 1000; v.rot.t = 4 + 2.2 * Math.sin(s * 1.9); v.lx.t = -3 + 3 * soft(Math.sin(s * 0.8 - 1) * 2); v.rot.w = 6; }
-    if (away && now > away) { away = 0; v.lx.t = v.ly.t = 0; }
+    if (eye && !free && waits()) { free = true; aimed(); }
     // Blinks: at uneven times, for the first half a minute. Then it is still.
     if (blink && now > blink) {
       blink = 0;
-      if (/happy|rest|think|point|wake/.test(state) && !trip) {
-        const back = [v.lidL.t, v.lidR.t]; v.lidL.t = v.lidR.t = 1; v.lidL.w = v.lidR.w = 60;
+      if (/happy|rest|think|unsure|found|point|wake|greet|peek/.test(state) && !trip) {
+        const back = [home.lidL, home.lidR]; v.lidL.t = v.lidR.t = 1; v.lidL.w = v.lidR.w = 60;
         steps.push([now + 85, 'lidL', back[0], 34], [now + 85, 'lidR', back[1], 34]);
         if (++blinks < 6 || state === 'think') blink = now + (blinks % 3 === 2 ? 320 : 2400 + Math.random() * 3400);
       }
@@ -229,17 +273,19 @@ export function Schwa(parent, o = {}) {
     raf = 0; if (dead) return;
     const busy = step(t);
     if (busy) raf = requestAnimationFrame(frame);
-    else { const next = Math.min(...steps.map((s) => s[0]), blink || Infinity, away || Infinity); if (next < Infinity) timer = setTimeout(run, Math.max(0, next - performance.now())); }
+    else { const next = Math.min(...steps.map((s) => s[0]), blink || Infinity, eye && !free && !trip && FREE[state] !== undefined ? since + FREE[state] + 1 : Infinity); if (next < Infinity) timer = setTimeout(run, Math.max(0, next - performance.now())); }
   }
   function step(t) {
     const busy = tick(t);
-    if (!busy && !steps.length && /^(dormant|sleep|say)$/.test(state)) { blink = 0; if (state !== 'say') sleepOn(); }
+    if (!busy && !steps.length && /^(dormant|sleep|say|nod|yawn)$/.test(state)) { blink = 0; if (state !== 'say') { if (o.asleep) o.asleep(); else sleepOn(); } }
     return busy;
   }
   const seen = () => { if (breath) breath.forEach((b) => document.hidden ? b.pause() : b.play()); if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else run(); };
   document.addEventListener('visibilitychange', seen);
   set(P.z, { opacity: 0 });
-  const api = { to, go, look: gaze, tick: step, el: box, get state() { return state; }, end() { dead = true; cancelAnimationFrame(raf); clearTimeout(timer); document.removeEventListener('visibilitychange', seen); wakeUp(); box.remove(); } };
+  const pose = () => { const p = {}; for (const k in v) if (!/^(x|y|size|shade|tx|ty)$/.test(k)) p[k] = [v[k].x, v[k].v]; return p; };
+  if (o.pose) for (const k in o.pose) Object.assign(v[k], { x: o.pose[k][0], v: o.pose[k][1] });
+  const api = { to, go, look: gaze, please, pose, tick: step, el: box, get state() { return state; }, end() { dead = true; cancelAnimationFrame(raf); clearTimeout(timer); document.removeEventListener('visibilitychange', seen); wakeUp(); box.remove(); } };
   if (o.state && o.state !== 'dormant') { STATES[o.state].forEach((s) => snap(s[1])); state = o.state; since = now; blink = now + 2000; }
   draw(); run();
   return api;

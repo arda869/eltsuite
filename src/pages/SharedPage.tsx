@@ -39,6 +39,7 @@ import type { Responses } from '../lib/tasks';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { useSignUpOpen } from '../lib/signup';
 import { AskForInvitation } from '../public/AskInvitation';
+import { afterCheck, buzz } from '../lib/buzz';
 export { AFTER_SIGN_IN };
 
 function SignInFirst({ what, from }: { what: string; /** An invitation from a colleague: their name, or '' when the link doesn’t say. */ from?: string }) {
@@ -223,7 +224,7 @@ function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: Share
           ) : (
             <>
               <span>{Object.keys(responses).length ? 'Only you see your answers.' : 'Answer as a learner. Only you see your answers.'}</span>
-              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => setChecked(key)}>Check answers</button>
+              <button type="button" className="btn" disabled={!Object.keys(responses).length} onClick={() => { const got = scoreTask(qs, key, responses); buzz(afterCheck(got)!); setChecked(key); }}>Check answers</button>
             </>
           )}
         </div>

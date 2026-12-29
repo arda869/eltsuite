@@ -11,8 +11,8 @@ import type { Stage } from './stage';
 const F = DRUMS.floor;
 export function studio(stage: Stage): DrumSet {
   const { scene, kit } = stage;
-  scene.background = new T.Color('#0d0a0c'); scene.fog = new T.Fog('#120d10', 20, 46);
-  stage.light('#aab4ff', 0.55, [-7, 9, 8], '#8a7a9a', '#2a1a14', 0.6, 12);
+  scene.background = new T.Color('#5a4036'); scene.fog = new T.Fog('#6b4c3c', 20, 60);
+  stage.light('#ffe2bd', 1.9, [-5, 9, 9], '#ffe8cf', '#7a4f38', 1.3, 12);
   spot(stage, '#ffd2a0', 250, [-3.5, 9.5, 8], [-0.6, F + 1, 0.6], 0.5, 0.75); spot(stage, '#ffb27a', 120, [8, 8, 2], [1.8, F + 1.4, 1], 0.45, 0.8, kit.fine); if (kit.fine) spot(stage, '#7f8cff', 80, [-10, 6, -3], [-2.4, F + 1, 1], 0.42, 0.9, false);
   // Boards, a rug, and a wall of wooden slats lit from behind.
   const room = new T.Group(), slat = ['#6b4128', '#7a4b2e', '#5d3822'].map((c) => kit.mat(c, { rough: 0.55, coat: 0.35 })), dark = kit.mat('#17110f', { rough: 0.95, coat: 0 }), plank = kit.box(0.78, 0.1, 26, 0.015), strip = kit.box(0.2, 22, 0.42, 0.02);

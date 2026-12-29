@@ -1,10 +1,13 @@
-/* Share and Delete under a file's row (RowSwipe.tsx) */
+/* The buttons under a row that a finger moves to the left (RowSwipe.tsx) */
 [data-swipes] { position: relative; isolation: isolate; overflow-x: clip; }
 .row-swipe { position: absolute; right: 0; z-index: 0; display: flex; } .row-swipe[hidden] { display: none; }
-.row-swipe > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 44px; padding: 0; border: 0; background: var(--app-deep, var(--accent-strong)); color: #fff; font: 600 13px/1 var(--sans); }
+.row-swipe > button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 44px; padding: 0; border: 0; overflow: hidden; background: var(--app-deep, var(--accent-strong)); color: #fff; font: 600 13px/1 var(--sans); }
+.row-swipe > button + button:not(.danger) { background: #55504a; }
 .row-swipe > button.danger { background: #a63d2f; }
 .row-swipe > button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
-[data-swipes="open"] [data-sel] { z-index: 1; background: var(--paper); }
-[data-swipes="open"] [data-sel]:not(.af-row) { position: relative; }
+/* Far enough: letting go does the first one, and only that one is there. */
+.row-swipe[data-all] > button + button { display: none; }
+[data-swipes="open"] [data-moved] { z-index: 1; background: var(--paper); }
+[data-swipes="open"] [data-moved]:not(.af-row, .cw-row) { position: relative; }
 /* The page's main button isn't over them. */
 html[data-phone-swiped] .pho-main { display: none; }

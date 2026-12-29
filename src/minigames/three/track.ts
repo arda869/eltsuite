@@ -15,7 +15,7 @@ export type Runner = {
   pose: (p: { stride: number; pace: number; y: number; jump: number | null; low: number; lean: number; hurt: number; joy: number; now: number }) => void;
 };
 export type Gate = { g: T.Group; /** 0 shut, 1 open. */ open: (k: number, right: boolean) => void; /** Nobody can go through. */ shut: (on: boolean) => void };
-export type Board = { g: T.Group; say: (t: { w: string; p?: string } | null) => void; look: (how: '' | 'here' | 'right') => void; tick: (now: number) => void };
+export type Board = { g: T.Group; say: (t: { w: string; p?: string } | null, /** One size for the three. */ most?: number) => void; look: (how: '' | 'here' | 'right') => void; tick: (now: number) => void };
 export type Dress = {
   runner: Runner; gate: (l: Lane) => Gate; board: (l: Lane) => Board; /** Its size, one unit being a metre at the gates. */ size: [number, number]; top: number;
   thing: (kind: Exclude<Thing3, ''>, n: number) => T.Object3D; coin: () => T.Object3D;
@@ -25,7 +25,7 @@ export type Dress = {
 };
 export const WIDE = 2.15;
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | undefined> = { a: 'left', d: 'right', w: 'up', s: 'down' };
-const LATE = 1.4, SEE = 66, HOVER = { x: 2.98, y: 4.52, z: -2, s: 1.3 }, LAND = 1.5;
+const LATE = 1.4, SEE = 66, HOVER = { z: -2 }, LAND = 1.5;
 type Item = { o: T.Object3D; kind: Exclude<Thing3, ''>; lane: Lane; t: number; from: number; hit: number };
 type Star = { o: T.Object3D; c: Coin; t: number; got: number; from: number };
 type Course = { i: number; from: number; leg: Leg; things: Item[]; coins: Star[]; born: number };
@@ -71,7 +71,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
     api.hits(boards.flatMap((b, l) => {
       const a = answers[l]; if (!a) return [];
       const s = b.g.scale.x, [w, h] = dress.size, p = stage.place(new T.Vector3(b.g.position.x - (w * s) / 2, b.g.position.y + (h * s) / 2, b.g.position.z)), q = stage.place(new T.Vector3(b.g.position.x + (w * s) / 2, b.g.position.y - (h * s) / 2, b.g.position.z));
-      return [{ id: 'l' + l, label: a.w, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, w: q.x - p.x, h: Math.max(0.2, q.y - p.y), key: String(l + 1), body: b.g }];
+      return [{ id: 'l' + l, label: a.w, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, w: q.x - p.x, h: Math.max(0.12, q.y - p.y), key: String(l + 1), body: b.g }];
     }));
   };
   const settle = (l: Lane) => { told = true; through = l; api.reply(`g:${l}:${stars}`); };
@@ -86,7 +86,8 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { give(ahead); ahead = null; give(course); course = build(i, from); }
       over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0); here = -1;
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right;
-      boards.forEach((b, l) => { b.say(answers[l]); b.look(''); b.g.visible = false; });
+      const most = stage.kit.oneSize(answers.map((a) => a?.w ?? ''), dress.size[0] / dress.size[1]);
+      boards.forEach((b, l) => { b.say(answers[l], most); b.look(''); b.g.visible = false; });
       gates.forEach((g, l) => { g.open(0, false); g.shut(!answers[l]); g.g.visible = false; });
       hits();
     },
@@ -163,12 +164,14 @@ export function trackWorld(stage: Stage, dress: Dress): World {
         q.g.visible = gz > -SEE && gz < 9; q.g.position.z = gz;
         const mine = over && l === through && !!answers[l]; q.open(mine ? ease(opened / (won ? 0.18 : 0.3)) : 0, won); q.g.position.x = (l - 1) * WIDE + (mine && !won && !calm && opened < 0.6 ? Math.sin(opened * 48) * 0.09 * (1 - opened / 0.6) : 0);
       });
-      const lane = at.lane;
+      // They hang in the row under the question (`WorldApi.zones`) until they come down to their gates.
+      const lane = at.lane, row = api.zones().field;
       if (asked && lane !== here) { here = lane; boards.forEach((b, l) => b.look(l === lane ? 'here' : '')); }
       boards.forEach((b, l) => {
         const a = answers[l], good = a?.w === right; b.g.visible = !!a && (over ? good && g < overAt + 2.6 : show); if (!b.g.visible) return;
         const come = over || calm ? 1 : ease((g - (from + leg.ask - 0.1)) / 0.5), k = over ? 0 : calm ? 0 : ease((g - (T0 - LAND)) / (LAND - 0.25)), sway = calm ? 0 : Math.sin(g * 1.7 + l * 2) * 0.07;
-        const x0 = camX * 0.97 + (over ? 0 : (l - 1) * HOVER.x), y0 = HOVER.y + (1 - come) * 6 + sway, big = HOVER.s * (over ? 1.15 + Math.sin(Math.min(1, sofar / 0.35) * Math.PI) * 0.15 : 1);
+        const u = row.x + row.w * (over ? 0.5 : (l + 0.5) / 3), mid = stage.point(u, row.y + row.h * 0.54, { z: HOVER.z }), to = stage.point(u + row.w * 0.155, row.y + row.h * 0.04, { z: HOVER.z });
+        const x0 = mid.x, y0 = mid.y + (1 - come) * 6 + sway * 0.4, big = Math.min((to.x - mid.x) / 1.08, (to.y - mid.y) / 0.54) * (over ? 1.15 + Math.sin(Math.min(1, sofar / 0.35) * Math.PI) * 0.15 : 1);
         b.g.position.set(x0 + ((l - 1) * WIDE - x0) * k, y0 + (dress.top - y0) * k, HOVER.z + (gz + 0.12 - HOVER.z) * k); b.g.scale.setScalar(big + (1 - big) * k); b.g.rotation.z = calm ? 0 : Math.sin(g * 1.3 + l) * 0.012 * (1 - k); b.tick(g);
       });
       if (asked) hits(); else if (was) hits();

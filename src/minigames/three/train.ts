@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { complete, couple, endOf, layOut, lineIn, looseOf, sentenceOf, textOf, trainAt, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
+import { complete, couple, endOf, layOut, lineIn, looseOf, rowsFor, sentenceOf, textOf, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { yardSet } from './adultSentences';
@@ -22,10 +22,10 @@ export const yardWorld = world(yardSet);
 export type TrainSet = {
   engine: T.Group; wheels: T.Object3D[]; turned?: () => void; driver: Pal; master: Pal;
   /** A carriage with this word on its side, one high. `n` chooses its colour. */
-  carriage: (word: T.Mesh, wide: number, n: number, tail?: boolean) => { g: T.Group; wheels: T.Object3D[] };
+  carriage: (word: T.Mesh, wide: number, n: number) => { g: T.Group; wheels: T.Object3D[] };
   ink: string; party: number; /** One puff, one across each way from its middle; how large it grows, and where the chimney is. */
   smoke: { make: () => T.Mesh; size: number; x: number };
-  board: BoardLook; posts: T.Material; shown: [string, string];
+  board: BoardLook; posts: T.Material;
   clock: { rim: T.Material; face: T.Material; ink: T.Material; hand: T.Material; pie: [string, string] };
 };
 type Yard = { steps: number[]; deep: number[] };
@@ -90,36 +90,40 @@ function mountainSet(stage: Stage, { steps, deep: DEEP }: Yard): TrainSet {
   fox.scale.setScalar(0.47); fox.position.set(0.42, 0.62, 0.02); fox.rotation.y = -0.35; fox.arms('cheer');
   engine.add(eng, ...engWheels, fox);
   const hookM = kit.toy('#3b3446'), wheelOne = wheel(0.13);
-  const carriage: TrainSet['carriage'] = (word, wide, n, tail) => {
-    const c = tail ? '#e8453c' : COLOURS[n % COLOURS.length], w = wide - 0.1, wheels: T.Object3D[] = [], g = new T.Group(), pale = '#' + new T.Color(c).multiplyScalar(0.62).getHexString();
+  const carriage: TrainSet['carriage'] = (word, wide, n) => {
+    const c = COLOURS[n % COLOURS.length], w = wide - 0.1, wheels: T.Object3D[] = [], g = new T.Group(), pale = '#' + new T.Color(c).multiplyScalar(0.62).getHexString();
     g.add(kit.bake(group(mesh(kit.box(w, 0.68, 0.62, 0.09), kit.toy(c), 0, 0.58, 0), mesh(kit.box(w + 0.04, 0.1, 0.7, 0.05), kit.mat(pale, { rough: 0.5, coat: 0.3 }), 0, 0.94, 0), mesh(kit.box(w * 0.96, 0.1, 0.56, 0.04), hookM, 0, 0.23, 0), mesh(kit.box(w - 0.1, 0.6, 0.05, 0.08), kit.mat('#fff8ea', { rough: 0.7, coat: 0.1 }), 0, 0.58, 0.31), mesh(kit.sph, gold, -w / 2 - 0.04, 0.25, 0, 0.06))));
     for (const x of [-1, 1]) for (const z of [0.3, -0.3]) { const q = wheelOne.clone(); q.position.set(x * (w / 2 - 0.2), 0.13, z); g.add(q); wheels.push(q); }
     word.position.set(0, 0.612, 0.345); word.scale.setScalar(0.95); /* The tails of g and y stay on the panel. */ g.add(word); return { g, wheels };
   };
   return {
-    engine, wheels: engWheels, driver: fox, master, carriage, ink: '#3a2430', party: 34, smoke: { make: () => new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.15, opacity: 0.85 })), size: 1, x: -0.55 }, board: {}, posts: kit.mat('#8a5a34'), shown: ['#fff6e0', '#ffd23e'],
+    engine, wheels: engWheels, driver: fox, master, carriage, ink: '#3a2430', party: 34, smoke: { make: () => new T.Mesh(kit.sph, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.15, opacity: 0.85 })), size: 1, x: -0.55 }, board: { face: '#fff8ea', edge: '#e8453c' }, posts: kit.mat('#8a5a34'),
     clock: { rim: kit.toy('#e2574c'), face: kit.mat('#fffaf0', { rough: 0.6 }), ink: kit.mat('#4a3a44'), hand: kit.toy('#e2574c'), pie: ['#ffd9a0', '#ff9d8a'] },
   };
 }
 
-
+/** The words on the wagon, whatever the look: it is light in all of them. */
+const INK = '#33222a';
 function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), still = api.calm ? 0 : 1, tall = stage.tall;
   // Where the sidings and the main line lie in the frame, and how far back each stands. The main line is the last.
-  const RUSH = api.game.settings.rush !== false, P = trainPlan(tall, RUSH), { foot: FOOT, high: HIGH, track: TRACK } = P, MAIN = FOOT.length, DEEP = tall ? [3.9, 2.5, 1.1, -0.3, -1.9] : [3.2, 1.7, 0.2, -1.6];
+  const RUSH = api.game.settings.rush !== false, P = trainPlan(api.zones(), RUSH, rowsFor(words.map((w) => sentenceOf(w.w)))), { foot: FOOT, high: HIGH, track: TRACK } = P, MAIN = FOOT.length, DEEP = tall ? [3.9, 2.5, 1.1, -0.3, -1.9] : FOOT.length === 2 ? [2.4, 0.9, -0.7] : [3.2, 1.7, 0.2, -1.4];
   const steps = [...FOOT, TRACK].map((y, i) => stage.point(0.5, y, { z: DEEP[i] }).y), set = dress(stage, { steps, deep: DEEP }), back = steps[MAIN] - 0.12;
 
-  // The board, and the clock beside it.
-  const BZ = tall ? -2.9 : -1.2, box = (q: { x: number; y: number; w: number; h: number }) => spot(stage, q.x, q.y, q.w, q.h, BZ), place = box(P.board), sign = board(kit, place.w, place.h, set.board);
+  // The board is the wagon itself, with a frame and wheels, and a coupling to the engine. The clock stands beside it.
+  const BZ = DEEP[MAIN] + 0.1, box = (q: { x: number; y: number; w: number; h: number }) => spot(stage, q.x, q.y, q.w, q.h, BZ), place = box(P.board), sign = board(kit, place.w, place.h, { ink: INK, gap: '#d97706', ...set.board }), long = new T.Group();
   sign.position.copy(place.at); scene.add(sign);
-  const posts = new T.Group(); for (const s of [-0.42, 0.42]) posts.add(mesh(kit.cyl(0.09, 0.09, 6, 12), set.posts, place.at.x + s * place.w, place.at.y - 3, BZ - 0.16)); scene.add(kit.bake(posts));
+  const low = stage.point(0.5, TRACK, { z: BZ }).y, r = Math.min(place.h * 0.16, (place.at.y - place.h / 2 - low) * 0.9), dark = kit.mat('#2b2630', { rough: 0.6 });
+  long.add(mesh(kit.box(place.w + 0.2, r * 0.9, 0.3, 0.03), dark, 0, low + r * 1.7 - place.at.y, 0), mesh(kit.box(0.5, r * 0.4, 0.12, 0.02), dark, -place.w / 2 - 0.25, low + r * 1.5 - place.at.y, 0));
+  for (const x of [-0.42, -0.36, 0.36, 0.42]) { const w = mesh(kit.cyl(r, r, 0.16, 24), dark, x * place.w, low + r - place.at.y, 0.2), hub = mesh(kit.cyl(r * 0.42, r * 0.42, 0.2, 16), kit.mat('#d9a550', { rough: 0.4 }), x * place.w, low + r - place.at.y, 0.2); w.rotation.x = hub.rotation.x = Math.PI / 2; long.add(w, hub); }
+  sign.add(long);
   const cs = box(P.clock), clock = new T.Group(), R = cs.h / 2, C = set.clock, hand = group(mesh(kit.box(R * 0.13, R * 0.72, 0.08, 0.03), C.hand, 0, R * 0.3, 0));
   const pie = new T.Mesh<T.BufferGeometry, T.Material>(kit.keep(new T.CircleGeometry(R * 0.74, 4)), kit.keep(new T.MeshBasicMaterial({ color: C.pie[0], toneMapped: false })));
   if (RUSH) {
     const disc = (r: number, d: number, m: T.Material, z: number) => { const c = mesh(kit.cyl(r, r, d, 40), m, 0, 0, z); c.rotation.x = Math.PI / 2; return c; };
     clock.add(disc(R, 0.24, C.rim, 0), disc(R * 0.84, 0.26, C.face, 0.02)); pie.position.z = 0.158; clock.add(pie);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; clock.add(mesh(kit.box(0.05, i % 3 ? 0.08 : 0.16, 0.03, 0.01), C.ink, Math.sin(a) * R * 0.7, Math.cos(a) * R * 0.7, 0.17)).children.at(-1)!.rotation.z = -a; }
-    hand.position.z = 0.2; clock.add(hand, disc(R * 0.1, 0.1, C.ink, 0.21)); clock.position.copy(cs.at); scene.add(clock, mesh(kit.cyl(0.08, 0.08, 6, 12), set.posts, cs.at.x, cs.at.y - 3, BZ - 0.16));
+    hand.position.z = 0.2; clock.add(hand, disc(R * 0.1, 0.1, C.ink, 0.21)); clock.position.copy(cs.at); scene.add(clock, mesh(kit.cyl(0.08, 0.08, cs.at.y - low, 12), set.posts, cs.at.x, (cs.at.y + low) / 2, BZ - 0.16));
   }
   let shownPie = -1;
   const setClock = (left: number) => { const n = Math.ceil(clamp(left, 0, 1) * 60); hand.rotation.z = clamp(left, 0, 1) * 6.283; if (n === shownPie) return; shownPie = n; pie.geometry.dispose(); pie.geometry = new T.CircleGeometry(R * 0.74, Math.max(1, n), Math.PI / 2, (n / 60) * 6.283); (pie.material as T.MeshBasicMaterial).color.set(left < 0.2 ? C.pie[1] : C.pie[0]); };
@@ -129,30 +133,24 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
   const puffs = Array.from({ length: 9 }, () => { const p = set.smoke.make(); p.visible = false; scene.add(p); return { p, q: 9, from: new T.Vector3() }; });
   let puffAt = 0, nextPuff = 0;
   // Steam goes up behind the board.
-  const puff = (n = 1) => { for (let i = 0; i < n; i++) { const s = puffs[puffAt++ % puffs.length]; s.q = -i * 0.12; s.from.set(engine.position.x + set.smoke.x * unit * fit, engine.position.y + 1.25 * unit * fit, BZ - 0.6); } };
+  const puff = (n = 1) => { for (let i = 0; i < n; i++) { const s = puffs[puffAt++ % puffs.length]; s.q = -i * 0.12; s.from.set(engine.position.x + set.smoke.x * one, engine.position.y + 1.25 * one, BZ - 0.6); } };
   const confetti = kit.confetti(api.calm ? 0 : set.party); scene.add(confetti);
 
   // A carriage is one unit high: in its siding, and in the train.
   const unitAt = (row: number) => { const s = spot(stage, 0.5, row === MAIN ? TRACK - HIGH / 2 : FOOT[row] - HIGH / 2, 1, HIGH, DEEP[row] + 0.35); return s.h * UNIT; };
   const units = steps.map((_, i) => unitAt(i)), unit = units[MAIN];
-  // The last carriage closes the sentence: a guard’s van with its mark.
-  let van = new T.Group();
 
-  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place0 = 0, from = 0, at1 = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, fit = 1, on = 0, all = new T.Group(), size = 0.4, sad = 0, warned = false;
+  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place0 = 0, from = 0, at1 = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, all = new T.Group(), size = 0.4, sad = 0, warned = false;
   scene.add(all);
   const PER = stage.cam.aspect / (HIGH * UNIT); // a width in the frame, in carriage heights
   const inOrder = () => cars.filter((c) => c.inTrain >= 0).sort((a, b) => a.inTrain - b.inTrain);
   const say = () => api.hits(over ? [] : cars.filter((c) => c.inTrain < 0).sort((a, b) => b.row - a.row || a.hit.x - b.hit.x).map((c) => c.hit));
   const write = () => {
     const whole = sentence.ways[0]?.words.join(' ') ?? '', end = endOf(sentence), done = textOf(sentence, place0);
-    const pieces: Piece[] = over ? (over === 'right' ? done || whole : whole).split(' ').map((text, i) => ({ text, ink: set.shown[over === 'right' || i < trainOf(sentence, place0).length ? 0 : 1] })) : [...done.split(' ').filter(Boolean).map((text) => ({ text })), { text: '', gap: true }, { text: end, ink: set.shown[0] }];
+    const pieces: Piece[] = over ? (over === 'right' ? done || whole : whole).split(' ').map((text, i) => ({ text, ink: [INK, '#b3430f'][over === 'right' || i < trainOf(sentence, place0).length ? 0 : 1] })) : [...done.split(' ').filter(Boolean).map((text) => ({ text })), { text: '', gap: true }, { text: end, ink: INK }];
     sign.write(pieces, whole);
   };
-  /** Where each carriage of the train stands: behind the engine. A long train is drawn smaller, then pulls forward
-   * (trainAt). The board has all of the sentence as large as ever. */
-  const trackY = steps[MAIN], EDGE = spot(stage, 0.5, TRACK, 1, 0.1, DEEP[MAIN]).w / 2, START = -EDGE * 0.96;
-  const spots = () => { const one = unit * fit; let x = START - on + ENGINE * one; const out = inOrder().map((c) => { const w = c.wide * one, v = x + w / 2; x += w; return v; }); return { out, tail: x }; };
-  const settle = () => { const t = trainAt(ENGINE, inOrder().map((c) => c.wide), (EDGE * 1.92) / unit, over === 'right' ? 0.9 : over ? 0.1 : undefined); return { size: t.size, on: t.on * unit }; };
+  const trackY = steps[MAIN], EDGE = spot(stage, 0.5, TRACK, 1, 0.1, DEEP[MAIN]).w / 2, start = stage.point(P.rail, TRACK, { z: DEEP[MAIN] }).x, one = ((stage.point(P.rail + P.engine, TRACK, { z: DEEP[MAIN] }).x - start) / ENGINE) * 0.98;
 
   const load = (index: number, began: number, mark: MiniMark) => {
     scene.remove(all); all = new T.Group(); scene.add(all); at1 = index; from = began; warned = false;
@@ -161,7 +159,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
     size = laid.size * PER; cars = [];
     // Fewer rows stand at the front, close to the learner.
     laid.rows.forEach((row, r) => {
-      const at0 = laid.rows.length - 1 - r, total = row.reduce((n, i) => n + laid.wide[i], 0), gap = Math.min(0.02, (P.room.w - total) / Math.max(1, row.length)); let x = 0.5 - (total + gap * (row.length - 1)) / 2;
+      const at0 = FOOT.length - 1 - r, total = row.reduce((n, i) => n + laid.wide[i], 0), gap = Math.min(0.02, (P.room.w - total) / Math.max(1, row.length)); let x = 0.5 - (total + gap * (row.length - 1)) / 2;
       for (const k of row) {
         const id = loose[k], w = laid.wide[k], cx = x + w / 2, y = FOOT[at0] - HIGH / 2, made = carriage(line(kit, sentence.cars[id], size, w * PER - 0.26, set.ink), w * PER, k * 3 + index), s = spot(stage, cx, y, w, HIGH, DEEP[at0] + 0.35);
         const home = new T.Vector3(s.at.x, steps[at0], DEEP[at0]); x += w + gap;
@@ -169,8 +167,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
         cars.push({ id, ...made, wide: w * PER, home, size: units[at0], row: at0, hit: { id: 'c' + id, label: sentence.cars[id], x: cx, y, w, h: HIGH, drag: true, body: made.g }, shake: 9, held: null, q: 9, from: home.clone(), fromSize: units[at0], inTrain: inIt.indexOf(id) });
       }
     });
-    van = carriage(line(kit, endOf(sentence), 0.6, 0.6, set.ink), 0.86, 1, true).g; all.add(van); van.visible = false;
-    ({ size: fit, on } = settle()); sad = 0; fox.arms('cheer'); master.arms('down'); write(); say(); pose(0);
+    sad = 0; fox.arms('cheer'); master.arms('down'); write(); say(); pose(0);
   };
 
   const change = (mark: MiniMark, before: MiniMark) => {
@@ -193,19 +190,17 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
   let lastX = 0;
   const pose = (dt: number) => {
     // The engine comes in from the right, and leaves to the left: with the sentence when it is right, without it when it is late.
-    const comes = api.calm ? 0 : (1 - ease((now - from) / 1.4)) * EDGE * 2.4, t = Math.max(0, now - since - (over === 'right' ? 0.55 : 0.25)), goes = over === 'right' || over === 'late' ? (api.calm ? (t > 0.6 && over === 'late' ? EDGE * 4 : 0) : t * t * 2.1 * unit) : 0;
-    const to = settle(), soon = clamp(1 - Math.exp(-dt * 5), 0, 1); fit += (to.size - fit) * soon; on += (to.on - on) * soon;
-    const hum = still * (over === 'missed' ? 0 : Math.sin(now * 21) * 0.006 * unit), { out, tail } = spots();
-    const one = unit * fit, x = START - on + (ENGINE / 2) * one + comes - goes;
+    const comes = api.calm ? 0 : (1 - ease((now - from) / 1.4)) * EDGE * 2.4, t = Math.max(0, now - since - (over === 'right' ? 1.5 : 0.25)), goes = over === 'right' || over === 'late' ? (api.calm ? (t > 0.6 && over === 'late' ? EDGE * 4 : 0) : t * t * 2.1 * unit) : 0;
+    const hum = still * (over === 'missed' ? 0 : Math.sin(now * 21) * 0.006 * unit), x = start + (ENGINE / 2) * one + comes - goes;
+    // The words that are right go up into it.
+    sign.position.x = place.at.x + comes - (over === 'right' ? goes : 0); long.children.forEach((w, i) => { if (i > 1) w.rotation.y = -sign.position.x * 3; });
     engine.position.set(x, trackY + hum, DEEP[MAIN]); engine.scale.setScalar(one); turnWheels(engWheels, -(x - lastX) / (0.17 * one)); lastX = x; set.turned?.();
-    const roll = over === 'right' ? goes : 0;
-    inOrder().forEach((c, i) => {
-      v.set(out[i] - roll, trackY, DEEP[MAIN]); c.q += dt / (api.calm ? 0.2 : 0.6); const k = ease(c.q);
-      c.g.position.lerpVectors(c.from, v, k); c.g.position.y += Math.sin(Math.min(1, k) * Math.PI) * 1.7 * still; c.g.position.z += Math.sin(Math.min(1, k) * Math.PI) * 1.6; c.g.scale.setScalar(c.fromSize + (one - c.fromSize) * k); c.g.rotation.z = Math.sin(Math.min(1, k) * Math.PI) * 0.16 * still;
-      if (c.q - dt / 0.6 < 1 && c.q >= 1 && dt && !api.calm) confetti.at(v.x, trackY + one * 0.6, DEEP[MAIN] + 0.8, 0.45);
-      turnWheels(c.wheels, roll ? (dt * t * 4.2) / 0.13 : 0);
+    inOrder().forEach((c) => {
+      c.q += dt / (api.calm ? 0.2 : 0.6); const k = ease(c.q);
+      const was = c.q - dt / (api.calm ? 0.2 : 0.6);
+      v.copy(place.at); v.x = sign.position.x; v.y -= place.h * 0.3; c.g.position.lerpVectors(c.from, v, k); c.g.position.y += Math.sin(k * Math.PI) * 0.8 * still; c.g.position.z = c.from.z + (BZ + 0.7 - c.from.z) * k; c.g.scale.setScalar(Math.max(0.001, c.fromSize * (1 - k * 0.6))); c.g.visible = k < 0.98; c.g.rotation.z = Math.sin(k * Math.PI) * 0.16 * still;
+      if (was < 1 && c.q >= 1 && dt && !api.calm) confetti.at(v.x, v.y, BZ + 0.8, 0.45);
     });
-    van.visible = over === 'right'; van.position.set(tail + 0.43 * one - roll, trackY, DEEP[MAIN]); van.scale.setScalar(one * ease(api.calm ? 1 : (now - since) * 4));
     cars.forEach((c, i) => {
       if (c.inTrain >= 0) return;
       c.shake += dt; const s = c.shake < 0.55 ? Math.sin(c.shake * 38) * 0.14 * (1 - c.shake / 0.55) * c.size : 0;

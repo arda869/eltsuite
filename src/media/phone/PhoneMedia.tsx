@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
+import { moreRef, openMore, type MenuItem } from '../../components/ContextMenu';
 import { Loader } from '../../components/Loader';
 import { RowSwipe } from '../../components/phone';
 import { UiIcon } from '../../components/UiIcon';
@@ -27,12 +27,12 @@ export function PhoneMedia({ uid, list, menu, onRecord, onAll }: { uid: string; 
         <div className="pm-rows">
           <RowSwipe menu={menu} />
           <ul>{list.slice(0, 20).map((r) => (
-            <li key={r.id} data-sel={r.id}>
+            <li key={r.id} data-row={r.id} data-menu-row>
               <FileLink to={r.to}>
                 <i aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a.9.9 0 0 0 1.4.8l10-6.8a.9.9 0 0 0 0-1.6l-10-6.8a.9.9 0 0 0-1.4.8z" /></svg></i>
                 <span><b>{r.name}</b><small>{[r.long, r.at ? ago(r.at) : '', r.who && `From ${r.who}`].filter(Boolean).join(' · ')}</small></span>
               </FileLink>
-              <button type="button" className="af-more" aria-label={`More for ${r.name}`} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu(r.id))}><UiIcon name="more" size={22} /></button>
+              <button type="button" ref={moreRef(() => menu(r.id))} className="af-more" aria-label={`More for ${r.name}`} aria-haspopup="menu" onClick={(e) => openMore(e.currentTarget, menu(r.id))}><UiIcon name="more" size={22} /></button>
             </li>
           ))}</ul>
         </div>

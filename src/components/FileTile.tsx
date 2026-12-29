@@ -54,26 +54,26 @@ export function FileTile({ id, name, picks, title, menu, drag, cut, className = 
 }) {
   const about = useId();
   return (
-    <article data-sel={id} data-cut={cut || undefined} className={`ma-card ftile-file ${picks.sel.has(id) ? 'chosen ' : ''}${className}`} onContextMenu={menu && picks.menu(id, (e) => openMenu(e, menu()))} {...drag}>
+    <article data-sel={id} data-cut={cut || undefined} className={`ma-card ftile-file ${picks.sel.has(id) ? 'chosen ' : ''}${className}`} onContextMenu={menu && picks.menu(id, (e) => openMenu(e, picks.several(id, menu())))} {...drag}>
       <Main id={id} name={name} picks={picks} title={title} to={to} label={label} about={what || note ? about : undefined}>
         <span className="ftile-h"><span className="ftile-ic" data-tip={what}>{icon}</span>{title ?? <b className="ftile-name" title={name}>{name}</b>}</span>
         <span className="ftile-prev">{preview}{marks}</span>
         {(note || lead || what) && <span className="ftile-f">{lead}<span className="ftile-note" id={about}>{what && <span className="sr-only">{what}. </span>}{note}</span></span>}
       </Main>
       {canHover() && <PickBox id={id} name={name} picks={picks} />}
-      <span className="ftile-acts">{acts}{menu && <MoreButton name={name} menu={menu} />}</span>
+      <span className="ftile-acts">{acts}{menu && <MoreButton name={name} menu={() => picks.several(id, menu())} />}</span>
     </article>
   );
 }
 
 export function FolderTile({ id, name, picks, title, menu, drag, cut, note, locked, over, className = '' }: Common & { note?: ReactNode; locked?: boolean; /** Something is being dragged over it. */ over?: boolean }) {
   return (
-    <div data-sel={id} data-cut={cut || undefined} className={`ma-card ma-fcard ftile-folder ${picks.sel.has(id) ? 'chosen ' : ''}${over ? 'drop ' : ''}${className}`} onContextMenu={menu && picks.menu(id, (e) => openMenu(e, menu()))} {...drag}>
+    <div data-sel={id} data-cut={cut || undefined} className={`ma-card ma-fcard ftile-folder ${picks.sel.has(id) ? 'chosen ' : ''}${over ? 'drop ' : ''}${className}`} onContextMenu={menu && picks.menu(id, (e) => openMenu(e, picks.several(id, menu())))} {...drag}>
       <Main id={id} name={name} picks={picks} title={title}>
         <FolderIcon size={26} open={over} locked={locked} />
         <span className="ftile-ft">{title ?? <b className="ftile-name" title={name}>{name}</b>}{note && <small className="ftile-note">{note}</small>}</span>
       </Main>
-      {menu && <span className="ftile-acts"><MoreButton name={name} menu={menu} /></span>}
+      {menu && <span className="ftile-acts"><MoreButton name={name} menu={() => picks.several(id, menu())} /></span>}
     </div>
   );
 }
