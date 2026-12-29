@@ -68,8 +68,8 @@ import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { StartTemplate } from '../startPages/types';
 import { FEEDBACK_WORD, isFeedback, usedLine, type ToolKind } from '../tools/model';
-import { FeedbackStart } from '../feedback/FeedbackStart';
-import { useToolNews } from '../tools/news';
+import { FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
+import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
@@ -407,6 +407,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ))}
     </span>
   );
+  const toCheck = useToCheck(uid, lists.mine.flatMap((e) => { const waits = toolNews[e.id]?.waits; return waits && isFeedback(e.kind) ? [{ kind: e.kind, waits }] : []; }), language && !failed && newsIsIn(mine, toolNews));
   /** How many of a task's answers wait for the teacher. */
   const due = (e: Entry) => { const n = toolNews[e.id]?.waits?.n; return n ? <em className="fbs-n">{n} to check</em> : null; };
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
@@ -442,8 +443,8 @@ export function AppFiles({ app }: { app: AppKey }) {
         <h1 className="sr-only">{a.name}</h1>
         {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media?.is === 'audio').map((e) => ({ id: e.id, to: e.to, name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onAll={() => setParams({ show: SHOWS.find((x) => x.k === 'audio')!.param, all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
         {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : app !== 'reading' ? (
-          <>{language && <FeedbackStart waiting={lists.mine.flatMap((e) => { const waits = toolNews[e.id]?.waits; return waits && isFeedback(e.kind) ? [{ kind: e.kind, waits }] : []; })} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />}
-          {language && choice}
+          <>{language && <FeedbackStart due={toCheck} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />}
+          {language && <div className="fbs-show">{choice}<LateToCheck due={toCheck} /></div>}
           <MakeRow app={app} title={MAKE[app]} cards={cards} busy={!!busy} onNear={() => starter.near(APP[app].kinds[0])} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(language ? { things: 'tasks' } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={language ? part === 'all' && !handheld && !everyReady && <button type="button" className="btn ghost mk-more" onClick={() => setEveryReady(true)}>Show all {cards.length}</button> : buttons.length ? <span className="af-head">{buttons}</span> : undefined} /></>
         ) : (
           <header className="af-head">

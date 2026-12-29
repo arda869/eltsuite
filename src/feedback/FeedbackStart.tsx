@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChoiceWindow, type Choice } from '../components/ChoiceWindow';
 import { IconTile } from '../components/AppGrid';
@@ -17,15 +17,34 @@ const HOW: Choice<'talk' | 'say'>[] = [
 const WAITS: [FeedbackKind, string, string][] = [['write', 'text', 'texts'], ['talk', 'conversation', 'conversations'], ['say', 'recording', 'recordings']];
 const listed = (all: string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
 
-export function FeedbackStart({ waiting, onMake, onNear }: { /** Each task with something to check, in the order of the list. */ waiting: { kind: FeedbackKind; waits: NonNullable<ToolNews['waits']> }[]; onMake: (kind: FeedbackKind) => void; onNear?: () => void }) {
-  const [asking, setAsking] = useState(false);
+/** Each task with something to check, in the order of the list. */
+type Waiting = { kind: FeedbackKind; waits: NonNullable<ToolNews['waits']> }[];
+export type ToCheck = { /** The row above the cards has its place. */ row: boolean; /** Everything is counted. */ ready: boolean; all: number; words: string; to: string };
+
+// The counts come a moment after the page, and nothing on it may move when they do. So this device remembers, for each
+// person, whether something waited last time. If it did, the row has its place from the start and keeps it. If it didn't,
+// what has come since stands beside All, Writing and Speaking, where there is always room; the next visit has the row.
+const KEY = (uid: string) => `ll.toCheck.${uid}`;
+const waitedLast = (uid: string) => { try { return localStorage.getItem(KEY(uid)) === '1'; } catch { return false; } };
+export function useToCheck(uid: string, waiting: Waiting, ready: boolean): ToCheck {
+  const [row] = useState(() => waitedLast(uid));
   const counts = WAITS.map(([kind, one, many]) => [waiting.filter((x) => x.kind === kind).reduce((n, x) => n + x.waits.n, 0), one, many] as const).filter(([n]) => n), all = counts.reduce((n, c) => n + c[0], 0);
+  useEffect(() => {
+    if (ready) try { if (all) localStorage.setItem(KEY(uid), '1'); else localStorage.removeItem(KEY(uid)); } catch { /* the next visit has them beside the choice */ }
+  }, [uid, ready, all]);
+  return { row, ready, all, words: listed(counts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)), to: waiting[0]?.waits.to ?? '' };
+}
+/** What waits, when the row above the cards has no place this time. */
+export const LateToCheck = ({ due }: { due: ToCheck }) => (!due.row && due.ready && due.all ? <Link className="btn fbs-late" to={due.to} title={due.words}>{due.all} to check</Link> : null);
+
+export function FeedbackStart({ due, onMake, onNear }: { due: ToCheck; onMake: (kind: FeedbackKind) => void; onNear?: () => void }) {
+  const [asking, setAsking] = useState(false);
   return (
     <>
-      {all > 0 && <section className="fbs-due" aria-labelledby="fbs-d">
+      {due.row && <section className="fbs-due" aria-labelledby="fbs-d" aria-busy={!due.ready}>
         <h2 id="fbs-d">To check</h2>
-        <p>{listed(counts.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`))}</p>
-        <Link className="btn" to={waiting[0].waits.to}>{all === 1 ? 'Check now' : 'Start checking'}</Link>
+        <p className={due.ready && due.all ? '' : 'quiet'}>{!due.ready ? 'One moment…' : due.words || 'Nothing to check now.'}</p>
+        {due.ready && due.all > 0 && <Link className="btn" to={due.to}>{due.all === 1 ? 'Check now' : 'Start checking'}</Link>}
       </section>}
       <div className="fbs" onPointerEnter={onNear} onFocus={onNear}>
         <section aria-labelledby="fbs-w"><IconTile className="fbs-pic" icon="writefeedback" colour={TOOL_COLOURS.feedback} size={96} />

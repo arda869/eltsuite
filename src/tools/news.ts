@@ -58,10 +58,13 @@ export function useToWait(d: SharedDoc): ToolNews['waits'] {
   return found;
 }
 
+const withNews = (docs: SharedDoc[] | null) => (docs ?? []).filter((d) => isFeedback(d.kind) && usesOf(d.used).length).slice(0, 60);
+/** Whether the news of all these files has come, so what waits can be counted once and for all. */
+export const newsIsIn = (docs: SharedDoc[] | null, news: Record<string, ToolNews>) => !!docs && withNews(docs).every((d) => news[d.id]);
 /** The news of each of these files that has any, by file. The others say where they are used. */
 export function useToolNews(docs: SharedDoc[] | null): Record<string, ToolNews> {
   const [news, setNews] = useState<Record<string, ToolNews>>({});
-  const mine = (docs ?? []).filter((d) => isFeedback(d.kind) && usesOf(d.used).length).slice(0, 60);
+  const mine = withNews(docs);
   const key = mine.map((d) => d.id + usesOf(d.used).map((u) => u.taskId).join()).join('|');
   useEffect(() => {
     let on = true;
