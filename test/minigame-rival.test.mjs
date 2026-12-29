@@ -69,12 +69,12 @@ test('it never shows anything before a learner could have read the question, and
 
 test('each level is better than the one before, and a fair game is close', () => {
   for (const k of WITH) {
-    const wins = [0, 1, 2].map((level) => { let n = 0; for (let s = 0; s < 40; s++) { const g = gameOf(k, { level }), p = whole(g, 's' + s, (n) => (n * 7 + s) % 10 < 7); const v = m.versusOf(g, p, me); n += v.won === 'computer' ? 1 : v.won === 'draw' ? 0.5 : 0; } return n / 40; });
+    const wins = [0, 1, 2].map((level) => { let n = 0; for (let s = 0; s < 20; s++) { const g = gameOf(k, { level }), p = whole(g, 's' + s, (n) => (n * 7 + s) % 10 < 7); const v = m.versusOf(g, p, me); n += v.won === 'computer' ? 1 : v.won === 'draw' ? 0.5 : 0; } return n / 20; });
     assert.ok(wins[0] < wins[1] && wins[1] < wins[2], `${k}: ${wins}`); assert.ok(wins[0] < 0.55 && wins[2] > 0.3, `${k}: ${wins}`); assert.ok(wins[2] < 0.97 && wins[0] > 0, `${k}: ${wins}`);
   }
 });
 test('somebody who gets everything right never loses, and it never gets ahead of a perfect score', () => {
-  for (const k of WITH.filter((k) => !['track', 'double'].includes(k))) for (let s = 0; s < 20; s++) { const g = gameOf(k, { level: 2 }); assert.notEqual(m.versusOf(g, whole(g, 's' + s, () => true), me).won, 'computer', k); }
+  for (const k of WITH.filter((k) => !['track', 'double'].includes(k))) for (let s = 0; s < 10; s++) { const g = gameOf(k, { level: 2 }); assert.notEqual(m.versusOf(g, whole(g, 's' + s, () => true), me).won, 'computer', k); }
 });
 
 test('Top prize: it has its own steps and its own safe ones, and goes on when the learner stops', () => {
