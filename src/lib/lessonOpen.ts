@@ -9,11 +9,14 @@ import type { Item, Topic } from './classes';
 export const inShownTopic = (topics: Topic[], i: Pick<Item, 'topicId'>) => !i.topicId || topics.some((t) => t.id === i.topicId);
 export const shownItems = (items: Item[], topics: Topic[]) => items.filter((i) => !i.hidden && inShownTopic(topics, i));
 
-/** What a learner's Home offers to carry on with: work that is late first, the oldest first, then what they were doing
- *  last. Never work that is handed in, finished or closed to them. */
-export function carryOnOf<T extends { due?: number | null; status: string; at: number }>(work: T[], now: number): T | undefined {
+/** What a learner's Home offers next: what is due soonest (late work is first), then what they were doing last, then the
+ *  newest they haven't started. Never work that is handed in or finished. `at`: when they last worked on it. `made`: when
+ *  it was given to them. The page leaves out what is closed to them, and says first when a lesson is being taught. */
+export function whatNext<T extends { due?: number | null; status: string; at: number; made: number }>(work: T[]): T | undefined {
   const open = work.filter((w) => w.status !== 'submitted' && w.status !== 'marked');
-  return open.filter((w) => isLate(now, w.due)).sort((a, b) => a.due! - b.due!)[0] ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0];
+  return open.filter((w) => w.due).sort((a, b) => a.due! - b.due!)[0]
+    ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0]
+    ?? open.sort((a, b) => b.made - a.made)[0];
 }
 
 export type Shut = '' | 'hidden' | 'locked';

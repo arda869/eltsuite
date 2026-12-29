@@ -3116,7 +3116,12 @@ html, body { background: var(--page); }
 .lh-carry:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .lh-carry-title { font: 17px var(--serif); }
 .lh-carry { background: var(--accent-strong); border-color: transparent; box-shadow: none; } .lh-carry, .lh-carry :is(.eyebrow, .hint, .lh-carry-title) { color: #fff; } .lh-carry:hover { border-color: transparent; filter: brightness(1.06); }
-.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--accent-strong); font-size: 15px; }
+.lh-carry { padding-right: 160px; }
+.lh-carry-go { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; height: 36px; padding: 0 16px; border-radius: 10px; background: #fff; color: var(--accent-strong); font: 700 14px/1 var(--sans); }
+.lh-carry-title, .lh-carry .hint { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .lh-carry { padding: 16px; } .lh-carry-go { position: static; transform: none; justify-content: center; height: 44px; margin-top: 12px; } }
+.lh-alldone { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card); font: 15px/1.4 var(--sans); }
+.lh-alldone .ui-icon, .lh-alldone svg { flex: none; color: var(--right); }
 .lh-threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lh-threads a { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; text-decoration: none; color: inherit; font: 14px var(--serif); }
 .lh-threads a:hover { background: var(--tint); }

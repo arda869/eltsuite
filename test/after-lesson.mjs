@@ -109,7 +109,33 @@ async function lastLesson(s, BASE, axe) {
   await change(p, d, (fs, C, { at }) => { Object.assign(fs[C + '/live/state'], { teaching: false, itemId: 'gone', startedAt: { __ts: at }, updatedAt: { __ts: at + 36e5 } }); }, { at }); await open(); await p.locator('.cw-needs').waitFor(); assert.equal(await card.count(), 0);
 }
 
+async function whatsNext(s, BASE, axe) {
+  const { p, demo: d } = s, now = Date.now(), M = await asLearner(s, BASE, 'Mia', PHONE), card = M.locator('.lh-carry');
+  await only(p, d, {
+    secret: { title: 'Secret', hidden: true, due: now + HOUR }, shut: { title: 'Locked', locked: true, due: now + HOUR },
+    food: { title: 'Food words', due: now + DAY }, test: { title: 'Unit test', type: 'exam', due: now + 3 * DAY, exam: { minutes: 20 } },
+    letter: { title: 'A letter home' }, fresh: { title: 'New things', createdAt: { __ts: now } }, later: { title: 'Next week', type: 'lesson', mode: 'devices', schedule: { at: now + 7 * DAY } },
+  });
+  const says = async (...words) => { await M.goto(BASE); await card.waitFor(); await until(M, `Home doesn't say ${words.join(', ')}: ${await card.innerText()}`, async () => { const t = (await card.innerText()).replace(/\s+/g, ' '); return words.every((w) => t.toLowerCase().includes(w.toLowerCase())); }); assert.equal(await card.count(), 1); };
+  const answer = (id) => change(M, d, (fs, C, { id, uid, learnerId, now }) => { fs[`${C}/answers/${id}-0_${uid}`] = { learnerUid: uid, learnerId, itemId: id, taskId: id + '-0', responses: { w: 'Hello.' }, checked: true, submittedAt: now }; if (id === 'test') fs[`${C}/answers/__exam___test_${uid}`] = { learnerUid: uid, learnerId, itemId: id, taskId: '__exam__', examSubmittedMs: now }; }, { id, uid: me.uid, learnerId: me.id, now });
+  const me = (await learnersOf(p, d)).find((l) => l.name.startsWith('Mia'));
+  await says('What’s next?', 'Food words', 'Due tomorrow', 'Start'); assert.equal(await M.getByText('Secret', { exact: true }).count(), 0); await axe(M, 'What’s next, on a phone'); await pic(M, 'next-1-due-phone'); await dark(M, true); await pic(M, 'next-1-due-phone-dark'); await dark(M, false);
+  await M.setViewportSize(SMALL); await fits(M, 'What’s next'); await M.setViewportSize(WIDE); await pic(M, 'next-2-due'); await M.setViewportSize(PHONE);
+  // The exam is named as one, and opens on its start page.
+  await answer('food'); await says('Unit test', 'Exam · Due', 'Open the exam'); await pic(M, 'next-3-exam-phone'); await card.click(); await M.getByRole('button', { name: 'Start the exam' }).waitFor(); assert.ok(!Object.entries(await store(M)).some(([k, v]) => k.includes('/answers/') && v.itemId === 'test'), 'the exam started by itself');
+  // Then what is begun, then the newest.
+  await answer('test'); await says('New things', 'New', 'Start');
+  await M.goto(`${BASE}/learn/letter?task=letter-0`); await M.locator('.writing-q textarea').fill('Dear all'); await until(M, 'not saved', async () => Object.keys(await store(M)).some((k) => k.includes('/answers/letter-0_'))); await says('A letter home', 'Carry on'); await pic(M, 'next-4-begun-phone');
+  await answer('letter'); await says('New things'); await answer('fresh');
+  await M.goto(BASE); await M.getByText('You’ve done everything for now. Well done.').waitFor(); assert.equal(await card.count(), 0); await axe(M, 'All done, on a phone'); await pic(M, 'next-5-done-phone');
+  // A lesson being taught is first, and it is the only button.
+  await change(p, d, (fs, C, { now }) => { fs[C + '/items/food'].due = now; fs[C + '/live/state'] = { teaching: true, itemId: 'fresh', taskId: 'fresh-0', teacherName: 'Arda', startedAt: { __ts: now }, updatedAt: { __ts: now } }; }, { now });
+  await M.goto(BASE); await M.getByRole('link', { name: 'Join lesson' }).waitFor(); assert.equal(await card.count() + await M.locator('.lh-alldone').count(), 0); await pic(M, 'next-6-live-phone');
+  await M.close();
+}
+
 export const afterLessonJourneys = {
   'After a lesson: a reminder goes only to those who haven’t started, once a day, in the class’s times': reminding,
   'After a lesson: Last time on a class says where it stopped, the teacher’s notes and what is to mark': lastLesson,
+  'After a lesson: What’s next is one thing to open on a learner’s Home': whatsNext,
 };
