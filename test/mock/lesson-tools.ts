@@ -10,6 +10,14 @@ export async function mockLessonTools(d:any) {
   const job=all[d.requestId];if(!job)throw Error('No draft');
   if(job.mode==='answers'){for(const e of job.result.entries){const ref=doc(db,...path,e.taskId,'private','key');const old=(await getDoc(ref)).data()??{};await setDoc(ref,{...old,[e.questionId]:e.key});}return {data:{applied:true,taskId:job.taskId}};}
   if(job.mode==='edit'){const {activity,native,scripted}=job.result;await updateDoc(doc(db,...path,job.taskId),{title:activity.title,...(scripted?{instructions:activity.instructions,content:native.content}:{})});if(scripted){await setDoc(doc(db,...path,job.taskId,'private','key'),native.key);if(native.notes)await setDoc(doc(db,...path,job.taskId,'private','notes'),{text:native.notes});}return {data:{applied:true,taskId:job.taskId}};}
+  // Practice from mistakes: this lesson, another one of the class, or a new one that stays hidden.
+  if(job.mode==='practice'){
+   const itemId=d.newLesson?'tool_'+d.requestId:d.toItemId??d.itemId,to=['classes',d.classId,'items',itemId],taskId='tool_'+d.requestId,{activity,native}=job.result;
+   if(d.newLesson)await setDoc(doc(db,...to),{topicId:null,type:'lesson',title:activity.title,order:99,hidden:true,locked:false,taskCount:1});
+   const there=(await getDocs(collection(db,...to,'tasks'))).docs.map(x=>({id:x.id,...x.data()} as any)),after=there.find(t=>t.id===d.afterTaskId);
+   await setDoc(doc(db,...to,'tasks',taskId),{kind:'task',title:activity.title,instructions:activity.instructions,content:native.content,order:after?after.order+.5:Math.max(-1,...there.map(t=>t.order??0))+1,hidden:false,locked:false});
+   await setDoc(doc(db,...to,'tasks',taskId,'private','key'),native.key);return {data:{applied:true,taskId,itemId}};
+  }
   const source=(await getDoc(doc(db,...path,job.taskId))).data()??{},id='tool_'+d.requestId;
   const native=job.result.native;
   const tasks=(await getDocs(collection(db,...path))).docs.map(x=>({id:x.id,...x.data()}));
@@ -24,6 +32,11 @@ export async function mockLessonTools(d:any) {
  let result:any;
  if(d.step==='ideas')result={ideas:d.mode==='differentiate'?[{title:'Add choices',reason:'Recognise the form before recalling it.',direction:'Turn each gap into a choice.',kind:'support'},{title:'Recall independently',reason:'Remove the word bank.',direction:'Keep open gaps without a word bank.',kind:'challenge'}]:[{title:'Plan a weekend',reason:'Use the language to agree on a plan.',direction:'Create a decision task.',kind:'next'},{title:'Compare two plans',reason:'Read for a purpose.',direction:'Create a short reading comparison.',kind:'next'}]};
  else if(d.mode==='edit'&&localStorage.getItem('mockLessonToolEdit')){const e=JSON.parse(localStorage.getItem('mockLessonToolEdit')!);result={edited:true,scripted:true,activity:{title:e.title,instructions:e.instructions},native:{content:e.content,key:e.key??{},notes:e.notes??''},issues:e.note?[e.note]:[]};} // a scripted reply, for the public screenshots
+ else if(d.mode==='practice'){
+  localStorage.setItem('mockPractice',JSON.stringify(d));
+  const rows:[string,string[],string,number][]=[['Last weekend we ',['taked','took'],' the train to the sea.',1],['They ',['didn’t find','didn’t found'],' a hotel near the beach.',0],['What time did you ',['arrived','arrive'],' at the station?',1],['My sister ',['bought','buyed'],' three postcards for her friends.',0],['We ',['weren’t','wasn’t'],' hungry, so we only had coffee.',0],['Where ',['you stayed','did you stay'],' on the first night?',1]];
+  result={activity:{title:'A weekend away',instructions:'Choose the correct words to complete the sentences about a trip.'},native:{content:{type:'doc',content:rows.map(([a,options,b],i)=>({type:'paragraph',content:[{type:'text',text:a},{type:'choice',attrs:{id:'pa'+i,options,correct:-1}},{type:'text',text:b}]}))},key:Object.fromEntries(rows.map(([,,,correct],i)=>['pa'+i,{kind:'mcq',correct}])),notes:'Practises irregular past forms, and the base form after “did” and “didn’t”.'}};
+ }
  else if(d.mode==='next'&&localStorage.getItem('mockLessonToolNext'))result=JSON.parse(localStorage.getItem('mockLessonToolNext')!); // a scripted task, for the mock-up pictures
  else if(d.mode==='edit'){const source=(await getDoc(doc(db,...path,d.taskId))).data()??{};result={edited:true,activity:{title:'A memorable day',instructions:source.instructions},native:{content:source.content,key:(await getDoc(doc(db,...path,d.taskId,'private','key'))).data()??{},notes:''},issues:['Updated the title while preserving the activity.']};}
  else if(d.mode==='answers') {
